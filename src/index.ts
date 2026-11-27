@@ -4,7 +4,7 @@ export { DiagramError, formatDiagnostic, type Diagnostic, type SourceLocation } 
 export { validateModel, parseModel, type ValidationResult } from './validate.js';
 export { validate, parseDiagram, parseText } from './compile.js';
 export { compileText, sourceLocation, maxTextLength, type SourceMap, type TextCompilation, type TextDiagramInput } from './text.js';
-export { diagram, GraphBuilder, SequenceBuilder } from './builder.js';
+export { diagram, GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
 export { render, renderSvg, renderPng, type RenderResult } from './render.js';
 export { layoutGraph, type GraphLayout } from './render/graph.js';
 export { getRenderingBackend, rendererNames, type RendererName, type RenderOptions, type RenderingBackend } from './render/backend.js';
@@ -37,3 +37,5 @@ export { NativeMultiplicityIndex, type NativeMultiplicity, type NativeMultiplici
 export { NativeClassifierIndex, type NativeClassifierFeatureReport } from './semantic/classifiers.js';
 export { NativeAssociationIndex, type NativeAssociationReport } from './semantic/associations.js';
 export { edgeNotation, type EdgeNotation } from './render/edges.js';
+export { layoutTiming, type TimingLayout } from './render/timing.js';
+export { timingValueAt, timingIntervals, type TimingInterval } from './timing.js';

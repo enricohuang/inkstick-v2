@@ -1,0 +1,21 @@
+{
+  "type": "timing",
+  "title": "An elevator answers a call",
+  "startTime": -2,
+  "duration": 12,
+  "unit": "s",
+  "tracks": [
+    {
+      "id": "button", "label": "Call button",
+      "states": ["ready", "pressed", "acknowledged"], "initial": "ready",
+      "changes": [{ "at": 0, "state": "pressed" }, { "at": 2, "state": "acknowledged" }]
+    },
+    {
+      "id": "car", "label": "Elevator",
+      "states": ["idle", "moving", "arrived"], "initial": "idle",
+      "changes": [{ "at": 1, "state": "moving" }, { "at": 10, "state": "arrived" }]
+    }
+  ],
+  "messages": [{ "from": { "track": "button", "at": 0 }, "to": { "track": "car", "at": 1 }, "label": "request stop" }],
+  "constraints": [{ "from": { "track": "button", "at": 0 }, "to": { "track": "car", "at": 10 }, "label": "{arrive within 10 s}" }]
+}

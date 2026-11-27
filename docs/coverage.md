@@ -16,6 +16,7 @@
 | Interaction Overview | Interaction-use nodes and guarded control flow | Measured reference frames with ref tabs |
 | Flowchart | Process, terminator, decision, input/output and guarded flow | Workflow silhouettes with directed branches and loops |
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
+| Timing | Categorical state tracks, messages and duration constraints | Shared ruler, measured state captions and transitions |
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout
 preferences describe placement. The renderer uses bundled Kalam for both label

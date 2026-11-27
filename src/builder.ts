@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
   type GraphType, type MessageEndpoint, type NodeKind, type NodeOptions, type ParticipantSchema,
-  type SequenceDiagram, type SequenceInput,
+  type SequenceDiagram, type SequenceInput, type TimingDiagram, type TimingInput, type TimingPoint,
 } from './model.js';
 import { defaultRelation } from './registry.js';
 import { parseModel } from './validate.js';
@@ -194,8 +194,55 @@ export class SequenceBuilder {
   }
 }
 
+type TimingOptions = Omit<TimingInput, 'type' | 'tracks' | 'constraints'>;
+
+export class TimingBuilder {
+  private readonly data: TimingInput & Required<Pick<TimingInput, 'constraints' | 'messages'>>;
+
+  constructor(options: TimingOptions) {
+    this.data = { ...options, type: 'timing', tracks: [], constraints: [], messages: options.messages ?? [] };
+  }
+
+  track(id: string, label: string, states: string[], initial: string): this {
+    return this.signal({ id, label, states, initial });
+  }
+
+  signal(track: TimingInput['tracks'][number]): this {
+    this.data.tracks.push(track);
+    return this;
+  }
+
+  change(track: string, at: number, state: TimingInput['tracks'][number]['initial']): this {
+    const signal = this.data.tracks.find(candidate => candidate.id === track);
+    if (!signal) throw new Error(`Declare track "${track}" before adding changes.`);
+    (signal.changes ??= []).push({ at, state });
+    return this;
+  }
+
+  constraint(from: TimingPoint, to: TimingPoint, label: string): this {
+    this.data.constraints.push({ from, to, label });
+    return this;
+  }
+
+  message(message: NonNullable<TimingInput['messages']>[number]): this {
+    this.data.messages.push(message);
+    return this;
+  }
+
+  build(): TimingDiagram {
+    return parseModel(this.data) as TimingDiagram;
+  }
+
+  toJSON(): TimingDiagram {
+    return this.build();
+  }
+}
+
 export function diagram(type: 'sequence', options?: SequenceOptions): SequenceBuilder;
+export function diagram(type: 'timing', options: TimingOptions): TimingBuilder;
 export function diagram(type: GraphType, options?: DiagramOptions): GraphBuilder;
-export function diagram(type: 'sequence' | GraphType, options: SequenceOptions | DiagramOptions = {}): SequenceBuilder | GraphBuilder {
-  return type === 'sequence' ? new SequenceBuilder(options) : new GraphBuilder(type, options);
+export function diagram(type: 'sequence' | 'timing' | GraphType, options: SequenceOptions | TimingOptions | DiagramOptions = {}): SequenceBuilder | TimingBuilder | GraphBuilder {
+  if (type === 'sequence') return new SequenceBuilder(options);
+  if (type === 'timing') return new TimingBuilder(options as TimingOptions);
+  return new GraphBuilder(type, options);
 }

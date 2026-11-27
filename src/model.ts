@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
 export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case', 'profile', 'activity', 'state', 'communication', 'interaction-overview', 'flowchart'] as const;
-export const diagramTypes = [...graphTypes, 'sequence'] as const;
+export const diagramTypes = [...graphTypes, 'sequence', 'timing'] as const;
 export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact',
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
@@ -181,6 +181,40 @@ export const SequenceSchema = z.strictObject({
 export type SequenceDiagram = z.infer<typeof SequenceSchema>;
 export type SequenceInput = z.input<typeof SequenceSchema>;
 
-export const DiagramSchema = z.discriminatedUnion('type', [GraphSchema, SequenceSchema]);
+export const timingModes = ['robust'] as const;
+export const TimingValueSchema = text.min(1);
+export type TimingValue = z.infer<typeof TimingValueSchema>;
+export const TimingPointSchema = z.strictObject({ track: id, at: z.number() });
+export type TimingPoint = z.infer<typeof TimingPointSchema>;
+export const TimingTrackSchema = z.strictObject({
+  id,
+  label: text.optional(),
+  mode: z.enum(timingModes).default('robust'),
+  states: z.array(text.min(1)).default([]),
+  stateLabels: z.record(z.string(), text).optional(),
+  initial: TimingValueSchema,
+  changes: z.array(z.strictObject({ at: z.number(), state: TimingValueSchema })).default([]),
+  compact: z.boolean().optional(),
+});
+export type TimingTrack = z.infer<typeof TimingTrackSchema>;
+export const TimingMessageSchema = z.strictObject({ from: TimingPointSchema, to: TimingPointSchema, label: text.default('') });
+export type TimingMessage = z.infer<typeof TimingMessageSchema>;
+export const TimingSchema = z.strictObject({
+  ...common,
+  type: z.literal('timing'),
+  startTime: z.number().optional(),
+  duration: z.number().nonnegative(),
+  unit: text.default('ms'),
+  compact: z.boolean().optional(),
+  tracks: z.array(TimingTrackSchema).min(1),
+  constraints: z.array(z.strictObject({ from: TimingPointSchema, to: TimingPointSchema, label: text })).default([]),
+  messages: z.array(TimingMessageSchema).default([]),
+  notes: z.tuple([]).default([]),
+  highlights: z.tuple([]).default([]),
+});
+export type TimingDiagram = z.infer<typeof TimingSchema>;
+export type TimingInput = z.input<typeof TimingSchema>;
+
+export const DiagramSchema = z.discriminatedUnion('type', [GraphSchema, SequenceSchema, TimingSchema]);
 export type Diagram = z.infer<typeof DiagramSchema>;
 export type DiagramInput = z.input<typeof DiagramSchema>;

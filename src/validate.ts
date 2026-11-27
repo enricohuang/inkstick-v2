@@ -1,6 +1,7 @@
 import { DiagramError, type Diagnostic } from './diagnostics.js';
-import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram } from './model.js';
+import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type TimingDiagram } from './model.js';
 import { containerKinds, notation, umlPortOwners } from './registry.js';
+import { timingWindow } from './timing.js';
 import { supportedUmlVersions } from './uml.js';
 import { implementationDiagnostics } from './implementation-policy.js';
 
@@ -35,6 +36,10 @@ export function validateModel(input: unknown): ValidationResult {
   const add = (code: string, path: string, message: string, hint?: string) => {
     diagnostics.push({ severity: 'error', code, path, message, ...(hint && { hint }) });
   };
+  if (diagram.type === 'timing') {
+    validateTiming(diagram, add);
+    return { ok: diagnostics.length === 0, diagram, diagnostics };
+  }
   const allowed = notation[diagram.type];
   const nodes = new Map<string, GraphDiagram['nodes'][number]>();
   for (const [index, node] of diagram.nodes.entries()) {
@@ -211,4 +216,51 @@ function hasGeneralizationCycle(diagram: GraphDiagram): boolean {
     }
   }
   return ready.length < incoming.size;
+}
+
+function validateTiming(diagram: TimingDiagram, add: (code: string, path: string, message: string, hint?: string) => void): void {
+  const { from, to } = timingWindow(diagram);
+  if (!Number.isFinite(to) || (diagram.duration > 0 && to <= from)) {
+    add('time-range', 'duration', 'The timing window must have finite endpoints; a positive duration must advance time.',
+      'Use duration 0 for a snapshot, or a representable positive span.');
+  }
+  if (diagram.duration > 0 && !Number.isFinite(20000 / diagram.duration)) {
+    add('timing-budget', 'duration', 'Time range is too small to render reliably.');
+  }
+  const checkTime = (at: number, path: string) => {
+    if (at < from || at > to) {
+      add('time-range', path, 'Coordinate lies outside the timing window.',
+        `Keep this timestamp within ${from}..${to}, or extend the declared timing window.`);
+    }
+  };
+  const ids = new Set<string>();
+  for (const [index, track] of diagram.tracks.entries()) {
+    const path = `tracks.${index}`;
+    if (ids.has(track.id)) add('duplicate-id', `${path}.id`, `Duplicate track "${track.id}".`);
+    ids.add(track.id);
+    const states = new Set(track.states);
+    if (states.size !== track.states.length) add('duplicate-state', `${path}.states`, 'State names must be unique within a track.');
+    const checkState = (state: string, field: string) => {
+      if (!states.has(state)) add('unknown-state', field, `Unknown state "${state}".`);
+    };
+    checkState(track.initial, `${path}.initial`);
+    let previous = -Infinity;
+    for (const [changeIndex, change] of track.changes.entries()) {
+      const field = `${path}.changes.${changeIndex}`;
+      checkState(change.state, `${field}.state`);
+      if (change.at <= previous) add('time-order', `${field}.at`, 'Changes must have strictly increasing times.');
+      checkTime(change.at, `${field}.at`);
+      previous = change.at;
+    }
+  }
+  for (const key of ['constraints', 'messages'] as const) {
+    for (const [index, event] of diagram[key].entries()) {
+      for (const end of ['from', 'to'] as const) {
+        const point = event[end];
+        const path = `${key}.${index}.${end}`;
+        if (!ids.has(point.track)) add('unknown-track', `${path}.track`, `Unknown track "${point.track}".`);
+        checkTime(point.at, `${path}.at`);
+      }
+    }
+  }
 }

@@ -710,6 +710,281 @@
         "events"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "default": 1,
+          "type": "number",
+          "const": 1
+        },
+        "umlVersion": {
+          "default": "2.5.1",
+          "type": "string",
+          "enum": [
+            "2.5.1"
+          ]
+        },
+        "title": {
+          "default": "",
+          "type": "string",
+          "maxLength": 8000
+        },
+        "description": {
+          "default": "",
+          "type": "string",
+          "maxLength": 8000
+        },
+        "textFormat": {
+          "default": "plain",
+          "type": "string",
+          "const": "plain"
+        },
+        "titleAlignment": {
+          "default": "center",
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "theme": {
+          "default": "paper",
+          "type": "string",
+          "const": "paper"
+        },
+        "seed": {
+          "default": 23,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "type": {
+          "type": "string",
+          "const": "timing"
+        },
+        "startTime": {
+          "type": "number"
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unit": {
+          "default": "ms",
+          "type": "string",
+          "maxLength": 8000
+        },
+        "compact": {
+          "type": "boolean"
+        },
+        "tracks": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "mode": {
+                "default": "robust",
+                "type": "string",
+                "enum": [
+                  "robust"
+                ]
+              },
+              "states": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 8000
+                }
+              },
+              "stateLabels": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 8000
+                }
+              },
+              "initial": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000
+              },
+              "changes": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "state": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8000
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "compact": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "initial"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "constraints": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "object",
+                "properties": {
+                  "track": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  },
+                  "at": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "track",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              "to": {
+                "type": "object",
+                "properties": {
+                  "track": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  },
+                  "at": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "track",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 8000
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "messages": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "object",
+                "properties": {
+                  "track": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  },
+                  "at": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "track",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              "to": {
+                "type": "object",
+                "properties": {
+                  "track": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  },
+                  "at": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "track",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              "label": {
+                "default": "",
+                "type": "string",
+                "maxLength": 8000
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "notes": {
+          "default": [],
+          "type": "array",
+          "prefixItems": [],
+          "items": false,
+          "maxItems": 0
+        },
+        "highlights": {
+          "default": [],
+          "type": "array",
+          "prefixItems": [],
+          "items": false,
+          "maxItems": 0
+        }
+      },
+      "required": [
+        "type",
+        "duration",
+        "tracks"
+      ],
+      "additionalProperties": false
     }
   ],
   "$id": "https://inkstick.local/schema/diagram-v1.json",

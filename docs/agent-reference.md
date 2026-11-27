@@ -194,3 +194,15 @@ selection use the semantic model.
 
 Run `npm run examples -- profile` for the
 [audit vocabulary](../examples/profile.json).
+
+## Timing diagrams
+
+Set `type: timing`, a `duration` and one or more `tracks`. The default window
+starts at zero. Set `startTime` for another origin and `unit` for the ruler
+caption. A categorical track declares its `states`, `initial` value, and ordered
+`changes` with absolute `at` coordinates. At a change, the new value takes effect
+at the coordinate itself. Zero duration gives a snapshot.
+
+Point annotations use `{ "track": "id", "at": 3 }` endpoints. Use `messages` for
+cross-track arrows and `constraints` for duration captions. Run
+`npm run examples -- timing` for the [elevator timeline](../examples/timing.json).
