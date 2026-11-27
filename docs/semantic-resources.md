@@ -224,3 +224,11 @@ reports the available rule set.
 
 Run [route-signature.mjs](../examples/semantic/route-signature.mjs) to read a
 method's Operation signature. See OMG UML 2.5.1 §§9.9.11 and 9.9.13.
+
+## Native UseCase Include relationships
+
+`NativeUseCaseIndex.allIncludedUseCases()` visits direct and transitive Includes
+in the loaded model. It returns each qualified UseCase identity once. The query
+preserves a path back to the source so the native self-inclusion constraint can
+identify it. Run [returns-includes.mjs](../examples/semantic/returns-includes.mjs).
+See OMG UML 2.5.1 §§18.2.5.5–18.2.5.6.

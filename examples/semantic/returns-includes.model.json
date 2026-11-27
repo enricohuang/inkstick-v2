@@ -1,0 +1,18 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:returns-includes",
+    "elements": [
+      { "id": "ReturnItem", "metaclass": "UseCase", "properties": { "name": ["Return item"], "include": [{ "ref": "NeedsReceipt" }, { "ref": "NeedsRefund" }] } },
+      { "id": "ConfirmReceipt", "metaclass": "UseCase", "properties": { "name": ["Confirm receipt"], "include": [{ "ref": "ReceiptNeedsOrder" }] } },
+      { "id": "IssueRefund", "metaclass": "UseCase", "properties": { "name": ["Issue refund"], "include": [{ "ref": "RefundNeedsOrder" }] } },
+      { "id": "FindOrder", "metaclass": "UseCase", "properties": { "name": ["Find order"] } },
+      { "id": "NeedsReceipt", "metaclass": "Include", "properties": { "addition": [{ "ref": "ConfirmReceipt" }] } },
+      { "id": "NeedsRefund", "metaclass": "Include", "properties": { "addition": [{ "ref": "IssueRefund" }] } },
+      { "id": "ReceiptNeedsOrder", "metaclass": "Include", "properties": { "addition": [{ "ref": "FindOrder" }] } },
+      { "id": "RefundNeedsOrder", "metaclass": "Include", "properties": { "addition": [{ "ref": "FindOrder" }] } }
+    ]
+  }]
+}
