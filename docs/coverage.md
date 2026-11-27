@@ -9,6 +9,7 @@
 | Package | Package scopes, dependencies, import and merge | Tabbed frames and compound routes |
 | Deployment | Devices, execution environments and artifacts | Three-faced node silhouettes and nested placement |
 | Use Case | Actors, use cases, system boundaries, Include and Extend | Actor glyphs, use case ellipses and attached relationship routes |
+| Flowchart | Process, terminator, decision, input/output and guarded flow | Workflow silhouettes with directed branches and loops |
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout

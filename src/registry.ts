@@ -30,9 +30,11 @@ export const notation: Record<GraphType, Notation> = {
     edges: ['association', 'directed-association', 'generalization', 'include', 'extend', 'dependency', 'realization'],
     direction: 'right',
   },
+  flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output'], edges: ['control-flow'], direction: 'down' },
 };
 
 export function defaultRelation(type: GraphType): RelationKind {
+  if (type === 'flowchart') return 'control-flow';
   if (type === 'object') return 'link';
   if (type === 'composite-structure') return 'connector';
   return type === 'package' ? 'dependency' : 'association';

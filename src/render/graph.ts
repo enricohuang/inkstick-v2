@@ -15,6 +15,7 @@ import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './port
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
+import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 
@@ -73,6 +74,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     const header = [...markers, ...wrapMeasured(caption, 340, text)]
       .map(value => ({ text: value, underline: node.kind === 'object' }));
     if (node.kind === 'actor' || node.kind === 'usecase') return measureUseCase(node, header, text);
+    if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text);
     const plainPart = node.kind === 'part' && ![node.attributes, node.operations, node.body, node.constraints].some(rows => rows.length);
     const deployment = isDeploymentNode(node);
     const compartments = plainPart || deployment || ['package', 'component', 'artifact', 'system'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
@@ -183,6 +185,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   fitClassicComponentEnds(nodes, edges);
   fitInterfaceEnds(nodes, edges);
   fitUseCaseEnds(nodes, edges);
+  fitWorkflowEnds(nodes, edges);
   const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
   return {
     width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0), nodes, edges,
@@ -248,6 +251,10 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
       if (node.node.kind === 'package' || node.node.kind === 'system' || node.hasChildren) continue;
       if (node.node.kind === 'actor' || node.node.kind === 'usecase') {
         drawUseCase(canvas, node);
+        continue;
+      }
+      if (workflowShapes.has(node.node.kind)) {
+        drawWorkflow(canvas, node);
         continue;
       }
       const symbol = interfaceSymbol(node.node);

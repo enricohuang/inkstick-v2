@@ -60,7 +60,8 @@
             "composite-structure",
             "package",
             "deployment",
-            "use-case"
+            "use-case",
+            "flowchart"
           ]
         },
         "nodes": {
@@ -90,7 +91,11 @@
                   "execution-environment",
                   "actor",
                   "usecase",
-                  "system"
+                  "system",
+                  "process",
+                  "terminator",
+                  "decision",
+                  "input-output"
                 ]
               },
               "parent": {
@@ -371,7 +376,8 @@
                   "assembly",
                   "delegation",
                   "include",
-                  "extend"
+                  "extend",
+                  "control-flow"
                 ]
               },
               "label": {

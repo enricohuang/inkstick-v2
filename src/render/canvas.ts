@@ -56,6 +56,16 @@ export class Canvas {
     this.draw(this.generator.ellipse(center.x, center.y, width, height, paint));
   }
 
+  roundedRectangle(x: number, y: number, width: number, height: number, radius: number, key: string): void {
+    const right = x + width, bottom = y + height;
+    const corner = `A ${radius} ${radius} 0 0 1`;
+    const path = `M ${x + radius} ${y} H ${right - radius} ${corner} ${right} ${y + radius} ` +
+      `V ${bottom - radius} ${corner} ${right - radius} ${bottom} H ${x + radius} ` +
+      `${corner} ${x} ${bottom - radius} V ${y + radius} ${corner} ${x + radius} ${y} Z`;
+    const paint = this.options(key, { type: 'rectangle', width, height, rounded: true }, { fill: paper.node, fillStyle: 'solid' });
+    this.draw(this.generator.path(path, paint));
+  }
+
   arc(from: Point, to: Point, radius: number, key: string): void {
     const path = `M ${from.x} ${from.y} A ${radius} ${radius} 0 0 1 ${to.x} ${to.y}`;
     this.draw(this.generator.path(path, this.options(key, { type: 'path', width: radius * 2, height: radius * 2 })));

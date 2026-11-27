@@ -1,0 +1,18 @@
+{
+  "type": "flowchart",
+  "title": "Check a parcel barcode",
+  "nodes": [
+    { "id": "Arrive", "kind": "terminator", "label": "Parcel arrives" },
+    { "id": "Scan", "kind": "input-output", "label": "Read the barcode" },
+    { "id": "Check", "kind": "decision", "label": "Barcode readable?" },
+    { "id": "Record", "kind": "process", "label": "Record the pickup code" },
+    { "id": "Store", "kind": "terminator", "label": "Parcel registered" }
+  ],
+  "edges": [
+    { "from": "Arrive", "to": "Scan", "kind": "control-flow" },
+    { "from": "Scan", "to": "Check", "kind": "control-flow" },
+    { "from": "Check", "to": "Scan", "kind": "control-flow", "guard": "retry" },
+    { "from": "Check", "to": "Record", "kind": "control-flow", "guard": "readable" },
+    { "from": "Record", "to": "Store", "kind": "control-flow" }
+  ]
+}

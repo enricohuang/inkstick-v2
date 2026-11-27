@@ -41,6 +41,14 @@ export class GraphBuilder {
     return this.node('usecase', id, label, options);
   }
 
+  process(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('process', id, label, options);
+  }
+
+  decision(id: string, label = '', options: NodeOptions = {}): this {
+    return this.node('decision', id, label, options);
+  }
+
   component(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('component', id, label, options);
   }

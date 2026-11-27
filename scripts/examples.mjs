@@ -12,6 +12,7 @@ const examples = new Map([
   ['deployment', 'deployment.json'],
   ['deployment-bindings', 'deployment-bindings.json'],
   ['deployment-text', 'deployment.ink'],
+  ['flowchart', 'flowchart.json'],
   ['object', 'object.ink'],
   ['package', 'package.ink'],
   ['sequence', 'sequence.ink'],

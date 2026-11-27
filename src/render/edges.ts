@@ -25,6 +25,7 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
   merge: { source: 'none', target: 'open', dashed: true },
   include: { source: 'none', target: 'open', dashed: true },
   extend: { source: 'none', target: 'open', dashed: true },
+  'control-flow': { source: 'none', target: 'open', dashed: false },
 };
 
 export function edgeNotation(edge: DiagramEdge): EdgeNotation {

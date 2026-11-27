@@ -123,3 +123,9 @@ actor with `actor` or colons. Use a `rectangle` scope for the subject.
 `Base ..> Required : <<include>>` and `Extra ..> Base : <<extend>>`
 select the named relationships when both endpoints are use cases. The
 [compact parcel locker example](../examples/use-case.ink) shows both forms.
+
+Use `type: "flowchart"` for an ordered process with decisions. Set each
+`control-flow` edge's `from` and `to` to the source and destination IDs.
+Add a `guard` on a branch to display its condition. The builder's default
+`connect()` relation in a Flowchart is `control-flow`. Run the
+[barcode example](../examples/flowchart.json) with `npm run examples -- flowchart`.
