@@ -166,3 +166,23 @@ Nested `xmi:Any` content and UMLDI references still need the typed importer.
 ```sh
 node examples/semantic/diagram-xmi-schemas.mjs local-schemas
 ```
+
+#### Export and import complete artifact directories
+
+`prepareSemanticXmiExportArtifacts()` and
+`prepareSemanticXmiImportArtifacts()` return the full artifact set with its
+manifest. Set `includeSchemas: true` for the eight offline XSD files.
+
+The CLI accepts the same explicit profile, with `--xmi-schemas` for the
+schema set. Use a new output directory so the CLI can publish the complete
+set together.
+
+```sh
+profile=uml-2.5.1-umldi-dd-1.1-xmi-2.5-ptc-2014-09-21-diagram-name-tag
+node examples/semantic/diagram-library-xmi.mjs --document |
+  inkstick semantic-xmi-export - --profile "$profile" --xmi-schemas --output-dir library-export
+inkstick semantic-xmi-import library-export/bundle.json --output-dir library-import
+```
+
+Add `--diagram-profiles` to both commands to use the Profile-aware codec.
+On primary import of an expanded carrier, also pass `--expanded-profiles`.

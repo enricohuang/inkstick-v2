@@ -16,11 +16,16 @@ export function libraryInterchange() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const bundle = exportUmlDiagramXmi(libraryInterchange(), { profile: umlDiagramXmiProfile });
-  if (process.argv.includes('--bundle')) {
-    process.stdout.write(JSON.stringify(bundle, null, 2) + '\n');
+  const document = libraryInterchange();
+  if (process.argv.includes('--document')) {
+    process.stdout.write(JSON.stringify(document, null, 2) + '\n');
   } else {
-    const restored = importUmlDiagramXmi(bundle);
-    console.log(`${restored.document.resources[0].elements.length} diagram records across ${bundle.resources.length} XML documents`);
+    const bundle = exportUmlDiagramXmi(document, { profile: umlDiagramXmiProfile });
+    if (process.argv.includes('--bundle')) {
+      process.stdout.write(JSON.stringify(bundle, null, 2) + '\n');
+    } else {
+      const restored = importUmlDiagramXmi(bundle);
+      console.log(`${restored.document.resources[0].elements.length} diagram records across ${bundle.resources.length} XML documents`);
+    }
   }
 }

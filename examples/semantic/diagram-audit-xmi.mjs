@@ -24,14 +24,19 @@ export function auditedDiagram() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const bundle = exportUmlDiagramXmi(auditedDiagram(), { profile: umlDiagramXmiProfile, diagramProfiles: true });
-  if (process.argv.includes('--bundle')) {
-    process.stdout.write(JSON.stringify(bundle, null, 2) + '\n');
+  const document = auditedDiagram();
+  if (process.argv.includes('--document')) {
+    process.stdout.write(JSON.stringify(document, null, 2) + '\n');
   } else {
-    const { profile, resources } = bundle;
-    const loaded = importUmlDiagramXmi({ profile, resources }, { diagramProfiles: true, expandedProfiles: true });
-    for (const instance of loaded.document.model.profileData.instances) {
-      console.log(`${instance.id} applies to ${instance.base.ref} with ${instance.baseProperties.length} active role`);
+    const bundle = exportUmlDiagramXmi(document, { profile: umlDiagramXmiProfile, diagramProfiles: true });
+    if (process.argv.includes('--bundle')) {
+      process.stdout.write(JSON.stringify(bundle, null, 2) + '\n');
+    } else {
+      const { profile, resources } = bundle;
+      const loaded = importUmlDiagramXmi({ profile, resources }, { diagramProfiles: true, expandedProfiles: true });
+      for (const instance of loaded.document.model.profileData.instances) {
+        console.log(`${instance.id} applies to ${instance.base.ref} with ${instance.baseProperties.length} active role`);
+      }
     }
   }
 }

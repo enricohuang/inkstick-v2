@@ -17,8 +17,8 @@ const usage = `Inkstick — declarative UML diagrams
 
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
   inkstick schema [-o schema.json]
-  inkstick semantic-xmi-export <model.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR]
-  inkstick semantic-xmi-import <bundle.json|-> [-o import.json | --output-dir NEW_DIR]
+  inkstick semantic-xmi-export <model-or-diagrams.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
+  inkstick semantic-xmi-import <bundle.json|-> [-o import.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-profile-edit <request.json|-> [-o result.json] [--json]
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png] [--scale NUMBER] [--renderer inkstick|excalidraw]
@@ -76,7 +76,10 @@ const xmiLimitFlags = {
   'max-xmi-elements': 'maxElements',
   'max-xmi-nodes': 'maxXmlNodes',
 } as const;
-const xmiSharedFlags = ['output-dir', 'max-profile-steps', 'complete-profiles', ...Object.keys(xmiLimitFlags)];
+const xmiSharedFlags = [
+  'output-dir', 'max-profile-steps', 'complete-profiles', 'diagram-profiles',
+  'xmi-schemas', 'max-xmi-steps', ...Object.keys(xmiLimitFlags),
+];
 const xmiExportFlags = ['profile', 'loss-mode', 'extensions', 'extension-decision'];
 const xmiImportFlags = ['expanded-profiles', 'xmi-identities'];
 
@@ -101,6 +104,9 @@ async function main(): Promise<void> {
       'expanded-profiles': { type: 'boolean' },
       'complete-profiles': { type: 'boolean' },
       'xmi-identities': { type: 'string' },
+      'diagram-profiles': { type: 'boolean' },
+      'xmi-schemas': { type: 'boolean' },
+      'max-xmi-steps': { type: 'string' },
       'max-profile-steps': { type: 'string' },
       'max-xmi-bytes': { type: 'string' },
       'max-xmi-depth': { type: 'string' },
@@ -123,6 +129,9 @@ async function main(): Promise<void> {
     if (values.output !== undefined && values['output-dir'] !== undefined) {
       throw new Error('Choose -o JSON_FILE or --output-dir NEW_DIR.');
     }
+    if (values['xmi-schemas'] && !values['output-dir']) {
+      throw new Error('--xmi-schemas requires --output-dir NEW_DIR.');
+    }
     const lossMode = values['loss-mode'];
     if (lossMode !== undefined && lossMode !== 'strict' && lossMode !== 'allow') {
       throw new Error('--loss-mode must be strict or allow.');
@@ -144,6 +153,9 @@ async function main(): Promise<void> {
     const options = {
       limits,
       sourceName,
+      diagramProfiles: values['diagram-profiles'] ? true as const : undefined,
+      includeSchemas: values['xmi-schemas'],
+      maxSteps: values['max-xmi-steps'] === undefined ? undefined : Number(values['max-xmi-steps']),
       maxProfileSteps: values['max-profile-steps'] === undefined ? undefined : Number(values['max-profile-steps']),
       completeApplications: values['complete-profiles'],
     };

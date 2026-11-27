@@ -111,6 +111,7 @@ export {
   prepareSemanticXmiExportArtifacts, prepareSemanticXmiImportArtifacts,
   type SemanticXmiProfile, type SemanticXmiExportOptions,
   type SemanticXmiExportArtifacts, type SemanticXmiImportArtifacts,
+  type DiagramXmiArtifactManifest, type DiagramXmiExportArtifacts, type DiagramXmiImportArtifacts,
 } from './semantic/semantic-xmi-artifacts.js';
 export {
   getUmlDiagramInterchangeCatalog, uml251DiagramCatalogProfile,
