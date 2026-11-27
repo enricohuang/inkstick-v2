@@ -955,3 +955,14 @@ node dist/cli.js semantic-inspect parcel-merge.json --json --package-merge-trait
 
 Send `packageMergeTraits` with the same reference pairs to the SDK
 inspection function or to `inkstick_semantic_inspect`.
+
+`expandPackageMergeTree` builds an immutable copy plan using a caller's
+graph adapter. The plan retains origin IDs, receiver order and each
+child's ownership role. Match keys come from the adapter's namespace and
+metatype rules. The adapter can exclude roles that its transformation
+will synthesize. Run the graph-only example to inspect the combined
+Order and its two source identities.
+
+```sh
+node examples/semantic/package-copy-plan.mjs
+```

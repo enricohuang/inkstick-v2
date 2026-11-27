@@ -213,3 +213,7 @@ export {
 } from './semantic/package-merge-traits.js';
 export { selectPackageMergeType, type PackageMergeTypeGraph, type PackageMergeTypeSelection } from './semantic/package-merge-types.js';
 export { NativePackageMergeIndex, type NativePackageMergeTraitProjection } from './semantic/package-merges.js';
+export {
+  expandPackageMergeTree, combinePackageMergeCopyNodes,
+  type PackageMergeSourceNode, type PackageMergeCopyNode, type PackageMergeExpansionGraph,
+} from './semantic/package-merge-expansion-graph.js';
