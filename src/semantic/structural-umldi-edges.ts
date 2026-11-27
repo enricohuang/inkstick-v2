@@ -29,6 +29,8 @@ export interface StructuralUmlDiEdgeBinding {
   readonly kind:
     | 'relationship'
     | 'association'
+    | 'association-class-relationship'
+    | 'association-class-attachment'
     | 'relationship-label'
     | 'end-role'
     | 'end-multiplicity'
@@ -214,8 +216,9 @@ export function structuralUmlDiEdgeFragments(
     element: UmlModelIdentity,
     source: Endpoint,
     target: Endpoint,
-    kind: 'relationship' | 'association' | 'nary-leg',
+    kind: 'relationship' | 'association' | 'nary-leg' | 'association-class-relationship' | 'association-class-attachment',
     ends?: readonly (NativeAssociationEndBinding | undefined)[],
+    attachment?: Pick<PlacedEdge, 'points' | 'labels'> & { edge: Pick<PlacedEdge['edge'], 'from' | 'to'> },
   ) => {
     spend();
     if (handled.has(presentationId))
@@ -226,7 +229,7 @@ export function structuralUmlDiEdgeFragments(
         'invalid-model',
         element,
       );
-    const edge = placed.get(presentationId);
+    const edge = attachment ?? placed.get(presentationId);
     if (!edge)
       fail(
         'structural-umldi-edge-geometry',
@@ -414,6 +417,41 @@ export function structuralUmlDiEdgeFragments(
       'association',
       b.ends,
     );
+  }
+  for (const binding of projection.associationClasses ?? []) {
+    spend();
+    const { associationClass: element, presentationId: box, relationshipPresentationId: path, occurrenceId, ends } = binding;
+    if (model.get(key(element))?.metaclass !== 'AssociationClass' || ends.length !== 2) {
+      fail('structural-umldi-compound-association-class', 'A compound classifier must bind a binary native AssociationClass.',
+        '/projection/associationClasses', 'invalid-model', element);
+    }
+    const classifier = endpoint(box, occurrenceId, element);
+    emit(path, occurrenceId, element,
+      endpoint(ends[0]!.presentationId, ends[0]!.occurrenceId, ends[0]!.type),
+      endpoint(ends[1]!.presentationId, ends[1]!.occurrenceId, ends[1]!.type),
+      'association-class-relationship', ends);
+    const links = (layout.associationClassLinks ?? []).filter(link => {
+      spend();
+      return layout.edges[link.edgeIndex]?.edge.id === path;
+    });
+    if (links.length !== 1) {
+      fail('structural-umldi-compound-attachment', 'The native AssociationClass needs exactly one measured attachment.',
+        '/layout/associationClassLinks', links.length ? 'invalid-model' : 'inconclusive', element);
+    }
+    const link = links[0]!;
+    const attachment = binding.attachment;
+    if (attachment.fromRelationship !== path || attachment.toClassifier !== box || attachment.direction !== 'undirected' ||
+      attachment.canonicalModelObject !== false || link.classifier !== box) {
+      fail('structural-umldi-compound-attachment-endpoints', 'Measured attachment roles must agree with the compound projection.',
+        '/projection/associationClasses/attachment', 'invalid-model', element);
+    }
+    // UML 2.5.1 §B.7.16.3 permits a UMLDiagramElement at each UMLEdge end.
+    // Use the measured Association path and Classifier shape as the ends.
+    // Both records describe the same native AssociationClass.
+    emit('attachment_' + path, occurrenceId, element,
+      { diagram: ref('edge_' + path), element, presentationId: path, occurrenceId },
+      classifier, 'association-class-attachment', undefined,
+      { edge: { from: path, to: box }, points: link.points, labels: [] });
   }
   for (const b of projection.naryAssociations ?? []) {
     spend();

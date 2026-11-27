@@ -173,6 +173,10 @@ export function structuralUmlDiView(
         b!.element,
       );
   }
+  if ((layout.associationClassLinks?.length ?? 0) !== (projection.associationClasses?.length ?? 0)) {
+    fail('compound-attachments', 'Every measured AssociationClass attachment needs a single native binding.',
+      '/layout/associationClassLinks', 'invalid-model');
+  }
   const classifiers = structuralUmlDiClassifierFragments(projection, layout, context),
     edges = structuralUmlDiEdgeFragments(projection, layout, classifiers, context);
   if (edges.unmappedPresentations.length)

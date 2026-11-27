@@ -21,13 +21,14 @@ const U = 'http://www.omg.org/spec/UML/20161101/UMLDI.xmi';
 const owned = U + '#UMLDiagramElement-ownedElement';
 const key = (id: UmlModelIdentity) => JSON.stringify([id.resource, id.ref]);
 const copy = (id: UmlModelIdentity) => ({ resource: id.resource, ref: id.ref });
-const kinds = new Set(['class', 'interface', 'enumeration', 'datatype']);
+const kinds = new Set(['class', 'interface', 'enumeration', 'datatype', 'association-class']);
 const classes = new Set([
   'Class',
   'Interface',
   'Enumeration',
   'DataType',
   'PrimitiveType',
+  'AssociationClass',
 ]);
 export interface StructuralUmlDiFragmentBinding {
   readonly kind: 'classifier' | 'name' | 'member' | 'compartment';

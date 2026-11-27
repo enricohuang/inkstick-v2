@@ -816,3 +816,10 @@ node dist/cli.js semantic-render loan-class.json --view loan-details \
 ```
 
 Use the same Boolean options in the SDK and in `inkstick_semantic_render`.
+
+To include measured UMLDI for the same view, pass
+`--umldi '{"resource":"urn:example:loan-diagram","diagramId":"Loan"}'`.
+The bundle links the attachment from the measured Association path to the
+Classifier shape and records its waypoints. Both the path and the attachment
+refer to the native AssociationClass.
+[OMG UML 2.5.1 Annex B §B.7.16](https://www.omg.org/spec/UML/2.5.1/PDF)
