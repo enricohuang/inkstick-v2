@@ -157,9 +157,27 @@ node dist/cli.js render examples/sequence.ink -o output/sequence.svg
 The [coverage table](docs/coverage.md) lists the available renderer and
 authoring paths.
 
+## Workflow and interaction views
+
+Run the [Activity branch](examples/activity-conditional.ink),
+[State transitions](examples/state.ink), and [Interaction Overview](examples/interaction-overview.json).
+The [Communication example](examples/communication.json) shows numbered messages.
+The [Timing example](examples/timing.json) shows state tracks and a duration constraint.
+
+```sh
+npm run examples -- activity-conditional state-text interaction-overview communication timing
+```
+
+The [Profile example](examples/profile.json) declares two candidate Extension
+roles for a stereotype definition.
+
+```sh
+npm run examples -- profile
+```
+
 ## PNG output
 
-Render either diagram family as PNG by choosing a `.png` output path.
+Render a diagram as PNG by choosing a `.png` output path.
 Use `--scale` to increase the pixel dimensions of the measured scene.
 
 ```sh
@@ -195,7 +213,13 @@ for an SVG resource or a PNG image.
 Inspect UML 2.3, 2.4, 2.5, and 2.5.1 metamodel facts through the SDK.
 See the [metamodel guide](docs/metamodel.md) for an example and the exact
 capability boundary. The [native resource guide](docs/semantic-resources.md)
-shows canonical JSON and explicit identity lookup.
+shows canonical JSON and explicit identity lookup. Try its standard primitive
+library and exact value query examples after building.
+
+```sh
+node examples/semantic/standard-primitives.mjs
+node examples/semantic/shipping-label.mjs
+```
 
 ## Verify and package locally
 
@@ -212,8 +236,16 @@ inputs and entry points before producing an npm-format archive.
 
 ## Attribution
 
-The Class generalization semantics follow §9.2.3.2 and §9.9.4.8 of the
-[OMG UML 2.5.1 specification](https://www.omg.org/spec/UML/2.5.1/About-UML).
+Inkstick follows the OMG UML metamodel and uses its normative machine-readable
+artifacts for metamodel reflection. The rendering and query source cites the
+sections for each implemented rule, including Generalization (§§9.2.3.2 and
+9.9.4.8), Profile Extension (§12.3.4), and interaction notation (Chapter 17).
+See the [OMG UML 2.5.1 specification](https://www.omg.org/spec/UML/2.5.1/About-UML)
+and the [metamodel artifact inventory](docs/metamodel.md).
+
+Compact text accepts documented PlantUML spellings for a subset of diagram
+notation. See the [PlantUML Class syntax](https://plantuml.com/class-diagram)
+and [PlantUML Sequence syntax](https://plantuml.com/sequence-diagram).
 
 The default renderer uses Kalam by Indian Type Foundry. See the full
 [third-party notices](THIRD_PARTY_NOTICES.md) for sources and licenses.
