@@ -27,7 +27,7 @@
     "examples"
   ],
   "scripts": {
-    "build": "tsc && node scripts/schema.mjs && node scripts/check-semantic-catalog.mjs && node scripts/build-fingerprint.mjs",
+    "build": "node scripts/prune-build.mjs && tsc && node scripts/schema.mjs && node scripts/check-semantic-catalog.mjs && node scripts/build-fingerprint.mjs",
     "test": "node --test test/*.test.mjs",
     "examples": "node scripts/examples.mjs",
     "verify": "npm run build && npm test && npm run examples",

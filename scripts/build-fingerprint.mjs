@@ -21,6 +21,7 @@ export async function buildFingerprint(root = process.cwd()) {
     ...await files(root, 'third_party'),
     ...await files(root, 'schema'),
     'package.json', 'package-lock.json', 'tsconfig.json', 'scripts/schema.mjs', 'scripts/check-semantic-catalog.mjs',
+    'scripts/build-fingerprint.mjs', 'scripts/prune-build.mjs',
   ];
   // Frame each byte sequence by its path and length so changes to file
   // boundaries cannot be mistaken for an unchanged build input.
