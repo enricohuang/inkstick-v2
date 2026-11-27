@@ -537,3 +537,21 @@ node examples/semantic/library-interface-view.mjs --svg --excalidraw > lending-c
 The [Interface option schema](../schema/interface-view-options-v1.json)
 includes the `maxInterfaceSteps` bound. Use one visible occurrence per
 directed endpoint in the same view.
+
+### Display applied stereotypes and selected tags
+
+Class projections include captions for applied stereotypes. Select a tag with
+its application and Property identities in `profileDisplay.taggedValues`.
+The binding reports the effective value and whether it came from the tag's
+default. Use `qualifiedNames: 'always'` to display the Profile name even when
+the stereotype name is unambiguous. An appearance option can hide application
+captions while preserving the workspace and the underlying values.
+[OMG UML 2.5.1 §12.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-profile-view.mjs
+node examples/semantic/library-profile-view.mjs --svg > catalogue-review.svg
+```
+
+The example shows the same native Book twice. Its two captions refer to the
+same stereotype application, so a single model edit updates both occurrences.

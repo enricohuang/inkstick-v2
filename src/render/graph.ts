@@ -25,7 +25,7 @@ export interface PlacedNode {
   y: number;
   width: number;
   height: number;
-  header: { text: string; underline: boolean }[];
+  header: { text: string; underline: boolean; italic?: boolean }[];
   headerHeight: number;
   depth: number;
   hasChildren: boolean;
@@ -61,7 +61,13 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   const measurements = diagram.nodes.map(node => {
     const label = node.label ?? node.id;
     const caption = node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label;
-    if (interfaceSymbol(node)) return measureInterfaceSymbol(node, caption, text);
+    const explicitLabels = node.stereotypes?.map(value => {
+      if (typeof value === 'string') return `«${value}»`;
+      const label = value.label ?? value.name;
+      if (value.delimiters === 'none') return label;
+      return value.delimiters === 'angle' ? `<<${label}>>` : `«${label}»`;
+    });
+    if (interfaceSymbol(node)) return measureInterfaceSymbol(node, caption, text, explicitLabels);
     // UML 2.5.1 §9.8.4 uses an underlined instance heading. Layout still
     // measures the text and keeps the class-like label separate from the ID.
     const keywords: Partial<Record<DiagramNode['kind'], string>> = {
@@ -72,8 +78,15 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     const keyword = keywords[node.kind];
     const stereotype = node.stereotype ? `«${node.stereotype}»` : undefined;
     const markers = [...new Set([keyword, stereotype].filter(value => value !== undefined))];
-    const header = [...markers, ...wrapMeasured(caption, 340, text)]
-      .map(value => ({ text: value, underline: node.kind === 'object' }));
+    const heading = (text: string) => ({ text, underline: node.kind === 'object', italic: node.abstract });
+    // The same measured rows paint the explicit labels, including multi-line
+    // tag captions. Name emphasis belongs to the heading, not those labels.
+    const header = [
+      ...(explicitLabels
+        ? explicitLabels.flatMap(value => wrapMeasured(value, 340, text).map(text => ({ text, underline: false })))
+        : markers.map(heading)),
+      ...wrapMeasured(caption, 340, text).map(heading),
+    ];
     if (node.kind === 'actor' || node.kind === 'usecase') return measureUseCase(node, header, text);
     if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text);
     const plainPart = node.kind === 'part' && ![node.attributes, node.operations, node.body, node.constraints].some(rows => rows.length);
@@ -302,8 +315,8 @@ function drawClassifierNode(canvas: Canvas, node: PlacedNode): void {
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.5 use rounded State outlines.
     if (node.node.kind === 'state') canvas.roundedRectangle(node.x, node.y, node.width, node.height, 14, node.node.id);
     else canvas.rectangle(node.x, node.y, node.width, node.height, node.node.id);
-    node.header.forEach(({ text, underline }, index) =>
-      canvas.text(text, node.x + node.width / 2, node.y + 11 + index * LINE_HEIGHT, undefined, 'center', { italic: node.node.abstract, underline }));
+    node.header.forEach(({ text, underline, italic }, index) =>
+      canvas.text(text, node.x + node.width / 2, node.y + 11 + index * LINE_HEIGHT, undefined, 'center', { italic, underline }));
     // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
     // rows inside the same measured compartments used for routing.
     let y = node.y + node.headerHeight;

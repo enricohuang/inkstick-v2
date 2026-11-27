@@ -14,8 +14,9 @@ export function interfaceSymbol(node: DiagramNode): InterfaceSymbol | undefined 
   if (node.kind === 'provided-interface' || node.interfaceNotation === 'circle') return 'provided';
 }
 
-export function measureInterfaceSymbol(node: DiagramNode, caption: string, text: TextMetrics) {
-  const header = wrapMeasured(caption, 250, text).map(value => ({ text: value, underline: false }));
+export function measureInterfaceSymbol(node: DiagramNode, caption: string, text: TextMetrics, labels: readonly string[] = []) {
+  const header = [...labels, caption].flatMap(value => wrapMeasured(value, 250, text))
+    .map(value => ({ text: value, underline: false }));
   const height = labelOffset + header.length * LINE_HEIGHT + 5;
   return {
     node, header, width: Math.max(78, ...header.map(line => text.measure(line.text) + 20)),

@@ -48,6 +48,10 @@ export function validateModel(input: unknown): ValidationResult {
         `Use one of: ${allowed.nodes.join(', ')}.`);
     }
     if (nodes.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
+    if (node.stereotype !== undefined && node.stereotypes !== undefined) {
+      add('stereotype-conflict', `nodes.${index}.stereotypes`, 'A node cannot specify both single and ordered stereotype labels.',
+        'Use stereotype for one label or stereotypes for ordered labels.');
+    }
     if (node.interfaceNotation && (node.kind !== 'interface' || diagram.type !== 'class')) {
       add('interface-circle-owner', `nodes.${index}.interfaceNotation`, 'Circle classifier notation requires an interface in a class or mixed object view.',
         'Use an interface node in a class diagram; component views have provided/required interface nodes.');

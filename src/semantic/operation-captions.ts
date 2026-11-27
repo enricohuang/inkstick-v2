@@ -15,6 +15,7 @@ import {
 } from './resources.js';
 import type { NativeReferenceRelations } from './relations.js';
 import type { UmlModelIdentity } from './ownership.js';
+import type { NativeProfileCaptions } from './profile-captions.js';
 
 export interface NativeOperationPartBinding {
   readonly parameter: UmlModelIdentity;
@@ -212,6 +213,7 @@ export class NativeOperationCaptions {
     readonly document: UmlModelDocument,
     readonly relations: NativeReferenceRelations,
     readonly maxSteps: number,
+    readonly profiles?: NativeProfileCaptions,
   ) {
     this.#references = new SemanticReferenceIndex(document);
     this.#bounds = new NativeMultiplicityIndex(document);
@@ -329,6 +331,9 @@ export class NativeOperationCaptions {
           );
         text += value;
       };
+      for (const caption of this.profiles?.captions(identity, presentationId, occurrenceId, memberKey) ?? []) {
+        append(caption.label.replaceAll('\n', ' ') + ' ');
+      }
       const visibility = this.#scalar(operation, 'visibility'),
         symbols: Record<string, string> = { public: '+', private: '−', protected: '#', package: '~' };
       append(typeof visibility === 'string' ? symbols[visibility] + ' ' : '');
@@ -356,6 +361,12 @@ export class NativeOperationCaptions {
           name = p.properties.name?.[0] as string | undefined,
           value = this.#bounds.multiplicity(parameter),
           start = text.length;
+        // The Parameter span includes its own prefix, keeping it selectable
+        // independently of the Operation caption and the rendered line breaks.
+        const captionKey = memberKey + '.parameter:' + JSON.stringify([parameter.resource, parameter.ref]);
+        for (const caption of this.profiles?.captions(parameter, presentationId, occurrenceId, captionKey) ?? []) {
+          append(caption.label.replaceAll('\n', ' ') + ' ');
+        }
         if (!isReturn) {
           append(direction);
           if (name !== undefined) append(' ' + name);

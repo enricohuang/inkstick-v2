@@ -1,5 +1,6 @@
 import { NativeInterfaceViews, parseNativeInterfaceViewOptions, type NativeInterfaceBinding, type NativeInterfaceRealizationBinding } from './interface-views.js';
 import { NativeOperationCaptions, parseNativeOperationViewOptions, type NativeOperationBinding } from './operation-captions.js';
+import { NativeProfileCaptions, type NativeProfileCaptionBinding, type NativeProfileDisplay } from './profile-captions.js';
 import { GraphSchema, type GraphDiagram, type DiagramNode, type Member } from '../model.js';
 import { getUmlMetamodelCatalog } from './catalog.js';
 import { immutableData } from './immutable.js';
@@ -17,6 +18,7 @@ export interface NativeClassViewOptions {
   readonly maxOperationSteps?: number;
   readonly showInterfaces?: boolean;
   readonly maxInterfaceSteps?: number;
+  readonly profileDisplay?: NativeProfileDisplay;
   readonly nodeStyles?: Readonly<Record<string, NonNullable<DiagramNode['style']>>>;
   readonly maxReferenceFacts?: number;
 }
@@ -46,6 +48,7 @@ export interface NativeClassViewProjection {
   readonly operations?: readonly NativeOperationBinding[];
   readonly interfaces?: readonly NativeInterfaceBinding[];
   readonly interfaceRealizations?: readonly NativeInterfaceRealizationBinding[];
+  readonly profileApplications?: readonly NativeProfileCaptionBinding[];
   readonly capabilities: {
     readonly classViewProjection: true;
     readonly operationProjection: boolean;
@@ -134,8 +137,11 @@ export function projectNativeClassView(
   const catalog = getUmlMetamodelCatalog(bound.document.model.umlVersion),
     references = new SemanticReferenceIndex(bound.document.model),
     multiplicities = new NativeMultiplicityIndex(bound.document.model);
+  const profileCaptions = new NativeProfileCaptions(bound.document.model, options.profileDisplay, {
+    maxReferenceFacts: options.maxReferenceFacts,
+  });
   const operationCaptions = operationOptions.showOperations
-    ? new NativeOperationCaptions(bound.document.model, bound.relations(), operationOptions.maxOperationSteps)
+    ? new NativeOperationCaptions(bound.document.model, bound.relations(), operationOptions.maxOperationSteps, profileCaptions)
     : undefined;
   const interfaceViews = interfaceOptions.showInterfaces
     ? new NativeInterfaceViews(bound, interfaceOptions.maxInterfaceSteps)
@@ -269,11 +275,14 @@ export function projectNativeClassView(
         ];
         // UML 2.5.1 §9.5.4 defines Property notation. Include the resolved
         // multiplicity and modifiers in the literal row, using its own style.
-        const display =
+        const nativeDisplay =
           (typeof visibility === 'string' ? visibilitySymbols[visibility] + ' ' : '') +
           (flag(property, 'isDerived') ? '/' : '') + nativeName +
           (typeName === undefined ? '' : ': ' + typeName) + ` [${range}]` +
           (modifiers.length ? ' {' + modifiers.join(', ') + '}' : '');
+        const memberKey = `attributes.${attributes.length}`;
+        const captions = profileCaptions.captions(memberIdentity, id, occurrence.id, memberKey);
+        const display = [...captions.map(caption => caption.label.replaceAll('\n', ' ')), nativeDisplay].join(' ');
         if (display.length > 8000)
           fail(
             'profile-caption-character-limit',
@@ -281,7 +290,7 @@ export function projectNativeClassView(
             '/occurrences',
             'inconclusive',
           );
-        memberBindings.push({ presentationId: id, memberKey: `attributes.${attributes.length}`, element: memberIdentity });
+        memberBindings.push({ presentationId: id, memberKey, element: memberIdentity });
         attributes.push({ name: property.id, display, literalPrefix: true, displayKind: 'field', static: flag(property, 'isStatic') });
       }
     }
@@ -294,12 +303,14 @@ export function projectNativeClassView(
     const style = options.nodeStyles && Object.hasOwn(options.nodeStyles, occurrence.id)
       ? options.nodeStyles[occurrence.id]
       : undefined;
+    const captions = profileCaptions.captions(occurrence.element, id, occurrence.id);
     return {
       id,
       kind: interfaceNode ? 'interface' : classNode ? 'class' : 'package',
       label: occurrence.nativeName ?? '',
       ...(memberNode ? { abstract: flag(element, 'isAbstract') } : { container: true }),
       ...(element.metaclass === 'Model' ? { stereotype: 'model' } : {}),
+      ...(captions.length ? { stereotypes: captions.map(caption => ({ ...caption, delimiters: 'none' })) } : {}),
       ...(occurrence.parent === undefined ? {} : { parent: presentationId(occurrence.parent) }),
       attributes,
       ...(operations ? { operations } : {}),
@@ -391,6 +402,7 @@ export function projectNativeClassView(
     relationships: relationshipBindings,
     ...(operationCaptions ? { operations: operationCaptions.bindings } : {}),
     ...(interfaceViews ? { interfaces: interfaceViews.bindings, interfaceRealizations: interfaceViews.realizations } : {}),
+    ...(bound.document.model.profileData ? { profileApplications: profileCaptions.bindings } : {}),
     capabilities: {
       classViewProjection: true,
       operationProjection: bound.document.model.umlVersion === '2.5.1',

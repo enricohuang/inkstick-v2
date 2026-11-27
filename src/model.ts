@@ -61,6 +61,19 @@ export const PortSchema = z.strictObject({
 });
 export type Port = z.infer<typeof PortSchema>;
 
+/** Ordered display labels carry selector names independently of their printed text. */
+export const StereotypeSchema = z.union([
+  text.min(1),
+  z.strictObject({
+    name: text,
+    label: text.optional(),
+    delimiters: z.enum(['guillemet', 'angle', 'none']).optional(),
+  }),
+]);
+export type Stereotype = z.infer<typeof StereotypeSchema>;
+export const NodeStereotypeSchema = StereotypeSchema;
+export type NodeStereotype = Stereotype;
+
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
@@ -73,6 +86,7 @@ export const NodeSchema = z.strictObject({
   interfaceNotation: z.literal('circle').optional(),
   classifierSymbol: z.literal('circle').optional(),
   stereotype: text.optional(),
+  stereotypes: z.array(NodeStereotypeSchema).min(1).max(64).optional(),
   visibility: VisibilitySchema.optional(),
   attributes: z.array(MemberSchema).default([]),
   operations: z.array(MemberSchema).default([]),

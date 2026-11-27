@@ -80,6 +80,7 @@ export {
 export { NativeOwnershipRepository, NativeOwnershipTransaction } from './semantic/native-repository.js';
 export { NativeProfileRepository } from './semantic/profile-repository.js';
 export { editNativeProfiles, nativeProfileEditRequestSchema, type NativeProfileEditRequest, type NativeProfileEditResult } from './semantic/profile-edits.js';
+export { parseNativeProfileDisplay, type NativeProfileDisplay, type NativeProfileCaptionBinding } from './semantic/profile-captions.js';
 export { exportNativeXmi, importNativeXmi } from './semantic/xmi.js';
 export {
   getNativeXmiIdentityCapabilities, type NativeXmiIdentityOptions,

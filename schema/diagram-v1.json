@@ -168,6 +168,45 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "stereotypes": {
+                "minItems": 1,
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 8000
+                        },
+                        "label": {
+                          "type": "string",
+                          "maxLength": 8000
+                        },
+                        "delimiters": {
+                          "type": "string",
+                          "enum": [
+                            "guillemet",
+                            "angle",
+                            "none"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
               "visibility": {
                 "type": "string",
                 "enum": [
