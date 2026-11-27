@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { inspectNativeDocument } from './inspect.js';
+import { nativeNodeQueryNames } from './node-query-requests.js';
 import { editNativeProfiles, type NativeProfileEditResult } from './profile-edits.js';
 import { readSemanticJson, semanticReferenceSchema, SemanticDataError } from './resources.js';
 import { nativeValueQueryNames } from './value-specifications.js';
@@ -16,7 +17,7 @@ export function registerNativeInspectionTool(
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean },
 ): void {
   server.registerTool('inkstick_semantic_inspect', {
-    description: 'Inspect passive native UML model, workspace or diagram JSON. Select literal queries, redefinition and Activity checks, Template transfers, effective Classifier composition and copied or normalized PackageMerge results. Optional profileEdits returns an atomic edited model.',
+    description: 'Inspect passive native UML model, workspace or diagram JSON. Select literal and node queries, redefinition and structured Activity checks, Template transfers, effective Classifier composition and copied or normalized PackageMerge results. Optional profileEdits returns an atomic edited model.',
     annotations,
     inputSchema: z.strictObject({
       model: z.unknown(),
@@ -44,6 +45,13 @@ export function registerNativeInspectionTool(
       redefinitionChecks: z.boolean().optional(),
       activityChecks: z.boolean().optional(),
       controlNodeChecks: z.boolean().optional(),
+      pinChecks: z.boolean().optional(),
+      loopChecks: z.boolean().optional(),
+      conditionalChecks: z.boolean().optional(),
+      nodeQueries: z.array(z.strictObject({
+        node: semanticReferenceSchema,
+        query: z.string().min(1).describe('Node queries: ' + nativeNodeQueryNames.join(', ')),
+      })).optional(),
       diagramRules: z.boolean().optional(),
       profileEdits: z.unknown().optional(),
       completeApplications: z.boolean().optional(),

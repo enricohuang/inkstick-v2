@@ -1059,3 +1059,20 @@ and bounds. The conditional example checks the Clause's Boolean decider and
 pairs each body output with an equally positioned result Pin. Both reports
 carry the metamodel rule IDs and source locations. See §§16.14.11, 16.14.15,
 and 16.14.30. [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+Inspect these reports from a versioned model through the SDK, CLI or MCP.
+Use `--loop-checks`, `--conditional-checks`, and `--pin-checks` with
+`--json`. The SDK and `inkstick_semantic_inspect` accept the corresponding
+Boolean options `loopChecks`, `conditionalChecks`, and `pinChecks`.
+
+```sh
+node examples/semantic/parcel-structured-checks.mjs --conditional-model |
+  node dist/cli.js semantic-inspect - --json --conditional-checks
+node examples/semantic/parcel-action-queries.mjs --model |
+  node dist/cli.js semantic-inspect - --json --pin-checks \
+    --node-queries '[{"node":{"ref":"scan"},"query":"sourceNodes"}]'
+```
+
+Pass `nodeQueries` as an array of `{node, query}` records in the SDK or MCP.
+Unqualified references are resolved within the model's sole resource when
+there is one. Use `{resource, ref}` to select a node in a multi-resource model.

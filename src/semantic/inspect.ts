@@ -3,10 +3,13 @@ import { NativeAssociationIndex } from './associations.js';
 import { NativeCallActionIndex } from './calls.js';
 import { getUmlMetamodelCatalog, type SemanticUmlRelease } from './catalog.js';
 import { NativeClassifierIndex } from './classifiers.js';
+import { NativeConditionalIndex, type NativeConditionalReport } from './conditionals.js';
 import { diagramInspectionFailure, inspectUmlDiagramDocument, type UmlDiagramInspection } from './diagram-index.js';
 import { immutableData } from './immutable.js';
 import { NativeInstanceIndex } from './instances.js';
+import { NativeLoopIndex, type NativeLoopReport } from './loops.js';
 import { NativeMultiplicityIndex, type NativeMultiplicityResult } from './multiplicity.js';
+import { parseNativeNodeQueryRequests, type NativeNodeQueryRequest, type NativeNodeQueryResult } from './node-query-requests.js';
 import { NativeOperationIndex } from './operations.js';
 import type { NativePackageMergeResult } from './package-merge-expansion.js';
 import {
@@ -16,6 +19,7 @@ import {
 import { NativePackageMergeIndex, type NativePackageMergeTraitProjection } from './package-merges.js';
 import { assertNativePackageMergeTopology } from './package-merge-native-graph.js';
 import { NativeOwnershipIndex, type UmlModelIdentity } from './ownership.js';
+import { NativePinIndex, type NativePinReport } from './pins.js';
 import { NativePortIndex } from './ports.js';
 import type { NativePrimitiveSlotReport } from './primitive-slots.js';
 import { NativeProfileApplicationIndex, type NativeProfileApplicationReport } from './profile-applications.js';
@@ -56,6 +60,10 @@ export interface NativeInspectionOptions {
   readonly redefinitionChecks?: boolean;
   readonly activityChecks?: boolean;
   readonly controlNodeChecks?: boolean;
+  readonly pinChecks?: boolean;
+  readonly loopChecks?: boolean;
+  readonly conditionalChecks?: boolean;
+  readonly nodeQueries?: readonly NativeNodeQueryRequest[] | string;
 }
 
 const facetIds = [
@@ -87,6 +95,10 @@ export interface NativeUmlInspection {
   readonly taggedValues?: NativeProfileTagReport;
   readonly redefinitions?: NativeRedefinitionReport;
   readonly activities?: NativeActivityReport;
+  readonly pins?: NativePinReport;
+  readonly loops?: NativeLoopReport;
+  readonly conditionals?: NativeConditionalReport;
+  readonly nodeQueries?: readonly NativeNodeQueryResult[];
   readonly packageMergeTraits?: readonly NativePackageMergeTraitProjection[];
   readonly packageMergeExpansions?: readonly NativePackageMergeResult[];
   readonly valueQueries?: readonly NativeValueQueryResult[];
@@ -94,7 +106,8 @@ export interface NativeUmlInspection {
 }
 
 type ModelEvidence = Pick<NativeUmlInspection, 'primitiveSlots' | 'propertySubsetting' | 'profileApplications' |
-  'taggedValues' | 'packageMergeTraits' | 'packageMergeExpansions' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions' | 'activities'>;
+  'taggedValues' | 'packageMergeTraits' | 'packageMergeExpansions' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions' | 'activities' |
+  'pins' | 'loops' | 'conditionals' | 'nodeQueries'>;
 type NativeFacetResult = {
   readonly status: 'pass-facet' | 'invalid' | 'inconclusive';
   readonly diagnostics: readonly SemanticDiagnostic[];
@@ -138,29 +151,24 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
   let values: readonly NativeValueQueryRequest[] | undefined;
   let traitPairs: readonly NativePackageMergeTraitRequest[] | undefined;
   let expansions: readonly NativePackageMergeExpansionQuery[] | undefined;
+  let nodeRequests: readonly NativeNodeQueryRequest[] | undefined;
+  const checkBoolean = (key: keyof NativeInspectionOptions, code: string, hint: string) => {
+    if (options[key] !== undefined && typeof options[key] !== 'boolean') {
+      throw new SemanticDataError([{
+        severity: 'error', category: 'malformed-transport', code,
+        path: '/options/' + key, message: key + ' must be a Boolean.', hint,
+      }]);
+    }
+  };
   try {
-    if (options.controlNodeChecks !== undefined && typeof options.controlNodeChecks !== 'boolean') {
-      throw new SemanticDataError([{
-        severity: 'error', category: 'malformed-transport', code: 'invalid-control-node-check-option',
-        path: '/options/controlNodeChecks', message: 'controlNodeChecks must be a Boolean.',
-        hint: 'Use true to request the explicit native control-node rules.',
-      }]);
-    }
-    if (options.activityChecks !== undefined && typeof options.activityChecks !== 'boolean') {
-      throw new SemanticDataError([{
-        severity: 'error', category: 'malformed-transport', code: 'invalid-activity-check-option',
-        path: '/options/activityChecks', message: 'activityChecks must be a Boolean.',
-        hint: 'Use true to request the explicit native Activity report.',
-      }]);
-    }
+    checkBoolean('conditionalChecks', 'invalid-conditional-check-option', 'Use true for the explicit native Conditional/Clause report.');
+    checkBoolean('loopChecks', 'invalid-loop-check-option', 'Use true for the explicit native Loop report.');
+    if (options.nodeQueries !== undefined) nodeRequests = parseNativeNodeQueryRequests(options.nodeQueries);
+    checkBoolean('pinChecks', 'invalid-pin-check-option', 'Use true to request the explicit native Pin report.');
+    checkBoolean('controlNodeChecks', 'invalid-control-node-check-option', 'Use true to request the explicit native control-node rules.');
+    checkBoolean('activityChecks', 'invalid-activity-check-option', 'Use true to request the explicit native Activity report.');
     if (options.valueQueries !== undefined) values = parseNativeValueQueryRequests(options.valueQueries);
-    if (options.redefinitionChecks !== undefined && typeof options.redefinitionChecks !== 'boolean') {
-      throw new SemanticDataError([{
-        severity: 'error', category: 'malformed-transport', code: 'invalid-redefinition-check-option',
-        path: '/options/redefinitionChecks', message: 'redefinitionChecks must be a Boolean.',
-        hint: 'Use true to request the explicit native report.',
-      }]);
-    }
+    checkBoolean('redefinitionChecks', 'invalid-redefinition-check-option', 'Use true to request the explicit native report.');
     if (options.packageMergeExpansions !== undefined) expansions = parseNativePackageMergeExpansionQueries(options.packageMergeExpansions);
     if (options.packageMergeTraits !== undefined) traitPairs = parseNativePackageMergeTraitRequests(options.packageMergeTraits);
     if (options.classifierCompositions !== undefined) {
@@ -308,6 +316,25 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
       selected.push(errorStatus(error.diagnostics, true));
     }
   }
+  const checkSelected = (run: () => NativeFacetResult | void) => {
+    try {
+      const result = run();
+      if (result) selected.push(capture(result));
+    } catch (error) {
+      if (!(error instanceof SemanticDataError)) throw error;
+      diagnostics.push(...error.diagnostics);
+      selected.push(errorStatus(error.diagnostics, true));
+    }
+  };
+  if (relationIndex) {
+    if (options.conditionalChecks) checkSelected(() =>
+      evidence.conditionals = new NativeConditionalIndex(relationIndex, budget).inspect());
+    if (options.loopChecks) checkSelected(() =>
+      evidence.loops = new NativeLoopIndex(relationIndex, budget).inspect());
+    if (nodeRequests) checkSelected(() => {
+      evidence.nodeQueries = new NativePinIndex(relationIndex, budget).queryMany(nodeRequests);
+    });
+  }
   if (values) {
     try {
       evidence.valueQueries = new NativeValueSpecificationIndex(relationIndex ?? document, budget).queryMany(values);
@@ -327,17 +354,13 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
       selected.push(errorStatus(error.diagnostics, true));
     }
   }
-  if ((options.activityChecks === true || options.controlNodeChecks === true) && relationIndex) {
-    try {
+  if (relationIndex) {
+    if (options.activityChecks || options.controlNodeChecks) checkSelected(() =>
       evidence.activities = new NativeActivityIndex(relationIndex, {
         ...budget, controlNodeChecks: options.controlNodeChecks,
-      }).inspect();
-      selected.push(capture(evidence.activities));
-    } catch (error) {
-      if (!(error instanceof SemanticDataError)) throw error;
-      diagnostics.push(...error.diagnostics);
-      selected.push(errorStatus(error.diagnostics, true));
-    }
+      }).inspect());
+    if (options.pinChecks) checkSelected(() =>
+      evidence.pins = new NativePinIndex(relationIndex, budget).inspect());
   }
   return finish(reportStatus([...statuses.values(), ...selected]), document);
 }
