@@ -172,3 +172,14 @@ merges, and initial or final vertices. Attach a `guard` to a branch when
 it has a condition. The
 [reservation example](../examples/interaction-overview.json) includes a retry
 loop. Render it with `npm run examples -- interaction-overview`.
+
+## Communication
+
+Use `type: communication` with objects, actors or components as collaborators.
+A `message` edge uses `from` for the sender and `to` for the receiver. Add a
+`sequence` string for the nesting and recurrence prefix. For example, `1.10b[available]`
+keeps its exact spelling. `diagram('communication').connect(a, b)` creates an
+unmarked `link`. An explicit `message` adds a direction arrow.
+
+Run `npm run examples -- communication` for the
+[hold request](../examples/communication.json).

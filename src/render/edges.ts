@@ -27,6 +27,7 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
   extend: { source: 'none', target: 'open', dashed: true },
   'control-flow': { source: 'none', target: 'open', dashed: false },
   'object-flow': { source: 'none', target: 'open', dashed: false },
+  message: { source: 'none', target: 'open', dashed: false },
   transition: { source: 'none', target: 'open', dashed: false },
 };
 
@@ -52,6 +53,11 @@ export function edgeLabel(edge: DiagramEdge): string {
     : '';
   // UML 2.5.1 §14.2.4.8 places a transition trigger, guard and effect
   // on the same caption, in that order.
-  if (edge.kind === 'transition') return [edge.trigger, label, guard, edge.effect ? `/ ${edge.effect}` : ''].filter(Boolean).join(' ');
-  return [label, guard].filter(Boolean).join(' ');
+  const caption = edge.kind === 'transition'
+    ? [edge.trigger, label, guard, edge.effect ? `/ ${edge.effect}` : '']
+    : [label, guard];
+  const joined = caption.filter(Boolean).join(' ');
+  // UML 2.5.1 §17.9.1.3 allows nesting, concurrent terms and recurrence.
+  // Keep the authored sequence expression as text, including decimal points.
+  return edge.sequence ? `${edge.sequence}: ${joined}` : joined;
 }

@@ -63,6 +63,7 @@
             "use-case",
             "activity",
             "state",
+            "communication",
             "interaction-overview",
             "flowchart"
           ]
@@ -394,7 +395,8 @@
                   "extend",
                   "control-flow",
                   "object-flow",
-                  "transition"
+                  "transition",
+                  "message"
                 ]
               },
               "label": {
@@ -415,6 +417,10 @@
                   "plain",
                   "hidden"
                 ]
+              },
+              "sequence": {
+                "type": "string",
+                "maxLength": 8000
               },
               "trigger": {
                 "type": "string",

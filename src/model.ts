@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
-export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case', 'activity', 'state', 'interaction-overview', 'flowchart'] as const;
+export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case', 'activity', 'state', 'communication', 'interaction-overview', 'flowchart'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
 export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact',
@@ -11,7 +11,7 @@ export const nodeKinds = [
 ] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation', 'include', 'extend',
-  'control-flow', 'object-flow', 'transition',
+  'control-flow', 'object-flow', 'transition', 'message',
 ] as const;
 export type GraphType = typeof graphTypes[number];
 export type DiagramType = typeof diagramTypes[number];
@@ -102,6 +102,7 @@ export const EdgeSchema = z.strictObject({
   showKindLabel: z.boolean().optional(),
   guard: text.optional(),
   guardDisplay: z.enum(['brackets', 'plain', 'hidden']).optional(),
+  sequence: text.optional(),
   trigger: text.optional(),
   effect: text.optional(),
   implementationBinding: z.strictObject({

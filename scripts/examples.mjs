@@ -6,6 +6,7 @@ const examples = new Map([
   ['activity-conditional', 'activity-conditional.ink'],
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],
+  ['communication', 'communication.json'],
   ['component', 'component.ink'],
   ['component-assembly', 'component-assembly.json'],
   ['component-interfaces', 'component-interfaces.json'],

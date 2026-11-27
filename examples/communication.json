@@ -1,0 +1,14 @@
+{
+  "type": "communication",
+  "title": "Library hold request",
+  "nodes": [
+    { "id": "patron", "kind": "actor", "label": "Patron" },
+    { "id": "desk", "kind": "object", "label": "desk: LendingDesk" },
+    { "id": "catalog", "kind": "component", "label": "Catalog" }
+  ],
+  "edges": [
+    { "from": "patron", "to": "desk", "kind": "message", "sequence": "1", "label": "requestHold(item)" },
+    { "from": "desk", "to": "catalog", "kind": "message", "sequence": "1.10a", "label": "checkAvailability(item)" },
+    { "from": "catalog", "to": "desk", "kind": "message", "sequence": "1.10b[available]", "label": "recordHold(item)" }
+  ]
+}

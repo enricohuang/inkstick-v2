@@ -32,6 +32,7 @@ export const notation: Record<GraphType, Notation> = {
     edges: ['association', 'directed-association', 'generalization', 'include', 'extend', 'dependency', 'realization'],
     direction: 'right',
   },
+  communication: { nodes: ['object', 'actor', 'component'], edges: ['link', 'message'], direction: 'right' },
   flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output'], edges: ['control-flow'], direction: 'down' },
   activity: { nodes: activityNodes, edges: activityFlows, direction: 'down' },
   'interaction-overview': { nodes: [...activityNodes, 'interaction'], edges: activityFlows, direction: 'down' },
@@ -41,7 +42,7 @@ export const notation: Record<GraphType, Notation> = {
 export function defaultRelation(type: GraphType): RelationKind {
   if (type === 'flowchart' || type === 'activity' || type === 'interaction-overview') return 'control-flow';
   if (type === 'state') return 'transition';
-  if (type === 'object') return 'link';
+  if (type === 'object' || type === 'communication') return 'link';
   if (type === 'composite-structure') return 'connector';
   return type === 'package' ? 'dependency' : 'association';
 }
