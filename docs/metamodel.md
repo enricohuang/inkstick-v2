@@ -228,3 +228,20 @@ node examples/semantic/uml22-source-assembly.mjs L1
 
 The assembly follows the source edition's PackageMerge semantics.
 [OMG UML 2.2 Infrastructure §11.9.3](https://www.omg.org/spec/UML/2.2/Infrastructure/PDF)
+
+### Inspect source records and selected assembly checks
+
+A versioned `inkstick.uml-source-query` selects a source declaration,
+qualified Property, level, dependency list, assembly or assembly-check
+report. Select the `uml-2.2-ptc-2008-05-unmerged-source` profile and
+use the query's explicit kind. Assembly-check reports retain selected
+source and result redefinitions, passive constraint source hashes
+and pending obligations.
+
+```sh
+node dist/cli.js semantic-inspect examples/semantic/uml22-class.source.json --json
+```
+
+Send the same document as `model` to `inkstick_semantic_inspect`, or
+call `inspectUmlMetamodelSource` in the SDK. For the unified inspection
+entry points, `maxClassifierSteps` limits the selected source query.

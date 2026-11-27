@@ -236,3 +236,10 @@ export {
   type Uml22MetamodelAssembly, type Uml22AssemblyNode, type Uml22AssemblyReference, type Uml22AssemblyPending,
   type Uml22SourceTypeReconstruction,
 } from './semantic/native22-assembly.js';
+export {
+  inspectUml22Assembly,
+  type Uml22AssemblyInspection, type Uml22RedefinitionCheck, type Uml22ConstraintSourceComparison,
+} from './semantic/native22-assembly-checks.js';
+export {
+  inspectUmlMetamodelSource, type UmlMetamodelSourceQuery, type UmlMetamodelSourceInspection,
+} from './semantic/source-inspect.js';

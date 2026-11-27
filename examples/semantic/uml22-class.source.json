@@ -1,0 +1,12 @@
+{
+  "format": "inkstick.uml-source-query",
+  "version": 1,
+  "profile": "uml-2.2-ptc-2008-05-unmerged-source",
+  "query": {
+    "kind": "classifier",
+    "reference": {
+      "source": "https://www.omg.org/spec/UML/20080501/Infrastructure.xmi",
+      "ref": "Core-Basic-Class"
+    }
+  }
+}

@@ -29,6 +29,7 @@ import {
   parseUmlModelJson, readSemanticJson, SemanticDataError,
   type SemanticDiagnostic, type UmlModelDocument, type UmlModelReference,
 } from './resources.js';
+import { inspectUmlMetamodelSource, type UmlMetamodelSourceInspection } from './source-inspect.js';
 import { hasNativeStructuralPolicy } from './structural-policy.js';
 import type { NativeClassifierComposition } from './template-composition.js';
 import {
@@ -322,7 +323,7 @@ export interface NativeWorkspaceInspection {
   readonly diagnostics: readonly SemanticDiagnostic[];
   readonly counts?: { readonly resources: number; readonly elements: number; readonly views: number; readonly occurrences: number };
 }
-export type NativeSemanticInspection = NativeUmlInspection | NativeWorkspaceInspection | UmlDiagramInspection;
+export type NativeSemanticInspection = NativeUmlInspection | NativeWorkspaceInspection | UmlDiagramInspection | UmlMetamodelSourceInspection;
 
 function inspectWorkspace(input: unknown, options: NativeInspectionOptions): NativeWorkspaceInspection {
   const base = {
@@ -377,6 +378,36 @@ export function inspectNativeDocument(
   }
   const format = value && typeof value === 'object' ? Object.getOwnPropertyDescriptor(value, 'format') : undefined;
   if (format && !('value' in format)) return inspectNativeUmlModel(undefined, options);
+  if (format?.value === 'inkstick.uml-source-query') {
+    const unsupported = Object.entries(options).filter(
+      ([key, value]) => value !== undefined && !['sourceName', 'maxClassifierSteps'].includes(key),
+    );
+    if (unsupported.length) {
+      const report = inspectUmlMetamodelSource(value, {
+        sourceName: options.sourceName,
+        maxSteps: options.maxClassifierSteps,
+      });
+      return immutableData({
+        ...report,
+        status: 'rejected',
+        diagnostics: [
+          ...report.diagnostics,
+          ...unsupported.map(([key]) => ({
+            severity: 'error' as const,
+            category: 'unsupported-capability' as const,
+            code: 'source-inspection-option-unavailable',
+            path: '/options/' + key,
+            message: 'Unmerged source reflection does not implement ' + key + ' model analysis.',
+            hint: 'Use only sourceName and maxClassifierSteps for source queries.',
+          })),
+        ],
+      });
+    }
+    return inspectUmlMetamodelSource(value, {
+      sourceName: options.sourceName,
+      maxSteps: options.maxClassifierSteps,
+    });
+  }
   if (options.diagramRules !== undefined && typeof options.diagramRules !== 'boolean') {
     return diagramInspectionFailure([{
       severity: 'error', category: 'malformed-transport', code: 'invalid-diagram-rule-option',
