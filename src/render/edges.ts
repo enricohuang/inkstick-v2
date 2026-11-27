@@ -1,4 +1,4 @@
-import type { DiagramEdge, RelationKind } from '../model.js';
+import type { DiagramEdge, DiagramNode, RelationKind } from '../model.js';
 import type { Marker } from './canvas.js';
 
 export interface EdgeNotation {
@@ -26,6 +26,14 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
 export function edgeNotation(edge: DiagramEdge): EdgeNotation {
   const notation = classRelations[edge.kind === 'link' ? edge.linkNotation ?? 'link' : edge.kind];
   return { ...notation, dashed: edge.style?.line ? edge.style.line === 'dashed' : notation.dashed };
+}
+
+/** UML 2.5.1 §10.4.4 presents a realization as a stem on a lollipop. */
+export function edgeViewNotation(edge: DiagramEdge, target?: DiagramNode): EdgeNotation {
+  if (edge.kind === 'realization' && target?.kind === 'interface' && target.interfaceNotation === 'circle') {
+    return { source: 'none', target: 'none', dashed: false };
+  }
+  return edgeNotation(edge);
 }
 
 /** UML 2.5.1 §§7.4.4 and 12.2.4 specify the keyword on these relationships. */

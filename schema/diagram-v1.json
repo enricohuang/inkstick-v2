@@ -79,7 +79,9 @@
                   "enumeration",
                   "datatype",
                   "component",
-                  "artifact"
+                  "artifact",
+                  "provided-interface",
+                  "required-interface"
                 ]
               },
               "parent": {
@@ -120,6 +122,10 @@
               },
               "abstract": {
                 "type": "boolean"
+              },
+              "interfaceNotation": {
+                "type": "string",
+                "const": "circle"
               },
               "visibility": {
                 "type": "string",

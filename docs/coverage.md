@@ -75,3 +75,8 @@ The compact Component reader accepts component blocks, bracket aliases,
 artifacts in `diagram component`, and connector and dependency shafts. The
 [component source example](../examples/component.ink) links a nested component
 to a queue with a solid dependency shaft.
+
+Component views accept named provided and required interface symbols, and
+Class views can draw an Interface realization as a lollipop. Routes attach to
+the circle or socket and reserve space for its label. See the
+[component interfaces example](../examples/component-interfaces.json).

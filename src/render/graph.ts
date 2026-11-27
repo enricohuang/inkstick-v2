@@ -7,7 +7,8 @@ import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
-import { edgeLabel, edgeNotation } from './edges.js';
+import { edgeLabel, edgeViewNotation } from './edges.js';
+import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument } from './document.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
 
@@ -24,6 +25,7 @@ export interface PlacedNode {
   depth: number;
   hasChildren: boolean;
   compartments: MeasuredMember[][];
+  interfaceOpening?: Point;
 }
 
 export interface PlacedEdge {
@@ -52,6 +54,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   const measurements = diagram.nodes.map(node => {
     const label = node.label ?? node.id;
     const caption = node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label;
+    if (interfaceSymbol(node)) return measureInterfaceSymbol(node, caption, text);
     // UML 2.5.1 §9.8.4 uses an underlined instance heading. Layout still
     // measures the text and keeps the class-like label separate from the ID.
     const keywords: Partial<Record<DiagramNode['kind'], string>> = {
@@ -155,6 +158,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     return { edge, points: edgePoints(placed.edge, offset), labels };
   });
   fitClassicComponentEnds(nodes, edges);
+  fitInterfaceEnds(nodes, edges);
   return { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0), nodes, edges };
 }
 
@@ -187,8 +191,9 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
           canvas.text(text, node.x + 20, node.y + 29 + index * LINE_HEIGHT, undefined, 'left'));
       });
     }
+    const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
     layout.edges.forEach(({ edge, points }, index) => {
-      const { source, target, dashed } = edgeNotation(edge);
+      const { source, target, dashed } = edgeViewNotation(edge, nodesById.get(edge.to));
       const attrs = `data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="${source}" data-target-marker="${target}"`;
       canvas.group(attrs, () => {
         // The canvas draws a marker at the end of its point list. Reverse a
@@ -199,6 +204,11 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
     });
     for (const node of layout.nodes) {
       if (node.node.kind === 'package' || node.hasChildren) continue;
+      const symbol = interfaceSymbol(node.node);
+      if (symbol) {
+        drawInterfaceSymbol(canvas, node, symbol);
+        continue;
+      }
       if (node.node.kind === 'component' || node.node.kind === 'artifact') {
         drawDescriptionNode(canvas, node);
         continue;

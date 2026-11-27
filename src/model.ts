@@ -3,7 +3,7 @@ import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
 export const graphTypes = ['class', 'object', 'component', 'package'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
-export const nodeKinds = ['class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact'] as const;
+export const nodeKinds = ['class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact', 'provided-interface', 'required-interface'] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector',
 ] as const;
@@ -57,6 +57,7 @@ export const NodeSchema = z.strictObject({
   container: z.literal(true).optional(),
   label: text.optional(),
   abstract: z.boolean().optional(),
+  interfaceNotation: z.literal('circle').optional(),
   visibility: VisibilitySchema.optional(),
   attributes: z.array(MemberSchema).default([]),
   operations: z.array(MemberSchema).default([]),

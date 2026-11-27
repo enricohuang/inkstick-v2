@@ -1,0 +1,86 @@
+import type { DiagramNode } from '../model.js';
+import type { Canvas, Point } from './canvas.js';
+import type { PlacedEdge, PlacedNode } from './graph.js';
+import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+
+export type InterfaceSymbol = 'provided' | 'required';
+const radius = 12;
+const centerOffset = 18;
+const labelOffset = centerOffset + radius + 7;
+const clearance = 12;
+
+export function interfaceSymbol(node: DiagramNode): InterfaceSymbol | undefined {
+  if (node.kind === 'required-interface') return 'required';
+  if (node.kind === 'provided-interface' || node.interfaceNotation === 'circle') return 'provided';
+}
+
+export function measureInterfaceSymbol(node: DiagramNode, caption: string, text: TextMetrics) {
+  const header = wrapMeasured(caption, 250, text).map(value => ({ text: value, underline: false }));
+  const height = labelOffset + header.length * LINE_HEIGHT + 5;
+  return {
+    node, header, width: Math.max(78, ...header.map(line => text.measure(line.text) + 20)),
+    height, headerHeight: height, compartments: [],
+  };
+}
+
+function centerOf(node: PlacedNode): Point {
+  return { x: node.x + node.width / 2, y: node.y + centerOffset };
+}
+
+function fromCenter(center: Point, axis: Point): Point {
+  return { x: center.x + axis.x * radius, y: center.y + axis.y * radius };
+}
+
+export function drawInterfaceSymbol(canvas: Canvas, node: PlacedNode, symbol: InterfaceSymbol): void {
+  const center = centerOf(node);
+  const key = node.node.id;
+  const opening = node.interfaceOpening ?? { x: 1, y: 0 };
+  canvas.group(`data-node="${escapeXml(key)}" data-kind="${node.node.kind}" data-interface-symbol="${symbol}"`, () => {
+    if (symbol === 'provided') canvas.ellipse(center, radius * 2, radius * 2, `${key}:ball`);
+    else {
+      // UML 2.5.1 §§10.4.4 and 11.6.4. The socket's back faces its stem.
+      const tangent = { x: -opening.y, y: opening.x };
+      const from = fromCenter(center, tangent);
+      const to = fromCenter(center, { x: -tangent.x, y: -tangent.y });
+      canvas.arc(from, to, radius, `${key}:socket`);
+    }
+    node.header.forEach(({ text }, index) => canvas.text(text, center.x, node.y + labelOffset + index * LINE_HEIGHT));
+  });
+}
+
+export function fitInterfaceEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
+  const symbols = new Map(nodes.filter(node => interfaceSymbol(node.node)).map(node => [node.node.id, node]));
+  if (!symbols.size) return;
+  for (const edge of edges) for (const end of ['from', 'to'] as const) {
+    const node = symbols.get(edge.edge[end]);
+    if (!node) continue;
+    const points = end === 'from' ? edge.points : [...edge.points].reverse();
+    const start = points[0]!;
+    const nextIndex = points.findIndex(point => point.x !== start.x || point.y !== start.y);
+    if (nextIndex < 0) continue;
+    const next = points[nextIndex]!;
+    const center = centerOf(node);
+    const horizontal = Math.abs(next.x - start.x) >= Math.abs(next.y - start.y);
+    let side = horizontal ? { x: Math.sign(next.x - start.x), y: 0 } : { x: 0, y: Math.sign(next.y - start.y) };
+    // The layout box includes the caption. Approach around that area from the
+    // sides whenever a route enters below it, then attach to the visible ink.
+    const below = side.y > 0;
+    if (below) side = { x: next.x >= center.x ? 1 : -1, y: 0 };
+    if (node.node.kind === 'required-interface') {
+      node.interfaceOpening ??= { x: 0 - side.x, y: 0 - side.y };
+      const opening = node.interfaceOpening;
+      if (side.x === opening.x && side.y === opening.y) {
+        side = side.x ? { x: 0, y: -1 } : { x: next.x >= center.x ? 1 : -1, y: 0 };
+      }
+    }
+    const tip = fromCenter(center, side);
+    const detourX = side.x < 0 ? node.x - clearance : node.x + node.width + clearance;
+    const elbow = side.x ? { x: next.x, y: tip.y } : { x: tip.x, y: next.y };
+    const entrance = below && side.x ? [tip, { x: detourX, y: tip.y }, { x: detourX, y: next.y }] : [tip, elbow];
+    const route = [...entrance, ...points.slice(nextIndex)].filter((point, index, all) => {
+      const previous = all[index - 1];
+      return !previous || point.x !== previous.x || point.y !== previous.y;
+    });
+    edge.points = end === 'from' ? route : route.reverse();
+  }
+}

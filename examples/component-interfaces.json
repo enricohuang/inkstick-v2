@@ -1,0 +1,14 @@
+{
+  "type": "component",
+  "direction": "right",
+  "nodes": [
+    { "id": "Gateway", "kind": "component", "label": "Payment gateway" },
+    { "id": "Approval", "kind": "provided-interface", "label": "Approval API" },
+    { "id": "Checkout", "kind": "component", "label": "Checkout" },
+    { "id": "Rates", "kind": "required-interface", "label": "Currency rates" }
+  ],
+  "edges": [
+    { "from": "Gateway", "to": "Approval", "kind": "connector" },
+    { "from": "Checkout", "to": "Rates", "kind": "connector" }
+  ]
+}

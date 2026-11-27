@@ -60,3 +60,9 @@ before the first component declaration or reference. UML2 is the default.
 The equivalent multiline `skinparam component` block uses `Style` as its
 property. Later settings report a warning. Use canonical JSON or the builder
 to choose the drawing convention for each component individually.
+
+Use node kinds `provided-interface` and `required-interface` for named ball
+and socket views. A `connector` draws a stem from the component to the symbol.
+On a Class diagram, an `interface` node can choose `interfaceNotation: "circle"`.
+Incoming realization edges then draw a solid stem while retaining their
+canonical realization kind. The notation follows UML 2.5.1 §§10.4.4 and 11.6.4.

@@ -51,6 +51,16 @@ export class Canvas {
     this.draw(this.generator.rectangle(x, y, width, height, this.options(`${key}:box`, { type: 'rectangle', width, height }, { fill: paper.node, fillStyle: 'solid' })));
   }
 
+  ellipse(center: Point, width: number, height: number, key: string): void {
+    const paint = this.options(key, { type: 'ellipse', width, height }, { fill: paper.node, fillStyle: 'solid' });
+    this.draw(this.generator.ellipse(center.x, center.y, width, height, paint));
+  }
+
+  arc(from: Point, to: Point, radius: number, key: string): void {
+    const path = `M ${from.x} ${from.y} A ${radius} ${radius} 0 0 1 ${to.x} ${to.y}`;
+    this.draw(this.generator.path(path, this.options(key, { type: 'path', width: radius * 2, height: radius * 2 })));
+  }
+
   outline(points: Point[], key: string): void {
     const vertices = points.map(({ x, y }): [number, number] => [x, y]);
     const width = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));

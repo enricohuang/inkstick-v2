@@ -105,6 +105,16 @@ scopes. A [JSON example](examples/package-diagram.json) is also available.
 node dist/cli.js render examples/package.ink -o output/package.svg
 ```
 
+## Component diagrams
+
+The [Component text example](examples/component.ink) places a worker inside a
+component and links it to a queue. The [interface example](examples/component-interfaces.json)
+uses named ball and socket symbols for the provided and required interfaces.
+
+```sh
+npm run examples -- component component-interfaces
+```
+
 ## Sequence diagrams
 
 [Sequence JSON](examples/sequence.json) records the participants and ordered
