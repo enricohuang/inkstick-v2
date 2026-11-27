@@ -66,3 +66,5 @@ export { NativeTemplateIndex, type NativeTemplateReport, type NativeTemplateScop
 export { createNativeUmlProfile, type NativeProfileDefinition } from './semantic/profile-builder.js';
 export { nativeProfileLibraries, nativeProfileTargets, type NativeProfileTarget } from './semantic/profile-library.js';
 export { nativeExpandedProfileLibraries, nativeExpandedProfileTargets, type NativeExpandedProfileTarget } from './semantic/expanded-profile-library.js';
+export { redefinitionContextValid, type RedefinitionContextGraph } from './semantic/redefinition-context.js';
+export { NativeRedefinitionIndex, type NativeRedefinitionDecision, type NativeRedefinitionReport } from './semantic/redefinitions.js';

@@ -307,3 +307,14 @@ provides metaclass identities for the expanded target list.
 Run [audit-profile-definition.mjs](../examples/semantic/audit-profile-definition.mjs)
 to build an audit stereotype and resolve its base role. See OMG UML 2.5.1
 §§12.3.3.3 and 12.3.3.5–12.3.3.7.
+
+## Native redefinition
+
+`NativeRedefinitionIndex` checks declared redefinitions using their source
+metaclass operation, redefinition context, and leaf flag. It includes selected
+Property, Operation, Activity and StateMachine rules. `inspectReferences()`
+accepts explicit redefining identities for a focused report.
+
+Run [reading-room-redefinition.mjs](../examples/semantic/reading-room-redefinition.mjs)
+to check a Property whose type specializes the original type. See OMG UML
+2.5.1 §§9.9.17.7 and 9.9.18.7–9.9.18.8.

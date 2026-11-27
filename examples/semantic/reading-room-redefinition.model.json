@@ -1,0 +1,18 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:reading-room-redefinition",
+    "elements": [
+      { "id": "Library", "metaclass": "Class", "properties": { "ownedAttribute": [{ "ref": "book" }] } },
+      { "id": "ReadingRoom", "metaclass": "Class", "properties": { "generalization": [{ "ref": "RoomIsLibrary" }], "ownedAttribute": [{ "ref": "readingCopy" }] } },
+      { "id": "RoomIsLibrary", "metaclass": "Generalization", "properties": { "general": [{ "ref": "Library" }] } },
+      { "id": "Book", "metaclass": "Class", "properties": {} },
+      { "id": "ReferenceBook", "metaclass": "Class", "properties": { "generalization": [{ "ref": "ReferenceIsBook" }] } },
+      { "id": "ReferenceIsBook", "metaclass": "Generalization", "properties": { "general": [{ "ref": "Book" }] } },
+      { "id": "book", "metaclass": "Property", "properties": { "type": [{ "ref": "Book" }] } },
+      { "id": "readingCopy", "metaclass": "Property", "properties": { "type": [{ "ref": "ReferenceBook" }], "redefinedProperty": [{ "ref": "book" }] } }
+    ]
+  }]
+}
