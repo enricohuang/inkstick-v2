@@ -38,6 +38,6 @@ test('malformed declarations and unsupported Class statements have actionable di
   assert.equal(missingName.diagnostics[0].code, 'text-syntax');
   assert.deepEqual(missingName.diagnostics[0].location, { line: 2, column: 8 });
   assert.ok(missingName.diagnostics[0].hint);
-  const unsupported = compileText('diagram class\npackage Archive');
+  const unsupported = compileText('diagram class\nenum Status');
   assert.equal(unsupported.diagnostics[0].code, 'text-unsupported');
 });

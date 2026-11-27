@@ -5,8 +5,8 @@ import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
-const bareElement = new RegExp(`^(abstract\\s+)?(class|object)\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
-const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const bareElement = new RegExp(`^(abstract\\s+)?(class|object|package)\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object|package)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(${identifier})\\s+(${plainClassArrow})\\s+(${identifier})(?:\\s*:\\s*(.+))?$`, 'd');
 
@@ -14,6 +14,7 @@ const linkViews = new Set(['composition', 'aggregation', 'generalization', 'real
 
 export function structuralFamily(lines: readonly string[]): GraphType | undefined {
   let object = false;
+  let packages = false;
   let body = false;
   let classArrow = false;
   for (const raw of lines) {
@@ -23,9 +24,16 @@ export function structuralFamily(lines: readonly string[]): GraphType | undefine
       continue;
     }
     const explicit = /^diagram\s+(\S+)/i.exec(value);
-    if (explicit) return explicit[1]?.toLowerCase() === 'object' ? 'object' : 'class';
-    const declaration = /^(?:abstract\s+)?(class|object)\b/i.exec(value);
+    if (explicit) {
+      const name = explicit[1]?.toLowerCase();
+      return name === 'object' || name === 'package' ? name : 'class';
+    }
+    const declaration = /^(?:abstract\s+)?(class|object|package)\b/i.exec(value);
     if (declaration?.[1]?.toLowerCase() === 'class') return 'class';
+    if (declaration?.[1]?.toLowerCase() === 'package') {
+      packages = true;
+      continue;
+    }
     if (declaration) {
       object = true;
       const tail = aliasedElement.exec(value)?.[5] ?? bareElement.exec(value)?.[4];
@@ -34,13 +42,16 @@ export function structuralFamily(lines: readonly string[]): GraphType | undefine
     }
     if (/^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }
-  return object ? 'object' : classArrow ? 'class' : undefined;
+  return object ? 'object' : packages ? 'package' : classArrow ? 'class' : undefined;
 }
 
 export function compileStructural(lines: readonly string[], type: GraphType): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
+  const scope: { index: number; location: SourceLocation }[] = [];
+  const diagnostics: Diagnostic[] = [];
+  const expanded = new Set<number>();
   const ids = new Map<string, number>();
   let envelope: 'none' | 'open' | 'closed' = 'none';
   let hasHeader = false;
@@ -53,9 +64,15 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
       return index;
     }
     const key = `nodes.${nodes.length}`;
+    const current = scope.at(-1);
+    const parent = current === undefined ? undefined : nodes[current.index];
+    if (current !== undefined) expanded.add(current.index);
     ids.set(id, nodes.length);
+    // Retain the namespace segments independently of the frame parent and
+    // display label. Aliases provide stable path segments for references.
     nodes.push({
       id, kind, ...(label !== undefined && { label }),
+      ...(parent && { parent: parent.id, qualifiedName: [...parent.qualifiedName ?? [parent.id], id] }),
       attributes: [], operations: [], body: [], constraints: [], ports: [],
     });
     sourceMap[key] = location;
@@ -78,6 +95,11 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     if (isAbstract && kind === 'class') nodes[index]!.abstract = true;
     else delete nodes[index]!.abstract;
     if (tail === undefined) return;
+    if (kind === 'package') {
+      if (tail === '}') nodes[index]!.container = true;
+      else scope.push({ index, location });
+      return;
+    }
     if (tail.endsWith('}')) {
       const inline = tail.slice(0, -1).trim();
       if (inline) addMember(index, inline, location);
@@ -118,6 +140,12 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
       // declaration-shaped row within it remains literal member data.
       if (value === '}') body = undefined;
       else addMember(body.index, value, location);
+      continue;
+    }
+
+    if (value === '}' && scope.length) {
+      const parent = scope.pop()!;
+      if (!expanded.has(parent.index)) nodes[parent.index]!.container = true;
       continue;
     }
 
@@ -169,7 +197,7 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     }
 
     if (/^(?:diagram\s+|class\s+.+\{|package\s+|interface\s+|enum\s+|!)/i.test(value)) {
-      return fail('This statement is outside the supported Class text subset.', 'Use Class names, optional display labels and a plain structural relationship.', { code: 'text-unsupported' });
+      return fail('This statement is outside the supported structural text subset.', 'Use Class names, optional display labels and a plain structural relationship.', { code: 'text-unsupported' });
     }
     const name = /^(?:class|object)\b/i.exec(value);
     return fail('Expected an element source name or quoted name.',
@@ -193,6 +221,15 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     }, lines)] };
   }
 
+  for (const parent of scope.reverse()) {
+    if (!expanded.has(parent.index)) nodes[parent.index]!.container = true;
+    diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'text-implicit-close', path: '$',
+      message: 'package block closed implicitly at the end of the diagram.',
+      hint: 'Add a standalone } to make the block boundary explicit.',
+      location: parent.location,
+    }, lines));
+  }
   for (const [index, edge] of edges.entries()) {
     const from = nodes[ids.get(edge.from)!]!;
     const to = nodes[ids.get(edge.to)!]!;
@@ -206,5 +243,5 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
       edge.kind = 'link';
     }
   }
-  return { ok: true, input: { version: 1, type, nodes, edges }, sourceMap, diagnostics: [], sourceStyleFamily: type };
+  return { ok: true, input: { version: 1, type, nodes, edges }, sourceMap, diagnostics, sourceStyleFamily: type };
 }

@@ -75,9 +75,6 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   const hierarchy = diagram.nodes.some(node => node.parent !== undefined);
   const root: ElkNode = {
     id: 'root',
-    children: (childIndexes.get(undefined) ?? []).map(index => ({
-      id: `node-${index}`, width: measurements[index]!.width, height: measurements[index]!.height,
-    })),
     layoutOptions: {
       'elk.algorithm': 'layered',
       'elk.direction': direction.toUpperCase(),

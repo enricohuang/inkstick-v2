@@ -98,11 +98,11 @@ node dist/cli.js render examples/object.ink -o output/object.svg
 ## Package diagrams
 
 Use a parent ID to place classes and packages inside a measured package frame.
-The [Package example](examples/package.json) includes a dependency between
-scopes.
+The [Package text example](examples/package.ink) includes a dependency between
+scopes. A [JSON example](examples/package.json) is also available.
 
 ```sh
-node dist/cli.js render examples/package.json -o output/package.svg
+node dist/cli.js render examples/package.ink -o output/package.svg
 ```
 
 ## Sequence diagrams

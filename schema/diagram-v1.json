@@ -80,6 +80,20 @@
                 "type": "string",
                 "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
               },
+              "qualifiedName": {
+                "minItems": 1,
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 8000,
+                  "pattern": "\\S"
+                }
+              },
+              "container": {
+                "type": "boolean",
+                "const": true
+              },
               "label": {
                 "type": "string",
                 "maxLength": 8000

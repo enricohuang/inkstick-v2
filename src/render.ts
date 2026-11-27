@@ -1,10 +1,10 @@
 import { GraphBuilder, SequenceBuilder } from './builder.js';
-import type { Diagnostic } from './diagnostics.js';
+import { DiagramError, type Diagnostic } from './diagnostics.js';
 import type { RenderOptions, RendererName } from './render/backend.js';
 import { renderGraph, type GraphLayout } from './render/graph.js';
 import { renderSequence, type SequenceLayout } from './render/sequence.js';
 import type { DocumentLayout } from './render/document.js';
-import { parseDiagram } from './compile.js';
+import { validate } from './compile.js';
 import { svgToPng } from './render/png.js';
 
 export interface RenderResult {
@@ -18,9 +18,11 @@ export interface RenderResult {
 }
 
 export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
-  const diagram = input instanceof GraphBuilder || input instanceof SequenceBuilder ? input.build() : parseDiagram(input);
+  const source = input instanceof GraphBuilder || input instanceof SequenceBuilder ? input.build() : input;
+  const { ok, diagram, diagnostics } = validate(source);
+  if (!ok || !diagram) throw new DiagramError(diagnostics);
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options) : await renderGraph(diagram, options);
-  return { ...image, renderer: options.renderer ?? 'inkstick', diagnostics: [] };
+  return { ...image, renderer: options.renderer ?? 'inkstick', diagnostics };
 }
 
 export async function renderSvg(input: unknown, options: RenderOptions = {}): Promise<string> {

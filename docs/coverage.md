@@ -51,3 +51,8 @@ notation. See the [Object source example](../examples/object.ink).
 Package JSON and the builder support package scopes and nested Class
 children. The measured frame keeps its heading above its contents and routes
 dependencies both within scopes and across their borders.
+
+Package text accepts named and aliased package scopes, nested declarations and
+dependencies between declared IDs. A nested class retains a logical
+`qualifiedName` alongside its frame `parent`. See the
+[Package text example](../examples/package.ink).

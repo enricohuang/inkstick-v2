@@ -74,3 +74,7 @@ methods” and “Static and abstract”.
 
 The Object frontend independently implements the basic instance, field and
 relationship spellings in the [PlantUML Object guide](https://plantuml.com/object-diagram).
+
+Compact package scopes independently follow public [PlantUML Class
+syntax](https://plantuml.com/class-diagram) for package declarations and nested
+members.

@@ -48,6 +48,8 @@ export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
   parent: id.optional(),
+  qualifiedName: z.array(text.regex(/\S/, 'A name segment cannot be blank.')).min(1).max(20).optional(),
+  container: z.literal(true).optional(),
   label: text.optional(),
   abstract: z.boolean().optional(),
   visibility: VisibilitySchema.optional(),

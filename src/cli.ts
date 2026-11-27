@@ -3,7 +3,7 @@ import { readFile, mkdir, stat, writeFile, chmod } from 'node:fs/promises';
 import { dirname, extname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { DiagramError, DiagramSchema, formatDiagnostic, parseDiagram, render, validate } from './index.js';
+import { DiagramError, DiagramSchema, formatDiagnostic, render, validate } from './index.js';
 import { encodeSvgExport } from './render/export-format.js';
 
 const usage = `Inkstick — declarative UML diagrams
@@ -97,18 +97,15 @@ async function main(): Promise<void> {
     if (!ok) process.exitCode = 1;
     return;
   }
-  let model;
-  try {
-    model = parseDiagram(source);
-  } catch (error) {
-    if (!(error instanceof DiagramError)) throw error;
-    throw new DiagramError(error.diagnostics.map(diagnostic => ({
-      ...diagnostic,
-      ...(diagnostic.location && { location: {
-        ...diagnostic.location, file: input === '-' ? '<stdin>' : input,
-      } }),
-    })));
-  }
+  const { ok, diagram: model, diagnostics } = validate(source);
+  const located = diagnostics.map(diagnostic => ({
+    ...diagnostic,
+    ...(diagnostic.location && { location: {
+      ...diagnostic.location, file: input === '-' ? '<stdin>' : input,
+    } }),
+  }));
+  if (!ok || !model) throw new DiagramError(located);
+  for (const diagnostic of located) process.stderr.write(formatDiagnostic(diagnostic) + '\n');
 
   if (command === 'compile') {
     await writeOutput(JSON.stringify(model, null, 2) + '\n', values.output, values.overwrite);
