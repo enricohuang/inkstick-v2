@@ -1,10 +1,10 @@
 import type { Diagnostic, SourceLocation } from './diagnostics.js';
-import type { GraphInput, SequenceInput } from './model.js';
+import type { GraphInput, GraphType, SequenceInput } from './model.js';
 
 export type SourceMap = Record<string, SourceLocation>;
 export type TextDiagramInput = GraphInput | SequenceInput;
 export type TextCompilation =
-  | { ok: true; input: TextDiagramInput; sourceMap: SourceMap; diagnostics: Diagnostic[]; sourceStyleFamily: 'class' | 'sequence' }
+  | { ok: true; input: TextDiagramInput; sourceMap: SourceMap; diagnostics: Diagnostic[]; sourceStyleFamily: GraphType | 'sequence' }
   | { ok: false; diagnostics: Diagnostic[] };
 
 export function sourceLines(source: string): string[] {

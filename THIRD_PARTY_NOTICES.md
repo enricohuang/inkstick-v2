@@ -71,3 +71,6 @@ represented by hashes, and normative specification documents remain at OMG.
 Class member parsing independently implements forms in the public
 [PlantUML Class guide](https://plantuml.com/class-diagram), including “Adding
 methods” and “Static and abstract”.
+
+The Object frontend independently implements the basic instance, field and
+relationship spellings in the [PlantUML Object guide](https://plantuml.com/object-diagram).

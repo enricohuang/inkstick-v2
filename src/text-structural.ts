@@ -1,16 +1,43 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode } from './model.js';
+import type { DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
-const bareClass = new RegExp(`^(abstract\\s+)?class\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
-const aliasedClass = new RegExp(`^(abstract\\s+)?class\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const bareElement = new RegExp(`^(abstract\\s+)?(class|object)\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(${identifier})\\s+(${plainClassArrow})\\s+(${identifier})(?:\\s*:\\s*(.+))?$`, 'd');
 
-export function compileClass(lines: readonly string[]): TextCompilation {
+const linkViews = new Set(['composition', 'aggregation', 'generalization', 'realization']);
+
+export function structuralFamily(lines: readonly string[]): GraphType | undefined {
+  let object = false;
+  let body = false;
+  let classArrow = false;
+  for (const raw of lines) {
+    const value = raw.trim();
+    if (body) {
+      if (value === '}') body = false;
+      continue;
+    }
+    const explicit = /^diagram\s+(\S+)/i.exec(value);
+    if (explicit) return explicit[1]?.toLowerCase() === 'object' ? 'object' : 'class';
+    const declaration = /^(?:abstract\s+)?(class|object)\b/i.exec(value);
+    if (declaration?.[1]?.toLowerCase() === 'class') return 'class';
+    if (declaration) {
+      object = true;
+      const tail = aliasedElement.exec(value)?.[5] ?? bareElement.exec(value)?.[4];
+      body = tail !== undefined && !tail.endsWith('}');
+      continue;
+    }
+    if (/^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
+  }
+  return object ? 'object' : classArrow ? 'class' : undefined;
+}
+
+export function compileStructural(lines: readonly string[], type: GraphType): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
@@ -19,7 +46,7 @@ export function compileClass(lines: readonly string[]): TextCompilation {
   let hasHeader = false;
   let body: { index: number; location: SourceLocation } | undefined;
 
-  const addNode = (id: string, location: SourceLocation, label?: string) => {
+  const addNode = (id: string, location: SourceLocation, label?: string, kind: NodeKind = type) => {
     const index = ids.get(id);
     if (index !== undefined) {
       if (label !== undefined) nodes[index]!.label = label;
@@ -28,7 +55,7 @@ export function compileClass(lines: readonly string[]): TextCompilation {
     const key = `nodes.${nodes.length}`;
     ids.set(id, nodes.length);
     nodes.push({
-      id, kind: 'class', ...(label !== undefined && { label }),
+      id, kind, ...(label !== undefined && { label }),
       attributes: [], operations: [], body: [], constraints: [], ports: [],
     });
     sourceMap[key] = location;
@@ -36,14 +63,19 @@ export function compileClass(lines: readonly string[]): TextCompilation {
     return nodes.length - 1;
   };
   const addMember = (index: number, value: string, location: SourceLocation) => {
-    const { field, member } = lowerClassMember(value);
+    // PlantUML Object guide, “Adding fields”. Instance slots preserve
+    // their display text instead of authoring Class property signatures.
+    const { field, member } = nodes[index]!.kind === 'object'
+      ? { field: 'attributes' as const, member: value }
+      : lowerClassMember(value);
     const rows = nodes[index]![field];
     sourceMap[`nodes.${index}.${field}.${rows.length}`] = location;
     rows.push(member);
   };
-  const declare = (id: string, isAbstract: boolean, tail: string | undefined, location: SourceLocation, label?: string) => {
-    const index = addNode(id, location, label);
-    if (isAbstract) nodes[index]!.abstract = true;
+  const declare = (kind: NodeKind, id: string, isAbstract: boolean, tail: string | undefined, location: SourceLocation, label?: string) => {
+    const index = addNode(id, location, label, kind);
+    nodes[index]!.kind = kind;
+    if (isAbstract && kind === 'class') nodes[index]!.abstract = true;
     else delete nodes[index]!.abstract;
     if (tail === undefined) return;
     if (tail.endsWith('}')) {
@@ -75,7 +107,7 @@ export function compileClass(lines: readonly string[]): TextCompilation {
       continue;
     }
     if (envelope === 'closed') return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
-    if (!body && /^diagram class$/i.test(value) && !hasHeader && nodes.length === 0) {
+    if (!body && value.toLowerCase() === `diagram ${type}` && !hasHeader && nodes.length === 0) {
       hasHeader = true;
       sourceMap.type = { ...location, column: location.column + 8 };
       continue;
@@ -89,15 +121,15 @@ export function compileClass(lines: readonly string[]): TextCompilation {
       continue;
     }
 
-    const named = aliasedClass.exec(value);
+    const named = aliasedElement.exec(value);
     if (named) {
-      const label = named[2]!.replace(/\\(["\\])/g, '$1');
-      declare(named[3]!, named[1] !== undefined, named[4], location, label);
+      const label = named[3]!.replace(/\\(["\\])/g, '$1');
+      declare(named[2]!.toLowerCase() as NodeKind, named[4]!, named[1] !== undefined, named[5], location, label);
       continue;
     }
-    const bare = bareClass.exec(value);
+    const bare = bareElement.exec(value);
     if (bare) {
-      declare(bare[2]!, bare[1] !== undefined, bare[3], location);
+      declare(bare[2]!.toLowerCase() as NodeKind, bare[3]!, bare[1] !== undefined, bare[4], location);
       continue;
     }
     const member = memberStatement.exec(value);
@@ -139,7 +171,7 @@ export function compileClass(lines: readonly string[]): TextCompilation {
     if (/^(?:diagram\s+|class\s+.+\{|package\s+|interface\s+|enum\s+|!)/i.test(value)) {
       return fail('This statement is outside the supported Class text subset.', 'Use Class names, optional display labels and a plain structural relationship.', { code: 'text-unsupported' });
     }
-    const name = /^class\b/i.exec(value);
+    const name = /^(?:class|object)\b/i.exec(value);
     return fail('Expected an element source name or quoted name.',
       'Use a source name, a qualified name or a quoted display name with a stable alias.', {
         location: { ...location, column: location.column + (name?.[0].length ?? 0) },
@@ -161,5 +193,18 @@ export function compileClass(lines: readonly string[]): TextCompilation {
     }, lines)] };
   }
 
-  return { ok: true, input: { version: 1, type: 'class', nodes, edges }, sourceMap, diagnostics: [], sourceStyleFamily: 'class' };
+  for (const [index, edge] of edges.entries()) {
+    const from = nodes[ids.get(edge.from)!]!;
+    const to = nodes[ids.get(edge.to)!]!;
+    if ((from.kind === 'object' || to.kind === 'object') && linkViews.has(edge.kind)) {
+      // UML 2.5.1 §§9.2 and 9.8 distinguish a Classifier from an
+      // InstanceSpecification. Only carry the source symbol on an instance link.
+      if (edge.kind !== 'link') edge.linkNotation = edge.kind;
+      edge.kind = 'link';
+      sourceMap[`edges.${index}.linkNotation`] = sourceMap[`edges.${index}.layout`]!;
+    } else if (type === 'object' && edge.kind === 'association') {
+      edge.kind = 'link';
+    }
+  }
+  return { ok: true, input: { version: 1, type, nodes, edges }, sourceMap, diagnostics: [], sourceStyleFamily: type };
 }

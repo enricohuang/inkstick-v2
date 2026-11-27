@@ -284,6 +284,18 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "linkNotation": {
+                "type": "string",
+                "enum": [
+                  "association",
+                  "directed-association",
+                  "aggregation",
+                  "composition",
+                  "generalization",
+                  "realization",
+                  "dependency"
+                ]
+              },
               "layout": {
                 "type": "object",
                 "properties": {

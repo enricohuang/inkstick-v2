@@ -66,12 +66,18 @@ export const EdgeLayoutSchema = z.strictObject({
   priority: z.enum(['normal', 'strong']).optional(),
 });
 
+export const linkNotations = [
+  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency',
+] as const;
+export type LinkNotation = typeof linkNotations[number];
+
 export const EdgeSchema = z.strictObject({
   id: id.optional(),
   from: id,
   to: id,
   kind: z.enum(relationKinds),
   label: text.optional(),
+  linkNotation: z.enum(linkNotations).optional(),
   layout: EdgeLayoutSchema.optional(),
 });
 export type DiagramEdge = z.infer<typeof EdgeSchema>;

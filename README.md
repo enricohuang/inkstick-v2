@@ -89,10 +89,10 @@ node dist/cli.js schema -o output/diagram.schema.json
 ## Object diagrams
 
 [Object JSON](examples/object.json) describes instances and their slot rows.
-Generate an SVG with the command-line renderer.
+Use [compact Object text](examples/object.ink) or JSON with the renderer.
 
 ```sh
-node dist/cli.js render examples/object.json -o output/object.svg
+node dist/cli.js render examples/object.ink -o output/object.svg
 ```
 
 ## Sequence diagrams

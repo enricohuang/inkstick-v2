@@ -1,4 +1,4 @@
-import { compileClass } from './text-class.js';
+import { compileStructural, structuralFamily } from './text-structural.js';
 import { compileSequence } from './text-sequence.js';
 import { sourceLines, type TextCompilation } from './text-source.js';
 
@@ -12,9 +12,6 @@ export function compileText(source: string): TextCompilation {
     }] };
   }
   const lines = sourceLines(source);
-  const graph = lines.some(raw => {
-    const line = raw.trim();
-    return /^(?:(?:abstract\s+)?class\b|diagram\s+)/i.test(line) || /^[\w-]+\s+(?:-{1,2}\|>|<\|-{1,2})\s+/.test(line);
-  });
-  return graph ? compileClass(lines) : compileSequence(lines);
+  const family = structuralFamily(lines);
+  return family ? compileStructural(lines, family) : compileSequence(lines);
 }

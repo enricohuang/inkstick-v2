@@ -35,14 +35,14 @@ export function validateModel(input: unknown): ValidationResult {
     diagnostics.push({ severity: 'error', code, path, message, ...(hint && { hint }) });
   };
   const allowed = notation[diagram.type];
-  const nodeIds = new Set<string>();
+  const nodeKinds = new Map<string, GraphDiagram['nodes'][number]['kind']>();
   for (const [index, node] of diagram.nodes.entries()) {
     if (!allowed.nodes.includes(node.kind)) {
       add('notation', `nodes.${index}.kind`, `${node.kind} is not supported in ${diagram.type} diagrams for UML ${diagram.umlVersion}.`,
         `Use one of: ${allowed.nodes.join(', ')}.`);
     }
-    if (nodeIds.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
-    nodeIds.add(node.id);
+    if (nodeKinds.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
+    nodeKinds.set(node.id, node.kind);
   }
 
   const edgeIds = new Set<string>();
@@ -57,9 +57,18 @@ export function validateModel(input: unknown): ValidationResult {
       edgeIds.add(edge.id);
     }
     for (const end of ['from', 'to'] as const) {
-      if (!nodeIds.has(edge[end])) {
+      if (!nodeKinds.has(edge[end])) {
         add('unknown-endpoint', `${path}.${end}`, `Unknown node "${edge[end]}".`, 'Declare the node before rendering.');
       }
+    }
+    const instanceLink = nodeKinds.get(edge.from) === 'object' || nodeKinds.get(edge.to) === 'object';
+    if (edge.linkNotation && (edge.kind !== 'link' || !instanceLink)) {
+      add('link-notation-owner', `${path}.linkNotation`, 'A link view requires a link with an object endpoint in an object or mixed class view.',
+        'Use true classifier relationship kinds between classifiers; object links may explicitly choose their displayed notation.');
+    }
+    if (diagram.type === 'class' && instanceLink && (edge.kind === 'generalization' || edge.kind === 'realization')) {
+      add('classifier-endpoint', path, 'This class relationship requires classifier endpoints, not packages, notes, states or groups.',
+        'Use a link with linkNotation for instance presentation.');
     }
     if (edge.kind === 'generalization' && edge.from === edge.to) {
       add('self-generalization', path, 'An element cannot generalize itself.');

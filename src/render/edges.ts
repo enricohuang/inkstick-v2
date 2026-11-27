@@ -21,5 +21,5 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
 };
 
 export function edgeNotation(edge: DiagramEdge): EdgeNotation {
-  return { ...classRelations[edge.kind] };
+  return { ...classRelations[edge.kind === 'link' ? edge.linkNotation ?? 'link' : edge.kind] };
 }
