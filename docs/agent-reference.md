@@ -217,3 +217,8 @@ For a native UML 2.5.1 Class workspace, use `showTemplates: true` to
 derive signature and binding captions from native references. Use
 `showOperations: true` for effective Operation parameter and return
 Types. See [rendering native templates](semantic-resources.md#show-formal-parameters-and-bound-types).
+
+For native Property and Parameter defaults, pass `showMemberValues: true`.
+Use `showOperations: true` for Parameter rows and `showInheritedMembers: true`
+for inherited defaults. Prefer an explicit qualified Type for a custom
+default domain. See [Property and Parameter defaults](semantic-resources.md#show-property-and-parameter-defaults).

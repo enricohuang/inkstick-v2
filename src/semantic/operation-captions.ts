@@ -1,3 +1,4 @@
+import type { NativeMemberValues } from './member-values.js';
 import { z } from 'zod';
 import { immutableData } from './immutable.js';
 import type { Member } from '../model.js';
@@ -184,6 +185,29 @@ const classViewCapabilities = immutableData({
     schema: 'schema/member-view-options-v1.json',
     reference: 'docs/semantic-resources.md',
   },
+  memberValues: {
+    supported: true,
+    nativeVersions: ['2.5.1'],
+    option: 'showMemberValues',
+    default: false,
+    literalKinds: ['Boolean', 'Integer', 'UnlimitedNatural', 'Real', 'String', 'Null'],
+    parameters: ['defaultValue', 'isStream', 'isException', 'effect'],
+    propertyDefaults: true,
+    qualifiedDefaultBindings: true,
+    omittedScalarPreserved: true,
+    knownPrimitiveTypeChecks: true,
+    explicitValueTypeConformance: true,
+    storedDefaultCardinalityChecks: true,
+    literalDenotationMetadata: true,
+    fullDefaultInitializationSemantics: false,
+    opaqueExecution: false,
+    customDefault: 'explicit native value Type conformance;missing context inconclusive',
+    crossNumericDefault: 'inconclusive',
+    fullValueSemantics: false,
+    workLimit: { option: 'maxValueSteps', default: 100000, positiveSafeInteger: true, sharedAcrossSelectedWork: true },
+    schema: 'schema/member-value-options-v1.json',
+    reference: 'docs/semantic-resources.md',
+  },
   templateViews: {
     supported: true,
     nativeVersions: ['2.5.1'],
@@ -318,6 +342,7 @@ export class NativeOperationCaptions {
     readonly relations: NativeReferenceRelations,
     readonly maxSteps: number,
     readonly profiles?: NativeProfileCaptions,
+    readonly memberValues?: NativeMemberValues,
   ) {
     this.#references = new SemanticReferenceIndex(document);
     this.#bounds = new NativeMultiplicityIndex(document);
@@ -384,6 +409,7 @@ export class NativeOperationCaptions {
       readonly allowRedefinition?: boolean;
       readonly notation?: (member: UmlModelIdentity, memberKey: string) => { prefix: string; suffix: string };
       readonly type?: (rowIndex: number, parameter: UmlModelIdentity) => UmlModelIdentity | undefined;
+      readonly valueType?: (rowIndex: number, literal: UmlModelIdentity) => UmlModelIdentity | undefined;
     },
   ): Member[] {
     this.#spend();
@@ -458,7 +484,7 @@ export class NativeOperationCaptions {
       const part = (parameter: UmlModelIdentity, isReturn: boolean): NativeOperationPartBinding => {
         this.#spend();
         const p = this.#node(parameter);
-        for (const field of ['defaultValue', 'isStream', 'isException', 'effect'])
+        for (const field of this.memberValues ? [] : ['defaultValue', 'isStream', 'isException', 'effect'])
           if (
             field === 'defaultValue'
               ? (p.properties[field]?.length ?? 0) > 0
@@ -493,9 +519,17 @@ export class NativeOperationCaptions {
         }
         if (!isReturn || type) append(' ');
         append('[' + (value.lower === value.upper ? value.lower : value.lower + '..' + value.upper) + ']');
+        const valueCaption = this.memberValues?.caption(
+          parameter,
+          type,
+          { presentationId, occurrenceId, memberKey, viewClassifier: owner, operation: identity, direction },
+          selection?.valueType ? literal => selection.valueType!(rowIndex, literal) : undefined,
+        );
+        if (valueCaption?.defaultText) append(valueCaption.defaultText);
         const flags = [
           ...(value.isOrdered ? ['ordered'] : []),
           ...(!value.isUnique ? ['nonunique'] : []),
+          ...(valueCaption?.modifiers ?? []),
         ];
         if (flags.length) append(' {' + flags.join(', ') + '}');
         return {

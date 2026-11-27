@@ -6,6 +6,7 @@ import { nativeAssociationViewOptionsSchema } from './association-captions.js';
 import { nativeInterfaceViewOptionsSchema } from './interface-views.js';
 import { nativeMemberViewOptionsSchema } from './member-views.js';
 import { nativeTemplateViewOptionsSchema } from './template-views.js';
+import { nativeMemberValueOptionsSchema } from './member-values.js';
 import { nativeOperationViewOptionsSchema } from './operation-captions.js';
 import { parseNativeProfileDisplay } from './profile-captions.js';
 import { SemanticDataError } from './resources.js';
@@ -40,6 +41,7 @@ export function registerNativeClassRenderTool(
       ...nativeAssociationViewOptionsSchema.shape,
       ...nativeMemberViewOptionsSchema.shape,
       ...nativeTemplateViewOptionsSchema.shape,
+      ...nativeMemberValueOptionsSchema.shape,
     }),
   }, async ({ workspace, view, profileDisplay, ...options }) => {
     try {

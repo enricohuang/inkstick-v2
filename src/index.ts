@@ -91,6 +91,10 @@ export {
   type NativeTemplateViewBinding, type NativeTemplateFormalView, type NativeTemplateMemberViewBinding,
 } from './semantic/template-views.js';
 export {
+  nativeMemberValueOptionsSchema, parseNativeMemberValueOptions,
+  type NativeMemberValueBinding, type NativeMemberDefaultBinding, type NativeMemberValueContext,
+} from './semantic/member-values.js';
+export {
   nativeAssociationViewOptionsSchema, parseNativeAssociationViewOptions,
   type NativeAssociationBinding, type NativeAssociationEndBinding, type NativeNaryAssociationBinding,
 } from './semantic/association-captions.js';

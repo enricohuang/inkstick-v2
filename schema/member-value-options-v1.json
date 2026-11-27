@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "showMemberValues": {
+      "description": "Opt-in native251 literal Property/Parameter defaults and Parameter stream/exception/effect notation;default false.",
+      "default": false,
+      "type": "boolean"
+    },
+    "maxValueSteps": {
+      "description": "Shared selected member-value facts,queries,compatibility and literal text work;default100000. Native query limits also apply.",
+      "default": 100000,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    }
+  },
+  "additionalProperties": false,
+  "$id": "https://inkstick.local/schema/member-value-options-v1.json",
+  "title": "Inkstick native member value options v1"
+}

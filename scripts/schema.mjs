@@ -4,7 +4,7 @@ import {
   DiagramSchema, nativeInterfaceViewOptionsSchema, nativeOperationViewOptionsSchema,
   nativeProfileEditRequestSchema, nativeStructuralTypeOptionsSchema,
   nativeAssociationViewOptionsSchema, associationEndsSchema, naryAssociationEndBindingsSchema,
-  nativeMemberViewOptionsSchema, nativeTemplateViewOptionsSchema,
+  nativeMemberViewOptionsSchema, nativeTemplateViewOptionsSchema, nativeMemberValueOptionsSchema,
 } from '../dist/index.js';
 
 const directory = new URL('../schema/', import.meta.url);
@@ -58,3 +58,8 @@ const templateView = z.toJSONSchema(nativeTemplateViewOptionsSchema, { target: '
 templateView.$id = 'https://inkstick.local/schema/template-view-options-v1.json';
 templateView.title = 'Inkstick native Template view options v1';
 await writeFile(new URL('template-view-options-v1.json', directory), JSON.stringify(templateView, null, 2) + '\n');
+
+const memberValues = z.toJSONSchema(nativeMemberValueOptionsSchema, { target: 'draft-2020-12', io: 'input' });
+memberValues.$id = 'https://inkstick.local/schema/member-value-options-v1.json';
+memberValues.title = 'Inkstick native member value options v1';
+await writeFile(new URL('member-value-options-v1.json', directory), JSON.stringify(memberValues, null, 2) + '\n');

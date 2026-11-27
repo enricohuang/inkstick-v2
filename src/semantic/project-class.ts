@@ -11,6 +11,7 @@ import {
   NativeTemplateViews, parseNativeTemplateViewOptions,
   type NativeTemplateViewBinding, type NativeTemplateMemberViewBinding,
 } from './template-views.js';
+import { NativeMemberValues, parseNativeMemberValueOptions, type NativeMemberValueBinding } from './member-values.js';
 import { GraphSchema, type GraphDiagram, type DiagramNode, type Member } from '../model.js';
 import { getUmlMetamodelCatalog } from './catalog.js';
 import { immutableData } from './immutable.js';
@@ -24,6 +25,8 @@ export interface NativeClassViewOptions {
   readonly theme?: GraphDiagram['theme'];
   readonly seed?: number;
   readonly showAttributes?: boolean;
+  readonly showMemberValues?: boolean;
+  readonly maxValueSteps?: number;
   readonly showTemplates?: boolean;
   readonly maxTemplateViewSteps?: number;
   readonly showInheritedMembers?: boolean;
@@ -67,6 +70,7 @@ export interface NativeClassViewProjection {
   readonly memberDetails?: readonly NativeMemberViewBinding[];
   readonly templates?: readonly NativeTemplateViewBinding[];
   readonly templateMembers?: readonly NativeTemplateMemberViewBinding[];
+  readonly memberValues?: readonly NativeMemberValueBinding[];
   readonly relationships: readonly NativeRelationshipBinding[];
   readonly operations?: readonly NativeOperationBinding[];
   readonly interfaces?: readonly NativeInterfaceBinding[];
@@ -100,6 +104,13 @@ export function projectNativeClassView(
   viewId: string,
   options: NativeClassViewOptions = {},
 ): NativeClassViewProjection {
+  const valueOptions = parseNativeMemberValueOptions(options);
+  if (valueOptions.showMemberValues && workspace?.model?.umlVersion !== undefined && workspace.model.umlVersion !== '2.5.1')
+    throw new SemanticDataError([{
+      severity: 'error', category: 'unsupported-capability', code: 'native-member-value-version',
+      path: '/model/umlVersion', message: 'Member-value notation requires native UML 2.5.1.',
+      hint: 'Use a native UML 2.5.1 workspace or omit showMemberValues.',
+    }]);
   const templateOptions = parseNativeTemplateViewOptions(options);
   if (templateOptions.showTemplates && workspace?.model?.umlVersion !== undefined && workspace.model.umlVersion !== '2.5.1')
     throw new SemanticDataError([{
@@ -214,8 +225,11 @@ export function projectNativeClassView(
     maxReferenceFacts: options.maxReferenceFacts,
   });
   const memberViews = selectedMemberViews ? new NativeMemberViews(bound, memberOptions) : undefined;
+  const memberValues = valueOptions.showMemberValues ? new NativeMemberValues(bound, valueOptions.maxValueSteps) : undefined;
   const operationCaptions = operationOptions.showOperations
-    ? new NativeOperationCaptions(bound.document.model, bound.relations(), operationOptions.maxOperationSteps, profileCaptions)
+    ? new NativeOperationCaptions(
+      bound.document.model, bound.relations(), operationOptions.maxOperationSteps, profileCaptions, memberValues,
+    )
     : undefined;
   const interfaceViews = interfaceOptions.showInterfaces
     ? new NativeInterfaceViews(bound, interfaceOptions.maxInterfaceSteps)
@@ -316,6 +330,7 @@ export function projectNativeClassView(
       ? structuralTypes.bind(occurrence, id, templateOptions.showTemplates)
       : undefined;
     const memberNode = classNode || interfaceNode || structural !== undefined;
+    if (memberNode) memberValues?.occurrence();
     for (const literal of structural?.literals ?? []) {
       memberBindings.push({ presentationId: id, memberKey: literal.memberKey, element: literal.element });
     }
@@ -366,7 +381,7 @@ export function projectNativeClassView(
         if (
           (property.properties.aggregation?.[0] ?? 'none') !== 'none' ||
           bound.relations().referenceSet(memberIdentity, 'association').length ||
-          bound.relations().referenceSet(memberIdentity, 'defaultValue').length
+          (!memberValues && bound.relations().referenceSet(memberIdentity, 'defaultValue').length)
         ) {
           if (structural)
             structuralTypes!.fail(
@@ -386,6 +401,10 @@ export function projectNativeClassView(
           ? templateViews.type(occurrence.element, row)
           : bound.relations().referenceSet(memberIdentity, 'type')[0];
         const typeName = type === undefined ? undefined : (resolve(type).properties.name?.[0] ?? type.ref);
+        const memberKey = `attributes.${attributes.length}`;
+        const valueCaption = memberValues?.caption(memberIdentity, type, {
+          presentationId: id, occurrenceId: occurrence.id, memberKey, viewClassifier: occurrence.element,
+        }, templateViews ? literal => templateViews.type(occurrence.element, row, literal) : undefined);
         const nativeName = property.properties.name?.[0] ?? '';
         const visibility = property.properties.visibility?.[0];
         const range = value.lower === value.upper ? value.lower : `${value.lower}..${value.upper}`;
@@ -400,8 +419,8 @@ export function projectNativeClassView(
           (typeof visibility === 'string' ? visibilitySymbols[visibility] + ' ' : '') +
           (flag(property, 'isDerived') ? '/' : '') + nativeName +
           (typeName === undefined ? '' : ': ' + typeName) + ` [${range}]` +
+          (valueCaption?.defaultText ?? '') +
           (modifiers.length ? ' {' + modifiers.join(', ') + '}' : '');
-        const memberKey = `attributes.${attributes.length}`;
         const captions = profileCaptions.captions(memberIdentity, id, occurrence.id, memberKey);
         const baseDisplay = [...captions.map(caption => caption.label.replaceAll('\n', ' ')), nativeDisplay].join(' ');
         const notation = memberViews?.notation(memberIdentity, occurrence.element, id, occurrence.id, memberKey);
@@ -436,6 +455,10 @@ export function projectNativeClassView(
       type: templateOperations
         ? (index: number, parameter: UmlModelIdentity) =>
           templateViews!.type(occurrence.element, templateOperations[index]!, parameter)
+        : undefined,
+      valueType: templateOperations
+        ? (index: number, literal: UmlModelIdentity) =>
+          templateViews!.type(occurrence.element, templateOperations[index]!, literal)
         : undefined,
     } : undefined;
     const operations = memberNode ? operationCaptions?.rows(occurrence.element, id, occurrence.id, selectedOperations) : undefined;
@@ -569,6 +592,7 @@ export function projectNativeClassView(
     members: memberBindings,
     ...(memberViews ? { memberDetails: memberViews.bindings } : {}),
     ...(templateViews ? { templates: templateViews.bindings, templateMembers: templateViews.members } : {}),
+    ...(memberValues ? { memberValues: memberValues.bindings } : {}),
     relationships: relationshipBindings,
     ...(operationCaptions ? { operations: operationCaptions.bindings } : {}),
     ...(interfaceViews ? { interfaces: interfaceViews.bindings, interfaceRealizations: interfaceViews.realizations } : {}),

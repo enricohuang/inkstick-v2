@@ -762,3 +762,35 @@ For MCP, pass `showTemplates: true` to `inkstick_semantic_render`.
 `maxTemplateViewSteps` bounds selected header and row work across the
 view and defaults to 100000.
 [Template options schema](../schema/template-view-options-v1.json)
+
+### Show Property and Parameter defaults
+
+Enable `showMemberValues` to render Boolean, Integer, UnlimitedNatural,
+Real, String and Null literals in Property and Parameter rows. Use
+`showOperations` to include Parameter rows with direction, stream,
+exception and effect. `showInheritedMembers` also shows defaults on
+inherited rows. `showTemplates` resolves a bound row and its literal
+default against the effective Classifier types.
+
+The `memberValues` sidecar identifies each source member and default
+by resource and local ID. `scalarStored` distinguishes an omitted
+literal scalar from an explicit value such as `false`. Literal
+cardinality describes the denotation. Stored defaults and their
+multiplicities are validated through the model's native rules. Custom
+domains require qualified Type evidence. A cross-numeric assignment
+that needs conversion is reported as inconclusive. Opaque defaults
+stay passive.
+
+The rows follow UML 2.5.1 §§9.4.4 and 9.5.4, with scalar notation from
+§8.2.4 and Parameter flag meanings from §9.9.13.
+[OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/parcel-defaults.mjs --workspace > parcel-defaults.json
+node dist/cli.js semantic-render parcel-defaults.json --view parcel-defaults \
+  --show-member-values --show-operations --show-inherited-members --output-dir parcel-view
+```
+
+The MCP argument is `showMemberValues: true`. Set `maxValueSteps` to
+bound selected value checks and formatting across the view.
+[Member-value options schema](../schema/member-value-options-v1.json)
