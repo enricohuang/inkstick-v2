@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { diagram, render, rendererNames, validateModel } from '@inkstick/core';
 
-const input = JSON.parse(await readFile(new URL('../examples/package.json', import.meta.url), 'utf8'));
+const input = JSON.parse(await readFile(new URL('../examples/package-diagram.json', import.meta.url), 'utf8'));
 
 test('builder scopes restore the previous parent and select Package default dependencies', () => {
   const builder = diagram('package').package('Library').within('Library', scope => {
