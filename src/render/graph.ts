@@ -20,6 +20,7 @@ export interface PlacedNode {
   height: number;
   header: { text: string; underline: boolean }[];
   headerHeight: number;
+  depth: number;
   compartments: MeasuredMember[][];
 }
 
@@ -52,26 +53,36 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     // UML 2.5.1 §9.8.4 uses an underlined instance heading. Layout still
     // measures the text and keeps the class-like label separate from the ID.
     const header = wrapMeasured(caption, 340, text).map(value => ({ text: value, underline: node.kind === 'object' }));
-    const compartments = measureCompartments(node, diagram, text);
+    const compartments = node.kind === 'package' ? [] : measureCompartments(node, diagram, text);
     const width = Math.max(
-      192,
+      node.kind === 'package' ? 144 : 192,
       ...header.map(line => text.measure(line.text) + 40),
       ...compartments.flat().map(row => text.measure(row.text) + row.leadingWidth + 40),
     );
-    const headerHeight = header.length * LINE_HEIGHT + 22;
+    const headerHeight = header.length * LINE_HEIGHT + 22 + (node.kind === 'package' ? 18 : 0);
     const height = headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0);
     return { node, header, headerHeight, width, height, compartments };
   });
   const edgeDirection = diagram.edges[0]?.layout?.direction;
   const uniformDirection = diagram.edges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
   const direction = uniformDirection ?? diagram.direction ?? notation[diagram.type].direction;
-  const input: ElkNode = {
+  const childIndexes = new Map<string | undefined, number[]>();
+  for (const [index, { node }] of measurements.entries()) {
+    const children = childIndexes.get(node.parent) ?? [];
+    children.push(index);
+    childIndexes.set(node.parent, children);
+  }
+  const hierarchy = diagram.nodes.some(node => node.parent !== undefined);
+  const root: ElkNode = {
     id: 'root',
-    children: measurements.map((node, index) => ({ id: `node-${index}`, width: node.width, height: node.height })),
+    children: (childIndexes.get(undefined) ?? []).map(index => ({
+      id: `node-${index}`, width: measurements[index]!.width, height: measurements[index]!.height,
+    })),
     layoutOptions: {
       'elk.algorithm': 'layered',
       'elk.direction': direction.toUpperCase(),
       'elk.edgeRouting': 'ORTHOGONAL',
+      ...(hierarchy && { 'elk.hierarchyHandling': 'INCLUDE_CHILDREN' }),
       'elk.padding': '[top=40,left=48,bottom=40,right=48]',
       'elk.spacing.nodeNode': String(diagram.spacing),
       'elk.layered.spacing.nodeNodeBetweenLayers': String(diagram.spacing + 36),
@@ -79,11 +90,22 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       'elk.randomSeed': String(diagram.seed),
     },
   };
+  const graphNodes = measurements.map(({ width, height }, index): ElkNode => ({ id: `node-${index}`, width, height }));
+  root.children = (childIndexes.get(undefined) ?? []).map(index => graphNodes[index]!);
+  for (const [index, { node, headerHeight }] of measurements.entries()) {
+    const children = childIndexes.get(node.id);
+    if (!children?.length) continue;
+    graphNodes[index]!.children = children.map(child => graphNodes[child]!);
+    graphNodes[index]!.layoutOptions = {
+      'elk.padding': `[top=${headerHeight + 20},left=30,bottom=30,right=30]`,
+      'elk.layered.spacing.nodeNodeBetweenLayers': '20',
+    };
+  }
   const ids = new Map(diagram.nodes.map((node, index) => [node.id, `node-${index}`]));
   // ELK ids are private to the layout pass. Reversal for placement must
   // never swap the model's specific and general endpoints.
   const captions = diagram.edges.map(edge => edge.label ? wrapMeasured(edge.label, 220, text, 15) : []);
-  input.edges = diagram.edges.map((edge, index) => {
+  root.edges = diagram.edges.map((edge, index) => {
     const lines = captions[index]!;
     const labels = lines.length ? [{
       text: lines.join('\n'), width: Math.max(...lines.map(line => text.measure(line, 15))) + 12,
@@ -92,29 +114,45 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     }] : undefined;
     return { id: `edge-${index}`, sources: [ids.get(edge.from)!], targets: [ids.get(edge.to)!], labels };
   });
-  const result = await new Elk().layout(input);
-  const boxes = new Map(result.children?.map(node => [node.id, node]));
-  const routes = new Map(result.edges?.map(edge => [edge.id, edge]));
-  const nodes = measurements.map((node, index) => {
-    const box = boxes.get(`node-${index}`);
-    if (!box) throw new Error(`Layout omitted class "${node.node.id}".`);
-    return { ...node, x: box.x ?? 0, y: box.y ?? 0 };
+  const result = await new Elk().layout(root);
+  const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();
+  const routes = new Map<string, { edge: ElkExtendedEdge; scope: Point }>();
+  const pending = [{ box: result, point: { x: 0, y: 0 }, depth: -1 }];
+  for (let cursor = 0; cursor < pending.length; cursor++) {
+    const { box, point, depth } = pending[cursor]!;
+    const absolute = { x: point.x + (box.x ?? 0), y: point.y + (box.y ?? 0) };
+    positions.set(box.id, { box, point: absolute, depth });
+    for (const edge of box.edges ?? []) routes.set(edge.id, { edge, scope: absolute });
+    for (const child of box.children ?? []) pending.push({ box: child, point: absolute, depth: depth + 1 });
+  }
+  const nodes: PlacedNode[] = measurements.map((node, index) => {
+    const placed = positions.get(`node-${index}`);
+    if (!placed) throw new Error(`Layout omitted node "${node.node.id}".`);
+    return {
+      ...node, ...placed.point, depth: placed.depth,
+      width: placed.box.width ?? node.width, height: placed.box.height ?? node.height,
+    };
   });
   const edges: PlacedEdge[] = diagram.edges.map((edge, index) => {
-    const route = routes.get(`edge-${index}`);
-    const labels = (route?.labels ?? []).map(label => ({
-      lines: captions[index]!, x: label.x ?? 0, y: label.y ?? 0, width: label.width ?? 0,
-      height: label.height ?? 0, position: 'center' as const,
+    const placed = routes.get(`edge-${index}`);
+    if (!placed) throw new Error(`Layout omitted relationship ${index}.`);
+    // ELK reports compound route coordinates relative to edge.container,
+    // even for edges it returns in the root edges array.
+    const offset = positions.get(placed.edge.container ?? '')?.point ?? placed.scope;
+    const labels = (placed.edge.labels ?? []).map(label => ({
+      lines: captions[index]!, x: (label.x ?? 0) + offset.x, y: (label.y ?? 0) + offset.y,
+      width: label.width ?? 0, height: label.height ?? 0, position: 'center' as const,
     }));
-    return { edge, points: edgePoints(route), labels };
+    return { edge, points: edgePoints(placed.edge, offset), labels };
   });
   return { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0), nodes, edges };
 }
 
-function edgePoints(result: ElkExtendedEdge | undefined): Point[] {
-  const section = result?.sections?.[0];
-  if (!section) throw new Error(`Layout omitted the route for "${result?.id ?? 'edge'}".`);
-  return [section.startPoint, ...(section.bendPoints ?? []), section.endPoint];
+function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
+  const sections = result.sections ?? [];
+  if (!sections.length) throw new Error(`Layout omitted the route for "${result.id}".`);
+  return sections.flatMap(section => [section.startPoint, ...(section.bendPoints ?? []), section.endPoint])
+    .map(point => ({ x: point.x + offset.x, y: point.y + offset.y }));
 }
 
 export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}) {
@@ -124,6 +162,17 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const canvas = new Canvas(backend, diagram.seed);
   paintDocument(canvas, diagram, document);
   canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
+    const packages = layout.nodes.filter(node => node.node.kind === 'package').sort((a, b) => a.depth - b.depth);
+    for (const node of packages) {
+      canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="package"`, () => {
+        // UML 2.5.1 §12.2.4 depicts Package as a tabbed frame. The
+        // compound layout reserves the measured header before placing children.
+        const tab = Math.min(node.width - 10, 80);
+        canvas.tabbedFrame(node.x, node.y, node.width, node.height, tab, node.node.id);
+        node.header.forEach(({ text }, index) =>
+          canvas.text(text, node.x + 20, node.y + 29 + index * LINE_HEIGHT, undefined, 'left'));
+      });
+    }
     layout.edges.forEach(({ edge, points }, index) => {
       const { source, target, dashed } = edgeNotation(edge);
       const attrs = `data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="${source}" data-target-marker="${target}"`;
@@ -135,6 +184,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
       });
     });
     for (const node of layout.nodes) {
+      if (node.node.kind === 'package') continue;
       canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
         canvas.rectangle(node.x, node.y, node.width, node.height, node.node.id);
         node.header.forEach(({ text, underline }, index) =>

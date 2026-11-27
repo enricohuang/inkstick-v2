@@ -35,14 +35,32 @@ export function validateModel(input: unknown): ValidationResult {
     diagnostics.push({ severity: 'error', code, path, message, ...(hint && { hint }) });
   };
   const allowed = notation[diagram.type];
-  const nodeKinds = new Map<string, GraphDiagram['nodes'][number]['kind']>();
+  const nodes = new Map<string, GraphDiagram['nodes'][number]>();
   for (const [index, node] of diagram.nodes.entries()) {
     if (!allowed.nodes.includes(node.kind)) {
       add('notation', `nodes.${index}.kind`, `${node.kind} is not supported in ${diagram.type} diagrams for UML ${diagram.umlVersion}.`,
         `Use one of: ${allowed.nodes.join(', ')}.`);
     }
-    if (nodeKinds.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
-    nodeKinds.set(node.id, node.kind);
+    if (nodes.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
+    nodes.set(node.id, node);
+  }
+
+  for (const [index, node] of diagram.nodes.entries()) {
+    if (node.parent === undefined) continue;
+    const path = `nodes.${index}.parent`;
+    const parent = nodes.get(node.parent);
+    if (parent === undefined) add('unknown-parent', path, `Unknown parent "${node.parent}".`);
+    else if (parent.kind !== 'package') add('invalid-parent', path, `${parent.kind} cannot contain elements.`);
+    const ancestors = new Set([node.id]);
+    let next = parent;
+    while (next) {
+      if (ancestors.has(next.id)) {
+        add('containment-cycle', path, 'Containment must not contain a cycle.');
+        break;
+      }
+      ancestors.add(next.id);
+      next = next.parent === undefined ? undefined : nodes.get(next.parent);
+    }
   }
 
   const edgeIds = new Set<string>();
@@ -57,11 +75,11 @@ export function validateModel(input: unknown): ValidationResult {
       edgeIds.add(edge.id);
     }
     for (const end of ['from', 'to'] as const) {
-      if (!nodeKinds.has(edge[end])) {
+      if (!nodes.has(edge[end])) {
         add('unknown-endpoint', `${path}.${end}`, `Unknown node "${edge[end]}".`, 'Declare the node before rendering.');
       }
     }
-    const instanceLink = nodeKinds.get(edge.from) === 'object' || nodeKinds.get(edge.to) === 'object';
+    const instanceLink = nodes.get(edge.from)?.kind === 'object' || nodes.get(edge.to)?.kind === 'object';
     if (edge.linkNotation && (edge.kind !== 'link' || !instanceLink)) {
       add('link-notation-owner', `${path}.linkNotation`, 'A link view requires a link with an object endpoint in an object or mixed class view.',
         'Use true classifier relationship kinds between classifiers; object links may explicitly choose their displayed notation.');

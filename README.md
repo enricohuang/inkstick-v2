@@ -95,6 +95,16 @@ Use [compact Object text](examples/object.ink) or JSON with the renderer.
 node dist/cli.js render examples/object.ink -o output/object.svg
 ```
 
+## Package diagrams
+
+Use a parent ID to place classes and packages inside a measured package frame.
+The [Package example](examples/package.json) includes a dependency between
+scopes.
+
+```sh
+node dist/cli.js render examples/package.json -o output/package.svg
+```
+
 ## Sequence diagrams
 
 [Sequence JSON](examples/sequence.json) records the participants and ordered

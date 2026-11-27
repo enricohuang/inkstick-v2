@@ -51,6 +51,13 @@ export class Canvas {
     this.draw(this.generator.rectangle(x, y, width, height, this.options(`${key}:box`, { type: 'rectangle', width, height }, { fill: paper.node, fillStyle: 'solid' })));
   }
 
+  tabbedFrame(x: number, y: number, width: number, height: number, tab: number, key: string): void {
+    const path = `M ${x} ${y + 18} V ${y} H ${x + tab} L ${x + tab + 10} ${y + 18} H ${x + width} V ${y + height} H ${x} Z`;
+    const geometry = { type: 'path' as const, width, height };
+    this.draw(this.generator.path(path, this.options(key, geometry, { fill: paper.node, fillStyle: 'solid' })));
+    this.line([{ x, y: y + 18 }, { x: x + width, y: y + 18 }], `${key}:tab`);
+  }
+
   line(points: Point[], key: string, dashed = false): void {
     const vertices = points.map(({ x, y }): [number, number] => [x, y]);
     const xs = points.map(point => point.x);

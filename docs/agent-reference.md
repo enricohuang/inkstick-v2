@@ -38,3 +38,7 @@ the relationship's `label`.
 Use `type: "object"` with `kind: "object"` nodes for Object diagrams.
 Give the instance a stable ID and optional label such as `cart : Cart`.
 Write slot captions in `attributes` and connect ordinary instances by `link`.
+
+Author a Package scope with a `kind: "package"` node and use its ID as the
+children's `parent`. Parent IDs must name packages and form an acyclic tree.
+The builder exposes `package(id)` and `within(id, callback)`.

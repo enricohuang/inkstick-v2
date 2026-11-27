@@ -47,3 +47,7 @@ a generalization.
 Object text supports ordinary instance declarations, aliases and literal slot
 rows. An inheritance-style arrow on an instance is a link with display
 notation. See the [Object source example](../examples/object.ink).
+
+Package JSON and the builder support package scopes and nested Class
+children. The measured frame keeps its heading above its contents and routes
+dependencies both within scopes and across their borders.

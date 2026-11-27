@@ -55,7 +55,8 @@
           "type": "string",
           "enum": [
             "class",
-            "object"
+            "object",
+            "package"
           ]
         },
         "nodes": {
@@ -71,8 +72,13 @@
                 "type": "string",
                 "enum": [
                   "class",
-                  "object"
+                  "object",
+                  "package"
                 ]
+              },
+              "parent": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
               },
               "label": {
                 "type": "string",

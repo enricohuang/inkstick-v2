@@ -1,0 +1,14 @@
+{
+  "type": "package",
+  "nodes": [
+    { "id": "Library", "kind": "package" },
+    { "id": "Shelf", "kind": "package", "parent": "Library" },
+    { "id": "Book", "kind": "class", "parent": "Shelf" },
+    { "id": "Reader", "kind": "class", "parent": "Shelf" },
+    { "id": "Catalog", "kind": "class" }
+  ],
+  "edges": [
+    { "from": "Reader", "to": "Book", "kind": "dependency" },
+    { "from": "Catalog", "to": "Book", "kind": "dependency" }
+  ]
+}

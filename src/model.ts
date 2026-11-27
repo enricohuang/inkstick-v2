@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
-export const graphTypes = ['class', 'object'] as const;
+export const graphTypes = ['class', 'object', 'package'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
-export const nodeKinds = ['class', 'object'] as const;
+export const nodeKinds = ['class', 'object', 'package'] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link',
 ] as const;
@@ -47,6 +47,7 @@ export type VisibilityIcons = z.infer<typeof VisibilityIconsSchema>;
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
+  parent: id.optional(),
   label: text.optional(),
   abstract: z.boolean().optional(),
   visibility: VisibilitySchema.optional(),

@@ -9,6 +9,7 @@ import { parseModel } from './validate.js';
 
 /** Collect authored model data and apply the same defaults and checks as JSON. */
 export class GraphBuilder {
+  private parent?: string;
   private readonly data: GraphInput & Required<Pick<GraphInput, 'edges'>>;
 
   constructor(type: GraphType, options: DiagramOptions = {}) {
@@ -16,7 +17,7 @@ export class GraphBuilder {
   }
 
   node(kind: NodeKind, id: string, label = id, options: NodeOptions = {}): this {
-    this.data.nodes.push({ id, kind, label, ...options });
+    this.data.nodes.push({ id, kind, label, ...(this.parent && { parent: this.parent }), ...options });
     return this;
   }
 
@@ -26,6 +27,21 @@ export class GraphBuilder {
 
   object(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('object', id, label, options);
+  }
+
+  package(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('package', id, label, options);
+  }
+
+  within(parent: string, body: (builder: this) => void): this {
+    const previous = this.parent;
+    this.parent = parent;
+    try {
+      body(this);
+    } finally {
+      this.parent = previous;
+    }
+    return this;
   }
 
   connect(from: string, to: string, kind = defaultRelation(this.data.type), options: EdgeOptions = {}): this {
