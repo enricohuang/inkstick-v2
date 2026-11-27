@@ -137,3 +137,20 @@ slot, and a realized interface inherited from the base sorter. The directly
 used interface query follows the incoming Usage and selects its Interface
 clients, as specified by the Classifier operation body in [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF),
 §9.9.4. The queries return frozen sets of resource-qualified identities.
+
+## Association end validation
+
+`NativeAssociationIndex` checks typed ends, ownership of n-ary ends, binary
+aggregation and direct Association specialization for UML 2.5 and 2.5.1.
+Supply ordered `memberEnd` arrays for both the general and specific
+Association so each specialized end can be compared with the corresponding
+parent end. `endTypes()` returns the derived set of Type identities.
+
+```sh
+node examples/semantic/route-associations.mjs
+```
+
+The [parcel routes example](../examples/semantic/route-associations.model.json)
+specializes an Association end from `Parcel` to `TrackedParcel` by using an
+explicit Classifier Generalization. See [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF),
+§§11.5.3.1 and 11.8.1, for the native Association constraints.

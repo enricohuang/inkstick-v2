@@ -1,0 +1,28 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:parcel-routes",
+    "elements": [
+      { "id": "Depot", "metaclass": "Class", "properties": {} },
+      { "id": "Parcel", "metaclass": "Class", "properties": {} },
+      { "id": "TrackedParcel", "metaclass": "Class", "properties": { "generalization": [{ "ref": "tracking" }] } },
+      { "id": "tracking", "metaclass": "Generalization", "properties": { "general": [{ "ref": "Parcel" }] } },
+      { "id": "Route", "metaclass": "Association", "properties": {
+        "ownedEnd": [{ "ref": "depotEnd" }, { "ref": "parcelEnd" }],
+        "memberEnd": [{ "ref": "depotEnd" }, { "ref": "parcelEnd" }]
+      } },
+      { "id": "TrackedRoute", "metaclass": "Association", "properties": {
+        "ownedEnd": [{ "ref": "trackedEnd" }, { "ref": "trackedDepotEnd" }],
+        "memberEnd": [{ "ref": "trackedDepotEnd" }, { "ref": "trackedEnd" }],
+        "generalization": [{ "ref": "routeGen" }]
+      } },
+      { "id": "routeGen", "metaclass": "Generalization", "properties": { "general": [{ "ref": "Route" }] } },
+      { "id": "depotEnd", "metaclass": "Property", "properties": { "type": [{ "ref": "Depot" }] } },
+      { "id": "parcelEnd", "metaclass": "Property", "properties": { "type": [{ "ref": "Parcel" }] } },
+      { "id": "trackedDepotEnd", "metaclass": "Property", "properties": { "type": [{ "ref": "Depot" }] } },
+      { "id": "trackedEnd", "metaclass": "Property", "properties": { "type": [{ "ref": "TrackedParcel" }] } }
+    ]
+  }]
+}
