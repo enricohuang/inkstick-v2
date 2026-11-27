@@ -110,6 +110,15 @@ export const linkNotations = [
 ] as const;
 export type LinkNotation = typeof linkNotations[number];
 
+/** A pair of displayed captions belongs to a stable relationship terminal. */
+export const RelationshipEndLabelsSchema = z.strictObject({ primary: text.min(1), secondary: text });
+export type RelationshipEndLabels = z.infer<typeof RelationshipEndLabelsSchema>;
+
+const EndAdornmentSchema = z.strictObject({
+  navigation: z.enum(['navigable', 'non-navigable']),
+  wholePart: z.enum(['aggregation', 'composition']).optional(),
+});
+
 export const EdgeSchema = z.strictObject({
   id: id.optional(),
   from: endpoint,
@@ -129,6 +138,13 @@ export const EdgeSchema = z.strictObject({
   style: z.strictObject({ line: z.enum(['solid', 'dashed']).optional() }).optional(),
   linkNotation: z.enum(linkNotations).optional(),
   realizationType: z.enum(['generic', 'interface']).optional(),
+  endAdornments: z.strictObject({ source: EndAdornmentSchema, target: EndAdornmentSchema }).optional(),
+  sourceRole: text.optional(),
+  targetRole: text.optional(),
+  sourceMultiplicity: text.optional(),
+  targetMultiplicity: text.optional(),
+  sourceEndLabels: RelationshipEndLabelsSchema.optional(),
+  targetEndLabels: RelationshipEndLabelsSchema.optional(),
   layout: EdgeLayoutSchema.optional(),
 });
 export type DiagramEdge = z.infer<typeof EdgeSchema>;

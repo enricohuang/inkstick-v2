@@ -573,3 +573,17 @@ node examples/semantic/library-structural-types.mjs --svg --excalidraw > storage
 The [structural type option schema](../schema/structural-type-options-v1.json)
 describes the shared `maxStructuralSteps` bound for selected types, rows
 and relationships.
+
+### Draw paired Association end captions
+
+In presentation JSON, use `sourceEndLabels` and `targetEndLabels` to keep
+a role caption and its multiplicity paired with the same endpoint
+of the rendered edge. Use `endAdornments` for navigation and optional
+whole–part notation. An end can display navigation beside an aggregation or
+composition diamond. These fields describe the drawing. In a native UML
+model, those facts come from the Association's member Properties.
+[OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node dist/cli.js render examples/circulation-ends.json --output circulation.svg
+```

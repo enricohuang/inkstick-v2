@@ -16,6 +16,7 @@ import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembl
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
+import { associationMarker, associationNavigation, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 
@@ -37,7 +38,16 @@ export interface PlacedNode {
 export interface PlacedEdge {
   edge: DiagramEdge;
   points: Point[];
-  labels: { lines: string[]; x: number; y: number; width: number; height: number; position: 'center' }[];
+  labels: PlacedEdgeLabel[];
+}
+
+export interface PlacedEdgeLabel {
+  lines: string[];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  position: 'center' | `${AssociationEnd}-${'primary' | 'secondary'}`;
 }
 
 export interface GraphLayout {
@@ -203,8 +213,10 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   fitUseCaseEnds(nodes, edges);
   fitWorkflowEnds(nodes, edges);
   const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
+  const size = { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0) };
+  placeAssociationLabels(nodes, edges, size, text);
   return {
-    width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0), nodes, edges,
+    ...size, nodes, edges,
     ...(interfaceGlyphs.length && { interfaceGlyphs }),
   };
 }
@@ -250,11 +262,21 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
     const glyphByEdge = new Map(layout.interfaceGlyphs?.map(glyph => [glyph.edgeIndex, glyph]));
     layout.edges.forEach(({ edge, points }, index) => {
       const { source, target, dashed } = edgeViewNotation(edge, nodesById.get(edge.to));
-      const attrs = `data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="${source}" data-target-marker="${target}"`;
+      const adornments = edge.endAdornments;
+      const sourceMarker = adornments ? associationMarker(adornments.source) : source;
+      const targetMarker = adornments ? associationMarker(adornments.target) : target;
+      const companion = (end: AssociationEnd) => adornments?.[end].wholePart
+        ? ` data-${end}-companion-marker="${associationNavigation(adornments[end])}"` : '';
+      const attrs = `data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="${sourceMarker}" data-target-marker="${targetMarker}"` +
+        companion('source') + companion('target');
       canvas.group(attrs, () => {
         const glyph = glyphByEdge.get(index);
         if (glyph) {
           drawAssembly(canvas, points, glyph, `edge-${index}`, dashed);
+          return;
+        }
+        if (adornments) {
+          drawAssociationTerminals(canvas, adornments, points, `edge-${index}`, dashed);
           return;
         }
         // The canvas draws a marker at the end of its point list. Reverse a
@@ -289,10 +311,14 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
       drawClassifierNode(canvas, node);
     }
     for (const { node, ports } of layout.nodes) drawPorts(canvas, node.id, ports);
-    for (const { labels } of layout.edges) {
-      for (const label of labels) label.lines.forEach((line, index) => {
-        canvas.text(line, label.x + label.width / 2, label.y + index * LINE_HEIGHT, 15);
-      });
+    for (const [index, { edge, labels }] of layout.edges.entries()) {
+      for (const label of labels) {
+        const paint = () => label.lines.forEach((line, row) => {
+          canvas.text(line, label.x + label.width / 2, label.y + row * LINE_HEIGHT, 15);
+        });
+        if (label.position === 'center') paint();
+        else canvas.group(`data-edge-label="${label.position}" data-label-edge="${escapeXml(edge.id ?? String(index))}"`, paint);
+      }
     }
   });
   const { width, height } = document;

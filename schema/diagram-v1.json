@@ -593,6 +593,116 @@
                   "interface"
                 ]
               },
+              "endAdornments": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "navigation": {
+                        "type": "string",
+                        "enum": [
+                          "navigable",
+                          "non-navigable"
+                        ]
+                      },
+                      "wholePart": {
+                        "type": "string",
+                        "enum": [
+                          "aggregation",
+                          "composition"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "navigation"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "target": {
+                    "type": "object",
+                    "properties": {
+                      "navigation": {
+                        "type": "string",
+                        "enum": [
+                          "navigable",
+                          "non-navigable"
+                        ]
+                      },
+                      "wholePart": {
+                        "type": "string",
+                        "enum": [
+                          "aggregation",
+                          "composition"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "navigation"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "source",
+                  "target"
+                ],
+                "additionalProperties": false
+              },
+              "sourceRole": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "targetRole": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "sourceMultiplicity": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "targetMultiplicity": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "sourceEndLabels": {
+                "type": "object",
+                "properties": {
+                  "primary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8000
+                  },
+                  "secondary": {
+                    "type": "string",
+                    "maxLength": 8000
+                  }
+                },
+                "required": [
+                  "primary",
+                  "secondary"
+                ],
+                "additionalProperties": false
+              },
+              "targetEndLabels": {
+                "type": "object",
+                "properties": {
+                  "primary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8000
+                  },
+                  "secondary": {
+                    "type": "string",
+                    "maxLength": 8000
+                  }
+                },
+                "required": [
+                  "primary",
+                  "secondary"
+                ],
+                "additionalProperties": false
+              },
               "layout": {
                 "type": "object",
                 "properties": {

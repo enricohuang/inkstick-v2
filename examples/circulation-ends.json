@@ -1,0 +1,40 @@
+{
+  "type": "class",
+  "title": "Library circulation",
+  "direction": "right",
+  "nodes": [
+    { "id": "Library", "kind": "class" },
+    { "id": "Book", "kind": "class" },
+    { "id": "Member", "kind": "class" }
+  ],
+  "edges": [
+    {
+      "id": "holdings",
+      "from": "Library",
+      "to": "Book",
+      "kind": "association",
+      "label": "holdings",
+      "sourceEndLabels": { "primary": "collection", "secondary": "1" },
+      "targetEndLabels": { "primary": "catalogued volume", "secondary": "0..*" },
+      "endAdornments": {
+        "source": { "navigation": "non-navigable", "wholePart": "aggregation" },
+        "target": { "navigation": "navigable" }
+      }
+    },
+    {
+      "id": "borrowed",
+      "from": "Member",
+      "to": "Book",
+      "kind": "association",
+      "label": "borrows",
+      "sourceRole": "borrower",
+      "sourceMultiplicity": "0..1",
+      "targetRole": "loaned volume",
+      "targetMultiplicity": "0..*",
+      "endAdornments": {
+        "source": { "navigation": "navigable" },
+        "target": { "navigation": "navigable" }
+      }
+    }
+  ]
+}

@@ -71,11 +71,12 @@ export class Canvas {
     this.draw(this.generator.path(path, this.options(key, { type: 'path', width: radius * 2, height: radius * 2 })));
   }
 
-  outline(points: Point[], key: string): void {
+  outline(points: Point[], key: string, solidInk = false): void {
     const vertices = points.map(({ x, y }): [number, number] => [x, y]);
     const width = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));
     const height = Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y));
-    this.draw(this.generator.polygon(vertices, this.options(key, { type: 'polygon', width, height }, { fill: paper.node, fillStyle: 'solid' })));
+    const fill = solidInk ? this.backend.ink : paper.node;
+    this.draw(this.generator.polygon(vertices, this.options(key, { type: 'polygon', width, height }, { fill, fillStyle: 'solid' })));
   }
 
   tabbedFrame(x: number, y: number, width: number, height: number, tab: number, key: string): void {
