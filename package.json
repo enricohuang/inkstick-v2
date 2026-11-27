@@ -22,11 +22,16 @@
     "schema",
     "assets",
     "THIRD_PARTY_NOTICES.md",
-    "third_party"
+    "third_party",
+    "docs",
+    "examples"
   ],
   "scripts": {
-    "build": "tsc && node scripts/schema.mjs",
-    "test": "node --test test/*.test.mjs"
+    "build": "tsc && node scripts/schema.mjs && node scripts/build-fingerprint.mjs",
+    "test": "node --test test/*.test.mjs",
+    "examples": "node scripts/examples.mjs",
+    "verify": "npm run build && npm test && npm run examples",
+    "pack:built": "node scripts/build-fingerprint.mjs --check && npm pack --ignore-scripts"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.3.0",

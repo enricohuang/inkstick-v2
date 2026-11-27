@@ -131,6 +131,19 @@ node examples/mcp-stdio.mjs
 MCP clients can inspect notation and schema or call `inkstick_render`
 for an SVG resource or a PNG image.
 
+## Verify and package locally
+
+```sh
+npm run verify
+npm run examples -- --list
+npm run examples -- class
+npm run pack:built
+```
+
+Verification builds the package, runs the tests, and writes SVG and PNG
+examples to `output/gallery/`. The local packaging command checks the build
+inputs and entry points before producing an npm-format archive.
+
 ## Attribution
 
 The Class generalization semantics follow §9.2.3.2 and §9.9.4.8 of the
