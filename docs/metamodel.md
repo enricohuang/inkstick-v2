@@ -154,3 +154,15 @@ node examples/semantic/diagram-audit-xmi.mjs
 A Profile-aware import also restores native model field names for SDK
 inspection and editing. Use `maxProfileSteps` to bound the Profile analysis
 and interchange work.
+
+#### Generate offline XMI schemas
+
+`generateUmlDiagramXmiSchemas()` produces eight XSD files with local imports
+and content hashes. Put all eight files in one directory and select
+`schema-xmi.xsd` as the root. The wrapper checks top-level declarations.
+Nested `xmi:Any` content and UMLDI references still need the typed importer.
+[OMG XMI 2.5 PTC §8.2](https://www.omg.org/spec/XMI/2.5/Beta1/PDF)
+
+```sh
+node examples/semantic/diagram-xmi-schemas.mjs local-schemas
+```

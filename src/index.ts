@@ -148,3 +148,6 @@ export {
   type UmlDiagramXmiBundle, type UmlDiagramXmiImport, type UmlDiagramXmiExportOptions,
   type UmlDiagramXmiPreservation, type UmlDiagramXmiExtension,
 } from './semantic/diagram-xmi-types.js';
+export {
+  generateUmlDiagramXmiSchemas, type UmlDiagramXmiSchemaSet, type UmlDiagramXmiSchemaOptions,
+} from './semantic/diagram-xmi-schemas.js';
