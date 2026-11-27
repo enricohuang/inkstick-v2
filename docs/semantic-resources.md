@@ -242,3 +242,13 @@ record or JSON text. The transport bounds tree size, depth and literal length.
 Run [sorter-active-expression.mjs](../examples/semantic/sorter-active-expression.mjs)
 to inspect an `if` expression with native property navigation. The JSON node
 shapes represent selected expressions from OMG OCL 2.3.1 §9.4.
+
+`NativeOclIndex.evaluate()` pairs an expression with a loaded UML model and a
+qualified context identity. It evaluates a bounded set of OCL operations,
+including native property navigation, typed projections, Boolean operations,
+and collection iterators. An evaluated `invalid` value, rejected input, and
+an inconclusive capability or budget report have separate representations.
+See OMG OCL 2.3.1 §§11.3.1 and 11.5.4–11.9.
+
+Run [sorter-active-evaluation.mjs](../examples/semantic/sorter-active-evaluation.mjs)
+to evaluate the conditional against the modeled Sorter class.

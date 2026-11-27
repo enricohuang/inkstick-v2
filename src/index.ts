@@ -55,3 +55,4 @@ export { NativeOperationIndex, type NativeOperationReport, type NativeOperationS
 export { NativeUseCaseIndex } from './semantic/use-cases.js';
 export { parseNativeOclExpression, type NativeOclExpressionDocument, type NativeOclExpressionNode } from './semantic/ocl-expression.js';
 export type { NativeOclValue, NativeOclScalar, NativeOclCollection, NativeOclCollectionKind, NativeOclType } from './semantic/ocl-values.js';
+export { NativeOclIndex, type NativeOclEvaluation } from './semantic/ocl.js';
