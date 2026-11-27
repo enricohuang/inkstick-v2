@@ -131,6 +131,12 @@ node examples/mcp-stdio.mjs
 MCP clients can inspect notation and schema or call `inkstick_render`
 for an SVG resource or a PNG image.
 
+## UML metamodel reflection
+
+Inspect UML 2.3, 2.4, 2.5, and 2.5.1 metamodel facts through the SDK.
+See the [metamodel guide](docs/metamodel.md) for an example and the exact
+capability boundary.
+
 ## Verify and package locally
 
 ```sh

@@ -56,3 +56,14 @@ Python FontTools and Brotli and the pinned upstream checkout.
 ```sh
 python3 scripts/vendor-excalidraw-font.py /path/to/excalidraw
 ```
+
+## OMG metamodel metadata
+
+Bundled factual records come from the pinned normative [UML 2.3](https://www.omg.org/spec/UML/2.3/About-UML),
+[UML 2.4](https://www.omg.org/spec/UML/2.4/About-UML), [UML 2.5](https://www.omg.org/spec/UML/2.5/About-UML),
+and [UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/About-UML) machine-readable
+artifacts. Each release snapshot records its source URLs and SHA-256. The
+UML 2.3 CMOF encoding uses the multiplicity and lexical default rules in OMG
+[MOF 2.0](https://www.omg.org/spec/MOF/2.0/PDF), formal/06-01-01, §§12.2 and
+14.2. Reflection in this API covers source facts. Constraint bodies are
+represented by hashes, and normative specification documents remain at OMG.

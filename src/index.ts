@@ -13,3 +13,8 @@ export { layoutSequence, type SequenceLayout } from './render/sequence.js';
 export { svgToPng } from './render/png.js';
 export { exportFormats, type ExportFormat } from './render/export-format.js';
 export { notation } from './registry.js';
+export {
+  getUmlMetamodelCatalog, semanticUmlReleases, implementedMetamodelReleases, MetamodelCatalogError,
+  type UmlMetamodelCatalog, type SemanticUmlRelease, type MetamodelArtifact, type MetamodelDefinition,
+  type MetamodelProperty, type MetamodelLiteral, type MetamodelSource, type MetamodelSourceIssue, type CatalogErrorCode,
+} from './semantic/catalog.js';

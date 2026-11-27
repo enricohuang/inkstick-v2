@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
   defaultUmlVersion, DiagramError, DiagramSchema, diagramTypes,
-  maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
+  implementedMetamodelReleases, maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
   supportedUmlVersions, validate, type Diagnostic,
 } from './index.js';
 import { encodeSvgExport, exportFormats } from './render/export-format.js';
@@ -24,6 +24,7 @@ export function createDiagramServer(): McpServer {
     annotations,
   }, async ({ umlVersion }) => jsonResult({
     version: 1,
+    nativeSemantics: { implementedMetadataReleases: implementedMetamodelReleases, implementedSemanticFacetReleases: [] },
     types: diagramTypes,
     graphNotation: notation,
     nodeKinds,
