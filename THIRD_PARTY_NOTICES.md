@@ -89,3 +89,5 @@ The compact Use Case reader implements actor and use case declarations and
 subject scoping from the public [PlantUML Use Case guide](https://plantuml.com/use-case-diagram).
 Compact workflow actions and arrow captions follow the public
 [PlantUML Activity guide](https://plantuml.com/activity-diagram-beta).
+The State reader implements symbolic boundary endpoints and compound states
+from the public [PlantUML State guide](https://plantuml.com/state-diagram).

@@ -157,3 +157,9 @@ Put substates within a compound state using `parent`. A `transition` retains
 its source, destination, optional `trigger`, `guard`, and `effect`. Use
 `body` for displayed entry, do and exit behavior captions. The
 [locker state machine](../examples/state.json) shows cross-scope transitions.
+
+In compact State text, use `state`, braces for a compound state and `[*]`
+as a transition endpoint. On the source side it selects the scope's
+initial vertex, and on the destination side it selects its final vertex.
+Use `trigger [guard] / effect` as the transition's caption. Try the
+[compact locker state machine](../examples/state.ink).

@@ -6,6 +6,7 @@ import { classRelationship, plainClassArrow } from './text-class-edges.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { containerKinds } from './registry.js';
 import { readUseCaseDeclaration, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
+import { orderStateNodes, stateTransition } from './text-state.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
@@ -13,12 +14,14 @@ const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s
 const endpoint = `(?:${identifier}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const circleInterface = new RegExp(`^\\(\\)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))$`, 'id');
 const deploymentDeclaration = new RegExp(`^(node|artifact)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))(?:\\s*<<([^<>]+)>>)?(?:\\s*\\{\\s*(.*))?$`, 'id');
-const bareElement = new RegExp(`^(abstract\\s+)?(class|object|package|interface|enum|datatype|component|artifact)\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
-const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object|package|interface|enum|datatype|component|artifact)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const elementNames = 'class|object|package|interface|enum|datatype|component|artifact|state';
+const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i');
+const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(${endpoint})\\s+(${plainClassArrow})\\s+(${endpoint})(?:\\s*:\\s*(.+))?$`, 'd');
 
-type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case'>;
+type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state'>;
 
 export function structuralFamily(lines: readonly string[]): StructuralTextFamily | undefined {
   let object = false;
@@ -38,11 +41,12 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     const explicit = /^diagram\s+(\S+)/i.exec(value);
     if (explicit) {
       const name = explicit[1]?.toLowerCase();
-      return name === 'object' || name === 'package' || name === 'component' || name === 'deployment' || name === 'use-case' ? name : 'class';
+      return name === 'object' || name === 'package' || name === 'component' || name === 'deployment' || name === 'use-case' || name === 'state' ? name : 'class';
     }
-    const declaration = /^(?:abstract\s+)?(class|object|package|interface|enum|datatype|component|artifact)\b/i.exec(value);
+    const declaration = declarationHead.exec(value);
     const keyword = declaration?.[1]?.toLowerCase();
     if (keyword && ['class', 'enum', 'datatype'].includes(keyword)) return 'class';
+    if (keyword === 'state') return 'state';
     if (value.startsWith('()')) {
       interfaceOnly = true;
       continue;
@@ -62,6 +66,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       continue;
     }
     const link = /[\[(:]/.test(value) ? relationship.exec(value) : null;
+    if (link?.[1] === '[*]' || link?.[3] === '[*]') return 'state';
     if (link && [link[1]!, link[3]!].some(end => useCaseEndpointKind(end) !== undefined)) useCase = true;
     if (keyword === 'component' || componentDeclaration.test(value) || link?.[1]?.startsWith('[') || link?.[3]?.startsWith('[')) {
       component = true;
@@ -93,6 +98,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const ids = new Map<string, number>();
   let envelope: 'none' | 'open' | 'closed' = 'none';
   const sourceNames = new Map<string, string>();
+  const stateVertices = new Map<string, string>();
+  const stateDeclarations = new Set<number>();
   let nextSourceId = 1;
   let hasHeader = false;
   let body: { index: number; location: SourceLocation } | undefined;
@@ -113,7 +120,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // display label. Aliases provide stable path segments for references.
     nodes.push({
       id, kind, ...(label !== undefined && { label }),
-      ...(parent && { parent: parent.id, qualifiedName: [...parent.qualifiedName ?? [parent.id], id] }),
+      ...(parent && { parent: parent.id, ...(type !== 'state' && { qualifiedName: [...parent.qualifiedName ?? [parent.id], id] }) }),
       attributes: [], operations: [], body: [], constraints: [], ports: [],
     });
     sourceMap[key] = location;
@@ -133,10 +140,25 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     return id;
   };
   const kindOf = (keyword: string): NodeKind => keyword.toLowerCase() === 'enum' ? 'enumeration' : keyword.toLowerCase() as NodeKind;
+  const stateVertex = (kind: 'initial' | 'final'): string => {
+    const key = `${scope.at(-1)?.index ?? 'root'}:${kind}`;
+    const previous = stateVertices.get(key);
+    if (previous) return previous;
+    let id: string;
+    do id = `_text_${kind}_${nextSourceId++}`;
+    while (ids.has(id));
+    stateVertices.set(key, id);
+    return id;
+  };
   const addMember = (index: number, value: string, location: SourceLocation) => {
     // PlantUML Object guide, “Adding fields”. Instance slots preserve
     // their display text instead of authoring Class property signatures.
     const node = nodes[index]!;
+    if (node.kind === 'state') {
+      sourceMap[`nodes.${index}.body.${node.body.length}`] = location;
+      node.body.push(value);
+      return;
+    }
     const lowered = lowerClassMember(value);
     if (node.kind === 'enumeration' && lowered.field === 'attributes') {
       sourceMap[`nodes.${index}.body.${node.body.length}`] = location;
@@ -152,7 +174,17 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
   const declare = (kind: NodeKind, id: string, isAbstract: boolean, tail: string | undefined, location: SourceLocation, label?: string) => {
     const index = addNode(id, location, label, kind);
-    nodes[index]!.kind = kind;
+    const node = nodes[index]!;
+    node.kind = kind;
+    if (type === 'state' && kind === 'state' && !stateDeclarations.has(index)) {
+      stateDeclarations.add(index);
+      sourceMap[`nodes.${index}`] = sourceMap[`nodes.${index}.kind`] = location;
+      const parent = scope.at(-1);
+      if (parent) {
+        node.parent = nodes[parent.index]!.id;
+        expanded.add(parent.index);
+      } else delete node.parent;
+    }
     if (isAbstract && kind !== 'object' && kind !== 'package') nodes[index]!.abstract = true;
     else delete nodes[index]!.abstract;
     if (tail === undefined) return index;
@@ -333,9 +365,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const leftName = connection[1]!;
       const arrow = connection[2]!;
       const rightName = connection[3]!;
+      const relation = classRelationship(arrow);
       const delimited = (name: string) => name.startsWith('[') || useCaseEndpointKind(name) !== undefined;
-      const left = delimited(leftName) ? sourceNameId(leftName.slice(1, -1)) : leftName;
-      const right = delimited(rightName) ? sourceNameId(rightName.slice(1, -1)) : rightName;
+      // PlantUML State “Start/End state”. The same token is initial at
+      // the semantic source and final at the semantic destination.
+      const leftVertex = type === 'state' && leftName === '[*]' ? relation.reverse ? 'final' : 'initial' : undefined;
+      const rightVertex = type === 'state' && rightName === '[*]' ? relation.reverse ? 'initial' : 'final' : undefined;
+      const left = leftVertex ? stateVertex(leftVertex) : delimited(leftName) ? sourceNameId(leftName.slice(1, -1)) : leftName;
+      const right = rightVertex ? stateVertex(rightVertex) : delimited(rightName) ? sourceNameId(rightName.slice(1, -1)) : rightName;
       // A written keyword caption belongs to this Dependency's view.
       // Only explicit canonical `kind` asserts a Package import or merge.
       let label = connection[4]?.replace(/^<<([^<>]+)>>$/, '«$1»');
@@ -343,22 +380,26 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const start = { ...location, column: location.column + leftColumns![0] };
       const arrowLocation = { ...location, column: location.column + arrowColumns![0] };
       const end = { ...location, column: location.column + rightColumns![0] };
-      for (const [id, name, point] of [[left, leftName, start], [right, rightName, end]] as const) {
+      for (const [id, name, point, vertex] of [[left, leftName, start, leftVertex], [right, rightName, end, rightVertex]] as const) {
         const bracketed = name.startsWith('[');
-        const label = delimited(name) ? name.slice(1, -1) : undefined;
-        const endpointKind = bracketed ? 'component' : useCaseEndpointKind(name) ?? defaultKind;
+        const label = !vertex && delimited(name) ? name.slice(1, -1) : undefined;
+        const endpointKind = vertex ?? (bracketed ? 'component' : useCaseEndpointKind(name) ?? defaultKind);
         const node = nodes[addNode(id, point, undefined, endpointKind)]!;
         if (label && label !== id && !node.qualifiedName) {
           node.label = label;
           node.qualifiedName = [label];
         }
       }
-      const relation = classRelationship(arrow);
       // PlantUML Component's solid arrow still expresses a Dependency.
       // Canonical shaft style records the solid stroke independently.
       let kind = relation.kind;
       let line: 'solid' | 'dashed' | undefined;
       let showKindLabel: false | undefined;
+      const transition = type === 'state' ? stateTransition(label) : {};
+      if (type === 'state') {
+        kind = 'transition';
+        label = undefined;
+      }
       if (type === 'use-case') {
         label = connection[4]?.replace(/^«(include|extend)»$/, '$1').replace(/<<([^<>]+)>>/g, '«$1»');
         const caseKind = kind === 'dependency' ? useCaseRelation(connection[4]) : undefined;
@@ -381,7 +422,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edges.push({
         from: reverse ? right : left,
         to: reverse ? left : right,
-        kind, ...(label !== undefined && { label }), ...(line && { style: { line } }),
+        kind, ...(label !== undefined && { label }), ...(line && { style: { line } }), ...transition,
         ...(showKindLabel !== undefined && { showKindLabel }),
         layout: { direction, priority: 'normal' },
       });
@@ -389,7 +430,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[`${key}.from`] = reverse ? end : start;
       sourceMap[`${key}.to`] = reverse ? start : end;
       const labelColumns = connection.indices?.[4];
-      if (labelColumns) sourceMap[`${key}.label`] = { ...location, column: location.column + labelColumns[0] };
+      if (labelColumns) {
+        const caption = { ...location, column: location.column + labelColumns[0] };
+        sourceMap[`${key}.label`] = caption;
+      }
+      if (type === 'state') for (const field of ['trigger', 'guard', 'effect']) sourceMap[`${key}.${field}`] = location;
       sourceMap[`${key}.layout`] = sourceMap[`${key}.layout.direction`] = sourceMap[`${key}.layout.priority`] = arrowLocation;
       continue;
     }
@@ -444,6 +489,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
-  if (type === 'deployment' && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
-  return { ok: true, input: { version: 1, type, nodes, edges }, sourceMap, diagnostics, sourceStyleFamily: type };
+  const orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
+  if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
+  return { ok: true, input: { version: 1, type, nodes: orderedNodes, edges }, sourceMap, diagnostics, sourceStyleFamily: type };
 }
