@@ -1112,3 +1112,20 @@ It returns the full immutable result array after the batch succeeds.
 Source method IDs, paths and hashes come from the normative Semantics model.
 The transport hash identifies a one-ampersand XML escape used to read those
 facts. [OMG fUML 1.4 Semantics model](https://www.omg.org/spec/FUML/20180501/fUML_Semantics.xmi)
+
+### Evaluate native structured values with fUML
+
+```sh
+node examples/semantic/parcel-values.mjs
+```
+
+`NativeFumlValueEvaluator` also evaluates selected `InstanceValue` records
+whose instance is classified by a DataType or denotes an EnumerationLiteral.
+The parcel example initializes the inherited `scans` property and reads two
+marked Slot values in their stored order. A Null literal yields no value in
+the Slot sequence. Enumeration results identify both the Enumeration and its
+literal.
+
+The rules follow fUML 1.4 §§8.5.2.1, 8.6.2.3, 8.6.2.4, and 8.6.2.11.
+Nested native queries and literal visits share the evaluator's budget.
+[OMG fUML 1.4](https://www.omg.org/spec/FUML/1.4/PDF)

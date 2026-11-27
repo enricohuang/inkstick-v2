@@ -279,3 +279,10 @@ export {
   type FumlLocusOptions, type FumlLiteralRequest, type FumlPrimitiveValue,
   type FumlLiteralEvaluation, type FumlLiteralTraceEvent,
 } from './execution/fuml-literals.js';
+
+export {
+  NativeFumlValueEvaluator, fumlValueSources,
+  type FumlValue, type FumlFeatureValue, type FumlDataValue, type FumlEnumerationValue,
+  type FumlValueEvaluation, type FumlInstanceEvaluation, type FumlValueTraceEvent,
+  type FumlReferenceValue, type FumlRuntimeIdentity,
+} from './execution/fuml-values.js';
