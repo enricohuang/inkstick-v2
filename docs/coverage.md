@@ -110,3 +110,7 @@ The [compact version](../examples/deployment.ink) supports `node` and
 The [binding example](../examples/deployment-bindings.json) declares a
 Deployment and a Manifestation with validated role identities and default
 captions. See [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF), §§19.2–19.3.
+
+The compact Activity reader accepts ordered actions, multiline captions and
+the `start`, `stop`, and `end` boundary statements. See the
+[pickup workflow](../examples/activity.ink).

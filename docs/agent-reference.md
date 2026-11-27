@@ -141,3 +141,8 @@ Connect an object node with `object-flow`. Use `initial` to start the
 activity, `final` to finish it, and `flow-final` to terminate one flow.
 Try the [parcel preparation example](../examples/activity.json) and see
 [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF), §§15.3.4 and 15.4.4.
+
+For compact Activity text, `:Do something;` declares an action. Use `start`
+for the initial node, `stop` for the activity final, and `end` for the flow
+final. An explicit `diagram activity` line can name the reader. Try the
+[compact pickup example](../examples/activity.ink).
