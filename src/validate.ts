@@ -93,6 +93,10 @@ export function validateModel(input: unknown): ValidationResult {
   const edgeIds = new Set<string>();
   for (const [index, edge] of diagram.edges.entries()) {
     const path = `edges.${index}`;
+    if (edge.guardDisplay !== undefined && edge.guard === undefined) {
+      add('guard-display-owner', `${path}.guardDisplay`, 'Guard display requires a guard on the same relationship.',
+        'Keep an ordinary caption in label; use guardDisplay only to present an existing guard.');
+    }
     if (!allowed.edges.includes(edge.kind)) {
       add('notation', `${path}.kind`, `${edge.kind} is not supported in ${diagram.type} diagrams.`,
         `Use one of: ${allowed.edges.join(', ')}.`);

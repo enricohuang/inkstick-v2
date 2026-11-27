@@ -114,3 +114,5 @@ captions. See [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF), §§19.2�
 The compact Activity reader accepts ordered actions, multiline captions and
 the `start`, `stop`, and `end` boundary statements. See the
 [pickup workflow](../examples/activity.ink).
+Activity and Flowchart text also accept nested `if`, `else` and `endif`. The
+predicate's inside caption and the guards have explicit canonical fields.

@@ -146,3 +146,8 @@ For compact Activity text, `:Do something;` declares an action. Use `start`
 for the initial node, `stop` for the activity final, and `end` for the flow
 final. An explicit `diagram activity` line can name the reader. Try the
 [compact pickup example](../examples/activity.ink).
+
+Use `if (Condition?) then (yes)`, `else (no)` and `endif` for a conditional
+in Activity or Flowchart text. Omitted branch labels retain their logical
+guards and hide the captions. A terminated branch has no continuation.
+See the [pickup decision example](../examples/activity-conditional.ink).

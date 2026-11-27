@@ -101,7 +101,8 @@
                   "object-node",
                   "initial",
                   "final",
-                  "flow-final"
+                  "flow-final",
+                  "merge"
                 ]
               },
               "parent": {
@@ -118,6 +119,10 @@
                       "uml2",
                       "rectangle"
                     ]
+                  },
+                  "conditionStyle": {
+                    "type": "string",
+                    "const": "inside"
                   }
                 },
                 "additionalProperties": false
@@ -397,6 +402,14 @@
               "guard": {
                 "type": "string",
                 "maxLength": 8000
+              },
+              "guardDisplay": {
+                "type": "string",
+                "enum": [
+                  "brackets",
+                  "plain",
+                  "hidden"
+                ]
               },
               "implementationBinding": {
                 "type": "object",

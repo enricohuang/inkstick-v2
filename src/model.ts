@@ -7,7 +7,7 @@ export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact',
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
   'process', 'terminator', 'decision', 'input-output',
-  'action', 'object-node', 'initial', 'final', 'flow-final',
+  'action', 'object-node', 'initial', 'final', 'flow-final', 'merge',
 ] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation', 'include', 'extend',
@@ -52,7 +52,7 @@ export type VisibilityIcons = z.infer<typeof VisibilityIconsSchema>;
 
 export const componentStyles = ['uml1', 'uml2', 'rectangle'] as const;
 export type ComponentStyle = typeof componentStyles[number];
-const nodeStyle = z.strictObject({ componentStyle: z.enum(componentStyles).optional() });
+const nodeStyle = z.strictObject({ componentStyle: z.enum(componentStyles).optional(), conditionStyle: z.literal('inside').optional() });
 
 export const PortSchema = z.strictObject({
   id, label: text.optional(), side: z.enum(['north', 'east', 'south', 'west']).default('east'),
@@ -101,6 +101,7 @@ export const EdgeSchema = z.strictObject({
   label: text.optional(),
   showKindLabel: z.boolean().optional(),
   guard: text.optional(),
+  guardDisplay: z.enum(['brackets', 'plain', 'hidden']).optional(),
   implementationBinding: z.strictObject({
     kind: z.enum(['deployment', 'implementation', 'residence']),
     visibility: VisibilitySchema.optional(),

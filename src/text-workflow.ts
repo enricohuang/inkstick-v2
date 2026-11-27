@@ -6,11 +6,31 @@ type WorkflowFamily = 'flowchart' | 'activity';
 const workflowHeader = /^diagram\s+(flowchart|activity)$/id;
 const boundaryWord = /^(start|stop|end)$/i;
 const activityBoundaries = { start: 'initial', stop: 'final', end: 'flow-final' } as const;
+const ifLine = /^if\s*\((.*?)\)\s+then(?:\s*\((.*)\))?$/id;
+const elseLine = /^else(?:\s*\((.*)\))?$/id;
 const titleLine = /^title\s+(.+)$/id;
 const directions = new Map<string, Direction>([
   ['left to right direction', 'right'], ['right to left direction', 'left'],
   ['top to bottom direction', 'down'], ['bottom to top direction', 'up'],
 ]);
+
+interface Tail {
+  id: string;
+  guard?: string;
+  guardDisplay?: 'plain' | 'hidden';
+  location?: SourceLocation;
+}
+
+interface Conditional {
+  decision: string;
+  location: SourceLocation;
+  thenTails?: Tail[];
+}
+
+function branchTail(id: string, fallback: 'true' | 'false', location: SourceLocation, label?: string): Tail {
+  const text = label?.trim();
+  return { id, guard: text || fallback, guardDisplay: text ? 'plain' : 'hidden', location };
+}
 
 export function workflowFamily(lines: readonly string[]): WorkflowFamily | undefined {
   for (const raw of lines) {
@@ -21,7 +41,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     // A leading colon followed by an actor delimiter can start a Use Case
     // declaration or link. Only action text selects the Activity reader.
     const action = value.startsWith(':') && !/^:[^:]+:(?:$|\s+(?:as\b|[-.<]))/i.test(value);
-    if (boundaryWord.test(value) || action) return 'activity';
+    if (boundaryWord.test(value) || action || /^(?:if|else|endif)\b/i.test(value)) return 'activity';
     return undefined;
   }
 }
@@ -30,24 +50,40 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const nodes: GraphInput['nodes'] = [];
   const edges: NonNullable<GraphInput['edges']> = [];
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
-  let previous: string | undefined;
+  let tails: Tail[] = [];
+  const conditionals: Conditional[] = [];
+  const diagnostics: Diagnostic[] = [];
   let caption: { text: string; location: SourceLocation } | undefined;
   let title: string | undefined;
   let direction: Direction | undefined;
   let envelope: 'none' | 'open' | 'closed' = 'none';
 
-  const append = (kind: NodeKind, label: string | undefined, location: SourceLocation, terminal = false) => {
+  const append = (kind: NodeKind, label: string | undefined, location: SourceLocation, terminal = false, predicate = false) => {
     const id = `_text_${kind}_${nodes.length + 1}`;
     sourceMap[`nodes.${nodes.length}`] = location;
-    nodes.push({ id, kind, ...(label !== undefined && { label }) });
-    if (previous !== undefined) {
+    nodes.push({ id, kind, ...(label !== undefined && { label }), ...(predicate && { style: { conditionStyle: 'inside' } }) });
+    for (const tail of tails) {
       const key = `edges.${edges.length}`;
-      edges.push({ from: previous, to: id, kind: 'control-flow', ...(caption && { label: caption.text }) });
+      edges.push({
+        from: tail.id, to: id, kind: 'control-flow',
+        ...(tail.guard !== undefined && { guard: tail.guard, guardDisplay: tail.guardDisplay }),
+        ...(caption && { label: caption.text }),
+      });
       sourceMap[key] = location;
+      if (tail.location) sourceMap[`${key}.guard`] = tail.location;
       if (caption) sourceMap[`${key}.label`] = caption.location;
     }
-    previous = terminal ? undefined : id;
+    tails = terminal ? [] : [{ id }];
     caption = undefined;
+    return id;
+  };
+
+  const closeConditional = (frame: Conditional, location: SourceLocation) => {
+    // PlantUML Activity guide, “Conditional”. Join the live ends in source
+    // order. An omitted else leaves a false path from the decision itself,
+    // while a terminating action removes that branch from the frontier.
+    tails = frame.thenTails ? [...frame.thenTails, ...tails] : [...tails, branchTail(frame.decision, 'false', frame.location)];
+    if (tails.length) append(type === 'activity' ? 'merge' : 'decision', '', location);
   };
 
   for (let index = 0; index < lines.length; index++) {
@@ -85,6 +121,35 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       sourceMap.direction = location;
       continue;
     }
+    const conditional = ifLine.exec(value);
+    if (conditional) {
+      const decision = append('decision', conditional[1]!, location, false, true);
+      conditionals.push({ decision, location });
+      const column = conditional.indices?.[2]?.[0] ?? 0;
+      tails = [branchTail(decision, 'true', { ...location, column: location.column + column }, conditional[2])];
+      continue;
+    }
+    const otherwise = elseLine.exec(value);
+    if (otherwise) {
+      const frame = conditionals.at(-1);
+      if (!frame || frame.thenTails) return fail(`Unexpected ${value}; expected an open if block.`, 'Open a if block first.');
+      frame.thenTails = tails;
+      const column = otherwise.indices?.[1]?.[0] ?? 0;
+      tails = [branchTail(frame.decision, 'false', { ...location, column: location.column + column }, otherwise[1])];
+      caption = undefined;
+      continue;
+    }
+    if (/^endif$/i.test(value)) {
+      const frame = conditionals.pop();
+      if (!frame) return fail(`Unexpected ${value}; expected an open if block.`, 'Open a if block first.');
+      closeConditional(frame, location);
+      continue;
+    }
+    const conditionHead = /^if\s+/i.exec(value);
+    if (conditionHead && !value.slice(conditionHead[0].length).startsWith('(')) {
+      return fail('Expected a parenthesized condition or branch label.', 'Put the condition or branch label in parentheses: (text).',
+        { expected: ['('], location: { ...location, column: location.column + conditionHead[0].length } });
+    }
     const boundary = boundaryWord.exec(value)?.[1]?.toLowerCase() as keyof typeof activityBoundaries | undefined;
     if (boundary) {
       // In UML 2.5.1 §15.3.4, ActivityFinal stops the Activity and
@@ -120,8 +185,16 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       location: { line: lines.length, column: (lines.at(-1)?.length ?? 0) + 1 },
     }, lines)] };
   }
+  for (const frame of conditionals.reverse()) {
+    closeConditional(frame, frame.location);
+    diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'text-implicit-close', path: '$', location: frame.location,
+      message: 'An unfinished conditional closes at the diagram end, matching native source behavior.',
+      hint: 'Add endif to make the branch boundary explicit.',
+    }, lines));
+  }
   return {
     ok: true, input: { version: 1, type, nodes, edges, ...(title !== undefined && { title }), ...(direction && { direction }) },
-    diagnostics: [], sourceMap, sourceStyleFamily: type,
+    diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }

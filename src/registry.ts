@@ -31,7 +31,7 @@ export const notation: Record<GraphType, Notation> = {
     direction: 'right',
   },
   flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output'], edges: ['control-flow'], direction: 'down' },
-  activity: { nodes: ['action', 'object-node', 'decision', 'initial', 'final', 'flow-final', 'object'], edges: ['control-flow', 'object-flow'], direction: 'down' },
+  activity: { nodes: ['action', 'object-node', 'decision', 'merge', 'initial', 'final', 'flow-final', 'object'], edges: ['control-flow', 'object-flow'], direction: 'down' },
 };
 
 export function defaultRelation(type: GraphType): RelationKind {

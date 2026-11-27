@@ -5,9 +5,11 @@ import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 
 const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
 export const workflowShapes = new Set<DiagramNode['kind']>([
-  'process', 'terminator', 'decision', 'input-output', 'action', 'object-node', ...boundaries,
+  'process', 'terminator', 'decision', 'merge', 'input-output', 'action', 'object-node', ...boundaries,
 ]);
 const slope = 18;
+const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge';
+const inside = (node: DiagramNode) => predicate(node) && node.style?.conditionStyle === 'inside';
 
 export function measureWorkflow(
   node: DiagramNode, header: PlacedNode['header'], text: TextMetrics,
@@ -17,11 +19,14 @@ export function measureWorkflow(
     return { node, header: [], width: size, height: size, headerHeight: size, compartments: [] };
   }
   const lines = header.map(row => row.text);
-  const labelWidth = Math.max(...lines.map(line => text.measure(line)), 0);
+  const labelWidth = Math.max(...lines.map(line => text.measure(line, inside(node) ? 15 : undefined)), 0);
   const labelHeight = lines.length * LINE_HEIGHT;
   let width = Math.max(144, labelWidth + 40);
   let height = labelHeight + 24;
-  if (node.kind === 'decision') {
+  if (inside(node)) {
+    width = Math.max(46, labelWidth + 40);
+    height = Math.max(46, labelHeight + 18);
+  } else if (predicate(node)) {
     width = labelWidth ? Math.max(144, labelWidth * 1.4 + 40) : 46;
     height = labelWidth ? Math.max(94, labelHeight * 1.5 + 32) : 46;
   }
@@ -32,7 +37,14 @@ export function measureWorkflow(
 function corners({ node, x, y, width, height }: PlacedNode): Point[] {
   const right = x + width;
   const bottom = y + height;
-  if (node.kind === 'decision') {
+  if (inside(node)) {
+    // PlantUML's default modern condition view uses clipped corners and a
+    // parallel caption band. Canonical decisions still default to UML diamonds.
+    const bevel = Math.min(20, width / 4);
+    return [{ x: x + bevel, y }, { x: right - bevel, y }, { x: right, y: y + height / 2 },
+      { x: right - bevel, y: bottom }, { x: x + bevel, y: bottom }, { x, y: y + height / 2 }];
+  }
+  if (predicate(node)) {
     return [{ x: x + width / 2, y }, { x: right, y: y + height / 2 },
       { x: x + width / 2, y: bottom }, { x, y: y + height / 2 }];
   }
@@ -55,7 +67,7 @@ export function drawWorkflow(canvas: Canvas, node: PlacedNode): void {
     else if (kind === 'terminator' || kind === 'action') canvas.roundedRectangle(x, y, width, height, cornerRadius(node), id);
     else canvas.outline(corners(node), id);
     const top = y + (height - node.header.length * LINE_HEIGHT) / 2;
-    node.header.forEach(({ text }, index) => canvas.text(text, x + width / 2, top + index * LINE_HEIGHT));
+    node.header.forEach(({ text }, index) => canvas.text(text, x + width / 2, top + index * LINE_HEIGHT, inside(node.node) ? 15 : undefined));
   });
 }
 

@@ -46,5 +46,8 @@ export function edgeViewNotation(edge: DiagramEdge, target?: DiagramNode): EdgeN
 export function edgeLabel(edge: DiagramEdge): string {
   const keyword = edge.showKindLabel !== false && ['import', 'merge', 'include', 'extend'].includes(edge.kind) ? `«${edge.kind}»` : '';
   const label = [keyword, edge.label ?? ''].filter(Boolean).join('\n');
-  return [label, edge.guard ? `[${edge.guard}]` : ''].filter(Boolean).join(' ');
+  const guard = edge.guard && edge.guardDisplay !== 'hidden'
+    ? edge.guardDisplay === 'plain' ? edge.guard : `[${edge.guard}]`
+    : '';
+  return [label, guard].filter(Boolean).join(' ');
 }
