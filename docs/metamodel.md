@@ -72,3 +72,24 @@ node examples/semantic/diagram-geometry-values.mjs
 
 The inspector returns qualified field paths for value errors and an
 `inconclusive` status if its work or depth budget is exhausted.
+
+### Inspect diagram topology and style
+
+`inspectUmlDiagramDocument()` resolves model and diagram references by full
+resource identity. A projected view preserves the stored stacking order,
+model bindings, bounds and waypoints. A missing ordered child list can
+yield an inconclusive report even when inverse references establish its
+membership. [OMG UML 2.5.1 §B.2.2](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/diagram-library-topology.mjs
+```
+
+Effective style resolves per property from local style, shared style and the
+owning element chain. `UmlDiagramIndex.effectiveStyle()` gives each resolved
+value with its source style and element. [OMG DD 1.1 §9.3.5](https://www.omg.org/spec/DD/1.1/PDF/)
+
+Set `checkRules: true` to run the selected source-bound UMLDI predicates
+alongside storage and reference checks. Unavailable predicates appear in
+the report. Use `UmlDiagramRepository` for atomic replacement with a revision
+check. A failed replacement leaves the current snapshot available.

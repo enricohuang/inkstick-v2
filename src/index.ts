@@ -127,3 +127,11 @@ export {
   type UmlDiagramDataValue,
 } from './semantic/diagram-resources.js';
 export { inspectUmlDiagramDataValue, type UmlDiagramValueInspection } from './semantic/diagram-values.js';
+export {
+  UmlDiagramIndex, UmlDiagramRepository, inspectUmlDiagramDocument, inspectUmlDiagramRules,
+  type UmlDiagramOptions, type UmlDiagramInspection, type UmlDiagramView, type UmlDiagramOccurrence,
+  type UmlDiagramStyleValue,
+} from './semantic/diagram-index.js';
+export {
+  sourceLimitedUmlDiRules, dependencyLimitedUmlDiRules, type UmlDiRuleCheck, type UmlDiagramRuleReport,
+} from './semantic/diagram-rules.js';
