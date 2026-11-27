@@ -131,9 +131,10 @@ export function placeAssociationLabels(
   edges: readonly PlacedEdge[],
   size: { width: number; height: number },
   text: TextMetrics,
+  decorations: readonly Box[] = [],
 ): void {
   if (!edges.some(({ edge }) => associationEnds.some(end => endLabels(edge, end)))) return;
-  const occupied = [...nodes.map(occupiedNode), ...edges.flatMap(edge => edge.labels)];
+  const occupied = [...nodes.map(occupiedNode), ...edges.flatMap(edge => edge.labels), ...decorations];
   const shafts = edges.flatMap(edge => edge.points.slice(1).map((b, index) => {
     const a = edge.points[index]!;
     return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) };

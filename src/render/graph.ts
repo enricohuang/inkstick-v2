@@ -19,6 +19,7 @@ import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from '
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
 import { associationClassRoutes, type AssociationClassLink } from './association-classes.js';
+import { attachQualifiers, drawQualifier, measureQualifiers, placeQualifiers, qualifierId, qualifierPort, type PlacedQualifier } from './qualifiers.js';
 import {
   classifierBody, drawTemplate, fitTemplateEndpoint, fitTemplateEnds, measureTemplate, templateCaption, templateOverhang,
   type TemplateMetrics,
@@ -65,6 +66,7 @@ export interface GraphLayout {
   edges: PlacedEdge[];
   interfaceGlyphs?: AssemblyGlyph[];
   associationClassLinks?: AssociationClassLink[];
+  qualifiers?: PlacedQualifier[];
 }
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
@@ -77,6 +79,17 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     return { width: size, height: size, nodes: [], edges: [] };
   }
 
+  const edgeDirection = diagram.edges[0]?.layout?.direction;
+  const uniformDirection = diagram.edges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
+  const direction = uniformDirection ?? diagram.direction ?? notation[diagram.type].direction;
+  const qualifierMetrics = measureQualifiers(diagram, direction, text);
+  const qualifiersByOwner = new Map<string, typeof qualifierMetrics>();
+  const qualifierIds = new Set(qualifierMetrics.map(q => q.id));
+  for (const qualifier of qualifierMetrics) {
+    const own = qualifiersByOwner.get(qualifier.owner);
+    if (own) own.push(qualifier);
+    else qualifiersByOwner.set(qualifier.owner, [qualifier]);
+  }
   const measurements = diagram.nodes.map(node => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
     const label = node.label ?? node.id;
@@ -119,19 +132,27 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     const component = componentView(node);
     const decoration = component === 'uml1' ? componentGutter : component === 'uml2' || node.kind === 'artifact' ? 30 : deployment ? deploymentBevel : 0;
     const template = measureTemplate(node, templateDisplay, text);
+    const qualifiers = qualifiersByOwner.get(node.id) ?? [];
+    const reserve = (side: 'north' | 'south' | 'east' | 'west', size: 'width' | 'height') => {
+      const bounds = qualifiers.filter(q => q.side === side);
+      return bounds.length ? bounds.reduce((space, q) => space + q[size] + 12, 24) : 0;
+    };
     const width = Math.max(
       template ? template.width + 64 : 0,
+      reserve('north', 'width') + (template?.width ?? 0),
+      reserve('south', 'width'),
       node.kind === 'package' || component || node.kind === 'artifact' || node.kind === 'part' || deployment ? 144 : 192,
       ...header.map(line => text.measure(line.text) + 40),
       ...compartments.flat().map(row => text.measure(row.text) + row.leadingWidth + 40),
     ) + decoration + (template ? templateOverhang : 0);
     const headerHeight = header.length * LINE_HEIGHT + 22 + (template?.height ?? 0) + (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
-    const height = Math.max(component === 'uml1' ? 50 : 0, headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0));
+    const height = Math.max(
+      component === 'uml1' ? 50 : 0,
+      headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0),
+      reserve('east', 'height') + (template?.height ?? 0), reserve('west', 'height') + (template?.height ?? 0) / 2,
+    );
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }) };
   });
-  const edgeDirection = diagram.edges[0]?.layout?.direction;
-  const uniformDirection = diagram.edges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
-  const direction = uniformDirection ?? diagram.direction ?? notation[diagram.type].direction;
   const childIndexes = new Map<string | undefined, number[]>();
   for (const [index, { node }] of measurements.entries()) {
     const children = childIndexes.get(node.parent) ?? [];
@@ -154,13 +175,18 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     },
   };
   const ids = new Map(diagram.nodes.map((node, index) => [node.id, `node-${index}`]));
-  const graphNodes = measurements.map(({ node, width, height }): ElkNode => ({
-    id: ids.get(node.id)!, width, height,
-    ...(node.ports.length && {
-      ports: portLayoutInput(node, ids, text),
-      layoutOptions: { 'elk.portConstraints': 'FIXED_SIDE', 'elk.portLabels.placement': '[OUTSIDE]' },
-    }),
-  }));
+  const graphNodes = measurements.map(({ node, width, height }): ElkNode => {
+    const ports = [
+      ...portLayoutInput(node, ids, text),
+      ...(qualifiersByOwner.get(node.id) ?? []).map(qualifierPort),
+    ];
+    return {
+      id: ids.get(node.id)!, width, height,
+      ...(ports.length && {
+        ports, layoutOptions: { 'elk.portConstraints': 'FIXED_SIDE', 'elk.portLabels.placement': '[OUTSIDE]' },
+      }),
+    };
+  });
   root.children = (childIndexes.get(undefined) ?? []).map(index => graphNodes[index]!);
   for (const [index, { node, headerHeight, height, compartments }] of measurements.entries()) {
     const children = childIndexes.get(node.id);
@@ -189,7 +215,11 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       height: lines.length * LINE_HEIGHT,
       layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
     }] : undefined;
-    const sources = [ids.get(edge.from)!], targets = [ids.get(edge.to)!];
+    const endpoint = (end: 'from' | 'to') => {
+      const qualifier = qualifierId(index, end);
+      return qualifierIds.has(qualifier) ? qualifier : ids.get(edge[end])!;
+    };
+    const sources = [endpoint('from')], targets = [endpoint('to')];
     const attachment = associationClassRoutesByIndex.get(index);
     return attachment
       ? [
@@ -218,6 +248,10 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       width: placed.box.width ?? node.width, height: placed.box.height ?? node.height,
       ports: placedPorts(node.node, placed.box.ports ?? [], placed.point, ids),
     };
+  });
+  const qualifiers = nodes.flatMap(node => {
+    const ports = positions.get(ids.get(node.node.id)!)?.box.ports ?? [];
+    return placeQualifiers(node, qualifiersByOwner.get(node.node.id) ?? [], ports);
   });
   const associationClassLinks: AssociationClassLink[] = [];
   const routePoints = (id: string): Point[] => {
@@ -255,13 +289,15 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       fitTemplateEndpoint(nodesById.get(attachment.classifier)!, attachment.points, 'to');
     }
   }
+  attachQualifiers(qualifiers, edges);
   const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
   const size = { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0) };
-  placeAssociationLabels(nodes, edges, size, text);
+  placeAssociationLabels(nodes, edges, size, text, qualifiers);
   return {
     ...size, nodes, edges,
     ...(interfaceGlyphs.length && { interfaceGlyphs }),
     ...(associationClassLinks.length && { associationClassLinks }),
+    ...(qualifiers.length && { qualifiers }),
   };
 }
 
@@ -368,6 +404,10 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
       drawClassifierNode(canvas, node);
     }
     for (const { node, ports } of layout.nodes) drawPorts(canvas, node.id, ports);
+    for (const qualifier of layout.qualifiers ?? []) {
+      const edge = diagram.edges[qualifier.edgeIndex]!;
+      drawQualifier(canvas, qualifier, edge.id ?? String(qualifier.edgeIndex));
+    }
     for (const [index, { edge, labels }] of layout.edges.entries()) {
       for (const label of labels) {
         const paint = () => label.lines.forEach((line, row) => {

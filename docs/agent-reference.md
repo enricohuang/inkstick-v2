@@ -229,3 +229,9 @@ box ID. Put the box and both classifiers in the same visual scope. For an
 explicit Association diamond, add an `association-class-binding` edge from
 the box to the diamond. Keep end role and multiplicity fields on the
 Association path or legs. See [the enrolment example](../examples/association-class.json).
+
+For a qualified association, put ordered `sourceQualifiers` or
+`targetQualifiers` on the edge. Each row has a name and may have a type
+and multiplicity. For display-only qualifier text, supply
+`sourceQualifierLabel` or `targetQualifierLabel`. The box attaches at the end
+that owns the qualifier. See [route lookup](../examples/association-qualifiers.json).

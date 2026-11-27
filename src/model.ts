@@ -129,6 +129,11 @@ export const AssociationEndNotationSchema = z.strictObject({
   .meta({ minProperties: 1 });
 export type AssociationEndNotation = z.infer<typeof AssociationEndNotationSchema>;
 
+export const QualifierSchema = z.strictObject({
+  name: text.min(1), type: text.min(1).optional(), multiplicity: text.optional(),
+});
+export type Qualifier = z.infer<typeof QualifierSchema>;
+
 export const EdgeSchema = z.strictObject({
   id: id.optional(),
   from: endpoint,
@@ -152,6 +157,10 @@ export const EdgeSchema = z.strictObject({
   navigation: z.enum(['source', 'target', 'both', 'none']).optional(),
   endAdornments: z.strictObject({ source: EndAdornmentSchema, target: EndAdornmentSchema }).optional(),
   associationClass: id.optional(),
+  sourceQualifiers: z.array(QualifierSchema).min(1).optional(),
+  targetQualifiers: z.array(QualifierSchema).min(1).optional(),
+  sourceQualifierLabel: text.min(1).optional(),
+  targetQualifierLabel: text.min(1).optional(),
   sourceRole: text.optional(),
   targetRole: text.optional(),
   sourceMultiplicity: text.optional(),

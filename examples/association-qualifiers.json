@@ -1,0 +1,15 @@
+{
+  "type": "class",
+  "title": "Route lookup",
+  "direction": "right",
+  "nodes": [
+    { "id": "Depot", "kind": "class" },
+    { "id": "Route", "kind": "class" }
+  ],
+  "edges": [{
+    "id": "routes", "from": "Depot", "to": "Route", "kind": "association",
+    "sourceQualifiers": [{ "name": "zone", "type": "Zone" }, { "name": "day", "type": "Weekday", "multiplicity": "1" }],
+    "targetQualifierLabel": "departure : Time",
+    "targetRole": "matching routes", "targetMultiplicity": "0..*"
+  }]
+}

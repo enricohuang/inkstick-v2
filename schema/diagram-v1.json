@@ -704,6 +704,70 @@
                 "type": "string",
                 "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
               },
+              "sourceQualifiers": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8000
+                    },
+                    "type": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8000
+                    },
+                    "multiplicity": {
+                      "type": "string",
+                      "maxLength": 8000
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "targetQualifiers": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8000
+                    },
+                    "type": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8000
+                    },
+                    "multiplicity": {
+                      "type": "string",
+                      "maxLength": 8000
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "sourceQualifierLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000
+              },
+              "targetQualifierLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000
+              },
               "sourceRole": {
                 "type": "string",
                 "maxLength": 8000

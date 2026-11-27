@@ -1,5 +1,6 @@
 import type { DiagramNode, GraphDiagram } from '../model.js';
 import type { Canvas, Point } from './canvas.js';
+import { moveOrthogonalEnd } from './orthogonal-ends.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 
@@ -60,22 +61,6 @@ function fitTip(node: PlacedNode, point: Point, next: Point): Point {
   };
 }
 
-// Insert the jog within the first run to preserve both the middle of the
-// route and the marker's original axis, even for an edge with just two points.
-function moveEnd(points: Point[], end: 'from' | 'to', tip: Point): void {
-  const route = end === 'from' ? [...points] : [...points].reverse();
-  const [old, next] = route as [Point, Point, ...Point[]];
-  if (old.x === tip.x && old.y === tip.y) return;
-  const horizontal = Math.abs(old.y - next.y) < 0.01;
-  const middle = (horizontal ? old.x + next.x : old.y + next.y) / 2;
-  const first = horizontal ? { x: middle, y: tip.y } : { x: tip.x, y: middle };
-  const second = horizontal ? { x: middle, y: next.y } : { x: next.x, y: middle };
-  const sameAxis = horizontal ? tip.y === next.y : tip.x === next.x;
-  const elbows = sameAxis ? [] : [first, second];
-  const revised = [tip, ...elbows, ...route.slice(1)];
-  points.splice(0, points.length, ...(end === 'from' ? revised : revised.reverse()));
-}
-
 export function fitTemplateEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
   const templates = new Map(nodes.filter(node => node.template).map(node => [node.node.id, node]));
   for (const node of templates.values()) {
@@ -118,7 +103,7 @@ export function fitTemplateEndpoint(
   const visible = port
     ? { x: port.x + port.width / 2, y: port.y + port.height / 2 }
     : fitTip(node, tip, adjacent);
-  moveEnd(points, end, visible);
+  moveOrthogonalEnd(points, end, visible);
 }
 
 export function drawTemplate(canvas: Canvas, node: PlacedNode): void {

@@ -8,6 +8,7 @@ const examples = new Map([
   ['class', 'class.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],
+  ['association-qualifiers', 'association-qualifiers.json'],
   ['communication', 'communication.json'],
   ['component', 'component.ink'],
   ['component-assembly', 'component-assembly.json'],

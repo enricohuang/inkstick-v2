@@ -178,6 +178,40 @@ export function validateModel(input: unknown): ValidationResult {
         add('association-class-binding-display', path, 'Use an undirected dashed binding with terminal adornments on the Association legs.');
       }
     }
+    for (const end of ['source', 'target'] as const) {
+      const label = edge[`${end}QualifierLabel`];
+      const qualifiers = edge[`${end}Qualifiers`];
+      if (!qualifiers && label === undefined) continue;
+      const field = `${path}.${end}${qualifiers ? 'Qualifiers' : 'QualifierLabel'}`;
+      const owner = end === 'source' ? source : target;
+      const endpoint = end === 'source' ? edge.from : edge.to;
+      if (qualifiers && label !== undefined) {
+        add('qualifier-display-conflict', field, 'Choose ordered qualifier fields or a display caption for this end.');
+      }
+      if (qualifiers && (diagram.type !== 'class' || !associationKinds.includes(edge.kind))) {
+        add('qualifier-kind', field, 'Qualifier declarations require a Class-diagram Association.');
+      }
+      if (label !== undefined && !['class', 'object'].includes(diagram.type)) {
+        add('qualifier-display-kind', field, 'Qualifier captions require a Class or Object view.');
+      }
+      if (owner && (![...templateOwners, 'object'].includes(owner.kind) || owner.interfaceNotation === 'circle')) {
+        add('qualifier-display-owner', field, 'Use a boxed Classifier or Object for the qualifier border.');
+      }
+      if (endpoint.includes('.')) {
+        add('qualifier-port', field, 'A qualifier attaches directly to the owner border.');
+      }
+      if (edge.kind === 'association-class-binding') {
+        add('association-class-binding-decoration', field, 'Put qualifiers on the Association path or legs.');
+      }
+      const names = new Set<string>();
+      for (const [index, qualifier] of (qualifiers ?? []).entries()) {
+        if (names.has(qualifier.name)) add('duplicate-qualifier', `${field}.${index}.name`, 'Each end needs distinct qualifier names.');
+        names.add(qualifier.name);
+        if (qualifier.multiplicity && !/^1(?:\.\.1)?$/.test(qualifier.multiplicity.trim())) {
+          add('qualifier-multiplicity', `${field}.${index}.multiplicity`, 'Typed qualifier declarations support multiplicity 1..1.');
+        }
+      }
+    }
     const instanceLink = source?.kind === 'object' || target?.kind === 'object';
     if (edge.linkNotation && (edge.kind !== 'link' || !instanceLink)) {
       add('link-notation-owner', `${path}.linkNotation`, 'A link view requires a link with an object endpoint in an object or mixed class view.',
