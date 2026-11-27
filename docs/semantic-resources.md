@@ -296,6 +296,20 @@ Run [batch-size-template.mjs](../examples/semantic/batch-size-template.mjs)
 for an Integer value formal whose explicitly typed default is `64`. See OMG
 UML 2.5.1 §§7.3.3.3 and 8.6.22.5.
 
+### Transfer a template binding
+
+Use `NativeTemplateIndex.transfer(binding)` to inspect an isolated copy of the
+source template with actuals substituted in its owned elements. The transfer
+relates each copy to its original identity and records which bound formals
+were removed. Equivalent generalizations and template Operation methods have
+their own copied roots. The authored model retains its original binding.
+[OMG UML 2.5.1 §7.3.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/catalogue-template-transfer.mjs
+node examples/semantic/catalogue-template-transfer.mjs --json
+```
+
 ## Native Profile declarations
 
 `createNativeUmlProfile()` creates flat Profile declarations with Class or

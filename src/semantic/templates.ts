@@ -1,3 +1,6 @@
+import {
+  buildNativeTemplateTransfer, type NativeTemplateTransfer, type TemplateTransferProjection,
+} from './template-transfer.js';
 import { nativeOrdinaryTemplateUsePropertyIds, ordinaryTemplateUseRole } from './template-use-policy.js';
 import {
   exposedParameterScope,
@@ -86,7 +89,7 @@ export class NativeTemplateIndex {
     fullOrdinaryTemplateUseSemantics: false,
     ownershipAndClassifierExposureChecks: true,
     effectiveDefaultExposureChecks: true,
-    copySubstitutionTransfer: false,
+    copySubstitutionTransfer: true,
     classifierComposition: false,
     knownEffectiveTransferChecks: false,
     fullEffectiveTemplateValidation: false,
@@ -655,6 +658,213 @@ export class NativeTemplateIndex {
       bindingStatus,
       bindings,
     });
+  }
+  transfer(
+    reference: UmlModelReference,
+    fromResourceUri?: string,
+    options: { readonly maxSteps?: number } = {},
+  ): NativeTemplateTransfer {
+    const n = this.#node(reference, fromResourceUri);
+    if (!this.#is(n, 'TemplateBinding'))
+      throw new SemanticDataError([
+        {
+          severity: 'error',
+          category: 'malformed-transport',
+          code: 'template-transfer-binding-required',
+          path: '/options/templateTransfers',
+          resourceUri: n.identity.resource,
+          elementId: n.identity.ref,
+          message: 'A transfer request must identify a TemplateBinding.',
+          hint: 'Use the binding identity;template and bound-element names are not binding references.',
+        },
+      ]);
+    const maxSteps = options.maxSteps ?? this.maxSteps;
+    if (!Number.isSafeInteger(maxSteps) || maxSteps < 1)
+      throw new SemanticDataError([
+        {
+          severity: 'error',
+          category: 'malformed-transport',
+          code: 'invalid-template-transfer-work-budget',
+          path: '/options/maxSteps',
+          message: 'Template transfer needs a positive safe-integer work budget.',
+          hint: 'Supply an explicit positive maxSteps;no model was edited.',
+        },
+      ]);
+    this.assertTemplates();
+    let steps = 0;
+    const spend = () => {
+      this.#consumeWork?.();
+      if (++steps > maxSteps)
+        throw this.#error(
+          n,
+          '',
+          'template-transfer-work-budget-exhausted',
+          'Template transfer exceeded its ' + maxSteps + '-step budget;no partial graph was published.',
+          'inconclusive',
+        );
+    };
+    const binding = this.#binding(n, spend);
+    return this.#buildTransfer(binding, spend);
+  }
+  #buildTransfer(
+    binding: NativeTemplateBinding,
+    spend: Work,
+  ): NativeTemplateTransfer {
+    return buildNativeTemplateTransfer(
+      this.document,
+      binding,
+      {
+        node: (id) => this.#node(id),
+        resolve: (atom, from) => this.#node(atom, from).identity,
+        owned: (id) => {
+          spend();
+          return this.#ownership.ownedElements(id);
+        },
+        refs: (id, field) => this.#refs(this.#node(id), field, spend),
+        is: (id, type) => this.#is(this.#node(id), type),
+        template: (id) => this.#templateForScope(key(id), () => spend()),
+        spend,
+        project: (id, environment) => this.#projectGeneral(id, environment, spend),
+        projectMethod: (id, environment) => this.#projectMethod(id, environment, spend),
+        maxContexts: this.maxTemplateBindings,
+        limit: (id, message) =>
+          this.#error(
+            this.#node(id),
+            '',
+            'template-equivalent-context-budget-exhausted',
+            message,
+            'inconclusive',
+          ),
+        unsupported: (id, field, code, message) =>
+          this.#error(this.#node(id), field, code, message, 'unsupported-capability'),
+      },
+    );
+  }
+  #projectGeneral(
+    reference: UmlModelIdentity,
+    binding: TemplateTransferProjection,
+    spend: Work,
+  ): TemplateTransferProjection {
+    const n = this.#require(this.#node(reference), 'Classifier'),
+      signature = this.#one(n, 'ownedTemplateSignature', spend, false),
+      signatures = signature
+        ? [signature]
+        : this.classifiers.allParents(n.identity, undefined, spend).flatMap((r) => {
+            const s = this.#one(this.#node(r), 'ownedTemplateSignature', spend, false);
+            return s ? [s] : [];
+          }),
+      formals = new Map<string, UmlModelIdentity>();
+    for (const sig of signatures)
+      for (const formal of this.#parameters(this.#node(sig), spend)) formals.set(key(formal), formal);
+    const actuals = new Map(binding.parameters.map((e) => [key(e.formal), e])),
+      parameters = [...formals.values()].map((formal) => {
+        spend();
+        const value = actuals.get(key(formal));
+        if (!value)
+          throw this.#error(
+            n,
+            'ownedTemplateSignature',
+            'template-transfer-general-parameter-correspondence-required',
+            'A parent formal has no identity correspondence in the original binding.',
+            'unsupported-capability',
+          );
+        return value;
+      });
+    if (!signature)
+      parameters.sort((a, b) =>
+        key(a.formal) < key(b.formal) ? -1 : key(a.formal) > key(b.formal) ? 1 : 0,
+      );
+    const same = (rs: readonly UmlModelIdentity[]) =>
+        rs.length === parameters.length &&
+        new Set(rs.map(key)).size === parameters.length &&
+        rs.every((r) => formals.has(key(r))),
+      sig = signature ? this.#node(signature) : undefined;
+    return {
+      signature,
+      parameters,
+      formalOrder:
+        sig && same(this.#raw(sig, 'parameter', spend))
+          ? 'explicit'
+          : sig && same(this.#raw(sig, 'ownedParameter', spend))
+            ? 'owned-only'
+            : 'unspecified',
+    };
+  }
+  #projectMethod(reference: UmlModelIdentity, environment: TemplateTransferProjection, spend: Work) {
+    const n = this.#require(this.#node(reference), 'Behavior'),
+      signature = this.#one(n, 'ownedTemplateSignature', spend, false);
+    if (!signature)
+      throw this.#error(
+        n,
+        'ownedTemplateSignature',
+        'template-transfer-method-signature-required',
+        'The declared method correspondence policy needs an own method signature;inherited-only method templates require an additional native correspondence interpretation.',
+        'unsupported-capability',
+      );
+    const sig = this.#node(signature),
+      formals = this.#parameters(sig, spend),
+      ids = new Set(formals.map(key)),
+      same = (rs: readonly UmlModelIdentity[]) =>
+        rs.length === formals.length &&
+        new Set(rs.map(key)).size === formals.length &&
+        rs.every((r) => ids.has(key(r))),
+      explicit = this.#raw(sig, 'parameter', spend),
+      owned = this.#raw(sig, 'ownedParameter', spend),
+      order = same(explicit) ? explicit : same(owned) ? owned : undefined;
+    if (!order || environment.formalOrder === 'unspecified')
+      throw this.#error(
+        n,
+        'ownedTemplateSignature',
+        'template-transfer-method-order-required',
+        'Operation/method formal correspondence requires complete explicit or owned-only formal order;unordered membership cannot establish positional correspondence.',
+        'unsupported-capability',
+      );
+    if (order.length !== environment.parameters.length)
+      throw this.#error(
+        n,
+        'ownedTemplateSignature',
+        'template-transfer-method-correspondence-required',
+        'The ordered Operation and method formal lists have different sizes;their native correspondence is not implied by labels.',
+        'unsupported-capability',
+      );
+    // UML 2.5.1 §7.3.3.4 step 2 requires an equivalent method. With a
+    // complete order on both signatures, positions pair the native formals.
+    const parameters = order.map((formal, i) => {
+      spend();
+      const original = environment.parameters[i]!,
+        f = this.#node(formal),
+        parameteredElement = this.#one(f, 'parameteredElement', spend)!,
+        actual = original.actual;
+      if (!actual && this.#one(f, 'default', spend, false))
+        throw this.#error(
+          f,
+          'default',
+          'template-transfer-method-default-context-required',
+          'An unbound Operation argument and a method-only default need an explicit default/correspondence interpretation.',
+          'unsupported-capability',
+        );
+      if (actual && !this.#compatible(this.#node(actual), this.#node(parameteredElement), spend))
+        throw this.#error(
+          f,
+          'parameteredElement',
+          'TemplateParameterSubstitution-must_be_compatible',
+          'The corresponding Operation actual is incompatible with the method formal parameteredElement.',
+        );
+      if (this.#is(f, 'ClassifierTemplateParameter')) {
+        const diagnostics = this.#classifierParameter(f, spend, actual ? [this.#node(actual)] : []);
+        if (diagnostics.length) throw new SemanticDataError(diagnostics);
+      }
+      return { formal, parameteredElement, ...(actual ? { actual } : {}), origin: original.origin };
+    });
+    return {
+      signature,
+      parameters,
+      formalOrder: same(explicit) ? ('explicit' as const) : ('owned-only' as const),
+      correspondence: order.map((formal, i) => ({
+        operationFormal: environment.parameters[i]!.formal,
+        methodFormal: formal,
+      })),
+    };
   }
   #templateForScope(id: string, spend: (id: string) => void): boolean {
     const cached = this.#scopeKinds.get(id);
