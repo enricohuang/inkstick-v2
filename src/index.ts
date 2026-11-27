@@ -273,3 +273,9 @@ export {
 export {
   renderNativeActivityView, type NativeActivityRenderOptions, type NativeActivityRenderResult,
 } from './semantic/render-native-activity.js';
+
+export {
+  NativeFumlLiteralEvaluator, parseFumlLiteralRequest, fumlLiteralSources,
+  type FumlLocusOptions, type FumlLiteralRequest, type FumlPrimitiveValue,
+  type FumlLiteralEvaluation, type FumlLiteralTraceEvent,
+} from './execution/fuml-literals.js';

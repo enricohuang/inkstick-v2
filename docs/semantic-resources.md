@@ -1087,3 +1087,28 @@ views. [Native Activity view guide](native-activity-views.txt)
 ```sh
 node examples/semantic/parcel-activity-view.mjs
 ```
+
+### Evaluate native literal values with fUML
+
+```sh
+node examples/semantic/parcel-literals.mjs
+```
+
+The example passes a native UML 2.5.1 model and an explicit fUML 1.4
+environment to `NativeFumlLiteralEvaluator`. It evaluates Boolean, Integer,
+Real, String, UnlimitedNatural, and Null literal records. The tracking number
+and Real exponent retain their exact strings. Each result identifies the
+native literal, the typed value, and the source methods visited.
+
+Use a native PrimitiveType on the literal or provide an ordered
+`builtInTypes` list. The evaluator checks the explicit Type first and uses
+the first matching built-in name otherwise. A Null literal returns `null`
+without a Type lookup. These rules follow §§8.3.2 and 8.4.2, including
+`LiteralEvaluation.getType` and `ExecutionFactory.getBuiltInType`.
+[OMG fUML 1.4](https://www.omg.org/spec/FUML/1.4/PDF)
+
+`evaluateMany` shares the work, trace-event, and output-character limits.
+It returns the full immutable result array after the batch succeeds.
+Source method IDs, paths and hashes come from the normative Semantics model.
+The transport hash identifies a one-ampersand XML escape used to read those
+facts. [OMG fUML 1.4 Semantics model](https://www.omg.org/spec/FUML/20180501/fUML_Semantics.xmi)

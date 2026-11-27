@@ -127,3 +127,15 @@ ptc/08-05-12. The catalog records the exact delivery URL and logical
 document URI for each artifact. The controlling specifications are
 formal/09-02-04 and formal/09-02-02.
 [OMG UML 2.2 normative artifacts](https://www.omg.org/spec/UML/2.2/)
+
+## OMG fUML 1.4
+
+Literal evaluation follows the fUML 1.4 specification, formal/18-12-01,
+§§8.3.2 and 8.4.2. [Normative PDF](https://www.omg.org/spec/FUML/1.4/PDF)
+
+The bundled source trace records factual method IDs, XML paths and body
+hashes from the Semantics model, ptc/18-05-04. The trace records both
+the original hash and the hash of a local transport repair that escapes
+one ampersand. The package includes these hashes and independently written
+TypeScript for the supported literal subset.
+[Normative Semantics model](https://www.omg.org/spec/FUML/20180501/fUML_Semantics.xmi)
