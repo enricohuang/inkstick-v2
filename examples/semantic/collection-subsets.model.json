@@ -1,0 +1,20 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:collection-subsets",
+    "elements": [
+      { "id": "Library", "metaclass": "Class", "properties": { "ownedAttribute": [{ "ref": "items" }] } },
+      { "id": "Archive", "metaclass": "Class", "properties": { "generalization": [{ "ref": "ArchiveIsLibrary" }], "ownedAttribute": [{ "ref": "manuscripts" }] } },
+      { "id": "ArchiveIsLibrary", "metaclass": "Generalization", "properties": { "general": [{ "ref": "Library" }] } },
+      { "id": "Item", "metaclass": "Class", "properties": {} },
+      { "id": "Manuscript", "metaclass": "Class", "properties": { "generalization": [{ "ref": "ManuscriptIsItem" }] } },
+      { "id": "ManuscriptIsItem", "metaclass": "Generalization", "properties": { "general": [{ "ref": "Item" }] } },
+      { "id": "items", "metaclass": "Property", "properties": { "name": ["items"], "type": [{ "ref": "Item" }], "upperValue": [{ "ref": "AnyCount" }] } },
+      { "id": "manuscripts", "metaclass": "Property", "properties": { "name": ["manuscripts"], "type": [{ "ref": "Manuscript" }], "subsettedProperty": [{ "ref": "items" }], "upperValue": [{ "ref": "ManuscriptLimit" }] } },
+      { "id": "AnyCount", "metaclass": "LiteralUnlimitedNatural", "properties": { "value": [{ "unlimited": "*" }] } },
+      { "id": "ManuscriptLimit", "metaclass": "LiteralUnlimitedNatural", "properties": { "value": [{ "integer": "9007199254740995" }] } }
+    ]
+  }]
+}

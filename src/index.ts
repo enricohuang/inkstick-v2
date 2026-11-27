@@ -56,3 +56,7 @@ export { NativeUseCaseIndex } from './semantic/use-cases.js';
 export { parseNativeOclExpression, type NativeOclExpressionDocument, type NativeOclExpressionNode } from './semantic/ocl-expression.js';
 export type { NativeOclValue, NativeOclScalar, NativeOclCollection, NativeOclCollectionKind, NativeOclType } from './semantic/ocl-values.js';
 export { NativeOclIndex, type NativeOclEvaluation, type NativeOclRuleReport } from './semantic/ocl.js';
+export {
+  NativePropertySubsettingIndex, type NativeSubsettingContext, type NativePropertySubsettingDecision,
+  type NativePropertySubsettingReport,
+} from './semantic/property-subsetting.js';

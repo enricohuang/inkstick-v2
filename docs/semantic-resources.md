@@ -258,3 +258,13 @@ constraints. `inspectRules()` also checks selected names, Include, Extend,
 Association and GeneralizationSet rules. The native Operation report includes
 these diagnostics. Run [check-class-behavior.mjs](../examples/semantic/check-class-behavior.mjs)
 to see why an operation's method fails as classifier behavior.
+
+## Native Property subsetting
+
+`NativePropertySubsettingIndex` checks each declared subsetting against its
+context, Type, upper bound, and name. `subsettingContext()` returns the owning
+classifier or the Types of the other Association ends. `inspectReferences()`
+accepts explicit Property identities for a focused report.
+
+Run [collection-subsets.mjs](../examples/semantic/collection-subsets.mjs) to
+check a specialized archive's manuscripts. See OMG UML 2.5.1 §§9.9.17.7–9.9.17.8.
