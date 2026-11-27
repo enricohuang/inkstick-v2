@@ -878,3 +878,11 @@ node dist/cli.js semantic-render loan-ownership.json --view loan-details \
   --show-associations --show-association-qualifiers --show-association-end-modifiers \
   --show-ownership-dots --output-dir loan-ownership-view
 ```
+
+Add `--umldi '{"resource":"urn:example:loan-end-diagram","diagramId":"Ends"}'`
+to the ownership example to include measured qualifier boxes and ownership
+dots. The box and dot refer to the real native end Property. The label
+holds the measured text, with a binding for each native qualifier row.
+These records use the generic shapes and labels in UML 2.5.1 Annex B
+§§B.7.22 and B.7.30.
+[OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)

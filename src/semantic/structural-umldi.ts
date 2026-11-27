@@ -25,7 +25,7 @@ const capabilities = immutableData({
   tool: 'inkstick_semantic_render',
   artifacts: ['diagram.json', 'diagram-bindings.json'],
   mapped: ['Class and DataType-family shapes', 'Interface', 'Package and Model containers',
-    'directed relationships', 'binary Associations', 'ordinary n-ary Associations', 'binary AssociationClasses'],
+    'directed relationships', 'binary Associations', 'ordinary n-ary Associations', 'binary AssociationClasses', 'qualifier boxes and end ownership dots'],
   mappingWork: {
     defaultMaxSteps: 100000,
     scope: 'one measured view;all fragments and assembly',

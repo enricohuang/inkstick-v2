@@ -25,6 +25,10 @@ import {
   structuralUmlDiEdgeFragments,
   type StructuralUmlDiEdgeFragments,
 } from './structural-umldi-edges.js';
+import {
+  structuralUmlDiEndDecorationFragments,
+  type StructuralUmlDiEndDecorationFragments,
+} from './structural-umldi-end-decorations.js';
 const U = 'http://www.omg.org/spec/UML/20161101/UMLDI.xmi',
   owned = U + '#UMLDiagramElement-ownedElement';
 const key = (id: UmlModelIdentity) => JSON.stringify([id.resource, id.ref]);
@@ -42,7 +46,7 @@ export interface StructuralUmlDiView {
   readonly bindings: {
     readonly classifiers: StructuralUmlDiClassifierFragments['bindings'];
     readonly relationships: StructuralUmlDiEdgeFragments['bindings'];
-    readonly endDecorations: readonly never[];
+    readonly endDecorations: StructuralUmlDiEndDecorationFragments['bindings'];
     readonly containers: readonly StructuralUmlDiContainerBinding[];
   };
   readonly sourceFacets: StructuralUmlDiEdgeFragments['sourceFacets'];
@@ -186,6 +190,7 @@ export function structuralUmlDiView(
       '/layout/edges',
       'unsupported-capability',
     );
+  const decorations = structuralUmlDiEndDecorationFragments(projection, layout, { classifiers, edges }, context);
   const elements = new Map<string, UmlDiagramElement>(),
     roots = new Map<string, UmlModelIdentity>();
   const add = (e: UmlDiagramElement) => {
@@ -198,7 +203,7 @@ export function structuralUmlDiView(
       );
     elements.set(e.id, e);
   };
-  for (const part of [classifiers, edges]) {
+  for (const part of [classifiers, edges, decorations]) {
     for (const e of part.elements) add(e);
     for (const r of part.roots) {
       spend();
@@ -366,7 +371,7 @@ export function structuralUmlDiView(
     bindings: {
       classifiers: classifiers.bindings,
       relationships: edges.bindings,
-      endDecorations: [],
+      endDecorations: decorations.bindings,
       containers,
     },
     sourceFacets: edges.sourceFacets,
