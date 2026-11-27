@@ -106,3 +106,15 @@ identities so a configured profile can resolve the collision explicitly.
 ```sh
 node examples/semantic/diagram-xmi-names.mjs
 ```
+
+### Exchange standalone DC values as XML
+
+Use `exportUmlDiagramDataXmi()` and `importUmlDiagramDataXmi()` with
+`umlDiagramXmiProfile` to exchange a typed geometry value. The XML carries
+the DC type and its fields. DC values have no object identity. The strict
+writer reports a loss if a real value cannot be represented as binary64.
+[OMG XMI 2.5 PTC §§7.8.4 and 7.8.7](https://www.omg.org/spec/XMI/2.5/Beta1/PDF)
+
+```sh
+node examples/semantic/diagram-dc-xmi.mjs --xml
+```

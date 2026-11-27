@@ -140,3 +140,5 @@ export {
   type UmlDiagramXmiNamespace, type UmlDiagramXmiClassifierName, type UmlDiagramXmiFeatureBinding,
   type UmlDiagramXmiBindingReport,
 } from './semantic/diagram-xmi-bindings.js';
+export { exportUmlDiagramDataXmi, importUmlDiagramDataXmi } from './semantic/diagram-xmi-data.js';
+export { umlDiagramXmiProfile, umlDiagramXmiConfiguration } from './semantic/diagram-xmi-options.js';
