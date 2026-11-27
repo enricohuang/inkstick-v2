@@ -188,3 +188,9 @@ known values against the native multiplicity.
 
 Run [shelf-instances.mjs](../examples/semantic/shelf-instances.mjs) to check a
 shelf whose book slot contains a manual. See OMG UML 2.5.1 §9.8.3.
+
+A primitive Slot report preserves exact literal denotations, including the
+absence of a value for LiteralNull. It checks the defining feature's primitive
+Type against the selected OMG library and evaluates known cardinality, order,
+and exact equality. See the ordered, nonunique
+[checklist example](../examples/semantic/checklist-slots.mjs).

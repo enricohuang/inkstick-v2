@@ -1,3 +1,8 @@
+import {
+  inspectNativePrimitiveSlots,
+  isNativePrimitiveSlotValue,
+  type NativePrimitiveSlotReport,
+} from './primitive-slots.js';
 import { getUmlMetamodelCatalog, type UmlMetamodelCatalog } from './catalog.js';
 import { NativeClassifierIndex } from './classifiers.js';
 import { nativeWorkConsumer } from './native-work.js';
@@ -18,6 +23,7 @@ export interface NativeInstanceReport {
   readonly slots: number;
   readonly instanceValues: number;
   readonly diagnostics: readonly SemanticDiagnostic[];
+  readonly primitiveSlots?: readonly NativePrimitiveSlotReport[];
   readonly fullModelValidation: false;
 }
 interface Node {
@@ -35,6 +41,8 @@ export class NativeInstanceIndex {
     slotFeatureChecks: true,
     instanceValueAssignment: true,
     knownSlotMultiplicity: true,
+    primitiveSlotValues: true,
+    primitiveCollectionChecks: true,
     arbitraryValueEvaluation: false,
     fullModelValidation: false,
   } as const);
@@ -94,6 +102,8 @@ export class NativeInstanceIndex {
     let instances = 0,
       slots = 0,
       instanceValues = 0;
+    const primitiveRequests: { slot: UmlModelIdentity; feature: UmlModelIdentity }[] = [];
+    let primitiveSlots: readonly NativePrimitiveSlotReport[] | undefined;
     for (const instance of this.#nodes.values()) {
       this.#consumeWork?.();
       if (!this.#catalog.isSubtypeOf(instance.element.metaclass, 'InstanceSpecification')) continue;
@@ -137,21 +147,27 @@ export class NativeInstanceIndex {
         seen.add(key(featureId));
         const requiredTypes = relations.referenceSet(featureId, 'type'),
           values = relations.referenceSet(slotId, 'value');
+        const primitive = values.some((id) => {
+          this.#consumeWork?.();
+          return isNativePrimitiveSlotValue(this.#nodes.get(key(id))!.element.metaclass);
+        });
+        if (primitive) primitiveRequests.push({ slot: slotId, feature: featureId });
         let countKnown = true;
         for (const valueId of values) {
           this.#consumeWork?.();
           const value = this.#nodes.get(key(valueId))!;
           if (value.element.metaclass !== 'InstanceValue') {
             countKnown = false;
-            diagnostics.push(
-              this.#issue(
-                slot,
-                'value',
-                'slot-value-interpretation-inconclusive',
-                `Interpretation of '${value.element.metaclass}' in Slot values is not implemented.`,
-                'inconclusive',
-              ),
-            );
+            if (!primitive)
+              diagnostics.push(
+                this.#issue(
+                  slot,
+                  'value',
+                  'slot-value-interpretation-inconclusive',
+                  `Interpretation of '${value.element.metaclass}' in Slot values is not implemented.`,
+                  'inconclusive',
+                ),
+              );
             continue;
           }
           instanceValues++;
@@ -201,6 +217,9 @@ export class NativeInstanceIndex {
               );
           }
         }
+        // The primitive facet counts denotations, including mixed slots. A
+        // stored LiteralNull references an element but denotes no Slot value.
+        if (primitive) continue;
         const bounds = this.#multiplicity.inspect(featureId);
         diagnostics.push(...bounds.diagnostics);
         if (countKnown && bounds.status === 'computed') {
@@ -218,6 +237,16 @@ export class NativeInstanceIndex {
         }
       }
     }
+    if (primitiveRequests.length)
+      try {
+        primitiveSlots = inspectNativePrimitiveSlots(this.classifiers, primitiveRequests, {
+          consumeWork: this.#consumeWork,
+        });
+        diagnostics.push(...primitiveSlots.flatMap((r) => r.diagnostics));
+      } catch (error) {
+        if (!(error instanceof SemanticDataError)) throw error;
+        diagnostics.push(...error.diagnostics);
+      }
     return (this.#report = immutableData({
       status: diagnostics.some((d) => d.category === 'invalid-model')
         ? 'invalid'
@@ -228,6 +257,7 @@ export class NativeInstanceIndex {
       slots,
       instanceValues,
       diagnostics,
+      ...(primitiveSlots ? { primitiveSlots } : {}),
       fullModelValidation: false,
     }));
   }

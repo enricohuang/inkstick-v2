@@ -48,3 +48,4 @@ export {
   type NativeValueQueryName, type NativeValueQueryValue, type NativeValueQueryRequest, type NativeValueQueryResult,
 } from './semantic/value-specifications.js';
 export { NativeInstanceIndex, type NativeInstanceReport } from './semantic/instances.js';
+export type { NativePrimitiveSlotValue, NativePrimitiveSlotTypeCheck, NativePrimitiveSlotReport } from './semantic/primitive-slots.js';
