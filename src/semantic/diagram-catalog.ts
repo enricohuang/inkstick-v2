@@ -9,7 +9,7 @@ import {
 } from './metamodel-source-graph.js';
 import { immutableData } from './immutable.js';
 
-// OMG UML 2.5.1 Annex B.3 defines the abstract diagram model on top of
+// OMG UML 2.5.1 Annex B.1 describes how the diagram model builds on
 // DD 1.1 DI and DC. The published source files bind exact dated documents.
 export const uml251DiagramCatalogProfile = 'uml-2.5.1-umldi-dd-1.1' as const;
 export interface DiagramMetamodelConstraint {

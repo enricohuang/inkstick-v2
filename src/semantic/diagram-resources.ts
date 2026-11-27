@@ -29,7 +29,7 @@ export interface UmlDiagramResource {
   readonly uri: string;
   readonly elements: readonly UmlDiagramElement[];
 }
-// UML 2.5.1 Annex B.3 joins diagram elements to semantic UML elements
+// UML 2.5.1 §B.2.2 joins diagram elements to semantic UML elements
 // through modelElement. The carrier gives both stores one identity space.
 export interface UmlDiagramDocument {
   readonly format: 'inkstick.uml-diagrams';

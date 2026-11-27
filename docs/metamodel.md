@@ -26,7 +26,7 @@ DD 1.1 DI and DC models it specializes. The catalog keeps the document URI
 and fragment together, so equal fragment IDs in dated UML releases retain
 separate meanings. It reports inheritance, redefined roles, nested value
 types and constraint metadata.
-[OMG UML 2.5.1 Annex B.3](https://www.omg.org/spec/UML/2.5.1/PDF)
+[OMG UML 2.5.1 §§B.1 and B.2](https://www.omg.org/spec/UML/2.5.1/PDF)
 
 ```sh
 node examples/semantic/diagram-metamodel.mjs

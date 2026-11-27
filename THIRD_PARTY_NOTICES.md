@@ -115,7 +115,7 @@ Eclipse UML2 and EMF are external tools distributed under their own licenses.
 [Eclipse UML2 5.6.0 release and downloads](https://download.eclipse.org/modeling/mdt/uml2/builds/release/5.6.0/)
 
 The UML Diagram Interchange catalog contains source facts from UML 2.5.1
-Annex B.3 and the DD 1.1 DI and DC models. Its snapshot records each exact
+Annex B and the DD 1.1 DI and DC models. Its snapshot records each exact
 machine-readable source and its digest.
 [OMG UMLDI XMI](https://www.omg.org/spec/UML/20161101/UMLDI.xmi),
 [OMG DD DI XMI](https://www.omg.org/spec/DD/20131001/DI.xmi), and
