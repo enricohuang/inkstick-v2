@@ -17,7 +17,8 @@ after(() => client.close());
 test('the live MCP server exposes the diagram notation and input schema', async () => {
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'inkstick_notations', 'inkstick_render', 'inkstick_schema', 'inkstick_validate',
+    'inkstick_notations', 'inkstick_render', 'inkstick_schema', 'inkstick_semantic_xmi_export',
+    'inkstick_semantic_xmi_import', 'inkstick_validate',
   ]);
   const notations = (await call('notations')).structuredContent;
   assert.deepEqual(notations.nativeSemantics.implementedMetadataReleases, ['2.3', '2.4', '2.5', '2.5.1']);

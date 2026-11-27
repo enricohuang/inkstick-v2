@@ -186,3 +186,9 @@ inkstick semantic-xmi-import library-export/bundle.json --output-dir library-imp
 
 Add `--diagram-profiles` to both commands to use the Profile-aware codec.
 On primary import of an expanded carrier, also pass `--expanded-profiles`.
+
+The local `inkstick-mcp` server exposes
+`inkstick_semantic_xmi_export` and `inkstick_semantic_xmi_import`.
+Tool results include the manifest plus embedded XML, JSON and optional XSD
+resources. Set `includeSchemas: true` and `diagramProfiles: true` on the
+appropriate requests to use those modes over stdio.

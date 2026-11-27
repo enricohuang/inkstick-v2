@@ -7,6 +7,16 @@ import {
   supportedUmlVersions, validate, type Diagnostic,
 } from './index.js';
 import { encodeSvgExport, exportFormats } from './render/export-format.js';
+import {
+  prepareSemanticXmiExportArtifacts, prepareSemanticXmiImportArtifacts, semanticXmiProfiles,
+  type SemanticXmiExportArtifacts, type SemanticXmiImportArtifacts,
+} from './semantic/semantic-xmi-artifacts.js';
+import { nativeXmiIdentityOptionsSchema, getNativeXmiIdentityCapabilities } from './semantic/xmi-identities.js';
+import { nativeXmiCapabilities, nativeXmiProfile, nativeXmiProfileInfos } from './semantic/xmi-types.js';
+import { umlDiagramXmiProfile } from './semantic/diagram-xmi-options.js';
+import { umlDiagramXmiCapabilities, umlDiagramXmiProfileCapabilities } from './semantic/diagram-xmi-types.js';
+import { getEclipseUml2XmiCapabilities } from './semantic/eclipse-uml2-xmi.js';
+import { SemanticDataError } from './semantic/resources.js';
 
 const annotations = {
   readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -14,6 +24,58 @@ const annotations = {
 
 function jsonResult(data: Record<string, unknown>) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(data) }], structuredContent: data };
+}
+
+const xmiBudget = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+const xmiLimitsInput = z.strictObject({
+  maxBytes: xmiBudget.optional(),
+  maxDepth: xmiBudget.optional(),
+  maxElements: xmiBudget.optional(),
+  maxXmlNodes: xmiBudget.optional(),
+});
+
+function xmiToolResult(prepared: SemanticXmiExportArtifacts | SemanticXmiImportArtifacts) {
+  const manifest = prepared.files.find(file => file.fileName === 'manifest.json')!;
+  const artifacts = prepared.files.map(({ fileName, mimeType, bytes, sha256 }) => ({
+    fileName, mimeType, bytes, sha256, uri: 'inkstick://native-xmi/' + manifest.sha256 + '/' + fileName,
+  }));
+  const data = {
+    status: 'partial',
+    nativeConformance: 'unverified',
+    fullModelValidation: false,
+    fullInterchangeConformance: false,
+    ...('bundle' in prepared ? { bundle: prepared.bundle } : prepared.imported),
+    manifest: prepared.manifest,
+    artifacts,
+  };
+  return {
+    structuredContent: data,
+    content: [
+      { type: 'text' as const, text: JSON.stringify(data) },
+      ...prepared.files.map((file, index) => ({
+        type: 'resource' as const,
+        resource: { uri: artifacts[index]!.uri, mimeType: file.mimeType, text: file.content },
+      })),
+    ],
+  };
+}
+
+function xmiToolError(error: unknown) {
+  const diagnostics = error instanceof SemanticDataError ? error.diagnostics : [{
+    severity: 'error', category: 'unsupported-capability', code: 'native-xmi-workflow-unavailable',
+    path: '', message: error instanceof Error ? error.message : String(error),
+    hint: 'Supply passive native model/XMI data with the exact profile and implemented codec options.',
+  }];
+  return {
+    isError: true,
+    ...jsonResult({
+      status: diagnostics.every(diagnostic => diagnostic.category === 'inconclusive') ? 'inconclusive' : 'rejected',
+      nativeConformance: 'unverified',
+      fullModelValidation: false,
+      fullInterchangeConformance: false,
+      diagnostics,
+    }),
+  };
 }
 
 export function createDiagramServer(): McpServer {
@@ -24,7 +86,24 @@ export function createDiagramServer(): McpServer {
     annotations,
   }, async ({ umlVersion }) => jsonResult({
     version: 1,
-    nativeSemantics: { implementedMetadataReleases: implementedMetamodelReleases, implementedSemanticFacetReleases: implementedStructuralSemanticReleases },
+    nativeSemantics: {
+      implementedMetadataReleases: implementedMetamodelReleases,
+      implementedSemanticFacetReleases: implementedStructuralSemanticReleases,
+      modelInterchange: {
+        vendorAdapters: [getEclipseUml2XmiCapabilities()],
+        profile: nativeXmiProfile, profiles: nativeXmiProfileInfos, capabilities: nativeXmiCapabilities,
+        identities: getNativeXmiIdentityCapabilities(),
+        importTool: 'inkstick_semantic_xmi_import', exportTool: 'inkstick_semantic_xmi_export',
+        reference: 'docs/semantic-resources.md',
+      },
+      diagramInterchange: {
+        profile: umlDiagramXmiProfile,
+        offlineSchemas: { option: 'includeSchemas', reference: 'docs/metamodel.md', fullSchemaProductionConformance: false },
+        capabilities: umlDiagramXmiCapabilities, profileMode: umlDiagramXmiProfileCapabilities,
+        importTool: 'inkstick_semantic_xmi_import', exportTool: 'inkstick_semantic_xmi_export',
+        reference: 'docs/metamodel.md',
+      },
+    },
     types: diagramTypes,
     graphNotation: notation,
     nodeKinds,
@@ -36,6 +115,52 @@ export function createDiagramServer(): McpServer {
     },
     exports: { formats: exportFormats },
   }));
+
+  server.registerTool('inkstick_semantic_xmi_export', {
+    description: 'Export native UML or configured UMLDI JSON with an explicit XMI profile. Returns primary XML, a typed bundle and hashed artifacts. Select diagramProfiles to include primary stereotype applications and includeSchemas to include offline UMLDI XSD files.',
+    inputSchema: z.strictObject({
+      model: z.unknown(),
+      profile: z.enum(semanticXmiProfiles),
+      diagramProfiles: z.literal(true).optional(),
+      completeApplications: z.boolean().optional(),
+      maxProfileSteps: xmiBudget.optional(),
+      lossMode: z.enum(['strict', 'allow']).optional(),
+      extensionDecision: z.enum(['reject', 'preserve', 'drop']).optional(),
+      extensions: z.array(z.unknown()).optional(),
+      limits: xmiLimitsInput.optional(),
+      maxSteps: xmiBudget.optional(),
+      includeSchemas: z.boolean().optional(),
+    }),
+    annotations,
+  }, async ({ model, ...options }) => {
+    try {
+      return xmiToolResult(prepareSemanticXmiExportArtifacts(model, options));
+    } catch (error) {
+      return xmiToolError(error);
+    }
+  });
+
+  server.registerTool('inkstick_semantic_xmi_import', {
+    description: 'Import a native UML, Eclipse core or configured UMLDI XMI bundle. Primary XML, document addresses and links are supplied in the request. Returns canonical data, physical XML origins and hashed artifacts.',
+    inputSchema: z.strictObject({
+      exchange: z.unknown(),
+      diagramProfiles: z.literal(true).optional(),
+      identities: nativeXmiIdentityOptionsSchema.optional(),
+      limits: xmiLimitsInput.optional(),
+      maxSteps: xmiBudget.optional(),
+      includeSchemas: z.boolean().optional(),
+      expandedProfiles: z.boolean().optional(),
+      completeApplications: z.boolean().optional(),
+      maxProfileSteps: xmiBudget.optional(),
+    }),
+    annotations,
+  }, async ({ exchange, ...options }) => {
+    try {
+      return xmiToolResult(prepareSemanticXmiImportArtifacts(exchange, options));
+    } catch (error) {
+      return xmiToolError(error);
+    }
+  });
 
   server.registerTool('inkstick_schema', {
     description: 'Get the versioned JSON Schema for an Inkstick diagram.',
