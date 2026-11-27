@@ -18,6 +18,7 @@ import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
+import { drawOwnershipDot, ownershipDotRoute, placeOwnershipDots, type PlacedOwnershipDot } from './ownership-dots.js';
 import { associationClassRoutes, type AssociationClassLink } from './association-classes.js';
 import { attachQualifiers, drawQualifier, measureQualifiers, placeQualifiers, qualifierId, qualifierPort, type PlacedQualifier } from './qualifiers.js';
 import {
@@ -67,6 +68,7 @@ export interface GraphLayout {
   interfaceGlyphs?: AssemblyGlyph[];
   associationClassLinks?: AssociationClassLink[];
   qualifiers?: PlacedQualifier[];
+  ownershipDots?: PlacedOwnershipDot[];
 }
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
@@ -290,6 +292,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     }
   }
   attachQualifiers(qualifiers, edges);
+  const ownershipDots = placeOwnershipDots(edges, qualifiers);
   const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
   const size = { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0) };
   placeAssociationLabels(nodes, edges, size, text, qualifiers);
@@ -298,6 +301,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     ...(interfaceGlyphs.length && { interfaceGlyphs }),
     ...(associationClassLinks.length && { associationClassLinks }),
     ...(qualifiers.length && { qualifiers }),
+    ...(ownershipDots.length && { ownershipDots }),
   };
 }
 
@@ -360,7 +364,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
           return;
         }
         if (adornments) {
-          drawAssociationTerminals(canvas, adornments, points, `edge-${index}`, dashed);
+          drawAssociationTerminals(canvas, adornments, ownershipDotRoute(edge, points), `edge-${index}`, dashed);
           return;
         }
         // The canvas draws a marker at the end of its point list. Reverse a
@@ -407,6 +411,9 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
     for (const qualifier of layout.qualifiers ?? []) {
       const edge = diagram.edges[qualifier.edgeIndex]!;
       drawQualifier(canvas, qualifier, edge.id ?? String(qualifier.edgeIndex));
+    }
+    for (const dot of layout.ownershipDots ?? []) {
+      drawOwnershipDot(canvas, dot, diagram.edges[dot.edgeIndex]!);
     }
     for (const [index, { edge, labels }] of layout.edges.entries()) {
       for (const label of labels) {

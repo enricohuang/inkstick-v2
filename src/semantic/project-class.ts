@@ -43,6 +43,7 @@ export interface NativeClassViewOptions {
   readonly showAssociationClasses?: boolean;
   readonly showAssociationQualifiers?: boolean;
   readonly showAssociationEndModifiers?: boolean;
+  readonly showOwnershipDots?: boolean;
   readonly maxAssociationSteps?: number;
   readonly profileDisplay?: NativeProfileDisplay;
   readonly nodeStyles?: Readonly<Record<string, NonNullable<DiagramNode['style']>>>;
@@ -251,6 +252,7 @@ export function projectNativeClassView(
       showAssociationClasses: associationOptions.showAssociationClasses,
       showAssociationQualifiers: associationOptions.showAssociationQualifiers,
       showAssociationEndModifiers: associationOptions.showAssociationEndModifiers,
+      showOwnershipDots: associationOptions.showOwnershipDots,
       showStructuralTypes: structuralOptions.showStructuralTypes,
     })
     : undefined;

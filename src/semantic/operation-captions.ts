@@ -146,6 +146,7 @@ const classViewCapabilities = immutableData({
     navigationPolicy: 'all arrows and crosses;classifier ownership or navigableOwnedEnd',
     aggregationPolicy: 'diamond opposite the carrying Property;compound navigation retained',
     ownershipDots: false,
+    ownershipDotsOption: 'showOwnershipDots',
     representedAttributePolicy: 'represented classifier-owned Property rows follow their Association ends',
     workLimit: {
       option: 'maxAssociationSteps',
@@ -161,6 +162,20 @@ const classViewCapabilities = immutableData({
     execution: false,
     schema: 'schema/association-view-options-v1.json',
     selectorSchema: 'schema/association-end-selectors-v1.json',
+    reference: 'docs/semantic-resources.md',
+  },
+  endOwnershipDots: {
+    supported: true,
+    nativeVersions: ['2.5.1'],
+    requires: ['showAssociations', 'showOwnershipDots'],
+    default: false,
+    scope: 'consistent binary end Classifier ownership',
+    nativeRoleBindings: true,
+    independentOf: ['navigation', 'aggregation', 'role labels', 'layout', 'theme'],
+    dotAt: 'typed Classifier border',
+    qualifiers: 'inner box face;navigation remains at outer face',
+    diameter: 6,
+    workLimit: 'shared maxAssociationSteps',
     reference: 'docs/semantic-resources.md',
   },
   associationEndModifiers: {

@@ -99,7 +99,7 @@ export {
 export {
   nativeAssociationViewOptionsSchema, parseNativeAssociationViewOptions,
   type NativeAssociationBinding, type NativeAssociationEndBinding, type NativeNaryAssociationBinding,
-  type NativeAssociationClassBinding,
+  type NativeAssociationClassBinding, type NativeAssociationEndOwnershipBinding,
 } from './semantic/association-captions.js';
 export { exportNativeXmi, importNativeXmi } from './semantic/xmi.js';
 export {

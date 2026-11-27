@@ -7,6 +7,11 @@
       "default": false,
       "type": "boolean"
     },
+    "showOwnershipDots": {
+      "description": "Show established native Classifier ownership at selected binary Association ends.",
+      "default": false,
+      "type": "boolean"
+    },
     "showAssociationEndModifiers": {
       "description": "Project derived, union, subsetting and redefinition captions on selected binary Association ends.",
       "default": false,

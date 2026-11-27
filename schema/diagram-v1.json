@@ -663,6 +663,10 @@
                           "aggregation",
                           "composition"
                         ]
+                      },
+                      "ownershipDot": {
+                        "type": "boolean",
+                        "const": true
                       }
                     },
                     "required": [
@@ -686,6 +690,10 @@
                           "aggregation",
                           "composition"
                         ]
+                      },
+                      "ownershipDot": {
+                        "type": "boolean",
+                        "const": true
                       }
                     },
                     "required": [

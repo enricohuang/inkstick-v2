@@ -21,6 +21,8 @@ import { NativeAssociationQualifierCaptions, type NativeAssociationQualifierBind
 
 export const nativeAssociationViewOptionsSchema = z.strictObject({
   showAssociations: z.boolean().optional().describe('Project explicitly selected binary native UML 2.5.1 Associations.').meta({ default: false }),
+  showOwnershipDots: z.boolean().optional()
+    .describe('Show established native Classifier ownership at selected binary Association ends.').meta({ default: false }),
   showAssociationEndModifiers: z.boolean().optional()
     .describe('Project derived, union, subsetting and redefinition captions on selected binary Association ends.').meta({ default: false }),
   showAssociationQualifiers: z.boolean().optional()
@@ -40,6 +42,7 @@ export function parseNativeAssociationViewOptions(input: unknown): {
   readonly showAssociationClasses?: true;
   readonly showAssociationQualifiers?: true;
   readonly showAssociationEndModifiers?: true;
+  readonly showOwnershipDots?: true;
 } {
   const hint = 'Use showAssociations as a Boolean and maxAssociationSteps as a positive safe integer.';
   if (!input || typeof input !== 'object' || Array.isArray(input))
@@ -49,11 +52,11 @@ export function parseNativeAssociationViewOptions(input: unknown): {
     }]);
   const {
     showAssociations, maxAssociationSteps, showNaryAssociations, showAssociationClasses, showAssociationQualifiers,
-    showAssociationEndModifiers,
+    showAssociationEndModifiers, showOwnershipDots,
   } = input as Record<string, unknown>;
   const parsed = nativeAssociationViewOptionsSchema.safeParse({
     showAssociations, maxAssociationSteps, showNaryAssociations, showAssociationClasses, showAssociationQualifiers,
-    showAssociationEndModifiers,
+    showAssociationEndModifiers, showOwnershipDots,
   });
   if (!parsed.success)
     throw new SemanticDataError(parsed.error.issues.map(issue => ({
@@ -67,9 +70,15 @@ export function parseNativeAssociationViewOptions(input: unknown): {
     ...(parsed.data.showAssociationClasses ? { showAssociationClasses: true as const } : {}),
     ...(parsed.data.showAssociationQualifiers ? { showAssociationQualifiers: true as const } : {}),
     ...(parsed.data.showAssociationEndModifiers ? { showAssociationEndModifiers: true as const } : {}),
+    ...(parsed.data.showOwnershipDots ? { showOwnershipDots: true as const } : {}),
   };
 }
 
+export interface NativeAssociationEndOwnershipBinding {
+  readonly kind: 'classifier' | 'association';
+  readonly owner: UmlModelIdentity;
+  readonly dot: boolean;
+}
 export interface NativeAssociationEndBinding {
   readonly end: UmlModelIdentity;
   readonly type: UmlModelIdentity;
@@ -84,6 +93,7 @@ export interface NativeAssociationEndBinding {
   readonly aggregation: 'none' | 'shared' | 'composite';
   readonly qualifiers?: readonly NativeAssociationQualifierBinding[];
   readonly modifiers?: NativeAssociationEndModifierBinding;
+  readonly ownership?: NativeAssociationEndOwnershipBinding;
 }
 export interface NativeAssociationBinding {
   readonly presentationId: string;
@@ -157,6 +167,7 @@ export class NativeAssociationCaptions {
       readonly showAssociationClasses?: boolean;
       readonly showAssociationQualifiers?: boolean;
       readonly showAssociationEndModifiers?: boolean;
+      readonly showOwnershipDots?: boolean;
       readonly showStructuralTypes?: boolean;
     } = {},
   ) {
@@ -511,6 +522,7 @@ export class NativeAssociationCaptions {
         occurrence.associationEnds,
         this.#qualifiers,
         this.#endModifiers,
+        this.endpointOptions.showOwnershipDots === true,
       ),
     );
     const label = association.properties.name?.[0] as string | undefined;
@@ -524,7 +536,7 @@ export class NativeAssociationCaptions {
       ends,
       orientation: 'memberEnd-order',
       navigationPolicy: 'all-arrows-and-crosses',
-      ownershipDots: false,
+      ownershipDots: this.endpointOptions.showOwnershipDots === true,
     });
     // UML 2.5.1 §11.5.4 places the diamond opposite the Property that
     // stores aggregation. Navigation is displayed at each Property's own end.
@@ -532,6 +544,7 @@ export class NativeAssociationCaptions {
       target = ends[1]!,
       adornment = (own: NativeAssociationEndBinding, opposite: NativeAssociationEndBinding) => ({
         navigation: own.navigable ? ('navigable' as const) : ('non-navigable' as const),
+        ...(own.ownership?.dot ? { ownershipDot: true as const } : {}),
         ...(opposite.aggregation === 'none'
           ? {}
           : {
@@ -575,6 +588,7 @@ export class NativeAssociationCaptions {
     selectors: readonly UmlAssociationEndSelector[] | undefined,
     qualifiers?: NativeAssociationQualifierCaptions,
     endModifiers?: NativeAssociationEndModifiers,
+    showOwnershipDots = false,
   ): NativeAssociationEndBinding {
     const relations = this.bound.relations();
     this.#spend();
@@ -655,6 +669,20 @@ export class NativeAssociationCaptions {
         'none') as NativeAssociationEndBinding['aggregation'];
     // UML 2.5.1 §9.9.17.7 Property::isNavigable() admits a classifier
     // owner or membership in the Association's navigableOwnedEnd set.
+    let ownership: NativeAssociationEndOwnershipBinding | undefined;
+    if (showOwnershipDots) {
+      this.#spend(2);
+      const association = relations.referenceSet(end, 'owningAssociation')[0];
+      if (Boolean(classifier) === Boolean(association)) {
+        this.#fail(end, 'owner', 'native-association-ownership-inconclusive',
+          'Selected dot notation requires one established Classifier-owned or Association-owned end role.', 'inconclusive');
+      }
+      // UML 2.5.1 §11.5.4 attaches the mark at the end's Type. The
+      // Classifier owning that end is at the opposite point of the path.
+      ownership = classifier
+        ? { kind: 'classifier', owner: classifier, dot: true }
+        : { kind: 'association', owner: association!, dot: false };
+    }
     const navigationSource = classifier
       ? 'classifier'
       : navigableOwned.has(key(end))
@@ -692,6 +720,7 @@ export class NativeAssociationCaptions {
       navigable: navigationSource !== 'none',
       navigationSource,
       aggregation,
+      ...(ownership ? { ownership } : {}),
       ...(modifiers ? { modifiers } : {}),
       ...(qualifiers ? { qualifiers: qualifiers.rows(end, property, id, occurrence.id, index, chosen.id, presentation) } : {}),
     };

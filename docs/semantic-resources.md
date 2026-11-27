@@ -862,3 +862,19 @@ node dist/cli.js semantic-render end-modifiers.json --view loan-details \
   --show-associations --show-association-qualifiers --show-association-end-modifiers \
   --output-dir end-modifier-view
 ```
+
+### Show Association end ownership
+
+Enable `showOwnershipDots` with `showAssociations` to distinguish
+Classifier-owned and Association-owned ends. The dot touches the Classifier
+typed by the end, and its owning Classifier is at the opposite end. For a
+qualified end, the dot sits at the join between the qualifier box and
+Classifier. Navigation and aggregation keep their own marks.
+[OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-end-modifiers.mjs --workspace > loan-ownership.json
+node dist/cli.js semantic-render loan-ownership.json --view loan-details \
+  --show-associations --show-association-qualifiers --show-association-end-modifiers \
+  --show-ownership-dots --output-dir loan-ownership-view
+```

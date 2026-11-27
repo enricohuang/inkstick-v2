@@ -121,6 +121,7 @@ export type RelationshipEndLabels = z.infer<typeof RelationshipEndLabelsSchema>;
 const EndAdornmentSchema = z.strictObject({
   navigation: z.enum(['navigable', 'non-navigable']),
   wholePart: z.enum(['aggregation', 'composition']).optional(),
+  ownershipDot: z.literal(true).optional(),
 });
 export const AssociationEndNotationSchema = z.strictObject({
   source: z.literal('non-navigable').optional(),
