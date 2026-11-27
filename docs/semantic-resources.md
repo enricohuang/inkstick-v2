@@ -295,3 +295,15 @@ actual. When omitted, the formal's compatible default supplies the actual.
 Run [batch-size-template.mjs](../examples/semantic/batch-size-template.mjs)
 for an Integer value formal whose explicitly typed default is `64`. See OMG
 UML 2.5.1 §§7.3.3.3 and 8.6.22.5.
+
+## Native Profile declarations
+
+`createNativeUmlProfile()` creates flat Profile declarations with Class or
+Property Extensions, primitive or enumeration tags, and literal defaults.
+Load `nativeProfileLibraries().resources` alongside its output to resolve the
+dated metamodel and primitive references. `nativeExpandedProfileLibraries()`
+provides metaclass identities for the expanded target list.
+
+Run [audit-profile-definition.mjs](../examples/semantic/audit-profile-definition.mjs)
+to build an audit stereotype and resolve its base role. See OMG UML 2.5.1
+§§12.3.3.3 and 12.3.3.5–12.3.3.7.
