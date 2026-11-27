@@ -41,6 +41,7 @@ export interface NativeClassViewOptions {
   readonly showAssociations?: boolean;
   readonly showNaryAssociations?: boolean;
   readonly showAssociationClasses?: boolean;
+  readonly showAssociationQualifiers?: boolean;
   readonly maxAssociationSteps?: number;
   readonly profileDisplay?: NativeProfileDisplay;
   readonly nodeStyles?: Readonly<Record<string, NonNullable<DiagramNode['style']>>>;
@@ -247,6 +248,7 @@ export function projectNativeClassView(
       showInterfaces: interfaceOptions.showInterfaces,
       showNaryAssociations: associationOptions.showNaryAssociations,
       showAssociationClasses: associationOptions.showAssociationClasses,
+      showAssociationQualifiers: associationOptions.showAssociationQualifiers,
       showStructuralTypes: structuralOptions.showStructuralTypes,
     })
     : undefined;

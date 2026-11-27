@@ -823,3 +823,25 @@ The bundle links the attachment from the measured Association path to the
 Classifier shape and records its waypoints. Both the path and the attachment
 refer to the native AssociationClass.
 [OMG UML 2.5.1 Annex B §B.7.16](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+### Show native qualifier rows
+
+Use `showAssociations` and `showAssociationQualifiers` for selected
+binary native ends. The qualifier box follows the visible occurrence of
+the Classifier at the owning `memberEnd`. Rows preserve the order of the
+native `qualifier` references, and each row binds its Property, optional
+Type, and literal multiplicity in the projection. Edits to names, bounds
+or row order retain the identity of surviving qualifier Properties.
+
+Qualifier rows follow UML 2.5.1 §11.5.4. Initial value expressions are
+reported as unsupported, and competing inverse-only rows require an explicit
+native order. The shared `maxAssociationSteps` budget covers these checks.
+[OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-qualified-loans.mjs --workspace > qualified-loans.json
+node dist/cli.js semantic-render qualified-loans.json --view loan-details \
+  --show-associations --show-association-qualifiers --output-dir qualified-loan-view
+```
+
+Use `showAssociationQualifiers: true` in `inkstick_semantic_render` or the SDK.
