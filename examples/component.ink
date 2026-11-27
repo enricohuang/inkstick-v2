@@ -1,4 +1,5 @@
 diagram component
+skinparam componentStyle uml1
 component Fulfillment {
   component Picker
 }

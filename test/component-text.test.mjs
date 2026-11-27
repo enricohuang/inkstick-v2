@@ -53,3 +53,56 @@ test('directed Component arrows retain source token locations after reversal', (
   assert.deepEqual(result.sourceMap['edges.0.from'], { line: 3, column: 10 });
   assert.deepEqual(result.sourceMap['edges.0.to'], { line: 3, column: 1 });
 });
+
+test('the last ComponentStyle before the first component applies to all component views', () => {
+  const result = compileText('skinparam componentStyle uml1\nskinparam component {\n  Style Rectangle\n}\ncomponent Router\ncomponent Adapter');
+  assert.ok(result.ok);
+  assert.deepEqual(result.input.nodes.map(node => node.style), [{ componentStyle: 'rectangle' }, { componentStyle: 'rectangle' }]);
+  assert.deepEqual(result.sourceMap['nodes.1.style.componentStyle'], { line: 3, column: 9 });
+  assert.deepEqual(result.diagnostics, []);
+});
+
+test('an inferred bracket endpoint freezes the ComponentStyle in source order', () => {
+  const result = compileText('skinparam componentStyle UML1\n[Producer] --> [Queue]\n  skinparam componentStyle rectangle\ncomponent Router');
+  assert.ok(result.ok);
+  assert.deepEqual(result.input.nodes.map(node => node.style?.componentStyle), ['uml1', 'uml1', 'uml1']);
+  assert.deepEqual(result.diagnostics.map(({ code, location, endLocation }) => [code, location, endLocation]), [
+    ['text-style-noop', { line: 3, column: 28 }, { line: 3, column: 37 }],
+  ]);
+});
+
+test('unknown or quoted values select UML2 with a located correction hint', () => {
+  for (const value of ['classic', '"uml1"']) {
+    const result = validate(`skinparam componentStyle ${value}\ncomponent Router`);
+    assert.ok(result.ok);
+    assert.equal(result.diagram.nodes[0].style.componentStyle, 'uml2');
+    assert.deepEqual(result.diagnostics[0].location, { line: 1, column: 26 });
+    assert.match(result.diagnostics[0].hint, /without quotes/);
+  }
+});
+
+test('a missing style value is malformed in either supported spelling', () => {
+  for (const [source, location] of [
+    ['skinparam componentStyle\ncomponent Router', { line: 1, column: 1 }],
+    ['skinparam component {\n  Style\n}\ncomponent Router', { line: 2, column: 3 }],
+  ]) {
+    const result = compileText(source);
+    assert.equal(result.ok, false);
+    assert.equal(result.diagnostics[0].code, 'text-syntax');
+    assert.deepEqual(result.diagnostics[0].location, location);
+  }
+});
+
+test('stereotype-qualified ComponentStyle leaves the default drawing unchanged', () => {
+  const result = compileText('skinparam componentStyle<<internal>> uml1\ncomponent Router');
+  assert.ok(result.ok);
+  assert.equal(result.input.nodes[0].style, undefined);
+  assert.match(result.diagnostics[0].message, /Stereotype-qualified ComponentStyle has no native effect/);
+});
+
+test('ComponentStyle without a component reports why it has no effect', () => {
+  const result = compileText('skinparam componentStyle Rectangle\nclass Request');
+  assert.ok(result.ok);
+  assert.equal(result.input.nodes[0].style, undefined);
+  assert.equal(result.diagnostics[0].message, 'ComponentStyle has no component view in this diagram.');
+});

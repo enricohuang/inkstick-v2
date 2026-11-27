@@ -3,6 +3,7 @@ import type { DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
+import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
@@ -40,7 +41,8 @@ export function structuralFamily(lines: readonly string[]): GraphType | undefine
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
-    if (keyword === 'component' || componentDeclaration.test(value)) {
+    const link = value.includes('[') ? relationship.exec(value) : null;
+    if (keyword === 'component' || componentDeclaration.test(value) || link?.[1]?.startsWith('[') || link?.[3]?.startsWith('[')) {
       component = true;
       continue;
     }
@@ -65,6 +67,7 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
   const edges: DiagramEdge[] = [];
   const scope: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
+  const componentStyles: ComponentStyleRule[] = [];
   const expanded = new Set<number>();
   const ids = new Map<string, number>();
   let envelope: 'none' | 'open' | 'closed' = 'none';
@@ -145,7 +148,8 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     }
   };
 
-  for (const [index, raw] of lines.entries()) {
+  for (let index = 0; index < lines.length; index++) {
+    const raw = lines[index]!;
     const value = raw.trim();
     if (!value || (!body && value.startsWith("'"))) continue;
     const location = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
@@ -176,6 +180,15 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
       // declaration-shaped row within it remains literal member data.
       if (value === '}') body = undefined;
       else addMember(body.index, value, location);
+      continue;
+    }
+
+    const style = readComponentStyle(lines, index);
+    if (style) {
+      if ('error' in style) return { ok: false, diagnostics: [style.error] };
+      componentStyles.push(...style.rules);
+      diagnostics.push(...style.warnings);
+      index = style.lastLine;
       continue;
     }
 
@@ -315,5 +328,6 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
       edge.kind = 'link';
     }
   }
+  diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   return { ok: true, input: { version: 1, type, nodes, edges }, sourceMap, diagnostics, sourceStyleFamily: type };
 }

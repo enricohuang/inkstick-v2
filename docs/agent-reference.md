@@ -49,9 +49,14 @@ Use `..|>` to draw a realization from an implementing classifier.
 
 Declare a component with `kind: "component"`. Give a child its containing
 component's ID as `parent`. In a Component diagram, a Dependency uses the
-client as `from` and the supplier as `to'. The optional `style.componentStyle`
+client as `from` and the supplier as `to`. The optional `style.componentStyle`
 sets the drawing convention independently of the relationship.
 
 Use `component ID` or `[Display name] as ID` for components in compact text.
 A plain shaft between components expresses a connector. Both `-->` and
 `..>` express a dependency, with solid and dashed shafts respectively.
+Place `skinparam componentStyle uml1` or `skinparam componentStyle rectangle`
+before the first component declaration or reference. UML2 is the default.
+The equivalent multiline `skinparam component` block uses `Style` as its
+property. Later settings report a warning. Use canonical JSON or the builder
+to choose the drawing convention for each component individually.
