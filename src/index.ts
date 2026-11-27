@@ -112,3 +112,12 @@ export {
   type SemanticXmiProfile, type SemanticXmiExportOptions,
   type SemanticXmiExportArtifacts, type SemanticXmiImportArtifacts,
 } from './semantic/semantic-xmi-artifacts.js';
+export {
+  getUmlDiagramInterchangeCatalog, uml251DiagramCatalogProfile,
+  type UmlDiagramInterchangeCatalog, type DiagramMetamodelConstraint,
+} from './semantic/diagram-catalog.js';
+export {
+  MetamodelSourceGraphError, type MetamodelSourceGraphErrorCode, type MetamodelSourceIdentity,
+  type MetamodelSourceReference, type MetamodelGraphEntry, type QualifiedMetamodelProperty,
+  type QualifiedMetamodelLiteral,
+} from './semantic/metamodel-source-graph.js';
