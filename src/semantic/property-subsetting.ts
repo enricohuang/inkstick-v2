@@ -243,7 +243,7 @@ export class NativePropertySubsettingIndex {
     spend(n);
     if (a === null) return oclInvalid('Native conformsTo navigation on a null Type receiver is invalid.');
     const source = this.#node(a);
-    // UML 2.5.1 §§7.8.20.5 and 9.9.4.7 define the default and override.
+    // UML 2.5.1 §§7.8.21.7 and 9.9.4.7 define the default and override.
     // Type.conformsTo defaults to false. The Classifier override first checks
     // other.oclIsKindOf(Classifier),which is false for a null argument.
     if (!this.#is(source, 'Classifier') || b === null) return oclBoolean(false);
