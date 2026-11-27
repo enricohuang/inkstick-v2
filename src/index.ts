@@ -142,3 +142,9 @@ export {
 } from './semantic/diagram-xmi-bindings.js';
 export { exportUmlDiagramDataXmi, importUmlDiagramDataXmi } from './semantic/diagram-xmi-data.js';
 export { umlDiagramXmiProfile, umlDiagramXmiConfiguration } from './semantic/diagram-xmi-options.js';
+export { exportUmlDiagramXmi, importUmlDiagramXmi, umlDiagramXmiDocumentHash } from './semantic/diagram-xmi.js';
+export {
+  umlDiagramXmiCapabilities, type UmlDiagramXmiImportOptions, type UmlDiagramXmiCapabilities,
+  type UmlDiagramXmiBundle, type UmlDiagramXmiImport, type UmlDiagramXmiExportOptions,
+  type UmlDiagramXmiPreservation, type UmlDiagramXmiExtension,
+} from './semantic/diagram-xmi-types.js';

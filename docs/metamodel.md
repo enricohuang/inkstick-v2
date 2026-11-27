@@ -118,3 +118,23 @@ writer reports a loss if a real value cannot be represented as binary64.
 ```sh
 node examples/semantic/diagram-dc-xmi.mjs --xml
 ```
+
+### Exchange a model and its diagrams together
+
+Use `exportUmlDiagramXmi()` with `umlDiagramXmiProfile` to produce a catalog
+of addressed XML documents. The catalog can contain separate model and
+diagram documents or co-locate them. Each referenced document must be
+supplied on import. The configured profile uses `diagramName` for the DI
+diagram name and `name` for the inherited UML name.
+[OMG XMI 2.5 PTC §§7.6, 7.8 and 7.11](https://www.omg.org/spec/XMI/2.5/Beta1/PDF)
+
+```sh
+node examples/semantic/diagram-library-xmi.mjs
+node examples/semantic/diagram-library-xmi.mjs --bundle
+```
+
+Import the complete bundle to retain exact canonical IDs, explicit
+defaults and empty collections. Import its `profile` and `resources` alone
+to reconstruct the graph from primary XML. Preservation attaches to the
+original XML bytes. Select `lossMode: 'allow'` when binary64 approximation
+is acceptable and keep the preservation data for the exact values.

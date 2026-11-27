@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmlns:xmi="http://www.omg.org/spec/XMI/20131001" xmlns:mofext="http://www.omg.org/spec/MOF/20131001">
+  <mofext:Tag xmi:type="mofext:Tag" xmi:id="Inkstick_Diagram_name" name="org.omg.xmi.xmiName" value="diagramName">
+    <element href="http://www.omg.org/spec/DD/20131001/DI.xmi#Diagram-name"/>
+  </mofext:Tag>
+</xmi:XMI>
