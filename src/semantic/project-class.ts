@@ -7,6 +7,10 @@ import {
   type NativeAssociationBinding, type NativeNaryAssociationBinding,
 } from './association-captions.js';
 import { NativeMemberViews, parseNativeMemberViewOptions, type NativeMemberViewBinding } from './member-views.js';
+import {
+  NativeTemplateViews, parseNativeTemplateViewOptions,
+  type NativeTemplateViewBinding, type NativeTemplateMemberViewBinding,
+} from './template-views.js';
 import { GraphSchema, type GraphDiagram, type DiagramNode, type Member } from '../model.js';
 import { getUmlMetamodelCatalog } from './catalog.js';
 import { immutableData } from './immutable.js';
@@ -20,6 +24,8 @@ export interface NativeClassViewOptions {
   readonly theme?: GraphDiagram['theme'];
   readonly seed?: number;
   readonly showAttributes?: boolean;
+  readonly showTemplates?: boolean;
+  readonly maxTemplateViewSteps?: number;
   readonly showInheritedMembers?: boolean;
   readonly showMemberModifiers?: boolean;
   readonly maxMemberSteps?: number;
@@ -59,6 +65,8 @@ export interface NativeClassViewProjection {
   readonly nodes: readonly NativePresentationBinding[];
   readonly members: readonly NativeMemberBinding[];
   readonly memberDetails?: readonly NativeMemberViewBinding[];
+  readonly templates?: readonly NativeTemplateViewBinding[];
+  readonly templateMembers?: readonly NativeTemplateMemberViewBinding[];
   readonly relationships: readonly NativeRelationshipBinding[];
   readonly operations?: readonly NativeOperationBinding[];
   readonly interfaces?: readonly NativeInterfaceBinding[];
@@ -92,6 +100,13 @@ export function projectNativeClassView(
   viewId: string,
   options: NativeClassViewOptions = {},
 ): NativeClassViewProjection {
+  const templateOptions = parseNativeTemplateViewOptions(options);
+  if (templateOptions.showTemplates && workspace?.model?.umlVersion !== undefined && workspace.model.umlVersion !== '2.5.1')
+    throw new SemanticDataError([{
+      severity: 'error', category: 'unsupported-capability', code: 'native-template-view-version',
+      path: '/model/umlVersion', message: 'Template view notation requires native UML 2.5.1.',
+      hint: 'Use a native UML 2.5.1 workspace or omit showTemplates.',
+    }]);
   const memberOptions = parseNativeMemberViewOptions(options);
   const selectedMemberViews = memberOptions.showInheritedMembers || memberOptions.showMemberModifiers;
   if (selectedMemberViews && workspace?.model?.umlVersion !== undefined && workspace.model.umlVersion !== '2.5.1')
@@ -205,6 +220,9 @@ export function projectNativeClassView(
   const interfaceViews = interfaceOptions.showInterfaces
     ? new NativeInterfaceViews(bound, interfaceOptions.maxInterfaceSteps)
     : undefined;
+  const templateViews = templateOptions.showTemplates
+    ? new NativeTemplateViews(bound, templateOptions.maxTemplateViewSteps, id => interfaceViews?.source(id))
+    : undefined;
   const structuralTypes = structuralOptions.showStructuralTypes
     ? new NativeStructuralTypes(bound, structuralOptions.maxStructuralSteps)
     : undefined;
@@ -293,12 +311,15 @@ export function projectNativeClassView(
     const id = presentationId(occurrence.id);
     const classNode = element.metaclass === 'Class';
     const interfaceNode = element.metaclass === 'Interface';
-    const structural = structuralTypes?.supports(element.metaclass) ? structuralTypes.bind(occurrence, id) : undefined;
+    const templateHeader = templateViews?.header(occurrence.element, id, occurrence.id);
+    const structural = structuralTypes?.supports(element.metaclass)
+      ? structuralTypes.bind(occurrence, id, templateOptions.showTemplates)
+      : undefined;
     const memberNode = classNode || interfaceNode || structural !== undefined;
     for (const literal of structural?.literals ?? []) {
       memberBindings.push({ presentationId: id, memberKey: literal.memberKey, element: literal.element });
     }
-    if (interfaceNode) interfaceViews!.bind(occurrence, id);
+    if (interfaceNode) interfaceViews!.bind(occurrence, id, templateOptions.showTemplates);
     if (classNode && flag(element, 'isActive'))
       fail(
         'native-active-class-notation-unavailable',
@@ -329,7 +350,11 @@ export function projectNativeClassView(
         const reference = atom as { ref: string; resource?: string };
         return { ref: reference.ref, resource: reference.resource ?? occurrence.element.resource };
       }));
-      for (const memberIdentity of ordered) {
+      const selected = templateViews?.rows(
+        occurrence.element, 'ownedAttribute', ordered, memberOptions.showInheritedMembers,
+      ) ?? ordered.map(member => ({ member }));
+      for (const row of selected) {
+        const memberIdentity = row.member;
         if (associationCaptions?.representedEnds.has(identityKey(memberIdentity))) continue;
         const property = resolve(memberIdentity);
         if (property.metaclass !== 'Property')
@@ -357,7 +382,9 @@ export function projectNativeClassView(
           );
         }
         const value = multiplicities.multiplicity(memberIdentity);
-        const type = bound.relations().referenceSet(memberIdentity, 'type')[0];
+        const type = templateViews
+          ? templateViews.type(occurrence.element, row)
+          : bound.relations().referenceSet(memberIdentity, 'type')[0];
         const typeName = type === undefined ? undefined : (resolve(type).properties.name?.[0] ?? type.ref);
         const nativeName = property.properties.name?.[0] ?? '';
         const visibility = property.properties.visibility?.[0];
@@ -386,20 +413,42 @@ export function projectNativeClassView(
             '/occurrences',
             'inconclusive',
           );
+        templateViews?.text(memberIdentity, display);
+        templateViews?.member(row, occurrence.element, id, occurrence.id, memberKey);
         memberBindings.push({ presentationId: id, memberKey, element: memberIdentity });
         attributes.push({ name: property.id, display, literalPrefix: true, displayKind: 'field', static: flag(property, 'isStatic') });
       }
     }
-    const selectedOperations = memberViews && memberNode && operationCaptions ? {
-      members: memberViews.select(occurrence.element, 'ownedOperation'),
-      notation: (member: UmlModelIdentity, memberKey: string) =>
-        memberViews.notation(member, occurrence.element, id, occurrence.id, memberKey),
+    const baseOperations = memberNode && operationCaptions
+      ? memberViews?.select(occurrence.element, 'ownedOperation') ??
+        templateViews?.owned(occurrence.element, 'ownedOperation')
+      : undefined;
+    const templateOperations = baseOperations && templateViews?.rows(
+      occurrence.element, 'ownedOperation', baseOperations, memberOptions.showInheritedMembers,
+    );
+    const selectedOperations = baseOperations ? {
+      members: templateOperations?.map(row => row.member) ?? baseOperations,
+      allowRedefinition: !!memberViews,
+      notation: memberViews
+        ? (member: UmlModelIdentity, memberKey: string) =>
+          memberViews.notation(member, occurrence.element, id, occurrence.id, memberKey)
+        : undefined,
+      type: templateOperations
+        ? (index: number, parameter: UmlModelIdentity) =>
+          templateViews!.type(occurrence.element, templateOperations[index]!, parameter)
+        : undefined,
     } : undefined;
     const operations = memberNode ? operationCaptions?.rows(occurrence.element, id, occurrence.id, selectedOperations) : undefined;
+    if (templateOperations) {
+      for (const [index, row] of templateOperations.entries()) {
+        templateViews!.member(row, occurrence.element, id, occurrence.id, `operations.${index}`);
+      }
+    }
     if (interfaceNode) interfaceViews!.members(attributes.length + (operations?.length ?? 0));
     if (structural) structuralTypes!.members([...attributes, ...(operations ?? [])]);
     for (const binding of operationCaptions?.bindings.filter(binding => binding.presentationId === id) ?? []) {
       memberViews?.text(binding.operation, binding.text);
+      templateViews?.text(binding.operation, binding.text);
       memberBindings.push({ presentationId: id, memberKey: binding.memberKey, element: binding.operation });
     }
     nodeBindings.push({ presentationId: id, occurrenceId: occurrence.id, element: occurrence.element });
@@ -410,7 +459,8 @@ export function projectNativeClassView(
     return {
       id,
       kind: structural?.kind ?? (interfaceNode ? 'interface' : classNode ? 'class' : 'package'),
-      label: occurrence.nativeName ?? '',
+      ...templateHeader,
+      label: templateHeader?.label ?? occurrence.nativeName ?? '',
       ...(memberNode ? { abstract: flag(element, 'isAbstract') } : { container: true }),
       ...(element.metaclass === 'Model' ? { stereotype: 'model' } : {}),
       ...(structural ? { body: structural.body, bodyPresentations: structural.bodyPresentations } : {}),
@@ -518,6 +568,7 @@ export function projectNativeClassView(
     nodes: nodeBindings,
     members: memberBindings,
     ...(memberViews ? { memberDetails: memberViews.bindings } : {}),
+    ...(templateViews ? { templates: templateViews.bindings, templateMembers: templateViews.members } : {}),
     relationships: relationshipBindings,
     ...(operationCaptions ? { operations: operationCaptions.bindings } : {}),
     ...(interfaceViews ? { interfaces: interfaceViews.bindings, interfaceRealizations: interfaceViews.realizations } : {}),

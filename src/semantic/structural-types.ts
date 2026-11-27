@@ -157,6 +157,7 @@ export class NativeStructuralTypes {
   bind(
     occurrence: UmlBindingProjection,
     presentationId: string,
+    templates = false,
   ): {
     kind: DiagramNode['kind'];
     keyword: NativeStructuralTypeBinding['keyword'];
@@ -174,7 +175,7 @@ export class NativeStructuralTypes {
         'Expected exact Enumeration,DataType or PrimitiveType.',
       );
     for (const field of ['ownedTemplateSignature', 'templateBinding'])
-      if (this.#referencesFor(id, field).length)
+      if (!templates && this.#referencesFor(id, field).length)
         this.fail(
           id,
           field,

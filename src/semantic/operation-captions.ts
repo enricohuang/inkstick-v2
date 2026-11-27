@@ -184,6 +184,22 @@ const classViewCapabilities = immutableData({
     schema: 'schema/member-view-options-v1.json',
     reference: 'docs/semantic-resources.md',
   },
+  templateViews: {
+    supported: true,
+    nativeVersions: ['2.5.1'],
+    option: 'showTemplates',
+    default: false,
+    classifiers: ['Class', 'DataType', 'Interface'],
+    formals: ['ClassifierTemplateParameter', 'TemplateParameter'],
+    literalValueFormals: true,
+    literalValueFormalKinds: ['LiteralBoolean', 'LiteralInteger', 'LiteralUnlimitedNatural', 'LiteralReal', 'LiteralString', 'LiteralNull'],
+    literalValueFormalsRequireExplicitType: true,
+    effectiveMemberTypes: 'existing native classifierComposition descriptors',
+    canonicalCopiesPublished: false,
+    workLimit: { option: 'maxTemplateViewSteps', default: 100000, positiveSafeInteger: true, sharedAcrossSelectedWork: true, coreQueryLimitsSeparate: true },
+    schema: 'schema/template-view-options-v1.json',
+    reference: 'docs/semantic-resources.md',
+  },
   structuralTypes: {
     supported: true,
     nativeVersions: ['2.5.1'],
@@ -195,6 +211,7 @@ const classViewCapabilities = immutableData({
     directMembers: true,
     inheritedMembers: 'showInheritedMembers',
     templateHeaders: false,
+    templateHeadersOption: 'showTemplates',
     workLimit: {
       option: 'maxStructuralSteps',
       default: 100000,
@@ -265,7 +282,8 @@ const classViewCapabilities = immutableData({
       'lollipop/socket/required interfaces',
       'Usage/generic Realization interpretation',
       'ports',
-      'template/bound/redefined classifier headers',
+      'template and bound classifier headers without showTemplates',
+      'redefined classifier template signatures',
       'Interface containers',
       'new Interface stereotype extensions',
       'execution/full contract matching',
@@ -363,7 +381,9 @@ export class NativeOperationCaptions {
     occurrenceId: string,
     selection?: {
       readonly members: readonly UmlModelIdentity[];
-      readonly notation: (member: UmlModelIdentity, memberKey: string) => {prefix: string; suffix: string};
+      readonly allowRedefinition?: boolean;
+      readonly notation?: (member: UmlModelIdentity, memberKey: string) => { prefix: string; suffix: string };
+      readonly type?: (rowIndex: number, parameter: UmlModelIdentity) => UmlModelIdentity | undefined;
     },
   ): Member[] {
     this.#spend();
@@ -393,13 +413,13 @@ export class NativeOperationCaptions {
       },
     });
     const rows: Member[] = [];
-    for (const identity of selection?.members ?? ordered) {
+    for (const [rowIndex, identity] of (selection?.members ?? ordered).entries()) {
       this.#spend();
       const operation = this.#node(identity);
       for (const field of [
         'ownedTemplateSignature',
         'templateBinding',
-        ...(selection ? [] : ['redefinedOperation']),
+        ...(selection?.allowRedefinition ? [] : ['redefinedOperation']),
       ])
         if (this.relations.referenceSet(identity, field).length)
           this.#fail(
@@ -409,7 +429,7 @@ export class NativeOperationCaptions {
             `Operation ${field} notation is outside this view subset.`,
           );
       const memberKey = 'operations.' + rows.length;
-      const notation = selection?.notation(identity, memberKey);
+      const notation = selection?.notation?.(identity, memberKey);
       const signature = this.#index.signature(identity),
         parts: NativeOperationPartBinding[] = [],
         returns: NativeOperationPartBinding[] = [];
@@ -453,8 +473,8 @@ export class NativeOperationCaptions {
               `Parameter ${field} notation is outside this view subset.`,
             );
         const direction = this.#scalar(p, 'direction') as NativeOperationPartBinding['direction'];
-        const type = this.relations.referenceSet(parameter, 'type')[0],
-          name = p.properties.name?.[0] as string | undefined,
+        const type = selection?.type ? selection.type(rowIndex, parameter) : this.relations.referenceSet(parameter, 'type')[0];
+        const name = p.properties.name?.[0] as string | undefined,
           value = this.#bounds.multiplicity(parameter),
           start = text.length;
         // The Parameter span includes its own prefix, keeping it selectable

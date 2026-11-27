@@ -5,6 +5,7 @@ import { rendererNames } from '../render/backend.js';
 import { nativeAssociationViewOptionsSchema } from './association-captions.js';
 import { nativeInterfaceViewOptionsSchema } from './interface-views.js';
 import { nativeMemberViewOptionsSchema } from './member-views.js';
+import { nativeTemplateViewOptionsSchema } from './template-views.js';
 import { nativeOperationViewOptionsSchema } from './operation-captions.js';
 import { parseNativeProfileDisplay } from './profile-captions.js';
 import { SemanticDataError } from './resources.js';
@@ -38,6 +39,7 @@ export function registerNativeClassRenderTool(
       ...nativeStructuralTypeOptionsSchema.shape,
       ...nativeAssociationViewOptionsSchema.shape,
       ...nativeMemberViewOptionsSchema.shape,
+      ...nativeTemplateViewOptionsSchema.shape,
     }),
   }, async ({ workspace, view, profileDisplay, ...options }) => {
     try {

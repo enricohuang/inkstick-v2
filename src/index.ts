@@ -87,6 +87,10 @@ export { parseNativeProfileDisplay, type NativeProfileDisplay, type NativeProfil
 export { nativeStructuralTypeOptionsSchema, parseNativeStructuralTypeOptions, type NativeStructuralTypeBinding, type NativeStructuralTypeKind } from './semantic/structural-types.js';
 export { nativeMemberViewOptionsSchema, parseNativeMemberViewOptions, type NativeMemberViewBinding } from './semantic/member-views.js';
 export {
+  nativeTemplateViewOptionsSchema, parseNativeTemplateViewOptions,
+  type NativeTemplateViewBinding, type NativeTemplateFormalView, type NativeTemplateMemberViewBinding,
+} from './semantic/template-views.js';
+export {
   nativeAssociationViewOptionsSchema, parseNativeAssociationViewOptions,
   type NativeAssociationBinding, type NativeAssociationEndBinding, type NativeNaryAssociationBinding,
 } from './semantic/association-captions.js';

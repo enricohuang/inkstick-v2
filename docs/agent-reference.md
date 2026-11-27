@@ -212,3 +212,8 @@ For a Class, Interface, Enumeration or DataType box, use
 `inline` to attach the signature to the name. A node can override the
 diagram's default. Use `templateCaption` when the labels need custom
 punctuation or line breaks. See the [template example](../examples/class-template.json).
+
+For a native UML 2.5.1 Class workspace, use `showTemplates: true` to
+derive signature and binding captions from native references. Use
+`showOperations: true` for effective Operation parameter and return
+Types. See [rendering native templates](semantic-resources.md#show-formal-parameters-and-bound-types).

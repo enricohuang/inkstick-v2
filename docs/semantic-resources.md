@@ -729,3 +729,36 @@ node examples/semantic/library-member-view.mjs --svg > inherited-members.svg
 
 The [member option schema](../schema/member-view-options-v1.json) describes
 the shared `maxMemberSteps` bound.
+
+### Show formal parameters and bound types
+
+Enable `showTemplates` in a native UML 2.5.1 Class view. To include
+DataType or Interface occurrences, also enable `showStructuralTypes` or
+`showInterfaces`. Enable `showOperations` to see substituted Parameter
+and return Types in Operation rows.
+
+The template box lists formal parameters in their native order. Classifier
+formals can show constraints and reference defaults. Scalar formals and their
+default values require explicit qualified Types. A partial binding leaves
+unsupplied formals without defaults visible as `unbound`. In
+`projection.json`, `templates` describes each signature and binding.
+`templateMembers` connects effective row Types to the source Feature or
+Parameter. The workspace retains its original records and references.
+
+The signature box and in-heading binding expression follow UML 2.5.1
+§§7.3.4 and 9.3.4. The effective rows use the intermediate Classifier
+semantics of §9.3.3.1. [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+From a built checkout, render a catalogue with a Classifier formal and
+a defaulted integer formal. The output directory must be new.
+
+```sh
+node examples/semantic/catalogue-template-view.mjs --workspace > catalogue-templates.json
+node dist/cli.js semantic-render catalogue-templates.json --view catalogue-templates \
+  --show-templates --show-operations --output-dir catalogue-view
+```
+
+For MCP, pass `showTemplates: true` to `inkstick_semantic_render`.
+`maxTemplateViewSteps` bounds selected header and row work across the
+view and defaults to 100000.
+[Template options schema](../schema/template-view-options-v1.json)

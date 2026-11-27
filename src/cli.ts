@@ -30,6 +30,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
     Class render options: --show-operations, --show-associations, --show-nary-associations, --show-interfaces, --show-structural-types, --hide-attributes, --profile-display JSON
     Member render options: --show-inherited-members, --show-member-modifiers, --max-member-steps COUNT
+    Template render options: --show-templates, --max-template-view-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png] [--scale NUMBER] [--renderer inkstick|excalidraw]
 `;
@@ -97,6 +98,7 @@ const nativeViewFlags = [
   'show-interfaces', 'show-structural-types', 'show-nary-associations', 'hide-attributes', 'max-operation-steps', 'max-association-steps',
   'max-interface-steps', 'max-structural-steps',
   'show-inherited-members', 'show-member-modifiers', 'max-member-steps',
+  'show-templates', 'max-template-view-steps',
 ] as const;
 const discoveryFlags = ['class-views', 'structural-umldi-capabilities'] as const;
 const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
@@ -142,6 +144,8 @@ async function main(): Promise<void> {
       'show-interfaces': { type: 'boolean' },
       'show-structural-types': { type: 'boolean' },
       'show-inherited-members': { type: 'boolean' },
+      'show-templates': { type: 'boolean' },
+      'max-template-view-steps': { type: 'string' },
       'show-member-modifiers': { type: 'boolean' },
       'max-member-steps': { type: 'string' },
       'hide-attributes': { type: 'boolean' },
@@ -201,6 +205,7 @@ async function main(): Promise<void> {
       showStructuralTypes: values['show-structural-types'], maxStructuralSteps: nativeNumber(values['max-structural-steps']),
       showInheritedMembers: values['show-inherited-members'], showMemberModifiers: values['show-member-modifiers'],
       maxMemberSteps: nativeNumber(values['max-member-steps']),
+      showTemplates: values['show-templates'], maxTemplateViewSteps: nativeNumber(values['max-template-view-steps']),
       ...(values['hide-attributes'] ? { showAttributes: false } : {}),
     });
     const directory = await publishNativeArtifactBundle(bundle, target);
