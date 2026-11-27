@@ -20,14 +20,38 @@ const emptyList = z.tuple([]).default([]);
 export const DirectionSchema = z.enum(['right', 'down', 'left', 'up']);
 export type Direction = z.infer<typeof DirectionSchema>;
 
+export const VisibilitySchema = z.enum(['public', 'private', 'protected', 'package']);
+export type Visibility = z.infer<typeof VisibilitySchema>;
+
+export const MemberPresentationSchema = z.strictObject({
+  display: text.optional(),
+  visibility: VisibilitySchema.optional(),
+  static: z.boolean().optional(),
+  abstract: z.boolean().optional(),
+});
+export type MemberPresentation = z.infer<typeof MemberPresentationSchema>;
+export const MemberSchema = z.union([text, z.strictObject({
+  ...MemberPresentationSchema.shape,
+  name: text.min(1),
+  type: text.optional(),
+  value: text.optional(),
+  parameters: z.array(text).optional(),
+  multiplicity: text.optional(),
+})]);
+export type Member = z.infer<typeof MemberSchema>;
+export const VisibilityIconsSchema = z.strictObject({ size: z.number().nonnegative().max(256).optional() });
+export type VisibilityIcons = z.infer<typeof VisibilityIconsSchema>;
+
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
   label: text.optional(),
-  attributes: emptyList,
-  operations: emptyList,
-  body: emptyList,
-  constraints: emptyList,
+  abstract: z.boolean().optional(),
+  visibility: VisibilitySchema.optional(),
+  attributes: z.array(MemberSchema).default([]),
+  operations: z.array(MemberSchema).default([]),
+  body: z.array(text).default([]),
+  constraints: z.array(text).default([]),
   ports: emptyList,
 });
 export type DiagramNode = z.infer<typeof NodeSchema>;
@@ -69,6 +93,7 @@ export const GraphSchema = z.strictObject({
   emptyView: z.literal(true).optional(),
   direction: DirectionSchema.optional(),
   spacing: z.number().min(24).max(300).default(64),
+  visibilityIcons: VisibilityIconsSchema.optional(),
 });
 export type GraphDiagram = z.infer<typeof GraphSchema>;
 export type GraphInput = z.input<typeof GraphSchema>;

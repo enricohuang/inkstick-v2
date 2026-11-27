@@ -87,10 +87,34 @@ export class Canvas {
     this.parts.push(`<polygon points="${triangle}" fill="${fill}" stroke="${this.backend.ink}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
   }
 
-  text(value: string, x: number, top: number, size = FONT_SIZE, align: 'left' | 'center' | 'right' = 'center'): void {
+  visibilityIcon(x: number, y: number, size: number, visibility: 'public' | 'private' | 'protected' | 'package'): void {
+    const styles = {
+      public: { shape: 'circle', ink: '#038048', fill: '#84be84' },
+      private: { shape: 'square', ink: '#c82930', fill: 'none' },
+      protected: { shape: 'diamond', ink: '#b86608', fill: 'none' },
+      package: { shape: 'triangle', ink: '#6f35a0', fill: 'none' },
+    };
+    const { shape, ink, fill } = styles[visibility];
+    const edge = `data-visibility-icon="${visibility}" stroke="${ink}" fill="${fill}"`;
+    if (shape === 'circle') this.parts.push(`<circle cx="${x + size / 2}" cy="${y}" r="${size / 2}" ${edge}/>`);
+    else if (shape === 'square') this.parts.push(`<rect x="${x}" y="${y - size / 2}" width="${size}" height="${size}" ${edge}/>`);
+    else {
+      const points = shape === 'diamond'
+        ? `${x},${y} ${x + size / 2},${y - size / 2} ${x + size},${y} ${x + size / 2},${y + size / 2}`
+        : `${x},${y + size / 2} ${x + size / 2},${y - size / 2} ${x + size},${y + size / 2}`;
+      this.parts.push(`<polygon points="${points}" ${edge}/>`);
+    }
+  }
+
+  text(
+    value: string, x: number, top: number, size = FONT_SIZE,
+    align: 'left' | 'center' | 'right' = 'center',
+    style: { italic?: boolean; underline?: boolean } = {},
+  ): void {
     const anchor = { left: 'start', center: 'middle', right: 'end' }[align];
     const y = top + this.backend.text.baseline(size);
-    this.parts.push(`<text x="${x}" y="${y}" font-family="${this.backend.text.family}" font-size="${size}" text-anchor="${anchor}" fill="${this.backend.ink}">${escapeXml(value)}</text>`);
+    const decoration = (style.italic ? ' font-style="italic"' : '') + (style.underline ? ' text-decoration="underline"' : '');
+    this.parts.push(`<text x="${x}" y="${y}" font-family="${this.backend.text.family}" font-size="${size}" text-anchor="${anchor}" fill="${this.backend.ink}"${decoration}>${escapeXml(value)}</text>`);
   }
 
   svg(width: number, height: number): string {

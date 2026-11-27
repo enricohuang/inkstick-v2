@@ -28,3 +28,7 @@ and PNG. Each backend carries its own font measurements into layout and paint.
 
 The stdio MCP server exposes notation discovery, diagram schema, validation,
 and SVG/PNG rendering for these two diagram families.
+
+Class JSON and the builder accept structured and literal attribute and
+operation rows, visibility markers, abstract and static modifiers, and
+separate body and constraint compartments.

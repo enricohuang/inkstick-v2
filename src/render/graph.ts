@@ -2,10 +2,12 @@ import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
 import { notation } from '../registry.js';
+import { visibilitySymbols } from '../members.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, type Point } from './canvas.js';
 import { documentLayout, paintDocument } from './document.js';
+import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 
@@ -17,6 +19,7 @@ export interface PlacedNode {
   height: number;
   header: { text: string; underline: boolean }[];
   headerHeight: number;
+  compartments: MeasuredMember[][];
 }
 
 export interface PlacedEdge {
@@ -42,10 +45,18 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   }
 
   const measurements = diagram.nodes.map(node => {
-    const header = wrapMeasured(node.label ?? node.id, 340, text).map(value => ({ text: value, underline: false }));
-    const width = Math.max(192, ...header.map(line => text.measure(line.text) + 40));
+    const label = node.label ?? node.id;
+    const caption = node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label;
+    const header = wrapMeasured(caption, 340, text).map(value => ({ text: value, underline: false }));
+    const compartments = measureCompartments(node, diagram, text);
+    const width = Math.max(
+      192,
+      ...header.map(line => text.measure(line.text) + 40),
+      ...compartments.flat().map(row => text.measure(row.text) + row.leadingWidth + 40),
+    );
     const headerHeight = header.length * LINE_HEIGHT + 22;
-    return { node, header, headerHeight, width, height: headerHeight + 80 };
+    const height = headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0);
+    return { node, header, headerHeight, width, height, compartments };
   });
   const edgeDirection = diagram.edges[0]?.layout?.direction;
   const uniformDirection = diagram.edges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
@@ -109,9 +120,25 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
     for (const node of layout.nodes) {
       canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
         canvas.rectangle(node.x, node.y, node.width, node.height, node.node.id);
-        node.header.forEach(({ text }, index) => canvas.text(text, node.x + node.width / 2, node.y + 11 + index * LINE_HEIGHT));
-        const separator = node.y + node.headerHeight;
-        canvas.line([{ x: node.x, y: separator }, { x: node.x + node.width, y: separator }], `${node.node.id}:header`);
+        node.header.forEach(({ text }, index) =>
+          canvas.text(text, node.x + node.width / 2, node.y + 11 + index * LINE_HEIGHT, undefined, 'center', { italic: node.node.abstract }));
+        // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
+        // rows inside the same measured compartments used for routing.
+        let y = node.y + node.headerHeight;
+        node.compartments.forEach((rows, index) => {
+          if (index === 0 || rows.length || node.compartments[index - 1]?.length) {
+            const key = index === 0 ? `${node.node.id}:header` : `${node.node.id}:compartment-${index}`;
+            canvas.line([{ x: node.x, y }, { x: node.x + node.width, y }], key);
+          }
+          rows.forEach((row, rowIndex) => {
+            const top = y + 7 + rowIndex * LINE_HEIGHT;
+            canvas.group(`data-member-key="${row.key}"`, () => {
+              if (row.icon) canvas.visibilityIcon(node.x + 20, top + 7, row.icon.size, row.icon.visibility);
+              canvas.text(row.text, node.x + 20 + row.leadingWidth, top, undefined, 'left', row);
+            });
+          });
+          y += memberCompartmentHeight(rows);
+        });
       });
     }
   });

@@ -20,3 +20,8 @@ for its sender and `to` for its receiver. See the [lookup and reply example](../
 Compact Sequence text can infer participants from a conversation.
 Write the request as `Reader -> Library: lookup` and its reply as
 `Library --> Reader: found`. Use `->>` for a plain asynchronous message.
+
+For Class member compartments, put attribute rows in `attributes` and
+operation signatures in `operations`. Use a member object to specify
+`name`, `visibility`, `type`, or `parameters`. Member arrays also accept
+literal display strings.

@@ -35,6 +35,14 @@ canonical model as the Class JSON example.
 node examples/class-builder.mjs
 ```
 
+Generate a Class with typed attributes and operations from the builder.
+
+```sh
+node examples/class-members.mjs
+```
+
+The result is written to `output/class-members.svg`.
+
 ## Class diagrams from text
 
 The [Class text example](examples/class.ink) uses plain declarations and a
