@@ -13,7 +13,7 @@ export function projectNativeProfileLibraries<const Target extends string>(targe
   const root = catalog.definition('_0');
   const definitions = targets.map(id => catalog.metaclass(id));
   const packages = [...new Set(definitions.map(definition => definition.owner!))];
-  // UML 2.5.1 §§12.3.3.3 and 12.3.3.5 use actual metamodel and metaclass
+  // UML 2.5.1 §12.4.7.4 defines actual metamodel and metaclass
   // references. Project their dated UML.xmi identities into the loaded model.
   const metamodel: UmlModelResource = {
     uri,

@@ -68,3 +68,4 @@ export { nativeProfileLibraries, nativeProfileTargets, type NativeProfileTarget 
 export { nativeExpandedProfileLibraries, nativeExpandedProfileTargets, type NativeExpandedProfileTarget } from './semantic/expanded-profile-library.js';
 export { redefinitionContextValid, type RedefinitionContextGraph } from './semantic/redefinition-context.js';
 export { NativeRedefinitionIndex, type NativeRedefinitionDecision, type NativeRedefinitionReport } from './semantic/redefinitions.js';
+export { NativeProfileIndex, type NativeProfileInfo, type NativeProfileReport, type NativeStereotypeDefinition } from './semantic/profiles.js';
