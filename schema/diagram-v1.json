@@ -127,6 +127,10 @@
                 "type": "string",
                 "const": "circle"
               },
+              "classifierSymbol": {
+                "type": "string",
+                "const": "circle"
+              },
               "visibility": {
                 "type": "string",
                 "enum": [

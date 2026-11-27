@@ -5,6 +5,7 @@ const examples = new Map([
   ['class', 'class.ink'],
   ['component', 'component.ink'],
   ['component-interfaces', 'component-interfaces.json'],
+  ['component-provided', 'component-provided.ink'],
   ['object', 'object.ink'],
   ['package', 'package.ink'],
   ['sequence', 'sequence.ink'],

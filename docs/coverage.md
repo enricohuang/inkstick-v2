@@ -80,3 +80,5 @@ Component views accept named provided and required interface symbols, and
 Class views can draw an Interface realization as a lollipop. Routes attach to
 the circle or socket and reserve space for its label. See the
 [component interfaces example](../examples/component-interfaces.json).
+Compact text accepts `interface` and `()` declarations for provided
+interfaces. Try the [invoice service](../examples/component-provided.ink).

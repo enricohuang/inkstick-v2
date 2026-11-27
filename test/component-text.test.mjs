@@ -106,3 +106,41 @@ test('ComponentStyle without a component reports why it has no effect', () => {
   assert.equal(result.input.nodes[0].style, undefined);
   assert.equal(result.diagnostics[0].message, 'ComponentStyle has no component view in this diagram.');
 });
+
+test('PlantUML keyword and named circle forms lower to provided interfaces', async () => {
+  const source = await readFile(new URL('../examples/component-provided.ink', import.meta.url), 'utf8');
+  const model = parseText(source);
+  assert.deepEqual(model.nodes.slice(1).map(({ id, kind, label, classifierSymbol }) => [id, kind, label, classifierSymbol]), [
+    ['Access', 'provided-interface', 'Invoice access', undefined], ['Ledger', 'provided-interface', 'Ledger events', 'circle'],
+  ]);
+  assert.deepEqual(model.edges.map(({ kind, to }) => [kind, to]), [['connector', 'Access'], ['dependency', 'Ledger']]);
+  assert.equal(((await render(model)).svg.match(/data-interface-symbol="provided"/g) ?? []).length, 2);
+});
+
+test('a standalone quoted circle keeps its logical source name and location', () => {
+  const result = compileText('  () "Invoice access"');
+  assert.ok(result.ok);
+  assert.equal(result.input.type, 'class');
+  const [node] = result.input.nodes;
+  assert.equal(node.id, '_text_element_1');
+  assert.equal(node.interfaceNotation, 'circle');
+  assert.deepEqual(node.qualifiedName, ['Invoice access']);
+  assert.deepEqual(result.sourceMap['nodes.0.classifierSymbol'], { line: 1, column: 3 });
+  assert.deepEqual(result.sourceMap['nodes.0.label'], { line: 1, column: 6 });
+});
+
+test('a named Class circle keeps the written realization arrowhead', async () => {
+  const model = parseText('class Invoice\n() Contract\nInvoice ..|> Contract');
+  const result = await render(model);
+  assert.equal(model.nodes[1].kind, 'interface');
+  assert.equal(model.edges[0].kind, 'realization');
+  assert.match(result.svg, /data-kind="realization" data-source-marker="none" data-target-marker="triangle"/);
+});
+
+test('Component member compartments report a located unsupported contract', () => {
+  const result = compileText('diagram component\ncomponent Invoice\n  interface Contract {\n  + request()\n}');
+  assert.equal(result.ok, false);
+  assert.equal(result.diagnostics[0].code, 'text-unsupported');
+  assert.deepEqual(result.diagnostics[0].location, { line: 3, column: 3 });
+  assert.equal(result.diagnostics[0].hint, 'Use a class interface view for contract members.');
+});

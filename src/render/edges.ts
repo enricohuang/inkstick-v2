@@ -30,7 +30,7 @@ export function edgeNotation(edge: DiagramEdge): EdgeNotation {
 
 /** UML 2.5.1 §10.4.4 presents a realization as a stem on a lollipop. */
 export function edgeViewNotation(edge: DiagramEdge, target?: DiagramNode): EdgeNotation {
-  if (edge.kind === 'realization' && target?.kind === 'interface' && target.interfaceNotation === 'circle') {
+  if (edge.kind === 'realization' && target?.kind === 'interface' && target.interfaceNotation === 'circle' && !target.classifierSymbol) {
     return { source: 'none', target: 'none', dashed: false };
   }
   return edgeNotation(edge);

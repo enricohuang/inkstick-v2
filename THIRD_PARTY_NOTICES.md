@@ -80,5 +80,6 @@ syntax](https://plantuml.com/class-diagram) for package declarations and nested
 members.
 
 The compact Component reader independently implements bracket aliases,
-component scopes, and shaft forms from the public
+component scopes, shaft forms, `ComponentStyle` and the `()` interface
+declaration from the public
 [PlantUML Component guide](https://plantuml.com/component-diagram).

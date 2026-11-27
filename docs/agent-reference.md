@@ -66,3 +66,8 @@ and socket views. A `connector` draws a stem from the component to the symbol.
 On a Class diagram, an `interface` node can choose `interfaceNotation: "circle"`.
 Incoming realization edges then draw a solid stem while retaining their
 canonical realization kind. The notation follows UML 2.5.1 §§10.4.4 and 11.6.4.
+
+In Component text, declare a provided interface with `interface ID` or
+`() "Display name" as ID`. A solid `-` shaft draws its stem. In Class text,
+`()` declares a named circle and preserves the written realization arrow.
+Keep operation or attribute rows in a rectangular Class Interface view.

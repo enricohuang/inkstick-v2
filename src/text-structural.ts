@@ -9,6 +9,7 @@ const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
 const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'i');
 const endpoint = `(?:${identifier}|\\[[^\\[\\]]+\\])`;
+const circleInterface = new RegExp(`^\\(\\)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))$`, 'id');
 const bareElement = new RegExp(`^(abstract\\s+)?(class|object|package|interface|enum|datatype|component|artifact)\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object|package|interface|enum|datatype|component|artifact)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
@@ -35,6 +36,10 @@ export function structuralFamily(lines: readonly string[]): GraphType | undefine
     const declaration = /^(?:abstract\s+)?(class|object|package|interface|enum|datatype|component|artifact)\b/i.exec(value);
     const keyword = declaration?.[1]?.toLowerCase();
     if (keyword && ['class', 'enum', 'datatype'].includes(keyword)) return 'class';
+    if (value.startsWith('()')) {
+      interfaceOnly = true;
+      continue;
+    }
     if (keyword === 'interface') {
       interfaceOnly = true;
       const tail = aliasedElement.exec(value)?.[5] ?? bareElement.exec(value)?.[4];
@@ -71,8 +76,8 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
   const expanded = new Set<number>();
   const ids = new Map<string, number>();
   let envelope: 'none' | 'open' | 'closed' = 'none';
-  const bracketIds = new Map<string, string>();
-  let nextBracketId = 1;
+  const sourceNames = new Map<string, string>();
+  let nextSourceId = 1;
   let hasHeader = false;
   let body: { index: number; location: SourceLocation } | undefined;
 
@@ -98,16 +103,16 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     sourceMap[`${key}.kind`] = location;
     return nodes.length - 1;
   };
-  // Bracket captions can be human-readable names. Keep the generated
+  // Delimited captions can be human-readable names. Keep the generated
   // endpoint ID separate from the exact source name and rendered caption.
-  const bracketId = (label: string): string => {
+  const sourceNameId = (label: string): string => {
     if (/^[A-Za-z_][\w-]*$/.test(label)) return label;
-    const previous = bracketIds.get(label);
+    const previous = sourceNames.get(label);
     if (previous) return previous;
     let id: string;
-    do id = `_text_element_${nextBracketId++}`;
+    do id = `_text_element_${nextSourceId++}`;
     while (ids.has(id));
-    bracketIds.set(label, id);
+    sourceNames.set(label, id);
     return id;
   };
   const kindOf = (keyword: string): NodeKind => keyword.toLowerCase() === 'enum' ? 'enumeration' : keyword.toLowerCase() as NodeKind;
@@ -201,21 +206,50 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     const bracket = componentDeclaration.exec(value);
     if (bracket) {
       const label = bracket[1]!;
-      const id = bracket[2] ?? bracketId(label);
+      const id = bracket[2] ?? sourceNameId(label);
       declare('component', id, false, bracket[3], location, label);
       if (id !== label && !bracket[2]) nodes[ids.get(id)!]!.qualifiedName ??= [label];
       continue;
     }
 
-    const named = aliasedElement.exec(value);
-    if (named) {
-      const label = named[3]!.replace(/\\(["\\])/g, '$1');
-      declare(kindOf(named[2]!), named[4]!, named[1] !== undefined, named[5], location, label);
+    const circle = circleInterface.exec(value);
+    if (circle && (type === 'component' || type === 'class')) {
+      // PlantUML Component guide, “Interfaces”. An explicit () marks the
+      // named circle. UML 2.5.1 §10.4.4 also supports circles in Class views.
+      const [, rawLabel, alias, name] = circle;
+      const label = rawLabel?.replace(/\\(["\\])/g, '$1');
+      const id = alias ?? name ?? sourceNameId(label!);
+      const kind = type === 'component' ? 'provided-interface' : 'interface';
+      const index = addNode(id, location, label, kind);
+      const node = nodes[index]!;
+      node.kind = kind;
+      node.classifierSymbol = 'circle';
+      if (type === 'class') node.interfaceNotation = 'circle';
+      sourceMap[`nodes.${index}.classifierSymbol`] = location;
+      const columns = circle.indices![1];
+      if (columns) {
+        const at = { ...location, column: location.column + columns[0] - 1 };
+        sourceMap[`nodes.${index}.label`] = at;
+        if (!alias && id !== label) {
+          node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], label!];
+          sourceMap[`nodes.${index}.qualifiedName`] = at;
+        }
+      }
       continue;
     }
-    const bare = bareElement.exec(value);
-    if (bare) {
-      declare(kindOf(bare[2]!), bare[3]!, bare[1] !== undefined, bare[4], location);
+    const named = aliasedElement.exec(value);
+    const declaration = named ?? bareElement.exec(value);
+    if (declaration) {
+      const label = named?.[3]?.replace(/\\(["\\])/g, '$1');
+      const id = named ? declaration[4]! : declaration[3]!;
+      const tail = named ? declaration[5] : declaration[4];
+      let kind = kindOf(declaration[2]!);
+      if (kind === 'interface' && type === 'component') {
+        if (tail !== undefined) return fail('Component text interfaces do not support member compartments.',
+          'Use a class interface view for contract members.', { code: 'text-unsupported' });
+        kind = 'provided-interface';
+      }
+      declare(kind, id, declaration[1] !== undefined, tail, location, label);
       continue;
     }
     const member = memberStatement.exec(value);
@@ -230,8 +264,8 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
       const leftName = connection[1]!;
       const arrow = connection[2]!;
       const rightName = connection[3]!;
-      const left = leftName.startsWith('[') ? bracketId(leftName.slice(1, -1)) : leftName;
-      const right = rightName.startsWith('[') ? bracketId(rightName.slice(1, -1)) : rightName;
+      const left = leftName.startsWith('[') ? sourceNameId(leftName.slice(1, -1)) : leftName;
+      const right = rightName.startsWith('[') ? sourceNameId(rightName.slice(1, -1)) : rightName;
       // A written keyword caption belongs to this Dependency's view.
       // Only explicit canonical `kind` asserts a Package import or merge.
       const label = connection[4]?.replace(/^<<([^<>]+)>>$/, '«$1»');

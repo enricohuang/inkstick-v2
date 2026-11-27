@@ -46,6 +46,10 @@ export function validateModel(input: unknown): ValidationResult {
       add('interface-circle-owner', `nodes.${index}.interfaceNotation`, 'Circle classifier notation requires an interface in a class or mixed object view.',
         'Use an interface node in a class diagram; component views have provided/required interface nodes.');
     }
+    if (node.classifierSymbol && !(node.kind === 'provided-interface' || node.kind === 'interface' && node.interfaceNotation === 'circle')) {
+      add('classifier-symbol-owner', `nodes.${index}.classifierSymbol`, 'Named circles require a compact interface; diamonds require an association node.',
+        'Use classifierSymbol(circle/diamond) in a class view; component circles use provided-interface nodes.');
+    }
     nodes.set(node.id, node);
   }
 
