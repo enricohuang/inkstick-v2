@@ -192,3 +192,23 @@ The local `inkstick-mcp` server exposes
 Tool results include the manifest plus embedded XML, JSON and optional XSD
 resources. Set `includeSchemas: true` and `diagramProfiles: true` on the
 appropriate requests to use those modes over stdio.
+
+### Reflect the unmerged UML 2.2 sources
+
+Use `getUml22SourceCatalog()` for the dated UML 2.2 Infrastructure,
+Superstructure and five level documents. The catalog retains each
+logical document URI, the OMG delivery URL, source hash, declaration
+ID and source path. A qualified reference has a `source` document URI
+and `ref` within that document. The Infrastructure and Superstructure
+delivery filenames differ from their logical identities, so use
+`documentUri` as the reference source.
+
+```sh
+node examples/semantic/uml22-source-catalog.mjs
+```
+
+The example reads the Infrastructure Class declaration and its owned
+attribute bounds using CMOF metadata. See UML 2.2 Infrastructure
+(formal/09-02-04), Superstructure (formal/09-02-02), and machine-readable
+artifacts ptc/08-05-06 through ptc/08-05-12.
+[OMG UML 2.2](https://www.omg.org/spec/UML/2.2/)

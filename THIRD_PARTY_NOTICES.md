@@ -120,3 +120,10 @@ machine-readable source and its digest.
 [OMG UMLDI XMI](https://www.omg.org/spec/UML/20161101/UMLDI.xmi),
 [OMG DD DI XMI](https://www.omg.org/spec/DD/20131001/DI.xmi), and
 [OMG DD DC XMI](https://www.omg.org/spec/DD/20131001/DC.xmi).
+
+The unmerged UML 2.2 catalog contains projected declaration facts and
+hashes from the seven dated OMG CMOF artifacts ptc/08-05-06 through
+ptc/08-05-12. The catalog records the exact delivery URL and logical
+document URI for each artifact. The controlling specifications are
+formal/09-02-04 and formal/09-02-02.
+[OMG UML 2.2 normative artifacts](https://www.omg.org/spec/UML/2.2/)

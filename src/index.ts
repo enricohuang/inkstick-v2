@@ -227,3 +227,7 @@ export type {
 } from './semantic/package-merge-expansion.js';
 export type { NativePackageMergeRedefinitionResolution } from './semantic/package-merge-redefinitions.js';
 export type { NativePackageMergeSubsettingResolution } from './semantic/package-merge-subsetting.js';
+export {
+  getUml22SourceCatalog, uml22SourceCatalogProfile,
+  type Uml22SourceCatalog, type Uml22SourceLevel, type Uml22SourceDependency,
+} from './semantic/native22-catalog.js';
