@@ -1,0 +1,117 @@
+import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
+import type { Message, Participant } from './model.js';
+import type { SourceMap, TextCompilation } from './text-source.js';
+
+const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
+const declaration = new RegExp(`^participant\\s+(${identifier})$`, 'i');
+const alias = new RegExp(`^participant\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'i');
+const signal = new RegExp(`^(${identifier}?)\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${identifier})(?:\\s*:\\s*(.*))?$`, 'd');
+
+export function compileSequence(lines: readonly string[]): TextCompilation {
+  const nodes: Participant[] = [];
+  const events: Message[] = [];
+  const ids = new Map<string, number>();
+  const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
+  let envelope: 'none' | 'open' | 'closed' = 'none';
+
+  const add = (id: string, location: SourceLocation, label?: string) => {
+    const index = ids.get(id);
+    if (index !== undefined) {
+      if (label !== undefined) nodes[index]!.label = label;
+      return;
+    }
+    sourceMap[`participants.${nodes.length}`] = location;
+    ids.set(id, nodes.length);
+    nodes.push({ id, ...(label !== undefined && { label }), kind: 'participant' });
+  };
+
+  for (const [index, raw] of lines.entries()) {
+    const line = raw.trim();
+    if (!line || line.startsWith("'")) continue;
+    const location = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
+    const fail = (message: string, hint: string, details: Partial<Diagnostic> = {}): TextCompilation => ({
+      ok: false,
+      diagnostics: [withSourceContext({
+        severity: 'error', code: 'text-syntax', path: '$', location, message, hint, ...details,
+      }, lines)],
+    });
+    if (/^@startuml$/i.test(line) && envelope === 'none' && nodes.length === 0) {
+      envelope = 'open';
+      continue;
+    }
+    if (/^@enduml$/i.test(line) && envelope === 'open') {
+      envelope = 'closed';
+      continue;
+    }
+    if (envelope === 'closed') return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
+
+    const aliased = alias.exec(line);
+    if (aliased) {
+      add(aliased[2]!, location, aliased[1]!.replace(/\\(["\\])/g, '$1'));
+      continue;
+    }
+    const named = declaration.exec(line);
+    if (named) {
+      add(named[1]!, location);
+      continue;
+    }
+
+    const match = signal.exec(line);
+    if (match) {
+      const left = match[1]!;
+      const arrow = match[2]!;
+      const right = match[3]!;
+      const label = match[4] ?? '';
+      const [leftColumns, , rightColumns, labelColumns] = match.indices!.slice(1);
+      const leftLocation = { ...location, column: location.column + leftColumns![0] };
+      const rightLocation = { ...location, column: location.column + rightColumns![0] };
+      add(left, leftLocation);
+      add(right, rightLocation);
+
+      // Independently follow PlantUML Sequence “Basic Examples” and “Change
+      // arrow style”. Reverse spelling changes which token is the sender.
+      // First appearance still determines the order of inferred lifelines.
+      const reverse = arrow.startsWith('<');
+      const async = arrow.includes('<<') || arrow.includes('>>');
+      const dashed = arrow.includes('--');
+      const key = `events.${events.length}`;
+      events.push({
+        type: 'message', from: reverse ? right : left, to: reverse ? left : right,
+        label, kind: async ? 'async' : dashed ? 'reply' : 'sync',
+        ...(async && dashed && { notation: { line: 'dashed' as const } }),
+      });
+      sourceMap.events ??= location;
+      sourceMap[key] = location;
+      sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
+      sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
+      if (labelColumns) sourceMap[`${key}.label`] = { ...location, column: location.column + labelColumns[0] };
+      continue;
+    }
+
+    const participant = /^participant\b/i.exec(line);
+    if (participant) {
+      return fail('Expected a participant ID or a double-quoted name.',
+        'Use a stable ID such as service, or a quoted display name such as "Payment API".', {
+          location: { ...location, column: location.column + participant[0].length },
+          expected: ['participant ID', 'quoted name'],
+        });
+    }
+    if (/^(?:actor|boundary|control|entity|database|queue|collections|alt|opt|loop|note|activate|deactivate|autonumber|title)\b/i.test(line)) {
+      return fail('This statement is outside the supported Sequence text subset.',
+        'Use participant declarations and message arrows.', { code: 'text-unsupported' });
+    }
+    return fail('Expected a message with a sender and receiver.', 'Write an arrow such as Reader -> Library: lookup.');
+  }
+
+  if (envelope === 'open') {
+    return { ok: false, diagnostics: [withSourceContext({
+      severity: 'error', code: 'text-syntax', path: '$', message: 'Expected @enduml.',
+      hint: 'Close the @startuml envelope.',
+      location: { line: lines.length, column: (lines.at(-1)?.length ?? 0) + 1 },
+    }, lines)] };
+  }
+  return {
+    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events },
+    sourceMap, diagnostics: [], sourceStyleFamily: 'sequence',
+  };
+}

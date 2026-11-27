@@ -25,3 +25,7 @@ The Class compiler independently implements declarations and plain relationship
 spelling from the public [PlantUML Class diagram guide](https://plantuml.com/class-diagram),
 especially the Declarative element and Relations between classes sections.
 Its fixtures and parser are original.
+
+The Sequence compiler independently implements a subset of basic arrows
+and participant declarations described in the public
+[PlantUML Sequence guide](https://plantuml.com/sequence-diagram).

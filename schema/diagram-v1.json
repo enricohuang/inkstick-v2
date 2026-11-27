@@ -319,6 +319,19 @@
                   "async",
                   "reply"
                 ]
+              },
+              "notation": {
+                "type": "object",
+                "properties": {
+                  "line": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "dashed"
+                    ]
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [

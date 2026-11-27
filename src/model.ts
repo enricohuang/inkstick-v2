@@ -84,6 +84,10 @@ export type Participant = z.infer<typeof ParticipantSchema>;
 
 export const MessageEndpointSchema = id;
 export type MessageEndpoint = z.infer<typeof MessageEndpointSchema>;
+export const SequenceArrowSchema = z.strictObject({
+  line: z.enum(['solid', 'dashed']).optional(),
+});
+export type SequenceArrow = z.infer<typeof SequenceArrowSchema>;
 export const MessageSchema = z.strictObject({
   id: id.optional(),
   type: z.literal('message'),
@@ -93,6 +97,7 @@ export const MessageSchema = z.strictObject({
   to: MessageEndpointSchema,
   label: text.default(''),
   kind: z.enum(['sync', 'async', 'reply']).default('sync'),
+  notation: SequenceArrowSchema.optional(),
 });
 export type Message = z.infer<typeof MessageSchema>;
 export const SequenceEventSchema = MessageSchema;

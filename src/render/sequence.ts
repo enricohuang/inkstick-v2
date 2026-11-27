@@ -126,7 +126,8 @@ function drawRows(canvas: Canvas, layout: SequenceLayout, text: TextMetrics): vo
     const marker = event.kind === 'sync' ? 'triangle-filled' : 'open';
     const labelX = self ? (source.x + loopX) / 2 : (source.x + target.x) / 2;
     canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"`, () => {
-      canvas.arrow(points, marker, `message-${index}`, event.kind === 'reply');
+      const dashed = event.notation?.line !== undefined ? event.notation.line === 'dashed' : event.kind === 'reply';
+      canvas.arrow(points, marker, `message-${index}`, dashed);
       lines.forEach((line, lineIndex) => canvas.text(line, labelX, y - (lines.length - lineIndex) * LINE_HEIGHT, messageFont));
     });
   }

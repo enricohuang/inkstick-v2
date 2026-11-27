@@ -16,3 +16,7 @@ generalization. Assign a separate display label with `class "Display" as ID`.
 For a Sequence model, list the lifelines in `participants` in display order
 and the messages in `events` in conversation order. Each message uses `from`
 for its sender and `to` for its receiver. See the [lookup and reply example](../examples/sequence.json).
+
+Compact Sequence text can infer participants from a conversation.
+Write the request as `Reader -> Library: lookup` and its reply as
+`Library --> Reader: found`. Use `->>` for a plain asynchronous message.

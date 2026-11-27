@@ -15,3 +15,7 @@ Class text supports plain declarations, quoted labels with aliases, bare
 associations, generalization in either spelling direction, and the optional
 `@startuml` / `@enduml` envelope. The text equivalent of the canonical
 example lives in [class.ink](../examples/class.ink).
+
+Sequence text supports participant declarations and aliases, implicit participants,
+and ordinary synchronous, asynchronous and reply arrows. See
+[the lookup conversation](../examples/sequence.ink).

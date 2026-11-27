@@ -71,7 +71,7 @@ node dist/cli.js render output/class.model.json -o output/class.svg
 The package provides the `inkstick` binary for the same commands. Pass `-` to
 read stdin and omit `-o` to write piped results to stdout.
 
-## Sequence diagrams from JSON and JavaScript
+## Sequence diagrams
 
 [Sequence JSON](examples/sequence.json) records the participants and ordered
 messages of a lookup and reply. The builder example checks that JavaScript
@@ -81,10 +81,11 @@ produces the same canonical model.
 node examples/sequence-builder.mjs
 ```
 
-Render the same example as a standalone SVG.
+Render the same conversation from [compact arrow text](examples/sequence.ink)
+or JSON to standalone SVG.
 
 ```sh
-node dist/cli.js render examples/sequence.json -o output/sequence.svg
+node dist/cli.js render examples/sequence.ink -o output/sequence.svg
 ```
 
 The [coverage table](docs/coverage.md) lists the available renderer and
