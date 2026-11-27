@@ -1,0 +1,183 @@
+/** Package identities and applicable XMI tags from the dated OMG artifacts. */
+import { immutableData } from './immutable.js';
+export const diagramXmiSourceBindings = immutableData([
+  {
+    source: 'http://www.omg.org/spec/UML/20161101/UMLDI.xmi',
+    package: '_0',
+    namespace: 'http://www.omg.org/spec/UML/20161101/UMLDI',
+    packageName: 'UMLDI',
+    preferredPrefix: 'umldi',
+    prefixBasis: 'source-tag',
+    tags: [
+      {
+        id: '_12',
+        name: 'org.omg.xmi.nsPrefix',
+        value: 'umldi',
+        elements: ['_0'],
+      },
+    ],
+    sourceSha256: '5ac8d9414ccfdbca156fc33aeb45b5a36502c33fea391a0fa8bf7b8b1529124c',
+  },
+  {
+    source: 'http://www.omg.org/spec/DD/20131001/DI.xmi',
+    package: '_0',
+    namespace: 'http://www.omg.org/spec/DD/20131001/DI',
+    packageName: 'DI',
+    preferredPrefix: 'di',
+    prefixBasis: 'source-tag',
+    tags: [
+      {
+        id: '_6',
+        name: 'org.omg.xmi.nsPrefix',
+        value: 'di',
+        elements: ['_0'],
+      },
+    ],
+    sourceSha256: 'f421d673d13fcde22781b2f12a8887af98cf5970b9b910aca13d8b20f27812d4',
+  },
+  {
+    source: 'http://www.omg.org/spec/DD/20131001/DC.xmi',
+    package: '_0',
+    namespace: 'http://www.omg.org/spec/DD/20131001/DC',
+    packageName: 'DC',
+    preferredPrefix: 'dc',
+    prefixBasis: 'source-tag',
+    tags: [
+      {
+        id: '_13',
+        name: 'org.omg.xmi.nsPrefix',
+        value: 'dc',
+        elements: ['_0'],
+      },
+    ],
+    sourceSha256: 'e6fc3b4aed32e8a9b07a4188c14f693fa3e52b01e25619d7741d3fcda7459066',
+  },
+  {
+    source: 'http://www.omg.org/spec/UML/20131001/UML.xmi',
+    package: '_0',
+    namespace: 'http://www.omg.org/spec/UML/20131001',
+    packageName: 'UML',
+    preferredPrefix: 'uml',
+    prefixBasis: 'source-tag',
+    tags: [
+      {
+        id: '_1',
+        name: 'org.omg.xmi.nsPrefix',
+        value: 'uml',
+        elements: ['_0'],
+      },
+    ],
+    sourceSha256: 'f01fe6c97eefed64a3f0fddd19474734f8443fcec1d95e406bb7d4b141ca1dce',
+  },
+  {
+    source: 'http://www.omg.org/spec/UML/20161101/UML.xmi',
+    package: '_0',
+    namespace: 'http://www.omg.org/spec/UML/20161101',
+    packageName: 'UML',
+    preferredPrefix: 'UML',
+    prefixBasis: 'package-name-default',
+    tags: [
+      {
+        id: 'UML_mofTag0',
+        name: 'org.omg.xmi.nsPrefix',
+        value: null,
+        elements: ['UML'],
+      },
+    ],
+    sourceSha256: 'e8166c91f51b8a0c015a90101b83d2249d03252e9f9a500a6511654347804f21',
+  },
+  {
+    source: 'http://www.omg.org/spec/UML/20131001/PrimitiveTypes.xmi',
+    package: '_0',
+    namespace: 'http://www.omg.org/spec/PrimitiveTypes/20131001',
+    packageName: 'PrimitiveTypes',
+    preferredPrefix: 'primitives',
+    prefixBasis: 'source-tag',
+    tags: [
+      {
+        id: '_1',
+        name: 'org.omg.xmi.nsPrefix',
+        value: 'primitives',
+        elements: ['_0'],
+      },
+      {
+        id: '_2',
+        name: 'org.omg.xmi.schemaType',
+        value: 'http://www.w3.org/2001/XMLSchema#boolean',
+        elements: ['Boolean'],
+      },
+      {
+        id: '_3',
+        name: 'org.omg.xmi.schemaType',
+        value: 'http://www.w3.org/2001/XMLSchema#integer',
+        elements: ['Integer'],
+      },
+      {
+        id: '_4',
+        name: 'org.omg.xmi.schemaType',
+        value: 'http://www.w3.org/2001/XMLSchema#double',
+        elements: ['Real'],
+      },
+      {
+        id: '_5',
+        name: 'org.omg.xmi.schemaType',
+        value: 'http://www.w3.org/2001/XMLSchema#string',
+        elements: ['String'],
+      },
+      {
+        id: '_6',
+        name: 'org.omg.xmi.schemaType',
+        value: 'http://www.w3.org/2001/XMLSchema#string',
+        elements: ['UnlimitedNatural'],
+      },
+    ],
+    sourceSha256: '8a2c3944bc4760303350d1220a2bfffcbe75883a343e0d77548904838d3c3347',
+  },
+  {
+    source: 'http://www.omg.org/spec/UML/20161101/PrimitiveTypes.xmi',
+    package: '_0',
+    namespace: 'http://www.omg.org/spec/PrimitiveTypes/20161101',
+    packageName: 'PrimitiveTypes',
+    preferredPrefix: 'primitives',
+    prefixBasis: 'source-tag',
+    tags: [
+      {
+        id: '_1',
+        name: 'org.omg.xmi.nsPrefix',
+        value: 'primitives',
+        elements: ['_0'],
+      },
+      {
+        id: '_2',
+        name: 'org.omg.xmi.schemaType',
+        value: 'http://www.w3.org/2001/XMLSchema#boolean',
+        elements: ['Boolean'],
+      },
+      {
+        id: '_3',
+        name: 'org.omg.xmi.schemaType',
+        value: 'http://www.w3.org/2001/XMLSchema#integer',
+        elements: ['Integer'],
+      },
+      {
+        id: '_4',
+        name: 'org.omg.xmi.schemaType',
+        value: 'http://www.w3.org/2001/XMLSchema#double',
+        elements: ['Real'],
+      },
+      {
+        id: '_5',
+        name: 'org.omg.xmi.schemaType',
+        value: 'http://www.w3.org/2001/XMLSchema#string',
+        elements: ['String'],
+      },
+      {
+        id: '_6',
+        name: 'org.omg.xmi.schemaType',
+        value: 'http://www.w3.org/2001/XMLSchema#string',
+        elements: ['UnlimitedNatural'],
+      },
+    ],
+    sourceSha256: '62d12217fcd26037fc917709e2a896600af574efd6412c110e2a711395a69849',
+  },
+] as const);

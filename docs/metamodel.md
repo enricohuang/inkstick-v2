@@ -93,3 +93,16 @@ Set `checkRules: true` to run the selected source-bound UMLDI predicates
 alongside storage and reference checks. Unavailable predicates appear in
 the report. Use `UmlDiagramRepository` for atomic replacement with a revision
 check. A failed replacement leaves the current snapshot available.
+
+### Inspect XML name bindings
+
+`UmlDiagramXmiBindingIndex` resolves classifier names by namespace URI and
+local name. It reports the exact schema types, structured values and
+derived properties defined by the default XMI mapping. A short XML name
+can select two distinct native declarations. The report retains both
+identities so a configured profile can resolve the collision explicitly.
+[OMG XMI 2.5 PTC §§7.8 and 7.11](https://www.omg.org/spec/XMI/2.5/Beta1/PDF)
+
+```sh
+node examples/semantic/diagram-xmi-names.mjs
+```

@@ -135,3 +135,8 @@ export {
 export {
   sourceLimitedUmlDiRules, dependencyLimitedUmlDiRules, type UmlDiRuleCheck, type UmlDiagramRuleReport,
 } from './semantic/diagram-rules.js';
+export {
+  UmlDiagramXmiBindingIndex, getUmlDiagramXmiBindings, umlDiagramXmiBindingProfile,
+  type UmlDiagramXmiNamespace, type UmlDiagramXmiClassifierName, type UmlDiagramXmiFeatureBinding,
+  type UmlDiagramXmiBindingReport,
+} from './semantic/diagram-xmi-bindings.js';
