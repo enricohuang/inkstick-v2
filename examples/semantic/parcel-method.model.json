@@ -1,0 +1,19 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:parcel-method",
+    "elements": [
+      { "id": "Sorter", "metaclass": "Class", "properties": { "ownedOperation": [{ "ref": "Route" }], "ownedBehavior": [{ "ref": "Routing" }] } },
+      { "id": "Route", "metaclass": "Operation", "properties": { "ownedParameter": [{ "ref": "OpParcel" }, { "ref": "OpCode" }, { "ref": "OpLane" }] } },
+      { "id": "OpParcel", "metaclass": "Parameter", "properties": {} },
+      { "id": "OpCode", "metaclass": "Parameter", "properties": { "direction": ["inout"] } },
+      { "id": "OpLane", "metaclass": "Parameter", "properties": { "direction": ["return"] } },
+      { "id": "Routing", "metaclass": "OpaqueBehavior", "properties": { "specification": [{ "ref": "Route" }], "ownedParameter": [{ "ref": "Parcel" }, { "ref": "Code" }, { "ref": "Lane" }], "body": ["look up a destination lane"] } },
+      { "id": "Lane", "metaclass": "Parameter", "properties": { "direction": ["return"] } },
+      { "id": "Parcel", "metaclass": "Parameter", "properties": {} },
+      { "id": "Code", "metaclass": "Parameter", "properties": { "direction": ["inout"] } }
+    ]
+  }]
+}

@@ -204,3 +204,12 @@ assertions of derived Interfaces. See OMG UML 2.5.1 §§11.8.14.6–11.8.14.7.
 
 Run [dispatch-ports.mjs](../examples/semantic/dispatch-ports.mjs) to compare
 a Service Port and its conjugated counterpart.
+
+## Native Behavior methods
+
+Use `NativeBehaviorIndex` to locate a Behavior's context and query ordered
+input and output parameters. The method report checks parameter count and
+whether a context owns exactly one method for the specification.
+
+Run [parcel-method.mjs](../examples/semantic/parcel-method.mjs) to inspect a
+parcel sorter's routing Behavior. See OMG UML 2.5.1 §§13.2.3 and 13.4.2.

@@ -50,3 +50,4 @@ export {
 export { NativeInstanceIndex, type NativeInstanceReport } from './semantic/instances.js';
 export type { NativePrimitiveSlotValue, NativePrimitiveSlotTypeCheck, NativePrimitiveSlotReport } from './semantic/primitive-slots.js';
 export { NativePortIndex, type NativePortReport } from './semantic/ports.js';
+export { NativeBehaviorIndex, type NativeBehaviorMethodReport } from './semantic/behaviors.js';
