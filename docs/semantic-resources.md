@@ -213,3 +213,14 @@ whether a context owns exactly one method for the specification.
 
 Run [parcel-method.mjs](../examples/semantic/parcel-method.mjs) to inspect a
 parcel sorter's routing Behavior. See OMG UML 2.5.1 §§13.2.3 and 13.4.2.
+
+## Native Operation signatures
+
+`NativeOperationIndex` queries declared parameters in order, preserving the
+input and output projections for `inout`. The return Parameter supplies the
+Operation's Type, multiplicity, and ordering and uniqueness flags. `inspect()`
+checks concrete Parameter flags and method predicates. Its `capabilities`
+reports the available rule set.
+
+Run [route-signature.mjs](../examples/semantic/route-signature.mjs) to read a
+method's Operation signature. See OMG UML 2.5.1 §§9.9.11 and 9.9.13.
