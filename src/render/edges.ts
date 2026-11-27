@@ -27,6 +27,7 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
   extend: { source: 'none', target: 'open', dashed: true },
   'control-flow': { source: 'none', target: 'open', dashed: false },
   'object-flow': { source: 'none', target: 'open', dashed: false },
+  transition: { source: 'none', target: 'open', dashed: false },
 };
 
 export function edgeNotation(edge: DiagramEdge): EdgeNotation {
@@ -49,5 +50,8 @@ export function edgeLabel(edge: DiagramEdge): string {
   const guard = edge.guard && edge.guardDisplay !== 'hidden'
     ? edge.guardDisplay === 'plain' ? edge.guard : `[${edge.guard}]`
     : '';
+  // UML 2.5.1 §14.2.4.8 places a transition trigger, guard and effect
+  // on the same caption, in that order.
+  if (edge.kind === 'transition') return [edge.trigger, label, guard, edge.effect ? `/ ${edge.effect}` : ''].filter(Boolean).join(' ');
   return [label, guard].filter(Boolean).join(' ');
 }

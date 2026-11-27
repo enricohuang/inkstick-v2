@@ -10,6 +10,7 @@ export const workflowShapes = new Set<DiagramNode['kind']>([
 const slope = 18;
 const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge';
 const inside = (node: DiagramNode) => predicate(node) && node.style?.conditionStyle === 'inside';
+const rounded = (node: DiagramNode) => node.kind === 'state' || node.kind === 'action' || node.kind === 'terminator' || boundaries.has(node.kind);
 
 export function measureWorkflow(
   node: DiagramNode, header: PlacedNode['header'], text: TextMetrics,
@@ -52,7 +53,7 @@ function corners({ node, x, y, width, height }: PlacedNode): Point[] {
 }
 
 function cornerRadius(node: PlacedNode): number {
-  return Math.min(node.node.kind === 'action' ? 14 : 30, node.width / 2, node.height / 2);
+  return Math.min(node.node.kind === 'action' || node.node.kind === 'state' ? 14 : 30, node.width / 2, node.height / 2);
 }
 
 export function drawWorkflow(canvas: Canvas, node: PlacedNode): void {
@@ -85,7 +86,7 @@ function drawActivityBoundary(canvas: Canvas, { node, x, y, width, height }: Pla
 }
 
 export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const shapes = new Map(nodes.filter(({ node }) => workflowShapes.has(node.kind) && node.kind !== 'process' && node.kind !== 'object-node')
+  const shapes = new Map(nodes.filter(({ node }) => rounded(node) || predicate(node) || node.kind === 'input-output')
     .map(node => [node.node.id, node]));
   if (!shapes.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {
@@ -97,7 +98,7 @@ export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly Pl
     const horizontal = Math.abs(next.x - point.x) >= Math.abs(next.y - point.y);
     // Preserve the perpendicular coordinate on both sides of the edge.
     // In particular, an offset branch into a diamond meets its sloping face.
-    points[index] = boundaries.has(node.node.kind) || node.node.kind === 'terminator' || node.node.kind === 'action'
+    points[index] = rounded(node.node)
       ? roundedReception(node, point, horizontal)
       : polygonReception(corners(node), point, next, horizontal);
   }

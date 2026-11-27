@@ -62,6 +62,7 @@
             "deployment",
             "use-case",
             "activity",
+            "state",
             "flowchart"
           ]
         },
@@ -102,7 +103,8 @@
                   "initial",
                   "final",
                   "flow-final",
-                  "merge"
+                  "merge",
+                  "state"
                 ]
               },
               "parent": {
@@ -389,7 +391,8 @@
                   "include",
                   "extend",
                   "control-flow",
-                  "object-flow"
+                  "object-flow",
+                  "transition"
                 ]
               },
               "label": {
@@ -410,6 +413,14 @@
                   "plain",
                   "hidden"
                 ]
+              },
+              "trigger": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "effect": {
+                "type": "string",
+                "maxLength": 8000
               },
               "implementationBinding": {
                 "type": "object",

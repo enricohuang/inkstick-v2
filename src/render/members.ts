@@ -23,6 +23,11 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
       ...(icon && index === 0 && { icon }),
     }));
   };
+  if (node.kind === 'state') {
+    const behavior = node.body.flatMap((member, index) => measure(member, `body.${index}`, false));
+    const constraints = node.constraints.flatMap((value, index) => measure(`{${value}}`, `constraints.${index}`, false));
+    return [behavior, constraints].filter(rows => rows.length);
+  }
   const rows = [node.attributes.flatMap((member, index) => measure(member, `attributes.${index}`, false))];
   if (node.kind === 'enumeration') {
     rows[0]!.push(...node.body.flatMap((member, index) => measure(member, `body.${index}`, false)));

@@ -1,0 +1,18 @@
+{
+  "type": "state",
+  "title": "Parcel locker lifecycle",
+  "nodes": [
+    { "id": "Initialize", "kind": "initial", "label": "" },
+    { "id": "Locked", "kind": "state", "label": "Locked", "body": ["entry / secure door"] },
+    { "id": "Pickup", "kind": "state", "label": "Pickup", "body": ["entry / display instructions"] },
+    { "id": "Check", "kind": "state", "label": "Checking code", "parent": "Pickup" },
+    { "id": "Open", "kind": "state", "label": "Door open", "parent": "Pickup" },
+    { "id": "Complete", "kind": "final", "label": "" }
+  ],
+  "edges": [
+    { "from": "Initialize", "to": "Locked", "kind": "transition" },
+    { "from": "Locked", "to": "Check", "kind": "transition", "trigger": "scan", "guard": "code active", "effect": "track attempt" },
+    { "from": "Check", "to": "Open", "kind": "transition", "trigger": "accepted" },
+    { "from": "Open", "to": "Complete", "kind": "transition", "trigger": "close door" }
+  ]
+}

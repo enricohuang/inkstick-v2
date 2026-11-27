@@ -151,3 +151,9 @@ Use `if (Condition?) then (yes)`, `else (no)` and `endif` for a conditional
 in Activity or Flowchart text. Omitted branch labels retain their logical
 guards and hide the captions. A terminated branch has no continuation.
 See the [pickup decision example](../examples/activity-conditional.ink).
+
+Use `type: "state"` for initial and final vertices and named `state` nodes.
+Put substates within a compound state using `parent`. A `transition` retains
+its source, destination, optional `trigger`, `guard`, and `effect`. Use
+`body` for displayed entry, do and exit behavior captions. The
+[locker state machine](../examples/state.json) shows cross-scope transitions.

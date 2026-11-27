@@ -53,6 +53,10 @@ export class GraphBuilder {
     return this.node('action', id, label, options);
   }
 
+  state(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('state', id, label, options);
+  }
+
   objectNode(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('object-node', id, label, options);
   }

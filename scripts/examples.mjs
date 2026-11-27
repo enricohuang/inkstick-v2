@@ -21,6 +21,7 @@ const examples = new Map([
   ['package', 'package.ink'],
   ['sequence', 'sequence.ink'],
   ['sequence-actor', 'sequence-actor.ink'],
+  ['state', 'state.json'],
   ['use-case', 'use-case.json'],
   ['use-case-text', 'use-case.ink'],
 ]);

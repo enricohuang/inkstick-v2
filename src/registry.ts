@@ -7,7 +7,7 @@ export interface Notation {
 }
 
 const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency'] as const;
-export const containerKinds = new Set<NodeKind>(['package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'system']);
+export const containerKinds = new Set<NodeKind>(['package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'system', 'state']);
 export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
 
 export const notation: Record<GraphType, Notation> = {
@@ -32,10 +32,12 @@ export const notation: Record<GraphType, Notation> = {
   },
   flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output'], edges: ['control-flow'], direction: 'down' },
   activity: { nodes: ['action', 'object-node', 'decision', 'merge', 'initial', 'final', 'flow-final', 'object'], edges: ['control-flow', 'object-flow'], direction: 'down' },
+  state: { nodes: ['state', 'initial', 'final'], edges: ['transition'], direction: 'right' },
 };
 
 export function defaultRelation(type: GraphType): RelationKind {
   if (type === 'flowchart' || type === 'activity') return 'control-flow';
+  if (type === 'state') return 'transition';
   if (type === 'object') return 'link';
   if (type === 'composite-structure') return 'connector';
   return type === 'package' ? 'dependency' : 'association';

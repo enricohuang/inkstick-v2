@@ -281,7 +281,9 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
 
 function drawClassifierNode(canvas: Canvas, node: PlacedNode): void {
   canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
-    canvas.rectangle(node.x, node.y, node.width, node.height, node.node.id);
+    // UML 2.5.1 §§14.2.4.4 and 14.2.4.5 use rounded State outlines.
+    if (node.node.kind === 'state') canvas.roundedRectangle(node.x, node.y, node.width, node.height, 14, node.node.id);
+    else canvas.rectangle(node.x, node.y, node.width, node.height, node.node.id);
     node.header.forEach(({ text, underline }, index) =>
       canvas.text(text, node.x + node.width / 2, node.y + 11 + index * LINE_HEIGHT, undefined, 'center', { italic: node.node.abstract, underline }));
     // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
