@@ -87,3 +87,6 @@ Composite Structure JSON and builders support nested Class, Component and
 part boxes with connectors and delegation. A Class frame reserves its own
 measured member compartments before laying out the parts. See the
 [parcel sorter example](../examples/composite-structure.json).
+The [port example](../examples/composite-ports.json) links a supplied port to a
+component boundary and delegates it to an internal part. Ports can share local
+IDs across different owners, and ELK keeps their requested boundary sides.

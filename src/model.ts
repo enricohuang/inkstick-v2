@@ -16,8 +16,8 @@ const id = z.string().regex(
   /^[A-Za-z_][A-Za-z0-9_-]*$/,
   'Use a letter/underscore followed by letters, digits, underscores or hyphens.',
 );
+const endpoint = z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)?$/, 'Use nodeId or nodeId.portId.');
 const text = z.string().max(8000);
-const emptyList = z.tuple([]).default([]);
 
 export const DirectionSchema = z.enum(['right', 'down', 'left', 'up']);
 export type Direction = z.infer<typeof DirectionSchema>;
@@ -48,6 +48,11 @@ export const componentStyles = ['uml1', 'uml2', 'rectangle'] as const;
 export type ComponentStyle = typeof componentStyles[number];
 const nodeStyle = z.strictObject({ componentStyle: z.enum(componentStyles).optional() });
 
+export const PortSchema = z.strictObject({
+  id, label: text.optional(), side: z.enum(['north', 'east', 'south', 'west']).default('east'),
+});
+export type Port = z.infer<typeof PortSchema>;
+
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
@@ -64,7 +69,7 @@ export const NodeSchema = z.strictObject({
   operations: z.array(MemberSchema).default([]),
   body: z.array(text).default([]),
   constraints: z.array(text).default([]),
-  ports: emptyList,
+  ports: z.array(PortSchema).default([]),
 });
 export type DiagramNode = z.infer<typeof NodeSchema>;
 export type NodeOptions = Omit<z.input<typeof NodeSchema>, 'id' | 'kind' | 'label'>;
@@ -83,8 +88,8 @@ export type LinkNotation = typeof linkNotations[number];
 
 export const EdgeSchema = z.strictObject({
   id: id.optional(),
-  from: id,
-  to: id,
+  from: endpoint,
+  to: endpoint,
   kind: z.enum(relationKinds),
   label: text.optional(),
   showKindLabel: z.boolean().optional(),

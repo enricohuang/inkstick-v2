@@ -11,6 +11,7 @@ import { edgeLabel, edgeViewNotation } from './edges.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument } from './document.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
+import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 
@@ -25,6 +26,7 @@ export interface PlacedNode {
   depth: number;
   hasChildren: boolean;
   compartments: MeasuredMember[][];
+  ports: PlacedPort[];
   interfaceOpening?: Point;
 }
 
@@ -100,7 +102,14 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       'elk.randomSeed': String(diagram.seed),
     },
   };
-  const graphNodes = measurements.map(({ width, height }, index): ElkNode => ({ id: `node-${index}`, width, height }));
+  const ids = new Map(diagram.nodes.map((node, index) => [node.id, `node-${index}`]));
+  const graphNodes = measurements.map(({ node, width, height }): ElkNode => ({
+    id: ids.get(node.id)!, width, height,
+    ...(node.ports.length && {
+      ports: portLayoutInput(node, ids, text),
+      layoutOptions: { 'elk.portConstraints': 'FIXED_SIDE', 'elk.portLabels.placement': '[OUTSIDE]' },
+    }),
+  }));
   root.children = (childIndexes.get(undefined) ?? []).map(index => graphNodes[index]!);
   for (const [index, { node, headerHeight, height, compartments }] of measurements.entries()) {
     const children = childIndexes.get(node.id);
@@ -110,11 +119,11 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     // compartments. Reserve the measured member rows as well as the heading.
     const contentTop = (compartments.length ? height : headerHeight) + 20;
     graphNodes[index]!.layoutOptions = {
+      ...graphNodes[index]!.layoutOptions,
       'elk.padding': `[top=${contentTop},left=${componentView(node) === 'uml1' ? 30 + componentGutter : 30},bottom=30,right=30]`,
       'elk.layered.spacing.nodeNodeBetweenLayers': '20',
     };
   }
-  const ids = new Map(diagram.nodes.map((node, index) => [node.id, `node-${index}`]));
   // ELK ids are private to the layout pass. Reversal for placement must
   // never swap the model's specific and general endpoints.
   const captions = diagram.edges.map(edge => {
@@ -147,6 +156,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     return {
       ...node, ...placed.point, depth: placed.depth, hasChildren: Boolean(placed.box.children?.length),
       width: placed.box.width ?? node.width, height: placed.box.height ?? node.height,
+      ports: placedPorts(node.node, placed.box.ports ?? [], placed.point, ids),
     };
   });
   const edges: PlacedEdge[] = diagram.edges.map((edge, index) => {
@@ -223,6 +233,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
       }
       drawClassifierNode(canvas, node);
     }
+    for (const { node, ports } of layout.nodes) drawPorts(canvas, node.id, ports);
     for (const { labels } of layout.edges) {
       for (const label of labels) label.lines.forEach((line, index) => {
         canvas.text(line, label.x + label.width / 2, label.y + index * LINE_HEIGHT, 15);

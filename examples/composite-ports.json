@@ -1,0 +1,15 @@
+{
+  "type": "composite-structure",
+  "direction": "right",
+  "nodes": [
+    { "id": "Feed", "kind": "component", "label": "Parcel feed", "ports": [{ "id": "output", "label": "scanned parcel" }] },
+    { "id": "Sort", "kind": "component", "label": "Sorter", "ports": [{ "id": "input", "side": "west", "label": "parcel intake" }] },
+    { "id": "Inspect", "kind": "part", "parent": "Sort", "label": "inspection: Reader", "ports": [{ "id": "input", "side": "west" }, { "id": "output" }] },
+    { "id": "Route", "kind": "part", "parent": "Sort", "label": "routing: Diverter", "ports": [{ "id": "input", "side": "west", "label": "route command" }] }
+  ],
+  "edges": [
+    { "from": "Feed.output", "to": "Sort.input", "kind": "connector" },
+    { "from": "Sort.input", "to": "Inspect.input", "kind": "delegation" },
+    { "from": "Inspect.output", "to": "Route.input", "kind": "connector" }
+  ]
+}

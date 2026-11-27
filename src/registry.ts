@@ -8,6 +8,7 @@ export interface Notation {
 
 const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency'] as const;
 export const containerKinds = new Set<NodeKind>(['package', 'component', 'class', 'part']);
+export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part']);
 
 export const notation: Record<GraphType, Notation> = {
   class: { nodes: ['class', 'object', 'package', 'interface', 'enumeration', 'datatype'], edges: [...structural, 'link'], direction: 'down' },

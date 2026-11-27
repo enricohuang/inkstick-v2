@@ -1,6 +1,6 @@
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram } from './model.js';
-import { containerKinds, notation } from './registry.js';
+import { containerKinds, notation, umlPortOwners } from './registry.js';
 import { supportedUmlVersions } from './uml.js';
 
 export interface ValidationResult {
@@ -50,6 +50,15 @@ export function validateModel(input: unknown): ValidationResult {
       add('classifier-symbol-owner', `nodes.${index}.classifierSymbol`, 'Named circles require a compact interface; diamonds require an association node.',
         'Use classifierSymbol(circle/diamond) in a class view; component circles use provided-interface nodes.');
     }
+    const portIds = new Set<string>();
+    for (const [portIndex, port] of node.ports.entries()) {
+      if (portIds.has(port.id)) add('duplicate-port', `nodes.${index}.ports.${portIndex}.id`, `Duplicate port "${port.id}".`);
+      portIds.add(port.id);
+    }
+    if (node.ports.length && !umlPortOwners.has(node.kind)) {
+      add('invalid-port-owner', `nodes.${index}.ports`, 'Ports require a class, component, part, or deployment node.',
+        'For a presentation container use notation: boundary and view-connection relationships.');
+    }
     nodes.set(node.id, node);
   }
 
@@ -71,6 +80,15 @@ export function validateModel(input: unknown): ValidationResult {
     }
   }
 
+  const resolveEndpoint = (value: string, path: string) => {
+    const [id, port] = value.split('.');
+    const node = nodes.get(id!);
+    if (!node) add('unknown-endpoint', path, `Unknown node "${id}".`, 'Declare the node before rendering.');
+    else if (port && !node.ports.some(candidate => candidate.id === port)) {
+      add('unknown-port', path, `Unknown port "${value}".`, 'Declare it in the node’s ports array.');
+    }
+    return node;
+  };
   const edgeIds = new Set<string>();
   for (const [index, edge] of diagram.edges.entries()) {
     const path = `edges.${index}`;
@@ -82,12 +100,10 @@ export function validateModel(input: unknown): ValidationResult {
       if (edgeIds.has(edge.id)) add('duplicate-id', `${path}.id`, `Duplicate edge ID "${edge.id}".`);
       edgeIds.add(edge.id);
     }
-    for (const end of ['from', 'to'] as const) {
-      if (!nodes.has(edge[end])) {
-        add('unknown-endpoint', `${path}.${end}`, `Unknown node "${edge[end]}".`, 'Declare the node before rendering.');
-      }
-    }
-    const instanceLink = nodes.get(edge.from)?.kind === 'object' || nodes.get(edge.to)?.kind === 'object';
+    const source = resolveEndpoint(edge.from, `${path}.from`);
+    const target = resolveEndpoint(edge.to, `${path}.to`);
+    const usesPort = edge.from.includes('.') || edge.to.includes('.');
+    const instanceLink = source?.kind === 'object' || target?.kind === 'object';
     if (edge.linkNotation && (edge.kind !== 'link' || !instanceLink)) {
       add('link-notation-owner', `${path}.linkNotation`, 'A link view requires a link with an object endpoint in an object or mixed class view.',
         'Use true classifier relationship kinds between classifiers; object links may explicitly choose their displayed notation.');
@@ -96,8 +112,13 @@ export function validateModel(input: unknown): ValidationResult {
       add('classifier-endpoint', path, 'This class relationship requires classifier endpoints, not packages, notes, states or groups.',
         'Use a link with linkNotation for instance presentation.');
     }
-    if (edge.kind === 'generalization' && nodes.get(edge.from)?.kind === 'interface' &&
-        nodes.has(edge.to) && nodes.get(edge.to)?.kind !== 'interface') {
+    if (usesPort && edge.kind === 'realization') {
+      add('realization-endpoint', path, 'Realization connects semantic elements directly; ports are connector endpoints.', 'Reference the whole element identity.');
+    }
+    if (diagram.type === 'class' && usesPort && ['association', 'directed-association', 'aggregation', 'composition', 'generalization'].includes(edge.kind)) {
+      add('classifier-endpoint', path, 'Class relationships connect classifiers directly; ports are connector endpoints.');
+    }
+    if (edge.kind === 'generalization' && source?.kind === 'interface' && target && target.kind !== 'interface') {
       add('interface-generalization', path, 'An interface may only generalize another interface.');
     }
     if (edge.kind === 'generalization' && edge.from === edge.to) {

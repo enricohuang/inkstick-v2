@@ -78,3 +78,9 @@ part. Write the role and its type in the caption, for example
 `scanner: BarcodeReader`. Use `connector` for a link between roles and
 `delegation` for an explicit boundary-to-role delegation. The builder's
 default `connect()` kind in Composite Structure is `connector`.
+
+Declare an owned port in a class, component or part's `ports` array. Give the
+port an `id`, optional `label` and a side of `north`, `east`, `south` or `west`.
+The default is `east`. Reference the port as `nodeId.portId` on connectors or
+delegations. This draws a square on the owner's boundary under UML 2.5.1
+§11.3.4. See the [compound port example](../examples/composite-ports.json).

@@ -289,9 +289,33 @@
               "ports": {
                 "default": [],
                 "type": "array",
-                "prefixItems": [],
-                "items": false,
-                "maxItems": 0
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 8000
+                    },
+                    "side": {
+                      "default": "east",
+                      "type": "string",
+                      "enum": [
+                        "north",
+                        "east",
+                        "south",
+                        "west"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -313,11 +337,11 @@
               },
               "from": {
                 "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)?$"
               },
               "to": {
                 "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)?$"
               },
               "kind": {
                 "type": "string",
