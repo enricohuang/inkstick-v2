@@ -97,3 +97,12 @@ export {
   type NativeXmiArtifact, type NativeXmiArtifactManifest, type NativeXmiExportArtifacts,
   type NativeXmiImportArtifacts,
 } from './semantic/xmi-artifacts.js';
+export {
+  eclipseUml2XmiProfile, getEclipseUml2XmiCapabilities, exportEclipseUml2Xmi, importEclipseUml2Xmi,
+  type EclipseUml2XmiOptions, type EclipseUml2XmiBundle, type EclipseUml2XmiImport,
+  type EclipseUml2AdapterReport, type EclipseUml2TransportAnnotation,
+} from './semantic/eclipse-uml2-xmi.js';
+export {
+  prepareEclipseUml2XmiExportArtifacts, prepareEclipseUml2XmiImportArtifacts,
+  type EclipseUml2XmiArtifactManifest, type EclipseUml2XmiExportArtifacts, type EclipseUml2XmiImportArtifacts,
+} from './semantic/eclipse-uml2-xmi-artifacts.js';

@@ -1,0 +1,32 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [
+    {
+      "uri": "urn:example:eclipse-library",
+      "elements": [
+        {
+          "id": "Library",
+          "metaclass": "Model",
+          "properties": { "name": ["Library"], "packagedElement": [{ "ref": "Book" }, { "ref": "Copy" }] }
+        },
+        {
+          "id": "Book",
+          "metaclass": "Class",
+          "properties": { "name": ["Book"] }
+        },
+        {
+          "id": "Copy",
+          "metaclass": "Class",
+          "properties": { "name": ["Copy"], "ownedAttribute": [{ "ref": "Title" }] }
+        },
+        {
+          "id": "Title",
+          "metaclass": "Property",
+          "properties": { "name": ["title"], "type": [{ "ref": "Book" }] }
+        }
+      ]
+    }
+  ]
+}

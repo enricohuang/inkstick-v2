@@ -108,3 +108,8 @@ recorded in the [XMI profile constants](src/semantic/xmi-types.ts).
 XML parsing uses the MIT-licensed `@xmldom/xmldom` 0.9.12 dependency.
 Its distributed package includes the copyright and license.
 [xmldom 0.9.12 license](https://github.com/xmldom/xmldom/blob/0.9.12/LICENSE)
+
+The Eclipse UML2 adapter follows the public wire behavior of
+`XMI2UMLResource.Factory.INSTANCE` in Eclipse UML2 `5.6.0.v20260216-0916`.
+Eclipse UML2 and EMF are external tools distributed under their own licenses.
+[Eclipse UML2 5.6.0 release and downloads](https://download.eclipse.org/modeling/mdt/uml2/builds/release/5.6.0/)

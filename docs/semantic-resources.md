@@ -431,3 +431,23 @@ Use a new output directory. The export contains numbered XML documents and
 and the import report. Each has a `manifest.json` that records sizes and
 SHA-256 digests. Use `-o path.json` for a single JSON output file and
 `--json` for structured error diagnostics.
+
+### Eclipse UML2 core adapter
+
+Use `exportEclipseUml2Xmi()` and `importEclipseUml2Xmi()` for the explicit
+Eclipse UML2 `5.6.0.v20260216-0916` profile. It maps a single UML 2.5.1
+resource with the declared core fields through the UML 2.5 wire namespace
+used by `XMI2UMLResource.Factory.INSTANCE`.
+[Eclipse UML2 5.6.0 release](https://download.eclipse.org/modeling/mdt/uml2/builds/release/5.6.0/)
+
+```sh
+node examples/semantic/eclipse-uml2-library.mjs
+node examples/semantic/eclipse-uml2-library.mjs --xml
+```
+
+`getEclipseUml2XmiCapabilities().supportedFields` lists admitted metaclasses
+and properties. Export and import return an adapter report with the exact
+source and target editions. Primary tool XML may provide its known version
+and schema hint, which the import report records. `lossMode: 'allow'` retains
+the same admitted field list. Install Eclipse UML2 separately to consume the
+primary XML in Eclipse.
