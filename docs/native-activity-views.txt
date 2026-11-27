@@ -42,3 +42,13 @@ available.
 This example edits partition membership and the selected view parent together:
 
     node examples/semantic/parcel-activity-edit.mjs
+
+RENDER AND PREPARE FILES
+
+Use renderNativeActivityView for an image and its native bindings. Use
+prepareNativeActivityViewArtifacts for the SVG or PNG, workspace JSON,
+projection JSON, and a manifest with SHA-256 hashes. The SDK returns the
+files in memory. Both commands in this example use the same workspace.
+
+    node examples/semantic/parcel-activity-view.mjs --svg --excalidraw
+    node examples/semantic/parcel-activity-view.mjs --bundle

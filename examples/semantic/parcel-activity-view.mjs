@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { projectNativeActivityView } from '@inkstick/core';
+import { prepareNativeActivityViewArtifacts, projectNativeActivityView, renderNativeActivityView } from '@inkstick/core';
 import { parcelActivityModel, parcelActivityRef } from './parcel-activity-inspection.mjs';
 
 const refs = (...ids) => ids.map(ref => ({ ref }));
@@ -51,8 +51,16 @@ export function parcelActivityWorkspace() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const workspace = parcelActivityWorkspace();
-  const result = process.argv.includes('--workspace')
-    ? workspace
-    : projectNativeActivityView(workspace, 'details', { activity, seed: 79 });
-  console.log(JSON.stringify(result, null, 2));
+  const options = {
+    activity, seed: 79, renderer: process.argv.includes('--excalidraw') ? 'excalidraw' : 'inkstick',
+  };
+  if (process.argv.includes('--svg')) {
+    const result = await renderNativeActivityView(workspace, 'details', options);
+    process.stdout.write(result.image.svg);
+  } else {
+    const result = process.argv.includes('--workspace') ? workspace
+      : process.argv.includes('--bundle') ? await prepareNativeActivityViewArtifacts(workspace, 'details', options)
+        : projectNativeActivityView(workspace, 'details', options);
+    console.log(JSON.stringify(result, null, 2));
+  }
 }

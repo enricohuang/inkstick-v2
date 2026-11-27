@@ -266,3 +266,10 @@ export {
 } from './semantic/project-activity.js';
 
 export { NativeActivityWorkspaceRepository, type NativeActivityWorkspaceOptions } from './semantic/activity-workspace.js';
+export {
+  prepareNativeActivityViewArtifacts, prepareNativeSemanticViewArtifacts,
+  type NativeActivityArtifactOptions, type NativeSemanticViewArtifactOptions,
+} from './semantic/activity-view-artifacts.js';
+export {
+  renderNativeActivityView, type NativeActivityRenderOptions, type NativeActivityRenderResult,
+} from './semantic/render-native-activity.js';

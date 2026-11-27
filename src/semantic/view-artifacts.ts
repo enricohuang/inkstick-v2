@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import type { GraphDiagram } from '../model.js';
+import type { RenderResult } from '../render.js';
 import { svgToPng } from '../render/png.js';
 import { createRenderFingerprint } from '../source-freshness.js';
 import type { RenderFingerprint } from '../render-fingerprint.js';
@@ -7,7 +9,7 @@ import { immutableData } from './immutable.js';
 import { renderNativeClassView, type NativeClassRenderOptions } from './render-native-class.js';
 import { SemanticDataError } from './resources.js';
 import type { NativeStructuralUmlDiView } from './structural-umldi.js';
-import { parseUmlWorkspaceJson, serializeUmlWorkspaceJson } from './workspace.js';
+import { parseUmlWorkspaceJson, serializeUmlWorkspaceJson, type UmlModelWorkspace } from './workspace.js';
 
 export interface NativeViewArtifact {
   readonly fileName: string;
@@ -66,7 +68,19 @@ export async function prepareNativeClassViewArtifacts(
     }]);
   }
   const workspace = parseUmlWorkspaceJson(input, { sourceName: options.sourceName });
-  const { projection, image, umlDi } = await renderNativeClassView(workspace, viewId, options);
+  return packNativeViewArtifacts(await renderNativeClassView(workspace, viewId, options), viewId, format);
+}
+
+export function packNativeViewArtifacts(
+  result: {
+    projection: { workspace: UmlModelWorkspace; diagram: GraphDiagram };
+    image: RenderResult;
+    umlDi?: NativeStructuralUmlDiView;
+  },
+  viewId: string,
+  format: 'svg' | 'png',
+): NativeViewArtifactSet {
+  const { projection, image, umlDi } = result;
   const files = [
     artifact('view.' + format, format === 'svg' ? 'image/svg+xml' : 'image/png',
       format === 'svg' ? image.svg : svgToPng(image.svg)),
@@ -84,7 +98,7 @@ export async function prepareNativeClassViewArtifacts(
   const manifest: NativeViewArtifactManifest = {
     format: 'inkstick.native-view-artifacts', version: 1, viewId,
     renderer: image.renderer, imageFormat: format, width: image.width, height: image.height,
-    nativeUmlVersion: workspace.model.umlVersion, nativeConformance: 'unverified', fullModelValidation: false,
+    nativeUmlVersion: projection.workspace.model.umlVersion, nativeConformance: 'unverified', fullModelValidation: false,
     ...(diagramReceipt ? { umlDi: diagramReceipt } : {}),
     renderFingerprint: createRenderFingerprint(projection.diagram, { renderer: image.renderer, format }),
     files: files.map(({ fileName, mimeType, sha256, bytes }) => ({ fileName, mimeType, sha256, bytes })),
