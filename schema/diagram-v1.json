@@ -578,7 +578,8 @@
                 "default": "participant",
                 "type": "string",
                 "enum": [
-                  "participant"
+                  "participant",
+                  "actor"
                 ]
               }
             },

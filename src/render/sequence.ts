@@ -3,6 +3,7 @@ import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type Point } from './canvas.js';
 import { documentLayout, paintDocument } from './document.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import { actorGeometry, drawActor } from './actor.js';
 
 interface Lifeline {
   participant: Participant;
@@ -47,7 +48,7 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
     const label = wrapMeasured(participant.label ?? participant.id, 220, text);
     const width = Math.max(130, ...label.map(line => text.measure(line) + 30));
     const headerY = 32;
-    const headerHeight = label.length * LINE_HEIGHT + 22;
+    const headerHeight = label.length * LINE_HEIGHT + (participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22);
     return { participant, width, headerY, headerHeight, label, x: 0, start: headerY + headerHeight, end: 0 };
   });
   const indices = new Map(lifelines.map(({ participant }, index) => [participant.id, index]));
@@ -106,8 +107,13 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
 }
 
 function participantHeader(canvas: Canvas, line: Lifeline, y: number, key: string): void {
-  canvas.rectangle(line.x - line.width / 2, y, line.width, line.headerHeight, key);
-  line.label.forEach((text, index) => canvas.text(text, line.x, y + 11 + index * LINE_HEIGHT));
+  const actor = line.participant.kind === 'actor';
+  // UML 2.5.1 §17.3.4.1 keeps message geometry on the lifeline center.
+  // The actor view extends its header before the measured lifeline begins.
+  if (actor) canvas.group('data-sequence-actor="true"', () => drawActor(canvas, line.x, y, key));
+  else canvas.rectangle(line.x - line.width / 2, y, line.width, line.headerHeight, key);
+  const captionTop = y + (actor ? actorGeometry.labelTop : 11);
+  line.label.forEach((text, index) => canvas.text(text, line.x, captionTop + index * LINE_HEIGHT));
 }
 
 function drawRows(canvas: Canvas, layout: SequenceLayout, text: TextMetrics): void {

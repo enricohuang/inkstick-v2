@@ -25,6 +25,8 @@ example lives in [class.ink](../examples/class.ink).
 Sequence text supports participant declarations and aliases, implicit participants,
 and ordinary synchronous, asynchronous and reply arrows. See
 [the lookup conversation](../examples/sequence.ink).
+Use `actor` for a Sequence lifeline with a stick-figure heading. Try the
+[locker conversation](../examples/sequence-actor.ink) with the CLI.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

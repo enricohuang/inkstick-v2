@@ -3,8 +3,8 @@ import type { Message, Participant } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
-const declaration = new RegExp(`^participant\\s+(${identifier})$`, 'i');
-const alias = new RegExp(`^participant\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'i');
+const declaration = new RegExp(`^(participant|actor)\\s+(${identifier})$`, 'i');
+const alias = new RegExp(`^(participant|actor)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'i');
 const signal = new RegExp(`^(${identifier}?)\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${identifier})(?:\\s*:\\s*(.*))?$`, 'd');
 
 export function compileSequence(lines: readonly string[]): TextCompilation {
@@ -14,15 +14,16 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   let envelope: 'none' | 'open' | 'closed' = 'none';
 
-  const add = (id: string, location: SourceLocation, label?: string) => {
+  const add = (id: string, location: SourceLocation, label?: string, kind?: Participant['kind']) => {
     const index = ids.get(id);
     if (index !== undefined) {
       if (label !== undefined) nodes[index]!.label = label;
+      if (kind !== undefined) nodes[index]!.kind = kind;
       return;
     }
     sourceMap[`participants.${nodes.length}`] = location;
     ids.set(id, nodes.length);
-    nodes.push({ id, ...(label !== undefined && { label }), kind: 'participant' });
+    nodes.push({ id, ...(label !== undefined && { label }), kind: kind ?? 'participant' });
   };
 
   for (const [index, raw] of lines.entries()) {
@@ -45,14 +46,16 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
     if (envelope === 'closed') return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
 
+    // PlantUML Sequence “Declaring participant” uses the actor silhouette
+    // while the ID and every message endpoint still identify a lifeline.
     const aliased = alias.exec(line);
     if (aliased) {
-      add(aliased[2]!, location, aliased[1]!.replace(/\\(["\\])/g, '$1'));
+      add(aliased[3]!, location, aliased[2]!.replace(/\\(["\\])/g, '$1'), aliased[1]!.toLowerCase() as Participant['kind']);
       continue;
     }
     const named = declaration.exec(line);
     if (named) {
-      add(named[1]!, location);
+      add(named[2]!, location, undefined, named[1]!.toLowerCase() as Participant['kind']);
       continue;
     }
 
@@ -88,7 +91,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       continue;
     }
 
-    const participant = /^participant\b/i.exec(line);
+    const participant = /^(?:participant|actor)\b/i.exec(line);
     if (participant) {
       return fail('Expected a participant ID or a double-quoted name.',
         'Use a stable ID such as service, or a quoted display name such as "Payment API".', {
@@ -96,7 +99,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           expected: ['participant ID', 'quoted name'],
         });
     }
-    if (/^(?:actor|boundary|control|entity|database|queue|collections|alt|opt|loop|note|activate|deactivate|autonumber|title)\b/i.test(line)) {
+    if (/^(?:boundary|control|entity|database|queue|collections|alt|opt|loop|note|activate|deactivate|autonumber|title)\b/i.test(line)) {
       return fail('This statement is outside the supported Sequence text subset.',
         'Use participant declarations and message arrows.', { code: 'text-unsupported' });
     }

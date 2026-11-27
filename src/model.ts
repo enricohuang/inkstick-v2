@@ -134,7 +134,7 @@ export type GraphDiagram = z.infer<typeof GraphSchema>;
 export type GraphInput = z.input<typeof GraphSchema>;
 export type DiagramOptions = Omit<GraphInput, 'type' | 'nodes' | 'edges'>;
 
-export const participantKinds = ['participant'] as const;
+export const participantKinds = ['participant', 'actor'] as const;
 export const ParticipantSchema = z.strictObject({
   id,
   label: text.optional(),

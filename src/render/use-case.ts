@@ -2,14 +2,9 @@ import type { DiagramNode } from '../model.js';
 import type { Canvas, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
+import { actorGeometry, drawActor } from './actor.js';
 
-const headY = 15;
-const headRadius = 11;
-const armY = 36;
-const armReach = 23;
-const hipY = 53;
-const footY = 73;
-const actorLabelTop = 79;
+const { headY, headRadius, armY, armReach, labelTop: actorLabelTop } = actorGeometry;
 
 export function measureUseCase(
   node: DiagramNode, header: PlacedNode['header'], text: TextMetrics,
@@ -36,13 +31,6 @@ export function drawUseCase(canvas: Canvas, node: PlacedNode): void {
     node.header.forEach(({ text }, index) => canvas.text(text, subject ? x + 20 : centerX, captionTop + index * LINE_HEIGHT,
       undefined, subject ? 'left' : 'center'));
   });
-}
-
-function drawActor(canvas: Canvas, x: number, y: number, id: string): void {
-  canvas.ellipse({ x, y: y + headY }, 2 * headRadius, 2 * headRadius, `${id}:head`);
-  canvas.line([{ x, y: y + headY + headRadius }, { x, y: y + hipY }], `${id}:torso`);
-  canvas.line([{ x: x - armReach, y: y + armY }, { x: x + armReach, y: y + armY }], `${id}:arms`);
-  canvas.line([{ x: x - 20, y: y + footY }, { x, y: y + hipY }, { x: x + 20, y: y + footY }], `${id}:legs`);
 }
 
 export function fitUseCaseEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
