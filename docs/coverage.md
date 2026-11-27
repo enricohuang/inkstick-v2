@@ -47,7 +47,9 @@ and SVG/PNG rendering for the registered diagram families.
 Class JSON and the builder accept structured and literal attribute and
 operation rows, visibility markers, abstract and static modifiers, and
 separate body and constraint compartments. Classifier headers can show template
-parameter labels inline or in a measured dashed box.
+parameter labels inline or in a measured dashed box. AssociationClass boxes
+attach to binary Association paths or n-ary diamonds with an undirected
+dashed line. [Workshop enrolment](../examples/association-class.json)
 
 Class text supports inline or multiline member blocks and `ClassID : member`
 rows. A standalone closing brace ends a multiline block. Recognized visibility,

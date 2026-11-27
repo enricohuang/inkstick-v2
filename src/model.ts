@@ -4,14 +4,14 @@ import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case', 'profile', 'activity', 'state', 'communication', 'interaction-overview', 'flowchart'] as const;
 export const diagramTypes = [...graphTypes, 'sequence', 'timing'] as const;
 export const nodeKinds = [
-  'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'component', 'artifact',
+  'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'association-class', 'component', 'artifact',
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
   'process', 'terminator', 'decision', 'input-output',
   'action', 'object-node', 'initial', 'final', 'flow-final', 'merge', 'state', 'interaction', 'stereotype', 'metaclass',
 ] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation', 'include', 'extend',
-  'control-flow', 'object-flow', 'transition', 'message', 'extension',
+  'control-flow', 'object-flow', 'transition', 'message', 'extension', 'association-class-binding',
 ] as const;
 export type GraphType = typeof graphTypes[number];
 export type DiagramType = typeof diagramTypes[number];
@@ -151,6 +151,7 @@ export const EdgeSchema = z.strictObject({
   endNotation: AssociationEndNotationSchema.optional(),
   navigation: z.enum(['source', 'target', 'both', 'none']).optional(),
   endAdornments: z.strictObject({ source: EndAdornmentSchema, target: EndAdornmentSchema }).optional(),
+  associationClass: id.optional(),
   sourceRole: text.optional(),
   targetRole: text.optional(),
   sourceMultiplicity: text.optional(),

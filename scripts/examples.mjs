@@ -7,6 +7,7 @@ const examples = new Map([
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],
   ['class-template', 'class-template.json'],
+  ['association-class', 'association-class.json'],
   ['communication', 'communication.json'],
   ['component', 'component.ink'],
   ['component-assembly', 'component-assembly.json'],

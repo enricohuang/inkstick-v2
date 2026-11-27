@@ -103,14 +103,22 @@ export function fitTemplateEnds(nodes: readonly PlacedNode[], edges: readonly Pl
       const [owner, portId] = edge.edge[end].split('.');
       const node = templates.get(owner!);
       if (!node) continue;
-      const tip = end === 'from' ? edge.points[0]! : edge.points.at(-1)!;
-      const adjacent = end === 'from' ? edge.points[1]! : edge.points.at(-2)!;
-      const port = portId === undefined ? undefined : node.ports.find(port => port.id === portId);
-      const visible = port ? { x: port.x + port.width / 2, y: port.y + port.height / 2 }
-        : fitTip(node, tip, adjacent);
-      moveEnd(edge.points, end, visible);
+      fitTemplateEndpoint(node, edge.points, end, portId);
     }
   }
+}
+
+export function fitTemplateEndpoint(
+  node: PlacedNode, points: Point[], end: 'from' | 'to', portId?: string,
+): void {
+  if (!node.template || points.length < 2) return;
+  const tip = end === 'from' ? points[0]! : points.at(-1)!;
+  const adjacent = end === 'from' ? points[1]! : points.at(-2)!;
+  const port = portId === undefined ? undefined : node.ports.find(port => port.id === portId);
+  const visible = port
+    ? { x: port.x + port.width / 2, y: port.y + port.height / 2 }
+    : fitTip(node, tip, adjacent);
+  moveEnd(points, end, visible);
 }
 
 export function drawTemplate(canvas: Canvas, node: PlacedNode): void {

@@ -1,0 +1,15 @@
+{
+  "type": "class",
+  "title": "Workshop enrolment",
+  "direction": "right",
+  "nodes": [
+    { "id": "Workshop", "kind": "class" },
+    { "id": "Participant", "kind": "class" },
+    { "id": "Enrolment", "kind": "association-class", "attributes": [{ "name": "confirmed", "type": "Boolean" }] }
+  ],
+  "edges": [{
+    "id": "enrolment", "from": "Participant", "to": "Workshop",
+    "kind": "association", "associationClass": "Enrolment",
+    "sourceRole": "participants", "sourceMultiplicity": "0..*", "targetRole": "workshop", "targetMultiplicity": "1"
+  }]
+}

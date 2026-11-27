@@ -13,7 +13,11 @@ export const containerKinds = new Set<NodeKind>(['package', 'component', 'class'
 export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
 
 export const notation: Record<GraphType, Notation> = {
-  class: { nodes: ['class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association'], edges: [...structural, 'link'], direction: 'down' },
+  class: {
+    nodes: ['class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'association-class'],
+    edges: [...structural, 'link', 'association-class-binding'],
+    direction: 'down',
+  },
   object: {
     nodes: ['object', 'package'], edges: ['link', 'association', 'directed-association', 'dependency', 'realization'], direction: 'right',
   },

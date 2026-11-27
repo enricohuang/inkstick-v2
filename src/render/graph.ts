@@ -18,8 +18,9 @@ import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
+import { associationClassRoutes, type AssociationClassLink } from './association-classes.js';
 import {
-  classifierBody, drawTemplate, fitTemplateEnds, measureTemplate, templateCaption, templateOverhang,
+  classifierBody, drawTemplate, fitTemplateEndpoint, fitTemplateEnds, measureTemplate, templateCaption, templateOverhang,
   type TemplateMetrics,
 } from './templates.js';
 
@@ -63,6 +64,7 @@ export interface GraphLayout {
   nodes: PlacedNode[];
   edges: PlacedEdge[];
   interfaceGlyphs?: AssemblyGlyph[];
+  associationClassLinks?: AssociationClassLink[];
 }
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
@@ -179,14 +181,23 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     const label = edgeLabel(edge);
     return label ? wrapMeasured(label, 220, text, 15) : [];
   });
-  root.edges = diagram.edges.map((edge, index) => {
+  const associationClassRoutesByIndex = associationClassRoutes(diagram, ids, root, graphNodes);
+  root.edges = diagram.edges.flatMap((edge, index): ElkExtendedEdge[] => {
     const lines = captions[index]!;
     const labels = lines.length ? [{
       text: lines.join('\n'), width: Math.max(...lines.map(line => text.measure(line, 15))) + 12,
       height: lines.length * LINE_HEIGHT,
       layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
     }] : undefined;
-    return { id: `edge-${index}`, sources: [ids.get(edge.from)!], targets: [ids.get(edge.to)!], labels };
+    const sources = [ids.get(edge.from)!], targets = [ids.get(edge.to)!];
+    const attachment = associationClassRoutesByIndex.get(index);
+    return attachment
+      ? [
+        { id: `edge-${index}`, sources, targets: [attachment.junction], labels },
+        { id: attachment.tail, sources: [attachment.junction], targets },
+        { id: attachment.link, sources: [attachment.junction], targets: [ids.get(attachment.classifier)!] },
+      ]
+      : [{ id: `edge-${index}`, sources, targets, labels }];
   });
   const result = await new Elk().layout(root);
   const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();
@@ -208,6 +219,12 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       ports: placedPorts(node.node, placed.box.ports ?? [], placed.point, ids),
     };
   });
+  const associationClassLinks: AssociationClassLink[] = [];
+  const routePoints = (id: string): Point[] => {
+    const route = routes.get(id);
+    if (!route) throw new Error(`Layout omitted relationship "${id}".`);
+    return edgePoints(route.edge, positions.get(route.edge.container ?? '')?.point ?? route.scope);
+  };
   const edges: PlacedEdge[] = diagram.edges.map((edge, index) => {
     const placed = routes.get(`edge-${index}`);
     if (!placed) throw new Error(`Layout omitted relationship ${index}.`);
@@ -218,7 +235,13 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       lines: captions[index]!, x: (label.x ?? 0) + offset.x, y: (label.y ?? 0) + offset.y,
       width: label.width ?? 0, height: label.height ?? 0, position: 'center' as const,
     }));
-    return { edge, points: edgePoints(placed.edge, offset), labels };
+    const points = edgePoints(placed.edge, offset);
+    const attachment = associationClassRoutesByIndex.get(index);
+    if (attachment) {
+      points.push(...routePoints(attachment.tail).slice(1));
+      associationClassLinks.push({ edgeIndex: index, classifier: attachment.classifier, points: routePoints(attachment.link) });
+    }
+    return { edge, points, labels };
   });
   fitClassicComponentEnds(nodes, edges);
   fitInterfaceEnds(nodes, edges);
@@ -226,12 +249,19 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   fitWorkflowEnds(nodes, edges);
   fitAssociationHubs(nodes, edges);
   fitTemplateEnds(nodes, edges);
+  if (associationClassLinks.length) {
+    const nodesById = new Map(nodes.map(node => [node.node.id, node]));
+    for (const attachment of associationClassLinks) {
+      fitTemplateEndpoint(nodesById.get(attachment.classifier)!, attachment.points, 'to');
+    }
+  }
   const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
   const size = { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0) };
   placeAssociationLabels(nodes, edges, size, text);
   return {
     ...size, nodes, edges,
     ...(interfaceGlyphs.length && { interfaceGlyphs }),
+    ...(associationClassLinks.length && { associationClassLinks }),
   };
 }
 
@@ -285,7 +315,9 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
       };
       const attrs = `data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="${sourceMarker}" data-target-marker="${targetMarker}"` +
         companion('source') + companion('target');
-      canvas.group(attrs, () => {
+      const binding = edge.kind === 'association-class-binding'
+        ? ` data-association-class="${escapeXml(edge.from)}" data-association="${escapeXml(edge.to)}"` : '';
+      canvas.group(attrs + binding, () => {
         const glyph = glyphByEdge.get(index);
         if (glyph) {
           drawAssembly(canvas, points, glyph, `edge-${index}`, dashed);
@@ -301,6 +333,11 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
         canvas.arrow(fromEnd ? [...points].reverse() : points, fromEnd ? source : target, `edge-${index}`, dashed);
       });
     });
+    for (const link of layout.associationClassLinks ?? []) {
+      const edgeId = diagram.edges[link.edgeIndex]!.id ?? String(link.edgeIndex);
+      canvas.group(`data-association-class="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () =>
+        canvas.line(link.points, `association-class-${link.edgeIndex}`, true));
+    }
     for (const node of layout.nodes) {
       if (node.node.kind === 'package' || node.node.kind === 'system' || node.hasChildren) continue;
       if (node.node.kind === 'association') {

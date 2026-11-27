@@ -222,3 +222,10 @@ For native Property and Parameter defaults, pass `showMemberValues: true`.
 Use `showOperations: true` for Parameter rows and `showInheritedMembers: true`
 for inherited defaults. Prefer an explicit qualified Type for a custom
 default domain. See [Property and Parameter defaults](semantic-resources.md#show-property-and-parameter-defaults).
+
+An AssociationClass uses an `association-class` node for its member box.
+For a binary Association, set the edge's `associationClass` field to the
+box ID. Put the box and both classifiers in the same visual scope. For an
+explicit Association diamond, add an `association-class-binding` edge from
+the box to the diamond. Keep end role and multiplicity fields on the
+Association path or legs. See [the enrolment example](../examples/association-class.json).

@@ -88,6 +88,7 @@
                   "enumeration",
                   "datatype",
                   "association",
+                  "association-class",
                   "component",
                   "artifact",
                   "provided-interface",
@@ -526,7 +527,8 @@
                   "object-flow",
                   "transition",
                   "message",
-                  "extension"
+                  "extension",
+                  "association-class-binding"
                 ]
               },
               "label": {
@@ -697,6 +699,10 @@
                   "target"
                 ],
                 "additionalProperties": false
+              },
+              "associationClass": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
               },
               "sourceRole": {
                 "type": "string",

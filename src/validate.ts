@@ -41,7 +41,7 @@ export function validateModel(input: unknown): ValidationResult {
     return { ok: diagnostics.length === 0, diagram, diagnostics };
   }
   const allowed = notation[diagram.type];
-  const templateOwners = ['class', 'interface', 'enumeration', 'datatype'];
+  const templateOwners = ['class', 'interface', 'enumeration', 'datatype', 'association-class'];
   const nodes = new Map<string, GraphDiagram['nodes'][number]>();
   for (const [index, node] of diagram.nodes.entries()) {
     if (!allowed.nodes.includes(node.kind)) {
@@ -117,6 +117,9 @@ export function validateModel(input: unknown): ValidationResult {
     return node;
   };
   const edgeIds = new Set<string>();
+  const associationClassLinks = new Map<string, number>();
+  const associationKinds = ['association', 'directed-association', 'aggregation', 'composition'];
+  const linkClass = (id: string) => associationClassLinks.set(id, (associationClassLinks.get(id) ?? 0) + 1);
   for (const [index, edge] of diagram.edges.entries()) {
     const path = `edges.${index}`;
     if (edge.guardDisplay !== undefined && edge.guard === undefined) {
@@ -146,6 +149,35 @@ export function validateModel(input: unknown): ValidationResult {
         'Connect two use cases with include/extend. Connect an actor to a use case with an association.');
     }
     const usesPort = edge.from.includes('.') || edge.to.includes('.');
+    if (edge.associationClass !== undefined) {
+      const attachment = `${path}.associationClass`;
+      const box = nodes.get(edge.associationClass);
+      linkClass(edge.associationClass);
+      if (diagram.type !== 'class' || !associationKinds.includes(edge.kind)) {
+        add('association-class-kind', attachment, 'An AssociationClass box attaches to an Association in a Class view.');
+      }
+      if (box?.kind !== 'association-class') {
+        add('association-class-reference', attachment, 'Reference a declared AssociationClass box.');
+      }
+      if (box && (box === source || box === target)) {
+        add('association-class-self', attachment, 'The AssociationClass box cannot also serve as one of this path’s endpoints.');
+      }
+      if (box && source && target && (source.parent !== box.parent || target.parent !== box.parent)) {
+        add('association-class-container', attachment, 'An AssociationClass box and both ends require the same visual parent.');
+      }
+      if (source?.interfaceNotation === 'circle' || target?.interfaceNotation === 'circle') {
+        add('interface-circle-attachment', attachment, 'Use rectangular Interface endpoints for an AssociationClass path.');
+      }
+    }
+    if (edge.kind === 'association-class-binding') {
+      linkClass(edge.from);
+      if (usesPort || source?.kind !== 'association-class' || target?.kind !== 'association') {
+        add('association-class-binding', path, 'The binding connects an AssociationClass box to an Association diamond.');
+      }
+      if (edge.associationClass || edge.endAdornments || edge.style?.line === 'solid') {
+        add('association-class-binding-display', path, 'Use an undirected dashed binding with terminal adornments on the Association legs.');
+      }
+    }
     const instanceLink = source?.kind === 'object' || target?.kind === 'object';
     if (edge.linkNotation && (edge.kind !== 'link' || !instanceLink)) {
       add('link-notation-owner', `${path}.linkNotation`, 'A link view requires a link with an object endpoint in an object or mixed class view.',
@@ -182,6 +214,12 @@ export function validateModel(input: unknown): ValidationResult {
     }
     if (edge.kind === 'generalization' && edge.from === edge.to) {
       add('self-generalization', path, 'An element cannot generalize itself.');
+    }
+  }
+
+  for (const [index, node] of diagram.nodes.entries()) {
+    if (node.kind === 'association-class' && associationClassLinks.get(node.id) !== 1) {
+      add('association-class-link', `nodes.${index}`, 'Attach the AssociationClass box to exactly one Association path or diamond.');
     }
   }
 

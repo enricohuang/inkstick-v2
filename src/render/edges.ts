@@ -15,6 +15,7 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
   delegation: { source: 'none', target: 'none', dashed: false },
   link: { source: 'none', target: 'none', dashed: false },
   association: { source: 'none', target: 'none', dashed: false },
+  'association-class-binding': { source: 'none', target: 'none', dashed: true },
   'directed-association': { source: 'none', target: 'open', dashed: false },
   aggregation: { source: 'diamond', target: 'none', dashed: false },
   composition: { source: 'diamond-filled', target: 'none', dashed: false },
