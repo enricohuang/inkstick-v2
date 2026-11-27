@@ -587,3 +587,23 @@ model, those facts come from the Association's member Properties.
 ```sh
 node dist/cli.js render examples/circulation-ends.json --output circulation.svg
 ```
+
+### Bind binary Associations to native occurrences
+
+Set `showAssociations: true` to project ordinary binary Associations from the
+same native workspace. When a Type is displayed more than once, use
+`occurrence.associationEnds` to select a visible occurrence for each qualified
+member Property. Each end's binding reports its role, effective multiplicity
+and the native source of navigability. The whole–part diamond appears
+opposite the Property that stores the aggregation value.
+[OMG UML 2.5.1 §§9.9.17.7 and 11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-association-view.mjs
+node examples/semantic/library-association-view.mjs --svg > borrowing.svg
+```
+
+Use the [option schema](../schema/association-view-options-v1.json) and the
+[binary end selector schema](../schema/association-end-selectors-v1.json) when
+preparing a workspace. Interface and DataType-family endpoints require their
+respective view options.

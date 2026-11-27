@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "showAssociations": {
+      "description": "Project explicitly selected binary native UML 2.5.1 Associations.",
+      "default": false,
+      "type": "boolean"
+    },
+    "maxAssociationSteps": {
+      "description": "Shared bound for selected Associations, end selectors and captions.",
+      "default": 100000,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    }
+  },
+  "additionalProperties": false,
+  "$id": "https://inkstick.local/schema/association-view-options-v1.json",
+  "title": "Inkstick native Association view options v1"
+}

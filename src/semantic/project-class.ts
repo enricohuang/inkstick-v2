@@ -2,6 +2,7 @@ import { NativeInterfaceViews, parseNativeInterfaceViewOptions, type NativeInter
 import { NativeOperationCaptions, parseNativeOperationViewOptions, type NativeOperationBinding } from './operation-captions.js';
 import { NativeProfileCaptions, type NativeProfileCaptionBinding, type NativeProfileDisplay } from './profile-captions.js';
 import { NativeStructuralTypes, parseNativeStructuralTypeOptions, type NativeStructuralTypeBinding } from './structural-types.js';
+import { NativeAssociationCaptions, parseNativeAssociationViewOptions, type NativeAssociationBinding } from './association-captions.js';
 import { GraphSchema, type GraphDiagram, type DiagramNode, type Member } from '../model.js';
 import { getUmlMetamodelCatalog } from './catalog.js';
 import { immutableData } from './immutable.js';
@@ -21,6 +22,8 @@ export interface NativeClassViewOptions {
   readonly maxInterfaceSteps?: number;
   readonly showStructuralTypes?: boolean;
   readonly maxStructuralSteps?: number;
+  readonly showAssociations?: boolean;
+  readonly maxAssociationSteps?: number;
   readonly profileDisplay?: NativeProfileDisplay;
   readonly nodeStyles?: Readonly<Record<string, NonNullable<DiagramNode['style']>>>;
   readonly maxReferenceFacts?: number;
@@ -53,6 +56,7 @@ export interface NativeClassViewProjection {
   readonly interfaceRealizations?: readonly NativeInterfaceRealizationBinding[];
   readonly profileApplications?: readonly NativeProfileCaptionBinding[];
   readonly structuralTypes?: readonly NativeStructuralTypeBinding[];
+  readonly associations?: readonly NativeAssociationBinding[];
   readonly capabilities: {
     readonly classViewProjection: true;
     readonly operationProjection: boolean;
@@ -126,6 +130,22 @@ export function projectNativeClassView(
         hint: 'Use a native UML 2.5.1 workspace or omit showStructuralTypes.',
       },
     ]);
+  const associationOptions = parseNativeAssociationViewOptions(options);
+  if (
+    associationOptions.showAssociations &&
+    workspace?.model?.umlVersion !== undefined &&
+    workspace.model.umlVersion !== '2.5.1'
+  )
+    throw new SemanticDataError([
+      {
+        severity: 'error',
+        category: 'unsupported-capability',
+        code: 'native-association-view-version',
+        path: '/model/umlVersion',
+        message: 'Association edges support native UML 2.5.1.',
+        hint: 'Use a native UML 2.5.1 workspace or omit showAssociations.',
+      },
+    ]);
   const bound = new SemanticWorkspaceBindings(workspace, {
       maxReferenceFacts: options.maxReferenceFacts,
     }),
@@ -169,6 +189,12 @@ export function projectNativeClassView(
   const structuralTypes = structuralOptions.showStructuralTypes
     ? new NativeStructuralTypes(bound, structuralOptions.maxStructuralSteps)
     : undefined;
+  const associationCaptions = associationOptions.showAssociations
+    ? new NativeAssociationCaptions(bound, associationOptions.maxAssociationSteps, profileCaptions, {
+      showInterfaces: interfaceOptions.showInterfaces,
+      showStructuralTypes: structuralOptions.showStructuralTypes,
+    })
+    : undefined;
   const projectedBindings = bound.projectBindings(viewId);
   const visible = projectedBindings.filter(occurrence => !occurrence.effectiveHidden);
   const interfaceEdges = new Map<string, ReturnType<NativeInterfaceViews['realization']>>();
@@ -205,7 +231,8 @@ export function projectNativeClassView(
     const kind = occurrence.metaclass;
     if (['Class', 'Package', 'Model'].includes(kind) || (interfaceViews && kind === 'Interface') || structuralTypes?.supports(kind)) {
       nodeOccurrences.push(occurrence);
-    } else if (['Generalization', 'Dependency'].includes(kind) || (interfaceViews && kind === 'InterfaceRealization')) {
+    } else if (['Generalization', 'Dependency'].includes(kind) || (interfaceViews && kind === 'InterfaceRealization') ||
+      (associationCaptions && catalog.isSubtypeOf(kind, 'Association'))) {
       edgeOccurrences.push(occurrence);
     }
     else fail(
@@ -218,6 +245,17 @@ export function projectNativeClassView(
   const nodeBindings: NativePresentationBinding[] = [];
   const memberBindings: NativeMemberBinding[] = [];
   const relationshipBindings: NativeRelationshipBinding[] = [];
+  const associationEdges = new Map<string, ReturnType<NativeAssociationCaptions['edge']>>();
+  // An end represented on the edge can also be a classifier's Property.
+  // Build the selected edge captions first to suppress that duplicate row.
+  if (associationCaptions) {
+    for (const occurrence of edgeOccurrences) {
+      if (catalog.isSubtypeOf(occurrence.metaclass, 'Association')) {
+        associationEdges.set(occurrence.id,
+          associationCaptions.edge(occurrence, nodeOccurrences, presentationId(occurrence.id), presentationId));
+      }
+    }
+  }
   const nodes = nodeOccurrences.map(occurrence => {
     if (interfaceViews && occurrence.parent !== undefined) {
       const parent = nodeOccurrences.find((n) => n.id === occurrence.parent);
@@ -271,6 +309,7 @@ export function projectNativeClassView(
         return { ref: reference.ref, resource: reference.resource ?? occurrence.element.resource };
       });
       for (const memberIdentity of ordered) {
+        if (associationCaptions?.representedEnds.has(identityKey(memberIdentity))) continue;
         const property = resolve(memberIdentity);
         if (property.metaclass !== 'Property')
           fail(
@@ -355,6 +394,8 @@ export function projectNativeClassView(
     };
   });
   const edges = edgeOccurrences.map(occurrence => {
+    const association = associationEdges.get(occurrence.id);
+    if (association) return association;
     const realization = interfaceEdges.get(occurrence.id);
     if (realization) {
       relationshipBindings.push(realization.binding);
@@ -443,6 +484,7 @@ export function projectNativeClassView(
     ...(interfaceViews ? { interfaces: interfaceViews.bindings, interfaceRealizations: interfaceViews.realizations } : {}),
     ...(bound.document.model.profileData ? { profileApplications: profileCaptions.bindings } : {}),
     ...(structuralTypes ? { structuralTypes: structuralTypes.bindings } : {}),
+    ...(associationCaptions ? { associations: associationCaptions.bindings } : {}),
     capabilities: {
       classViewProjection: true,
       operationProjection: bound.document.model.umlVersion === '2.5.1',

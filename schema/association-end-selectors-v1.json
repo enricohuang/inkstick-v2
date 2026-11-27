@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "prefixItems": [
+    {
+      "type": "object",
+      "properties": {
+        "end": {
+          "type": "object",
+          "properties": {
+            "resource": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "resource",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        "occurrence": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "end",
+        "occurrence"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "end": {
+          "type": "object",
+          "properties": {
+            "resource": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "resource",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        "occurrence": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "end",
+        "occurrence"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "items": false,
+  "minItems": 2,
+  "maxItems": 2,
+  "$id": "https://inkstick.local/schema/association-end-selectors-v1.json",
+  "title": "Inkstick native binary Association end selectors v1"
+}

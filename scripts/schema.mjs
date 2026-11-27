@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   DiagramSchema, nativeInterfaceViewOptionsSchema, nativeOperationViewOptionsSchema,
   nativeProfileEditRequestSchema, nativeStructuralTypeOptionsSchema,
+  nativeAssociationViewOptionsSchema, associationEndsSchema,
 } from '../dist/index.js';
 
 const directory = new URL('../schema/', import.meta.url);
@@ -31,3 +32,13 @@ const structuralTypes = z.toJSONSchema(nativeStructuralTypeOptionsSchema, { targ
 structuralTypes.$id = 'https://inkstick.local/schema/structural-type-options-v1.json';
 structuralTypes.title = 'Inkstick native structural type view options v1';
 await writeFile(new URL('structural-type-options-v1.json', directory), JSON.stringify(structuralTypes, null, 2) + '\n');
+
+const associationView = z.toJSONSchema(nativeAssociationViewOptionsSchema, { target: 'draft-2020-12', io: 'input' });
+associationView.$id = 'https://inkstick.local/schema/association-view-options-v1.json';
+associationView.title = 'Inkstick native Association view options v1';
+await writeFile(new URL('association-view-options-v1.json', directory), JSON.stringify(associationView, null, 2) + '\n');
+
+const associationEnds = z.toJSONSchema(associationEndsSchema, { target: 'draft-2020-12', io: 'input' });
+associationEnds.$id = 'https://inkstick.local/schema/association-end-selectors-v1.json';
+associationEnds.title = 'Inkstick native binary Association end selectors v1';
+await writeFile(new URL('association-end-selectors-v1.json', directory), JSON.stringify(associationEnds, null, 2) + '\n');
