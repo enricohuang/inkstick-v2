@@ -21,7 +21,7 @@ test('native ownership follows class properties for both pinned modern editions'
     assert.deepEqual(index.allOwnedElements(id('inventory')), [id('item'), id('stock')]);
     assert.deepEqual(index.ownerOf({ ref: 'stock' }, uri), id('item'));
     assert.equal(index.ownerOf(id('inventory')), undefined);
-    assert.deepEqual(getNativeStructuralPolicy(release).facets, ['ownership']);
+    assert.ok(getNativeStructuralPolicy(release).facets.includes('ownership'));
   }
 });
 

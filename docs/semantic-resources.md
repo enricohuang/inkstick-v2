@@ -65,3 +65,18 @@ The facet uses the ownership rules in [OMG UML 2.5.1](https://www.omg.org/spec/U
 §§6.4.1 and 7.2.3.1, and the Element constraints in its [normative XMI](https://www.omg.org/spec/UML/20161101/UML.xmi).
 Its report describes ownership queries. Other native property and behavioral
 validation has its own capability boundary.
+
+## Stored property checks
+
+`NativeStoredPropertyIndex` checks primitive values, enumeration literals,
+reference target types, cardinality and uniqueness against the pinned UML
+2.5 or 2.5.1 property descriptors. Exact real equality compares coefficients
+and exponents. Reference equality uses the resolved resource URI and element
+ID. A declared default permits omission while the stored data remains unchanged.
+
+```sh
+node examples/semantic/billing-validate.mjs
+```
+
+The report covers stored properties. Derived values and whole-model constraints
+have separate checks and capability flags.
