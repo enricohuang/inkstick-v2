@@ -10,6 +10,7 @@ const examples = new Map([
   ['composite-ports', 'composite-ports.json'],
   ['composite-structure', 'composite-structure.json'],
   ['deployment', 'deployment.json'],
+  ['deployment-bindings', 'deployment-bindings.json'],
   ['deployment-text', 'deployment.ink'],
   ['object', 'object.ink'],
   ['package', 'package.ink'],

@@ -102,3 +102,6 @@ hosting scopes with `parent` and retain dependency direction independently of
 placement. See the [parcel tracking example](../examples/deployment.json).
 The [compact version](../examples/deployment.ink) supports `node` and
 `artifact` blocks and the `<<executionEnvironment>>` qualifier.
+The [binding example](../examples/deployment-bindings.json) declares a
+Deployment and a Manifestation with validated role identities and default
+captions. See [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF), §§19.2–19.3.

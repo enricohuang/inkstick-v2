@@ -2,6 +2,7 @@ import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram } from './model.js';
 import { containerKinds, notation, umlPortOwners } from './registry.js';
 import { supportedUmlVersions } from './uml.js';
+import { implementationDiagnostics } from './implementation-policy.js';
 
 export interface ValidationResult {
   ok: boolean;
@@ -130,6 +131,7 @@ export function validateModel(input: unknown): ValidationResult {
   if (!diagram.nodes.length && !diagram.title && !diagram.description && !diagram.emptyView) {
     add('empty-diagram', 'nodes', 'Add at least one node.', 'Use emptyView: true only for an intentional empty graph body.');
   }
+  diagnostics.push(...implementationDiagnostics(diagram, nodes));
   return { ok: diagnostics.length === 0, diagram, diagnostics };
 }
 

@@ -1,0 +1,13 @@
+{
+  "type": "deployment",
+  "title": "Publish the tracking service",
+  "nodes": [
+    { "id": "Bundle", "kind": "artifact", "label": "tracking.tgz" },
+    { "id": "Runtime", "kind": "execution-environment", "label": "Edge runtime" },
+    { "id": "Service", "kind": "component", "label": "Tracking service" }
+  ],
+  "edges": [
+    { "from": "Bundle", "to": "Runtime", "kind": "dependency", "implementationBinding": { "kind": "deployment" } },
+    { "from": "Bundle", "to": "Service", "kind": "dependency", "implementationBinding": { "kind": "implementation" } }
+  ]
+}

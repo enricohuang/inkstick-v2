@@ -101,6 +101,14 @@ export class GraphBuilder {
     return this.connect(client, supplier, 'dependency', options);
   }
 
+  deploy(unit: string, location: string, options: EdgeOptions = {}): this {
+    return this.connect(unit, location, 'dependency', { ...options, implementationBinding: { kind: 'deployment' } });
+  }
+
+  implementArtifact(artifact: string, element: string, options: EdgeOptions = {}): this {
+    return this.connect(artifact, element, 'dependency', { ...options, implementationBinding: { kind: 'implementation' } });
+  }
+
   emptyView(): this {
     this.data.emptyView = true;
     return this;

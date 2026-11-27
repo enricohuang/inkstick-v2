@@ -102,3 +102,11 @@ environment. Use braces to nest `node` and `artifact` declarations.
 Use `diagram deployment` when an empty scope is written with `{}` inline.
 The equivalent [text deployment example](../examples/deployment.ink) shows
 quoted labels with aliases and ordinary association and dependency shafts.
+
+For a resolved deployment, use a `dependency` with
+`implementationBinding: { "kind": "deployment" }`, from an Artifact to a
+Device or ExecutionEnvironment. A Manifestation uses `kind: "implementation"`
+inside the binding and targets a supported PackageableElement. Use
+`deploy(artifact, location)` or `implementArtifact(artifact, element)` in a
+builder. Placement through `parent` and captions such as `«deploy»` are
+independent of these bindings. Omit `label` for the conventional keyword.

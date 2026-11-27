@@ -375,6 +375,32 @@
               "showKindLabel": {
                 "type": "boolean"
               },
+              "implementationBinding": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "deployment",
+                      "implementation",
+                      "residence"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "private",
+                      "protected",
+                      "package"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
               "style": {
                 "type": "object",
                 "properties": {

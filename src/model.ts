@@ -97,6 +97,10 @@ export const EdgeSchema = z.strictObject({
   kind: z.enum(relationKinds),
   label: text.optional(),
   showKindLabel: z.boolean().optional(),
+  implementationBinding: z.strictObject({
+    kind: z.enum(['deployment', 'implementation', 'residence']),
+    visibility: VisibilitySchema.optional(),
+  }).optional(),
   style: z.strictObject({ line: z.enum(['solid', 'dashed']).optional() }).optional(),
   linkNotation: z.enum(linkNotations).optional(),
   layout: EdgeLayoutSchema.optional(),
