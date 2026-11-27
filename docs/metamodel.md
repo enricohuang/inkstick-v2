@@ -212,3 +212,19 @@ attribute bounds using CMOF metadata. See UML 2.2 Infrastructure
 (formal/09-02-04), Superstructure (formal/09-02-02), and machine-readable
 artifacts ptc/08-05-06 through ptc/08-05-12.
 [OMG UML 2.2](https://www.omg.org/spec/UML/2.2/)
+
+### Assemble a UML 2.2 source level
+
+`assembleUml22Metamodel` accepts `L0`, `L1`, `L2`, `L3` or `LM`.
+The result retains the qualified source origins, contextual references and
+type selection evidence. Where a published table supplies a type omitted
+from the source XMI, its clause, URL and digest accompany that evidence.
+The result is a partial structural assembly with the remaining source
+rules listed in `pendingRequired`.
+
+```sh
+node examples/semantic/uml22-source-assembly.mjs L1
+```
+
+The assembly follows the source edition's PackageMerge semantics.
+[OMG UML 2.2 Infrastructure §11.9.3](https://www.omg.org/spec/UML/2.2/Infrastructure/PDF)

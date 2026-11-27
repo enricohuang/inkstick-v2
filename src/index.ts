@@ -231,3 +231,8 @@ export {
   getUml22SourceCatalog, uml22SourceCatalogProfile,
   type Uml22SourceCatalog, type Uml22SourceLevel, type Uml22SourceDependency,
 } from './semantic/native22-catalog.js';
+export {
+  assembleUml22Metamodel, mergeUml22EnumerationLiterals, uml22AssemblyProfile,
+  type Uml22MetamodelAssembly, type Uml22AssemblyNode, type Uml22AssemblyReference, type Uml22AssemblyPending,
+  type Uml22SourceTypeReconstruction,
+} from './semantic/native22-assembly.js';
