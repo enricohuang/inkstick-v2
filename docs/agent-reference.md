@@ -163,3 +163,12 @@ as a transition endpoint. On the source side it selects the scope's
 initial vertex, and on the destination side it selects its final vertex.
 Use `trigger [guard] / effect` as the transition's caption. Try the
 [compact locker state machine](../examples/state.ink).
+
+## Interaction Overview
+
+Use `type: "interaction-overview"` with `interaction` nodes to reference
+named interactions. Control-flow edges connect those frames to decisions,
+merges, and initial or final vertices. Attach a `guard` to a branch when
+it has a condition. The
+[reservation example](../examples/interaction-overview.json) includes a retry
+loop. Render it with `npm run examples -- interaction-overview`.

@@ -17,6 +17,7 @@ const examples = new Map([
   ['deployment-text', 'deployment.ink'],
   ['flowchart', 'flowchart.json'],
   ['flowchart-text', 'flowchart.ink'],
+  ['interaction-overview', 'interaction-overview.json'],
   ['object', 'object.ink'],
   ['package', 'package.ink'],
   ['sequence', 'sequence.ink'],

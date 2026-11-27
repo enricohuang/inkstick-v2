@@ -77,7 +77,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text);
     const plainPart = node.kind === 'part' && ![node.attributes, node.operations, node.body, node.constraints].some(rows => rows.length);
     const deployment = isDeploymentNode(node);
-    const compartments = plainPart || deployment || ['package', 'component', 'artifact', 'system'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
+    const compartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
     const component = componentView(node);
     const decoration = component === 'uml1' ? componentGutter : component === 'uml2' || node.kind === 'artifact' ? 30 : deployment ? deploymentBevel : 0;
     const width = Math.max(
@@ -85,7 +85,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       ...header.map(line => text.measure(line.text) + 40),
       ...compartments.flat().map(row => text.measure(row.text) + row.leadingWidth + 40),
     ) + decoration;
-    const headerHeight = header.length * LINE_HEIGHT + 22 + (node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
+    const headerHeight = header.length * LINE_HEIGHT + 22 + (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
     const height = Math.max(component === 'uml1' ? 50 : 0, headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0));
     return { node, header, headerHeight, width, height, compartments };
   });
@@ -257,6 +257,10 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
         drawWorkflow(canvas, node);
         continue;
       }
+      if (node.node.kind === 'interaction') {
+        drawInteractionReference(canvas, node);
+        continue;
+      }
       const symbol = interfaceSymbol(node.node);
       if (symbol) {
         drawInterfaceSymbol(canvas, node, symbol);
@@ -277,6 +281,19 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   });
   const { width, height } = document;
   return { svg: canvas.svg(width, height), width, height, layout, document };
+}
+
+function drawInteractionReference(canvas: Canvas, { node, x, y, width, height, header }: PlacedNode): void {
+  // UML 2.5.1 §§17.7.4 and 17.10.1.1 use the ref tab for an
+  // InteractionUse. The control-flow endpoints attach to the outer frame.
+  canvas.group(`data-node="${escapeXml(node.id)}" data-kind="interaction"`, () => {
+    canvas.rectangle(x, y, width, height, node.id);
+    canvas.line([{ x, y: y + 26 }, { x: x + 42, y: y + 26 }, { x: x + 54, y: y + 14 }, { x: x + 54, y }], `${node.id}:ref`);
+    canvas.text('ref', x + 10, y + 3, 14, 'left');
+    for (const [index, line] of header.entries()) {
+      canvas.text(line.text, x + width / 2, y + 32 + index * LINE_HEIGHT);
+    }
+  });
 }
 
 function drawClassifierNode(canvas: Canvas, node: PlacedNode): void {

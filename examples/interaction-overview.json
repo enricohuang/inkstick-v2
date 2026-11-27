@@ -1,0 +1,18 @@
+{
+  "type": "interaction-overview",
+  "title": "Fulfill a reservation",
+  "nodes": [
+    {"id": "Start", "kind": "initial", "label": ""},
+    {"id": "Search", "kind": "interaction", "label": "Look up availability"},
+    {"id": "Ready", "kind": "decision", "label": "Reservation accepted?"},
+    {"id": "Confirm", "kind": "interaction", "label": "Send confirmation"},
+    {"id": "End", "kind": "final", "label": ""}
+  ],
+  "edges": [
+    {"from": "Start", "to": "Search", "kind": "control-flow"},
+    {"from": "Search", "to": "Ready", "kind": "control-flow"},
+    {"from": "Ready", "to": "Search", "kind": "control-flow", "guard": "retry"},
+    {"from": "Ready", "to": "Confirm", "kind": "control-flow", "guard": "accepted"},
+    {"from": "Confirm", "to": "End", "kind": "control-flow"}
+  ]
+}
