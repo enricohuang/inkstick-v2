@@ -505,6 +505,13 @@
                   "dependency"
                 ]
               },
+              "realizationType": {
+                "type": "string",
+                "enum": [
+                  "generic",
+                  "interface"
+                ]
+              },
               "layout": {
                 "type": "object",
                 "properties": {

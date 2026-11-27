@@ -169,3 +169,7 @@ export {
   getNativeClassViewCapabilities, nativeOperationViewOptionsSchema, parseNativeOperationViewOptions,
   type NativeOperationBinding, type NativeOperationPartBinding,
 } from './semantic/operation-captions.js';
+export {
+  nativeInterfaceViewOptionsSchema, parseNativeInterfaceViewOptions,
+  type NativeInterfaceBinding, type NativeInterfaceRealizationBinding,
+} from './semantic/interface-views.js';

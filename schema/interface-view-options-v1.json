@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "showInterfaces": {
+      "description": "Opt-in explicitly authored native251 rectangular Interfaces and InterfaceRealizations; default false.",
+      "default": false,
+      "type": "boolean"
+    },
+    "maxInterfaceSteps": {
+      "description": "Shared selected Interface/feature-rule/binding/relation work; default100000.",
+      "default": 100000,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    }
+  },
+  "additionalProperties": false,
+  "$id": "https://inkstick.local/schema/interface-view-options-v1.json",
+  "title": "Inkstick native Interface view options v1"
+}

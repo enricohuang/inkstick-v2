@@ -3,7 +3,7 @@
   "type": "object",
   "properties": {
     "showOperations": {
-      "description": "Opt-in directly owned UML 2.5.1 Class Operation rows.",
+      "description": "Opt-in directly owned UML 2.5.1 Class and selected Interface Operation rows.",
       "default": false,
       "type": "boolean"
     },

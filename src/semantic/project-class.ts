@@ -1,3 +1,4 @@
+import { NativeInterfaceViews, parseNativeInterfaceViewOptions, type NativeInterfaceBinding, type NativeInterfaceRealizationBinding } from './interface-views.js';
 import { NativeOperationCaptions, parseNativeOperationViewOptions, type NativeOperationBinding } from './operation-captions.js';
 import { GraphSchema, type GraphDiagram, type DiagramNode, type Member } from '../model.js';
 import { getUmlMetamodelCatalog } from './catalog.js';
@@ -14,6 +15,8 @@ export interface NativeClassViewOptions {
   readonly showAttributes?: boolean;
   readonly showOperations?: boolean;
   readonly maxOperationSteps?: number;
+  readonly showInterfaces?: boolean;
+  readonly maxInterfaceSteps?: number;
   readonly nodeStyles?: Readonly<Record<string, NonNullable<DiagramNode['style']>>>;
   readonly maxReferenceFacts?: number;
 }
@@ -41,6 +44,8 @@ export interface NativeClassViewProjection {
   readonly members: readonly NativeMemberBinding[];
   readonly relationships: readonly NativeRelationshipBinding[];
   readonly operations?: readonly NativeOperationBinding[];
+  readonly interfaces?: readonly NativeInterfaceBinding[];
+  readonly interfaceRealizations?: readonly NativeInterfaceRealizationBinding[];
   readonly capabilities: {
     readonly classViewProjection: true;
     readonly operationProjection: boolean;
@@ -82,6 +87,22 @@ export function projectNativeClassView(
         hint: 'Keep other native releases unchanged; disable showOperations or supply a native251workspace.',
       },
     ]);
+  const interfaceOptions = parseNativeInterfaceViewOptions(options);
+  if (
+    interfaceOptions.showInterfaces &&
+    workspace?.model?.umlVersion !== undefined &&
+    workspace.model.umlVersion !== '2.5.1'
+  )
+    throw new SemanticDataError([
+      {
+        severity: 'error',
+        category: 'unsupported-capability',
+        code: 'native-interface-view-version',
+        path: '/model/umlVersion',
+        message: 'Interface views support native UML2.5.1 only.',
+        hint: 'Disable showInterfaces or supply a native251workspace;other native releases retain prior behavior.',
+      },
+    ]);
   const bound = new SemanticWorkspaceBindings(workspace, {
       maxReferenceFacts: options.maxReferenceFacts,
     }),
@@ -116,7 +137,22 @@ export function projectNativeClassView(
   const operationCaptions = operationOptions.showOperations
     ? new NativeOperationCaptions(bound.document.model, bound.relations(), operationOptions.maxOperationSteps)
     : undefined;
-  const visible = bound.projectBindings(viewId).filter(occurrence => !occurrence.effectiveHidden);
+  const interfaceViews = interfaceOptions.showInterfaces
+    ? new NativeInterfaceViews(bound, interfaceOptions.maxInterfaceSteps)
+    : undefined;
+  const projectedBindings = bound.projectBindings(viewId);
+  const visible = projectedBindings.filter(occurrence => !occurrence.effectiveHidden);
+  const interfaceEdges = new Map<string, ReturnType<NativeInterfaceViews['realization']>>();
+  if (interfaceViews) {
+    for (const occurrence of projectedBindings) {
+      if (occurrence.metaclass === 'Interface') interfaceViews.select(occurrence);
+    }
+    for (const occurrence of visible) {
+      if (occurrence.metaclass === 'InterfaceRealization') {
+        interfaceEdges.set(occurrence.id, interfaceViews.realization(occurrence, visible, presentationId));
+      }
+    }
+  }
   const nodeOccurrences: UmlBindingProjection[] = [];
   const edgeOccurrences: UmlBindingProjection[] = [];
   const resolve = (identity: UmlModelIdentity): UmlModelElement => {
@@ -137,8 +173,12 @@ export function projectNativeClassView(
   };
 
   for (const occurrence of visible) {
-    if (['Class', 'Package', 'Model'].includes(occurrence.metaclass)) nodeOccurrences.push(occurrence);
-    else if (['Generalization', 'Dependency'].includes(occurrence.metaclass)) edgeOccurrences.push(occurrence);
+    const kind = occurrence.metaclass;
+    if (['Class', 'Package', 'Model'].includes(kind) || (interfaceViews && kind === 'Interface')) {
+      nodeOccurrences.push(occurrence);
+    } else if (['Generalization', 'Dependency'].includes(kind) || (interfaceViews && kind === 'InterfaceRealization')) {
+      edgeOccurrences.push(occurrence);
+    }
     else fail(
       'native-class-metaclass-unavailable',
       `Class-view glyph projection for native '${occurrence.metaclass}' is not implemented.`,
@@ -150,9 +190,24 @@ export function projectNativeClassView(
   const memberBindings: NativeMemberBinding[] = [];
   const relationshipBindings: NativeRelationshipBinding[] = [];
   const nodes = nodeOccurrences.map(occurrence => {
+    if (interfaceViews && occurrence.parent !== undefined) {
+      const parent = nodeOccurrences.find((n) => n.id === occurrence.parent);
+      if (parent?.metaclass === 'Interface')
+        interfaceViews.fail(
+          parent.element,
+          'nestedClassifier',
+          'native-interface-container-unsupported',
+          'Interface classifier containers are outside the rectangular Interface view subset;keep nested classifier data passive or select a separate top-level occurrence.',
+          'unsupported-capability',
+          [occurrence.element],
+        );
+    }
     const element = resolve(occurrence.element);
     const id = presentationId(occurrence.id);
     const classNode = element.metaclass === 'Class';
+    const interfaceNode = element.metaclass === 'Interface';
+    const memberNode = classNode || interfaceNode;
+    if (interfaceNode) interfaceViews!.bind(occurrence, id);
     if (classNode && flag(element, 'isActive'))
       fail(
         'native-active-class-notation-unavailable',
@@ -166,7 +221,7 @@ export function projectNativeClassView(
         '/occurrences',
       );
     const attributes: Member[] = [];
-    if (classNode && options.showAttributes !== false) {
+    if (memberNode && options.showAttributes !== false) {
       const members = bound.relations().referenceSet(occurrence.element, 'ownedAttribute');
       const stored = element.properties.ownedAttribute;
       // UML Features can carry order. An inverse-only reference set cannot
@@ -230,7 +285,8 @@ export function projectNativeClassView(
         attributes.push({ name: property.id, display, literalPrefix: true, displayKind: 'field', static: flag(property, 'isStatic') });
       }
     }
-    const operations = classNode ? operationCaptions?.rows(occurrence.element, id, occurrence.id) : undefined;
+    const operations = memberNode ? operationCaptions?.rows(occurrence.element, id, occurrence.id) : undefined;
+    if (interfaceNode) interfaceViews!.members(attributes.length + (operations?.length ?? 0));
     for (const binding of operationCaptions?.bindings.filter(binding => binding.presentationId === id) ?? []) {
       memberBindings.push({ presentationId: id, memberKey: binding.memberKey, element: binding.operation });
     }
@@ -240,9 +296,9 @@ export function projectNativeClassView(
       : undefined;
     return {
       id,
-      kind: classNode ? 'class' : 'package',
+      kind: interfaceNode ? 'interface' : classNode ? 'class' : 'package',
       label: occurrence.nativeName ?? '',
-      ...(classNode ? { abstract: flag(element, 'isAbstract') } : { container: true }),
+      ...(memberNode ? { abstract: flag(element, 'isAbstract') } : { container: true }),
       ...(element.metaclass === 'Model' ? { stereotype: 'model' } : {}),
       ...(occurrence.parent === undefined ? {} : { parent: presentationId(occurrence.parent) }),
       attributes,
@@ -251,6 +307,11 @@ export function projectNativeClassView(
     };
   });
   const edges = edgeOccurrences.map(occurrence => {
+    const realization = interfaceEdges.get(occurrence.id);
+    if (realization) {
+      relationshipBindings.push(realization.binding);
+      return realization.edge;
+    }
     if (occurrence.parent !== undefined)
       fail(
         'native-relationship-parent-unavailable',
@@ -264,6 +325,19 @@ export function projectNativeClassView(
         'This projection requires one native source and one native target;multi-endpoint relationships remain intact in the model.',
         '/occurrences',
       );
+    const endpointKinds = [resolve(endpoints.sources[0]!).metaclass, resolve(endpoints.targets[0]!).metaclass];
+    if (interfaceViews && endpointKinds.includes('Interface')) {
+      interfaceViews.spend(
+        1 + endpoints.sources.length + endpoints.targets.length + 2 * nodeOccurrences.length + 1,
+      );
+      if (occurrence.metaclass === 'Generalization' && !endpointKinds.every((k) => k === 'Interface'))
+        interfaceViews.fail(
+          occurrence.element,
+          'general',
+          'native-interface-mixed-generalization-unsupported',
+          'Mixed Class/Interface Generalization is outside this projection subset.',
+        );
+    }
     const candidates = (identity: UmlModelIdentity) =>
       nodeOccurrences.filter((o) => identityKey(o.element) === identityKey(identity));
     const source = candidates(endpoints.sources[0]!),
@@ -316,6 +390,7 @@ export function projectNativeClassView(
     members: memberBindings,
     relationships: relationshipBindings,
     ...(operationCaptions ? { operations: operationCaptions.bindings } : {}),
+    ...(interfaceViews ? { interfaces: interfaceViews.bindings, interfaceRealizations: interfaceViews.realizations } : {}),
     capabilities: {
       classViewProjection: true,
       operationProjection: bound.document.model.umlVersion === '2.5.1',

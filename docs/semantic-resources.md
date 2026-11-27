@@ -519,3 +519,21 @@ The [Operation option schema](../schema/operation-view-options-v1.json)
 includes the optional `maxOperationSteps` bound. When an inverse membership
 set leaves several Operations unordered, specify the native
 `ownedOperation` order before rendering.
+
+### Show native Interfaces and their realizations
+
+Set `showInterfaces: true` to show selected UML 2.5.1 Interfaces with
+rectangular notation. The source check requires explicit public visibility
+on the native Interface Features, including those with hidden rows.
+Select `showOperations: true` to include Operation rows. An
+InterfaceRealization binds its implementing Class and Interface contract
+and draws the triangle at the contract. [OMG UML 2.5.1 §§10.4.3–10.4.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-interface-view.mjs
+node examples/semantic/library-interface-view.mjs --svg --excalidraw > lending-contract.svg
+```
+
+The [Interface option schema](../schema/interface-view-options-v1.json)
+includes the `maxInterfaceSteps` bound. Use one visible occurrence per
+directed endpoint in the same view.

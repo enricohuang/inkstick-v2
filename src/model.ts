@@ -113,6 +113,7 @@ export const EdgeSchema = z.strictObject({
   }).optional(),
   style: z.strictObject({ line: z.enum(['solid', 'dashed']).optional() }).optional(),
   linkNotation: z.enum(linkNotations).optional(),
+  realizationType: z.enum(['generic', 'interface']).optional(),
   layout: EdgeLayoutSchema.optional(),
 });
 export type DiagramEdge = z.infer<typeof EdgeSchema>;

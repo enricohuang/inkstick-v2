@@ -130,6 +130,17 @@ export function validateModel(input: unknown): ValidationResult {
       add('classifier-endpoint', path, 'This class relationship requires classifier endpoints, not packages, notes, states or groups.',
         'Use a link with linkNotation for instance presentation.');
     }
+    if (edge.realizationType !== undefined && edge.kind !== 'realization') {
+      add('realization-type-owner', `${path}.realizationType`, 'A realization type requires a true Realization relationship.');
+    }
+    if (edge.kind === 'realization' && edge.realizationType === 'interface') {
+      if (target && target.kind !== 'interface') {
+        add('interface-realization', `${path}.to`, 'InterfaceRealization requires an Interface supplier.');
+      }
+      if (source && !['class', 'component', 'device', 'execution-environment', 'actor', 'usecase'].includes(source.kind)) {
+        add('interface-realization-source', `${path}.from`, 'InterfaceRealization requires a BehavioredClassifier client.');
+      }
+    }
     if (usesPort && edge.kind === 'realization') {
       add('realization-endpoint', path, 'Realization connects semantic elements directly; ports are connector endpoints.', 'Reference the whole element identity.');
     }
