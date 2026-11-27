@@ -51,8 +51,8 @@ export class Canvas {
     this.draw(this.generator.rectangle(x, y, width, height, this.options(`${key}:box`, { type: 'rectangle', width, height }, { fill: paper.node, fillStyle: 'solid' })));
   }
 
-  ellipse(center: Point, width: number, height: number, key: string): void {
-    const paint = this.options(key, { type: 'ellipse', width, height }, { fill: paper.node, fillStyle: 'solid' });
+  ellipse(center: Point, width: number, height: number, key: string, solidInk = false): void {
+    const paint = this.options(key, { type: 'ellipse', width, height }, { fill: solidInk ? this.backend.ink : paper.node, fillStyle: 'solid' });
     this.draw(this.generator.ellipse(center.x, center.y, width, height, paint));
   }
 

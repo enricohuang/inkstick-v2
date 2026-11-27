@@ -61,6 +61,7 @@
             "package",
             "deployment",
             "use-case",
+            "activity",
             "flowchart"
           ]
         },
@@ -95,7 +96,12 @@
                   "process",
                   "terminator",
                   "decision",
-                  "input-output"
+                  "input-output",
+                  "action",
+                  "object-node",
+                  "initial",
+                  "final",
+                  "flow-final"
                 ]
               },
               "parent": {
@@ -377,7 +383,8 @@
                   "delegation",
                   "include",
                   "extend",
-                  "control-flow"
+                  "control-flow",
+                  "object-flow"
                 ]
               },
               "label": {

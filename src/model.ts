@@ -1,16 +1,17 @@
 import { z } from 'zod';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
-export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case', 'flowchart'] as const;
+export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case', 'activity', 'flowchart'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
 export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact',
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
   'process', 'terminator', 'decision', 'input-output',
+  'action', 'object-node', 'initial', 'final', 'flow-final',
 ] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation', 'include', 'extend',
-  'control-flow',
+  'control-flow', 'object-flow',
 ] as const;
 export type GraphType = typeof graphTypes[number];
 export type DiagramType = typeof diagramTypes[number];

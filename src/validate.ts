@@ -103,6 +103,10 @@ export function validateModel(input: unknown): ValidationResult {
     }
     const source = resolveEndpoint(edge.from, `${path}.from`);
     const target = resolveEndpoint(edge.to, `${path}.to`);
+    if (edge.kind === 'control-flow' && (source?.kind === 'object-node' || target?.kind === 'object-node')) {
+      add('object-node-flow', `${path}.kind`, 'ObjectNodes carry object flow rather than control flow.',
+        'Use object-flow for a connection incident on an ObjectNode.');
+    }
     if ((edge.kind === 'include' || edge.kind === 'extend') && (source?.kind !== 'usecase' || target?.kind !== 'usecase')) {
       add('usecase-relationship', path, `${edge.kind} must connect two use cases.`,
         'Connect two use cases with include/extend. Connect an actor to a use case with an association.');

@@ -3,12 +3,19 @@ import type { Canvas, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 
-export const workflowShapes = new Set<DiagramNode['kind']>(['process', 'terminator', 'decision', 'input-output']);
+const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
+export const workflowShapes = new Set<DiagramNode['kind']>([
+  'process', 'terminator', 'decision', 'input-output', 'action', 'object-node', ...boundaries,
+]);
 const slope = 18;
 
 export function measureWorkflow(
   node: DiagramNode, header: PlacedNode['header'], text: TextMetrics,
 ): Pick<PlacedNode, 'node' | 'header' | 'width' | 'height' | 'headerHeight' | 'compartments'> {
+  if (boundaries.has(node.kind)) {
+    const size = node.kind === 'initial' ? 24 : 32;
+    return { node, header: [], width: size, height: size, headerHeight: size, compartments: [] };
+  }
   const lines = header.map(row => row.text);
   const labelWidth = Math.max(...lines.map(line => text.measure(line)), 0);
   const labelHeight = lines.length * LINE_HEIGHT;
@@ -33,23 +40,41 @@ function corners({ node, x, y, width, height }: PlacedNode): Point[] {
 }
 
 function cornerRadius(node: PlacedNode): number {
-  return Math.min(30, node.width / 2, node.height / 2);
+  return Math.min(node.node.kind === 'action' ? 14 : 30, node.width / 2, node.height / 2);
 }
 
 export function drawWorkflow(canvas: Canvas, node: PlacedNode): void {
   const { id, kind } = node.node;
   const { x, y, width, height } = node;
   canvas.group(`data-node="${escapeXml(id)}" data-kind="${kind}" data-workflow-shape="${kind}"`, () => {
-    if (kind === 'process') canvas.rectangle(x, y, width, height, id);
-    else if (kind === 'terminator') canvas.roundedRectangle(x, y, width, height, cornerRadius(node), id);
+    if (boundaries.has(kind)) {
+      drawActivityBoundary(canvas, node);
+      return;
+    }
+    if (kind === 'process' || kind === 'object-node') canvas.rectangle(x, y, width, height, id);
+    else if (kind === 'terminator' || kind === 'action') canvas.roundedRectangle(x, y, width, height, cornerRadius(node), id);
     else canvas.outline(corners(node), id);
     const top = y + (height - node.header.length * LINE_HEIGHT) / 2;
     node.header.forEach(({ text }, index) => canvas.text(text, x + width / 2, top + index * LINE_HEIGHT));
   });
 }
 
+function drawActivityBoundary(canvas: Canvas, { node, x, y, width, height }: PlacedNode): void {
+  const center = { x: x + width / 2, y: y + height / 2 };
+  // OMG UML 2.5.1 §15.3.4 distinguishes terminating the Activity from
+  // terminating one flow. Paint the final ring and flow-final cross separately.
+  canvas.ellipse(center, width, height, node.id, node.kind === 'initial');
+  if (node.kind === 'final') canvas.ellipse(center, width - 11, height - 11, `${node.id}:inner`, true);
+  if (node.kind === 'flow-final') {
+    for (const side of [-1, 1]) canvas.line([
+      { x: center.x - 8, y: center.y + side * 8 }, { x: center.x + 8, y: center.y - side * 8 },
+    ], `${node.id}:cross:${side}`);
+  }
+}
+
 export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const shapes = new Map(nodes.filter(({ node }) => workflowShapes.has(node.kind) && node.kind !== 'process').map(node => [node.node.id, node]));
+  const shapes = new Map(nodes.filter(({ node }) => workflowShapes.has(node.kind) && node.kind !== 'process' && node.kind !== 'object-node')
+    .map(node => [node.node.id, node]));
   if (!shapes.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {
     const node = shapes.get(edge[end]);
@@ -60,7 +85,7 @@ export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly Pl
     const horizontal = Math.abs(next.x - point.x) >= Math.abs(next.y - point.y);
     // Preserve the perpendicular coordinate on both sides of the edge.
     // In particular, an offset branch into a diamond meets its sloping face.
-    points[index] = node.node.kind === 'terminator'
+    points[index] = boundaries.has(node.node.kind) || node.node.kind === 'terminator' || node.node.kind === 'action'
       ? roundedReception(node, point, horizontal)
       : polygonReception(corners(node), point, next, horizontal);
   }

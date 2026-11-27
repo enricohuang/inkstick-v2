@@ -52,7 +52,7 @@ test('the published input schema declares v1 Class input and default spacing', a
   const schema = JSON.parse(await readFile(new URL('../schema/diagram-v1.json', import.meta.url), 'utf8'));
   const graph = (schema.oneOf ?? schema.anyOf).find(option => option.properties.type.enum?.includes('class'));
   assert.equal(graph.properties.version.const, 1);
-  assert.deepEqual(graph.properties.type.enum, ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case', 'flowchart']);
+  assert.deepEqual(graph.properties.type.enum, ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case', 'activity', 'flowchart']);
   assert.equal(graph.properties.spacing.default, 64);
   assert.equal(graph.additionalProperties, false);
 });

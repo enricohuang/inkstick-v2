@@ -49,6 +49,22 @@ export class GraphBuilder {
     return this.node('decision', id, label, options);
   }
 
+  action(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('action', id, label, options);
+  }
+
+  objectNode(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('object-node', id, label, options);
+  }
+
+  initial(id = 'start', options: NodeOptions = {}): this {
+    return this.node('initial', id, '', options);
+  }
+
+  final(id = 'end', options: NodeOptions = {}): this {
+    return this.node('final', id, '', options);
+  }
+
   component(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('component', id, label, options);
   }

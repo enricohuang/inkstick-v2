@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { render, rendererNames, svgToPng } from '@inkstick/core';
 
 const examples = new Map([
+  ['activity', 'activity.json'],
   ['class', 'class.ink'],
   ['component', 'component.ink'],
   ['component-assembly', 'component-assembly.json'],

@@ -135,3 +135,9 @@ between `:` and `;` and use `start`, `stop` or `end` for terminators. An
 arrow caption such as `-> accepted;` goes on the next connection. Try the
 [package registration example](../examples/flowchart.ink) with
 `npm run examples -- flowchart-text`.
+
+For UML Activities, use `type: "activity"`, `action` and `object-node`.
+Connect an object node with `object-flow`. Use `initial` to start the
+activity, `final` to finish it, and `flow-final` to terminate one flow.
+Try the [parcel preparation example](../examples/activity.json) and see
+[OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF), §§15.3.4 and 15.4.4.

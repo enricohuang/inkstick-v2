@@ -1,0 +1,19 @@
+{
+  "type": "activity",
+  "title": "Prepare a parcel for pickup",
+  "nodes": [
+    { "id": "Start", "kind": "initial", "label": "" },
+    { "id": "Order", "kind": "action", "label": "Read the pickup order" },
+    { "id": "Code", "kind": "object-node", "label": "Pickup code" },
+    { "id": "Print", "kind": "action", "label": "Print the label" },
+    { "id": "Ready", "kind": "final", "label": "" },
+    { "id": "Cancel", "kind": "flow-final", "label": "" }
+  ],
+  "edges": [
+    { "from": "Start", "to": "Order", "kind": "control-flow" },
+    { "from": "Order", "to": "Code", "kind": "object-flow" },
+    { "from": "Code", "to": "Print", "kind": "object-flow" },
+    { "from": "Print", "to": "Ready", "kind": "control-flow" },
+    { "from": "Order", "to": "Cancel", "kind": "control-flow", "guard": "order withdrawn" }
+  ]
+}
