@@ -7,8 +7,8 @@ export interface Notation {
 }
 
 const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency'] as const;
-export const containerKinds = new Set<NodeKind>(['package', 'component', 'class', 'part']);
-export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part']);
+export const containerKinds = new Set<NodeKind>(['package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment']);
+export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
 
 export const notation: Record<GraphType, Notation> = {
   class: { nodes: ['class', 'object', 'package', 'interface', 'enumeration', 'datatype'], edges: [...structural, 'link'], direction: 'down' },
@@ -21,6 +21,10 @@ export const notation: Record<GraphType, Notation> = {
     edges: ['connector', 'assembly', 'delegation', 'dependency', 'realization'], direction: 'right',
   },
   package: { nodes: ['package', 'class', 'interface', 'enumeration', 'datatype', 'component'], edges: ['dependency', 'realization', 'import', 'merge'], direction: 'right' },
+  deployment: {
+    nodes: ['device', 'execution-environment', 'artifact', 'component', 'package', 'provided-interface'],
+    edges: ['association', 'dependency', 'realization', 'link'], direction: 'right',
+  },
 };
 
 export function defaultRelation(type: GraphType): RelationKind {

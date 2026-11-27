@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
-export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package'] as const;
+export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package', 'deployment'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
-export const nodeKinds = ['class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact', 'provided-interface', 'required-interface', 'part'] as const;
+export const nodeKinds = [
+  'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact',
+  'provided-interface', 'required-interface', 'part', 'device', 'execution-environment',
+] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation',
 ] as const;

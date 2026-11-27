@@ -13,6 +13,7 @@ import { documentLayout, paintDocument } from './document.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
+import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 
@@ -63,20 +64,22 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     // measures the text and keeps the class-like label separate from the ID.
     const keywords: Partial<Record<DiagramNode['kind'], string>> = {
       interface: '«interface»', enumeration: '«enumeration»', datatype: '«dataType»',
+      device: '«device»', 'execution-environment': '«executionEnvironment»', artifact: '«artifact»',
     };
     const keyword = keywords[node.kind];
     const header = [...(keyword ? [keyword] : []), ...wrapMeasured(caption, 340, text)]
       .map(value => ({ text: value, underline: node.kind === 'object' }));
     const plainPart = node.kind === 'part' && ![node.attributes, node.operations, node.body, node.constraints].some(rows => rows.length);
-    const compartments = plainPart || ['package', 'component', 'artifact'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
+    const deployment = isDeploymentNode(node);
+    const compartments = plainPart || deployment || ['package', 'component', 'artifact'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
     const component = componentView(node);
-    const decoration = component === 'uml1' ? componentGutter : component === 'uml2' || node.kind === 'artifact' ? 30 : 0;
+    const decoration = component === 'uml1' ? componentGutter : component === 'uml2' || node.kind === 'artifact' ? 30 : deployment ? deploymentBevel : 0;
     const width = Math.max(
-      node.kind === 'package' || component || node.kind === 'artifact' || node.kind === 'part' ? 144 : 192,
+      node.kind === 'package' || component || node.kind === 'artifact' || node.kind === 'part' || deployment ? 144 : 192,
       ...header.map(line => text.measure(line.text) + 40),
       ...compartments.flat().map(row => text.measure(row.text) + row.leadingWidth + 40),
     ) + decoration;
-    const headerHeight = header.length * LINE_HEIGHT + 22 + (node.kind === 'package' ? 18 : 0);
+    const headerHeight = header.length * LINE_HEIGHT + 22 + (node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
     const height = Math.max(component === 'uml1' ? 50 : 0, headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0));
     return { node, header, headerHeight, width, height, compartments };
   });
@@ -198,7 +201,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
     const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.hasChildren).sort((a, b) => a.depth - b.depth);
     for (const node of frames) {
-      if (node.node.kind === 'component') {
+      if (isDescriptionNode(node.node)) {
         drawDescriptionNode(canvas, node);
         continue;
       }
@@ -239,7 +242,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
         drawInterfaceSymbol(canvas, node, symbol);
         continue;
       }
-      if (node.node.kind === 'component' || node.node.kind === 'artifact') {
+      if (isDescriptionNode(node.node)) {
         drawDescriptionNode(canvas, node);
         continue;
       }
@@ -285,9 +288,16 @@ function drawDescriptionNode(canvas: Canvas, node: PlacedNode): void {
   canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
     const style = componentView(node.node);
     if (style) drawComponent(canvas, node, style);
-    else drawArtifact(canvas, node);
-    const shift = style === 'uml1' ? componentGutter / 2 : style === 'uml2' || node.node.kind === 'artifact' ? -12 : 0;
+    else if (node.node.kind === 'artifact') drawArtifact(canvas, node);
+    else drawDeploymentNode(canvas, node);
+    const deployment = isDeploymentNode(node.node);
+    const shift = style === 'uml1' ? componentGutter / 2 : style === 'uml2' || node.node.kind === 'artifact' ? -12 : deployment ? -deploymentBevel / 2 : 0;
+    const captionTop = node.y + 11 + (deployment ? deploymentBevel : 0);
     node.header.forEach(({ text }, index) =>
-      canvas.text(text, node.x + node.width / 2 + shift, node.y + 11 + index * LINE_HEIGHT));
+      canvas.text(text, node.x + node.width / 2 + shift, captionTop + index * LINE_HEIGHT));
   });
+}
+
+function isDescriptionNode(node: DiagramNode): boolean {
+  return node.kind === 'component' || node.kind === 'artifact' || isDeploymentNode(node);
 }

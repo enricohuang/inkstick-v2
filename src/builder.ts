@@ -41,6 +41,10 @@ export class GraphBuilder {
     return this.node('part', id, label, options);
   }
 
+  device(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('device', id, label, options);
+  }
+
   artifact(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('artifact', id, label, options);
   }

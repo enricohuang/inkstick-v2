@@ -4,6 +4,10 @@
 | --- | --- | --- |
 | Class | Named Classes, Association and Generalization | Measured Class boxes and orthogonal connections |
 | Object | Named instances, slot rows and links | Underlined captions and measured link routes |
+| Component | Components, artifacts, named interfaces and connectors | Three component views and route-oriented assembly symbols |
+| Composite Structure | Structured classifiers, parts, ports and delegation | Nested parts and owned port attachments |
+| Package | Package scopes, dependencies, import and merge | Tabbed frames and compound routes |
+| Deployment | Devices, execution environments and artifacts | Three-faced node silhouettes and nested placement |
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout
@@ -21,14 +25,14 @@ Sequence text supports participant declarations and aliases, implicit participan
 and ordinary synchronous, asynchronous and reply arrows. See
 [the lookup conversation](../examples/sequence.ink).
 
-PNG is available for both families. SVG is the measured source scene for PNG,
+PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.
 
-Both families offer the `inkstick` and `excalidraw` rendering backends for SVG
+The families offer the `inkstick` and `excalidraw` rendering backends for SVG
 and PNG. Each backend carries its own font measurements into layout and paint.
 
 The stdio MCP server exposes notation discovery, diagram schema, validation,
-and SVG/PNG rendering for these two diagram families.
+and SVG/PNG rendering for the registered diagram families.
 
 Class JSON and the builder accept structured and literal attribute and
 operation rows, visibility markers, abstract and static modifiers, and
@@ -92,3 +96,7 @@ component boundary and delegates it to an internal part. Ports can share local
 IDs across different owners, and ELK keeps their requested boundary sides.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
+
+Deployment uses cube-shaped devices and execution environments. Model the
+hosting scopes with `parent` and retain dependency direction independently of
+placement. See the [parcel tracking example](../examples/deployment.json).

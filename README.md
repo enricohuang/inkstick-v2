@@ -115,6 +115,17 @@ uses named ball and socket symbols for the provided and required interfaces.
 npm run examples -- component component-interfaces
 ```
 
+## Composite Structure and Deployment
+
+The [port example](examples/composite-ports.json) connects a public port to a
+part inside a component. The [deployment example](examples/deployment.json)
+shows software artifacts inside an execution environment and a channel
+between devices.
+
+```sh
+npm run examples -- composite-ports deployment
+```
+
 ## Sequence diagrams
 
 [Sequence JSON](examples/sequence.json) records the participants and ordered

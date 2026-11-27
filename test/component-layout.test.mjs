@@ -15,8 +15,8 @@ test('Component builder preserves containment and canonical relationship roles',
   assert.equal(result.edges[0].to, 'Contract');
 });
 
-test('Artifact nodes cannot become visual containers', () => {
-  const result = validateModel({ ...input, nodes: [{ id: 'Contract', kind: 'artifact' }, { id: 'Server', kind: 'component', parent: 'Contract' }], edges: [] });
+test('provided interfaces cannot become visual containers', () => {
+  const result = validateModel({ ...input, nodes: [{ id: 'Contract', kind: 'provided-interface' }, { id: 'Server', kind: 'component', parent: 'Contract' }], edges: [] });
   assert.deepEqual(result.diagnostics.map(({ code, path }) => [code, path]), [['invalid-parent', 'nodes.1.parent']]);
 });
 

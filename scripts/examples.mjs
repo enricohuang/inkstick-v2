@@ -9,6 +9,7 @@ const examples = new Map([
   ['component-provided', 'component-provided.ink'],
   ['composite-ports', 'composite-ports.json'],
   ['composite-structure', 'composite-structure.json'],
+  ['deployment', 'deployment.json'],
   ['object', 'object.ink'],
   ['package', 'package.ink'],
   ['sequence', 'sequence.ink'],

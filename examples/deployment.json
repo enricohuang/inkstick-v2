@@ -1,0 +1,16 @@
+{
+  "type": "deployment",
+  "title": "Parcel tracking deployment",
+  "nodes": [
+    { "id": "Edge", "kind": "device", "label": "Edge computer" },
+    { "id": "Runtime", "kind": "execution-environment", "label": "JavaScript runtime", "parent": "Edge" },
+    { "id": "Service", "kind": "artifact", "label": "tracking.tgz", "parent": "Runtime" },
+    { "id": "Manifest", "kind": "artifact", "label": "manifest.json", "parent": "Service" },
+    { "id": "Store", "kind": "device", "label": "Tracking store" },
+    { "id": "Migration", "kind": "artifact", "label": "schema.sql" }
+  ],
+  "edges": [
+    { "from": "Edge", "to": "Store", "kind": "association", "label": "secure channel" },
+    { "from": "Migration", "to": "Store", "kind": "dependency", "label": "«deploy»" }
+  ]
+}

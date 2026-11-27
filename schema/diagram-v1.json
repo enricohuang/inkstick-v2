@@ -58,7 +58,8 @@
             "object",
             "component",
             "composite-structure",
-            "package"
+            "package",
+            "deployment"
           ]
         },
         "nodes": {
@@ -83,7 +84,9 @@
                   "artifact",
                   "provided-interface",
                   "required-interface",
-                  "part"
+                  "part",
+                  "device",
+                  "execution-environment"
                 ]
               },
               "parent": {

@@ -90,3 +90,8 @@ The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly
 named ball and socket nodes, the assembly retains each symbol's identity.
 Try the [assembly example](../examples/component-assembly.json).
+
+Use `type: "deployment"` for artifacts, devices and execution environments.
+For example, set an artifact's `parent` to the execution environment that
+hosts it. A device or execution environment can own ports. Draw a channel
+between devices with an `association`. See the [deployment example](../examples/deployment.json).
