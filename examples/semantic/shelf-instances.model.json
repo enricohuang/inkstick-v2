@@ -1,0 +1,19 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:shelf-instances",
+    "elements": [
+      { "id": "Shelf", "metaclass": "Class", "properties": { "ownedAttribute": [{ "ref": "item" }] } },
+      { "id": "item", "metaclass": "Property", "properties": { "type": [{ "ref": "Book" }] } },
+      { "id": "Book", "metaclass": "Class", "properties": {} },
+      { "id": "Manual", "metaclass": "Class", "properties": { "generalization": [{ "ref": "ManualIsBook" }] } },
+      { "id": "ManualIsBook", "metaclass": "Generalization", "properties": { "general": [{ "ref": "Book" }] } },
+      { "id": "LocalShelf", "metaclass": "InstanceSpecification", "properties": { "classifier": [{ "ref": "Shelf" }], "slot": [{ "ref": "ShelfItem" }] } },
+      { "id": "ShelfItem", "metaclass": "Slot", "properties": { "definingFeature": [{ "ref": "item" }], "value": [{ "ref": "ItemValue" }] } },
+      { "id": "ItemValue", "metaclass": "InstanceValue", "properties": { "instance": [{ "ref": "WorkshopManual" }] } },
+      { "id": "WorkshopManual", "metaclass": "InstanceSpecification", "properties": { "classifier": [{ "ref": "Manual" }] } }
+    ]
+  }]
+}

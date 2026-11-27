@@ -177,3 +177,14 @@ batch has a shared work limit, and String results have a length limit.
 Run [shipping-label.mjs](../examples/semantic/shipping-label.mjs) to combine two
 String literals and read an Integer beyond JavaScript's safe integer range.
 See OMG UML 2.5.1 §§8.2.3, 8.6.17 and 8.6.22.
+
+## Instance slots
+
+`NativeInstanceIndex` checks each Slot against the slottable features of its
+InstanceSpecification's classifiers. The defining feature uses a qualified
+identity. An InstanceValue supplies the identity of the represented instance.
+The index checks its declared classifiers against the feature type and counts
+known values against the native multiplicity.
+
+Run [shelf-instances.mjs](../examples/semantic/shelf-instances.mjs) to check a
+shelf whose book slot contains a manual. See OMG UML 2.5.1 §9.8.3.
