@@ -243,3 +243,8 @@ export {
 export {
   inspectUmlMetamodelSource, type UmlMetamodelSourceQuery, type UmlMetamodelSourceInspection,
 } from './semantic/source-inspect.js';
+export {
+  NativeActivityIndex, type NativeActivityDecision, type NativeObjectFlowSemanticDecision,
+  type NativeObjectNodeSemanticDecision, type NativeDecisionNodeSemanticDecision, type NativeActivitySourceIssue,
+  type NativeActivityReport,
+} from './semantic/activities.js';

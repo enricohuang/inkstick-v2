@@ -993,3 +993,25 @@ node examples/semantic/parcel-package-expansion.mjs --model |
   node dist/cli.js semantic-inspect - --json --package-merge-expansions \
     '[{"receiving":{"resource":"urn:example:parcel-merge","ref":"Dispatch"},"mode":"normalize"}]'
 ```
+
+### Check native Activity facts
+
+Build the package, then run the parcel example.
+
+```sh
+node examples/semantic/parcel-activity-inspection.mjs
+```
+
+`NativeActivityIndex` looks up an Activity's native containment using
+qualified references. Its report includes source rule IDs and locations for
+selected checks on Activity edges, parameters, groups, and ObjectNodes. With
+`controlNodeChecks: true`, it also checks selected control nodes and decision
+input signatures. The default report omits those checks.
+
+ObjectFlow checks follow control nodes to the nearest object endpoints, where
+the declared Types and bounds are available. The report keeps published
+`DecisionNode` expressions and their separate prose obligations visible when
+they disagree. These checks follow [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+§§15.2.3.4, 15.3.3.6, 15.4.3.1, and the metaclass constraints in §15.7. A
+`pass-facet` result covers the reported static rules. An exhausted work budget
+or unavailable interpretation yields `inconclusive`.
