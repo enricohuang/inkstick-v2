@@ -1,0 +1,297 @@
+import { GraphSchema, type GraphDiagram, type DiagramNode, type Member } from '../model.js';
+import { getUmlMetamodelCatalog } from './catalog.js';
+import { immutableData } from './immutable.js';
+import { NativeMultiplicityIndex } from './multiplicity.js';
+import { SemanticDataError, SemanticReferenceIndex, type SemanticDiagnostic, type UmlModelElement } from './resources.js';
+import { SemanticWorkspaceBindings, type UmlModelWorkspace, type UmlBindingProjection } from './workspace.js';
+import type { UmlModelIdentity } from './ownership.js';
+
+export interface NativeClassViewOptions {
+  readonly direction?: GraphDiagram['direction'];
+  readonly theme?: GraphDiagram['theme'];
+  readonly seed?: number;
+  readonly showAttributes?: boolean;
+  readonly nodeStyles?: Readonly<Record<string, NonNullable<DiagramNode['style']>>>;
+  readonly maxReferenceFacts?: number;
+}
+export interface NativePresentationBinding {
+  readonly presentationId: string;
+  readonly occurrenceId: string;
+  readonly element: UmlModelIdentity;
+}
+export interface NativeMemberBinding {
+  readonly presentationId: string;
+  readonly memberKey: string;
+  readonly element: UmlModelIdentity;
+}
+export interface NativeRelationshipBinding extends NativePresentationBinding {
+  readonly sources: readonly UmlModelIdentity[];
+  readonly targets: readonly UmlModelIdentity[];
+  readonly sourceOccurrenceId: string;
+  readonly targetOccurrenceId: string;
+}
+export interface NativeClassViewProjection {
+  readonly workspace: UmlModelWorkspace;
+  readonly viewId: string;
+  readonly diagram: GraphDiagram;
+  readonly nodes: readonly NativePresentationBinding[];
+  readonly members: readonly NativeMemberBinding[];
+  readonly relationships: readonly NativeRelationshipBinding[];
+  readonly capabilities: {
+    readonly classViewProjection: true;
+    readonly operationProjection: boolean;
+    readonly fullModelValidation: false;
+    readonly umlDiagramInterchange: false;
+  };
+}
+const identityKey = (identity: UmlModelIdentity) => JSON.stringify([identity.resource, identity.ref]);
+// Encode UTF16 code units injectively,including JSON's possible lone surrogates.
+// Rendering IDs have a stricter alphabet than semantic/occurrence identities.
+const presentationId = (id: string) =>
+  'occ_' +
+  Array.from({ length: id.length }, (_, i) => id.charCodeAt(i).toString(16).padStart(4, '0')).join('');
+const visibilitySymbols: Record<string, string> = {
+  public: '+',
+  private: '−',
+  protected: '#',
+  package: '~',
+};
+
+export function projectNativeClassView(
+  workspace: UmlModelWorkspace,
+  viewId: string,
+  options: NativeClassViewOptions = {},
+): NativeClassViewProjection {
+  const bound = new SemanticWorkspaceBindings(workspace, {
+      maxReferenceFacts: options.maxReferenceFacts,
+    }),
+    view = bound.view(viewId);
+  const viewIndex = bound.document.views.findIndex((v) => v.id === viewId),
+    path = `/views/${viewIndex}`;
+  const fail = (
+    code: string,
+    message: string,
+    suffix: string = '',
+    category: SemanticDiagnostic['category'] = 'unsupported-capability',
+  ): never => {
+    throw new SemanticDataError([
+      {
+        severity: 'error',
+        category,
+        code,
+        message,
+        path: path + suffix,
+        hint:
+          category === 'inconclusive'
+            ? 'Supply the native ordered reference array;record storage order is not a semantic order.'
+            : 'Use an implemented Class-view projection or provide unambiguous visible bindings;the native workspace is preserved.',
+      },
+    ]);
+  };
+  if (view.kind !== undefined && view.kind !== 'class')
+    fail('native-view-kind-unavailable', `Class projection cannot render view kind '${view.kind}'.`, '/kind');
+  const catalog = getUmlMetamodelCatalog(bound.document.model.umlVersion),
+    references = new SemanticReferenceIndex(bound.document.model),
+    multiplicities = new NativeMultiplicityIndex(bound.document.model);
+  const visible = bound.projectBindings(viewId).filter(occurrence => !occurrence.effectiveHidden);
+  const nodeOccurrences: UmlBindingProjection[] = [];
+  const edgeOccurrences: UmlBindingProjection[] = [];
+  const resolve = (identity: UmlModelIdentity): UmlModelElement => {
+    const result = references.resolve(identity);
+    if (!result.ok) throw new SemanticDataError([result.diagnostic]);
+    return result.element;
+  };
+  const flag = (element: UmlModelElement, name: string): boolean => {
+    const value = element.properties[name]?.[0];
+    if (typeof value === 'boolean') return value;
+    const declared = catalog.property(element.metaclass, name).declaredDefault;
+    if (declared?.kind !== 'LiteralBoolean')
+      return fail(
+        'native-flag-default-unavailable',
+        `Default for '${element.metaclass}.${name}' is not implemented.`,
+      );
+    return declared.value === 'true';
+  };
+
+  for (const occurrence of visible) {
+    if (['Class', 'Package', 'Model'].includes(occurrence.metaclass)) nodeOccurrences.push(occurrence);
+    else if (['Generalization', 'Dependency'].includes(occurrence.metaclass)) edgeOccurrences.push(occurrence);
+    else fail(
+      'native-class-metaclass-unavailable',
+      `Class-view glyph projection for native '${occurrence.metaclass}' is not implemented.`,
+      '/occurrences',
+    );
+  }
+  const nodeIds = new Set(nodeOccurrences.map(occurrence => occurrence.id));
+  const nodeBindings: NativePresentationBinding[] = [];
+  const memberBindings: NativeMemberBinding[] = [];
+  const relationshipBindings: NativeRelationshipBinding[] = [];
+  const nodes = nodeOccurrences.map(occurrence => {
+    const element = resolve(occurrence.element);
+    const id = presentationId(occurrence.id);
+    const classNode = element.metaclass === 'Class';
+    if (classNode && flag(element, 'isActive'))
+      fail(
+        'native-active-class-notation-unavailable',
+        'Active Class glyph projection is not implemented.',
+        '/occurrences',
+      );
+    if (occurrence.parent !== undefined && !nodeIds.has(occurrence.parent))
+      fail(
+        'native-view-parent-glyph-unavailable',
+        `Parent occurrence '${occurrence.parent}' has no visible node glyph.`,
+        '/occurrences',
+      );
+    const attributes: Member[] = [];
+    if (classNode && options.showAttributes !== false) {
+      const members = bound.relations().referenceSet(occurrence.element, 'ownedAttribute');
+      const stored = element.properties.ownedAttribute;
+      // UML Features can carry order. An inverse-only reference set cannot
+      // recover an ordering between several ownedAttribute values.
+      if (members.length > 1 && stored === undefined)
+        fail(
+          'native-member-order-inconclusive',
+          `Order of '${element.id}.ownedAttribute' is not established by inverse-only references.`,
+          '/occurrences',
+          'inconclusive',
+        );
+      const ordered = stored === undefined ? members : stored.map(atom => {
+        const reference = atom as { ref: string; resource?: string };
+        return { ref: reference.ref, resource: reference.resource ?? occurrence.element.resource };
+      });
+      for (const memberIdentity of ordered) {
+        const property = resolve(memberIdentity);
+        if (property.metaclass !== 'Property')
+          fail(
+            'native-property-kind-unavailable',
+            `Attribute projection for native '${property.metaclass}' is not implemented.`,
+            '/occurrences',
+          );
+        if (
+          (property.properties.aggregation?.[0] ?? 'none') !== 'none' ||
+          bound.relations().referenceSet(memberIdentity, 'association').length ||
+          bound.relations().referenceSet(memberIdentity, 'defaultValue').length
+        ) {
+          fail(
+            'native-property-notation-unavailable',
+            `Association-end,aggregation or default notation for Property '${property.id}' is not implemented.`,
+            '/occurrences',
+          );
+        }
+        const value = multiplicities.multiplicity(memberIdentity);
+        const type = bound.relations().referenceSet(memberIdentity, 'type')[0];
+        const typeName = type === undefined ? undefined : (resolve(type).properties.name?.[0] ?? type.ref);
+        const nativeName = property.properties.name?.[0] ?? '';
+        const visibility = property.properties.visibility?.[0];
+        const range = value.lower === value.upper ? value.lower : `${value.lower}..${value.upper}`;
+        const modifiers = [
+          ...(flag(property, 'isReadOnly') ? ['readOnly'] : []),
+          ...(value.isOrdered ? ['ordered'] : []),
+          ...(!value.isUnique ? ['nonunique'] : []),
+        ];
+        // UML 2.5.1 §9.5.4 defines Property notation. Include the resolved
+        // multiplicity and modifiers in the literal row, using its own style.
+        const display =
+          (typeof visibility === 'string' ? visibilitySymbols[visibility] + ' ' : '') +
+          (flag(property, 'isDerived') ? '/' : '') + nativeName +
+          (typeName === undefined ? '' : ': ' + typeName) + ` [${range}]` +
+          (modifiers.length ? ' {' + modifiers.join(', ') + '}' : '');
+        if (display.length > 8000)
+          fail(
+            'profile-caption-character-limit',
+            'The projected Property row exceeds the existing presentation character bound.',
+            '/occurrences',
+            'inconclusive',
+          );
+        memberBindings.push({ presentationId: id, memberKey: `attributes.${attributes.length}`, element: memberIdentity });
+        attributes.push({ name: property.id, display, literalPrefix: true, displayKind: 'field', static: flag(property, 'isStatic') });
+      }
+    }
+    nodeBindings.push({ presentationId: id, occurrenceId: occurrence.id, element: occurrence.element });
+    const style = options.nodeStyles && Object.hasOwn(options.nodeStyles, occurrence.id)
+      ? options.nodeStyles[occurrence.id]
+      : undefined;
+    return {
+      id,
+      kind: classNode ? 'class' : 'package',
+      label: occurrence.nativeName ?? '',
+      ...(classNode ? { abstract: flag(element, 'isAbstract') } : { container: true }),
+      ...(element.metaclass === 'Model' ? { stereotype: 'model' } : {}),
+      ...(occurrence.parent === undefined ? {} : { parent: presentationId(occurrence.parent) }),
+      attributes,
+      ...(style ? { style } : {}),
+    };
+  });
+  const edges = edgeOccurrences.map(occurrence => {
+    if (occurrence.parent !== undefined)
+      fail(
+        'native-relationship-parent-unavailable',
+        'Relationship occurrence visual parents are not projected.',
+        '/occurrences',
+      );
+    const endpoints = bound.relations().directedEndpoints(occurrence.element);
+    if (endpoints.sources.length !== 1 || endpoints.targets.length !== 1)
+      fail(
+        'native-multi-endpoint-projection-unavailable',
+        'This projection requires one native source and one native target;multi-endpoint relationships remain intact in the model.',
+        '/occurrences',
+      );
+    const candidates = (identity: UmlModelIdentity) =>
+      nodeOccurrences.filter((o) => identityKey(o.element) === identityKey(identity));
+    const source = candidates(endpoints.sources[0]!),
+      target = candidates(endpoints.targets[0]!);
+    if (source.length !== 1 || target.length !== 1)
+      fail(
+        'native-endpoint-occurrence-unavailable',
+        'A native relationship endpoint has missing,hidden or ambiguous visible node occurrences.',
+        '/occurrences',
+      );
+
+    // UML 2.5.1 §9.2.3.2 anchors Generalization to the specific and general
+    // classifiers. Renderer choice and graph direction cannot reverse it.
+    const id = presentationId(occurrence.id);
+    relationshipBindings.push({
+      presentationId: id,
+      occurrenceId: occurrence.id,
+      element: occurrence.element,
+      ...endpoints,
+      sourceOccurrenceId: source[0]!.id,
+      targetOccurrenceId: target[0]!.id,
+    });
+    return {
+      id,
+      from: presentationId(source[0]!.id),
+      to: presentationId(target[0]!.id),
+      kind: occurrence.metaclass === 'Generalization' ? 'generalization' : 'dependency',
+      ...(occurrence.nativeName === undefined ? {} : { label: occurrence.nativeName }),
+    };
+  });
+  const parsed = GraphSchema.safeParse({
+    type: 'class',
+    umlVersion: bound.document.model.umlVersion,
+    title: view.title ?? '',
+    textFormat: 'plain',
+    nodes,
+    edges,
+    ...(nodes.length ? {} : { emptyView: true }),
+    ...(options.direction ? { direction: options.direction } : {}),
+    ...(options.theme ? { theme: options.theme } : {}),
+    ...(options.seed === undefined ? {} : { seed: options.seed }),
+  });
+  if (!parsed.success)
+    fail('native-presentation-schema-unavailable', parsed.error.issues.map((d) => d.message).join('; '));
+  return immutableData({
+    workspace: bound.document,
+    viewId,
+    diagram: parsed.data!,
+    nodes: nodeBindings,
+    members: memberBindings,
+    relationships: relationshipBindings,
+    capabilities: {
+      classViewProjection: true,
+      operationProjection: false,
+      fullModelValidation: false,
+      umlDiagramInterchange: false,
+    },
+  });
+}

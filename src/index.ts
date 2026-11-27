@@ -160,3 +160,8 @@ export {
 } from './semantic/workspace.js';
 export type { UmlInteractionViewData } from './semantic/interaction-view-data.js';
 export type { UmlTimingViewData } from './semantic/timing-view-data.js';
+export {
+  projectNativeClassView, type NativeClassViewOptions, type NativeClassViewProjection,
+  type NativePresentationBinding, type NativeMemberBinding, type NativeRelationshipBinding,
+} from './semantic/project-class.js';
+export { renderNativeClassView, type NativeClassRenderOptions, type NativeClassRenderResult } from './semantic/render-native-class.js';

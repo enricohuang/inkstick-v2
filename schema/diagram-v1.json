@@ -193,6 +193,16 @@
                           "type": "string",
                           "maxLength": 8000
                         },
+                        "literalPrefix": {
+                          "type": "boolean"
+                        },
+                        "displayKind": {
+                          "type": "string",
+                          "enum": [
+                            "field",
+                            "method"
+                          ]
+                        },
                         "visibility": {
                           "type": "string",
                           "enum": [
@@ -256,6 +266,16 @@
                         "display": {
                           "type": "string",
                           "maxLength": 8000
+                        },
+                        "literalPrefix": {
+                          "type": "boolean"
+                        },
+                        "displayKind": {
+                          "type": "string",
+                          "enum": [
+                            "field",
+                            "method"
+                          ]
                         },
                         "visibility": {
                           "type": "string",

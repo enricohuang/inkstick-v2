@@ -33,6 +33,8 @@ export type Visibility = z.infer<typeof VisibilitySchema>;
 
 export const MemberPresentationSchema = z.strictObject({
   display: text.optional(),
+  literalPrefix: z.boolean().optional(),
+  displayKind: z.enum(['field', 'method']).optional(),
   visibility: VisibilitySchema.optional(),
   static: z.boolean().optional(),
   abstract: z.boolean().optional(),

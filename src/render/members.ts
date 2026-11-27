@@ -14,7 +14,8 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
   const iconSize = diagram.visibilityIcons?.size ?? 6;
   const measure = (member: Member, key: string, operation: boolean): MeasuredMember[] => {
     const line = memberLine(member, operation);
-    const prefix = visibilities.find(([, symbol]) => line.text.startsWith(symbol));
+    const literalPrefix = typeof member === 'object' && member.display !== undefined && member.literalPrefix;
+    const prefix = literalPrefix ? undefined : visibilities.find(([, symbol]) => line.text.startsWith(symbol));
     const icon = iconSize && prefix ? { visibility: prefix[0], size: iconSize } : undefined;
     const label = icon ? line.text.slice(1).trimStart() : line.text;
     return wrapMeasured(label, 360, text).map((value, index) => ({

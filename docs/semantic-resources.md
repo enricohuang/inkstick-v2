@@ -483,3 +483,21 @@ metaclass, native name and inherited visibility. Use
 `SemanticWorkspaceRepository.beginTransaction()` to stage model and view
 changes together. The repository publishes a new immutable revision when
 both parts validate.
+
+### Project a native Class view
+
+`projectNativeClassView(workspace, viewId)` projects selected Class, Package
+and Model occurrences, ordered Properties, and directed Generalization and
+Dependency relations into diagram JSON. Its bindings connect presentation
+IDs and member row keys to the original model identities. Visual parents
+and layout direction leave semantic ownership and relationships intact.
+[OMG UML 2.5.1 §§9.2.3.2 and 9.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-class-view.mjs
+node examples/semantic/library-class-view.mjs --svg > library.svg
+node examples/semantic/library-class-view.mjs --svg --excalidraw > library-excalidraw.svg
+```
+
+`renderNativeClassView()` returns the projection and rendered image. Set
+`showAttributes: false` to omit property rows while keeping their model data.
