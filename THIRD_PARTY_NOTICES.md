@@ -83,3 +83,5 @@ The compact Component reader independently implements bracket aliases,
 component scopes, shaft forms, `ComponentStyle` and the `()` interface
 declaration from the public
 [PlantUML Component guide](https://plantuml.com/component-diagram).
+The compact Deployment reader implements `node` and `artifact` declarations
+from the public [PlantUML Deployment guide](https://plantuml.com/deployment-diagram).

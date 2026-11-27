@@ -100,3 +100,5 @@ ball and socket marks or separately named interface nodes.
 Deployment uses cube-shaped devices and execution environments. Model the
 hosting scopes with `parent` and retain dependency direction independently of
 placement. See the [parcel tracking example](../examples/deployment.json).
+The [compact version](../examples/deployment.ink) supports `node` and
+`artifact` blocks and the `<<executionEnvironment>>` qualifier.

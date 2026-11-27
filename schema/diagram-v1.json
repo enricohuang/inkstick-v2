@@ -136,6 +136,10 @@
                 "type": "string",
                 "const": "circle"
               },
+              "stereotype": {
+                "type": "string",
+                "maxLength": 8000
+              },
               "visibility": {
                 "type": "string",
                 "enum": [

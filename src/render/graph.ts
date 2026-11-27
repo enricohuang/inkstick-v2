@@ -67,7 +67,9 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       device: '«device»', 'execution-environment': '«executionEnvironment»', artifact: '«artifact»',
     };
     const keyword = keywords[node.kind];
-    const header = [...(keyword ? [keyword] : []), ...wrapMeasured(caption, 340, text)]
+    const stereotype = node.stereotype ? `«${node.stereotype}»` : undefined;
+    const markers = [...new Set([keyword, stereotype].filter(value => value !== undefined))];
+    const header = [...markers, ...wrapMeasured(caption, 340, text)]
       .map(value => ({ text: value, underline: node.kind === 'object' }));
     const plainPart = node.kind === 'part' && ![node.attributes, node.operations, node.body, node.constraints].some(rows => rows.length);
     const deployment = isDeploymentNode(node);

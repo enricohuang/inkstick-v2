@@ -67,6 +67,7 @@ export const NodeSchema = z.strictObject({
   abstract: z.boolean().optional(),
   interfaceNotation: z.literal('circle').optional(),
   classifierSymbol: z.literal('circle').optional(),
+  stereotype: text.optional(),
   visibility: VisibilitySchema.optional(),
   attributes: z.array(MemberSchema).default([]),
   operations: z.array(MemberSchema).default([]),

@@ -95,3 +95,10 @@ Use `type: "deployment"` for artifacts, devices and execution environments.
 For example, set an artifact's `parent` to the execution environment that
 hosts it. A device or execution environment can own ports. Draw a channel
 between devices with an `association`. See the [deployment example](../examples/deployment.json).
+
+In compact Deployment text, `node ID` declares a device. Add the exact
+`<<executionEnvironment>>` keyword after the name to declare an execution
+environment. Use braces to nest `node` and `artifact` declarations.
+Use `diagram deployment` when an empty scope is written with `{}` inline.
+The equivalent [text deployment example](../examples/deployment.ink) shows
+quoted labels with aliases and ordinary association and dependency shafts.
