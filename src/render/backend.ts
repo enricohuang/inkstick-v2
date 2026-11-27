@@ -1,19 +1,41 @@
-import { inkstickTextMetrics, type TextMetrics } from './text.js';
+import type { Options } from 'roughjs/bin/core.js';
+import { excalidrawTextMetrics, inkstickTextMetrics, type TextMetrics } from './text.js';
+import { generateRoughOptions } from './vendor/excalidraw.js';
 
-export const rendererNames = ['inkstick'] as const;
+export const rendererNames = ['inkstick', 'excalidraw'] as const;
 export type RendererName = typeof rendererNames[number];
 
 export interface RenderOptions {
   renderer?: RendererName;
 }
 
+export interface PrimitiveGeometry {
+  type: 'rectangle' | 'ellipse' | 'polygon' | 'line' | 'path';
+  width: number;
+  height: number;
+  rounded?: boolean;
+}
+
 export interface RenderingBackend {
   readonly id: RendererName;
   readonly text: TextMetrics;
+  readonly ink: string;
   readonly strokeWidth: number;
+  roughOptions(input: Options, geometry: PrimitiveGeometry): Options;
 }
 
 export function getRenderingBackend(name: RendererName = 'inkstick'): RenderingBackend {
-  if (name !== 'inkstick') throw new RangeError(`Unknown renderer "${name}". Use inkstick.`);
-  return { id: name, text: inkstickTextMetrics(), strokeWidth: 1.6 };
+  if (name === 'excalidraw') {
+    return {
+      id: name,
+      text: excalidrawTextMetrics(),
+      ink: '#1e1e1e',
+      strokeWidth: 2,
+      roughOptions: (input, geometry) => generateRoughOptions(geometry, input),
+    };
+  }
+  if (name === 'inkstick') {
+    return { id: name, text: inkstickTextMetrics(), ink: '#263449', strokeWidth: 1.6, roughOptions: input => input };
+  }
+  throw new RangeError(`Unknown renderer "${name}". Use ${rendererNames.join(' or ')}.`);
 }

@@ -1,13 +1,13 @@
 import { createRequire } from 'node:module';
-import type { Drawable } from 'roughjs/bin/core.js';
+import type { Drawable, Options } from 'roughjs/bin/core.js';
 import type { RoughGenerator } from 'roughjs/bin/generator.js';
-import type { RenderingBackend } from './backend.js';
+import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
 import { escapeXml, FONT_SIZE } from './text.js';
 
 export interface Point { x: number; y: number; }
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
-const paper = { background: '#fcfaf5', ink: '#263449', node: '#fffcf3' };
+const paper = { background: '#fcfaf5', node: '#fffcf3' };
 
 function seedHash(key: string, initial: number): number {
   let hash = initial;
@@ -21,14 +21,15 @@ export class Canvas {
 
   constructor(private readonly backend: RenderingBackend, private readonly seed: number) {}
 
-  private options(key: string) {
-    return {
+  private options(key: string, geometry: PrimitiveGeometry, paint: Options = {}): Options {
+    return this.backend.roughOptions({
       seed: seedHash(key, this.seed),
-      stroke: paper.ink,
+      stroke: this.backend.ink,
       strokeWidth: this.backend.strokeWidth,
       // Sketch strokes must meet the exact attachment point at both ends.
       preserveVertices: true,
-    };
+      ...paint,
+    }, geometry);
   }
 
   private draw(drawable: Drawable): void {
@@ -46,12 +47,17 @@ export class Canvas {
   }
 
   rectangle(x: number, y: number, width: number, height: number, key: string): void {
-    this.draw(this.generator.rectangle(x, y, width, height, { ...this.options(`${key}:box`), fill: paper.node, fillStyle: 'solid' }));
+    this.draw(this.generator.rectangle(x, y, width, height, this.options(`${key}:box`, { type: 'rectangle', width, height }, { fill: paper.node, fillStyle: 'solid' })));
   }
 
   line(points: Point[], key: string, dashed = false): void {
+    const vertices = points.map(({ x, y }): [number, number] => [x, y]);
+    const xs = points.map(point => point.x);
+    const ys = points.map(point => point.y);
+    const width = Math.max(...xs) - Math.min(...xs);
+    const height = Math.max(...ys) - Math.min(...ys);
     const dash = dashed ? { strokeLineDash: [6, 5], disableMultiStroke: true } : {};
-    this.draw(this.generator.linearPath(points.map(({ x, y }) => [x, y]), { ...this.options(key), ...dash }));
+    this.draw(this.generator.linearPath(vertices, this.options(key, { type: 'line', width, height }, dash)));
   }
 
   arrow(points: Point[], marker: 'none' | 'triangle' | 'triangle-filled' | 'open', key: string, dashed = false): void {
@@ -77,14 +83,14 @@ export class Canvas {
     }
     const triangle = [tip, left, right].map(({ x, y }) => `${x},${y}`).join(' ');
     this.line([...points.slice(0, -1), base], key, dashed);
-    const fill = marker === 'triangle-filled' ? paper.ink : paper.background;
-    this.parts.push(`<polygon points="${triangle}" fill="${fill}" stroke="${paper.ink}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
+    const fill = marker === 'triangle-filled' ? this.backend.ink : paper.background;
+    this.parts.push(`<polygon points="${triangle}" fill="${fill}" stroke="${this.backend.ink}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
   }
 
   text(value: string, x: number, top: number, size = FONT_SIZE, align: 'left' | 'center' | 'right' = 'center'): void {
     const anchor = { left: 'start', center: 'middle', right: 'end' }[align];
     const y = top + this.backend.text.baseline(size);
-    this.parts.push(`<text x="${x}" y="${y}" font-family="${this.backend.text.family}" font-size="${size}" text-anchor="${anchor}" fill="${paper.ink}">${escapeXml(value)}</text>`);
+    this.parts.push(`<text x="${x}" y="${y}" font-family="${this.backend.text.family}" font-size="${size}" text-anchor="${anchor}" fill="${this.backend.ink}">${escapeXml(value)}</text>`);
   }
 
   svg(width: number, height: number): string {

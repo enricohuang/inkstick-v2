@@ -102,6 +102,16 @@ node dist/cli.js render examples/sequence.ink -o output/sequence.png --scale 2
 
 The SDK provides `renderPng` for diagrams and `svgToPng` for an SVG scene.
 
+## Excalidraw drawing style
+
+Select the Excalidraw renderer for the same diagram model.
+
+```sh
+node dist/cli.js render examples/class.ink --renderer excalidraw -o output/class-excalidraw.svg
+```
+
+Use `{ renderer: 'excalidraw' }` with `renderSvg` or `renderPng` in the SDK.
+
 ## Attribution
 
 The Class generalization semantics follow §9.2.3.2 and §9.9.4.8 of the
@@ -109,3 +119,6 @@ The Class generalization semantics follow §9.2.3.2 and §9.9.4.8 of the
 
 The default renderer uses Kalam by Indian Type Foundry. See the full
 [third-party notices](THIRD_PARTY_NOTICES.md) for sources and licenses.
+
+The Excalidraw renderer uses attributed drawing and metric adaptations and an
+Excalifont derivative under its own [font license](assets/fonts/Excalifont-OFL.txt).

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
-import { fontPath } from './text.js';
+import { excalifontPath, fontPath } from './text.js';
 import { svgPhysicalViewport } from './svg-viewport.js';
 
 export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer {
@@ -17,7 +17,7 @@ export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer 
   return Buffer.from(new Resvg(svg, {
     // SVG uses the same font bytes in its embedded face. Disable fallback to
     // system fonts so headless machines produce the same measured glyphs.
-    font: { fontFiles: [fileURLToPath(fontPath)], loadSystemFonts: false, defaultFontFamily: 'Kalam' },
+    font: { fontFiles: [fileURLToPath(fontPath), fileURLToPath(excalifontPath)], loadSystemFonts: false, defaultFontFamily: 'Kalam' },
     fitTo: { mode: 'zoom', value: scale },
   }).render().asPng());
 }

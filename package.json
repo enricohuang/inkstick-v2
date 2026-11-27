@@ -17,7 +17,8 @@
     "dist",
     "schema",
     "assets",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "third_party"
   ],
   "scripts": {
     "build": "tsc && node scripts/schema.mjs",

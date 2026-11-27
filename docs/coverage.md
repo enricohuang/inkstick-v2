@@ -22,3 +22,6 @@ and ordinary synchronous, asynchronous and reply arrows. See
 
 PNG is available for both families. SVG is the measured source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.
+
+Both families offer the `inkstick` and `excalidraw` rendering backends for SVG
+and PNG. Each backend carries its own font measurements into layout and paint.

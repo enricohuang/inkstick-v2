@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { create, type Font } from 'fontkit';
+import { getVerticalOffset } from './vendor/excalidraw.js';
 
 export const fontPath = new URL('../../assets/fonts/Kalam-Regular.ttf', import.meta.url);
+export const excalifontPath = new URL('../../assets/fonts/InkstickExcalifont-Regular.ttf', import.meta.url);
 export const FONT_SIZE = 17;
 export const LINE_HEIGHT = 26;
 
@@ -50,20 +52,28 @@ export function wrapMeasured(value: string, width: number, text: TextMetrics, si
   return result;
 }
 
-let inkstickText: TextMetrics | undefined;
-
-export function inkstickTextMetrics(): TextMetrics {
-  if (inkstickText) return inkstickText;
-  const bytes = readFileSync(fontPath);
+function createTextMetrics(path: URL, family: string, baseline: (size: number) => number): TextMetrics {
+  const bytes = readFileSync(path);
   const font = create(bytes) as Font;
-  return inkstickText = {
-    family: 'Kalam',
+  return {
+    family,
     embeddedFont: bytes.toString('base64'),
     measure(value, size = FONT_SIZE) {
       const run = font.layout(xmlVisibleText(value));
       const advance = run.positions.reduce((width, position) => width + position.xAdvance, 0);
       return advance * size / font.unitsPerEm;
     },
-    baseline: size => size,
+    baseline,
   };
+}
+
+let inkstickText: TextMetrics | undefined;
+let excalidrawText: TextMetrics | undefined;
+
+export function inkstickTextMetrics(): TextMetrics {
+  return inkstickText ??= createTextMetrics(fontPath, 'Kalam', size => size);
+}
+
+export function excalidrawTextMetrics(): TextMetrics {
+  return excalidrawText ??= createTextMetrics(excalifontPath, 'Inkstick Excalifont', getVerticalOffset);
 }

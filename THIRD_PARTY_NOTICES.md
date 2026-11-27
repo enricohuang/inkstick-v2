@@ -34,3 +34,25 @@ and participant declarations described in the public
 
 The unmodified [resvg-js](https://github.com/thx/resvg-js) package supplies SVG
 rasterization. The lockfile pins it and its platform-specific binary packages.
+
+## Excalidraw drawing and Excalifont
+
+Excalidraw drawing adaptation copyright © 2020 Excalidraw, available under the
+[MIT License](third_party/excalidraw/LICENSE). The stroke and baseline code
+adapts `packages/element/src/shape.ts` and
+`packages/common/src/font-metadata.ts` at
+[revision ed10ac7dca7e40f3f4a31269b4bfba980d0db41e](https://github.com/excalidraw/excalidraw/tree/ed10ac7dca7e40f3f4a31269b4bfba980d0db41e).
+The adapter takes measured primitives and leaves UML endpoints to the diagram
+renderer.
+
+Excalifont copyright © 2024 Excalidraw. Original designers are Your Own Font
+Foundry (Virgil) and Ján Filípek / DizajnDesign (Excalifont modifications).
+Inkstick Excalifont merges the original WOFF2 subsets as a TTF for headless
+rendering. Its [SIL Open Font License 1.1](assets/fonts/Excalifont-OFL.txt) is
+also embedded in the font. The [font provenance](third_party/excalidraw/font-provenance.json)
+pins the source subset digests and derivative digest. Reproduction uses
+Python FontTools and Brotli and the pinned upstream checkout.
+
+```sh
+python3 scripts/vendor-excalidraw-font.py /path/to/excalidraw
+```

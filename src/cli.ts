@@ -7,7 +7,7 @@ import { DiagramError, parseDiagram, render, svgToPng } from './index.js';
 const usage = `Inkstick — declarative UML diagrams
 
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
-  inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png] [--scale NUMBER]
+  inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png] [--scale NUMBER] [--renderer inkstick|excalidraw]
 `;
 
 async function readSource(input: string): Promise<unknown> {
@@ -69,8 +69,8 @@ async function main(): Promise<void> {
   if (!input || positionals.length !== 2 || (command !== 'compile' && command !== 'render')) {
     throw new Error('Use inkstick compile or inkstick render with one input file. See --help.');
   }
-  if (values.renderer !== undefined && values.renderer !== 'inkstick') {
-    throw new Error(`Unknown renderer "${values.renderer}". Use inkstick.`);
+  if (values.renderer !== undefined && values.renderer !== 'inkstick' && values.renderer !== 'excalidraw') {
+    throw new Error(`Unknown renderer "${values.renderer}". Use inkstick or excalidraw.`);
   }
   if (command === 'compile' && (values.format !== undefined || values.renderer !== undefined || values.scale !== undefined)) {
     throw new Error('The --format, --renderer and --scale flags apply to render.');
@@ -98,7 +98,7 @@ async function main(): Promise<void> {
   if (format !== 'svg' && format !== 'png') throw new Error('Output format must be svg or png.');
   const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + `.${format}`;
   const output = values.output ?? defaultOutput;
-  const image = await render(model);
+  const image = await render(model, { renderer: values.renderer });
   const scale = values.scale === undefined ? 1 : Number(values.scale);
   const data = format === 'png' ? svgToPng(image.svg, { scale }) : image.svg;
   await writeOutput(data, output, values.overwrite);
