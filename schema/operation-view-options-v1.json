@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "showOperations": {
+      "description": "Opt-in directly owned UML 2.5.1 Class Operation rows.",
+      "default": false,
+      "type": "boolean"
+    },
+    "maxOperationSteps": {
+      "description": "Shared selected Operation/Parameter/query/format work; default100000.",
+      "default": 100000,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    }
+  },
+  "additionalProperties": false,
+  "$id": "https://inkstick.local/schema/operation-view-options-v1.json",
+  "title": "Inkstick native Operation view options v1"
+}

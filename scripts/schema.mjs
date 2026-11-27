@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { DiagramSchema, nativeProfileEditRequestSchema } from '../dist/index.js';
+import { DiagramSchema, nativeOperationViewOptionsSchema, nativeProfileEditRequestSchema } from '../dist/index.js';
 
 const directory = new URL('../schema/', import.meta.url);
 const schema = z.toJSONSchema(DiagramSchema, { target: 'draft-2020-12', io: 'input' });
@@ -13,3 +13,8 @@ const profileEdit = z.toJSONSchema(nativeProfileEditRequestSchema, { target: 'dr
 profileEdit.$id = 'https://inkstick.local/schema/profile-edit-v1.json';
 profileEdit.title = 'Inkstick native profile edit v1';
 await writeFile(new URL('profile-edit-v1.json', directory), JSON.stringify(profileEdit, null, 2) + '\n');
+
+const operationView = z.toJSONSchema(nativeOperationViewOptionsSchema, { target: 'draft-2020-12', io: 'input' });
+operationView.$id = 'https://inkstick.local/schema/operation-view-options-v1.json';
+operationView.title = 'Inkstick native Operation view options v1';
+await writeFile(new URL('operation-view-options-v1.json', directory), JSON.stringify(operationView, null, 2) + '\n');

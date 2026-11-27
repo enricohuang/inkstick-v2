@@ -1,3 +1,4 @@
+import { NativeOperationCaptions, parseNativeOperationViewOptions, type NativeOperationBinding } from './operation-captions.js';
 import { GraphSchema, type GraphDiagram, type DiagramNode, type Member } from '../model.js';
 import { getUmlMetamodelCatalog } from './catalog.js';
 import { immutableData } from './immutable.js';
@@ -11,6 +12,8 @@ export interface NativeClassViewOptions {
   readonly theme?: GraphDiagram['theme'];
   readonly seed?: number;
   readonly showAttributes?: boolean;
+  readonly showOperations?: boolean;
+  readonly maxOperationSteps?: number;
   readonly nodeStyles?: Readonly<Record<string, NonNullable<DiagramNode['style']>>>;
   readonly maxReferenceFacts?: number;
 }
@@ -37,6 +40,7 @@ export interface NativeClassViewProjection {
   readonly nodes: readonly NativePresentationBinding[];
   readonly members: readonly NativeMemberBinding[];
   readonly relationships: readonly NativeRelationshipBinding[];
+  readonly operations?: readonly NativeOperationBinding[];
   readonly capabilities: {
     readonly classViewProjection: true;
     readonly operationProjection: boolean;
@@ -62,6 +66,22 @@ export function projectNativeClassView(
   viewId: string,
   options: NativeClassViewOptions = {},
 ): NativeClassViewProjection {
+  const operationOptions = parseNativeOperationViewOptions(options);
+  if (
+    operationOptions.showOperations &&
+    workspace?.model?.umlVersion !== undefined &&
+    workspace.model.umlVersion !== '2.5.1'
+  )
+    throw new SemanticDataError([
+      {
+        severity: 'error',
+        category: 'unsupported-capability',
+        code: 'native-operation-view-version',
+        path: '/model/umlVersion',
+        message: 'Operation rows support native UML2.5.1 only.',
+        hint: 'Keep other native releases unchanged; disable showOperations or supply a native251workspace.',
+      },
+    ]);
   const bound = new SemanticWorkspaceBindings(workspace, {
       maxReferenceFacts: options.maxReferenceFacts,
     }),
@@ -93,6 +113,9 @@ export function projectNativeClassView(
   const catalog = getUmlMetamodelCatalog(bound.document.model.umlVersion),
     references = new SemanticReferenceIndex(bound.document.model),
     multiplicities = new NativeMultiplicityIndex(bound.document.model);
+  const operationCaptions = operationOptions.showOperations
+    ? new NativeOperationCaptions(bound.document.model, bound.relations(), operationOptions.maxOperationSteps)
+    : undefined;
   const visible = bound.projectBindings(viewId).filter(occurrence => !occurrence.effectiveHidden);
   const nodeOccurrences: UmlBindingProjection[] = [];
   const edgeOccurrences: UmlBindingProjection[] = [];
@@ -207,6 +230,10 @@ export function projectNativeClassView(
         attributes.push({ name: property.id, display, literalPrefix: true, displayKind: 'field', static: flag(property, 'isStatic') });
       }
     }
+    const operations = classNode ? operationCaptions?.rows(occurrence.element, id, occurrence.id) : undefined;
+    for (const binding of operationCaptions?.bindings.filter(binding => binding.presentationId === id) ?? []) {
+      memberBindings.push({ presentationId: id, memberKey: binding.memberKey, element: binding.operation });
+    }
     nodeBindings.push({ presentationId: id, occurrenceId: occurrence.id, element: occurrence.element });
     const style = options.nodeStyles && Object.hasOwn(options.nodeStyles, occurrence.id)
       ? options.nodeStyles[occurrence.id]
@@ -219,6 +246,7 @@ export function projectNativeClassView(
       ...(element.metaclass === 'Model' ? { stereotype: 'model' } : {}),
       ...(occurrence.parent === undefined ? {} : { parent: presentationId(occurrence.parent) }),
       attributes,
+      ...(operations ? { operations } : {}),
       ...(style ? { style } : {}),
     };
   });
@@ -287,9 +315,10 @@ export function projectNativeClassView(
     nodes: nodeBindings,
     members: memberBindings,
     relationships: relationshipBindings,
+    ...(operationCaptions ? { operations: operationCaptions.bindings } : {}),
     capabilities: {
       classViewProjection: true,
-      operationProjection: false,
+      operationProjection: bound.document.model.umlVersion === '2.5.1',
       fullModelValidation: false,
       umlDiagramInterchange: false,
     },

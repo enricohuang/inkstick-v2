@@ -501,3 +501,21 @@ node examples/semantic/library-class-view.mjs --svg --excalidraw > library-excal
 
 `renderNativeClassView()` returns the projection and rendered image. Set
 `showAttributes: false` to omit property rows while keeping their model data.
+
+### Show native Operation signatures
+
+Set `showOperations: true` when projecting a UML 2.5.1 Class view. The
+projection emits directly owned Operations in native order, with the
+directions and typed multiplicities of Parameters. A return Parameter
+appears after the parentheses. The bindings identify each Parameter and
+its exact span in the signature. [OMG UML 2.5.1 §§9.6.3.1 and 9.6.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-operation-view.mjs
+node examples/semantic/library-operation-view.mjs --svg > library-operations.svg
+```
+
+The [Operation option schema](../schema/operation-view-options-v1.json)
+includes the optional `maxOperationSteps` bound. When an inverse membership
+set leaves several Operations unordered, specify the native
+`ownedOperation` order before rendering.

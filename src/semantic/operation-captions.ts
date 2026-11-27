@@ -1,0 +1,349 @@
+import { z } from 'zod';
+import { immutableData } from './immutable.js';
+import type { Member } from '../model.js';
+import { getUmlMetamodelCatalog } from './catalog.js';
+import { nativeDefault } from './defaults.js';
+import { NativeMultiplicityIndex, type NativeMultiplicity } from './multiplicity.js';
+import { NativeOperationIndex } from './operations.js';
+import { orderedNativeSubset } from './ordered.js';
+import {
+  SemanticDataError,
+  SemanticReferenceIndex,
+  type SemanticDiagnostic,
+  type UmlModelDocument,
+  type UmlModelElement,
+} from './resources.js';
+import type { NativeReferenceRelations } from './relations.js';
+import type { UmlModelIdentity } from './ownership.js';
+
+export interface NativeOperationPartBinding {
+  readonly parameter: UmlModelIdentity;
+  readonly type?: UmlModelIdentity;
+  readonly name?: string;
+  readonly direction: 'in' | 'out' | 'inout' | 'return';
+  readonly multiplicity: NativeMultiplicity;
+  /** UTF16 offsets in the literal row text, independent of wrapping/geometry. */
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+}
+export interface NativeOperationBinding {
+  readonly presentationId: string;
+  readonly occurrenceId: string;
+  readonly memberKey: string;
+  readonly operation: UmlModelIdentity;
+  readonly text: string;
+  readonly parameters: readonly NativeOperationPartBinding[];
+  readonly result?: NativeOperationPartBinding;
+}
+export const nativeOperationViewOptionsSchema = z.strictObject({
+  showOperations: z
+    .boolean()
+    .optional()
+    .describe(
+      'Opt-in directly owned UML 2.5.1 Class Operation rows.',
+    )
+    .meta({ default: false }),
+  maxOperationSteps: z
+    .number()
+    .int()
+    .min(1)
+    .max(Number.MAX_SAFE_INTEGER)
+    .optional()
+    .describe('Shared selected Operation/Parameter/query/format work; default100000.')
+    .meta({ default: 100000 }),
+});
+export function parseNativeOperationViewOptions(input: unknown): {
+  readonly showOperations: boolean;
+  readonly maxOperationSteps: number;
+} {
+  const hint = 'Use showOperations:boolean and maxOperationSteps as a positive safe integer (default100000).';
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new SemanticDataError([
+      {
+        severity: 'error',
+        category: 'malformed-transport',
+        code: 'native-operation-view-options',
+        path: '/options',
+        message: 'Native Class view options must be an object.',
+        hint,
+      },
+    ]);
+  const { showOperations, maxOperationSteps } = input as Record<string, unknown>,
+    parsed = nativeOperationViewOptionsSchema.safeParse({ showOperations, maxOperationSteps });
+  if (!parsed.success)
+    throw new SemanticDataError(
+      parsed.error.issues.map((i) => ({
+        severity: 'error',
+        category: 'malformed-transport',
+        code: 'native-operation-view-options',
+        path: '/options/' + i.path.join('/'),
+        message: i.message,
+        hint,
+      })),
+    );
+  return {
+    showOperations: parsed.data.showOperations === true,
+    maxOperationSteps: parsed.data.maxOperationSteps ?? 100000,
+  };
+}
+const classViewCapabilities = immutableData({
+  version: 1,
+  classViewProjection: true,
+  nativeVersions: ['2.5', '2.5.1'],
+  operations: {
+    supported: true,
+    nativeVersions: ['2.5.1'],
+    option: 'showOperations',
+    default: false,
+    selection: 'direct-owned-Operation-of-exact-Class',
+    order: 'explicit-ownedOperation',
+    inheritedRows: false,
+    inheritedRowsOption: 'showInheritedMembers',
+    workLimit: {
+      option: 'maxOperationSteps',
+      default: 100000,
+      positiveSafeInteger: true,
+      sharedAcrossSelectedWork: true,
+      includesFormatting: true,
+    },
+    unsupported: [
+      'template/bound Operation notation',
+      'redefinition notation',
+      'Parameter default/stream/exception/effect notation',
+    ],
+    abstractPolicy: 'Inkstick italic-member presentation',
+    execution: false,
+  },
+  memberBindings: true,
+  parameterAndReturnBindings: true,
+  agentCoordinates: false,
+  schema: 'schema/operation-view-options-v1.json',
+  reference: 'docs/semantic-resources.md',
+  fullModelValidation: false,
+  umlDiagramInterchange: false,
+  fullUmlConformance: false,
+} as const);
+/** Discover the native Class view and its optional signature rows. */
+export function getNativeClassViewCapabilities() {
+  return classViewCapabilities;
+}
+
+/** Keep typed Parameter bindings and literal signature text in the same pass. */
+export class NativeOperationCaptions {
+  readonly bindings: NativeOperationBinding[] = [];
+  #index: NativeOperationIndex;
+  #references: SemanticReferenceIndex;
+  #bounds: NativeMultiplicityIndex;
+  #catalog = getUmlMetamodelCatalog('2.5.1');
+  #paths = new Map<string, string>();
+  #steps = 0;
+  constructor(
+    readonly document: UmlModelDocument,
+    readonly relations: NativeReferenceRelations,
+    readonly maxSteps: number,
+  ) {
+    this.#references = new SemanticReferenceIndex(document);
+    this.#bounds = new NativeMultiplicityIndex(document);
+    this.#index = new NativeOperationIndex(relations, { maxSteps, consumeWork: () => this.#spend() });
+    for (const [ri, r] of document.resources.entries())
+      for (const [ei, e] of r.elements.entries())
+        this.#paths.set(JSON.stringify([r.uri, e.id]), `/model/resources/${ri}/elements/${ei}`);
+  }
+  #fail(
+    identity: UmlModelIdentity,
+    field: string,
+    code: string,
+    message: string,
+    category: SemanticDiagnostic['category'] = 'unsupported-capability',
+  ): never {
+    throw new SemanticDataError([
+      {
+        severity: 'error',
+        category,
+        code,
+        message,
+        path:
+          (this.#paths.get(JSON.stringify([identity.resource, identity.ref])) ?? '/model') +
+          (field ? '/properties/' + field : ''),
+        resourceUri: identity.resource,
+        elementId: identity.ref,
+        hint:
+          category === 'inconclusive'
+            ? 'Supply explicit native order/literal bounds,shorter signatures or a larger maxOperationSteps budget; no partial projection was returned.'
+            : 'Use directly owned non-template Operation signatures; excluded notation and bodies remain in the native model.',
+      },
+    ]);
+  }
+  #spend(amount = 1): void {
+    this.#steps += amount;
+    if (this.#steps > this.maxSteps)
+      throw new SemanticDataError([
+        {
+          severity: 'error',
+          category: 'inconclusive',
+          code: 'native-operation-view-budget',
+          path: '/options/maxOperationSteps',
+          message: `Operation projection exhausted its shared ${this.maxSteps}-step budget.`,
+          hint: 'Increase maxOperationSteps or select fewer/shorter Operation signatures; no partial bundle is returned.',
+        },
+      ]);
+  }
+  #node(identity: UmlModelIdentity): UmlModelElement {
+    const r = this.#references.resolve(identity);
+    if (!r.ok) throw new SemanticDataError([r.diagnostic]);
+    return r.element;
+  }
+  #scalar(element: UmlModelElement, name: string) {
+    return element.properties[name] === undefined
+      ? nativeDefault(this.#catalog.property(element.metaclass, name), this.#catalog)
+      : element.properties[name]?.[0];
+  }
+  rows(owner: UmlModelIdentity, presentationId: string, occurrenceId: string): Member[] {
+    this.#spend();
+    const element = this.#node(owner),
+      members = this.relations.referenceSet(owner, 'ownedOperation');
+    const ordered = orderedNativeSubset({
+      members,
+      stored: element.properties.ownedOperation,
+      spend: () => this.#spend(),
+      resolve: (atom) => {
+        const r = this.#references.resolve(atom as UmlModelIdentity, owner.resource);
+        if (!r.ok) throw new SemanticDataError([r.diagnostic]);
+        return r.target;
+      },
+      missingOrder: () => {
+        try {
+          this.#fail(
+            owner,
+            'ownedOperation',
+            'native-operation-order-inconclusive',
+            'Multiple owned Operations have no explicit sequence.',
+            'inconclusive',
+          );
+        } catch (e) {
+          return e as SemanticDataError;
+        }
+      },
+    });
+    const rows: Member[] = [];
+    for (const identity of ordered) {
+      this.#spend();
+      const operation = this.#node(identity);
+      for (const field of [
+        'ownedTemplateSignature',
+        'templateBinding',
+        'redefinedOperation',
+      ])
+        if (this.relations.referenceSet(identity, field).length)
+          this.#fail(
+            identity,
+            field,
+            'native-operation-notation-unsupported',
+            `Operation ${field} notation is outside this view subset.`,
+          );
+      const memberKey = 'operations.' + rows.length;
+      const signature = this.#index.signature(identity),
+        parts: NativeOperationPartBinding[] = [],
+        returns: NativeOperationPartBinding[] = [];
+      let text = '';
+      const append = (value: string) => {
+        this.#spend(value.length);
+        if (text.length + value.length > 8000)
+          this.#fail(
+            identity,
+            'name',
+            'native-operation-character-limit',
+            'An Operation signature exceeds the existing8000character row limit.',
+            'inconclusive',
+          );
+        text += value;
+      };
+      const visibility = this.#scalar(operation, 'visibility'),
+        symbols: Record<string, string> = { public: '+', private: '−', protected: '#', package: '~' };
+      append(typeof visibility === 'string' ? symbols[visibility] + ' ' : '');
+      append(String(operation.properties.name?.[0] ?? ''));
+      append('(');
+      const part = (parameter: UmlModelIdentity, isReturn: boolean): NativeOperationPartBinding => {
+        this.#spend();
+        const p = this.#node(parameter);
+        for (const field of ['defaultValue', 'isStream', 'isException', 'effect'])
+          if (
+            field === 'defaultValue'
+              ? (p.properties[field]?.length ?? 0) > 0
+              : field === 'effect'
+                ? (p.properties[field]?.length ?? 0) > 0
+                : this.#scalar(p, field) === true
+          )
+            this.#fail(
+              parameter,
+              field,
+              'native-parameter-notation-unsupported',
+              `Parameter ${field} notation is outside this view subset.`,
+            );
+        const direction = this.#scalar(p, 'direction') as NativeOperationPartBinding['direction'];
+        const type = this.relations.referenceSet(parameter, 'type')[0],
+          name = p.properties.name?.[0] as string | undefined,
+          value = this.#bounds.multiplicity(parameter),
+          start = text.length;
+        if (!isReturn) {
+          append(direction);
+          if (name !== undefined) append(' ' + name);
+        }
+        if (type) {
+          if (!isReturn) append(': ');
+          append(String(this.#node(type).properties.name?.[0] ?? type.ref));
+        }
+        if (!isReturn || type) append(' ');
+        append('[' + (value.lower === value.upper ? value.lower : value.lower + '..' + value.upper) + ']');
+        const flags = [
+          ...(value.isOrdered ? ['ordered'] : []),
+          ...(!value.isUnique ? ['nonunique'] : []),
+        ];
+        if (flags.length) append(' {' + flags.join(', ') + '}');
+        return {
+          parameter,
+          ...(type ? { type } : {}),
+          ...(name === undefined ? {} : { name }),
+          direction,
+          multiplicity: value,
+          start,
+          end: text.length,
+          text: text.slice(start),
+        };
+      };
+      // UML 2.5.1 §§9.6.3.1 and 9.6.4 put return Parameters after the
+      // parentheses. The input list retains the native non-return order.
+      for (const parameter of signature.parameters) {
+        const p = this.#node(parameter);
+        if (this.#scalar(p, 'direction') === 'return') continue;
+        if (parts.length) append(', ');
+        parts.push(part(parameter, false));
+      }
+      append(')');
+      for (const parameter of signature.returnParameters) {
+        append(': ');
+        returns.push(part(parameter, true));
+      }
+      if (this.#scalar(operation, 'isQuery') === true) append(' {query}');
+      this.bindings.push({
+        presentationId,
+        occurrenceId,
+        memberKey,
+        operation: identity,
+        text,
+        parameters: parts,
+        ...(returns[0] ? { result: returns[0] } : {}),
+      });
+      rows.push({
+        name: operation.id,
+        display: text,
+        literalPrefix: true,
+        displayKind: 'method',
+        static: this.#scalar(operation, 'isStatic') === true,
+        abstract: this.#scalar(operation, 'isAbstract') === true,
+      });
+    }
+    return rows;
+  }
+}
