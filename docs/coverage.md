@@ -90,3 +90,5 @@ measured member compartments before laying out the parts. See the
 The [port example](../examples/composite-ports.json) links a supplied port to a
 component boundary and delegates it to an internal part. Ports can share local
 IDs across different owners, and ELK keeps their requested boundary sides.
+Component and Composite Structure support assembly connectors with compact
+ball and socket marks or separately named interface nodes.

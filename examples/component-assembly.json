@@ -1,0 +1,9 @@
+{
+  "type": "component",
+  "title": "Assemble parcel notifications",
+  "nodes": [
+    { "id": "Events", "kind": "component", "label": "Parcel events", "ports": [{ "id": "publish" }] },
+    { "id": "Notify", "kind": "component", "label": "Notifications", "ports": [{ "id": "receive", "side": "west" }] }
+  ],
+  "edges": [{ "from": "Events.publish", "to": "Notify.receive", "kind": "assembly" }]
+}

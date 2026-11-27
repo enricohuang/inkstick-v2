@@ -31,19 +31,20 @@ function fromCenter(center: Point, axis: Point): Point {
   return { x: center.x + axis.x * radius, y: center.y + axis.y * radius };
 }
 
+/** UML 2.5.1 §10.4.4. The opening faces away from the socket's stem. */
+export function drawSocket(canvas: Canvas, center: Point, opening: Point, radius: number, key: string): void {
+  const dx = -opening.y * radius;
+  const dy = opening.x * radius;
+  canvas.arc({ x: center.x + dx, y: center.y + dy }, { x: center.x - dx, y: center.y - dy }, radius, key);
+}
+
 export function drawInterfaceSymbol(canvas: Canvas, node: PlacedNode, symbol: InterfaceSymbol): void {
   const center = centerOf(node);
   const key = node.node.id;
   const opening = node.interfaceOpening ?? { x: 1, y: 0 };
   canvas.group(`data-node="${escapeXml(key)}" data-kind="${node.node.kind}" data-interface-symbol="${symbol}"`, () => {
     if (symbol === 'provided') canvas.ellipse(center, radius * 2, radius * 2, `${key}:ball`);
-    else {
-      // UML 2.5.1 §§10.4.4 and 11.6.4. The socket's back faces its stem.
-      const tangent = { x: -opening.y, y: opening.x };
-      const from = fromCenter(center, tangent);
-      const to = fromCenter(center, { x: -tangent.x, y: -tangent.y });
-      canvas.arc(from, to, radius, `${key}:socket`);
-    }
+    else drawSocket(canvas, center, opening, radius, `${key}:socket`);
     node.header.forEach(({ text }, index) => canvas.text(text, center.x, node.y + labelOffset + index * LINE_HEIGHT));
   });
 }
@@ -51,6 +52,19 @@ export function drawInterfaceSymbol(canvas: Canvas, node: PlacedNode, symbol: In
 export function fitInterfaceEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
   const symbols = new Map(nodes.filter(node => interfaceSymbol(node.node)).map(node => [node.node.id, node]));
   if (!symbols.size) return;
+  for (const { edge } of edges) {
+    if (edge.kind !== 'assembly') continue;
+    const source = symbols.get(edge.from);
+    const target = symbols.get(edge.to);
+    if (!source || !target) continue;
+    const provider = source.node.kind === 'required-interface' ? target : source;
+    const socket = provider === source ? target : source;
+    if (interfaceSymbol(provider.node) !== 'provided' || socket.node.kind !== 'required-interface') continue;
+    // In an explicit assembly the named socket opens toward the named ball.
+    const dx = centerOf(provider).x - centerOf(socket).x;
+    const dy = centerOf(provider).y - centerOf(socket).y;
+    socket.interfaceOpening ??= Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx) || 1, y: 0 } : { x: 0, y: Math.sign(dy) };
+  }
   for (const edge of edges) for (const end of ['from', 'to'] as const) {
     const node = symbols.get(edge.edge[end]);
     if (!node) continue;

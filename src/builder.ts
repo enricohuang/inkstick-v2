@@ -85,6 +85,10 @@ export class GraphBuilder {
     return this.connect(whole, part, 'composition', options);
   }
 
+  assemble(provider: string, consumer: string, options: EdgeOptions = {}): this {
+    return this.connect(provider, consumer, 'assembly', options);
+  }
+
   realize(implementation: string, contract: string, options: EdgeOptions = {}): this {
     return this.connect(implementation, contract, 'realization', options);
   }

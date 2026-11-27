@@ -5,7 +5,7 @@ export const graphTypes = ['class', 'object', 'component', 'composite-structure'
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
 export const nodeKinds = ['class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact', 'provided-interface', 'required-interface', 'part'] as const;
 export const relationKinds = [
-  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'delegation',
+  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation',
 ] as const;
 export type GraphType = typeof graphTypes[number];
 export type DiagramType = typeof diagramTypes[number];

@@ -15,10 +15,10 @@ export const notation: Record<GraphType, Notation> = {
   object: {
     nodes: ['object', 'package'], edges: ['link', 'association', 'directed-association', 'dependency', 'realization'], direction: 'right',
   },
-  component: { nodes: ['component', 'interface', 'provided-interface', 'required-interface', 'package', 'artifact'], edges: [...structural, 'connector', 'delegation'], direction: 'right' },
+  component: { nodes: ['component', 'interface', 'provided-interface', 'required-interface', 'package', 'artifact'], edges: [...structural, 'assembly', 'connector', 'delegation'], direction: 'right' },
   'composite-structure': {
     nodes: ['class', 'component', 'part', 'interface', 'provided-interface', 'required-interface'],
-    edges: ['connector', 'delegation', 'dependency', 'realization'], direction: 'right',
+    edges: ['connector', 'assembly', 'delegation', 'dependency', 'realization'], direction: 'right',
   },
   package: { nodes: ['package', 'class', 'interface', 'enumeration', 'datatype', 'component'], edges: ['dependency', 'realization', 'import', 'merge'], direction: 'right' },
 };

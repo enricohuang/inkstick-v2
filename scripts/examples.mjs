@@ -4,6 +4,7 @@ import { render, rendererNames, svgToPng } from '@inkstick/core';
 const examples = new Map([
   ['class', 'class.ink'],
   ['component', 'component.ink'],
+  ['component-assembly', 'component-assembly.json'],
   ['component-interfaces', 'component-interfaces.json'],
   ['component-provided', 'component-provided.ink'],
   ['composite-ports', 'composite-ports.json'],

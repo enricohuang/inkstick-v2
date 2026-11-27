@@ -12,6 +12,7 @@ import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfac
 import { documentLayout, paintDocument } from './document.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
+import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 
@@ -41,6 +42,7 @@ export interface GraphLayout {
   height: number;
   nodes: PlacedNode[];
   edges: PlacedEdge[];
+  interfaceGlyphs?: AssemblyGlyph[];
 }
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
@@ -173,7 +175,11 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   });
   fitClassicComponentEnds(nodes, edges);
   fitInterfaceEnds(nodes, edges);
-  return { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0), nodes, edges };
+  const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
+  return {
+    width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0), nodes, edges,
+    ...(interfaceGlyphs.length && { interfaceGlyphs }),
+  };
 }
 
 function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
@@ -210,10 +216,16 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
       });
     }
     const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
+    const glyphByEdge = new Map(layout.interfaceGlyphs?.map(glyph => [glyph.edgeIndex, glyph]));
     layout.edges.forEach(({ edge, points }, index) => {
       const { source, target, dashed } = edgeViewNotation(edge, nodesById.get(edge.to));
       const attrs = `data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="${source}" data-target-marker="${target}"`;
       canvas.group(attrs, () => {
+        const glyph = glyphByEdge.get(index);
+        if (glyph) {
+          drawAssembly(canvas, points, glyph, `edge-${index}`, dashed);
+          return;
+        }
         // The canvas draws a marker at the end of its point list. Reverse a
         // local copy for source-end diamonds while preserving model and layout.
         const fromEnd = source !== 'none';
