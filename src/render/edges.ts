@@ -18,8 +18,16 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
   generalization: { source: 'none', target: 'triangle', dashed: false },
   realization: { source: 'none', target: 'triangle', dashed: true },
   dependency: { source: 'none', target: 'open', dashed: true },
+  import: { source: 'none', target: 'open', dashed: true },
+  merge: { source: 'none', target: 'open', dashed: true },
 };
 
 export function edgeNotation(edge: DiagramEdge): EdgeNotation {
   return { ...classRelations[edge.kind === 'link' ? edge.linkNotation ?? 'link' : edge.kind] };
+}
+
+/** UML 2.5.1 §§7.4.4 and 12.2.4 specify the keyword on these relationships. */
+export function edgeLabel(edge: DiagramEdge): string {
+  const keyword = edge.showKindLabel !== false && (edge.kind === 'import' || edge.kind === 'merge') ? `«${edge.kind}»` : '';
+  return [keyword, edge.label ?? ''].filter(Boolean).join('\n');
 }

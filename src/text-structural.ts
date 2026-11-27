@@ -10,8 +10,6 @@ const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object|package)\\s+"((
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(${identifier})\\s+(${plainClassArrow})\\s+(${identifier})(?:\\s*:\\s*(.+))?$`, 'd');
 
-const linkViews = new Set(['composition', 'aggregation', 'generalization', 'realization']);
-
 export function structuralFamily(lines: readonly string[]): GraphType | undefined {
   let object = false;
   let packages = false;
@@ -172,7 +170,9 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
       const left = connection[1]!;
       const arrow = connection[2]!;
       const right = connection[3]!;
-      const label = connection[4];
+      // A written keyword caption belongs to this Dependency's view.
+      // Only explicit canonical `kind` asserts a Package import or merge.
+      const label = connection[4]?.replace(/^<<([^<>]+)>>$/, '«$1»');
       const [leftColumns, arrowColumns, rightColumns] = connection.indices!.slice(1);
       const start = { ...location, column: location.column + leftColumns![0] };
       const arrowLocation = { ...location, column: location.column + arrowColumns![0] };
@@ -233,10 +233,12 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
   for (const [index, edge] of edges.entries()) {
     const from = nodes[ids.get(edge.from)!]!;
     const to = nodes[ids.get(edge.to)!]!;
-    if ((from.kind === 'object' || to.kind === 'object') && linkViews.has(edge.kind)) {
+    const kind = edge.kind;
+    const instance = from.kind === 'object' || to.kind === 'object';
+    if (instance && (kind === 'composition' || kind === 'aggregation' || kind === 'generalization' || kind === 'realization')) {
       // UML 2.5.1 §§9.2 and 9.8 distinguish a Classifier from an
       // InstanceSpecification. Only carry the source symbol on an instance link.
-      if (edge.kind !== 'link') edge.linkNotation = edge.kind;
+      edge.linkNotation = kind;
       edge.kind = 'link';
       sourceMap[`edges.${index}.linkNotation`] = sourceMap[`edges.${index}.layout`]!;
     } else if (type === 'object' && edge.kind === 'association') {

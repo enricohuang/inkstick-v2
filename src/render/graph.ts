@@ -6,7 +6,7 @@ import { visibilitySymbols } from '../members.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, type Point } from './canvas.js';
-import { edgeNotation } from './edges.js';
+import { edgeLabel, edgeNotation } from './edges.js';
 import { documentLayout, paintDocument } from './document.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
 
@@ -101,7 +101,10 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   const ids = new Map(diagram.nodes.map((node, index) => [node.id, `node-${index}`]));
   // ELK ids are private to the layout pass. Reversal for placement must
   // never swap the model's specific and general endpoints.
-  const captions = diagram.edges.map(edge => edge.label ? wrapMeasured(edge.label, 220, text, 15) : []);
+  const captions = diagram.edges.map(edge => {
+    const label = edgeLabel(edge);
+    return label ? wrapMeasured(label, 220, text, 15) : [];
+  });
   root.edges = diagram.edges.map((edge, index) => {
     const lines = captions[index]!;
     const labels = lines.length ? [{

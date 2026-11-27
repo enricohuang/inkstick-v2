@@ -56,3 +56,8 @@ Package text accepts named and aliased package scopes, nested declarations and
 dependencies between declared IDs. A nested class retains a logical
 `qualifiedName` alongside its frame `parent`. See the
 [Package text example](../examples/package.ink).
+
+Canonical Package diagrams also support explicit `import` and `merge` edges.
+Use `showKindLabel: false` to suppress a keyword while retaining a custom
+caption. The [relation example](../examples/package-imports.json) shows
+both kinds.

@@ -297,12 +297,17 @@
                   "generalization",
                   "realization",
                   "dependency",
-                  "link"
+                  "link",
+                  "import",
+                  "merge"
                 ]
               },
               "label": {
                 "type": "string",
                 "maxLength": 8000
+              },
+              "showKindLabel": {
+                "type": "boolean"
               },
               "linkNotation": {
                 "type": "string",

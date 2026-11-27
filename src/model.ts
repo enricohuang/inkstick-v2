@@ -5,7 +5,7 @@ export const graphTypes = ['class', 'object', 'package'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
 export const nodeKinds = ['class', 'object', 'package'] as const;
 export const relationKinds = [
-  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link',
+  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge',
 ] as const;
 export type GraphType = typeof graphTypes[number];
 export type DiagramType = typeof diagramTypes[number];
@@ -80,6 +80,7 @@ export const EdgeSchema = z.strictObject({
   to: id,
   kind: z.enum(relationKinds),
   label: text.optional(),
+  showKindLabel: z.boolean().optional(),
   linkNotation: z.enum(linkNotations).optional(),
   layout: EdgeLayoutSchema.optional(),
 });

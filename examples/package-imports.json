@@ -1,0 +1,12 @@
+{
+  "type": "package",
+  "nodes": [
+    { "id": "Library", "kind": "package" },
+    { "id": "Types", "kind": "package" },
+    { "id": "Catalog", "kind": "package" }
+  ],
+  "edges": [
+    { "from": "Library", "to": "Types", "kind": "import", "label": "shared types" },
+    { "from": "Library", "to": "Catalog", "kind": "merge" }
+  ]
+}
