@@ -464,3 +464,22 @@ inkstick semantic-xmi-import library-xmi/bundle.json --output-dir library-restor
 Both artifact directories include `adapter-report.json` next to their
 manifest. Complete Profile and expanded-carrier options apply to the
 native mapping.
+
+## Workspaces and view bindings
+
+A version 1 `inkstick.uml-workspace` holds a canonical model and one or more
+views. Each ordered occurrence points to a model element by resource URI
+and ID. Two views can show the same model element with distinct visual
+parents and visibility. Association selectors bind native member Ends to
+specific endpoint occurrences. [OMG UML 2.5.1 §B.2.2](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-workspace.mjs
+node examples/semantic/library-workspace.mjs --json
+```
+
+Use `SemanticWorkspaceBindings.projectBindings()` to see the resolved
+metaclass, native name and inherited visibility. Use
+`SemanticWorkspaceRepository.beginTransaction()` to stage model and view
+changes together. The repository publishes a new immutable revision when
+both parts validate.

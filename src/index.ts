@@ -152,3 +152,11 @@ export {
 export {
   generateUmlDiagramXmiSchemas, type UmlDiagramXmiSchemaSet, type UmlDiagramXmiSchemaOptions,
 } from './semantic/diagram-xmi-schemas.js';
+export {
+  associationEndsSchema, associationEndSelectorSchema, naryAssociationEndBindingsSchema,
+  parseUmlWorkspaceJson, serializeUmlWorkspaceJson, SemanticWorkspaceBindings, SemanticWorkspaceRepository,
+  SemanticWorkspaceTransaction, type UmlModelWorkspace, type UmlSemanticView, type UmlViewOccurrence,
+  type UmlAssociationEndSelector, type UmlBindingProjection,
+} from './semantic/workspace.js';
+export type { UmlInteractionViewData } from './semantic/interaction-view-data.js';
+export type { UmlTimingViewData } from './semantic/timing-view-data.js';
