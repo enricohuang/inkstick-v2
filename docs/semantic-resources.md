@@ -349,3 +349,11 @@ checks the Package scope, definition hash, base role and tag values. Pass
 Run [apply-audit-profile.mjs](../examples/semantic/apply-audit-profile.mjs) to
 select the StateMachine role for an Audit stereotype instance. See OMG UML
 2.5.1 §§12.3.3.3, 12.3.3.6 and 12.4.9.6.
+
+`NativeOwnershipRepository.beginTransaction()` stages compound native changes.
+A commit checks the candidate with the native indexes and publishes one new
+snapshot on success. Profile edits can set tags, add instances, unapply a
+Profile, or remove a native base with its owned descendants. Add
+`completeProfileApplications: true` when a commit must satisfy all required
+roles. [Audit transaction](../examples/semantic/audit-native-transaction.mjs)
+combines two Profile edits in one revision.

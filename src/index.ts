@@ -77,3 +77,4 @@ export {
   NativeProfileApplicationIndex, applyNativeUmlProfile, applyNativeUmlStereotype,
   type NativeProfileApplicationInfo, type NativeStereotypeApplicationInfo, type NativeProfileApplicationReport,
 } from './semantic/profile-applications.js';
+export { NativeOwnershipRepository, NativeOwnershipTransaction } from './semantic/native-repository.js';
