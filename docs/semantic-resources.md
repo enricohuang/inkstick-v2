@@ -639,3 +639,14 @@ engine fingerprint.
 node examples/semantic/library-view-artifacts.mjs
 node examples/semantic/library-view-artifacts.mjs --png
 ```
+
+Render the same workspace locally through the CLI. The output directory
+is created after all artifact bytes and hashes are ready.
+
+```sh
+node examples/semantic/library-view-artifacts.mjs --workspace > loans-workspace.json
+node dist/cli.js semantic-render loans-workspace.json --view loan-details \
+  --show-associations --format png --output-dir loans-view \
+  --umldi '{"resource":"urn:example:library-loans","diagramId":"Loans"}' --json
+node dist/cli.js semantic-capabilities --class-views --json
+```

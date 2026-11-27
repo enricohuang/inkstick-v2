@@ -21,6 +21,8 @@ const capabilities = immutableData({
   version: 1,
   profile: uml251DiagramCatalogProfile,
   option: 'umlDi',
+  cliOption: '--umldi',
+  artifacts: ['diagram.json', 'diagram-bindings.json'],
   mapped: ['Class and DataType-family shapes', 'Interface', 'Package and Model containers',
     'directed relationships', 'binary Associations'],
   mappingWork: {

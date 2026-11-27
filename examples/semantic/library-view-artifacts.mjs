@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { prepareNativeClassViewArtifacts } from '@inkstick/core';
+import { prepareNativeClassViewArtifacts, serializeUmlWorkspaceJson } from '@inkstick/core';
 import { libraryAssociationWorkspace } from './library-association-view.mjs';
 
 export async function libraryViewArtifacts({ format = 'svg' } = {}) {
@@ -10,6 +10,10 @@ export async function libraryViewArtifacts({ format = 'svg' } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { manifest } = await libraryViewArtifacts({ format: process.argv.includes('--png') ? 'png' : 'svg' });
-  process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
+  if (process.argv.includes('--workspace')) {
+    process.stdout.write(serializeUmlWorkspaceJson(libraryAssociationWorkspace()));
+  } else {
+    const { manifest } = await libraryViewArtifacts({ format: process.argv.includes('--png') ? 'png' : 'svg' });
+    process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
+  }
 }

@@ -3,13 +3,19 @@ import { readFile, mkdir, stat, writeFile, chmod } from 'node:fs/promises';
 import { dirname, extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { DiagramError, DiagramSchema, SemanticDataError, editNativeProfiles, formatDiagnostic, render, validate } from './index.js';
+import {
+  DiagramError, DiagramSchema, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
+  getNativeClassViewCapabilities, getNativeStructuralUmlDiCapabilities, parseNativeProfileDisplay,
+  prepareNativeClassViewArtifacts, render, rendererNames, validate,
+} from './index.js';
 import { publishNativeArtifactBundle } from './cli-native-output.js';
+import { parseNativeStructuralUmlDiOptions } from './semantic/structural-umldi.js';
+import { NativeValidationWorkLimitError } from './semantic/validation-work.js';
 import { parseNativeXmiIdentityOptions } from './semantic/xmi-identities.js';
 import { readSemanticJson } from './semantic/resources.js';
 import {
   parseSemanticXmiExtensions, prepareSemanticXmiExportArtifacts, prepareSemanticXmiImportArtifacts,
-  selectSemanticXmiProfile,
+  selectSemanticXmiProfile, semanticXmiProfiles,
 } from './semantic/semantic-xmi-artifacts.js';
 import { encodeSvgExport } from './render/export-format.js';
 
@@ -20,6 +26,9 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick semantic-xmi-export <model-or-diagrams.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-xmi-import <bundle.json|-> [-o import.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-profile-edit <request.json|-> [-o result.json] [--json]
+  inkstick semantic-capabilities [--class-views|--structural-umldi-capabilities] [--json]
+  inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
+    Class render options: --show-operations, --show-associations, --show-interfaces, --show-structural-types, --hide-attributes, --profile-display JSON
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png] [--scale NUMBER] [--renderer inkstick|excalidraw]
 `;
@@ -82,6 +91,13 @@ const xmiSharedFlags = [
 ];
 const xmiExportFlags = ['profile', 'loss-mode', 'extensions', 'extension-decision'];
 const xmiImportFlags = ['expanded-profiles', 'xmi-identities'];
+const nativeViewFlags = [
+  'view', 'direction', 'seed', 'theme', 'umldi', 'profile-display', 'show-operations', 'show-associations',
+  'show-interfaces', 'show-structural-types', 'hide-attributes', 'max-operation-steps', 'max-association-steps',
+  'max-interface-steps', 'max-structural-steps',
+] as const;
+const discoveryFlags = ['class-views', 'structural-umldi-capabilities'] as const;
+const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
 
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
@@ -112,6 +128,23 @@ async function main(): Promise<void> {
       'max-xmi-depth': { type: 'string' },
       'max-xmi-elements': { type: 'string' },
       'max-xmi-nodes': { type: 'string' },
+      view: { type: 'string' },
+      direction: { type: 'string' },
+      seed: { type: 'string' },
+      theme: { type: 'string' },
+      umldi: { type: 'string' },
+      'profile-display': { type: 'string' },
+      'show-operations': { type: 'boolean' },
+      'show-associations': { type: 'boolean' },
+      'show-interfaces': { type: 'boolean' },
+      'show-structural-types': { type: 'boolean' },
+      'hide-attributes': { type: 'boolean' },
+      'max-operation-steps': { type: 'string' },
+      'max-association-steps': { type: 'string' },
+      'max-interface-steps': { type: 'string' },
+      'max-structural-steps': { type: 'string' },
+      'class-views': { type: 'boolean' },
+      'structural-umldi-capabilities': { type: 'boolean' },
     },
   });
 
@@ -119,6 +152,58 @@ async function main(): Promise<void> {
   if (values.help || command === undefined || command === 'help') {
     process.stdout.write(usage);
     return;
+  }
+  if (command === 'semantic-capabilities') {
+    const allowed = ['json', ...discoveryFlags];
+    if (positionals.length !== 1 || (values['class-views'] && values['structural-umldi-capabilities']) ||
+      Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key))) {
+      throw new Error('semantic-capabilities accepts --json and one optional discovery selector.');
+    }
+    const classViews = getNativeClassViewCapabilities();
+    const structuralUmlDi = getNativeStructuralUmlDiCapabilities();
+    const capabilities = values['class-views'] ? classViews
+      : values['structural-umldi-capabilities'] ? structuralUmlDi
+      : { classViews, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
+    process.stdout.write(JSON.stringify(capabilities, null, 2) + '\n');
+    return;
+  }
+  if (command === 'semantic-render') {
+    const allowed = ['json', 'output-dir', 'format', 'renderer', 'max-reference-facts', ...nativeViewFlags];
+    const target = values['output-dir'];
+    if (!input || positionals.length !== 2 || !values.view || !target ||
+      Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key))) {
+      throw new Error('semantic-render requires one workspace JSON input, --view ID and --output-dir NEW_DIR.');
+    }
+    const renderer = z.enum(rendererNames).optional().parse(values.renderer);
+    const direction = DirectionSchema.optional().parse(values.direction);
+    const format = z.enum(['svg', 'png']).optional().parse(values.format);
+    const theme = z.literal('paper').optional().parse(values.theme);
+    const sourceName = input === '-' ? '<stdin>' : resolve(input);
+    const workspace = await readSourceText(input, true);
+    const umlDi = values.umldi === undefined ? undefined :
+      parseNativeStructuralUmlDiOptions(readSemanticJson(values.umldi, {sourceName: '--umldi'}));
+    const display = values['profile-display'];
+    const profileDisplay = display === undefined ? undefined :
+      parseNativeProfileDisplay(readSemanticJson(display, {sourceName: '--profile-display'}));
+    const bundle = await prepareNativeClassViewArtifacts(workspace, values.view, {
+      sourceName, renderer, direction, format, theme, umlDi, profileDisplay,
+      seed: nativeNumber(values.seed), maxReferenceFacts: nativeNumber(values['max-reference-facts']),
+      showOperations: values['show-operations'], maxOperationSteps: nativeNumber(values['max-operation-steps']),
+      showAssociations: values['show-associations'], maxAssociationSteps: nativeNumber(values['max-association-steps']),
+      showInterfaces: values['show-interfaces'], maxInterfaceSteps: nativeNumber(values['max-interface-steps']),
+      showStructuralTypes: values['show-structural-types'], maxStructuralSteps: nativeNumber(values['max-structural-steps']),
+      ...(values['hide-attributes'] ? { showAttributes: false } : {}),
+    });
+    const directory = await publishNativeArtifactBundle(bundle, target);
+    const report = {
+      status: 'partial', nativeConformance: 'unverified', fullModelValidation: false,
+      directory, manifest: bundle.manifest,
+    };
+    process.stdout.write(values.json ? JSON.stringify(report, null, 2) + '\n' : `Native Class view bundle: ${directory}\n`);
+    return;
+  }
+  if (nativeViewFlags.some(flag => flag in values) || discoveryFlags.some(flag => flag in values)) {
+    throw new Error('Use native view flags with semantic-render and discovery flags with semantic-capabilities.');
   }
   if (command === 'semantic-xmi-export' || command === 'semantic-xmi-import') {
     const exporting = command === 'semantic-xmi-export';
@@ -259,15 +344,17 @@ async function main(): Promise<void> {
 }
 
 await main().catch((error: unknown) => {
-  if (error instanceof SemanticDataError) {
-    const inconclusive = error.diagnostics.every(diagnostic => diagnostic.category === 'inconclusive');
+  const diagnostics = error instanceof SemanticDataError ? error.diagnostics
+    : error instanceof NativeValidationWorkLimitError ? [error.diagnostic] : undefined;
+  if (diagnostics) {
+    const inconclusive = diagnostics.every(diagnostic => diagnostic.category === 'inconclusive');
     if (process.argv.includes('--json')) {
       process.stderr.write(JSON.stringify({
         status: inconclusive ? 'inconclusive' : 'rejected',
-        nativeConformance: 'unverified', fullModelValidation: false, diagnostics: error.diagnostics,
+        nativeConformance: 'unverified', fullModelValidation: false, diagnostics,
       }) + '\n');
     } else {
-      for (const diagnostic of error.diagnostics) process.stderr.write(`${diagnostic.code}: ${diagnostic.message}\n`);
+      for (const diagnostic of diagnostics) process.stderr.write(`${diagnostic.code}: ${diagnostic.message}\n`);
     }
     process.exitCode = inconclusive ? 2 : 1;
     return;
