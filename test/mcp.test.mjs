@@ -21,6 +21,7 @@ test('the live MCP server exposes the diagram notation and input schema', async 
   ]);
   const notations = (await call('notations')).structuredContent;
   assert.deepEqual(notations.nativeSemantics.implementedMetadataReleases, ['2.3', '2.4', '2.5', '2.5.1']);
+  assert.deepEqual(notations.nativeSemantics.implementedSemanticFacetReleases, ['2.5', '2.5.1']);
   assert.deepEqual(notations.types, ['class', 'sequence']);
   assert.deepEqual(notations.exports.formats, ['svg', 'png']);
   const schema = (await call('schema')).structuredContent;

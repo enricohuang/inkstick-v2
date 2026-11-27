@@ -49,3 +49,19 @@ separate capabilities.
 ```sh
 node examples/semantic/billing-edit.mjs
 ```
+
+## Native ownership
+
+For UML 2.5 and 2.5.1, `NativeOwnershipIndex` resolves concrete composite and
+inverse roles from the pinned metamodel. Query the owner, direct children or
+transitive descendants by resource URI and ID. A derived `ownedElement` or
+`owner` value must agree with the concrete ownership links.
+
+```sh
+node examples/semantic/billing-ownership.mjs
+```
+
+The facet uses the ownership rules in [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF),
+§§6.4.1 and 7.2.3.1, and the Element constraints in its [normative XMI](https://www.omg.org/spec/UML/20161101/UML.xmi).
+Its report describes ownership queries. Other native property and behavioral
+validation has its own capability boundary.

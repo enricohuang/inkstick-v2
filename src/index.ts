@@ -26,3 +26,8 @@ export {
   type UmlProfileBinding, type UmlStereotypeApplication, type UmlProfileData,
 } from './semantic/resources.js';
 export { SemanticResourceRepository, type SemanticResourceTransaction, type SemanticReferencePolicy } from './semantic/repository.js';
+export { NativeOwnershipIndex, type UmlModelIdentity } from './semantic/ownership.js';
+export {
+  getNativeStructuralPolicy, hasNativeStructuralPolicy, implementedStructuralSemanticReleases,
+  type NativeStructuralPolicy, type StructuralSemanticRelease,
+} from './semantic/structural-policy.js';
