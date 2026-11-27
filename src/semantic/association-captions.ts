@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { DiagramEdge } from '../model.js';
+import type { DiagramEdge, DiagramNode } from '../model.js';
 import { NativeAssociationIndex } from './associations.js';
 import { NativePropertyIndex } from './property-rules.js';
 import { NativeMultiplicityIndex, type NativeMultiplicity } from './multiplicity.js';
@@ -19,6 +19,8 @@ import type { NativeProfileCaptions } from './profile-captions.js';
 
 export const nativeAssociationViewOptionsSchema = z.strictObject({
   showAssociations: z.boolean().optional().describe('Project explicitly selected binary native UML 2.5.1 Associations.').meta({ default: false }),
+  showNaryAssociations: z.boolean().optional()
+    .describe('Also select ordinary Associations with three or more ends. Use with showAssociations.').meta({ default: false }),
   maxAssociationSteps: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional()
     .describe('Shared bound for selected Associations, end selectors and captions.').meta({ default: 100000 }),
 });
@@ -26,6 +28,7 @@ export const nativeAssociationViewOptionsSchema = z.strictObject({
 export function parseNativeAssociationViewOptions(input: unknown): {
   readonly showAssociations: boolean;
   readonly maxAssociationSteps: number;
+  readonly showNaryAssociations?: true;
 } {
   const hint = 'Use showAssociations as a Boolean and maxAssociationSteps as a positive safe integer.';
   if (!input || typeof input !== 'object' || Array.isArray(input))
@@ -33,8 +36,8 @@ export function parseNativeAssociationViewOptions(input: unknown): {
       severity: 'error', category: 'malformed-transport', code: 'native-association-view-options',
       path: '/options', message: 'Native Class view options must be an object.', hint,
     }]);
-  const { showAssociations, maxAssociationSteps } = input as Record<string, unknown>;
-  const parsed = nativeAssociationViewOptionsSchema.safeParse({ showAssociations, maxAssociationSteps });
+  const { showAssociations, maxAssociationSteps, showNaryAssociations } = input as Record<string, unknown>;
+  const parsed = nativeAssociationViewOptionsSchema.safeParse({ showAssociations, maxAssociationSteps, showNaryAssociations });
   if (!parsed.success)
     throw new SemanticDataError(parsed.error.issues.map(issue => ({
       severity: 'error', category: 'malformed-transport', code: 'native-association-view-options',
@@ -43,6 +46,7 @@ export function parseNativeAssociationViewOptions(input: unknown): {
   return {
     showAssociations: parsed.data.showAssociations === true,
     maxAssociationSteps: parsed.data.maxAssociationSteps ?? 100000,
+    ...(parsed.data.showNaryAssociations ? { showNaryAssociations: true as const } : {}),
   };
 }
 
@@ -70,10 +74,33 @@ export interface NativeAssociationBinding {
   readonly navigationPolicy: 'all-arrows-and-crosses';
   readonly ownershipDots: boolean;
 }
+export interface NativeNaryAssociationBinding {
+  readonly presentationId: string;
+  readonly occurrenceId: string;
+  readonly association: UmlModelIdentity;
+  readonly label?: string;
+  readonly ends: readonly NativeAssociationEndBinding[];
+  readonly topology: 'nary-hub';
+  readonly endOrder: 'native-array-presentation' | 'qualified-identity-presentation';
+  readonly hub: {
+    readonly presentationId: string;
+    readonly nativeIdentity: UmlModelIdentity;
+    readonly canonicalModelObject: false;
+  };
+  readonly legs: readonly {
+    readonly presentationId: string;
+    readonly end: UmlModelIdentity;
+    readonly targetOccurrenceId: string;
+    readonly targetPresentationId: string;
+  }[];
+  readonly navigationPolicy: 'all-arrows-and-crosses';
+  readonly ownershipDots: false;
+}
 const key = (id: UmlModelIdentity) => JSON.stringify([id.resource, id.ref]);
 /** Native end semantics and literal labels only; routing/marks stay engine-owned. */
 export class NativeAssociationCaptions {
   readonly bindings: NativeAssociationBinding[] = [];
+  readonly naryBindings: NativeNaryAssociationBinding[] = [];
   readonly representedEnds = new Set<string>();
   #references: SemanticReferenceIndex;
   #properties: NativePropertyIndex;
@@ -83,10 +110,12 @@ export class NativeAssociationCaptions {
   #paths = new Map<string, string>();
   constructor(
     readonly bound: SemanticWorkspaceBindings,
+    readonly viewId: string,
     readonly maxSteps: number,
     readonly profiles: NativeProfileCaptions,
     readonly endpointOptions: {
       readonly showInterfaces?: boolean;
+      readonly showNaryAssociations?: boolean;
       readonly showStructuralTypes?: boolean;
     } = {},
   ) {
@@ -169,6 +198,155 @@ export class NativeAssociationCaptions {
       [...captions, ...(nativeName === undefined ? [] : [nativeName])].join('\n'),
       occurrence.element,
     );
+  }
+  project(
+    occurrence: UmlBindingProjection,
+    nodes: readonly UmlBindingProjection[],
+    id: string,
+    presentation: (id: string) => string,
+  ): { nodes: DiagramNode[]; edges: DiagramEdge[] } {
+    if (this.endpointOptions.showNaryAssociations &&
+      this.bound.relations().referenceSet(occurrence.element, 'memberEnd').length > 2) {
+      return this.#nary(occurrence, nodes, id, presentation);
+    }
+    return { nodes: [], edges: [this.edge(occurrence, nodes, id, presentation)] };
+  }
+
+  #nary(
+    occurrence: UmlBindingProjection,
+    nodes: readonly UmlBindingProjection[],
+    id: string,
+    presentation: (id: string) => string,
+  ): { nodes: DiagramNode[]; edges: DiagramEdge[] } {
+    this.#spend();
+    const association = this.#node(occurrence.element),
+      relations = this.bound.relations();
+    if (association.metaclass !== 'Association')
+      this.#fail(
+        occurrence.element,
+        '',
+        'native-association-kind-unsupported',
+        'N-ary hubs require exact ordinary Association;AssociationClass is not flattened.',
+      );
+    if (occurrence.parent !== undefined)
+      this.#fail(
+        occurrence.element,
+        '',
+        'native-association-parent-unsupported',
+        'Association occurrence visual parents are not projected.',
+      );
+    if (occurrence.associationEnds) {
+      const vi = this.bound.document.views.findIndex((v) => v.id === this.viewId),
+        oi = this.bound.view(this.viewId).occurrences.findIndex((o) => o.id === occurrence.id);
+      throw new SemanticDataError([
+        {
+          severity: 'error',
+          category: 'unsupported-capability',
+          code: 'native-nary-selector-field',
+          path: `/views/${vi}/occurrences/${oi}/associationEnds`,
+          resourceUri: occurrence.element.resource,
+          elementId: occurrence.element.ref,
+          message:
+            'associationEnds remains the exact binary tuple;use associationEndBindings for three or more ends.',
+          hint: 'Bind each qualified native memberEnd once in associationEndBindings,or omit selectors only for unique visible Types.',
+        },
+      ]);
+    }
+    const members = relations.referenceSet(occurrence.element, 'memberEnd');
+    this.#spend(members.length);
+    if (members.length < 3)
+      this.#fail(
+        occurrence.element,
+        'memberEnd',
+        'native-association-arity-unsupported',
+        'N-ary hubs require at least three native memberEnds.',
+      );
+    if (
+      relations.referenceSet(occurrence.element, 'generalization').length ||
+      relations.referenceSet(occurrence.element, 'ownedTemplateSignature').length ||
+      relations.referenceSet(occurrence.element, 'templateBinding').length
+    )
+      this.#fail(
+        occurrence.element,
+        'generalization',
+        'native-association-notation-unsupported',
+        'Association specialization and template-dependent notation remain unsupported.',
+      );
+    // Native memberEnd order controls the report when present. Otherwise
+    // sort qualified identities for drawing only. A leg ID never uses its index.
+    const stored = association.properties.memberEnd,
+      order = stored
+        ? stored.map((atom) => {
+            const a = atom as { resource?: string; ref: string };
+            return { resource: a.resource ?? occurrence.element.resource, ref: a.ref };
+          })
+        : [...members].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+    const types = this.#associations.endTypes(occurrence.element);
+    this.#spend(types.length);
+    const navigableOwned = new Set(relations.referenceSet(occurrence.element, 'navigableOwnedEnd').map(key));
+    this.#spend(navigableOwned.size);
+    const legId = (end: UmlModelIdentity) =>
+      'nary_' + presentation(occurrence.id) + '_end_' + presentation(key(end));
+    const ends = order.map((end, index) =>
+      this.#end(
+        end,
+        index,
+        occurrence,
+        nodes,
+        legId(end),
+        presentation,
+        types,
+        navigableOwned,
+        occurrence.associationEndBindings,
+      ),
+    );
+    const label = association.properties.name?.[0] as string | undefined;
+    if (label !== undefined) this.#label(label, occurrence.element);
+    const displayLabel = this.#associationCaption(occurrence, id, label);
+    this.#spend();
+    // UML 2.5.1 §11.5.4 draws an n-ary Association as one diamond and one
+    // leg per memberEnd. The hub is a presentation of the same native identity.
+    const hub = {
+      id,
+      kind: 'association' as const,
+      ...(displayLabel === undefined ? {} : { label: displayLabel }),
+      compactLabel: true,
+    };
+    const legs = ends.map((end) => {
+      this.#spend();
+      return {
+        presentationId: legId(end.end),
+        end: end.end,
+        targetOccurrenceId: end.occurrenceId,
+        targetPresentationId: end.presentationId,
+      };
+    });
+    const edges = ends.map((end, index): DiagramEdge => ({
+      id: legs[index]!.presentationId,
+      from: id,
+      to: end.presentationId,
+      kind: 'association',
+      targetRole: end.role,
+      targetMultiplicity: end.multiplicityLabel,
+      targetEndLabels: end.label,
+      navigation: end.navigable ? 'target' : 'none',
+      ...(end.navigable ? {} : { endNotation: { target: 'non-navigable' } }),
+    }));
+    this.naryBindings.push({
+      presentationId: id,
+      occurrenceId: occurrence.id,
+      association: occurrence.element,
+      ...(label === undefined ? {} : { label }),
+      ends,
+      topology: 'nary-hub',
+      endOrder: stored ? 'native-array-presentation' : 'qualified-identity-presentation',
+      hub: { presentationId: id, nativeIdentity: occurrence.element, canonicalModelObject: false },
+      legs,
+      navigationPolicy: 'all-arrows-and-crosses',
+      ownershipDots: false,
+    });
+    // GraphSchema supplies the ordinary drawing defaults for this presentation node.
+    return { nodes: [hub as DiagramNode], edges };
   }
   edge(
     occurrence: UmlBindingProjection,

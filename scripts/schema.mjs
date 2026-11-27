@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   DiagramSchema, nativeInterfaceViewOptionsSchema, nativeOperationViewOptionsSchema,
   nativeProfileEditRequestSchema, nativeStructuralTypeOptionsSchema,
-  nativeAssociationViewOptionsSchema, associationEndsSchema,
+  nativeAssociationViewOptionsSchema, associationEndsSchema, naryAssociationEndBindingsSchema,
 } from '../dist/index.js';
 
 const directory = new URL('../schema/', import.meta.url);
@@ -42,3 +42,8 @@ const associationEnds = z.toJSONSchema(associationEndsSchema, { target: 'draft-2
 associationEnds.$id = 'https://inkstick.local/schema/association-end-selectors-v1.json';
 associationEnds.title = 'Inkstick native binary Association end selectors v1';
 await writeFile(new URL('association-end-selectors-v1.json', directory), JSON.stringify(associationEnds, null, 2) + '\n');
+
+const naryEnds = z.toJSONSchema(naryAssociationEndBindingsSchema, { target: 'draft-2020-12', io: 'input' });
+naryEnds.$id = 'https://inkstick.local/schema/nary-association-end-bindings-v1.json';
+naryEnds.title = 'Inkstick native n-ary Association end bindings v1';
+await writeFile(new URL('nary-association-end-bindings-v1.json', directory), JSON.stringify(naryEnds, null, 2) + '\n');

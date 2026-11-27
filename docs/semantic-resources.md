@@ -657,3 +657,19 @@ the view ID as `view`, and any Class view options such as
 `showAssociations`. Use `format: 'png'` to receive the image as a PNG
 content block. The manifest and companion JSON files are included in
 the same reply. `inkstick_notations` lists the supported options.
+
+### Project Associations with three or more ends
+
+Select both `showAssociations` and `showNaryAssociations` to draw an ordinary
+Association with at least three member Properties. One diamond represents
+the native Association, and each leg represents one qualified end Property.
+For repeated Types or occurrences, provide an
+[`associationEndBindings` array](../schema/nary-association-end-bindings-v1.json)
+with one selector per end. The order of that array can differ from the
+Association's `memberEnd` order.
+[OMG UML 2.5.1 §§11.5.3–11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-handoff-view.mjs
+node examples/semantic/library-handoff-view.mjs --svg --excalidraw > handoff.svg
+```

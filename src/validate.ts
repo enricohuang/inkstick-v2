@@ -112,6 +112,10 @@ export function validateModel(input: unknown): ValidationResult {
       add('guard-display-owner', `${path}.guardDisplay`, 'Guard display requires a guard on the same relationship.',
         'Keep an ordinary caption in label; use guardDisplay only to present an existing guard.');
     }
+    if ((edge.endNotation !== undefined || edge.navigation !== undefined) && edge.kind !== 'association') {
+      add('end-notation-owner', path, 'The explicit navigation options require a plain Association.',
+        'Use the relationship kind for other native arrowheads.');
+    }
     if (!allowed.edges.includes(edge.kind)) {
       add('notation', `${path}.kind`, `${edge.kind} is not supported in ${diagram.type} diagrams.`,
         `Use one of: ${allowed.edges.join(', ')}.`);

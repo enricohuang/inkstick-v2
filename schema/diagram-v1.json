@@ -87,6 +87,7 @@
                   "interface",
                   "enumeration",
                   "datatype",
+                  "association",
                   "component",
                   "artifact",
                   "provided-interface",
@@ -163,6 +164,9 @@
               "classifierSymbol": {
                 "type": "string",
                 "const": "circle"
+              },
+              "compactLabel": {
+                "type": "boolean"
               },
               "stereotype": {
                 "type": "string",
@@ -591,6 +595,30 @@
                 "enum": [
                   "generic",
                   "interface"
+                ]
+              },
+              "endNotation": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "const": "non-navigable"
+                  },
+                  "target": {
+                    "type": "string",
+                    "const": "non-navigable"
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1
+              },
+              "navigation": {
+                "type": "string",
+                "enum": [
+                  "source",
+                  "target",
+                  "both",
+                  "none"
                 ]
               },
               "endAdornments": {

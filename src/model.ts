@@ -4,7 +4,7 @@ import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case', 'profile', 'activity', 'state', 'communication', 'interaction-overview', 'flowchart'] as const;
 export const diagramTypes = [...graphTypes, 'sequence', 'timing'] as const;
 export const nodeKinds = [
-  'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact',
+  'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'component', 'artifact',
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
   'process', 'terminator', 'decision', 'input-output',
   'action', 'object-node', 'initial', 'final', 'flow-final', 'merge', 'state', 'interaction', 'stereotype', 'metaclass',
@@ -85,6 +85,7 @@ export const NodeSchema = z.strictObject({
   abstract: z.boolean().optional(),
   interfaceNotation: z.literal('circle').optional(),
   classifierSymbol: z.literal('circle').optional(),
+  compactLabel: z.boolean().optional(),
   stereotype: text.optional(),
   stereotypes: z.array(NodeStereotypeSchema).min(1).max(64).optional(),
   visibility: VisibilitySchema.optional(),
@@ -118,6 +119,12 @@ const EndAdornmentSchema = z.strictObject({
   navigation: z.enum(['navigable', 'non-navigable']),
   wholePart: z.enum(['aggregation', 'composition']).optional(),
 });
+export const AssociationEndNotationSchema = z.strictObject({
+  source: z.literal('non-navigable').optional(),
+  target: z.literal('non-navigable').optional(),
+}).refine(value => value.source !== undefined || value.target !== undefined, 'Declare at least one end to display.')
+  .meta({ minProperties: 1 });
+export type AssociationEndNotation = z.infer<typeof AssociationEndNotationSchema>;
 
 export const EdgeSchema = z.strictObject({
   id: id.optional(),
@@ -138,6 +145,8 @@ export const EdgeSchema = z.strictObject({
   style: z.strictObject({ line: z.enum(['solid', 'dashed']).optional() }).optional(),
   linkNotation: z.enum(linkNotations).optional(),
   realizationType: z.enum(['generic', 'interface']).optional(),
+  endNotation: AssociationEndNotationSchema.optional(),
+  navigation: z.enum(['source', 'target', 'both', 'none']).optional(),
   endAdornments: z.strictObject({ source: EndAdornmentSchema, target: EndAdornmentSchema }).optional(),
   sourceRole: text.optional(),
   targetRole: text.optional(),

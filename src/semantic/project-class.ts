@@ -2,7 +2,10 @@ import { NativeInterfaceViews, parseNativeInterfaceViewOptions, type NativeInter
 import { NativeOperationCaptions, parseNativeOperationViewOptions, type NativeOperationBinding } from './operation-captions.js';
 import { NativeProfileCaptions, type NativeProfileCaptionBinding, type NativeProfileDisplay } from './profile-captions.js';
 import { NativeStructuralTypes, parseNativeStructuralTypeOptions, type NativeStructuralTypeBinding } from './structural-types.js';
-import { NativeAssociationCaptions, parseNativeAssociationViewOptions, type NativeAssociationBinding } from './association-captions.js';
+import {
+  NativeAssociationCaptions, parseNativeAssociationViewOptions,
+  type NativeAssociationBinding, type NativeNaryAssociationBinding,
+} from './association-captions.js';
 import { GraphSchema, type GraphDiagram, type DiagramNode, type Member } from '../model.js';
 import { getUmlMetamodelCatalog } from './catalog.js';
 import { immutableData } from './immutable.js';
@@ -23,6 +26,7 @@ export interface NativeClassViewOptions {
   readonly showStructuralTypes?: boolean;
   readonly maxStructuralSteps?: number;
   readonly showAssociations?: boolean;
+  readonly showNaryAssociations?: boolean;
   readonly maxAssociationSteps?: number;
   readonly profileDisplay?: NativeProfileDisplay;
   readonly nodeStyles?: Readonly<Record<string, NonNullable<DiagramNode['style']>>>;
@@ -57,6 +61,7 @@ export interface NativeClassViewProjection {
   readonly profileApplications?: readonly NativeProfileCaptionBinding[];
   readonly structuralTypes?: readonly NativeStructuralTypeBinding[];
   readonly associations?: readonly NativeAssociationBinding[];
+  readonly naryAssociations?: readonly NativeNaryAssociationBinding[];
   readonly capabilities: {
     readonly classViewProjection: true;
     readonly operationProjection: boolean;
@@ -190,8 +195,9 @@ export function projectNativeClassView(
     ? new NativeStructuralTypes(bound, structuralOptions.maxStructuralSteps)
     : undefined;
   const associationCaptions = associationOptions.showAssociations
-    ? new NativeAssociationCaptions(bound, associationOptions.maxAssociationSteps, profileCaptions, {
+    ? new NativeAssociationCaptions(bound, viewId, associationOptions.maxAssociationSteps, profileCaptions, {
       showInterfaces: interfaceOptions.showInterfaces,
+      showNaryAssociations: associationOptions.showNaryAssociations,
       showStructuralTypes: structuralOptions.showStructuralTypes,
     })
     : undefined;
@@ -245,18 +251,18 @@ export function projectNativeClassView(
   const nodeBindings: NativePresentationBinding[] = [];
   const memberBindings: NativeMemberBinding[] = [];
   const relationshipBindings: NativeRelationshipBinding[] = [];
-  const associationEdges = new Map<string, ReturnType<NativeAssociationCaptions['edge']>>();
+  const associationPresentations = new Map<string, ReturnType<NativeAssociationCaptions['project']>>();
   // An end represented on the edge can also be a classifier's Property.
   // Build the selected edge captions first to suppress that duplicate row.
   if (associationCaptions) {
     for (const occurrence of edgeOccurrences) {
       if (catalog.isSubtypeOf(occurrence.metaclass, 'Association')) {
-        associationEdges.set(occurrence.id,
-          associationCaptions.edge(occurrence, nodeOccurrences, presentationId(occurrence.id), presentationId));
+        associationPresentations.set(occurrence.id,
+          associationCaptions.project(occurrence, nodeOccurrences, presentationId(occurrence.id), presentationId));
       }
     }
   }
-  const nodes = nodeOccurrences.map(occurrence => {
+  const nodes: unknown[] = nodeOccurrences.map(occurrence => {
     if (interfaceViews && occurrence.parent !== undefined) {
       const parent = nodeOccurrences.find((n) => n.id === occurrence.parent);
       if (parent?.metaclass === 'Interface')
@@ -393,9 +399,18 @@ export function projectNativeClassView(
       ...(style ? { style } : {}),
     };
   });
-  const edges = edgeOccurrences.map(occurrence => {
-    const association = associationEdges.get(occurrence.id);
-    if (association) return association;
+  for (const occurrence of edgeOccurrences) {
+    const hubs = associationPresentations.get(occurrence.id)?.nodes ?? [];
+    for (const hub of hubs) {
+      const style = options.nodeStyles && Object.hasOwn(options.nodeStyles, occurrence.id)
+        ? options.nodeStyles[occurrence.id] : undefined;
+      nodes.push({ ...hub, ...(style ? { style } : {}) });
+      nodeBindings.push({ presentationId: hub.id, occurrenceId: occurrence.id, element: occurrence.element });
+    }
+  }
+  const edges = edgeOccurrences.flatMap<unknown>(occurrence => {
+    const association = associationPresentations.get(occurrence.id);
+    if (association) return association.edges;
     const realization = interfaceEdges.get(occurrence.id);
     if (realization) {
       relationshipBindings.push(realization.binding);
@@ -485,6 +500,7 @@ export function projectNativeClassView(
     ...(bound.document.model.profileData ? { profileApplications: profileCaptions.bindings } : {}),
     ...(structuralTypes ? { structuralTypes: structuralTypes.bindings } : {}),
     ...(associationCaptions ? { associations: associationCaptions.bindings } : {}),
+    ...(associationOptions.showNaryAssociations ? { naryAssociations: associationCaptions?.naryBindings ?? [] } : {}),
     capabilities: {
       classViewProjection: true,
       operationProjection: bound.document.model.umlVersion === '2.5.1',

@@ -7,6 +7,11 @@
       "default": false,
       "type": "boolean"
     },
+    "showNaryAssociations": {
+      "description": "Also select ordinary Associations with three or more ends. Use with showAssociations.",
+      "default": false,
+      "type": "boolean"
+    },
     "maxAssociationSteps": {
       "description": "Shared bound for selected Associations, end selectors and captions.",
       "default": 100000,

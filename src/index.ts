@@ -84,7 +84,7 @@ export { parseNativeProfileDisplay, type NativeProfileDisplay, type NativeProfil
 export { nativeStructuralTypeOptionsSchema, parseNativeStructuralTypeOptions, type NativeStructuralTypeBinding, type NativeStructuralTypeKind } from './semantic/structural-types.js';
 export {
   nativeAssociationViewOptionsSchema, parseNativeAssociationViewOptions,
-  type NativeAssociationBinding, type NativeAssociationEndBinding,
+  type NativeAssociationBinding, type NativeAssociationEndBinding, type NativeNaryAssociationBinding,
 } from './semantic/association-captions.js';
 export { exportNativeXmi, importNativeXmi } from './semantic/xmi.js';
 export {

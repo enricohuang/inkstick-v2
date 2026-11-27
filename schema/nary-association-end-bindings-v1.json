@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "minItems": 3,
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "end": {
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "resource",
+          "ref"
+        ],
+        "additionalProperties": false
+      },
+      "occurrence": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "end",
+      "occurrence"
+    ],
+    "additionalProperties": false
+  },
+  "$id": "https://inkstick.local/schema/nary-association-end-bindings-v1.json",
+  "title": "Inkstick native n-ary Association end bindings v1"
+}

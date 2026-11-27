@@ -7,6 +7,7 @@ export const associationEnds = ['source', 'target'] as const;
 export type AssociationEnd = typeof associationEnds[number];
 
 type Terminal = NonNullable<DiagramEdge['endAdornments']>[AssociationEnd];
+type TerminalSet = Partial<Record<AssociationEnd, Terminal>>;
 type Box = Pick<PlacedEdgeLabel, 'x' | 'y' | 'width' | 'height'>;
 
 export function associationMarker(terminal: Terminal): 'diamond' | 'diamond-filled' | 'open' | 'non-navigable' {
@@ -17,6 +18,16 @@ export function associationMarker(terminal: Terminal): 'diamond' | 'diamond-fill
 
 export function associationNavigation(terminal: Terminal): 'open' | 'non-navigable' {
   return terminal.navigation === 'navigable' ? 'open' : 'non-navigable';
+}
+
+export function associationTerminalDisplay(edge: DiagramEdge): TerminalSet | undefined {
+  if (edge.endAdornments) return edge.endAdornments;
+  if (edge.kind !== 'association' || (!edge.endNotation && edge.navigation === undefined)) return undefined;
+  const terminal = (end: AssociationEnd): Terminal | undefined => {
+    if (edge.endNotation?.[end] === 'non-navigable') return { navigation: 'non-navigable' };
+    if (edge.navigation === end || edge.navigation === 'both') return { navigation: 'navigable' };
+  };
+  return { source: terminal('source'), target: terminal('target') };
 }
 
 function frame(tip: Point, inside: Point) {
@@ -32,7 +43,7 @@ function frame(tip: Point, inside: Point) {
   };
 }
 
-function terminalGeometry(adornment: Terminal, points: readonly Point[], soleSegment: boolean) {
+function terminalGeometry(adornment: Terminal | undefined, points: readonly Point[], soleSegment: boolean) {
   const tip = points[0]!;
   const next = points.find(point => point.x !== tip.x || point.y !== tip.y);
   if (!next) return undefined;
@@ -42,13 +53,13 @@ function terminalGeometry(adornment: Terminal, points: readonly Point[], soleSeg
   // on the same segment. Shrinking a glyph cannot change its terminal role.
   const scale = Math.min(1, length / (soleSegment ? 84 : 42));
   const paint = (along: number, across = 0) => at(along * scale, across * scale);
-  const diameter = adornment.wholePart ? 24 : 0;
+  const diameter = adornment?.wholePart ? 24 : 0;
   return { tip, paint, diameter, shaftStart: paint(diameter) };
 }
 
 export function drawAssociationTerminals(
   canvas: Canvas,
-  adornments: NonNullable<DiagramEdge['endAdornments']>,
+  adornments: TerminalSet,
   points: readonly Point[],
   key: string,
   dashed: boolean,
@@ -61,6 +72,7 @@ export function drawAssociationTerminals(
   canvas.line([source.shaftStart, ...route.slice(1, -1), target.shaftStart], key, dashed);
   for (const [end, geometry] of [['source', source], ['target', target]] as const) {
     const terminal = adornments[end];
+    if (!terminal) continue;
     const endKey = key + ':' + end;
     const { paint, tip, diameter } = geometry;
     if (terminal.wholePart) {

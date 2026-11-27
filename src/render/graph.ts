@@ -16,7 +16,8 @@ import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembl
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
-import { associationMarker, associationNavigation, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
+import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
+import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 
@@ -69,6 +70,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   }
 
   const measurements = diagram.nodes.map(node => {
+    if (node.kind === 'association') return measureAssociationHub(node, text);
     const label = node.label ?? node.id;
     const caption = node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label;
     const explicitLabels = node.stereotypes?.map(value => {
@@ -212,6 +214,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   fitInterfaceEnds(nodes, edges);
   fitUseCaseEnds(nodes, edges);
   fitWorkflowEnds(nodes, edges);
+  fitAssociationHubs(nodes, edges);
   const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
   const size = { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0) };
   placeAssociationLabels(nodes, edges, size, text);
@@ -262,11 +265,13 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
     const glyphByEdge = new Map(layout.interfaceGlyphs?.map(glyph => [glyph.edgeIndex, glyph]));
     layout.edges.forEach(({ edge, points }, index) => {
       const { source, target, dashed } = edgeViewNotation(edge, nodesById.get(edge.to));
-      const adornments = edge.endAdornments;
-      const sourceMarker = adornments ? associationMarker(adornments.source) : source;
-      const targetMarker = adornments ? associationMarker(adornments.target) : target;
-      const companion = (end: AssociationEnd) => adornments?.[end].wholePart
-        ? ` data-${end}-companion-marker="${associationNavigation(adornments[end])}"` : '';
+      const adornments = associationTerminalDisplay(edge);
+      const sourceMarker = adornments?.source ? associationMarker(adornments.source) : source;
+      const targetMarker = adornments?.target ? associationMarker(adornments.target) : target;
+      const companion = (end: AssociationEnd) => {
+        const terminal = adornments?.[end];
+        return terminal?.wholePart ? ` data-${end}-companion-marker="${associationNavigation(terminal)}"` : '';
+      };
       const attrs = `data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="${sourceMarker}" data-target-marker="${targetMarker}"` +
         companion('source') + companion('target');
       canvas.group(attrs, () => {
@@ -287,6 +292,10 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
     });
     for (const node of layout.nodes) {
       if (node.node.kind === 'package' || node.node.kind === 'system' || node.hasChildren) continue;
+      if (node.node.kind === 'association') {
+        drawAssociationHub(canvas, node);
+        continue;
+      }
       if (node.node.kind === 'actor' || node.node.kind === 'usecase') {
         drawUseCase(canvas, node);
         continue;
