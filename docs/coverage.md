@@ -70,3 +70,8 @@ Component JSON and builders support Component, Artifact, Interface and Package
 nodes, compound component frames, dependency and realization edges, and the
 `uml1`, `uml2` and `rectangle` component views. The
 [component example](../examples/component.json) exercises all three views.
+
+The compact Component reader accepts component blocks, bracket aliases,
+artifacts in `diagram component`, and connector and dependency shafts. The
+[component source example](../examples/component.ink) links a nested component
+to a queue with a solid dependency shaft.

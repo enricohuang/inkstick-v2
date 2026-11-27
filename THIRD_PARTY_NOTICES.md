@@ -78,3 +78,7 @@ relationship spellings in the [PlantUML Object guide](https://plantuml.com/objec
 Compact package scopes independently follow public [PlantUML Class
 syntax](https://plantuml.com/class-diagram) for package declarations and nested
 members.
+
+The compact Component reader independently implements bracket aliases,
+component scopes, and shaft forms from the public
+[PlantUML Component guide](https://plantuml.com/component-diagram).

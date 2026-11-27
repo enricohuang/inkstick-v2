@@ -319,7 +319,8 @@
                   "dependency",
                   "link",
                   "import",
-                  "merge"
+                  "merge",
+                  "connector"
                 ]
               },
               "label": {
@@ -328,6 +329,19 @@
               },
               "showKindLabel": {
                 "type": "boolean"
+              },
+              "style": {
+                "type": "object",
+                "properties": {
+                  "line": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "dashed"
+                    ]
+                  }
+                },
+                "additionalProperties": false
               },
               "linkNotation": {
                 "type": "string",

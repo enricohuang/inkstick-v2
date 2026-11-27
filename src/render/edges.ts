@@ -10,6 +10,7 @@ export interface EdgeNotation {
 // UML 2.5.1 §§7.7.4, 9.2.4.2 and 11.5.4. Class model ends
 // retain their UML roles regardless of which direction the route is drawn.
 const classRelations: Record<RelationKind, EdgeNotation> = {
+  connector: { source: 'none', target: 'none', dashed: false },
   link: { source: 'none', target: 'none', dashed: false },
   association: { source: 'none', target: 'none', dashed: false },
   'directed-association': { source: 'none', target: 'open', dashed: false },
@@ -23,7 +24,8 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
 };
 
 export function edgeNotation(edge: DiagramEdge): EdgeNotation {
-  return { ...classRelations[edge.kind === 'link' ? edge.linkNotation ?? 'link' : edge.kind] };
+  const notation = classRelations[edge.kind === 'link' ? edge.linkNotation ?? 'link' : edge.kind];
+  return { ...notation, dashed: edge.style?.line ? edge.style.line === 'dashed' : notation.dashed };
 }
 
 /** UML 2.5.1 §§7.4.4 and 12.2.4 specify the keyword on these relationships. */

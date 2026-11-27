@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { render, rendererNames, svgToPng } from '@inkstick/core';
 
-const examples = ['class', 'object', 'package', 'sequence'];
+const examples = ['class', 'component', 'object', 'package', 'sequence'];
 const args = process.argv.slice(2);
 if (args.includes('--list')) {
   console.log(examples.join('\n'));

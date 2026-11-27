@@ -10,11 +10,11 @@ const structural = ['association', 'directed-association', 'aggregation', 'compo
 export const containerKinds = new Set<NodeKind>(['package', 'component']);
 
 export const notation: Record<GraphType, Notation> = {
-  class: { nodes: ['class', 'object', 'package', 'interface', 'enumeration', 'datatype'], edges: relationKinds.filter(kind => kind !== 'import' && kind !== 'merge'), direction: 'down' },
+  class: { nodes: ['class', 'object', 'package', 'interface', 'enumeration', 'datatype'], edges: relationKinds.filter(kind => kind !== 'import' && kind !== 'merge' && kind !== 'connector'), direction: 'down' },
   object: {
     nodes: ['object', 'package'], edges: ['link', 'association', 'directed-association', 'dependency', 'realization'], direction: 'right',
   },
-  component: { nodes: ['component', 'interface', 'package', 'artifact'], edges: structural, direction: 'right' },
+  component: { nodes: ['component', 'interface', 'package', 'artifact'], edges: [...structural, 'connector'], direction: 'right' },
   package: { nodes: ['package', 'class', 'interface', 'enumeration', 'datatype', 'component'], edges: ['dependency', 'realization', 'import', 'merge'], direction: 'right' },
 };
 

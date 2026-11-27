@@ -51,3 +51,7 @@ Declare a component with `kind: "component"`. Give a child its containing
 component's ID as `parent`. In a Component diagram, a Dependency uses the
 client as `from` and the supplier as `to'. The optional `style.componentStyle`
 sets the drawing convention independently of the relationship.
+
+Use `component ID` or `[Display name] as ID` for components in compact text.
+A plain shaft between components expresses a connector. Both `-->` and
+`..>` express a dependency, with solid and dashed shafts respectively.

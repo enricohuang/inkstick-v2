@@ -5,14 +5,19 @@ import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
-const bareElement = new RegExp(`^(abstract\\s+)?(class|object|package|interface|enum|datatype)\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
-const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object|package|interface|enum|datatype)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const bracketName = '\\[([^\\[\\]]+)\\]';
+const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'i');
+const endpoint = `(?:${identifier}|\\[[^\\[\\]]+\\])`;
+const bareElement = new RegExp(`^(abstract\\s+)?(class|object|package|interface|enum|datatype|component|artifact)\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object|package|interface|enum|datatype|component|artifact)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
-const relationship = new RegExp(`^(${identifier})\\s+(${plainClassArrow})\\s+(${identifier})(?:\\s*:\\s*(.+))?$`, 'd');
+const relationship = new RegExp(`^(${endpoint})\\s+(${plainClassArrow})\\s+(${endpoint})(?:\\s*:\\s*(.+))?$`, 'd');
 
 export function structuralFamily(lines: readonly string[]): GraphType | undefined {
   let object = false;
   let packages = false;
+  let component = false;
+  let interfaceOnly = false;
   let body = false;
   let classArrow = false;
   for (const raw of lines) {
@@ -24,11 +29,21 @@ export function structuralFamily(lines: readonly string[]): GraphType | undefine
     const explicit = /^diagram\s+(\S+)/i.exec(value);
     if (explicit) {
       const name = explicit[1]?.toLowerCase();
-      return name === 'object' || name === 'package' ? name : 'class';
+      return name === 'object' || name === 'package' || name === 'component' ? name : 'class';
     }
-    const declaration = /^(?:abstract\s+)?(class|object|package|interface|enum|datatype)\b/i.exec(value);
+    const declaration = /^(?:abstract\s+)?(class|object|package|interface|enum|datatype|component|artifact)\b/i.exec(value);
     const keyword = declaration?.[1]?.toLowerCase();
-    if (keyword && ['class', 'interface', 'enum', 'datatype'].includes(keyword)) return 'class';
+    if (keyword && ['class', 'enum', 'datatype'].includes(keyword)) return 'class';
+    if (keyword === 'interface') {
+      interfaceOnly = true;
+      const tail = aliasedElement.exec(value)?.[5] ?? bareElement.exec(value)?.[4];
+      body = tail !== undefined && !tail.endsWith('}');
+      continue;
+    }
+    if (keyword === 'component' || componentDeclaration.test(value)) {
+      component = true;
+      continue;
+    }
     if (declaration?.[1]?.toLowerCase() === 'package') {
       packages = true;
       continue;
@@ -41,7 +56,7 @@ export function structuralFamily(lines: readonly string[]): GraphType | undefine
     }
     if (/^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }
-  return object ? 'object' : packages ? 'package' : classArrow ? 'class' : undefined;
+  return component ? 'component' : object ? 'object' : packages ? 'package' : classArrow || interfaceOnly ? 'class' : undefined;
 }
 
 export function compileStructural(lines: readonly string[], type: GraphType): TextCompilation {
@@ -53,6 +68,8 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
   const expanded = new Set<number>();
   const ids = new Map<string, number>();
   let envelope: 'none' | 'open' | 'closed' = 'none';
+  const bracketIds = new Map<string, string>();
+  let nextBracketId = 1;
   let hasHeader = false;
   let body: { index: number; location: SourceLocation } | undefined;
 
@@ -78,6 +95,18 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     sourceMap[`${key}.kind`] = location;
     return nodes.length - 1;
   };
+  // Bracket captions can be human-readable names. Keep the generated
+  // endpoint ID separate from the exact source name and rendered caption.
+  const bracketId = (label: string): string => {
+    if (/^[A-Za-z_][\w-]*$/.test(label)) return label;
+    const previous = bracketIds.get(label);
+    if (previous) return previous;
+    let id: string;
+    do id = `_text_element_${nextBracketId++}`;
+    while (ids.has(id));
+    bracketIds.set(label, id);
+    return id;
+  };
   const kindOf = (keyword: string): NodeKind => keyword.toLowerCase() === 'enum' ? 'enumeration' : keyword.toLowerCase() as NodeKind;
   const addMember = (index: number, value: string, location: SourceLocation) => {
     // PlantUML Object guide, “Adding fields”. Instance slots preserve
@@ -102,8 +131,8 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     if (isAbstract && kind !== 'object' && kind !== 'package') nodes[index]!.abstract = true;
     else delete nodes[index]!.abstract;
     if (tail === undefined) return;
-    if (kind === 'package') {
-      if (tail === '}') nodes[index]!.container = true;
+    if (kind === 'package' || kind === 'component') {
+      if (tail.trim() === '}') nodes[index]!.container = true;
       else scope.push({ index, location });
       return;
     }
@@ -156,6 +185,15 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
       continue;
     }
 
+    const bracket = componentDeclaration.exec(value);
+    if (bracket) {
+      const label = bracket[1]!;
+      const id = bracket[2] ?? bracketId(label);
+      declare('component', id, false, bracket[3], location, label);
+      if (id !== label && !bracket[2]) nodes[ids.get(id)!]!.qualifiedName ??= [label];
+      continue;
+    }
+
     const named = aliasedElement.exec(value);
     if (named) {
       const label = named[3]!.replace(/\\(["\\])/g, '$1');
@@ -176,9 +214,11 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
 
     const connection = relationship.exec(value);
     if (connection) {
-      const left = connection[1]!;
+      const leftName = connection[1]!;
       const arrow = connection[2]!;
-      const right = connection[3]!;
+      const rightName = connection[3]!;
+      const left = leftName.startsWith('[') ? bracketId(leftName.slice(1, -1)) : leftName;
+      const right = rightName.startsWith('[') ? bracketId(rightName.slice(1, -1)) : rightName;
       // A written keyword caption belongs to this Dependency's view.
       // Only explicit canonical `kind` asserts a Package import or merge.
       const label = connection[4]?.replace(/^<<([^<>]+)>>$/, '«$1»');
@@ -186,14 +226,35 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
       const start = { ...location, column: location.column + leftColumns![0] };
       const arrowLocation = { ...location, column: location.column + arrowColumns![0] };
       const end = { ...location, column: location.column + rightColumns![0] };
-      addNode(left, start);
-      addNode(right, end);
-      const { kind, reverse, direction } = classRelationship(arrow);
+      for (const [id, name, point] of [[left, leftName, start], [right, rightName, end]] as const) {
+        const bracketed = name.startsWith('[');
+        const label = bracketed ? name.slice(1, -1) : undefined;
+        const node = nodes[addNode(id, point, undefined, bracketed ? 'component' : type)]!;
+        if (label && label !== id && !node.qualifiedName) {
+          node.label = label;
+          node.qualifiedName = [label];
+        }
+      }
+      const relation = classRelationship(arrow);
+      // PlantUML Component's solid arrow still expresses a Dependency.
+      // Canonical shaft style records the solid stroke independently.
+      let kind = relation.kind;
+      let line: 'solid' | 'dashed' | undefined;
+      if (type === 'component') {
+        if (kind === 'association') {
+          kind = 'connector';
+          if (arrow.includes('.')) line = 'dashed';
+        } else if (kind === 'directed-association') {
+          kind = 'dependency';
+          line = 'solid';
+        }
+      }
+      const { reverse, direction } = relation;
       const key = `edges.${edges.length}`;
       edges.push({
         from: reverse ? right : left,
         to: reverse ? left : right,
-        kind, ...(label !== undefined && { label }),
+        kind, ...(label !== undefined && { label }), ...(line && { style: { line } }),
         layout: { direction, priority: 'normal' },
       });
       sourceMap[key] = sourceMap[`${key}.kind`] = location;
@@ -234,7 +295,7 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     if (!expanded.has(parent.index)) nodes[parent.index]!.container = true;
     diagnostics.push(withSourceContext({
       severity: 'warning', code: 'text-implicit-close', path: '$',
-      message: 'package block closed implicitly at the end of the diagram.',
+      message: `${nodes[parent.index]!.kind} block closed implicitly at the end of the diagram.`,
       hint: 'Add a standalone } to make the block boundary explicit.',
       location: parent.location,
     }, lines));
