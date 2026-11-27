@@ -86,6 +86,9 @@ export const NodeSchema = z.strictObject({
   interfaceNotation: z.literal('circle').optional(),
   classifierSymbol: z.literal('circle').optional(),
   compactLabel: z.boolean().optional(),
+  templateParameters: z.array(text.regex(/\S/, 'A template parameter label cannot be blank.')).min(1).optional(),
+  templateCaption: text.regex(/\S/, 'A template caption cannot be blank.').optional(),
+  templateDisplay: z.enum(['box', 'inline']).optional(),
   stereotype: text.optional(),
   stereotypes: z.array(NodeStereotypeSchema).min(1).max(64).optional(),
   visibility: VisibilitySchema.optional(),
@@ -178,6 +181,7 @@ export const GraphSchema = z.strictObject({
   emptyView: z.literal(true).optional(),
   direction: DirectionSchema.optional(),
   spacing: z.number().min(24).max(300).default(64),
+  templateDisplay: z.enum(['box', 'inline']).optional(),
   visibilityIcons: VisibilityIconsSchema.optional(),
 });
 export type GraphDiagram = z.infer<typeof GraphSchema>;

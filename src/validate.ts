@@ -41,6 +41,7 @@ export function validateModel(input: unknown): ValidationResult {
     return { ok: diagnostics.length === 0, diagram, diagnostics };
   }
   const allowed = notation[diagram.type];
+  const templateOwners = ['class', 'interface', 'enumeration', 'datatype'];
   const nodes = new Map<string, GraphDiagram['nodes'][number]>();
   for (const [index, node] of diagram.nodes.entries()) {
     if (!allowed.nodes.includes(node.kind)) {
@@ -65,6 +66,16 @@ export function validateModel(input: unknown): ValidationResult {
     if (node.classifierSymbol && !(node.kind === 'provided-interface' || node.kind === 'interface' && node.interfaceNotation === 'circle')) {
       add('classifier-symbol-owner', `nodes.${index}.classifierSymbol`, 'Named circles require a compact interface; diamonds require an association node.',
         'Use classifierSymbol(circle/diamond) in a class view; component circles use provided-interface nodes.');
+    }
+    const templatePath = `nodes.${index}.templateParameters`;
+    if (node.templateParameters && !templateOwners.includes(node.kind)) {
+      add('template-owner', templatePath, 'Template parameters require a classifier box.');
+    }
+    if (node.templateCaption && !node.templateParameters) {
+      add('template-caption-owner', `nodes.${index}.templateCaption`, 'A template caption requires parameter labels.');
+    }
+    if (node.templateParameters && node.interfaceNotation === 'circle') {
+      add('interface-circle-template', templatePath, 'Template parameters require the rectangular Interface notation.');
     }
     const portIds = new Set<string>();
     for (const [portIndex, port] of node.ports.entries()) {

@@ -47,8 +47,12 @@ export class Canvas {
     this.parts.push('</g>');
   }
 
-  rectangle(x: number, y: number, width: number, height: number, key: string): void {
-    this.draw(this.generator.rectangle(x, y, width, height, this.options(`${key}:box`, { type: 'rectangle', width, height }, { fill: paper.node, fillStyle: 'solid' })));
+  rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false): void {
+    const style: Options = {
+      fill: paper.node, fillStyle: 'solid',
+      ...(dashed && { strokeLineDash: [6, 5], disableMultiStroke: true }),
+    };
+    this.draw(this.generator.rectangle(x, y, width, height, this.options(`${key}:box`, { type: 'rectangle', width, height }, style)));
   }
 
   ellipse(center: Point, width: number, height: number, key: string, solidInk = false): void {

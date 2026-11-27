@@ -1,0 +1,10 @@
+{
+  "type": "class",
+  "title": "Dispatch routing",
+  "direction": "right",
+  "nodes": [
+    { "id": "Courier", "kind": "class", "label": "Courier", "templateParameters": ["Item", "Region"], "attributes": [{ "name": "cargo", "type": "Item" }] },
+    { "id": "Dispatch", "kind": "interface", "label": "Dispatch", "templateParameters": ["Region"], "templateDisplay": "inline" }
+  ],
+  "edges": [{ "from": "Courier", "to": "Dispatch", "kind": "realization" }]
+}

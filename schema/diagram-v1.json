@@ -168,6 +168,27 @@
               "compactLabel": {
                 "type": "boolean"
               },
+              "templateParameters": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 8000,
+                  "pattern": "\\S"
+                }
+              },
+              "templateCaption": {
+                "type": "string",
+                "maxLength": 8000,
+                "pattern": "\\S"
+              },
+              "templateDisplay": {
+                "type": "string",
+                "enum": [
+                  "box",
+                  "inline"
+                ]
+              },
               "stereotype": {
                 "type": "string",
                 "maxLength": 8000
@@ -783,6 +804,13 @@
           "type": "number",
           "minimum": 24,
           "maximum": 300
+        },
+        "templateDisplay": {
+          "type": "string",
+          "enum": [
+            "box",
+            "inline"
+          ]
         },
         "visibilityIcons": {
           "type": "object",

@@ -18,6 +18,10 @@ import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
+import {
+  classifierBody, drawTemplate, fitTemplateEnds, measureTemplate, templateCaption, templateOverhang,
+  type TemplateMetrics,
+} from './templates.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 
@@ -33,6 +37,7 @@ export interface PlacedNode {
   hasChildren: boolean;
   compartments: MeasuredMember[][];
   ports: PlacedPort[];
+  template?: TemplateMetrics;
   interfaceOpening?: Point;
   compactSymbol?: { readonly shape: 'diamond'; readonly centerY: number; readonly radius: number; readonly labelY?: number };
 }
@@ -73,7 +78,9 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   const measurements = diagram.nodes.map(node => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
     const label = node.label ?? node.id;
-    const caption = node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label;
+    const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;
+    const suffix = node.templateParameters && templateDisplay === 'inline' ? '<' + templateCaption(node) + '>' : '';
+    const caption = (node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label) + suffix;
     const explicitLabels = node.stereotypes?.map(value => {
       if (typeof value === 'string') return `«${value}»`;
       const label = value.label ?? value.name;
@@ -109,14 +116,16 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     const compartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
     const component = componentView(node);
     const decoration = component === 'uml1' ? componentGutter : component === 'uml2' || node.kind === 'artifact' ? 30 : deployment ? deploymentBevel : 0;
+    const template = measureTemplate(node, templateDisplay, text);
     const width = Math.max(
+      template ? template.width + 64 : 0,
       node.kind === 'package' || component || node.kind === 'artifact' || node.kind === 'part' || deployment ? 144 : 192,
       ...header.map(line => text.measure(line.text) + 40),
       ...compartments.flat().map(row => text.measure(row.text) + row.leadingWidth + 40),
-    ) + decoration;
-    const headerHeight = header.length * LINE_HEIGHT + 22 + (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
+    ) + decoration + (template ? templateOverhang : 0);
+    const headerHeight = header.length * LINE_HEIGHT + 22 + (template?.height ?? 0) + (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
     const height = Math.max(component === 'uml1' ? 50 : 0, headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0));
-    return { node, header, headerHeight, width, height, compartments };
+    return { node, header, headerHeight, width, height, compartments, ...(template && { template }) };
   });
   const edgeDirection = diagram.edges[0]?.layout?.direction;
   const uniformDirection = diagram.edges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
@@ -216,6 +225,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   fitUseCaseEnds(nodes, edges);
   fitWorkflowEnds(nodes, edges);
   fitAssociationHubs(nodes, edges);
+  fitTemplateEnds(nodes, edges);
   const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
   const size = { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0) };
   placeAssociationLabels(nodes, edges, size, text);
@@ -352,16 +362,21 @@ function drawClassifierNode(canvas: Canvas, node: PlacedNode): void {
   canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.5 use rounded State outlines.
     if (node.node.kind === 'state') canvas.roundedRectangle(node.x, node.y, node.width, node.height, 14, node.node.id);
-    else canvas.rectangle(node.x, node.y, node.width, node.height, node.node.id);
+    else {
+      const body = classifierBody(node);
+      canvas.rectangle(node.x, body.y, body.width, body.height, node.node.id);
+    }
+    const bodyWidth = classifierBody(node).width;
+    const headerTop = node.y + (node.template?.height ?? 0) + 11;
     node.header.forEach(({ text, underline, italic }, index) =>
-      canvas.text(text, node.x + node.width / 2, node.y + 11 + index * LINE_HEIGHT, undefined, 'center', { italic, underline }));
+      canvas.text(text, node.x + bodyWidth / 2, headerTop + index * LINE_HEIGHT, undefined, 'center', { italic, underline }));
     // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
     // rows inside the same measured compartments used for routing.
     let y = node.y + node.headerHeight;
     node.compartments.forEach((rows, index) => {
       if (index === 0 || rows.length || node.compartments[index - 1]?.length) {
         const key = index === 0 ? `${node.node.id}:header` : `${node.node.id}:compartment-${index}`;
-        canvas.line([{ x: node.x, y }, { x: node.x + node.width, y }], key);
+        canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], key);
       }
       rows.forEach((row, rowIndex) => {
         const top = y + memberRowTop(rowIndex);
@@ -372,6 +387,7 @@ function drawClassifierNode(canvas: Canvas, node: PlacedNode): void {
       });
       y += memberCompartmentHeight(rows);
     });
+    drawTemplate(canvas, node);
   });
 }
 

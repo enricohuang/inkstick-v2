@@ -206,3 +206,9 @@ at the coordinate itself. Zero duration gives a snapshot.
 Point annotations use `{ "track": "id", "at": 3 }` endpoints. Use `messages` for
 cross-track arrows and `constraints` for duration captions. Run
 `npm run examples -- timing` for the [elevator timeline](../examples/timing.json).
+
+For a Class, Interface, Enumeration or DataType box, use
+`templateParameters` for ordered display labels. Set `templateDisplay` to
+`inline` to attach the signature to the name. A node can override the
+diagram's default. Use `templateCaption` when the labels need custom
+punctuation or line breaks. See the [template example](../examples/class-template.json).
