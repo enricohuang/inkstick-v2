@@ -32,3 +32,7 @@ and SVG/PNG rendering for these two diagram families.
 Class JSON and the builder accept structured and literal attribute and
 operation rows, visibility markers, abstract and static modifiers, and
 separate body and constraint compartments.
+
+Class text supports inline or multiline member blocks and `ClassID : member`
+rows. A standalone closing brace ends a multiline block. Recognized visibility,
+static and abstract modifiers lower to structured model fields.

@@ -25,3 +25,7 @@ For Class member compartments, put attribute rows in `attributes` and
 operation signatures in `operations`. Use a member object to specify
 `name`, `visibility`, `type`, or `parameters`. Member arrays also accept
 literal display strings.
+
+In Class text, member rows can sit inside the class body or follow
+`ClassID :`. Use a standalone `}` to close a multiline body. See the
+[typed member example](../examples/class-members.ink).

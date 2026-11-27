@@ -14,7 +14,7 @@ export function compileText(source: string): TextCompilation {
   const lines = sourceLines(source);
   const graph = lines.some(raw => {
     const line = raw.trim();
-    return /^(?:class\b|diagram\s+)/i.test(line) || /^[\w-]+\s+(?:-{1,2}\|>|<\|-{1,2})\s+/.test(line);
+    return /^(?:(?:abstract\s+)?class\b|diagram\s+)/i.test(line) || /^[\w-]+\s+(?:-{1,2}\|>|<\|-{1,2})\s+/.test(line);
   });
   return graph ? compileClass(lines) : compileSequence(lines);
 }

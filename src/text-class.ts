@@ -1,10 +1,12 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { DiagramEdge, DiagramNode, Direction } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
+import { lowerClassMember } from './text-class-members.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
-const bareClass = new RegExp(`^class\\s+(${identifier})$`, 'id');
-const aliasedClass = new RegExp(`^class\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'id');
+const bareClass = new RegExp(`^(abstract\\s+)?class\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const aliasedClass = new RegExp(`^(abstract\\s+)?class\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(${identifier})\\s+(-{1,2}\\|>|<\\|-{1,2}|-{1,2})\\s+(${identifier})$`, 'd');
 
 export function compileClass(lines: readonly string[]): TextCompilation {
@@ -14,12 +16,13 @@ export function compileClass(lines: readonly string[]): TextCompilation {
   const ids = new Map<string, number>();
   let envelope: 'none' | 'open' | 'closed' = 'none';
   let hasHeader = false;
+  let body: { index: number; location: SourceLocation } | undefined;
 
   const addNode = (id: string, location: SourceLocation, label?: string) => {
     const index = ids.get(id);
     if (index !== undefined) {
       if (label !== undefined) nodes[index]!.label = label;
-      return;
+      return index;
     }
     const key = `nodes.${nodes.length}`;
     ids.set(id, nodes.length);
@@ -29,11 +32,31 @@ export function compileClass(lines: readonly string[]): TextCompilation {
     });
     sourceMap[key] = location;
     sourceMap[`${key}.kind`] = location;
+    return nodes.length - 1;
+  };
+  const addMember = (index: number, value: string, location: SourceLocation) => {
+    const { field, member } = lowerClassMember(value);
+    const rows = nodes[index]![field];
+    sourceMap[`nodes.${index}.${field}.${rows.length}`] = location;
+    rows.push(member);
+  };
+  const declare = (id: string, isAbstract: boolean, tail: string | undefined, location: SourceLocation, label?: string) => {
+    const index = addNode(id, location, label);
+    if (isAbstract) nodes[index]!.abstract = true;
+    else delete nodes[index]!.abstract;
+    if (tail === undefined) return;
+    if (tail.endsWith('}')) {
+      const inline = tail.slice(0, -1).trim();
+      if (inline) addMember(index, inline, location);
+    } else {
+      body = { index, location };
+      if (tail) addMember(index, tail, location);
+    }
   };
 
   for (const [index, raw] of lines.entries()) {
     const value = raw.trim();
-    if (!value || value.startsWith("'")) continue;
+    if (!value || (!body && value.startsWith("'"))) continue;
     const location = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
     const fail = (message: string, hint: string, details: Partial<Diagnostic> = {}): TextCompilation => ({
       ok: false,
@@ -42,30 +65,44 @@ export function compileClass(lines: readonly string[]): TextCompilation {
       }, lines)],
     });
 
-    if (/^@startuml$/i.test(value) && envelope === 'none' && nodes.length === 0 && !hasHeader) {
+    if (!body && /^@startuml$/i.test(value) && envelope === 'none' && nodes.length === 0 && !hasHeader) {
       envelope = 'open';
       continue;
     }
-    if (/^@enduml$/i.test(value) && envelope === 'open') {
+    if (!body && /^@enduml$/i.test(value) && envelope === 'open') {
       envelope = 'closed';
       continue;
     }
     if (envelope === 'closed') return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
-    if (/^diagram class$/i.test(value) && !hasHeader && nodes.length === 0) {
+    if (!body && /^diagram class$/i.test(value) && !hasHeader && nodes.length === 0) {
       hasHeader = true;
       sourceMap.type = { ...location, column: location.column + 8 };
       continue;
     }
 
+    if (body) {
+      // Only a standalone closing brace ends a multiline member body. A
+      // declaration-shaped row within it remains literal member data.
+      if (value === '}') body = undefined;
+      else addMember(body.index, value, location);
+      continue;
+    }
+
     const named = aliasedClass.exec(value);
     if (named) {
-      const label = named[1]!.replace(/\\(["\\])/g, '$1');
-      addNode(named[2]!, location, label);
+      const label = named[2]!.replace(/\\(["\\])/g, '$1');
+      declare(named[3]!, named[1] !== undefined, named[4], location, label);
       continue;
     }
     const bare = bareClass.exec(value);
     if (bare) {
-      addNode(bare[1]!, location);
+      declare(bare[2]!, bare[1] !== undefined, bare[3], location);
+      continue;
+    }
+    const member = memberStatement.exec(value);
+    if (member) {
+      const index = addNode(member[1]!, location);
+      addMember(index, member[2]!, { ...location, column: location.column + member.indices![2]![0] });
       continue;
     }
 
@@ -111,6 +148,12 @@ export function compileClass(lines: readonly string[]): TextCompilation {
       });
   }
 
+  if (body) {
+    return { ok: false, diagnostics: [withSourceContext({
+      severity: 'error', code: 'text-syntax', path: '$', message: 'Unclosed element block.',
+      hint: 'Add a closing brace.', expected: ['}'], location: body.location,
+    }, lines)] };
+  }
   if (envelope === 'open') {
     return { ok: false, diagnostics: [withSourceContext({
       severity: 'error', code: 'text-syntax', path: '$', message: 'Expected @enduml.',

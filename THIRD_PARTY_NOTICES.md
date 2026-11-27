@@ -67,3 +67,7 @@ UML 2.3 CMOF encoding uses the multiplicity and lexical default rules in OMG
 [MOF 2.0](https://www.omg.org/spec/MOF/2.0/PDF), formal/06-01-01, §§12.2 and
 14.2. Reflection in this API covers source facts. Constraint bodies are
 represented by hashes, and normative specification documents remain at OMG.
+
+Class member parsing independently implements forms in the public
+[PlantUML Class guide](https://plantuml.com/class-diagram), including “Adding
+methods” and “Static and abstract”.
