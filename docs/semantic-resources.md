@@ -794,3 +794,25 @@ node dist/cli.js semantic-render parcel-defaults.json --view parcel-defaults \
 The MCP argument is `showMemberValues: true`. Set `maxValueSteps` to
 bound selected value checks and formatting across the view.
 [Member-value options schema](../schema/member-value-options-v1.json)
+
+### Draw a native AssociationClass
+
+Enable `showAssociations` and `showAssociationClasses` to draw a binary
+native UML 2.5.1 AssociationClass. The member box and Association path share
+one qualified model identity. Each end retains its Property identity and can
+select a particular occurrence through `associationEnds`. The
+`associationClasses` sidecar records the box, path and undirected attachment.
+
+A stereotype application's active Class role puts its caption on the member box.
+An active Association role puts the caption on the path. The box supports the
+same selected attributes, Operations and literal member defaults as a Class.
+[OMG UML 2.5.1 §§11.5.4, 11.8.2.4 and 12.4.9.5](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-loan-class.mjs --workspace > loan-class.json
+node dist/cli.js semantic-render loan-class.json --view loan-details \
+  --show-associations --show-association-classes --show-operations --show-member-values \
+  --output-dir loan-class-view
+```
+
+Use the same Boolean options in the SDK and in `inkstick_semantic_render`.

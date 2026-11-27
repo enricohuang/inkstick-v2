@@ -28,7 +28,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick semantic-profile-edit <request.json|-> [-o result.json] [--json]
   inkstick semantic-capabilities [--class-views|--structural-umldi-capabilities] [--json]
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
-    Class render options: --show-operations, --show-associations, --show-nary-associations, --show-interfaces, --show-structural-types, --hide-attributes, --profile-display JSON
+    Class render options: --show-operations, --show-associations, --show-nary-associations, --show-association-classes, --show-interfaces, --show-structural-types, --hide-attributes, --profile-display JSON
     Member render options: --show-inherited-members, --show-member-modifiers, --max-member-steps COUNT
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
@@ -96,7 +96,7 @@ const xmiExportFlags = ['profile', 'loss-mode', 'extensions', 'extension-decisio
 const xmiImportFlags = ['expanded-profiles', 'xmi-identities'];
 const nativeViewFlags = [
   'view', 'direction', 'seed', 'theme', 'umldi', 'profile-display', 'show-operations', 'show-associations',
-  'show-interfaces', 'show-structural-types', 'show-nary-associations', 'hide-attributes', 'max-operation-steps', 'max-association-steps',
+  'show-interfaces', 'show-structural-types', 'show-nary-associations', 'show-association-classes', 'hide-attributes', 'max-operation-steps', 'max-association-steps',
   'max-interface-steps', 'max-structural-steps',
   'show-inherited-members', 'show-member-modifiers', 'max-member-steps',
   'show-templates', 'max-template-view-steps', 'show-member-values', 'max-value-steps',
@@ -142,6 +142,7 @@ async function main(): Promise<void> {
       'show-operations': { type: 'boolean' },
       'show-associations': { type: 'boolean' },
       'show-nary-associations': { type: 'boolean' },
+      'show-association-classes': { type: 'boolean' },
       'show-interfaces': { type: 'boolean' },
       'show-structural-types': { type: 'boolean' },
       'show-inherited-members': { type: 'boolean' },
@@ -204,6 +205,7 @@ async function main(): Promise<void> {
       showOperations: values['show-operations'], maxOperationSteps: nativeNumber(values['max-operation-steps']),
       showAssociations: values['show-associations'], maxAssociationSteps: nativeNumber(values['max-association-steps']),
       showNaryAssociations: values['show-nary-associations'],
+      showAssociationClasses: values['show-association-classes'],
       showInterfaces: values['show-interfaces'], maxInterfaceSteps: nativeNumber(values['max-interface-steps']),
       showStructuralTypes: values['show-structural-types'], maxStructuralSteps: nativeNumber(values['max-structural-steps']),
       showInheritedMembers: values['show-inherited-members'], showMemberModifiers: values['show-member-modifiers'],

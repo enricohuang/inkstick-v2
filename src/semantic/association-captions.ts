@@ -19,6 +19,8 @@ import type { NativeProfileCaptions } from './profile-captions.js';
 
 export const nativeAssociationViewOptionsSchema = z.strictObject({
   showAssociations: z.boolean().optional().describe('Project explicitly selected binary native UML 2.5.1 Associations.').meta({ default: false }),
+  showAssociationClasses: z.boolean().optional()
+    .describe('Project binary native AssociationClass boxes and paths. Use with showAssociations.').meta({ default: false }),
   showNaryAssociations: z.boolean().optional()
     .describe('Also select ordinary Associations with three or more ends. Use with showAssociations.').meta({ default: false }),
   maxAssociationSteps: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional()
@@ -29,6 +31,7 @@ export function parseNativeAssociationViewOptions(input: unknown): {
   readonly showAssociations: boolean;
   readonly maxAssociationSteps: number;
   readonly showNaryAssociations?: true;
+  readonly showAssociationClasses?: true;
 } {
   const hint = 'Use showAssociations as a Boolean and maxAssociationSteps as a positive safe integer.';
   if (!input || typeof input !== 'object' || Array.isArray(input))
@@ -36,8 +39,10 @@ export function parseNativeAssociationViewOptions(input: unknown): {
       severity: 'error', category: 'malformed-transport', code: 'native-association-view-options',
       path: '/options', message: 'Native Class view options must be an object.', hint,
     }]);
-  const { showAssociations, maxAssociationSteps, showNaryAssociations } = input as Record<string, unknown>;
-  const parsed = nativeAssociationViewOptionsSchema.safeParse({ showAssociations, maxAssociationSteps, showNaryAssociations });
+  const { showAssociations, maxAssociationSteps, showNaryAssociations, showAssociationClasses } = input as Record<string, unknown>;
+  const parsed = nativeAssociationViewOptionsSchema.safeParse({
+    showAssociations, maxAssociationSteps, showNaryAssociations, showAssociationClasses,
+  });
   if (!parsed.success)
     throw new SemanticDataError(parsed.error.issues.map(issue => ({
       severity: 'error', category: 'malformed-transport', code: 'native-association-view-options',
@@ -47,6 +52,7 @@ export function parseNativeAssociationViewOptions(input: unknown): {
     showAssociations: parsed.data.showAssociations === true,
     maxAssociationSteps: parsed.data.maxAssociationSteps ?? 100000,
     ...(parsed.data.showNaryAssociations ? { showNaryAssociations: true as const } : {}),
+    ...(parsed.data.showAssociationClasses ? { showAssociationClasses: true as const } : {}),
   };
 }
 
@@ -96,11 +102,25 @@ export interface NativeNaryAssociationBinding {
   readonly navigationPolicy: 'all-arrows-and-crosses';
   readonly ownershipDots: false;
 }
+export interface NativeAssociationClassBinding {
+  readonly presentationId: string;
+  readonly occurrenceId: string;
+  readonly associationClass: UmlModelIdentity;
+  readonly relationshipPresentationId: string;
+  readonly ends: readonly NativeAssociationEndBinding[];
+  readonly attachment: {
+    readonly fromRelationship: string;
+    readonly toClassifier: string;
+    readonly direction: 'undirected';
+    readonly canonicalModelObject: false;
+  };
+}
 const key = (id: UmlModelIdentity) => JSON.stringify([id.resource, id.ref]);
 /** Native end semantics and literal labels only; routing/marks stay engine-owned. */
 export class NativeAssociationCaptions {
   readonly bindings: NativeAssociationBinding[] = [];
   readonly naryBindings: NativeNaryAssociationBinding[] = [];
+  readonly classBindings: NativeAssociationClassBinding[] = [];
   readonly representedEnds = new Set<string>();
   #references: SemanticReferenceIndex;
   #properties: NativePropertyIndex;
@@ -116,6 +136,7 @@ export class NativeAssociationCaptions {
     readonly endpointOptions: {
       readonly showInterfaces?: boolean;
       readonly showNaryAssociations?: boolean;
+      readonly showAssociationClasses?: boolean;
       readonly showStructuralTypes?: boolean;
     } = {},
   ) {
@@ -189,9 +210,10 @@ export class NativeAssociationCaptions {
     occurrence: UmlBindingProjection,
     id: string,
     nativeName: string | undefined,
+    facet?: 'Association',
   ): string | undefined {
     const captions = this.profiles
-      .captions(occurrence.element, id, occurrence.id, 'association-label')
+      .captions(occurrence.element, id, occurrence.id, 'association-label', facet)
       .map((c) => c.label);
     if (!captions.length) return nativeName;
     return this.#label(
@@ -205,6 +227,22 @@ export class NativeAssociationCaptions {
     id: string,
     presentation: (id: string) => string,
   ): { nodes: DiagramNode[]; edges: DiagramEdge[] } {
+    if (this.endpointOptions.showAssociationClasses && occurrence.metaclass === 'AssociationClass') {
+      // UML 2.5.1 §11.5.4 gives one AssociationClass two visible symbols.
+      // The extra ID identifies its path in the view, sharing the source
+      // element with the classifier box.
+      const relationshipPresentationId = id + '_relation';
+      const edge = this.edge(occurrence, nodes, relationshipPresentationId, presentation);
+      this.classBindings.push({
+        presentationId: id, occurrenceId: occurrence.id, associationClass: occurrence.element,
+        relationshipPresentationId, ends: this.bindings.at(-1)!.ends,
+        attachment: {
+          fromRelationship: relationshipPresentationId, toClassifier: id,
+          direction: 'undirected', canonicalModelObject: false,
+        },
+      });
+      return { nodes: [], edges: [{ ...edge, associationClass: id }] };
+    }
     if (this.endpointOptions.showNaryAssociations &&
       this.bound.relations().referenceSet(occurrence.element, 'memberEnd').length > 2) {
       return this.#nary(occurrence, nodes, id, presentation);
@@ -357,12 +395,13 @@ export class NativeAssociationCaptions {
     this.#spend();
     const association = this.#node(occurrence.element),
       relations = this.bound.relations();
-    if (association.metaclass !== 'Association')
+    const associationClass = this.endpointOptions.showAssociationClasses && association.metaclass === 'AssociationClass';
+    if (association.metaclass !== 'Association' && !associationClass)
       this.#fail(
         occurrence.element,
         '',
         'native-association-kind-unsupported',
-        'Only exact ordinary Association has a binary Class-view projection.',
+        'Enable the matching binary Association or AssociationClass view.',
       );
     if (occurrence.parent !== undefined)
       this.#fail(
@@ -377,8 +416,8 @@ export class NativeAssociationCaptions {
       this.#fail(
         occurrence.element,
         'memberEnd',
-        'native-association-arity-unsupported',
-        'Only binary Associations are projected; n-ary facts are not flattened.',
+        associationClass ? 'native-association-class-arity-unsupported' : 'native-association-arity-unsupported',
+        'This projection requires a binary Association.',
       );
     if (
       relations.referenceSet(occurrence.element, 'generalization').length ||
@@ -407,6 +446,23 @@ export class NativeAssociationCaptions {
     // Independent typing and Property queries retain real qualified end identities.
     const types = this.#associations.endTypes(occurrence.element);
     this.#spend(types.length);
+    if (associationClass) {
+      // UML 2.5.1 §11.8.2.4 checks both facets at the selected occurrence.
+      const attributes = new Set(relations.referenceSet(occurrence.element, 'ownedAttribute').map(key));
+      const ownedEnds = relations.referenceSet(occurrence.element, 'ownedEnd');
+      this.#spend(attributes.size + ownedEnds.length);
+      if (ownedEnds.some(end => attributes.has(key(end)))) {
+        this.#fail(occurrence.element, 'ownedEnd', 'AssociationClass-disjoint_attributes_ends',
+          'AssociationClass owned attributes and owned ends must be disjoint.', 'invalid-model');
+      }
+      for (const type of types) {
+        const ancestors = this.#associations.classifiers.allParents(type, undefined, () => this.#spend());
+        if ([type, ...ancestors].some(candidate => key(candidate) === key(occurrence.element))) {
+          this.#fail(occurrence.element, 'memberEnd', 'AssociationClass-cannot_be_defined',
+            'An AssociationClass cannot connect itself or a Classifier descended from itself.', 'invalid-model');
+        }
+      }
+    }
     const navigableOwned = new Set(relations.referenceSet(occurrence.element, 'navigableOwnedEnd').map(key));
     this.#spend(navigableOwned.size);
     const ends = order.map((end, index) =>
@@ -424,7 +480,7 @@ export class NativeAssociationCaptions {
     );
     const label = association.properties.name?.[0] as string | undefined;
     if (label !== undefined) this.#label(label, occurrence.element);
-    const displayLabel = this.#associationCaption(occurrence, id, label);
+    const displayLabel = this.#associationCaption(occurrence, id, label, associationClass ? 'Association' : undefined);
     this.bindings.push({
       presentationId: id,
       occurrenceId: occurrence.id,

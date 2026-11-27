@@ -4,7 +4,7 @@ import { NativeProfileCaptions, type NativeProfileCaptionBinding, type NativePro
 import { NativeStructuralTypes, parseNativeStructuralTypeOptions, type NativeStructuralTypeBinding } from './structural-types.js';
 import {
   NativeAssociationCaptions, parseNativeAssociationViewOptions,
-  type NativeAssociationBinding, type NativeNaryAssociationBinding,
+  type NativeAssociationBinding, type NativeNaryAssociationBinding, type NativeAssociationClassBinding,
 } from './association-captions.js';
 import { NativeMemberViews, parseNativeMemberViewOptions, type NativeMemberViewBinding } from './member-views.js';
 import {
@@ -40,6 +40,7 @@ export interface NativeClassViewOptions {
   readonly maxStructuralSteps?: number;
   readonly showAssociations?: boolean;
   readonly showNaryAssociations?: boolean;
+  readonly showAssociationClasses?: boolean;
   readonly maxAssociationSteps?: number;
   readonly profileDisplay?: NativeProfileDisplay;
   readonly nodeStyles?: Readonly<Record<string, NonNullable<DiagramNode['style']>>>;
@@ -79,6 +80,7 @@ export interface NativeClassViewProjection {
   readonly structuralTypes?: readonly NativeStructuralTypeBinding[];
   readonly associations?: readonly NativeAssociationBinding[];
   readonly naryAssociations?: readonly NativeNaryAssociationBinding[];
+  readonly associationClasses?: readonly NativeAssociationClassBinding[];
   readonly capabilities: {
     readonly classViewProjection: true;
     readonly operationProjection: boolean;
@@ -244,6 +246,7 @@ export function projectNativeClassView(
     ? new NativeAssociationCaptions(bound, viewId, associationOptions.maxAssociationSteps, profileCaptions, {
       showInterfaces: interfaceOptions.showInterfaces,
       showNaryAssociations: associationOptions.showNaryAssociations,
+      showAssociationClasses: associationOptions.showAssociationClasses,
       showStructuralTypes: structuralOptions.showStructuralTypes,
     })
     : undefined;
@@ -281,7 +284,10 @@ export function projectNativeClassView(
 
   for (const occurrence of visible) {
     const kind = occurrence.metaclass;
-    if (['Class', 'Package', 'Model'].includes(kind) || (interfaceViews && kind === 'Interface') || structuralTypes?.supports(kind)) {
+    if (associationCaptions && associationOptions.showAssociationClasses && kind === 'AssociationClass') {
+      nodeOccurrences.push(occurrence);
+      edgeOccurrences.push(occurrence);
+    } else if (['Class', 'Package', 'Model'].includes(kind) || (interfaceViews && kind === 'Interface') || structuralTypes?.supports(kind)) {
       nodeOccurrences.push(occurrence);
     } else if (['Generalization', 'Dependency'].includes(kind) || (interfaceViews && kind === 'InterfaceRealization') ||
       (associationCaptions && catalog.isSubtypeOf(kind, 'Association'))) {
@@ -323,7 +329,8 @@ export function projectNativeClassView(
     }
     const element = resolve(occurrence.element);
     const id = presentationId(occurrence.id);
-    const classNode = element.metaclass === 'Class';
+    const associationClass = element.metaclass === 'AssociationClass';
+    const classNode = element.metaclass === 'Class' || associationClass;
     const interfaceNode = element.metaclass === 'Interface';
     const templateHeader = templateViews?.header(occurrence.element, id, occurrence.id);
     const structural = structuralTypes?.supports(element.metaclass)
@@ -478,10 +485,12 @@ export function projectNativeClassView(
     const style = options.nodeStyles && Object.hasOwn(options.nodeStyles, occurrence.id)
       ? options.nodeStyles[occurrence.id]
       : undefined;
-    const captions = profileCaptions.captions(occurrence.element, id, occurrence.id);
+    const captions = profileCaptions.captions(
+      occurrence.element, id, occurrence.id, undefined, associationClass ? 'Class' : undefined,
+    );
     return {
       id,
-      kind: structural?.kind ?? (interfaceNode ? 'interface' : classNode ? 'class' : 'package'),
+      kind: structural?.kind ?? (associationClass ? 'association-class' : interfaceNode ? 'interface' : classNode ? 'class' : 'package'),
       ...templateHeader,
       label: templateHeader?.label ?? occurrence.nativeName ?? '',
       ...(memberNode ? { abstract: flag(element, 'isAbstract') } : { container: true }),
@@ -600,6 +609,7 @@ export function projectNativeClassView(
     ...(structuralTypes ? { structuralTypes: structuralTypes.bindings } : {}),
     ...(associationCaptions ? { associations: associationCaptions.bindings } : {}),
     ...(associationOptions.showNaryAssociations ? { naryAssociations: associationCaptions?.naryBindings ?? [] } : {}),
+    ...(associationOptions.showAssociationClasses ? { associationClasses: associationCaptions?.classBindings ?? [] } : {}),
     capabilities: {
       classViewProjection: true,
       operationProjection: bound.document.model.umlVersion === '2.5.1',

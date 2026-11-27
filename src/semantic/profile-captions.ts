@@ -1,4 +1,4 @@
-import { nativeStereotypeTags } from './profiles.js';
+import { nativeStereotypeBaseProperties, nativeStereotypeExtensions, nativeStereotypeTags } from './profiles.js';
 import { z } from 'zod';
 import { immutableData } from './immutable.js';
 import {
@@ -184,6 +184,7 @@ export class NativeProfileCaptions {
     presentationId: string,
     occurrenceId: string,
     memberKey?: string,
+    activeRole?: 'Class' | 'Association',
   ): readonly { readonly name: string; readonly label: string }[] {
     if (!this.#index) return [];
     const result: { name: string; label: string }[] = [],
@@ -192,6 +193,16 @@ export class NativeProfileCaptions {
       const instance = application.instance,
         identity = { resource: instance.resource, ref: instance.id };
       if (this.#hidden.has(key(identity))) continue;
+      if (activeRole) {
+        // UML 2.5.1 §12.4.9.5 selects one active base Property per
+        // application. On an AssociationClass, that role chooses the glyph.
+        const active = nativeStereotypeBaseProperties(
+          this.#index.document, application.definition, instance.base, instance.baseProperties,
+        );
+        const matches = nativeStereotypeExtensions(application.definition)
+          .some(extension => extension.target === activeRole && active.some(property => key(property) === key(extension.baseProperty)));
+        if (!matches) continue;
+      }
       const profile = profiles.find((p) => key(p.identity) === key(instance.profile))!,
         sameName = profiles.flatMap((p) =>
           p.stereotypes

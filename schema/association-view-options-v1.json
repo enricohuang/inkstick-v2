@@ -7,6 +7,11 @@
       "default": false,
       "type": "boolean"
     },
+    "showAssociationClasses": {
+      "description": "Project binary native AssociationClass boxes and paths. Use with showAssociations.",
+      "default": false,
+      "type": "boolean"
+    },
     "showNaryAssociations": {
       "description": "Also select ordinary Associations with three or more ends. Use with showAssociations.",
       "default": false,
