@@ -34,4 +34,5 @@ export {
 export { NativeStoredPropertyIndex, type NativeStoredPropertyReport } from './semantic/properties.js';
 export { NativeReferenceRelations } from './semantic/relations.js';
 export { NativeMultiplicityIndex, type NativeMultiplicity, type NativeMultiplicityResult } from './semantic/multiplicity.js';
+export { NativeClassifierIndex, type NativeClassifierFeatureReport } from './semantic/classifiers.js';
 export { edgeNotation, type EdgeNotation } from './render/edges.js';

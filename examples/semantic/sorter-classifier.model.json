@@ -1,0 +1,30 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:parcel-sorter",
+    "elements": [
+      { "id": "BaseSorter", "metaclass": "Class", "properties": {
+        "ownedAttribute": [{ "ref": "cache" }, { "ref": "capacity" }],
+        "ownedOperation": [{ "ref": "baselineRoute" }]
+      } },
+      { "id": "SmartSorter", "metaclass": "Class", "properties": {
+        "generalization": [{ "ref": "sorters" }],
+        "ownedOperation": [{ "ref": "fastRoute" }],
+        "substitution": [{ "ref": "substitute" }]
+      } },
+      { "id": "sorters", "metaclass": "Generalization", "properties": { "general": [{ "ref": "BaseSorter" }] } },
+      { "id": "Fallback", "metaclass": "Class", "properties": {} },
+      { "id": "substitute", "metaclass": "Substitution", "properties": { "contract": [{ "ref": "Fallback" }] } },
+      { "id": "cache", "metaclass": "Property", "properties": { "visibility": ["private"] } },
+      { "id": "capacity", "metaclass": "Property", "properties": { "visibility": ["protected"] } },
+      { "id": "baselineRoute", "metaclass": "Operation", "properties": { "name": ["route"] } },
+      { "id": "fastRoute", "metaclass": "Operation", "properties": { "name": ["route"], "redefinedOperation": [{ "ref": "baselineRoute" }] } },
+      { "id": "Routing", "metaclass": "Interface", "properties": { "name": ["Route parcels"] } },
+      { "id": "Intake", "metaclass": "Interface", "properties": { "name": ["Accept parcels"] } },
+      { "id": "provides", "metaclass": "Realization", "properties": { "client": [{ "ref": "BaseSorter" }], "supplier": [{ "ref": "Routing" }] } },
+      { "id": "uses", "metaclass": "Usage", "properties": { "client": [{ "ref": "Intake" }], "supplier": [{ "ref": "SmartSorter" }] } }
+    ]
+  }]
+}

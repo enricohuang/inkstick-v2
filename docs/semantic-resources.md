@@ -116,3 +116,24 @@ evaluate their respective expression independently. An opaque expression body
 remains data and produces an inconclusive bound. See the MultiplicityElement
 and ExtensionEnd definitions in [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF),
 §§7.5.3.2, 7.8.8 and 12.4.2, and the [normative XMI](https://www.omg.org/spec/UML/20161101/UML.xmi).
+
+## Classifier features and interfaces
+
+`NativeClassifierIndex` uses exact Classifier identities and Generalizations
+for UML 2.5 and 2.5.1. `allFeatures()` combines owned features with eligible
+inherited features and applies explicit redefinitions. `allSlottableFeatures()`
+uses the separate slot query and can include private ancestor properties.
+`conformsTo()` follows the model's Generalizations. `maySpecializeType()`
+evaluates the native metaclass kinds. `isSubstitutableFor()` reads explicit
+Substitution contracts.
+
+```sh
+node examples/semantic/sorter-classifier.mjs
+```
+
+The [sorter example](../examples/semantic/sorter-classifier.model.json) shows
+a replacement operation, a private ancestor property that still supports a
+slot, and a realized interface inherited from the base sorter. The directly
+used interface query follows the incoming Usage and selects its Interface
+clients, as specified by the Classifier operation body in [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF),
+§9.9.4. The queries return frozen sets of resource-qualified identities.
