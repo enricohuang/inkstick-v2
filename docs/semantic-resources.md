@@ -1025,3 +1025,23 @@ rules.
 node examples/semantic/parcel-activity-inspection.mjs --model |
   node dist/cli.js semantic-inspect - --json --control-node-checks
 ```
+
+### Inspect Action boundaries and Pins
+
+```sh
+node examples/semantic/parcel-action-queries.mjs
+```
+
+The barcode scanner is a StructuredActivityNode containing an Action with
+its own input and output Pins. Its `sourceNodes` and `targetNodes` examine the
+direct boundary. `allOwnedNodes` walks the nested Action structure and
+includes its Pins. `allActions` visits the contained Actions and stops at a
+LoopNode or ConditionalNode. Each `NativePinIndex.queryMany` result includes
+the native operation ID and source path. See §§16.14.15, 16.14.30 and 16.14.55.
+[OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+`NativePinIndex.inspect` checks selected Pin flags and boundary-edge rules.
+The example declares Pin uniqueness explicitly, as required by the native
+Pin constraint. Node requests use passive JSON and share a traversal budget.
+See §§16.14.24, 16.14.32, 16.14.33 and 16.14.55.
+[OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)

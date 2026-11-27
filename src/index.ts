@@ -248,3 +248,9 @@ export {
   type NativeObjectNodeSemanticDecision, type NativeDecisionNodeSemanticDecision, type NativeActivitySourceIssue,
   type NativeActivityReport,
 } from './semantic/activities.js';
+
+export {
+  nativeNodeQueryNames, parseNativeNodeQueryRequests, type NativeNodeQueryName,
+  type NativeNodeQueryRequest, type NativeNodeQueryResult,
+} from './semantic/node-query-requests.js';
+export { NativePinIndex, type NativePinReport, type NativePinQuerySource } from './semantic/pins.js';
