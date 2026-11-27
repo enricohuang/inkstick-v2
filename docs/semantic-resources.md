@@ -625,3 +625,17 @@ node examples/semantic/library-measured-umldi.mjs --associations --bundle > borr
 
 The example exports and reopens the diagram and model through the configured
 UMLDI XMI profile. The optional `maxSteps` bounds the measured-view mapping.
+
+### Prepare a native view artifact bundle
+
+`prepareNativeClassViewArtifacts(workspace, viewId, options)` returns the
+image, workspace, projection and manifest in memory. Pass
+`format: 'png'` for a Base64-encoded PNG artifact. Pass `umlDi` to add the
+measured diagram document and its bindings. The manifest lists each file's
+byte length and SHA-256 and records the canonical diagram and rendering
+engine fingerprint.
+
+```sh
+node examples/semantic/library-view-artifacts.mjs
+node examples/semantic/library-view-artifacts.mjs --png
+```
