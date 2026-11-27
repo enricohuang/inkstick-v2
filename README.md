@@ -59,6 +59,18 @@ node examples/class-svg.mjs
 Open `output/class.svg` in a browser. See the [coverage
 table](docs/coverage.md) and [agent authoring reference](docs/agent-reference.md).
 
+## Compile and render files with the CLI
+
+From the built checkout, compile Class text to JSON and render that model to SVG.
+
+```sh
+node dist/cli.js compile examples/class.ink -o output/class.model.json
+node dist/cli.js render output/class.model.json -o output/class.svg
+```
+
+The package provides the `inkstick` binary for the same commands. Pass `-` to
+read stdin and omit `-o` to write piped results to stdout.
+
 ## Attribution
 
 The Class generalization semantics follow §9.2.3.2 and §9.9.4.8 of the

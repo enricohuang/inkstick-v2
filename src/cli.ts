@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+import { readFile, mkdir, stat, writeFile, chmod } from 'node:fs/promises';
+import { dirname, extname } from 'node:path';
+import { parseArgs } from 'node:util';
+import { DiagramError, parseDiagram, render } from './index.js';
+
+const usage = `Inkstick — declarative UML diagrams
+
+  inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
+  inkstick render <file.json|file.ink|file.puml|-> [-o file.svg] [--format svg]
+`;
+
+async function readSource(input: string): Promise<unknown> {
+  const extension = extname(input).toLowerCase();
+  const chunks: Buffer[] = [];
+  if (input === '-') {
+    for await (const chunk of process.stdin) chunks.push(chunk);
+  }
+  const source = input === '-' ? Buffer.concat(chunks).toString('utf8') : await readFile(input, 'utf8');
+  const json = extension === '.json' || (!['.ink', '.puml', '.uml'].includes(extension) && /^[\s\uFEFF]*[\[{]/.test(source));
+  if (!json) return source;
+  try {
+    return JSON.parse(source.replace(/^\uFEFF/, ''));
+  } catch (error) {
+    throw new Error(`Invalid JSON in ${input === '-' ? '<stdin>' : input}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/** Validate and generate everything before opening a destination file. */
+async function writeOutput(data: string, file: string | undefined, overwrite: boolean): Promise<void> {
+  if (file === undefined) {
+    process.stdout.write(data);
+    return;
+  }
+  await mkdir(dirname(file), { recursive: true });
+  const info = await stat(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  const mode = info?.mode ?? 0;
+  const readOnly = info?.isFile() && (mode & 0o222) === 0;
+  if (readOnly && !overwrite) throw new Error(`Output is read-only: ${file}. Use --overwrite to replace it.`);
+  if (readOnly) await chmod(file, mode | 0o200);
+  try {
+    await writeFile(file, data);
+  } finally {
+    if (readOnly) await chmod(file, mode);
+  }
+}
+
+async function main(): Promise<void> {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      help: { type: 'boolean', short: 'h' },
+      output: { type: 'string', short: 'o' },
+      format: { type: 'string' },
+      renderer: { type: 'string' },
+      overwrite: { type: 'boolean', default: false },
+    },
+  });
+
+  const [command, input] = positionals;
+  if (values.help || command === undefined || command === 'help') {
+    process.stdout.write(usage);
+    return;
+  }
+  if (!input || positionals.length !== 2 || (command !== 'compile' && command !== 'render')) {
+    throw new Error('Use inkstick compile or inkstick render with one input file. See --help.');
+  }
+  if (values.format !== undefined && values.format !== 'svg') {
+    throw new Error('Output format must be svg.');
+  }
+  if (values.renderer !== undefined && values.renderer !== 'inkstick') {
+    throw new Error(`Unknown renderer "${values.renderer}". Use inkstick.`);
+  }
+  if (command === 'render' && !values.format && values.output && extname(values.output) !== '.svg') {
+    throw new Error('Output format must be svg.');
+  }
+  if (command === 'compile' && (values.format !== undefined || values.renderer !== undefined)) {
+    throw new Error('The --format and --renderer flags apply to render.');
+  }
+
+  const source = await readSource(input);
+  let model;
+  try {
+    model = parseDiagram(source);
+  } catch (error) {
+    if (!(error instanceof DiagramError)) throw error;
+    throw new DiagramError(error.diagnostics.map(diagnostic => ({
+      ...diagnostic,
+      ...(diagnostic.location && { location: {
+        ...diagnostic.location, file: input === '-' ? '<stdin>' : input,
+      } }),
+    })));
+  }
+
+  if (command === 'compile') {
+    await writeOutput(JSON.stringify(model, null, 2) + '\n', values.output, values.overwrite);
+    return;
+  }
+  const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.svg';
+  const output = values.output ?? defaultOutput;
+  const image = await render(model);
+  await writeOutput(image.svg, output, values.overwrite);
+  if (output) process.stderr.write(`Rendered ${image.width} × ${image.height} → ${output}\n`);
+}
+
+await main().catch((error: unknown) => {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.exitCode = 1;
+});
