@@ -34,3 +34,18 @@ Expect distinct diagnostics for a missing resource, an absent target ID and
 a reference with no resource context. The methods cover transport shape,
 address uniqueness and reference resolution. `umlVersion` records the
 declared language edition for native interpretation.
+
+## Record transactions
+
+A `SemanticResourceRepository` retains an immutable snapshot and revision.
+Use `beginTransaction()` to stage a change and `commit()` to publish it.
+The repository checks concrete metaclasses and the configured reference
+policy before publication. If validation fails or another edit has advanced
+the revision, the live snapshot stays at its current revision. Rename
+preserves the resource URI and element ID, so existing references still
+resolve. These are record edits. Native ownership and rule checks are
+separate capabilities.
+
+```sh
+node examples/semantic/billing-edit.mjs
+```

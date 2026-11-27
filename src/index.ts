@@ -25,3 +25,4 @@ export {
   type SemanticReferenceUse, type SemanticReferenceResolution, type UmlProfileIdentity,
   type UmlProfileBinding, type UmlStereotypeApplication, type UmlProfileData,
 } from './semantic/resources.js';
+export { SemanticResourceRepository, type SemanticResourceTransaction, type SemanticReferencePolicy } from './semantic/repository.js';
