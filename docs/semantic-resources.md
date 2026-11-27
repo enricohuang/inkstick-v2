@@ -194,3 +194,13 @@ absence of a value for LiteralNull. It checks the defining feature's primitive
 Type against the selected OMG library and evaluates known cardinality, order,
 and exact equality. See the ordered, nonunique
 [checklist example](../examples/semantic/checklist-slots.mjs).
+
+## Native Port interfaces
+
+Use `NativePortIndex` to query the basic and effective provided and required
+Interface sets. The basic sets come from the Port's Type. Conjugation swaps
+the effective sets. `inspect()` checks native Port invariants and any explicit
+assertions of derived Interfaces. See OMG UML 2.5.1 §§11.8.14.6–11.8.14.7.
+
+Run [dispatch-ports.mjs](../examples/semantic/dispatch-ports.mjs) to compare
+a Service Port and its conjugated counterpart.

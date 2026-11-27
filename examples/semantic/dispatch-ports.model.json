@@ -1,0 +1,14 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:dispatch-ports",
+    "elements": [
+      { "id": "Dispatcher", "metaclass": "Component", "properties": { "ownedAttribute": [{ "ref": "service" }, { "ref": "subscriber" }] } },
+      { "id": "Dispatch", "metaclass": "Interface", "properties": {} },
+      { "id": "service", "metaclass": "Port", "properties": { "aggregation": ["composite"], "type": [{ "ref": "Dispatch" }] } },
+      { "id": "subscriber", "metaclass": "Port", "properties": { "aggregation": ["composite"], "type": [{ "ref": "Dispatch" }], "isConjugated": [true] } }
+    ]
+  }]
+}
