@@ -32,3 +32,4 @@ export {
   type NativeStructuralPolicy, type StructuralSemanticRelease,
 } from './semantic/structural-policy.js';
 export { NativeStoredPropertyIndex, type NativeStoredPropertyReport } from './semantic/properties.js';
+export { NativeReferenceRelations } from './semantic/relations.js';

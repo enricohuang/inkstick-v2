@@ -80,3 +80,18 @@ node examples/semantic/billing-validate.mjs
 
 The report covers stored properties. Derived values and whole-model constraints
 have separate checks and capability flags.
+
+## Native reference sets
+
+`NativeReferenceRelations` resolves reference membership from explicit values
+and applicable UML opposites, subsets, and redefinitions. Use
+`directedEndpoints()` to read the native source and target sets of a
+DirectedRelationship. Use `associationEndSet()` with a source property ID to
+disambiguate inverse role names.
+
+```sh
+node examples/semantic/billing-relations.mjs
+```
+
+Results preserve resource URI and element ID. The index returns membership
+sets. It reports incomplete derivation and work-limit failures explicitly.
