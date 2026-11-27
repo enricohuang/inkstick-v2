@@ -920,3 +920,22 @@ In stdio MCP, call `inkstick_semantic_inspect` with the native document in
 `model` and optional query fields such as `templateTransfers`. The tool
 also accepts `profileEdits` and returns the edited snapshot and its report.
 Pass an explicit edit array to request `completeApplications`.
+
+### Compare PackageMerge characteristics
+
+`mergePackageCharacteristics` combines explicitly matched Classifier
+or Property facts. Multiplicity bounds stay exact decimal strings.
+When matching Types, `selectPackageMergeType` follows declared
+Generalizations and reports a choice when several incomparable common
+supertypes remain. `packageMergeOrder` checks merge and containment
+cycles and puts dependencies before receivers.
+
+```sh
+node examples/semantic/package-merge-characteristics.mjs
+```
+
+The native scalar rules follow UML 2.5.1 §12.2.3.3. The edition-selected
+`source22PackageMergeCharacteristics` evaluates interpreted UML 2.2
+Infrastructure facts under §11.9.3 of that edition.
+[OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+[OMG UML 2.2 Infrastructure](https://www.omg.org/spec/UML/2.2/Infrastructure/PDF)

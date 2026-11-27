@@ -205,3 +205,10 @@ export {
   inspectNativeDocument, inspectNativeUmlModel, type NativeInspectionOptions, type NativeInspectionFacet,
   type NativeUmlInspection, type NativeSemanticInspection, type NativeWorkspaceInspection,
 } from './semantic/inspect.js';
+export { packageMergeOrder, type PackageMergeGraph } from './semantic/package-merge-graph.js';
+export {
+  mergePackageCharacteristics, mergePackageMultiplicityTraits, source22PackageMergeCharacteristics,
+  parseNativePackageMergeTraitRequests, type PackageMergeTraits, type PackageMergeTraitVersion,
+  type PackageMergeMultiplicityTraits, type NativePackageMergeTraitRequest,
+} from './semantic/package-merge-traits.js';
+export { selectPackageMergeType, type PackageMergeTypeGraph, type PackageMergeTypeSelection } from './semantic/package-merge-types.js';

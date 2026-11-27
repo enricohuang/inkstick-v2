@@ -243,6 +243,10 @@ sections for each implemented rule, including Generalization (§§9.2.3.2 and
 See the [OMG UML 2.5.1 specification](https://www.omg.org/spec/UML/2.5.1/About-UML)
 and the [metamodel artifact inventory](docs/metamodel.md).
 
+The edition-selected PackageMerge scalar rules also reference the
+UML 2.2 Infrastructure Specification, §11.9.3 (formal/09-02-04).
+[OMG UML 2.2 Infrastructure](https://www.omg.org/spec/UML/2.2/Infrastructure/PDF)
+
 Compact text accepts documented PlantUML spellings for a subset of diagram
 notation. See the [PlantUML Class syntax](https://plantuml.com/class-diagram)
 and [PlantUML Sequence syntax](https://plantuml.com/sequence-diagram).

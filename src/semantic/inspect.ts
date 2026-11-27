@@ -7,6 +7,7 @@ import { immutableData } from './immutable.js';
 import { NativeInstanceIndex } from './instances.js';
 import { NativeMultiplicityIndex, type NativeMultiplicityResult } from './multiplicity.js';
 import { NativeOperationIndex } from './operations.js';
+import { assertNativePackageMergeTopology } from './package-merge-native-graph.js';
 import { NativeOwnershipIndex, type UmlModelIdentity } from './ownership.js';
 import { NativePortIndex } from './ports.js';
 import type { NativePrimitiveSlotReport } from './primitive-slots.js';
@@ -175,7 +176,8 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
     return result.status === 'pass-facet' ? 'pass-facet' : 'rejected';
   });
   check('ownership', () => {
-    new NativeOwnershipIndex(document);
+    const ownership = new NativeOwnershipIndex(document);
+    assertNativePackageMergeTopology(ownership.document, id => ownership.ownerOf(id), options.maxClassifierSteps);
     return 'pass-facet';
   });
   let relations: NativeReferenceRelations | undefined;
