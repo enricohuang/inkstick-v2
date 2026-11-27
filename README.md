@@ -255,3 +255,7 @@ The default renderer uses Kalam by Indian Type Foundry. See the full
 
 The Excalidraw renderer uses attributed drawing and metric adaptations and an
 Excalifont derivative under its own [font license](assets/fonts/Excalifont-OFL.txt).
+
+Native XML interchange follows the OMG XMI 2.5 PTC mapping, ptc/2014-09-21.
+The resource guide includes a two-document model you can export and import.
+[Native XMI example](docs/semantic-resources.md#native-xmi-interchange)

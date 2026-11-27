@@ -366,3 +366,30 @@ stdin. Errors report the rejected edit or native data path.
 ```sh
 node examples/semantic/audit-profile-edits.mjs --request | inkstick semantic-profile-edit - --json
 ```
+
+## Native XMI interchange
+
+The SDK maps canonical UML 2.5 and 2.5.1 resources to their respective native
+XMI profiles. Choose the edition explicitly with `native25XmiProfile` or
+`nativeXmiProfile`. This mapping follows the published PTC source identified
+as ptc/2014-09-21 in the OMG catalog. [OMG XMI 2.5 PTC mapping, Chapter 7](https://www.omg.org/spec/XMI/2.5/Beta1/PDF)
+
+```sh
+node examples/semantic/xmi-collection.mjs
+node examples/semantic/xmi-collection.mjs --bundle
+```
+
+The [collection fixture](../examples/semantic/xmi-collection.model.json)
+encodes each resource as XML. Its owned Property uses a relative `href` to
+the Class in a second document. Pass only `profile` and `resources` into
+`importNativeXmi` to read primary XML. Pass the whole bundle to restore
+canonical IDs, element order and suppressed source properties from the
+preservation manifest. The manifest is tied to the exact input XML.
+
+To admit binary64 rounding during export, set `lossMode: 'allow'`. If a
+passive `xmi:Extension` accompanies an edited model, select an explicit
+`extensionDecision` to preserve or drop it. To import UUID definitions or
+anonymous contained definitions under the UML 2.5.1 profile, select
+`identities: { version: 1, reconcileUuids: true }` and add
+`anonymousContained: true` for the latter. Links resolve within the supplied
+documents. The importer returns their source locations.

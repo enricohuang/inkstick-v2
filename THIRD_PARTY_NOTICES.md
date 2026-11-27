@@ -97,3 +97,14 @@ Compact workflow actions and arrow captions follow the public
 [PlantUML Activity guide](https://plantuml.com/activity-diagram-beta).
 The State reader implements symbolic boundary endpoints and compound states
 from the public [PlantUML State guide](https://plantuml.com/state-diagram).
+
+## Native XML interchange
+
+The native XMI codec follows the OMG XMI 2.5 PTC mapping document
+ptc/2014-09-21, §§7.3–7.10. The exact publication identity and SHA-256 are
+recorded in the [XMI profile constants](src/semantic/xmi-types.ts).
+[OMG XMI 2.5 PTC mapping](https://www.omg.org/spec/XMI/2.5/Beta1/PDF)
+
+XML parsing uses the MIT-licensed `@xmldom/xmldom` 0.9.12 dependency.
+Its distributed package includes the copyright and license.
+[xmldom 0.9.12 license](https://github.com/xmldom/xmldom/blob/0.9.12/LICENSE)

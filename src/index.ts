@@ -80,3 +80,15 @@ export {
 export { NativeOwnershipRepository, NativeOwnershipTransaction } from './semantic/native-repository.js';
 export { NativeProfileRepository } from './semantic/profile-repository.js';
 export { editNativeProfiles, nativeProfileEditRequestSchema, type NativeProfileEditRequest, type NativeProfileEditResult } from './semantic/profile-edits.js';
+export { exportNativeXmi, importNativeXmi } from './semantic/xmi.js';
+export {
+  getNativeXmiIdentityCapabilities, type NativeXmiIdentityOptions,
+  type NativeXmiIdentityDefinition, type NativeXmiIdentityReport,
+} from './semantic/xmi-identities.js';
+export {
+  nativeXmiProfile, native25XmiProfile, nativeXmiProfiles, nativeXmiProfileInfo, nativeXmiProfileInfos,
+  getNativeXmiProfileInfo, nativeXmiCapabilities, nativeXmiDefaultLimits, type NativeXmiProfileId,
+  type NativeXmiProfileInfo, type NativeXmiBundle, type NativeXmiResource, type NativeXmiPreservation,
+  type NativeXmiPropertyPreservation, type NativeXmiExtension, type NativeXmiOrigin,
+  type NativeXmiImport, type NativeXmiImportOptions, type NativeXmiExportOptions, type NativeXmiLimits,
+} from './semantic/xmi-types.js';

@@ -1,0 +1,49 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [
+    {
+      "uri": "urn:example:xmi-collection",
+      "elements": [
+        {
+          "id": "collection",
+          "metaclass": "Package",
+          "properties": {
+            "name": ["Collection & loans"],
+            "packagedElement": [{ "ref": "Main shelf" }, { "ref": "fee" }]
+          }
+        },
+        {
+          "id": "Main shelf",
+          "metaclass": "Class",
+          "properties": { "name": ["Main\tShelf"], "ownedAttribute": [{ "ref": "volume" }] }
+        },
+        {
+          "id": "volume",
+          "metaclass": "Property",
+          "properties": {
+            "name": ["volume"],
+            "type": [{ "resource": "urn:example:xmi-publications", "ref": "Volume" }]
+          }
+        },
+        {
+          "id": "fee",
+          "metaclass": "LiteralReal",
+          "properties": { "value": [{ "real": "0.125" }] }
+        }
+      ]
+    },
+    {
+      "uri": "urn:example:xmi-publications",
+      "elements": [
+        {
+          "id": "publications",
+          "metaclass": "Package",
+          "properties": { "packagedElement": [{ "ref": "Volume" }] }
+        },
+        { "id": "Volume", "metaclass": "Class", "properties": { "name": ["Volume"] } }
+      ]
+    }
+  ]
+}
