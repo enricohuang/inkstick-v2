@@ -154,3 +154,14 @@ The [parcel routes example](../examples/semantic/route-associations.model.json)
 specializes an Association end from `Parcel` to `TrackedParcel` by using an
 explicit Classifier Generalization. See [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF),
 §§11.5.3.1 and 11.8.1, for the native Association constraints.
+
+## Standard primitive domains
+
+Use `nativePrimitiveTypesLibrary(umlVersion)` to add the selected OMG standard
+library resource to a UML 2.5 or 2.5.1 document. Reference its types through
+`library.types`. `NativePrimitiveTypeIndex.lookup()` classifies a type by its
+release, resource URI, element ID and membership in the PrimitiveTypes package.
+
+Run [standard-primitives.mjs](../examples/semantic/standard-primitives.mjs) for
+an `UnlimitedNatural` lookup. The library cites the OMG UML 2.5.1
+[specification](https://www.omg.org/spec/UML/2.5.1), Chapter 21 and Annex E.3.
