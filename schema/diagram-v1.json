@@ -56,6 +56,7 @@
           "enum": [
             "class",
             "object",
+            "component",
             "package"
           ]
         },
@@ -76,12 +77,28 @@
                   "package",
                   "interface",
                   "enumeration",
-                  "datatype"
+                  "datatype",
+                  "component",
+                  "artifact"
                 ]
               },
               "parent": {
                 "type": "string",
                 "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+              },
+              "style": {
+                "type": "object",
+                "properties": {
+                  "componentStyle": {
+                    "type": "string",
+                    "enum": [
+                      "uml1",
+                      "uml2",
+                      "rectangle"
+                    ]
+                  }
+                },
+                "additionalProperties": false
               },
               "qualifiedName": {
                 "minItems": 1,

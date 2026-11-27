@@ -65,3 +65,8 @@ both kinds.
 Class and Package declarations support rectangular Interface, Enumeration
 and DataType classifiers. Enumeration literals keep their order in the
 displayed compartment. See the [classifier example](../examples/classifiers.ink).
+
+Component JSON and builders support Component, Artifact, Interface and Package
+nodes, compound component frames, dependency and realization edges, and the
+`uml1`, `uml2` and `rectangle` component views. The
+[component example](../examples/component.json) exercises all three views.

@@ -6,6 +6,7 @@ import { visibilitySymbols } from '../members.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, type Point } from './canvas.js';
+import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import { edgeLabel, edgeNotation } from './edges.js';
 import { documentLayout, paintDocument } from './document.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
@@ -21,6 +22,7 @@ export interface PlacedNode {
   header: { text: string; underline: boolean }[];
   headerHeight: number;
   depth: number;
+  hasChildren: boolean;
   compartments: MeasuredMember[][];
 }
 
@@ -58,14 +60,16 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     const keyword = keywords[node.kind];
     const header = [...(keyword ? [keyword] : []), ...wrapMeasured(caption, 340, text)]
       .map(value => ({ text: value, underline: node.kind === 'object' }));
-    const compartments = node.kind === 'package' ? [] : measureCompartments(node, diagram, text);
+    const compartments = ['package', 'component', 'artifact'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
+    const component = componentView(node);
+    const decoration = component === 'uml1' ? componentGutter : component === 'uml2' || node.kind === 'artifact' ? 30 : 0;
     const width = Math.max(
-      node.kind === 'package' ? 144 : 192,
+      node.kind === 'package' || component || node.kind === 'artifact' ? 144 : 192,
       ...header.map(line => text.measure(line.text) + 40),
       ...compartments.flat().map(row => text.measure(row.text) + row.leadingWidth + 40),
-    );
+    ) + decoration;
     const headerHeight = header.length * LINE_HEIGHT + 22 + (node.kind === 'package' ? 18 : 0);
-    const height = headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0);
+    const height = Math.max(component === 'uml1' ? 50 : 0, headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0));
     return { node, header, headerHeight, width, height, compartments };
   });
   const edgeDirection = diagram.edges[0]?.layout?.direction;
@@ -99,7 +103,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     if (!children?.length) continue;
     graphNodes[index]!.children = children.map(child => graphNodes[child]!);
     graphNodes[index]!.layoutOptions = {
-      'elk.padding': `[top=${headerHeight + 20},left=30,bottom=30,right=30]`,
+      'elk.padding': `[top=${headerHeight + 20},left=${componentView(node) === 'uml1' ? 30 + componentGutter : 30},bottom=30,right=30]`,
       'elk.layered.spacing.nodeNodeBetweenLayers': '20',
     };
   }
@@ -134,7 +138,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     const placed = positions.get(`node-${index}`);
     if (!placed) throw new Error(`Layout omitted node "${node.node.id}".`);
     return {
-      ...node, ...placed.point, depth: placed.depth,
+      ...node, ...placed.point, depth: placed.depth, hasChildren: Boolean(placed.box.children?.length),
       width: placed.box.width ?? node.width, height: placed.box.height ?? node.height,
     };
   });
@@ -150,6 +154,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     }));
     return { edge, points: edgePoints(placed.edge, offset), labels };
   });
+  fitClassicComponentEnds(nodes, edges);
   return { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0), nodes, edges };
 }
 
@@ -167,8 +172,12 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const canvas = new Canvas(backend, diagram.seed);
   paintDocument(canvas, diagram, document);
   canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
-    const packages = layout.nodes.filter(node => node.node.kind === 'package').sort((a, b) => a.depth - b.depth);
-    for (const node of packages) {
+    const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.hasChildren).sort((a, b) => a.depth - b.depth);
+    for (const node of frames) {
+      if (node.node.kind === 'component') {
+        drawDescriptionNode(canvas, node);
+        continue;
+      }
       canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="package"`, () => {
         // UML 2.5.1 §12.2.4 depicts Package as a tabbed frame. The
         // compound layout reserves the measured header before placing children.
@@ -189,7 +198,11 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
       });
     });
     for (const node of layout.nodes) {
-      if (node.node.kind === 'package') continue;
+      if (node.node.kind === 'package' || node.hasChildren) continue;
+      if (node.node.kind === 'component' || node.node.kind === 'artifact') {
+        drawDescriptionNode(canvas, node);
+        continue;
+      }
       canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
         canvas.rectangle(node.x, node.y, node.width, node.height, node.node.id);
         node.header.forEach(({ text, underline }, index) =>
@@ -221,4 +234,15 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   });
   const { width, height } = document;
   return { svg: canvas.svg(width, height), width, height, layout, document };
+}
+
+function drawDescriptionNode(canvas: Canvas, node: PlacedNode): void {
+  canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
+    const style = componentView(node.node);
+    if (style) drawComponent(canvas, node, style);
+    else drawArtifact(canvas, node);
+    const shift = style === 'uml1' ? componentGutter / 2 : style === 'uml2' || node.node.kind === 'artifact' ? -12 : 0;
+    node.header.forEach(({ text }, index) =>
+      canvas.text(text, node.x + node.width / 2 + shift, node.y + 11 + index * LINE_HEIGHT));
+  });
 }

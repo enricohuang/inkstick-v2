@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
-export const graphTypes = ['class', 'object', 'package'] as const;
+export const graphTypes = ['class', 'object', 'component', 'package'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
-export const nodeKinds = ['class', 'object', 'package', 'interface', 'enumeration', 'datatype'] as const;
+export const nodeKinds = ['class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact'] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge',
 ] as const;
@@ -44,10 +44,15 @@ export type Member = z.infer<typeof MemberSchema>;
 export const VisibilityIconsSchema = z.strictObject({ size: z.number().nonnegative().max(256).optional() });
 export type VisibilityIcons = z.infer<typeof VisibilityIconsSchema>;
 
+export const componentStyles = ['uml1', 'uml2', 'rectangle'] as const;
+export type ComponentStyle = typeof componentStyles[number];
+const nodeStyle = z.strictObject({ componentStyle: z.enum(componentStyles).optional() });
+
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
   parent: id.optional(),
+  style: nodeStyle.optional(),
   qualifiedName: z.array(text.regex(/\S/, 'A name segment cannot be blank.')).min(1).max(20).optional(),
   container: z.literal(true).optional(),
   label: text.optional(),

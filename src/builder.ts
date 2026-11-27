@@ -33,6 +33,14 @@ export class GraphBuilder {
     return this.node('interface', id, label, options);
   }
 
+  component(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('component', id, label, options);
+  }
+
+  artifact(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('artifact', id, label, options);
+  }
+
   package(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('package', id, label, options);
   }

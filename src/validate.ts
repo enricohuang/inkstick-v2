@@ -1,6 +1,6 @@
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram } from './model.js';
-import { notation } from './registry.js';
+import { containerKinds, notation } from './registry.js';
 import { supportedUmlVersions } from './uml.js';
 
 export interface ValidationResult {
@@ -50,7 +50,7 @@ export function validateModel(input: unknown): ValidationResult {
     const path = `nodes.${index}.parent`;
     const parent = nodes.get(node.parent);
     if (parent === undefined) add('unknown-parent', path, `Unknown parent "${node.parent}".`);
-    else if (parent.kind !== 'package') add('invalid-parent', path, `${parent.kind} cannot contain elements.`);
+    else if (!containerKinds.has(parent.kind)) add('invalid-parent', path, `${parent.kind} cannot contain elements.`);
     const ancestors = new Set([node.id]);
     let next = parent;
     while (next) {

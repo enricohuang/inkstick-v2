@@ -1,0 +1,13 @@
+{
+  "type": "component",
+  "nodes": [
+    {"id": "Fulfillment", "kind": "component", "label": "Fulfillment", "style": {"componentStyle": "uml1"}},
+    {"id": "Picker", "kind": "component", "parent": "Fulfillment"},
+    {"id": "Queue", "kind": "component", "style": {"componentStyle": "rectangle"}},
+    {"id": "Contract", "kind": "artifact", "label": "Dispatch contract"}
+  ],
+  "edges": [
+    {"from": "Picker", "to": "Queue", "kind": "dependency"},
+    {"from": "Queue", "to": "Contract", "kind": "dependency"}
+  ]
+}

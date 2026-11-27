@@ -46,3 +46,8 @@ The builder exposes `package(id)` and `within(id, callback)`.
 Use `interface`, `enum` and `datatype` to declare additional classifiers
 inside Class and Package text. An Interface can define operation signatures.
 Use `..|>` to draw a realization from an implementing classifier.
+
+Declare a component with `kind: "component"`. Give a child its containing
+component's ID as `parent`. In a Component diagram, a Dependency uses the
+client as `from` and the supplier as `to'. The optional `style.componentStyle`
+sets the drawing convention independently of the relationship.
