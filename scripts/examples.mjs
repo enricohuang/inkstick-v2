@@ -15,7 +15,9 @@ const examples = new Map([
   ['object', 'object.ink'],
   ['package', 'package.ink'],
   ['sequence', 'sequence.ink'],
+  ['sequence-actor', 'sequence-actor.ink'],
   ['use-case', 'use-case.json'],
+  ['use-case-text', 'use-case.ink'],
 ]);
 const args = process.argv.slice(2);
 if (args.includes('--list')) {

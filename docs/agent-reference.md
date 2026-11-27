@@ -117,3 +117,9 @@ boundary. Put a use case within the subject by setting its `parent`. Use
 included use case, and `extend` from the extending use case to the base.
 An Extend can carry a `guard` such as `code rejected`. See the
 [parcel pickup example](../examples/use-case.json).
+
+In compact text, declare a use case with `usecase` or parentheses, and an
+actor with `actor` or colons. Use a `rectangle` scope for the subject.
+`Base ..> Required : <<include>>` and `Extra ..> Base : <<extend>>`
+select the named relationships when both endpoints are use cases. The
+[compact parcel locker example](../examples/use-case.ink) shows both forms.

@@ -126,6 +126,17 @@ between devices.
 npm run examples -- composite-ports deployment
 ```
 
+## Use Case diagrams
+
+The [parcel locker example](examples/use-case.ink) places three use cases
+inside a subject boundary. An actor starts collection, which includes code
+verification and may be extended by a help request. The
+[canonical JSON example](examples/use-case.json) also shows an Extend guard.
+
+```sh
+npm run examples -- use-case use-case-text
+```
+
 ## Sequence diagrams
 
 [Sequence JSON](examples/sequence.json) records the participants and ordered
