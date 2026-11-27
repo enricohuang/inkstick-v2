@@ -1,3 +1,9 @@
+import {
+  diagramProfileMode,
+  diagramProfilePreservationSchema,
+  DiagramProfileXmiWriter,
+  DiagramProfileXmiReader,
+} from './diagram-xmi-profiles.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Element } from '@xmldom/xmldom';
@@ -42,6 +48,7 @@ import {
 import type { NativeXmiLimits, NativeXmiOrigin, NativeXmiResource } from './xmi-types.js';
 import {
   umlDiagramXmiCapabilities,
+  umlDiagramXmiProfileCapabilities,
   type UmlDiagramXmiImportOptions,
   type UmlDiagramXmiBundle,
   type UmlDiagramXmiExportOptions,
@@ -103,6 +110,7 @@ const order = z.array(
   z.strictObject({ uri: semanticResourceUriSchema, elements: z.array(z.string().min(1)) }),
 );
 const preservationSchema = z.strictObject({
+  profiles: diagramProfilePreservationSchema.optional(),
   format: z.literal('inkstick.diagram-xmi-preservation'),
   version: z.literal(1),
   resources: z.array(
@@ -147,6 +155,9 @@ const bundleSchema = z.strictObject({
   ),
   preservation: preservationSchema.optional(),
   diagnostics: z.array(z.unknown()).optional(),
+  profileWork: z
+    .strictObject({ maxSteps: z.number().int().positive(), usedSteps: z.number().int().nonnegative() })
+    .optional(),
   capabilities: z.unknown().optional(),
 });
 function shape<T>(schema: z.ZodType<T>, input: unknown, code: string): T {
@@ -345,6 +356,7 @@ export function exportUmlDiagramXmi(
   options: UmlDiagramXmiExportOptions,
 ): UmlDiagramXmiBundle {
   requireDiagramXmiProfile(options?.profile);
+  const withProfiles = diagramProfileMode(options);
   const work = new DiagramXmiWork(options.maxSteps),
     limits = xmiLimits(options.limits),
     index = new UmlDiagramIndex(input, { maxSteps: work.max });
@@ -360,14 +372,37 @@ export function exportUmlDiagramXmi(
       'xmi-model-element-limit',
       'The combined document exceeds the explicit element limit.',
     );
-  const diagnostics: SemanticDiagnostic[] = [];
+  const diagnostics: SemanticDiagnostic[] = [],
+    profileXml = withProfiles
+      ? new DiagramProfileXmiWriter(
+          document.model,
+          options,
+          diagnostics,
+          bindings.namespaces.map((n) => n.namespace),
+        )
+      : undefined;
+  for (const instance of profileXml?.instances ?? [])
+    if (nodes.has(key({ resource: instance.resource, ref: instance.id })))
+      xmiError(
+        'invalid-model',
+        'diagram-profile-identity-collision',
+        'A profile instance collides with a native/diagram definition.',
+        '/profileData',
+      );
+  if (nodes.size + (profileXml?.instances.length ?? 0) > limits.maxElements)
+    xmiError(
+      'malformed-transport',
+      'xmi-model-element-limit',
+      'Combined native/diagram/profile definitions exceed the element limit.',
+    );
   const idMaps = new Map(
       uris.map((uri) => [
         uri,
         nativeXmlIds(
           [...nodes.values()]
             .filter((n) => n.identity.resource === uri)
-            .map((n) => n.identity.ref),
+            .map((n) => n.identity.ref)
+            .concat((profileXml?.instances ?? []).filter((i) => i.resource === uri).map((i) => i.id)),
         ),
       ]),
     ),
@@ -580,6 +615,7 @@ export function exportUmlDiagramXmi(
             'xmlns:xmi': X,
             'xmlns:xsi': XSI,
             ...Object.fromEntries(bindings.namespaces.map((n) => ['xmlns:' + n.prefix, n.namespace])),
+            ...profileXml?.namespaces,
           },
           '',
         ) +
@@ -594,6 +630,24 @@ export function exportUmlDiagramXmi(
         'diagram-xmi-unserialized-node',
         'No serializable containment basis reached every node.',
       );
+    profileXml?.write(
+      uri,
+      writer,
+      emit,
+      (id) => idMaps.get(id.resource)!.get(id.ref)!,
+      (target, from) => {
+        const id = idMaps.get(target.resource)?.get(target.ref);
+        if (!id)
+          xmiError(
+            'unresolved-resource',
+            'diagram-xmi-target',
+            'A profile reference has no supplied definition.',
+          );
+        return target.resource === from
+          ? { 'xmi:idref': id }
+          : { href: locations.get(target.resource)! + '#' + encodeURIComponent(id) };
+      },
+    );
     ext(undefined, 1);
     emit(0, '</xmi:XMI>');
     const xml = writer.toString();
@@ -622,6 +676,7 @@ export function exportUmlDiagramXmi(
     properties,
     inferred,
     explicitReferences,
+    ...(profileXml?.preservation() ? { profiles: profileXml.preservation() } : {}),
   };
   return immutableData({
     format: 'inkstick.uml-diagram-xmi-bundle',
@@ -630,13 +685,15 @@ export function exportUmlDiagramXmi(
     resources,
     preservation,
     diagnostics,
-    capabilities: umlDiagramXmiCapabilities,
+    capabilities: withProfiles ? umlDiagramXmiProfileCapabilities : umlDiagramXmiCapabilities,
+    ...(profileXml ? { profileWork: profileXml.snapshot() } : {}),
   });
 }
 export function importUmlDiagramXmi(
   input: unknown,
   options: UmlDiagramXmiImportOptions = {},
 ): UmlDiagramXmiImport {
+  const withProfiles = diagramProfileMode(options);
   const raw = readSemanticJson(input);
   assertPassiveDiagramData(raw);
   if (raw && typeof raw === 'object' && 'profile' in raw) requireDiagramXmiProfile(raw.profile);
@@ -646,6 +703,7 @@ export function importUmlDiagramXmi(
     bindings = new UmlDiagramXmiBindingIndex({ maxSteps: work.max }),
     codec = new DiagramValueCodec(bindings.catalog),
     preservation = bundle.preservation as UmlDiagramXmiPreservation | undefined,
+    profileXml = withProfiles ? new DiagramProfileXmiReader(options, preservation?.profiles) : undefined,
     nodes = new Map<string, Node>(),
     origins: NativeXmiOrigin[] = [],
     edges = new Map<string, Edge>(),
@@ -659,6 +717,13 @@ export function importUmlDiagramXmi(
     }[] = [];
   let total = 0,
     count = 0;
+  if (preservation?.profiles && !withProfiles)
+    xmiError(
+      'unsupported-capability',
+      'diagram-profile-mode-required',
+      'This source-bound bundle requires diagramProfiles:true.',
+      '/options/diagramProfiles',
+    );
   const diagnostics: SemanticDiagnostic[] = [];
   if (bundle.diagnostics) {
     for (const d of bundle.diagnostics) {
@@ -1100,6 +1165,20 @@ export function importUmlDiagramXmi(
       });
     const object = (e: Element) =>
       located(e, () => {
+        // Resolve Profile namespaces and base/tag targets after all native
+        // definitions have been read. Resource order cannot affect which
+        // definition or stereotype role a primary element selects.
+        if (profileXml && !bindings.namespaces.some((n) => n.namespace === (e.namespaceURI ?? ''))) {
+          const identity = definitionIdentity(e);
+          profileXml.pending.push({
+            identity,
+            element: e,
+            source: origin(e),
+            sourceAt: origin,
+            reference: ref,
+          });
+          return;
+        }
         return read(e, bindings.resolveClassifier(e.namespaceURI ?? '', e.localName ?? e.tagName));
       });
     if (root.namespaceURI === X && root.localName === 'XMI') {
@@ -1314,7 +1393,8 @@ export function importUmlDiagramXmi(
       model: bundle.resources
         .filter(
           (r) =>
-            [...nodes.values()].some((n) => n.model && n.identity.resource === r.uri),
+            [...nodes.values()].some((n) => n.model && n.identity.resource === r.uri) ||
+            profileXml?.pending.some((p) => p.identity.resource === r.uri),
         )
         .map((r) => ({
           uri: r.uri,
@@ -1362,7 +1442,7 @@ export function importUmlDiagramXmi(
       };
     });
   };
-  const result = parseUmlDiagramJson({
+  let result = parseUmlDiagramJson({
     format: 'inkstick.uml-diagrams',
     version: 1,
     profile: 'uml-2.5.1-umldi-dd-1.1',
@@ -1375,6 +1455,12 @@ export function importUmlDiagramXmi(
       'diagram-xmi-partition',
       'A source definition is missing from canonical partitions.',
     );
+  if (profileXml) {
+    const profiled = profileXml.finish(result.model);
+    result = parseUmlDiagramJson({ ...result, model: profiled.model });
+    origins.push(...profiled.origins);
+    diagnostics.push(...profiled.diagnostics);
+  }
   new UmlDiagramIndex(result, { maxSteps: work.max }).assertStoredFacets();
   const documentSha256 = umlDiagramXmiDocumentHash(result);
   return immutableData({
@@ -1383,7 +1469,8 @@ export function importUmlDiagramXmi(
     extensions: rawExtensions.map((e) => ({ ...e, documentSha256 })),
     origins,
     diagnostics,
-    capabilities: umlDiagramXmiCapabilities,
+    capabilities: withProfiles ? umlDiagramXmiProfileCapabilities : umlDiagramXmiCapabilities,
+    ...(profileXml ? { profileWork: profileXml.snapshot() } : {}),
   });
 }
 /** Standalone structured DCvalue syntax,without artificial object identities. */

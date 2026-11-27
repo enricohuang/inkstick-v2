@@ -1,3 +1,4 @@
+import type { DiagramProfilePreservation, DiagramProfileWorkReport } from './diagram-xmi-profiles.js';
 import { immutableData } from './immutable.js';
 import type { NativeXmiLimits, NativeXmiOrigin, NativeXmiResource } from './xmi-types.js';
 import type { SemanticDiagnostic } from './resources.js';
@@ -36,10 +37,16 @@ export const umlDiagramXmiCapabilities = immutableData({
   fullModelValidation: false,
   fullDiagramInterchangeConformance: false,
 } as const);
-export type UmlDiagramXmiCapabilities = typeof umlDiagramXmiCapabilities;
+export const umlDiagramXmiProfileCapabilities = immutableData({
+  ...umlDiagramXmiCapabilities,
+  appliedProfiles: true,
+} as const);
+export type UmlDiagramXmiCapabilities =
+  typeof umlDiagramXmiCapabilities | typeof umlDiagramXmiProfileCapabilities;
 export interface UmlDiagramXmiPreservation {
   readonly format: 'inkstick.diagram-xmi-preservation';
   readonly version: 1;
+  readonly profiles?: DiagramProfilePreservation;
   readonly resources: readonly {
     readonly uri: string;
     readonly documentUri: string;
@@ -76,8 +83,12 @@ export interface UmlDiagramXmiBundle {
   readonly preservation?: UmlDiagramXmiPreservation;
   readonly diagnostics: readonly SemanticDiagnostic[];
   readonly capabilities: UmlDiagramXmiCapabilities;
+  readonly profileWork?: DiagramProfileWorkReport;
 }
 export interface UmlDiagramXmiExportOptions {
+  readonly diagramProfiles?: true;
+  readonly maxProfileSteps?: number;
+  readonly completeApplications?: boolean;
   readonly profile: typeof umlDiagramXmiProfile;
   readonly limits?: Partial<NativeXmiLimits>;
   readonly maxSteps?: number;
@@ -92,8 +103,13 @@ export interface UmlDiagramXmiImport {
   readonly origins: readonly NativeXmiOrigin[];
   readonly diagnostics: readonly SemanticDiagnostic[];
   readonly capabilities: UmlDiagramXmiCapabilities;
+  readonly profileWork?: DiagramProfileWorkReport;
 }
 export interface UmlDiagramXmiImportOptions {
+  readonly diagramProfiles?: true;
+  readonly expandedProfiles?: boolean;
+  readonly maxProfileSteps?: number;
+  readonly completeApplications?: boolean;
   readonly limits?: Partial<NativeXmiLimits>;
   readonly maxSteps?: number;
 }

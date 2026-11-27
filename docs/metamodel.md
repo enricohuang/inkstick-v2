@@ -138,3 +138,19 @@ defaults and empty collections. Import its `profile` and `resources` alone
 to reconstruct the graph from primary XML. Preservation attaches to the
 original XML bytes. Select `lossMode: 'allow'` when binary64 approximation
 is acceptable and keep the preservation data for the exact values.
+
+#### Include native Profile applications
+
+Use `diagramProfiles: true` on both export and import when the model carries
+native Profile applications. Add `expandedProfiles: true` when opening
+primary XML for a version 2 carrier. Each stereotype instance carries its
+selected native base Property. Diagram model bindings still refer to the
+base UML elements. [OMG UML 2.5.1 §§B.2.6 and 12.4.9](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/diagram-audit-xmi.mjs
+```
+
+A Profile-aware import also restores native model field names for SDK
+inspection and editing. Use `maxProfileSteps` to bound the Profile analysis
+and interchange work.
