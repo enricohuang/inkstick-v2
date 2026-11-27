@@ -252,3 +252,9 @@ See OMG OCL 2.3.1 §§11.3.1 and 11.5.4–11.9.
 
 Run [sorter-active-evaluation.mjs](../examples/semantic/sorter-active-evaluation.mjs)
 to evaluate the conditional against the modeled Sorter class.
+
+`inspectClassBehaviors()` runs the native Class and BehavioredClassifier
+constraints. `inspectRules()` also checks selected names, Include, Extend,
+Association and GeneralizationSet rules. The native Operation report includes
+these diagnostics. Run [check-class-behavior.mjs](../examples/semantic/check-class-behavior.mjs)
+to see why an operation's method fails as classifier behavior.

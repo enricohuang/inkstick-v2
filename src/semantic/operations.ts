@@ -1,6 +1,7 @@
 import { nativeWorkConsumer } from './native-work.js';
 import { orderedNativeSubset } from './ordered.js';
 import { NativeBehaviorIndex } from './behaviors.js';
+import { NativeOclIndex } from './ocl.js';
 import { getUmlMetamodelCatalog, type UmlMetamodelCatalog } from './catalog.js';
 import { nativeDefault } from './defaults.js';
 import { immutableData } from './immutable.js';
@@ -58,9 +59,9 @@ export class NativeOperationIndex {
     methodParameterCount: true,
     methodPairUniqueness: true,
     behaviorContextQueries: true,
-    nativeOclCore: false,
-    passiveClassRule: false,
-    classBehaviorSpecificationRule: false,
+    nativeOclCore: true,
+    passiveClassRule: true,
+    classBehaviorSpecificationRule: true,
     derivedReturnAssertions: true,
     redefinitionConsistency: false,
     overloadDistinguishability: false,
@@ -79,6 +80,7 @@ export class NativeOperationIndex {
   #types = new Map<string, boolean>();
   #report?: NativeOperationReport;
   #behaviors?: NativeBehaviorIndex;
+  #ocl?: NativeOclIndex;
   constructor(
     input: UmlModelDocument | NativeReferenceRelations,
     options: {
@@ -314,6 +316,12 @@ export class NativeOperationIndex {
       consumeIndexWork: this.#consumeIndexWork,
     }));
   }
+  ocl(): NativeOclIndex {
+    return (this.#ocl ??= new NativeOclIndex(this.relations, {
+      maxSteps: this.maxSteps,
+      consumeWork: this.#consumeIndexWork,
+    }));
+  }
   inspect(): NativeOperationReport {
     if (this.#report) return this.#report;
     const diagnostics: SemanticDiagnostic[] = [];
@@ -479,6 +487,7 @@ export class NativeOperationIndex {
       }
     }
     diagnostics.push(...this.behaviors().inspectMethods().diagnostics);
+    diagnostics.push(...this.ocl().inspectRules().diagnostics);
     return (this.#report = immutableData({
       status: diagnostics.some((d) => d.category === 'invalid-model')
         ? 'invalid'

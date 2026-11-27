@@ -21,6 +21,7 @@ import {
 import type { UmlModelIdentity } from './ownership.js';
 import { NativeClassifierIndex } from './classifiers.js';
 import { NativeUseCaseIndex } from './use-cases.js';
+import { nativeOclPrograms, nativeClassBehaviorPrograms } from './ocl-programs.js';
 import { nativeOclTypeOperation, standardOclTypeNames, type NativeOclTypeHost } from './ocl-types.js';
 import {
   parseNativeOclExpression,
@@ -58,6 +59,15 @@ export interface NativeOclEvaluation {
   readonly fullOclConformance: false;
   readonly fullModelValidation: false;
 }
+export interface NativeOclRuleReport {
+  readonly status: 'pass-facet' | 'invalid' | 'inconclusive';
+  readonly elements: number;
+  readonly checkedRules: number;
+  readonly diagnostics: readonly SemanticDiagnostic[];
+  readonly fullOclConformance: false;
+  readonly fullNativeSemantics: false;
+  readonly fullModelValidation: false;
+}
 const key = (id: UmlModelIdentity) => JSON.stringify([id.resource, id.ref]);
 /** Interpret the supported OCL 2.3.1 expressions on a loaded, immutable UML snapshot. */
 export class NativeOclIndex {
@@ -73,11 +83,14 @@ export class NativeOclIndex {
     nativePropertyBindings: true,
     orderedMembershipProjection: true,
     ifLetIterators: true,
+    passiveClassRule: true,
+    classBehaviorSpecificationRule: true,
     nativeTypeQueries: true,
     castPropertyViews: true,
     snapshotExtents: true,
     implicitCollect: true,
     integerComparisons: true,
+    structuralRuleInspection: true,
     nativeUseCaseQueries: true,
     nativeClassifierAncestryQueries: true,
     textFrontend: false,
@@ -91,6 +104,8 @@ export class NativeOclIndex {
   #catalog: UmlMetamodelCatalog;
   #references: SemanticReferenceIndex;
   #nodes = new Map<string, Node>();
+  #report?: NativeOclRuleReport;
+  #classReport?: NativeOclRuleReport;
   #useCases?: NativeUseCaseIndex;
   #classifiers?: NativeClassifierIndex;
   #classifierSetupSteps = 0;
@@ -704,5 +719,71 @@ export class NativeOclIndex {
         fullModelValidation: false,
       });
     }
+  }
+  #inspect(programs: typeof nativeOclPrograms): NativeOclRuleReport {
+    let elements = 0,
+      checkedRules = 0,
+      steps = 0;
+    const diagnostics: SemanticDiagnostic[] = [];
+    outer: for (const n of this.#nodes.values()) {
+      this.#consumeWork?.();
+      let counted = false;
+      for (const program of programs) {
+        if (!this.#catalog.isSubtypeOf(n.element.metaclass, program.context)) continue;
+        if (!counted) {
+          elements++;
+          counted = true;
+        }
+        const result = this.#evaluate(
+          program.document,
+          n.identity,
+          undefined,
+          Math.max(0, this.maxSteps - steps),
+        );
+        steps += result.steps;
+        checkedRules++;
+        if (result.status !== 'evaluated') {
+          diagnostics.push(
+            ...result.diagnostics.map((d) => ({
+              ...d,
+              resourceUri: n.identity.resource,
+              elementId: n.identity.ref,
+              path: n.path,
+              message: program.id + ': ' + d.message,
+            })),
+          );
+          if (steps >= this.maxSteps) break outer;
+        } else if (result.value?.kind !== 'boolean' || !result.value.value)
+          diagnostics.push({
+            severity: 'error',
+            category: 'invalid-model',
+            code: program.id,
+            path: n.path,
+            resourceUri: n.identity.resource,
+            elementId: n.identity.ref,
+            message: 'Native ' + program.id + ' did not evaluate to true.',
+            hint: 'Repair the named rule: check Include paths,Extend points,names,association/subject/generalization membership or Class behavior roles.',
+          });
+      }
+    }
+    return immutableData({
+      status: diagnostics.some((d) => d.category === 'invalid-model')
+        ? 'invalid'
+        : diagnostics.length
+          ? 'inconclusive'
+          : 'pass-facet',
+      elements,
+      checkedRules,
+      diagnostics,
+      fullOclConformance: false,
+      fullNativeSemantics: false,
+      fullModelValidation: false,
+    });
+  }
+  inspectClassBehaviors(): NativeOclRuleReport {
+    return (this.#classReport ??= this.#inspect(nativeClassBehaviorPrograms));
+  }
+  inspectRules(): NativeOclRuleReport {
+    return (this.#report ??= this.#inspect(nativeOclPrograms));
   }
 }
