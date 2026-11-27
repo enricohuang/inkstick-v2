@@ -324,3 +324,10 @@ Extension roles. `profile()` returns the canonical definition identity and
 hash. Resolve a stereotype in that Profile with `stereotypeInScope()`.
 [inspect-audit-profile.mjs](../examples/semantic/inspect-audit-profile.mjs)
 shows both queries.
+
+Pass `{ expandedProfiles: true }` to inspect qualified Profile imports and
+nested definitions. A stereotype definition exposes its abstractness,
+effective tags, and candidate Extension roles with their declaring identity.
+[expanded-audit-profile.mjs](../examples/semantic/expanded-audit-profile.mjs)
+shows a concrete stereotype inheriting Class and StateMachine roles. Each
+role has multiplicity `0..1`. See OMG UML 2.5.1 §§12.3.3.6 and 12.4.9.6.

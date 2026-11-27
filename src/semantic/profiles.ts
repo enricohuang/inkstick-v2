@@ -1,14 +1,22 @@
 import { nativeIndexWorkConsumer } from './native-work.js';
 import { createHash } from 'node:crypto';
+import { NativeExpandedProfileIndex } from './expanded-profiles.js';
+import type { NativeProfileScopeMember } from './expanded-profile-imports.js';
+import type { NativeStereotypeInheritance } from './stereotype-inheritance.js';
 import { getUmlMetamodelCatalog } from './catalog.js';
 import { immutableData } from './immutable.js';
 import { NativeMultiplicityIndex } from './multiplicity.js';
 import { NativeOwnershipIndex, type UmlModelIdentity } from './ownership.js';
 import { nativeProfileLibraries, nativeProfileTargets, type NativeProfileTarget } from './profile-library.js';
+import {
+  nativeExpandedProfileTargets,
+  type NativeExpandedProfileTarget,
+} from './expanded-profile-library.js';
 import { NativeReferenceRelations } from './relations.js';
 import {
   parseUmlModelJson,
   semanticResourceUriSchema,
+  SemanticReferenceIndex,
   SemanticDataError,
   type SemanticDiagnostic,
   type UmlModelDocument,
@@ -31,14 +39,40 @@ export interface NativeFlatStereotypeDefinition {
   readonly target: NativeProfileTarget;
   readonly tags: readonly UmlModelIdentity[];
 }
-export type NativeStereotypeDefinition = NativeFlatStereotypeDefinition;
-export interface NativeProfileInfo {
+export interface NativeProfileExtensionBinding {
+  readonly extension: UmlModelIdentity;
+  readonly extensionEnd: UmlModelIdentity;
+  readonly baseProperty: UmlModelIdentity;
+  readonly declaringStereotype: UmlModelIdentity;
+  readonly target: NativeExpandedProfileTarget;
+  readonly required: boolean;
+}
+export interface NativeExpandedStereotypeDefinition {
+  readonly identity: UmlModelIdentity;
+  readonly name: string;
+  readonly profile: UmlModelIdentity;
+  readonly isAbstract: boolean;
+  readonly tags: readonly UmlModelIdentity[];
+  readonly effectiveTags: readonly UmlModelIdentity[];
+  readonly extensions: readonly NativeProfileExtensionBinding[];
+  readonly inheritance: NativeStereotypeInheritance;
+}
+export type NativeStereotypeDefinition<Expanded extends boolean = false> = Expanded extends true
+  ? NativeExpandedStereotypeDefinition
+  : NativeFlatStereotypeDefinition;
+export interface NativeExpandedProfileImportScope {
+  readonly members: readonly NativeProfileScopeMember[];
+  readonly qualifiedStereotypes: readonly UmlModelIdentity[];
+  readonly coappliedProfiles: readonly UmlModelIdentity[];
+}
+export interface NativeProfileInfo<Expanded extends boolean = false> {
   readonly identity: UmlModelIdentity;
   readonly namespace: string;
   readonly name: string;
   readonly definitionHash: string;
-  readonly stereotypes: readonly NativeStereotypeDefinition[];
+  readonly stereotypes: readonly NativeStereotypeDefinition<Expanded>[];
   readonly enumerations: readonly UmlModelIdentity[];
+  readonly importScope?: NativeExpandedProfileImportScope;
 }
 export interface NativeProfileReport {
   readonly status: 'pass-facet' | 'invalid' | 'unsupported' | 'inconclusive';
@@ -48,13 +82,15 @@ export interface NativeProfileReport {
 }
 const key = (id: UmlModelIdentity) => JSON.stringify([id.resource, id.ref]);
 
-/** Validate flat native UML 2.5.1 Profile declarations and Extension roles. */
-export class NativeProfileIndex {
+/** Inspect native UML 2.5.1 Profile declarations and Extension roles. */
+export class NativeProfileIndex<Expanded extends boolean = false> {
   readonly document: UmlModelDocument;
   readonly capabilities = immutableData({
     nativeVersion: '2.5.1',
     flatProfileDefinitions: true,
-    extensionTargets: nativeProfileTargets,
+    extensionTargets: nativeProfileTargets as Expanded extends true
+      ? typeof nativeExpandedProfileTargets
+      : typeof nativeProfileTargets,
     profileApplications: false,
     stereotypeInstances: false,
     taggedValueSemantics: false,
@@ -65,18 +101,43 @@ export class NativeProfileIndex {
   readonly relations: NativeReferenceRelations;
   #consumeIndexWork?: () => void;
   #nodes = new Map<string, Node>();
-  #profiles: NativeProfileInfo[] = [];
+  #profiles: NativeProfileInfo<Expanded>[] = [];
   #diagnostics: SemanticDiagnostic[] = [];
+  #stereotypes = new Map<string, NativeStereotypeDefinition<Expanded>>();
   constructor(
     input: UmlModelDocument,
     options: {
       readonly maxSteps?: number;
       readonly maxReferenceFacts?: number;
+      readonly expandedProfiles?: Expanded;
       readonly consumeWork?: (identity: UmlModelIdentity) => void;
       readonly consumeIndexWork?: () => void;
     } = {},
   ) {
     this.#consumeIndexWork = nativeIndexWorkConsumer(options.consumeIndexWork);
+    if (options.expandedProfiles === true) {
+      const expanded = new NativeExpandedProfileIndex(input, options);
+      this.document = expanded.document;
+      this.ownership = expanded.ownership;
+      this.relations = expanded.relations;
+      this.#profiles = immutableData([...expanded.profiles()]) as NativeProfileInfo<Expanded>[];
+      for (const profile of this.#profiles)
+        for (const stereotype of profile.stereotypes) {
+          this.#consumeIndexWork?.();
+          this.#stereotypes.set(key(stereotype.identity), stereotype);
+        }
+      const capabilities = immutableData({
+        ...this.capabilities,
+        extensionTargets: nativeExpandedProfileTargets as typeof this.capabilities.extensionTargets,
+        expandedProfileDefinitions: true,
+        stereotypeInheritance: true,
+        abstractStereotypes: true,
+        declaredImportVisibility: true,
+      });
+      this.capabilities = capabilities;
+      Object.freeze(this);
+      return;
+    }
     const document = parseUmlModelJson(input),
       maxSteps = options.maxSteps ?? 100000;
     if (!Number.isSafeInteger(maxSteps) || maxSteps < 1)
@@ -146,7 +207,7 @@ export class NativeProfileIndex {
               '.',
           );
         else namespaces.set(profile.namespace, node);
-        this.#profiles.push(profile);
+        this.#profiles.push(profile as NativeProfileInfo<Expanded>);
       }
     immutableData(this.#profiles);
     immutableData(this.#diagnostics);
@@ -489,12 +550,12 @@ export class NativeProfileIndex {
   assertProfiles(): void {
     if (this.#diagnostics.length) throw new SemanticDataError(this.#diagnostics);
   }
-  profiles(): readonly NativeProfileInfo[] {
+  profiles(): readonly NativeProfileInfo<Expanded>[] {
     this.#consumeIndexWork?.();
     this.assertProfiles();
     return this.#profiles;
   }
-  profile(reference: UmlModelReference, fromResourceUri?: string): NativeProfileInfo {
+  profile(reference: UmlModelReference, fromResourceUri?: string): NativeProfileInfo<Expanded> {
     this.#consumeIndexWork?.();
     this.assertProfiles();
     const identity = { ref: reference.ref, resource: reference.resource ?? fromResourceUri ?? '' },
@@ -514,17 +575,40 @@ export class NativeProfileIndex {
       ]);
     return profile;
   }
-  /** Select a locally declared Stereotype by name or qualified identity. */
+  /** A name searches declared local/imported names; an identity also resolves qualified nested members. */
   stereotypeInScope(
     scope: UmlModelIdentity,
     selector: UmlModelIdentity | string,
-  ): NativeStereotypeDefinition {
+  ): NativeStereotypeDefinition<Expanded> {
     const profile = this.profile(scope);
-    const matches = new Map<string, NativeStereotypeDefinition>();
-    for (const definition of profile.stereotypes) {
-      this.#consumeIndexWork?.();
-      if (typeof selector === 'string' ? definition.name === selector : key(definition.identity) === key(selector)) {
-        matches.set(key(definition.identity), definition);
+    const imports = profile.importScope;
+    const matches = new Map<string, NativeStereotypeDefinition<Expanded>>();
+    const add = (id: UmlModelIdentity) => {
+      const definition = this.#stereotypes.get(key(id));
+      if (definition) matches.set(key(id), definition);
+    };
+    if (imports) {
+      if (typeof selector === 'string') {
+        for (const member of imports.members) {
+          this.#consumeIndexWork?.();
+          if (member.name === selector) add(member.identity);
+        }
+      } else {
+        for (const id of imports.qualifiedStereotypes) {
+          this.#consumeIndexWork?.();
+          if (key(id) === key(selector)) add(id);
+        }
+      }
+    } else {
+      for (const definition of profile.stereotypes) {
+        this.#consumeIndexWork?.();
+        if (
+          typeof selector === 'string'
+            ? definition.name === selector
+            : key(definition.identity) === key(selector)
+        ) {
+          matches.set(key(definition.identity), definition);
+        }
       }
     }
     if (matches.size === 1) return matches.values().next().value!;
@@ -546,4 +630,78 @@ export class NativeProfileIndex {
       },
     ]);
   }
+}
+
+/** Canonical Profile carrier version 2 opts in to expanded definitions. */
+export function nativeProfileDefinitions(
+  input: UmlModelDocument,
+  options: {
+    readonly maxSteps?: number;
+    readonly maxReferenceFacts?: number;
+    readonly consumeWork?: (identity: UmlModelIdentity) => void;
+    readonly consumeIndexWork?: () => void;
+  } = {},
+): NativeProfileIndex<boolean> {
+  return new NativeProfileIndex(input, { ...options, expandedProfiles: input.profileData?.version === 2 });
+}
+export function nativeStereotypeExtensions(
+  definition: NativeStereotypeDefinition<boolean>,
+): readonly NativeProfileExtensionBinding[] {
+  return 'extensions' in definition
+    ? definition.extensions
+    : [
+        {
+          extension: definition.extension,
+          extensionEnd: definition.extensionEnd,
+          baseProperty: definition.baseProperty,
+          declaringStereotype: definition.identity,
+          target: definition.target,
+          required: false,
+        },
+      ];
+}
+export function nativeStereotypeTags(
+  definition: NativeStereotypeDefinition<boolean>,
+): readonly UmlModelIdentity[] {
+  return 'effectiveTags' in definition ? definition.effectiveTags : definition.tags;
+}
+export function nativeStereotypeBaseProperties(
+  document: UmlModelDocument,
+  definition: NativeStereotypeDefinition<boolean> | undefined,
+  base: UmlModelIdentity,
+  explicit?: readonly UmlModelIdentity[],
+): readonly UmlModelIdentity[] {
+  if (explicit !== undefined) return explicit;
+  if (!definition)
+    throw new SemanticDataError([
+      {
+        severity: 'error',
+        category: 'invalid-model',
+        code: 'stereotype-definition-required',
+        path: '/profileData',
+        message: 'Select a Stereotype from the bound Profile.',
+        hint: 'Use an actual qualified definition identity.',
+      },
+    ]);
+  const resolved = new SemanticReferenceIndex(document).resolve(base);
+  if (!resolved.ok) throw new SemanticDataError([resolved.diagnostic]);
+  const matches = nativeStereotypeExtensions(definition).filter((e) =>
+    getUmlMetamodelCatalog(document.umlVersion).isSubtypeOf(resolved.element.metaclass, e.target),
+  );
+  if (matches.length !== 1)
+    throw new SemanticDataError([
+      {
+        severity: 'error',
+        category: 'invalid-model',
+        code: matches.length ? 'stereotype-base-property-ambiguous' : 'stereotype-base-incompatible',
+        path: '/profileData',
+        message: matches.length
+          ? 'More than one base Property is applicable;select the actual native role explicitly.'
+          : 'No effective Extension applies to this base element.',
+        resourceUri: base.resource,
+        elementId: base.ref,
+        hint: 'Supply baseProperties with one exact effective Extension base Property;never select by declaration order.',
+      },
+    ]);
+  return matches.map((e) => e.baseProperty);
 }
