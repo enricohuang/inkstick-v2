@@ -52,3 +52,23 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
 export function memberCompartmentHeight(rows: readonly MeasuredMember[]): number {
   return Math.max(LINE_HEIGHT, rows.length * LINE_HEIGHT, ...rows.map(row => row.icon?.size ?? 0)) + 14;
 }
+
+export function memberRowTop(rowIndex: number): number {
+  return 7 + rowIndex * LINE_HEIGHT;
+}
+
+/** A bound member can wrap across several measured lines in one compartment. */
+export function memberRowBand(
+  node: { readonly headerHeight: number; readonly compartments: readonly (readonly MeasuredMember[])[] },
+  memberKey: string,
+): { top: number; height: number } | undefined {
+  let top = node.headerHeight;
+  for (const rows of node.compartments) {
+    const first = rows.findIndex(row => row.key === memberKey);
+    if (first >= 0) {
+      const lines = rows.filter(row => row.key === memberKey).length;
+      return { top: top + memberRowTop(first), height: lines * LINE_HEIGHT };
+    }
+    top += memberCompartmentHeight(rows);
+  }
+}

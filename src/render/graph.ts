@@ -10,7 +10,7 @@ import { componentView, componentGutter, drawComponent, drawArtifact, fitClassic
 import { edgeLabel, edgeViewNotation } from './edges.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument } from './document.js';
-import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
+import { measureCompartments, memberCompartmentHeight, memberRowTop, type MeasuredMember } from './members.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
@@ -354,7 +354,7 @@ function drawClassifierNode(canvas: Canvas, node: PlacedNode): void {
         canvas.line([{ x: node.x, y }, { x: node.x + node.width, y }], key);
       }
       rows.forEach((row, rowIndex) => {
-        const top = y + 7 + rowIndex * LINE_HEIGHT;
+        const top = y + memberRowTop(rowIndex);
         canvas.group(`data-member-key="${row.key}"`, () => {
           if (row.icon) canvas.visibilityIcon(node.x + 20, top + 7, row.icon.size, row.icon.visibility);
           canvas.text(row.text, node.x + 20 + row.leadingWidth, top, undefined, 'left', row);
