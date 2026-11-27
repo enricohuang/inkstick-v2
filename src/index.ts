@@ -171,6 +171,7 @@ export {
   type NativePresentationBinding, type NativeMemberBinding, type NativeRelationshipBinding,
 } from './semantic/project-class.js';
 export { renderNativeClassView, type NativeClassRenderOptions, type NativeClassRenderResult } from './semantic/render-native-class.js';
+export { getNativeStructuralUmlDiCapabilities, type NativeStructuralUmlDiOptions, type NativeStructuralUmlDiView } from './semantic/structural-umldi.js';
 export {
   getNativeClassViewCapabilities, nativeOperationViewOptionsSchema, parseNativeOperationViewOptions,
   type NativeOperationBinding, type NativeOperationPartBinding,

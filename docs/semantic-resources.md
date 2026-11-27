@@ -607,3 +607,21 @@ Use the [option schema](../schema/association-view-options-v1.json) and the
 [binary end selector schema](../schema/association-end-selectors-v1.json) when
 preparing a workspace. Interface and DataType-family endpoints require their
 respective view options.
+
+### Export measured Class views as UMLDI
+
+Pass `umlDi: { resource, diagramId }` to `renderNativeClassView` to obtain a
+UMLDI document with typed bounds, waypoints and bindings from the selected
+renderer. Use an absolute document URI for `resource`. The bindings
+identify the original classifier, member or Association Property, even when
+the same model element appears in multiple views.
+[OMG UML 2.5.1 §§B.2.2–B.2.5, B.7.7 and B.7.16](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-measured-umldi.mjs
+node examples/semantic/library-measured-umldi.mjs --associations --excalidraw --diagram > borrowing-diagram.json
+node examples/semantic/library-measured-umldi.mjs --associations --bundle > borrowing-xmi.json
+```
+
+The example exports and reopens the diagram and model through the configured
+UMLDI XMI profile. The optional `maxSteps` bounds the measured-view mapping.
