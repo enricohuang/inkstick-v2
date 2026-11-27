@@ -52,3 +52,17 @@ files in memory. Both commands in this example use the same workspace.
 
     node examples/semantic/parcel-activity-view.mjs --svg --excalidraw
     node examples/semantic/parcel-activity-view.mjs --bundle
+
+CLI AND MCP
+
+Save the workspace and render an Activity with its qualified identifier:
+
+    node examples/semantic/parcel-activity-view.mjs --workspace > parcel-workspace.json
+    inkstick semantic-render parcel-workspace.json --view details \
+      --activity '{"resource":"urn:example:parcel-activity","ref":"sort"}' \
+      --max-activity-steps 100000 --output-dir parcel-view --json
+
+The CLI writes into a new output directory. For live stdio MCP use
+inkstick_semantic_render with workspace, view, activity, and optional
+maxActivitySteps. Use inkstick semantic-capabilities --activity-views or the
+activityViews entry in inkstick_notations to discover the projection scope.

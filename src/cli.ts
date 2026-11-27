@@ -5,9 +5,10 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import {
   DiagramError, DiagramSchema, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
-  getNativeClassViewCapabilities, getNativeStructuralUmlDiCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
-  prepareNativeClassViewArtifacts, render, rendererNames, validate,
+  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeStructuralUmlDiCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
+  prepareNativeSemanticViewArtifacts, render, rendererNames, validate,
 } from './index.js';
+import { parseNativeActivityIdentity } from './semantic/project-activity.js';
 import { publishNativeArtifactBundle } from './cli-native-output.js';
 import { parseNativeStructuralUmlDiOptions } from './semantic/structural-umldi.js';
 import { NativeValidationWorkLimitError } from './semantic/validation-work.js';
@@ -30,8 +31,9 @@ const usage = `Inkstick — declarative UML diagrams
     Query options with --json: --template-transfers JSON, --classifier-compositions JSON, --package-merge-traits JSON, --package-merge-expansions JSON, --value-queries JSON, --redefinition-checks
       --activity-checks, --control-node-checks, --pin-checks, --loop-checks, --conditional-checks, --node-queries JSON
     Work limits: --max-reference-facts COUNT, --max-classifier-steps COUNT, --max-template-transfer-steps COUNT, --max-template-bindings COUNT
-  inkstick semantic-capabilities [--class-views|--structural-umldi-capabilities] [--json]
+  inkstick semantic-capabilities [--class-views|--activity-views|--structural-umldi-capabilities] [--json]
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
+    Activity render options: --activity JSON --max-activity-steps COUNT
     Class render options: --show-operations, --show-associations, --show-nary-associations, --show-association-classes, --show-association-qualifiers, --show-association-end-modifiers, --show-ownership-dots, --show-interfaces, --show-structural-types, --hide-attributes, --profile-display JSON
     Member render options: --show-inherited-members, --show-member-modifiers, --max-member-steps COUNT
     Template render options: --show-templates, --max-template-view-steps COUNT
@@ -99,7 +101,7 @@ const xmiSharedFlags = [
 const xmiExportFlags = ['profile', 'loss-mode', 'extensions', 'extension-decision'];
 const xmiImportFlags = ['expanded-profiles', 'xmi-identities'];
 const nativeViewFlags = [
-  'view', 'direction', 'seed', 'theme', 'umldi', 'profile-display', 'show-operations', 'show-associations',
+  'view', 'activity', 'max-activity-steps', 'direction', 'seed', 'theme', 'umldi', 'profile-display', 'show-operations', 'show-associations',
   'show-interfaces', 'show-structural-types', 'show-nary-associations', 'show-association-classes', 'show-association-qualifiers', 'show-association-end-modifiers', 'show-ownership-dots', 'hide-attributes', 'max-operation-steps', 'max-association-steps',
   'max-interface-steps', 'max-structural-steps',
   'show-inherited-members', 'show-member-modifiers', 'max-member-steps',
@@ -110,7 +112,7 @@ const inspectQueryFlags = ['template-transfers', 'classifier-compositions', 'pac
 const inspectFlags = [
   ...inspectQueryFlags, 'diagram-rules', 'max-template-transfer-steps', 'max-template-bindings',
 ] as const;
-const discoveryFlags = ['class-views', 'structural-umldi-capabilities'] as const;
+const discoveryFlags = ['class-views', 'activity-views', 'structural-umldi-capabilities'] as const;
 const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
 
 async function main(): Promise<void> {
@@ -185,6 +187,9 @@ async function main(): Promise<void> {
       'max-interface-steps': { type: 'string' },
       'max-structural-steps': { type: 'string' },
       'class-views': { type: 'boolean' },
+      'activity-views': { type: 'boolean' },
+      'activity': { type: 'string' },
+      'max-activity-steps': { type: 'string' },
       'structural-umldi-capabilities': { type: 'boolean' },
     },
   });
@@ -196,15 +201,17 @@ async function main(): Promise<void> {
   }
   if (command === 'semantic-capabilities') {
     const allowed = ['json', ...discoveryFlags];
-    if (positionals.length !== 1 || (values['class-views'] && values['structural-umldi-capabilities']) ||
+    if (positionals.length !== 1 || discoveryFlags.filter(flag => values[flag]).length > 1 ||
       Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key))) {
       throw new Error('semantic-capabilities accepts --json and one optional discovery selector.');
     }
     const classViews = getNativeClassViewCapabilities();
     const structuralUmlDi = getNativeStructuralUmlDiCapabilities();
+    const activityViews = getNativeActivityViewCapabilities();
     const capabilities = values['class-views'] ? classViews
-      : values['structural-umldi-capabilities'] ? structuralUmlDi
-      : { classViews, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
+      : values['activity-views'] ? activityViews
+        : values['structural-umldi-capabilities'] ? structuralUmlDi
+      : { classViews, activityViews, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
     process.stdout.write(JSON.stringify(capabilities, null, 2) + '\n');
     return;
   }
@@ -226,8 +233,11 @@ async function main(): Promise<void> {
     const display = values['profile-display'];
     const profileDisplay = display === undefined ? undefined :
       parseNativeProfileDisplay(readSemanticJson(display, {sourceName: '--profile-display'}));
-    const bundle = await prepareNativeClassViewArtifacts(workspace, values.view, {
+    const activity = values.activity === undefined ? undefined
+      : parseNativeActivityIdentity(readSemanticJson(values.activity, { sourceName: '--activity' }));
+    const bundle = await prepareNativeSemanticViewArtifacts(workspace, values.view, {
       sourceName, renderer, direction, format, theme, umlDi, profileDisplay,
+      activity, maxActivitySteps: nativeNumber(values['max-activity-steps']),
       seed: nativeNumber(values.seed), maxReferenceFacts: nativeNumber(values['max-reference-facts']),
       showOperations: values['show-operations'], maxOperationSteps: nativeNumber(values['max-operation-steps']),
       showAssociations: values['show-associations'], maxAssociationSteps: nativeNumber(values['max-association-steps']),
@@ -249,7 +259,7 @@ async function main(): Promise<void> {
       status: 'partial', nativeConformance: 'unverified', fullModelValidation: false,
       directory, manifest: bundle.manifest,
     };
-    process.stdout.write(values.json ? JSON.stringify(report, null, 2) + '\n' : `Native Class view bundle: ${directory}\n`);
+    process.stdout.write(values.json ? JSON.stringify(report, null, 2) + '\n' : `Native ${activity ? "Activity" : "Class"} view bundle: ${directory}\n`);
     return;
   }
   if (nativeViewFlags.some(flag => flag in values) || discoveryFlags.some(flag => flag in values)) {

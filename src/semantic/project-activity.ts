@@ -112,7 +112,7 @@ export interface NativeActivityViewSetProjection {
   readonly work: { readonly maxActivitySteps: number; readonly usedActivitySteps: number };
   readonly fullModelValidation: false;
 }
-const activityIdentitySchema = z.strictObject({
+export const activityIdentitySchema = z.strictObject({
   resource: semanticResourceUriSchema,
   ref: z.string().min(1),
 });
@@ -216,6 +216,36 @@ export function projectNativeActivityViews(
     options,
   );
 }
+export function getNativeActivityViewCapabilities() {
+  return immutableData({
+    version: 1,
+    nativeVersion: '2.5.1',
+    viewKind: 'activity',
+    nodeKinds: Object.keys(kinds),
+    flowKinds: ['ControlFlow', 'ObjectFlow'],
+    oneLevelPartitions: true,
+    pinGlyph: 'object-node',
+    atomicWorkspaceSdk: 'NativeActivityWorkspaceRepository',
+    projectSdk: 'projectNativeActivityView',
+    projectViewsSdk: 'projectNativeActivityViews',
+    artifactSdk: 'prepareNativeActivityViewArtifacts',
+    cli: 'semantic-render --activity QUALIFIED_JSON',
+    capabilityCli: 'semantic-capabilities --activity-views',
+    mcp: 'inkstick_semantic_render.activity',
+    limits: {
+      defaultMaxActivitySteps: 100000,
+      maximumViewSelections: 64,
+      sharedAcrossSelectedViews: true,
+    },
+    sourceLimitedDecisionValidation: true,
+    tokenExecution: false,
+    fullActivityValidation: false,
+    fullModelValidation: false,
+    fullUmlConformance: false,
+    reference: 'docs/native-activity-views.txt',
+  } as const);
+}
+
 /**
  * Project qualified UML 2.5.1 Activity records and explicit view occurrences.
  * Each visible flow keeps its native source and target (OMG UML 2.5.1 §15.7.2).

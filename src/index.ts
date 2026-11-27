@@ -259,7 +259,7 @@ export { NativeLoopIndex, type NativeLoopReport } from './semantic/loops.js';
 export { NativeConditionalIndex, type NativeConditionalReport } from './semantic/conditionals.js';
 
 export {
-  projectNativeActivityView, projectNativeActivityViews,
+  projectNativeActivityView, projectNativeActivityViews, getNativeActivityViewCapabilities,
   type NativeActivityViewSelection, type NativeActivityViewSetOptions, type NativeActivityViewSetProjection,
   type NativeActivityViewOptions, type NativeActivityViewProjection, type NativeActivityNodeBinding,
   type NativeActivityFlowBinding,

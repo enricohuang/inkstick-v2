@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
   defaultUmlVersion, DiagramError, DiagramSchema, diagramTypes,
-  getNativeClassViewCapabilities, getNativeStructuralUmlDiCapabilities,
+  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeStructuralUmlDiCapabilities,
   implementedMetamodelReleases, implementedStructuralSemanticReleases, maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
   supportedUmlVersions, validate, type Diagnostic,
 } from './index.js';
@@ -19,7 +19,7 @@ import { umlDiagramXmiCapabilities, umlDiagramXmiProfileCapabilities } from './s
 import { getEclipseUml2XmiCapabilities } from './semantic/eclipse-uml2-xmi.js';
 import { uml22SourceCatalogProfile } from './semantic/native22-catalog.js';
 import { registerNativeInspectionTool } from './semantic/native-inspection-tool.js';
-import { registerNativeClassRenderTool } from './semantic/native-class-render-tool.js';
+import { registerNativeViewRenderTool } from './semantic/native-view-render-tool.js';
 import { SemanticDataError } from './semantic/resources.js';
 
 const annotations = {
@@ -92,6 +92,7 @@ export function createDiagramServer(): McpServer {
     version: 1,
     nativeSemantics: {
       classViews: getNativeClassViewCapabilities(),
+      activityViews: getNativeActivityViewCapabilities(),
       classViewTool: 'inkstick_semantic_render',
       inspectTool: 'inkstick_semantic_inspect',
       sourceInspection: {
@@ -129,7 +130,7 @@ export function createDiagramServer(): McpServer {
   }));
 
   registerNativeInspectionTool(server, annotations);
-  registerNativeClassRenderTool(server, annotations);
+  registerNativeViewRenderTool(server, annotations);
 
   server.registerTool('inkstick_semantic_xmi_export', {
     description: 'Export native UML or configured UMLDI JSON with an explicit XMI profile. Returns primary XML, a typed bundle and hashed artifacts. Select diagramProfiles to include primary stereotype applications and includeSchemas to include offline UMLDI XSD files.',
