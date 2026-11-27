@@ -19,3 +19,6 @@ example lives in [class.ink](../examples/class.ink).
 Sequence text supports participant declarations and aliases, implicit participants,
 and ordinary synchronous, asynchronous and reply arrows. See
 [the lookup conversation](../examples/sequence.ink).
+
+PNG is available for both families. SVG is the measured source scene for PNG,
+and PNG scale changes the pixel dimensions of that scene.

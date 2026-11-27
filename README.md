@@ -91,6 +91,17 @@ node dist/cli.js render examples/sequence.ink -o output/sequence.svg
 The [coverage table](docs/coverage.md) lists the available renderer and
 authoring paths.
 
+## PNG output
+
+Render either diagram family as PNG by choosing a `.png` output path.
+Use `--scale` to increase the pixel dimensions of the measured scene.
+
+```sh
+node dist/cli.js render examples/sequence.ink -o output/sequence.png --scale 2
+```
+
+The SDK provides `renderPng` for diagrams and `svgToPng` for an SVG scene.
+
 ## Attribution
 
 The Class generalization semantics follow §9.2.3.2 and §9.9.4.8 of the

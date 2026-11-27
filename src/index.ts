@@ -5,8 +5,10 @@ export { validateModel, parseModel, type ValidationResult } from './validate.js'
 export { validate, parseDiagram, parseText } from './compile.js';
 export { compileText, sourceLocation, maxTextLength, type SourceMap, type TextCompilation, type TextDiagramInput } from './text.js';
 export { diagram, GraphBuilder, SequenceBuilder } from './builder.js';
-export { render, renderSvg, type RenderResult } from './render.js';
+export { render, renderSvg, renderPng, type RenderResult } from './render.js';
 export { layoutGraph, type GraphLayout } from './render/graph.js';
 export { getRenderingBackend, rendererNames, type RendererName, type RenderOptions, type RenderingBackend } from './render/backend.js';
 export type { DocumentLayout } from './render/document.js';
 export { layoutSequence, type SequenceLayout } from './render/sequence.js';
+export { svgToPng } from './render/png.js';
+export { exportFormats, type ExportFormat } from './render/export-format.js';

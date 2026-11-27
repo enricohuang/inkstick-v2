@@ -5,6 +5,7 @@ import { renderGraph, type GraphLayout } from './render/graph.js';
 import { renderSequence, type SequenceLayout } from './render/sequence.js';
 import type { DocumentLayout } from './render/document.js';
 import { parseDiagram } from './compile.js';
+import { svgToPng } from './render/png.js';
 
 export interface RenderResult {
   svg: string;
@@ -24,4 +25,8 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
 
 export async function renderSvg(input: unknown, options: RenderOptions = {}): Promise<string> {
   return (await render(input, options)).svg;
+}
+
+export async function renderPng(input: unknown, options: RenderOptions & { scale?: number } = {}): Promise<Buffer> {
+  return svgToPng(await renderSvg(input, options), options);
 }

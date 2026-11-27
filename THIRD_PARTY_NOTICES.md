@@ -29,3 +29,8 @@ Its fixtures and parser are original.
 The Sequence compiler independently implements a subset of basic arrows
 and participant declarations described in the public
 [PlantUML Sequence guide](https://plantuml.com/sequence-diagram).
+
+## Rasterization
+
+The unmodified [resvg-js](https://github.com/thx/resvg-js) package supplies SVG
+rasterization. The lockfile pins it and its platform-specific binary packages.

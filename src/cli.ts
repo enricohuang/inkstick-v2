@@ -2,12 +2,12 @@
 import { readFile, mkdir, stat, writeFile, chmod } from 'node:fs/promises';
 import { dirname, extname } from 'node:path';
 import { parseArgs } from 'node:util';
-import { DiagramError, parseDiagram, render } from './index.js';
+import { DiagramError, parseDiagram, render, svgToPng } from './index.js';
 
 const usage = `Inkstick — declarative UML diagrams
 
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
-  inkstick render <file.json|file.ink|file.puml|-> [-o file.svg] [--format svg]
+  inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png] [--scale NUMBER]
 `;
 
 async function readSource(input: string): Promise<unknown> {
@@ -27,7 +27,7 @@ async function readSource(input: string): Promise<unknown> {
 }
 
 /** Validate and generate everything before opening a destination file. */
-async function writeOutput(data: string, file: string | undefined, overwrite: boolean): Promise<void> {
+async function writeOutput(data: string | Uint8Array, file: string | undefined, overwrite: boolean): Promise<void> {
   if (file === undefined) {
     process.stdout.write(data);
     return;
@@ -55,6 +55,7 @@ async function main(): Promise<void> {
       help: { type: 'boolean', short: 'h' },
       output: { type: 'string', short: 'o' },
       format: { type: 'string' },
+      scale: { type: 'string' },
       renderer: { type: 'string' },
       overwrite: { type: 'boolean', default: false },
     },
@@ -68,17 +69,11 @@ async function main(): Promise<void> {
   if (!input || positionals.length !== 2 || (command !== 'compile' && command !== 'render')) {
     throw new Error('Use inkstick compile or inkstick render with one input file. See --help.');
   }
-  if (values.format !== undefined && values.format !== 'svg') {
-    throw new Error('Output format must be svg.');
-  }
   if (values.renderer !== undefined && values.renderer !== 'inkstick') {
     throw new Error(`Unknown renderer "${values.renderer}". Use inkstick.`);
   }
-  if (command === 'render' && !values.format && values.output && extname(values.output) !== '.svg') {
-    throw new Error('Output format must be svg.');
-  }
-  if (command === 'compile' && (values.format !== undefined || values.renderer !== undefined)) {
-    throw new Error('The --format and --renderer flags apply to render.');
+  if (command === 'compile' && (values.format !== undefined || values.renderer !== undefined || values.scale !== undefined)) {
+    throw new Error('The --format, --renderer and --scale flags apply to render.');
   }
 
   const source = await readSource(input);
@@ -99,10 +94,14 @@ async function main(): Promise<void> {
     await writeOutput(JSON.stringify(model, null, 2) + '\n', values.output, values.overwrite);
     return;
   }
-  const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.svg';
+  const format = values.format ?? (values.output ? extname(values.output).slice(1) : 'svg');
+  if (format !== 'svg' && format !== 'png') throw new Error('Output format must be svg or png.');
+  const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + `.${format}`;
   const output = values.output ?? defaultOutput;
   const image = await render(model);
-  await writeOutput(image.svg, output, values.overwrite);
+  const scale = values.scale === undefined ? 1 : Number(values.scale);
+  const data = format === 'png' ? svgToPng(image.svg, { scale }) : image.svg;
+  await writeOutput(data, output, values.overwrite);
   if (output) process.stderr.write(`Rendered ${image.width} × ${image.height} → ${output}\n`);
 }
 
