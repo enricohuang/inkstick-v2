@@ -28,6 +28,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick semantic-profile-edit <request.json|-> [-o result.json] [--json]
   inkstick semantic-inspect <native.json|-> [--json] [--diagram-rules]
     Query options with --json: --template-transfers JSON, --classifier-compositions JSON, --package-merge-traits JSON, --package-merge-expansions JSON, --value-queries JSON, --redefinition-checks
+      --activity-checks, --control-node-checks
     Work limits: --max-reference-facts COUNT, --max-classifier-steps COUNT, --max-template-transfer-steps COUNT, --max-template-bindings COUNT
   inkstick semantic-capabilities [--class-views|--structural-umldi-capabilities] [--json]
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
@@ -104,7 +105,8 @@ const nativeViewFlags = [
   'show-inherited-members', 'show-member-modifiers', 'max-member-steps',
   'show-templates', 'max-template-view-steps', 'show-member-values', 'max-value-steps',
 ] as const;
-const inspectQueryFlags = ['template-transfers', 'classifier-compositions', 'package-merge-traits', 'package-merge-expansions', 'value-queries', 'redefinition-checks'] as const;
+const inspectQueryFlags = ['template-transfers', 'classifier-compositions', 'package-merge-traits', 'package-merge-expansions', 'value-queries', 'redefinition-checks',
+  'activity-checks', 'control-node-checks'] as const;
 const inspectFlags = [
   ...inspectQueryFlags, 'diagram-rules', 'max-template-transfer-steps', 'max-template-bindings',
 ] as const;
@@ -130,6 +132,8 @@ async function main(): Promise<void> {
       'package-merge-expansions': { type: 'string' },
       'value-queries': { type: 'string' },
       'redefinition-checks': { type: 'boolean' },
+      'activity-checks': { type: 'boolean' },
+      'control-node-checks': { type: 'boolean' },
       'diagram-rules': { type: 'boolean' },
       'max-template-transfer-steps': { type: 'string' },
       'max-template-bindings': { type: 'string' },
@@ -337,6 +341,8 @@ async function main(): Promise<void> {
       packageMergeExpansions: values['package-merge-expansions'],
       valueQueries: values['value-queries'],
       redefinitionChecks: values['redefinition-checks'],
+      activityChecks: values['activity-checks'],
+      controlNodeChecks: values['control-node-checks'],
       diagramRules: values['diagram-rules'],
     });
     const summary = [

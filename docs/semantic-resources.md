@@ -1015,3 +1015,13 @@ they disagree. These checks follow [OMG UML 2.5.1](https://www.omg.org/spec/UML/
 §§15.2.3.4, 15.3.3.6, 15.4.3.1, and the metaclass constraints in §15.7. A
 `pass-facet` result covers the reported static rules. An exhausted work budget
 or unavailable interpretation yields `inconclusive`.
+
+Request the same report through the CLI with JSON output, or call
+`inkstick_semantic_inspect` with the model and `controlNodeChecks: true`.
+Use `--activity-checks` or `activityChecks: true` to select the base Activity
+rules.
+
+```sh
+node examples/semantic/parcel-activity-inspection.mjs --model |
+  node dist/cli.js semantic-inspect - --json --control-node-checks
+```

@@ -1,3 +1,4 @@
+import { NativeActivityIndex, type NativeActivityReport } from './activities.js';
 import { NativeAssociationIndex } from './associations.js';
 import { NativeCallActionIndex } from './calls.js';
 import { getUmlMetamodelCatalog, type SemanticUmlRelease } from './catalog.js';
@@ -53,6 +54,8 @@ export interface NativeInspectionOptions {
   readonly packageMergeExpansions?: readonly NativePackageMergeExpansionQuery[] | string;
   readonly valueQueries?: readonly NativeValueQueryRequest[] | string;
   readonly redefinitionChecks?: boolean;
+  readonly activityChecks?: boolean;
+  readonly controlNodeChecks?: boolean;
 }
 
 const facetIds = [
@@ -83,6 +86,7 @@ export interface NativeUmlInspection {
   readonly profileApplications?: NativeProfileApplicationReport;
   readonly taggedValues?: NativeProfileTagReport;
   readonly redefinitions?: NativeRedefinitionReport;
+  readonly activities?: NativeActivityReport;
   readonly packageMergeTraits?: readonly NativePackageMergeTraitProjection[];
   readonly packageMergeExpansions?: readonly NativePackageMergeResult[];
   readonly valueQueries?: readonly NativeValueQueryResult[];
@@ -90,7 +94,7 @@ export interface NativeUmlInspection {
 }
 
 type ModelEvidence = Pick<NativeUmlInspection, 'primitiveSlots' | 'propertySubsetting' | 'profileApplications' |
-  'taggedValues' | 'packageMergeTraits' | 'packageMergeExpansions' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions'>;
+  'taggedValues' | 'packageMergeTraits' | 'packageMergeExpansions' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions' | 'activities'>;
 type NativeFacetResult = {
   readonly status: 'pass-facet' | 'invalid' | 'inconclusive';
   readonly diagnostics: readonly SemanticDiagnostic[];
@@ -135,6 +139,20 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
   let traitPairs: readonly NativePackageMergeTraitRequest[] | undefined;
   let expansions: readonly NativePackageMergeExpansionQuery[] | undefined;
   try {
+    if (options.controlNodeChecks !== undefined && typeof options.controlNodeChecks !== 'boolean') {
+      throw new SemanticDataError([{
+        severity: 'error', category: 'malformed-transport', code: 'invalid-control-node-check-option',
+        path: '/options/controlNodeChecks', message: 'controlNodeChecks must be a Boolean.',
+        hint: 'Use true to request the explicit native control-node rules.',
+      }]);
+    }
+    if (options.activityChecks !== undefined && typeof options.activityChecks !== 'boolean') {
+      throw new SemanticDataError([{
+        severity: 'error', category: 'malformed-transport', code: 'invalid-activity-check-option',
+        path: '/options/activityChecks', message: 'activityChecks must be a Boolean.',
+        hint: 'Use true to request the explicit native Activity report.',
+      }]);
+    }
     if (options.valueQueries !== undefined) values = parseNativeValueQueryRequests(options.valueQueries);
     if (options.redefinitionChecks !== undefined && typeof options.redefinitionChecks !== 'boolean') {
       throw new SemanticDataError([{
@@ -303,6 +321,18 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
     try {
       evidence.redefinitions = new NativeRedefinitionIndex(relationIndex, budget).inspect();
       selected.push(capture(evidence.redefinitions));
+    } catch (error) {
+      if (!(error instanceof SemanticDataError)) throw error;
+      diagnostics.push(...error.diagnostics);
+      selected.push(errorStatus(error.diagnostics, true));
+    }
+  }
+  if ((options.activityChecks === true || options.controlNodeChecks === true) && relationIndex) {
+    try {
+      evidence.activities = new NativeActivityIndex(relationIndex, {
+        ...budget, controlNodeChecks: options.controlNodeChecks,
+      }).inspect();
+      selected.push(capture(evidence.activities));
     } catch (error) {
       if (!(error instanceof SemanticDataError)) throw error;
       diagnostics.push(...error.diagnostics);

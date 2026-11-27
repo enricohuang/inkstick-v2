@@ -16,7 +16,7 @@ export function registerNativeInspectionTool(
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean },
 ): void {
   server.registerTool('inkstick_semantic_inspect', {
-    description: 'Inspect passive native UML model, workspace or diagram JSON. Select literal queries, redefinition checks, Template transfers, effective Classifier composition and copied or normalized PackageMerge results. Optional profileEdits returns an atomic edited model.',
+    description: 'Inspect passive native UML model, workspace or diagram JSON. Select literal queries, redefinition and Activity checks, Template transfers, effective Classifier composition and copied or normalized PackageMerge results. Optional profileEdits returns an atomic edited model.',
     annotations,
     inputSchema: z.strictObject({
       model: z.unknown(),
@@ -42,6 +42,8 @@ export function registerNativeInspectionTool(
       ])).optional(),
       valueQueries: z.array(valueQuery).optional(),
       redefinitionChecks: z.boolean().optional(),
+      activityChecks: z.boolean().optional(),
+      controlNodeChecks: z.boolean().optional(),
       diagramRules: z.boolean().optional(),
       profileEdits: z.unknown().optional(),
       completeApplications: z.boolean().optional(),
