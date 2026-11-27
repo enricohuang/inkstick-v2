@@ -4,22 +4,36 @@ import { dirname, extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { DiagramError, DiagramSchema, SemanticDataError, editNativeProfiles, formatDiagnostic, render, validate } from './index.js';
+import { publishNativeArtifactBundle } from './cli-native-output.js';
+import { parseNativeXmiIdentityOptions } from './semantic/xmi-identities.js';
+import { readSemanticJson } from './semantic/resources.js';
+import { getNativeXmiProfileInfo } from './semantic/xmi-types.js';
+import {
+  parseNativeXmiExtensions, prepareNativeXmiExportArtifacts, prepareNativeXmiImportArtifacts,
+} from './semantic/xmi-artifacts.js';
 import { encodeSvgExport } from './render/export-format.js';
 
 const usage = `Inkstick — declarative UML diagrams
 
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
   inkstick schema [-o schema.json]
+  inkstick semantic-xmi-export <model.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR]
+  inkstick semantic-xmi-import <bundle.json|-> [-o import.json | --output-dir NEW_DIR]
   inkstick semantic-profile-edit <request.json|-> [-o result.json] [--json]
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png] [--scale NUMBER] [--renderer inkstick|excalidraw]
 `;
 
-async function readSourceText(input: string): Promise<string> {
-  if (input !== '-') return readFile(input, 'utf8');
-  const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin) chunks.push(chunk);
-  return Buffer.concat(chunks).toString('utf8');
+async function readSourceText(input: string, strictUtf8 = false): Promise<string> {
+  let bytes: Buffer;
+  if (input === '-') {
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(chunk);
+    bytes = Buffer.concat(chunks);
+  } else {
+    bytes = await readFile(input);
+  }
+  return strictUtf8 ? new TextDecoder('utf-8', { fatal: true }).decode(bytes) : bytes.toString('utf8');
 }
 
 async function readSource(input: string): Promise<unknown> {
@@ -56,6 +70,16 @@ async function writeOutput(data: string | Uint8Array, file: string | undefined, 
   }
 }
 
+const xmiLimitFlags = {
+  'max-xmi-bytes': 'maxBytes',
+  'max-xmi-depth': 'maxDepth',
+  'max-xmi-elements': 'maxElements',
+  'max-xmi-nodes': 'maxXmlNodes',
+} as const;
+const xmiSharedFlags = ['output-dir', 'max-profile-steps', 'complete-profiles', ...Object.keys(xmiLimitFlags)];
+const xmiExportFlags = ['profile', 'loss-mode', 'extensions', 'extension-decision'];
+const xmiImportFlags = ['expanded-profiles', 'xmi-identities'];
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -69,6 +93,19 @@ async function main(): Promise<void> {
       overwrite: { type: 'boolean', default: false },
       'max-reference-facts': { type: 'string' },
       'max-classifier-steps': { type: 'string' },
+      'output-dir': { type: 'string' },
+      profile: { type: 'string' },
+      'loss-mode': { type: 'string' },
+      extensions: { type: 'string' },
+      'extension-decision': { type: 'string' },
+      'expanded-profiles': { type: 'boolean' },
+      'complete-profiles': { type: 'boolean' },
+      'xmi-identities': { type: 'string' },
+      'max-profile-steps': { type: 'string' },
+      'max-xmi-bytes': { type: 'string' },
+      'max-xmi-depth': { type: 'string' },
+      'max-xmi-elements': { type: 'string' },
+      'max-xmi-nodes': { type: 'string' },
     },
   });
 
@@ -76,6 +113,68 @@ async function main(): Promise<void> {
   if (values.help || command === undefined || command === 'help') {
     process.stdout.write(usage);
     return;
+  }
+  if (command === 'semantic-xmi-export' || command === 'semantic-xmi-import') {
+    const exporting = command === 'semantic-xmi-export';
+    const allowed = ['json', 'output', ...xmiSharedFlags, ...(exporting ? xmiExportFlags : xmiImportFlags)];
+    if (!input || positionals.length !== 2 || Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key))) {
+      throw new Error(`${command} requires one passive JSON input and native XMI options.`);
+    }
+    if (values.output !== undefined && values['output-dir'] !== undefined) {
+      throw new Error('Choose -o JSON_FILE or --output-dir NEW_DIR.');
+    }
+    const lossMode = values['loss-mode'];
+    if (lossMode !== undefined && lossMode !== 'strict' && lossMode !== 'allow') {
+      throw new Error('--loss-mode must be strict or allow.');
+    }
+    const extensionDecision = values['extension-decision'];
+    if (extensionDecision !== undefined && !['reject', 'preserve', 'drop'].includes(extensionDecision)) {
+      throw new Error('--extension-decision must be reject, preserve or drop.');
+    }
+
+    const profile = exporting ? getNativeXmiProfileInfo(values.profile).id : undefined;
+    const sourceName = input === '-' ? '<stdin>' : resolve(input);
+    const source = readSemanticJson(await readSourceText(input, true), { sourceName });
+    const limits = Object.fromEntries(
+      Object.entries(xmiLimitFlags).flatMap(([flag, limit]) => {
+        const value = values[flag as keyof typeof xmiLimitFlags];
+        return value === undefined ? [] : [[limit, Number(value)]];
+      }),
+    );
+    const options = {
+      limits,
+      maxProfileSteps: values['max-profile-steps'] === undefined ? undefined : Number(values['max-profile-steps']),
+      completeApplications: values['complete-profiles'],
+    };
+    const identityOption = values['xmi-identities'];
+    const prepared = profile === undefined
+      ? prepareNativeXmiImportArtifacts(source, {
+        ...options,
+        expandedProfiles: values['expanded-profiles'],
+        identities: identityOption === undefined ? undefined : parseNativeXmiIdentityOptions(
+          readSemanticJson(identityOption, { sourceName: '--xmi-identities' }),
+        ),
+      })
+      : prepareNativeXmiExportArtifacts(source, {
+        ...options,
+        profile,
+        lossMode,
+        extensionDecision: extensionDecision as 'reject' | 'preserve' | 'drop' | undefined,
+        extensions: values.extensions === undefined ? undefined : parseNativeXmiExtensions(
+          await readSourceText(values.extensions, true), resolve(values.extensions),
+        ),
+      });
+    if (values['output-dir'] !== undefined) {
+      const directory = await publishNativeArtifactBundle(prepared, values['output-dir']);
+      process.stdout.write(JSON.stringify({ status: 'partial', directory, manifest: prepared.manifest }, null, 2) + '\n');
+    } else {
+      const data = 'bundle' in prepared ? prepared.bundle : prepared.imported;
+      await writeOutput(JSON.stringify(data, null, 2) + '\n', values.output, false);
+    }
+    return;
+  }
+  if ([...xmiSharedFlags, ...xmiExportFlags, ...xmiImportFlags].some(flag => flag in values)) {
+    throw new Error('Native XMI options apply to semantic-xmi-export and semantic-xmi-import.');
   }
   if (command === 'semantic-profile-edit') {
     if (!input || positionals.length !== 2 || values.format !== undefined || values.renderer !== undefined || values.scale !== undefined || values.overwrite) {
@@ -147,7 +246,7 @@ async function main(): Promise<void> {
 }
 
 await main().catch((error: unknown) => {
-  if (error instanceof SemanticDataError && process.argv.includes('semantic-profile-edit')) {
+  if (error instanceof SemanticDataError) {
     const inconclusive = error.diagnostics.every(diagnostic => diagnostic.category === 'inconclusive');
     if (process.argv.includes('--json')) {
       process.stderr.write(JSON.stringify({

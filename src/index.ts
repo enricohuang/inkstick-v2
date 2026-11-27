@@ -92,3 +92,8 @@ export {
   type NativeXmiPropertyPreservation, type NativeXmiExtension, type NativeXmiOrigin,
   type NativeXmiImport, type NativeXmiImportOptions, type NativeXmiExportOptions, type NativeXmiLimits,
 } from './semantic/xmi-types.js';
+export {
+  prepareNativeXmiExportArtifacts, prepareNativeXmiImportArtifacts, parseNativeXmiExtensions,
+  type NativeXmiArtifact, type NativeXmiArtifactManifest, type NativeXmiExportArtifacts,
+  type NativeXmiImportArtifacts,
+} from './semantic/xmi-artifacts.js';

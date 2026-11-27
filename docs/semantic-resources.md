@@ -413,3 +413,21 @@ carrier. When importing a whole bundle, the source-bound manifest records
 the carrier version. Set `completeApplications: true` for either operation
 to verify required Extension roles. `maxProfileSteps` bounds work for
 expanded mappings independently of the XML reader's limits.
+
+### Local command line export and import
+
+Choose the explicit profile when exporting a native model. The importer
+reads that profile from the bundle. Both commands accept `-` for stdin
+and write JSON to stdout by default.
+
+```sh
+inkstick semantic-xmi-export examples/semantic/xmi-collection.model.json \
+  --profile uml-2.5.1-xmi-2.5-ptc-2014-09-21 --output-dir collection-xmi
+inkstick semantic-xmi-import collection-xmi/bundle.json --output-dir collection-restored
+```
+
+Use a new output directory. The export contains numbered XML documents and
+`bundle.json`. The import contains `model.json`, the passive extensions
+and the import report. Each has a `manifest.json` that records sizes and
+SHA-256 digests. Use `-o path.json` for a single JSON output file and
+`--json` for structured error diagnostics.
