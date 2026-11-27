@@ -57,3 +57,18 @@ shape linked to its model element and encodes its rectangle as a DC
 several inherited declarations share a name, pass the exact key from
 `diagramPropertyKey()`. `parseUmlDiagramJson()` checks the transport
 shape, edition and resource identities.
+
+### Validate inline geometry
+
+Use `inspectUmlDiagramDataValue()` to check a DC `Point`, `Bounds`,
+`Dimension` or `Color`. Bounds accept signed coordinates and require
+non-negative width and height. Colors require three integer channels in
+the inclusive range 0–255. Equal real values compare exactly across
+decimal spellings. [OMG DD 1.1 DC source](https://www.omg.org/spec/DD/20131001/DC.xmi)
+
+```sh
+node examples/semantic/diagram-geometry-values.mjs
+```
+
+The inspector returns qualified field paths for value errors and an
+`inconclusive` status if its work or depth budget is exhausted.

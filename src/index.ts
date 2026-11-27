@@ -126,3 +126,4 @@ export {
   type UmlDiagramDocument, type UmlDiagramResource, type UmlDiagramElement, type UmlDiagramAtom,
   type UmlDiagramDataValue,
 } from './semantic/diagram-resources.js';
+export { inspectUmlDiagramDataValue, type UmlDiagramValueInspection } from './semantic/diagram-values.js';
