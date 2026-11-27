@@ -72,3 +72,4 @@ export {
   NativeProfileIndex, type NativeProfileInfo, type NativeProfileReport, type NativeStereotypeDefinition,
   type NativeExpandedStereotypeDefinition, type NativeProfileExtensionBinding,
 } from './semantic/profiles.js';
+export { NativeProfileTagIndex, type NativeProfileTagReport, type NativeTagDomain, type NativeTagDefinition, type NativeTaggedValues } from './semantic/profile-tags.js';

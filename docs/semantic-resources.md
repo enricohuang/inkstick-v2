@@ -331,3 +331,10 @@ effective tags, and candidate Extension roles with their declaring identity.
 [expanded-audit-profile.mjs](../examples/semantic/expanded-audit-profile.mjs)
 shows a concrete stereotype inheriting Class and StateMachine roles. Each
 role has multiplicity `0..1`. See OMG UML 2.5.1 §§12.3.3.6 and 12.4.9.6.
+
+`NativeProfileTagIndex` reports the exact tag domain, explicit collection and
+effective values. A missing collection can use a literal default. An explicit
+empty collection is checked against the tag multiplicity. Expanded instances
+can use inherited Properties and qualified reference tags.
+[Audit tag values](../examples/semantic/audit-tag-values.mjs) reads an inherited
+Integer default from an expanded carrier.
