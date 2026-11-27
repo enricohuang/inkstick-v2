@@ -1,5 +1,6 @@
 import { nativeWorkConsumer } from './native-work.js';
 import { NativeRedefinitionIndex } from './redefinitions.js';
+import { NativePackageMergeIndex } from './package-merges.js';
 import { assertNativePackageMergeTopology } from './package-merge-native-graph.js';
 import { NativeTemplateIndex } from './templates.js';
 import { NativeProfileApplicationIndex } from './profile-applications.js';
@@ -52,6 +53,7 @@ export class NativeOwnershipRepository {
     viewIntegration: false,
   } as const);
   #redefinitions?: NativeRedefinitionIndex;
+  #packageMerges?: NativePackageMergeIndex;
   #ownership: NativeOwnershipIndex;
   #relations: NativeReferenceRelations;
   #instances: NativeInstanceIndex;
@@ -179,6 +181,11 @@ export class NativeOwnershipRepository {
   templates() {
     return this.#templates;
   }
+  packageMerges(): NativePackageMergeIndex {
+    return (this.#packageMerges ??= new NativePackageMergeIndex(this.#relations, {
+      maxSteps: this.maxClassifierSteps, consumeWork: this.#consumeWork,
+    }));
+  }
   #install(
     candidate: UmlModelDocument,
     revision: number,
@@ -261,6 +268,7 @@ export class NativeOwnershipRepository {
     // Load indexes from the same validated candidate. Existing readers can
     // retain their previous immutable snapshot through a failed or successful edit.
     this.#redefinitions = undefined;
+    this.#packageMerges = undefined;
     this.#templates = templates;
     this.#ownership = ownership;
     this.#relations = relations;

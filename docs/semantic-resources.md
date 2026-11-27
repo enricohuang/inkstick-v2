@@ -939,3 +939,19 @@ The native scalar rules follow UML 2.5.1 §12.2.3.3. The edition-selected
 Infrastructure facts under §11.9.3 of that edition.
 [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
 [OMG UML 2.2 Infrastructure](https://www.omg.org/spec/UML/2.2/Infrastructure/PDF)
+
+For native records, `NativePackageMergeIndex.dependencyOrder` follows
+the selected receiving Package and its qualified merge dependencies.
+`matchedCharacteristics` checks the given pair's name and metatype and
+resolves its recorded values and edition defaults. Each report carries
+both inputs and their combined scalar characteristics. A pair that fails
+inspection returns a native diagnostic for the selected record.
+
+```sh
+node examples/semantic/parcel-package-merge.mjs --model > parcel-merge.json
+node dist/cli.js semantic-inspect parcel-merge.json --json --package-merge-traits \
+  '[{"receiving":{"resource":"urn:example:parcel-merge","ref":"publicCapacity"},"merged":{"resource":"urn:example:parcel-merge","ref":"internalCapacity"}}]'
+```
+
+Send `packageMergeTraits` with the same reference pairs to the SDK
+inspection function or to `inkstick_semantic_inspect`.

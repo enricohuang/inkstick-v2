@@ -212,3 +212,4 @@ export {
   type PackageMergeMultiplicityTraits, type NativePackageMergeTraitRequest,
 } from './semantic/package-merge-traits.js';
 export { selectPackageMergeType, type PackageMergeTypeGraph, type PackageMergeTypeSelection } from './semantic/package-merge-types.js';
+export { NativePackageMergeIndex, type NativePackageMergeTraitProjection } from './semantic/package-merges.js';

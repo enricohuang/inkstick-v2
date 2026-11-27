@@ -27,6 +27,9 @@ export function registerNativeInspectionTool(
       maxTemplateBindings: budget,
       templateTransfers: z.array(semanticReferenceSchema).optional(),
       classifierCompositions: z.array(semanticReferenceSchema).optional(),
+      packageMergeTraits: z.array(z.strictObject({
+        receiving: semanticReferenceSchema, merged: semanticReferenceSchema,
+      })).optional(),
       valueQueries: z.array(valueQuery).optional(),
       redefinitionChecks: z.boolean().optional(),
       diagramRules: z.boolean().optional(),

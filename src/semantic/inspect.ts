@@ -7,6 +7,8 @@ import { immutableData } from './immutable.js';
 import { NativeInstanceIndex } from './instances.js';
 import { NativeMultiplicityIndex, type NativeMultiplicityResult } from './multiplicity.js';
 import { NativeOperationIndex } from './operations.js';
+import { parseNativePackageMergeTraitRequests, type NativePackageMergeTraitRequest } from './package-merge-traits.js';
+import { NativePackageMergeIndex, type NativePackageMergeTraitProjection } from './package-merges.js';
 import { assertNativePackageMergeTopology } from './package-merge-native-graph.js';
 import { NativeOwnershipIndex, type UmlModelIdentity } from './ownership.js';
 import { NativePortIndex } from './ports.js';
@@ -42,6 +44,7 @@ export interface NativeInspectionOptions {
   readonly classifierCompositions?: readonly UmlModelReference[] | string;
   readonly maxTemplateTransferSteps?: number;
   readonly maxTemplateBindings?: number;
+  readonly packageMergeTraits?: readonly NativePackageMergeTraitRequest[] | string;
   readonly valueQueries?: readonly NativeValueQueryRequest[] | string;
   readonly redefinitionChecks?: boolean;
 }
@@ -74,12 +77,13 @@ export interface NativeUmlInspection {
   readonly profileApplications?: NativeProfileApplicationReport;
   readonly taggedValues?: NativeProfileTagReport;
   readonly redefinitions?: NativeRedefinitionReport;
+  readonly packageMergeTraits?: readonly NativePackageMergeTraitProjection[];
   readonly valueQueries?: readonly NativeValueQueryResult[];
   readonly primitiveSlots?: readonly NativePrimitiveSlotReport[];
 }
 
 type ModelEvidence = Pick<NativeUmlInspection, 'primitiveSlots' | 'propertySubsetting' | 'profileApplications' |
-  'taggedValues' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions'>;
+  'taggedValues' | 'packageMergeTraits' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions'>;
 type NativeFacetResult = {
   readonly status: 'pass-facet' | 'invalid' | 'inconclusive';
   readonly diagnostics: readonly SemanticDiagnostic[];
@@ -121,6 +125,7 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
   let transfers: readonly UmlModelReference[] | undefined;
   let compositions: readonly UmlModelReference[] | undefined;
   let values: readonly NativeValueQueryRequest[] | undefined;
+  let traitPairs: readonly NativePackageMergeTraitRequest[] | undefined;
   try {
     if (options.valueQueries !== undefined) values = parseNativeValueQueryRequests(options.valueQueries);
     if (options.redefinitionChecks !== undefined && typeof options.redefinitionChecks !== 'boolean') {
@@ -130,6 +135,7 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
         hint: 'Use true to request the explicit native report.',
       }]);
     }
+    if (options.packageMergeTraits !== undefined) traitPairs = parseNativePackageMergeTraitRequests(options.packageMergeTraits);
     if (options.classifierCompositions !== undefined) {
       compositions = parseNativeClassifierCompositionRequests(options.classifierCompositions);
       evidence.classifierCompositions = [];
@@ -251,6 +257,16 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
     });
   }
   const selected: FacetStatus[] = [];
+  if (traitPairs && relationIndex) {
+    try {
+      const index = new NativePackageMergeIndex(relationIndex, budget);
+      evidence.packageMergeTraits = traitPairs.map(({ receiving, merged }) => index.matchedCharacteristics(receiving, merged));
+    } catch (error) {
+      if (!(error instanceof SemanticDataError)) throw error;
+      diagnostics.push(...error.diagnostics);
+      selected.push(errorStatus(error.diagnostics, true));
+    }
+  }
   if (values) {
     try {
       evidence.valueQueries = new NativeValueSpecificationIndex(relationIndex ?? document, budget).queryMany(values);
