@@ -1,0 +1,18 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:inventory-ends",
+    "elements": [
+      { "id": "Shelf", "metaclass": "Class", "properties": { "ownedAttribute": [{ "ref": "stock" }] } },
+      { "id": "InventoryItem", "metaclass": "Class", "properties": { "ownedAttribute": [{ "ref": "location" }] } },
+      { "id": "Storage", "metaclass": "Association", "properties": { "memberEnd": [{ "ref": "stock" }, { "ref": "location" }] } },
+      { "id": "stock", "metaclass": "Property", "properties": { "type": [{ "ref": "InventoryItem" }], "aggregation": ["composite"], "upperValue": [{ "ref": "UnlimitedStock" }], "qualifier": [{ "ref": "bin" }] } },
+      { "id": "location", "metaclass": "Property", "properties": { "type": [{ "ref": "Shelf" }] } },
+      { "id": "UnlimitedStock", "metaclass": "LiteralUnlimitedNatural", "properties": { "value": [{ "unlimited": "*" }] } },
+      { "id": "bin", "metaclass": "Property", "properties": { "type": [{ "ref": "BinId" }] } },
+      { "id": "BinId", "metaclass": "DataType", "properties": {} }
+    ]
+  }]
+}

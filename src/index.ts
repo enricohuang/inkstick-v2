@@ -60,3 +60,4 @@ export {
   NativePropertySubsettingIndex, type NativeSubsettingContext, type NativePropertySubsettingDecision,
   type NativePropertySubsettingReport,
 } from './semantic/property-subsetting.js';
+export { NativePropertyIndex, type NativePropertyReport } from './semantic/property-rules.js';

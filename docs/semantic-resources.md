@@ -268,3 +268,9 @@ accepts explicit Property identities for a focused report.
 
 Run [collection-subsets.mjs](../examples/semantic/collection-subsets.mjs) to
 check a specialized archive's manuscripts. See OMG UML 2.5.1 §§9.9.17.7–9.9.17.8.
+
+`NativePropertyIndex` adds composition, opposite-end typing, qualifiers and
+derived union flag checks to the Property report. It includes subsetting when
+those relationships occur. Run [inventory-ends.mjs](../examples/semantic/inventory-ends.mjs)
+for a composite qualified end with an unbounded item collection. Each item's
+opposite end can refer to at most one shelf. See OMG UML 2.5.1 §9.9.17.8.
