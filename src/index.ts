@@ -201,3 +201,7 @@ export {
   prepareNativeClassViewArtifacts, type NativeViewArtifact, type NativeViewArtifactManifest,
   type NativeViewArtifactSet, type NativeViewArtifactOptions,
 } from './semantic/view-artifacts.js';
+export {
+  inspectNativeDocument, inspectNativeUmlModel, type NativeInspectionOptions, type NativeInspectionFacet,
+  type NativeUmlInspection, type NativeSemanticInspection, type NativeWorkspaceInspection,
+} from './semantic/inspect.js';

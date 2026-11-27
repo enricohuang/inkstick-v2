@@ -886,3 +886,22 @@ holds the measured text, with a binding for each native qualifier row.
 These records use the generic shapes and labels in UML 2.5.1 Annex B
 §§B.7.22 and B.7.30.
 [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+### Inspect native documents
+
+`inspectNativeDocument` accepts a native model, workspace or UMLDI
+document, either as JSON text or as passive data. It reports the applicable
+facets, structured diagnostics and counts. A result with status `partial`
+records the checks that ran. An `inconclusive` result carries the reported
+work limit or other missing evidence.
+
+For a model or workspace, `valueQueries`, `redefinitionChecks`,
+`templateTransfers` and `classifierCompositions` select additional
+queries. The workspace report includes the model report and checks the
+view bindings in the same document. Use `diagramRules: true` on a UMLDI
+document to inspect the pinned diagram rules.
+
+```sh
+node examples/semantic/inspect-catalogue.mjs
+node examples/semantic/inspect-catalogue.mjs --json
+```
