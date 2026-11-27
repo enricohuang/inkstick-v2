@@ -43,3 +43,7 @@ export {
   nativePrimitiveTypeNames, nativePrimitiveTypesLibrary, NativePrimitiveTypeIndex,
   type NativePrimitiveTypeName, type NativePrimitiveKind, type NativePrimitiveTypesLibrary, type NativePrimitiveDomainBinding,
 } from './semantic/primitive-types.js';
+export {
+  NativeValueSpecificationIndex, nativeValueQueryNames, parseNativeValueQueryRequests,
+  type NativeValueQueryName, type NativeValueQueryValue, type NativeValueQueryRequest, type NativeValueQueryResult,
+} from './semantic/value-specifications.js';

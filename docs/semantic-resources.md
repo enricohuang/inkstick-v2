@@ -165,3 +165,15 @@ release, resource URI, element ID and membership in the PrimitiveTypes package.
 Run [standard-primitives.mjs](../examples/semantic/standard-primitives.mjs) for
 an `UnlimitedNatural` lookup. The library cites the OMG UML 2.5.1
 [specification](https://www.omg.org/spec/UML/2.5.1), Chapter 21 and Annex E.3.
+
+## Native value queries
+
+`NativeValueSpecificationIndex` evaluates supported literal queries in native UML
+2.5 and 2.5.1. It returns exact numeric strings and uses the default supplied by
+the selected declaration. Batch requests name an element reference and a query.
+`StringExpression.stringValue()` joins its ordered String components. A query
+batch has a shared work limit, and String results have a length limit.
+
+Run [shipping-label.mjs](../examples/semantic/shipping-label.mjs) to combine two
+String literals and read an Integer beyond JavaScript's safe integer range.
+See OMG UML 2.5.1 §§8.2.3, 8.6.17 and 8.6.22.

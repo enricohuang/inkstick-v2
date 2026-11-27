@@ -1,0 +1,18 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:shipping-label",
+    "elements": [
+      { "id": "Label", "metaclass": "StringExpression", "properties": { "operand": [{ "ref": "Prefix" }, { "ref": "Order" }] } },
+      { "id": "Prefix", "metaclass": "LiteralString", "properties": { "value": ["Shipment #"] } },
+      { "id": "Order", "metaclass": "LiteralString", "properties": { "value": ["309"] } },
+      { "id": "Sequence", "metaclass": "LiteralInteger", "properties": { "value": [{ "integer": "+09007199254740993" }] } },
+      { "id": "Weight", "metaclass": "LiteralReal", "properties": { "value": [{ "real": "1.2300e-7" }] } },
+      { "id": "Insured", "metaclass": "LiteralBoolean", "properties": {} },
+      { "id": "Unlimited", "metaclass": "LiteralUnlimitedNatural", "properties": { "value": [{ "unlimited": "*" }] } },
+      { "id": "Unset", "metaclass": "LiteralNull", "properties": {} }
+    ]
+  }]
+}
