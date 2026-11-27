@@ -1,0 +1,22 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [
+    {
+      "uri": "urn:example:billing",
+      "elements": [
+        {
+          "id": "billing",
+          "metaclass": "Model",
+          "properties": { "name": ["Billing"], "packagedElement": [{ "ref": "account" }] }
+        },
+        {
+          "id": "account",
+          "metaclass": "Class",
+          "properties": { "name": ["Account"] }
+        }
+      ]
+    }
+  ]
+}

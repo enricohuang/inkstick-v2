@@ -18,3 +18,10 @@ export {
   type UmlMetamodelCatalog, type SemanticUmlRelease, type MetamodelArtifact, type MetamodelDefinition,
   type MetamodelProperty, type MetamodelLiteral, type MetamodelSource, type MetamodelSourceIssue, type CatalogErrorCode,
 } from './semantic/catalog.js';
+export {
+  parseUmlModelJson, serializeUmlModelJson, SemanticDataError, SemanticReferenceIndex,
+  type UmlModelDocument, type UmlModelResource, type UmlModelElement, type UmlModelAtom,
+  type UmlModelReference, type SemanticDiagnostic, type SemanticDiagnosticCategory,
+  type SemanticReferenceUse, type SemanticReferenceResolution, type UmlProfileIdentity,
+  type UmlProfileBinding, type UmlStereotypeApplication, type UmlProfileData,
+} from './semantic/resources.js';

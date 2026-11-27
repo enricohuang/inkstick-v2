@@ -1,0 +1,36 @@
+# Canonical model resources
+
+The native resource transport uses a separate header from diagram JSON.
+
+```json
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": []
+}
+```
+
+A resource has an absolute URI and a list of elements. An element has a
+resource-local `id`, an exact `metaclass` name and a map of property names to
+atom arrays. Repeated local IDs in distinct resources refer to distinct elements.
+
+Atoms include strings, booleans, `{ "integer": "9007199254740993" }`,
+`{ "real": "0.100000000000000000001" }`, `{ "unlimited": "*" }`, and
+`{ "ref": "account" }` with an optional `resource` URI. Numeric atoms preserve
+precision. Empty arrays, absent properties and empty strings carry distinct
+values. Input parsing and serialization operate on passive data.
+
+Run the [Billing example](../examples/semantic/billing.model.json) to parse a
+resource and resolve a local reference through the SDK.
+
+```sh
+node examples/semantic/billing.mjs
+```
+
+`SemanticReferenceIndex` resolves against the resources supplied by the
+caller. Its reported paths are [JSON Pointers](https://www.rfc-editor.org/rfc/rfc6901).
+Expect distinct diagnostics for a missing resource, an absent target ID and
+a reference with no resource context. The methods cover transport shape,
+address uniqueness and reference resolution. `umlVersion` records the
+declared language edition for native interpretation.

@@ -135,7 +135,8 @@ for an SVG resource or a PNG image.
 
 Inspect UML 2.3, 2.4, 2.5, and 2.5.1 metamodel facts through the SDK.
 See the [metamodel guide](docs/metamodel.md) for an example and the exact
-capability boundary.
+capability boundary. The [native resource guide](docs/semantic-resources.md)
+shows canonical JSON and explicit identity lookup.
 
 ## Verify and package locally
 
