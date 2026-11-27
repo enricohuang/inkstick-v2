@@ -129,3 +129,9 @@ Use `type: "flowchart"` for an ordered process with decisions. Set each
 Add a `guard` on a branch to display its condition. The builder's default
 `connect()` relation in a Flowchart is `control-flow`. Run the
 [barcode example](../examples/flowchart.json) with `npm run examples -- flowchart`.
+
+`diagram flowchart` selects the compact workflow reader. Put each action
+between `:` and `;` and use `start`, `stop` or `end` for terminators. An
+arrow caption such as `-> accepted;` goes on the next connection. Try the
+[package registration example](../examples/flowchart.ink) with
+`npm run examples -- flowchart-text`.

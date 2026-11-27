@@ -87,3 +87,5 @@ The compact Deployment reader implements `node` and `artifact` declarations
 from the public [PlantUML Deployment guide](https://plantuml.com/deployment-diagram).
 The compact Use Case reader implements actor and use case declarations and
 subject scoping from the public [PlantUML Use Case guide](https://plantuml.com/use-case-diagram).
+Compact workflow actions and arrow captions follow the public
+[PlantUML Activity guide](https://plantuml.com/activity-diagram-beta).
