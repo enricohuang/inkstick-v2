@@ -284,3 +284,14 @@ report includes Pin flags, Type direction, multiplicity and target membership.
 
 Run [register-parcel.mjs](../examples/semantic/register-parcel.mjs) to inspect
 a native operation call. See OMG UML 2.5.1 §§16.14.8–16.14.10 and 16.14.53.
+
+## Native template binding
+
+`NativeTemplateIndex` reports signature membership, declared template status,
+substitutions and effective actuals. An explicit substitution selects the
+actual. When omitted, the formal's compatible default supplies the actual.
+`binding()` reports which of these paths selected each actual.
+
+Run [batch-size-template.mjs](../examples/semantic/batch-size-template.mjs)
+for an Integer value formal whose explicitly typed default is `64`. See OMG
+UML 2.5.1 §§7.3.3.3 and 8.6.22.5.

@@ -1,0 +1,18 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:batch-size-template",
+    "elements": [
+      { "id": "Jobs", "metaclass": "Package", "properties": { "packagedElement": [{ "ref": "Job" }, { "ref": "ArchiveJob" }] } },
+      { "id": "Job", "metaclass": "Class", "properties": { "name": ["Job"], "ownedTemplateSignature": [{ "ref": "Signature" }] } },
+      { "id": "Signature", "metaclass": "RedefinableTemplateSignature", "properties": { "ownedParameter": [{ "ref": "BatchSize" }] } },
+      { "id": "BatchSize", "metaclass": "TemplateParameter", "properties": { "ownedParameteredElement": [{ "ref": "FormalSize" }], "ownedDefault": [{ "ref": "DefaultSize" }] } },
+      { "id": "FormalSize", "metaclass": "LiteralInteger", "properties": { "name": ["size"], "type": [{ "resource": "http://www.omg.org/spec/UML/20161101/PrimitiveTypes.xmi", "ref": "Integer" }] } },
+      { "id": "DefaultSize", "metaclass": "LiteralInteger", "properties": { "type": [{ "resource": "http://www.omg.org/spec/UML/20161101/PrimitiveTypes.xmi", "ref": "Integer" }], "value": [{ "integer": "64" }] } },
+      { "id": "ArchiveJob", "metaclass": "Class", "properties": { "name": ["Archive job"], "templateBinding": [{ "ref": "ArchiveBinding" }] } },
+      { "id": "ArchiveBinding", "metaclass": "TemplateBinding", "properties": { "signature": [{ "ref": "Signature" }] } }
+    ]
+  }]
+}
