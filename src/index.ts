@@ -78,3 +78,5 @@ export {
   type NativeProfileApplicationInfo, type NativeStereotypeApplicationInfo, type NativeProfileApplicationReport,
 } from './semantic/profile-applications.js';
 export { NativeOwnershipRepository, NativeOwnershipTransaction } from './semantic/native-repository.js';
+export { NativeProfileRepository } from './semantic/profile-repository.js';
+export { editNativeProfiles, nativeProfileEditRequestSchema, type NativeProfileEditRequest, type NativeProfileEditResult } from './semantic/profile-edits.js';

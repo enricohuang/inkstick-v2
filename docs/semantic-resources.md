@@ -357,3 +357,12 @@ Profile, or remove a native base with its owned descendants. Add
 `completeProfileApplications: true` when a commit must satisfy all required
 roles. [Audit transaction](../examples/semantic/audit-native-transaction.mjs)
 combines two Profile edits in one revision.
+
+Use [`inkstick.profile-edit` version 1](../schema/profile-edit-v1.json) with
+`editNativeProfiles()` for a passive, atomic edit request. The result carries
+the updated canonical model. The CLI reads the same request from a file or
+stdin. Errors report the rejected edit or native data path.
+
+```sh
+node examples/semantic/audit-profile-edits.mjs --request | inkstick semantic-profile-edit - --json
+```

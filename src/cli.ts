@@ -1,26 +1,30 @@
 #!/usr/bin/env node
 import { readFile, mkdir, stat, writeFile, chmod } from 'node:fs/promises';
-import { dirname, extname } from 'node:path';
+import { dirname, extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { DiagramError, DiagramSchema, formatDiagnostic, render, validate } from './index.js';
+import { DiagramError, DiagramSchema, SemanticDataError, editNativeProfiles, formatDiagnostic, render, validate } from './index.js';
 import { encodeSvgExport } from './render/export-format.js';
 
 const usage = `Inkstick — declarative UML diagrams
 
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
   inkstick schema [-o schema.json]
+  inkstick semantic-profile-edit <request.json|-> [-o result.json] [--json]
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png] [--scale NUMBER] [--renderer inkstick|excalidraw]
 `;
 
+async function readSourceText(input: string): Promise<string> {
+  if (input !== '-') return readFile(input, 'utf8');
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 async function readSource(input: string): Promise<unknown> {
   const extension = extname(input).toLowerCase();
-  const chunks: Buffer[] = [];
-  if (input === '-') {
-    for await (const chunk of process.stdin) chunks.push(chunk);
-  }
-  const source = input === '-' ? Buffer.concat(chunks).toString('utf8') : await readFile(input, 'utf8');
+  const source = await readSourceText(input);
   const json = extension === '.json' || (!['.ink', '.puml', '.uml'].includes(extension) && /^[\s\uFEFF]*[\[{]/.test(source));
   if (!json) return source;
   try {
@@ -63,6 +67,8 @@ async function main(): Promise<void> {
       scale: { type: 'string' },
       renderer: { type: 'string' },
       overwrite: { type: 'boolean', default: false },
+      'max-reference-facts': { type: 'string' },
+      'max-classifier-steps': { type: 'string' },
     },
   });
 
@@ -70,6 +76,24 @@ async function main(): Promise<void> {
   if (values.help || command === undefined || command === 'help') {
     process.stdout.write(usage);
     return;
+  }
+  if (command === 'semantic-profile-edit') {
+    if (!input || positionals.length !== 2 || values.format !== undefined || values.renderer !== undefined || values.scale !== undefined || values.overwrite) {
+      throw new Error('semantic-profile-edit requires one passive request JSON file or stdin, optional -o, --json and native work budgets.');
+    }
+    const sourceName = input === '-' ? '<stdin>' : resolve(input);
+    const source = (await readSourceText(input)).replace(/^\uFEFF/, '');
+    const options = {
+      sourceName,
+      maxReferenceFacts: values['max-reference-facts'] === undefined ? undefined : Number(values['max-reference-facts']),
+      maxClassifierSteps: values['max-classifier-steps'] === undefined ? undefined : Number(values['max-classifier-steps']),
+    };
+    const result = editNativeProfiles(source, options);
+    await writeOutput(JSON.stringify(result, null, 2) + '\n', values.output, false);
+    return;
+  }
+  if (values['max-reference-facts'] !== undefined || values['max-classifier-steps'] !== undefined) {
+    throw new Error('Native work budgets apply to semantic-profile-edit.');
   }
   if (command === 'schema') {
     if (positionals.length !== 1) throw new Error('schema takes no input file.');
@@ -123,6 +147,19 @@ async function main(): Promise<void> {
 }
 
 await main().catch((error: unknown) => {
+  if (error instanceof SemanticDataError && process.argv.includes('semantic-profile-edit')) {
+    const inconclusive = error.diagnostics.every(diagnostic => diagnostic.category === 'inconclusive');
+    if (process.argv.includes('--json')) {
+      process.stderr.write(JSON.stringify({
+        status: inconclusive ? 'inconclusive' : 'rejected',
+        nativeConformance: 'unverified', fullModelValidation: false, diagnostics: error.diagnostics,
+      }) + '\n');
+    } else {
+      for (const diagnostic of error.diagnostics) process.stderr.write(`${diagnostic.code}: ${diagnostic.message}\n`);
+    }
+    process.exitCode = inconclusive ? 2 : 1;
+    return;
+  }
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
 });
