@@ -235,3 +235,10 @@ For a qualified association, put ordered `sourceQualifiers` or
 and multiplicity. For display-only qualifier text, supply
 `sourceQualifierLabel` or `targetQualifierLabel`. The box attaches at the end
 that owns the qualifier. See [route lookup](../examples/association-qualifiers.json).
+
+### Activity fork and join
+
+Use `kind: "fork"` to split a flow and `kind: "join"` to combine flows.
+Give every flow its own `from` and `to` IDs. The shared bar glyph turns across
+the diagram's flow direction. See the
+[parcel verification example](../examples/activity-fork-join.json).

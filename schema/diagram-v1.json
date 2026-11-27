@@ -108,6 +108,8 @@
                   "initial",
                   "final",
                   "flow-final",
+                  "fork",
+                  "join",
                   "merge",
                   "state",
                   "interaction",

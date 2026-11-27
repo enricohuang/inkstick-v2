@@ -1,0 +1,21 @@
+{
+  "type": "activity",
+  "title": "Verify and record a parcel",
+  "seed": 95,
+  "nodes": [
+    { "id": "arrive", "kind": "initial", "label": "" },
+    { "id": "review", "kind": "fork", "label": "" },
+    { "id": "scan", "kind": "action", "label": "Scan the label" },
+    { "id": "weigh", "kind": "action", "label": "Weigh the parcel" },
+    { "id": "confirm", "kind": "join", "label": "" },
+    { "id": "ready", "kind": "final", "label": "" }
+  ],
+  "edges": [
+    { "from": "arrive", "to": "review", "kind": "control-flow" },
+    { "from": "review", "to": "scan", "kind": "control-flow" },
+    { "from": "review", "to": "weigh", "kind": "control-flow" },
+    { "from": "scan", "to": "confirm", "kind": "control-flow" },
+    { "from": "weigh", "to": "confirm", "kind": "control-flow" },
+    { "from": "confirm", "to": "ready", "kind": "control-flow" }
+  ]
+}

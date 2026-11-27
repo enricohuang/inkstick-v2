@@ -7,7 +7,7 @@ export interface Notation {
 }
 
 const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency'] as const;
-const activityNodes = ['action', 'object-node', 'decision', 'merge', 'initial', 'final', 'flow-final', 'object'] as const;
+const activityNodes = ['action', 'object-node', 'decision', 'merge', 'initial', 'final', 'flow-final', 'fork', 'join', 'object'] as const;
 const activityFlows = ['control-flow', 'object-flow'] as const;
 export const containerKinds = new Set<NodeKind>(['package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'system', 'state']);
 export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
@@ -38,10 +38,10 @@ export const notation: Record<GraphType, Notation> = {
   },
   profile: { nodes: ['stereotype', 'metaclass', 'package', 'enumeration'], edges: ['extension', 'generalization', 'dependency', 'realization', 'association', 'import'], direction: 'down' },
   communication: { nodes: ['object', 'actor', 'component'], edges: ['link', 'message'], direction: 'right' },
-  flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output'], edges: ['control-flow'], direction: 'down' },
+  flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output', 'fork', 'join'], edges: ['control-flow'], direction: 'down' },
   activity: { nodes: activityNodes, edges: activityFlows, direction: 'down' },
   'interaction-overview': { nodes: [...activityNodes, 'interaction'], edges: activityFlows, direction: 'down' },
-  state: { nodes: ['state', 'initial', 'final'], edges: ['transition'], direction: 'right' },
+  state: { nodes: ['state', 'initial', 'final', 'fork', 'join'], edges: ['transition'], direction: 'right' },
 };
 
 export function defaultRelation(type: GraphType): RelationKind {

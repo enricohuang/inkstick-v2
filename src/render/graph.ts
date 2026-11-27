@@ -127,7 +127,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       ...wrapMeasured(caption, 340, text).map(heading),
     ];
     if (node.kind === 'actor' || node.kind === 'usecase') return measureUseCase(node, header, text);
-    if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text);
+    if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text, direction);
     const plainPart = node.kind === 'part' && ![node.attributes, node.operations, node.body, node.constraints].some(rows => rows.length);
     const deployment = isDeploymentNode(node);
     const compartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);

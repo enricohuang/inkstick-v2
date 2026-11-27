@@ -1,11 +1,12 @@
-import type { DiagramNode } from '../model.js';
+import type { DiagramNode, Direction } from '../model.js';
 import type { Canvas, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 
 const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
+const syncBars = new Set<DiagramNode['kind']>(['fork', 'join']);
 export const workflowShapes = new Set<DiagramNode['kind']>([
-  'process', 'terminator', 'decision', 'merge', 'input-output', 'action', 'object-node', ...boundaries,
+  'process', 'terminator', 'decision', 'merge', 'input-output', 'action', 'object-node', ...boundaries, ...syncBars,
 ]);
 const slope = 18;
 const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge';
@@ -13,8 +14,15 @@ const inside = (node: DiagramNode) => predicate(node) && node.style?.conditionSt
 const rounded = (node: DiagramNode) => node.kind === 'state' || node.kind === 'action' || node.kind === 'terminator' || boundaries.has(node.kind);
 
 export function measureWorkflow(
-  node: DiagramNode, header: PlacedNode['header'], text: TextMetrics,
+  node: DiagramNode, header: PlacedNode['header'], text: TextMetrics, direction: Direction,
 ): Pick<PlacedNode, 'node' | 'header' | 'width' | 'height' | 'headerHeight' | 'compartments'> {
+  if (syncBars.has(node.kind)) {
+    // UML 2.5.1 §15.3.4.2 permits either orientation for the shared symbol.
+    // The long axis crosses the layout direction so the branches can spread.
+    const vertical = direction === 'left' || direction === 'right';
+    const [width, height] = vertical ? [12, 110] : [110, 12];
+    return { node, header: [], width, height, headerHeight: height, compartments: [] };
+  }
   if (boundaries.has(node.kind)) {
     const size = node.kind === 'initial' ? 24 : 32;
     return { node, header: [], width: size, height: size, headerHeight: size, compartments: [] };
@@ -60,6 +68,10 @@ export function drawWorkflow(canvas: Canvas, node: PlacedNode): void {
   const { id, kind } = node.node;
   const { x, y, width, height } = node;
   canvas.group(`data-node="${escapeXml(id)}" data-kind="${kind}" data-workflow-shape="${kind}"`, () => {
+    if (syncBars.has(kind)) {
+      canvas.inkRectangle(x, y, width, height, 3);
+      return;
+    }
     if (boundaries.has(kind)) {
       drawActivityBoundary(canvas, node);
       return;

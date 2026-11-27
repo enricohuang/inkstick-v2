@@ -4,6 +4,7 @@ import { render, rendererNames, svgToPng } from '@inkstick/core';
 const examples = new Map([
   ['activity', 'activity.json'],
   ['activity-conditional', 'activity-conditional.ink'],
+  ['activity-fork-join', 'activity-fork-join.json'],
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],
   ['class-template', 'class-template.json'],
