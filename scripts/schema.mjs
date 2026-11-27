@@ -4,6 +4,7 @@ import {
   DiagramSchema, nativeInterfaceViewOptionsSchema, nativeOperationViewOptionsSchema,
   nativeProfileEditRequestSchema, nativeStructuralTypeOptionsSchema,
   nativeAssociationViewOptionsSchema, associationEndsSchema, naryAssociationEndBindingsSchema,
+  nativeMemberViewOptionsSchema,
 } from '../dist/index.js';
 
 const directory = new URL('../schema/', import.meta.url);
@@ -47,3 +48,8 @@ const naryEnds = z.toJSONSchema(naryAssociationEndBindingsSchema, { target: 'dra
 naryEnds.$id = 'https://inkstick.local/schema/nary-association-end-bindings-v1.json';
 naryEnds.title = 'Inkstick native n-ary Association end bindings v1';
 await writeFile(new URL('nary-association-end-bindings-v1.json', directory), JSON.stringify(naryEnds, null, 2) + '\n');
+
+const memberView = z.toJSONSchema(nativeMemberViewOptionsSchema, { target: 'draft-2020-12', io: 'input' });
+memberView.$id = 'https://inkstick.local/schema/member-view-options-v1.json';
+memberView.title = 'Inkstick native member view options v1';
+await writeFile(new URL('member-view-options-v1.json', directory), JSON.stringify(memberView, null, 2) + '\n');

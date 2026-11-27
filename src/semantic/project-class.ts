@@ -6,6 +6,7 @@ import {
   NativeAssociationCaptions, parseNativeAssociationViewOptions,
   type NativeAssociationBinding, type NativeNaryAssociationBinding,
 } from './association-captions.js';
+import { NativeMemberViews, parseNativeMemberViewOptions, type NativeMemberViewBinding } from './member-views.js';
 import { GraphSchema, type GraphDiagram, type DiagramNode, type Member } from '../model.js';
 import { getUmlMetamodelCatalog } from './catalog.js';
 import { immutableData } from './immutable.js';
@@ -19,6 +20,9 @@ export interface NativeClassViewOptions {
   readonly theme?: GraphDiagram['theme'];
   readonly seed?: number;
   readonly showAttributes?: boolean;
+  readonly showInheritedMembers?: boolean;
+  readonly showMemberModifiers?: boolean;
+  readonly maxMemberSteps?: number;
   readonly showOperations?: boolean;
   readonly maxOperationSteps?: number;
   readonly showInterfaces?: boolean;
@@ -54,6 +58,7 @@ export interface NativeClassViewProjection {
   readonly diagram: GraphDiagram;
   readonly nodes: readonly NativePresentationBinding[];
   readonly members: readonly NativeMemberBinding[];
+  readonly memberDetails?: readonly NativeMemberViewBinding[];
   readonly relationships: readonly NativeRelationshipBinding[];
   readonly operations?: readonly NativeOperationBinding[];
   readonly interfaces?: readonly NativeInterfaceBinding[];
@@ -87,6 +92,14 @@ export function projectNativeClassView(
   viewId: string,
   options: NativeClassViewOptions = {},
 ): NativeClassViewProjection {
+  const memberOptions = parseNativeMemberViewOptions(options);
+  const selectedMemberViews = memberOptions.showInheritedMembers || memberOptions.showMemberModifiers;
+  if (selectedMemberViews && workspace?.model?.umlVersion !== undefined && workspace.model.umlVersion !== '2.5.1')
+    throw new SemanticDataError([{
+      severity: 'error', category: 'unsupported-capability', code: 'native-member-view-version',
+      path: '/model/umlVersion', message: 'Inherited and modifier member views require native UML 2.5.1.',
+      hint: 'Use a native UML 2.5.1 workspace or keep the original member view options.',
+    }]);
   const operationOptions = parseNativeOperationViewOptions(options);
   if (
     operationOptions.showOperations &&
@@ -185,6 +198,7 @@ export function projectNativeClassView(
   const profileCaptions = new NativeProfileCaptions(bound.document.model, options.profileDisplay, {
     maxReferenceFacts: options.maxReferenceFacts,
   });
+  const memberViews = selectedMemberViews ? new NativeMemberViews(bound, memberOptions) : undefined;
   const operationCaptions = operationOptions.showOperations
     ? new NativeOperationCaptions(bound.document.model, bound.relations(), operationOptions.maxOperationSteps, profileCaptions)
     : undefined;
@@ -303,17 +317,18 @@ export function projectNativeClassView(
       const stored = element.properties.ownedAttribute;
       // UML Features can carry order. An inverse-only reference set cannot
       // recover an ordering between several ownedAttribute values.
-      if (members.length > 1 && stored === undefined)
+      if (!memberViews && members.length > 1 && stored === undefined)
         fail(
           'native-member-order-inconclusive',
           `Order of '${element.id}.ownedAttribute' is not established by inverse-only references.`,
           '/occurrences',
           'inconclusive',
         );
-      const ordered = stored === undefined ? members : stored.map(atom => {
+      const ordered = memberViews?.select(occurrence.element, 'ownedAttribute') ??
+        (stored === undefined ? members : stored.map(atom => {
         const reference = atom as { ref: string; resource?: string };
         return { ref: reference.ref, resource: reference.resource ?? occurrence.element.resource };
-      });
+      }));
       for (const memberIdentity of ordered) {
         if (associationCaptions?.representedEnds.has(identityKey(memberIdentity))) continue;
         const property = resolve(memberIdentity);
@@ -361,7 +376,9 @@ export function projectNativeClassView(
           (modifiers.length ? ' {' + modifiers.join(', ') + '}' : '');
         const memberKey = `attributes.${attributes.length}`;
         const captions = profileCaptions.captions(memberIdentity, id, occurrence.id, memberKey);
-        const display = [...captions.map(caption => caption.label.replaceAll('\n', ' ')), nativeDisplay].join(' ');
+        const baseDisplay = [...captions.map(caption => caption.label.replaceAll('\n', ' ')), nativeDisplay].join(' ');
+        const notation = memberViews?.notation(memberIdentity, occurrence.element, id, occurrence.id, memberKey);
+        const display = notation ? memberViews!.text(memberIdentity, notation.prefix + baseDisplay + notation.suffix) : baseDisplay;
         if (display.length > 8000)
           fail(
             'profile-caption-character-limit',
@@ -373,10 +390,16 @@ export function projectNativeClassView(
         attributes.push({ name: property.id, display, literalPrefix: true, displayKind: 'field', static: flag(property, 'isStatic') });
       }
     }
-    const operations = memberNode ? operationCaptions?.rows(occurrence.element, id, occurrence.id) : undefined;
+    const selectedOperations = memberViews && memberNode && operationCaptions ? {
+      members: memberViews.select(occurrence.element, 'ownedOperation'),
+      notation: (member: UmlModelIdentity, memberKey: string) =>
+        memberViews.notation(member, occurrence.element, id, occurrence.id, memberKey),
+    } : undefined;
+    const operations = memberNode ? operationCaptions?.rows(occurrence.element, id, occurrence.id, selectedOperations) : undefined;
     if (interfaceNode) interfaceViews!.members(attributes.length + (operations?.length ?? 0));
     if (structural) structuralTypes!.members([...attributes, ...(operations ?? [])]);
     for (const binding of operationCaptions?.bindings.filter(binding => binding.presentationId === id) ?? []) {
+      memberViews?.text(binding.operation, binding.text);
       memberBindings.push({ presentationId: id, memberKey: binding.memberKey, element: binding.operation });
     }
     nodeBindings.push({ presentationId: id, occurrenceId: occurrence.id, element: occurrence.element });
@@ -494,6 +517,7 @@ export function projectNativeClassView(
     diagram: parsed.data!,
     nodes: nodeBindings,
     members: memberBindings,
+    ...(memberViews ? { memberDetails: memberViews.bindings } : {}),
     relationships: relationshipBindings,
     ...(operationCaptions ? { operations: operationCaptions.bindings } : {}),
     ...(interfaceViews ? { interfaces: interfaceViews.bindings, interfaceRealizations: interfaceViews.realizations } : {}),

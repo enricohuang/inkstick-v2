@@ -174,6 +174,16 @@ const classViewCapabilities = immutableData({
     selectorSchema: 'schema/nary-association-end-bindings-v1.json',
     reference: 'docs/semantic-resources.md',
   },
+  members: {
+    supported: true,
+    nativeVersions: ['2.5.1'],
+    options: ['showInheritedMembers', 'showMemberModifiers'],
+    operationsRequire: 'showOperations',
+    origin: 'qualified declaring and view classifier identities',
+    workLimit: { option: 'maxMemberSteps', default: 100000, sharedAcrossSelectedWork: true },
+    schema: 'schema/member-view-options-v1.json',
+    reference: 'docs/semantic-resources.md',
+  },
   structuralTypes: {
     supported: true,
     nativeVersions: ['2.5.1'],
@@ -183,7 +193,7 @@ const classViewCapabilities = immutableData({
     keywordsAreProfileApplications: false,
     enumOrder: 'native ownedLiteral',
     directMembers: true,
-    inheritedMembers: false,
+    inheritedMembers: 'showInheritedMembers',
     templateHeaders: false,
     workLimit: {
       option: 'maxStructuralSteps',
@@ -214,7 +224,7 @@ const classViewCapabilities = immutableData({
     operations: {
       requires: ['showInterfaces', 'showOperations'],
       sharedClassAndInterfaceBudget: true,
-      inheritedRows: false,
+      inheritedRows: 'showInheritedMembers',
     },
     sourceFacet: {
       rule: 'Interface-visibility',
@@ -347,7 +357,15 @@ export class NativeOperationCaptions {
       ? nativeDefault(this.#catalog.property(element.metaclass, name), this.#catalog)
       : element.properties[name]?.[0];
   }
-  rows(owner: UmlModelIdentity, presentationId: string, occurrenceId: string): Member[] {
+  rows(
+    owner: UmlModelIdentity,
+    presentationId: string,
+    occurrenceId: string,
+    selection?: {
+      readonly members: readonly UmlModelIdentity[];
+      readonly notation: (member: UmlModelIdentity, memberKey: string) => {prefix: string; suffix: string};
+    },
+  ): Member[] {
     this.#spend();
     const element = this.#node(owner),
       members = this.relations.referenceSet(owner, 'ownedOperation');
@@ -375,13 +393,13 @@ export class NativeOperationCaptions {
       },
     });
     const rows: Member[] = [];
-    for (const identity of ordered) {
+    for (const identity of selection?.members ?? ordered) {
       this.#spend();
       const operation = this.#node(identity);
       for (const field of [
         'ownedTemplateSignature',
         'templateBinding',
-        'redefinedOperation',
+        ...(selection ? [] : ['redefinedOperation']),
       ])
         if (this.relations.referenceSet(identity, field).length)
           this.#fail(
@@ -391,6 +409,7 @@ export class NativeOperationCaptions {
             `Operation ${field} notation is outside this view subset.`,
           );
       const memberKey = 'operations.' + rows.length;
+      const notation = selection?.notation(identity, memberKey);
       const signature = this.#index.signature(identity),
         parts: NativeOperationPartBinding[] = [],
         returns: NativeOperationPartBinding[] = [];
@@ -410,6 +429,7 @@ export class NativeOperationCaptions {
       for (const caption of this.profiles?.captions(identity, presentationId, occurrenceId, memberKey) ?? []) {
         append(caption.label.replaceAll('\n', ' ') + ' ');
       }
+      if (notation?.prefix) append(notation.prefix);
       const visibility = this.#scalar(operation, 'visibility'),
         symbols: Record<string, string> = { public: '+', private: '−', protected: '#', package: '~' };
       append(typeof visibility === 'string' ? symbols[visibility] + ' ' : '');
@@ -483,6 +503,7 @@ export class NativeOperationCaptions {
         returns.push(part(parameter, true));
       }
       if (this.#scalar(operation, 'isQuery') === true) append(' {query}');
+      if (notation?.suffix) append(notation.suffix);
       this.bindings.push({
         presentationId,
         occurrenceId,

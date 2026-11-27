@@ -683,3 +683,21 @@ member ends. A view with three or more records the rule violation in
 ```sh
 node examples/semantic/library-measured-umldi.mjs --nary --bundle > handoff-umldi-xmi.json
 ```
+
+### Include inherited members and Property modifiers
+
+Select `showInheritedMembers: true` to include inherited Property and
+Operation rows. Inherited rows start with `^` and report both their
+declaring classifier and the classifier shown in the view. Keep
+`showOperations: true` to include Operation signatures. Select
+`showMemberModifiers: true` to include qualified redefinition and
+subsetting captions and the derived union modifier.
+[OMG UML 2.5.1 §§9.2.3.2 and 9.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-member-view.mjs
+node examples/semantic/library-member-view.mjs --svg > inherited-members.svg
+```
+
+The [member option schema](../schema/member-view-options-v1.json) describes
+the shared `maxMemberSteps` bound.

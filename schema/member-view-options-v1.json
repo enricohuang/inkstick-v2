@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "showInheritedMembers": {
+      "description": "Opt-in native251 inherited Property/Operation rows;default false. Operations also need showOperations.",
+      "default": false,
+      "type": "boolean"
+    },
+    "showMemberModifiers": {
+      "description": "Opt-in native251 explicit redefines/subsets/union member notation and identity bindings;default false.",
+      "default": false,
+      "type": "boolean"
+    },
+    "maxMemberSteps": {
+      "description": "Shared selected Feature/query/redefinition/notation/text work;default100000.",
+      "default": 100000,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    }
+  },
+  "additionalProperties": false,
+  "$id": "https://inkstick.local/schema/member-view-options-v1.json",
+  "title": "Inkstick native member view options v1"
+}
