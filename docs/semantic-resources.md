@@ -274,3 +274,13 @@ derived union flag checks to the Property report. It includes subsetting when
 those relationships occur. Run [inventory-ends.mjs](../examples/semantic/inventory-ends.mjs)
 for a composite qualified end with an unbounded item collection. Each item's
 opposite end can refer to at most one shelf. See OMG UML 2.5.1 §9.9.17.8.
+
+## Native call signatures
+
+`NativeCallActionIndex` checks static CallOperation, CallBehavior and
+StartObjectBehavior actions. The signature resolves the called element,
+ordered argument and result Pins, and their Parameter counterparts. The
+report includes Pin flags, Type direction, multiplicity and target membership.
+
+Run [register-parcel.mjs](../examples/semantic/register-parcel.mjs) to inspect
+a native operation call. See OMG UML 2.5.1 §§16.14.8–16.14.10 and 16.14.53.

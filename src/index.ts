@@ -61,3 +61,4 @@ export {
   type NativePropertySubsettingReport,
 } from './semantic/property-subsetting.js';
 export { NativePropertyIndex, type NativePropertyReport } from './semantic/property-rules.js';
+export { NativeCallActionIndex, type NativeCallReport, type NativeCallSignature } from './semantic/calls.js';

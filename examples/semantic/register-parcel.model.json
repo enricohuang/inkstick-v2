@@ -1,0 +1,21 @@
+{
+  "format": "inkstick.uml-model",
+  "version": 1,
+  "umlVersion": "2.5.1",
+  "resources": [{
+    "uri": "urn:example:register-parcel",
+    "elements": [
+      { "id": "Registry", "metaclass": "Class", "properties": { "ownedOperation": [{ "ref": "Register" }] } },
+      { "id": "Parcel", "metaclass": "Class", "properties": {} },
+      { "id": "Express", "metaclass": "Class", "properties": { "generalization": [{ "ref": "ExpressIsParcel" }] } },
+      { "id": "ExpressIsParcel", "metaclass": "Generalization", "properties": { "general": [{ "ref": "Parcel" }] } },
+      { "id": "Register", "metaclass": "Operation", "properties": { "ownedParameter": [{ "ref": "ParcelInput" }, { "ref": "ExpressOutput" }] } },
+      { "id": "ParcelInput", "metaclass": "Parameter", "properties": { "type": [{ "ref": "Parcel" }] } },
+      { "id": "ExpressOutput", "metaclass": "Parameter", "properties": { "direction": ["return"], "type": [{ "ref": "Express" }] } },
+      { "id": "CheckIn", "metaclass": "CallOperationAction", "properties": { "operation": [{ "ref": "Register" }], "target": [{ "ref": "RegistryTarget" }], "argument": [{ "ref": "Incoming" }], "result": [{ "ref": "Registered" }] } },
+      { "id": "RegistryTarget", "metaclass": "InputPin", "properties": { "type": [{ "ref": "Registry" }], "isUnique": [false] } },
+      { "id": "Incoming", "metaclass": "InputPin", "properties": { "type": [{ "ref": "Express" }], "isUnique": [false] } },
+      { "id": "Registered", "metaclass": "OutputPin", "properties": { "type": [{ "ref": "Parcel" }], "isUnique": [false] } }
+    ]
+  }]
+}
