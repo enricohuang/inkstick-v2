@@ -1,2 +1,5 @@
-/** UML edition used when an authored diagram leaves it unspecified. */
-export const defaultUmlVersion = '2.5.1';
+export * from './model.js';
+export * from './uml.js';
+export { DiagramError, formatDiagnostic, type Diagnostic } from './diagnostics.js';
+export { validateModel, parseModel, type ValidationResult } from './validate.js';
+export { validateModel as validate, parseModel as parseDiagram } from './validate.js';

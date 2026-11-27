@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "default": 1,
+      "type": "number",
+      "const": 1
+    },
+    "umlVersion": {
+      "default": "2.5.1",
+      "type": "string",
+      "enum": [
+        "2.5.1"
+      ]
+    },
+    "title": {
+      "default": "",
+      "type": "string",
+      "maxLength": 8000
+    },
+    "description": {
+      "default": "",
+      "type": "string",
+      "maxLength": 8000
+    },
+    "textFormat": {
+      "default": "plain",
+      "type": "string",
+      "const": "plain"
+    },
+    "titleAlignment": {
+      "default": "center",
+      "type": "string",
+      "enum": [
+        "left",
+        "center",
+        "right"
+      ]
+    },
+    "theme": {
+      "default": "paper",
+      "type": "string",
+      "const": "paper"
+    },
+    "seed": {
+      "default": 23,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "class"
+      ]
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "class"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "attributes": {
+            "default": [],
+            "type": "array",
+            "prefixItems": [],
+            "items": false,
+            "maxItems": 0
+          },
+          "operations": {
+            "default": [],
+            "type": "array",
+            "prefixItems": [],
+            "items": false,
+            "maxItems": 0
+          },
+          "body": {
+            "default": [],
+            "type": "array",
+            "prefixItems": [],
+            "items": false,
+            "maxItems": 0
+          },
+          "constraints": {
+            "default": [],
+            "type": "array",
+            "prefixItems": [],
+            "items": false,
+            "maxItems": 0
+          },
+          "ports": {
+            "default": [],
+            "type": "array",
+            "prefixItems": [],
+            "items": false,
+            "maxItems": 0
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "edges": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "association",
+              "generalization"
+            ]
+          },
+          "layout": {
+            "type": "object",
+            "properties": {
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "right",
+                  "down",
+                  "left",
+                  "up"
+                ]
+              },
+              "priority": {
+                "type": "string",
+                "enum": [
+                  "normal",
+                  "strong"
+                ]
+              }
+            },
+            "required": [
+              "direction"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "emptyView": {
+      "type": "boolean",
+      "const": true
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "right",
+        "down",
+        "left",
+        "up"
+      ]
+    },
+    "spacing": {
+      "default": 64,
+      "type": "number",
+      "minimum": 24,
+      "maximum": 300
+    }
+  },
+  "required": [
+    "type",
+    "nodes"
+  ],
+  "additionalProperties": false,
+  "$id": "https://inkstick.local/schema/diagram-v1.json",
+  "title": "Inkstick diagram v1"
+}

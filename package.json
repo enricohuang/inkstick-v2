@@ -14,13 +14,17 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "schema"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/schema.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
   }
 }

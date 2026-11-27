@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "class",
+  "nodes": [
+    { "id": "Article", "kind": "class", "label": "Article" },
+    { "id": "Entry", "kind": "class", "label": "Entry" }
+  ],
+  "edges": [
+    {
+      "from": "Article",
+      "to": "Entry",
+      "kind": "generalization",
+      "layout": { "direction": "down", "priority": "normal" }
+    }
+  ]
+}

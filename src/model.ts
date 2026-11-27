@@ -1,0 +1,75 @@
+import { z } from 'zod';
+import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
+
+export const graphTypes = ['class'] as const;
+export const diagramTypes = graphTypes;
+export const nodeKinds = ['class'] as const;
+export const relationKinds = ['association', 'generalization'] as const;
+export type GraphType = typeof graphTypes[number];
+export type DiagramType = typeof diagramTypes[number];
+export type NodeKind = typeof nodeKinds[number];
+export type RelationKind = typeof relationKinds[number];
+
+const id = z.string().regex(
+  /^[A-Za-z_][A-Za-z0-9_-]*$/,
+  'Use a letter/underscore followed by letters, digits, underscores or hyphens.',
+);
+const text = z.string().max(8000);
+const emptyList = z.tuple([]).default([]);
+
+export const DirectionSchema = z.enum(['right', 'down', 'left', 'up']);
+export type Direction = z.infer<typeof DirectionSchema>;
+
+export const NodeSchema = z.strictObject({
+  id,
+  kind: z.enum(nodeKinds),
+  label: text.optional(),
+  attributes: emptyList,
+  operations: emptyList,
+  body: emptyList,
+  constraints: emptyList,
+  ports: emptyList,
+});
+export type DiagramNode = z.infer<typeof NodeSchema>;
+export type NodeOptions = Omit<z.input<typeof NodeSchema>, 'id' | 'kind' | 'label'>;
+
+// Placement is relative to stable model endpoints. In UML 2.5.1 §9.2.3.2
+// a Generalization relates the specific classifier (from) to the general one (to).
+export const EdgeLayoutSchema = z.strictObject({
+  direction: DirectionSchema,
+  priority: z.enum(['normal', 'strong']).optional(),
+});
+
+export const EdgeSchema = z.strictObject({
+  id: id.optional(),
+  from: id,
+  to: id,
+  kind: z.enum(relationKinds),
+  layout: EdgeLayoutSchema.optional(),
+});
+export type DiagramEdge = z.infer<typeof EdgeSchema>;
+export type EdgeOptions = Omit<z.input<typeof EdgeSchema>, 'from' | 'to' | 'kind'>;
+
+export const GraphSchema = z.strictObject({
+  version: z.literal(1).default(1),
+  umlVersion: z.enum(supportedUmlVersions).default(defaultUmlVersion),
+  title: text.default(''),
+  description: text.default(''),
+  textFormat: z.literal('plain').default('plain'),
+  titleAlignment: z.enum(['left', 'center', 'right']).default('center'),
+  theme: z.literal('paper').default('paper'),
+  seed: z.number().int().min(1).max(2147483647).default(23),
+  type: z.enum(graphTypes),
+  nodes: z.array(NodeSchema),
+  edges: z.array(EdgeSchema).default([]),
+  emptyView: z.literal(true).optional(),
+  direction: DirectionSchema.optional(),
+  spacing: z.number().min(24).max(300).default(64),
+});
+export type GraphDiagram = z.infer<typeof GraphSchema>;
+export type GraphInput = z.input<typeof GraphSchema>;
+export type DiagramOptions = Omit<GraphInput, 'type' | 'nodes' | 'edges'>;
+
+export const DiagramSchema = GraphSchema;
+export type Diagram = GraphDiagram;
+export type DiagramInput = GraphInput;
