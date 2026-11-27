@@ -264,3 +264,5 @@ export {
   type NativeActivityViewOptions, type NativeActivityViewProjection, type NativeActivityNodeBinding,
   type NativeActivityFlowBinding,
 } from './semantic/project-activity.js';
+
+export { NativeActivityWorkspaceRepository, type NativeActivityWorkspaceOptions } from './semantic/activity-workspace.js';

@@ -29,3 +29,16 @@ limit and used steps. The default limit is 100000.
 The source rules follow OMG UML 2.5.1 §§15.2.4, 15.3.3.6, 15.6.4.1, 15.7.2,
 and 15.7.7, and the selected Pin constraints in §§16.14.24, 16.14.32 and
 16.14.33. https://www.omg.org/spec/UML/2.5.1/PDF
+
+ATOMIC EDITS
+
+NativeActivityWorkspaceRepository selects view and Activity identity pairs.
+Stage native model edits and occurrence edits in one transaction. A successful
+commit publishes the model, bindings, and projections together. It advances
+the revision once. If another edit has advanced the revision, start a fresh
+transaction. A failed projection leaves the previous snapshot and views
+available.
+
+This example edits partition membership and the selected view parent together:
+
+    node examples/semantic/parcel-activity-edit.mjs
