@@ -8,6 +8,7 @@
 | Composite Structure | Structured classifiers, parts, ports and delegation | Nested parts and owned port attachments |
 | Package | Package scopes, dependencies, import and merge | Tabbed frames and compound routes |
 | Deployment | Devices, execution environments and artifacts | Three-faced node silhouettes and nested placement |
+| Use Case | Actors, use cases, system boundaries, Include and Extend | Actor glyphs, use case ellipses and attached relationship routes |
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout

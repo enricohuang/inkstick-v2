@@ -33,6 +33,14 @@ export class GraphBuilder {
     return this.node('interface', id, label, options);
   }
 
+  actor(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('actor', id, label, options);
+  }
+
+  usecase(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('usecase', id, label, options);
+  }
+
   component(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('component', id, label, options);
   }

@@ -59,7 +59,8 @@
             "component",
             "composite-structure",
             "package",
-            "deployment"
+            "deployment",
+            "use-case"
           ]
         },
         "nodes": {
@@ -86,7 +87,10 @@
                   "required-interface",
                   "part",
                   "device",
-                  "execution-environment"
+                  "execution-environment",
+                  "actor",
+                  "usecase",
+                  "system"
                 ]
               },
               "parent": {
@@ -365,7 +369,9 @@
                   "merge",
                   "connector",
                   "assembly",
-                  "delegation"
+                  "delegation",
+                  "include",
+                  "extend"
                 ]
               },
               "label": {
@@ -374,6 +380,10 @@
               },
               "showKindLabel": {
                 "type": "boolean"
+              },
+              "guard": {
+                "type": "string",
+                "maxLength": 8000
               },
               "implementationBinding": {
                 "type": "object",

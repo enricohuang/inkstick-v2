@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
-export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package', 'deployment'] as const;
+export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
 export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact',
-  'provided-interface', 'required-interface', 'part', 'device', 'execution-environment',
+  'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
 ] as const;
 export const relationKinds = [
-  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation',
+  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation', 'include', 'extend',
 ] as const;
 export type GraphType = typeof graphTypes[number];
 export type DiagramType = typeof diagramTypes[number];
@@ -97,6 +97,7 @@ export const EdgeSchema = z.strictObject({
   kind: z.enum(relationKinds),
   label: text.optional(),
   showKindLabel: z.boolean().optional(),
+  guard: text.optional(),
   implementationBinding: z.strictObject({
     kind: z.enum(['deployment', 'implementation', 'residence']),
     visibility: VisibilitySchema.optional(),

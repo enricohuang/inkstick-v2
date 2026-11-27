@@ -23,6 +23,8 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
   dependency: { source: 'none', target: 'open', dashed: true },
   import: { source: 'none', target: 'open', dashed: true },
   merge: { source: 'none', target: 'open', dashed: true },
+  include: { source: 'none', target: 'open', dashed: true },
+  extend: { source: 'none', target: 'open', dashed: true },
 };
 
 export function edgeNotation(edge: DiagramEdge): EdgeNotation {
@@ -38,8 +40,9 @@ export function edgeViewNotation(edge: DiagramEdge, target?: DiagramNode): EdgeN
   return edgeNotation(edge);
 }
 
-/** UML 2.5.1 §§7.4.4 and 12.2.4 specify the keyword on these relationships. */
+/** UML 2.5.1 §§7.4.4, 12.2.4 and 18.1.4 specify relationship keywords. */
 export function edgeLabel(edge: DiagramEdge): string {
-  const keyword = edge.showKindLabel !== false && (edge.kind === 'import' || edge.kind === 'merge') ? `«${edge.kind}»` : '';
-  return [keyword, edge.label ?? ''].filter(Boolean).join('\n');
+  const keyword = edge.showKindLabel !== false && ['import', 'merge', 'include', 'extend'].includes(edge.kind) ? `«${edge.kind}»` : '';
+  const label = [keyword, edge.label ?? ''].filter(Boolean).join('\n');
+  return [label, edge.guard ? `[${edge.guard}]` : ''].filter(Boolean).join(' ');
 }

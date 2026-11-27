@@ -7,7 +7,7 @@ export interface Notation {
 }
 
 const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency'] as const;
-export const containerKinds = new Set<NodeKind>(['package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment']);
+export const containerKinds = new Set<NodeKind>(['package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'system']);
 export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
 
 export const notation: Record<GraphType, Notation> = {
@@ -22,8 +22,13 @@ export const notation: Record<GraphType, Notation> = {
   },
   package: { nodes: ['package', 'class', 'interface', 'enumeration', 'datatype', 'component'], edges: ['dependency', 'realization', 'import', 'merge'], direction: 'right' },
   deployment: {
-    nodes: ['device', 'execution-environment', 'artifact', 'component', 'package', 'provided-interface'],
+    nodes: ['device', 'execution-environment', 'artifact', 'component', 'package', 'provided-interface', 'actor', 'usecase'],
     edges: ['association', 'dependency', 'realization', 'link'], direction: 'right',
+  },
+  'use-case': {
+    nodes: ['actor', 'usecase', 'system', 'package'],
+    edges: ['association', 'directed-association', 'generalization', 'include', 'extend', 'dependency', 'realization'],
+    direction: 'right',
   },
 };
 

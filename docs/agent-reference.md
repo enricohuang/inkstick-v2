@@ -110,3 +110,10 @@ inside the binding and targets a supported PackageableElement. Use
 `deploy(artifact, location)` or `implementArtifact(artifact, element)` in a
 builder. Placement through `parent` and captions such as `«deploy»` are
 independent of these bindings. Omit `label` for the conventional keyword.
+
+For a Use Case diagram, declare `actor`, `usecase` and optionally a `system`
+boundary. Put a use case within the subject by setting its `parent`. Use
+`association` for actor participation, `include` from the base to the
+included use case, and `extend` from the extending use case to the base.
+An Extend can carry a `guard` such as `code rejected`. See the
+[parcel pickup example](../examples/use-case.json).

@@ -4,7 +4,7 @@ import type { DiagramNode, GraphDiagram, GraphType, NodeKind } from './model.js'
 const structural = new Set<GraphType>(['class', 'object', 'component', 'deployment', 'package']);
 const packageable = new Set<NodeKind>([
   'class', 'interface', 'provided-interface', 'required-interface', 'datatype', 'enumeration',
-  'component', 'artifact', 'device', 'execution-environment', 'package',
+  'component', 'artifact', 'device', 'execution-environment', 'actor', 'usecase', 'package',
 ]);
 const residentKinds = new Set<NodeKind>(['class', 'interface', 'provided-interface', 'datatype', 'enumeration', 'object']);
 

@@ -1,0 +1,16 @@
+{
+  "type": "use-case",
+  "title": "Collect a parcel from a locker",
+  "nodes": [
+    { "id": "Recipient", "kind": "actor", "label": "Recipient" },
+    { "id": "Locker", "kind": "system", "label": "Parcel locker" },
+    { "id": "Collect", "kind": "usecase", "label": "Collect parcel", "parent": "Locker" },
+    { "id": "Verify", "kind": "usecase", "label": "Verify pickup code", "parent": "Locker" },
+    { "id": "Help", "kind": "usecase", "label": "Request help", "parent": "Locker" }
+  ],
+  "edges": [
+    { "from": "Recipient", "to": "Collect", "kind": "association" },
+    { "from": "Collect", "to": "Verify", "kind": "include" },
+    { "from": "Help", "to": "Collect", "kind": "extend", "guard": "code rejected" }
+  ]
+}
