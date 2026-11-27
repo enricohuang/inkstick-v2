@@ -310,6 +310,20 @@ node examples/semantic/catalogue-template-transfer.mjs
 node examples/semantic/catalogue-template-transfer.mjs --json
 ```
 
+### Inspect the effective contents of a bound Classifier
+
+`classifierComposition()` evaluates one anonymous general per binding
+alongside the bound Classifier's declared members and Generalizations. Pass
+its `evaluationModel` to `NativeClassifierIndex` to inspect the effective
+Features. `inspectEffectiveTransfers()` reports failures against the bound
+source element and includes copy identities when the failure involves a
+transferred member. These checks are also part of native repository admission.
+[OMG UML 2.5.1 §§7.3.3.4 and 9.3.3.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/catalogue-template-composition.mjs
+```
+
 ## Native Profile declarations
 
 `createNativeUmlProfile()` creates flat Profile declarations with Class or

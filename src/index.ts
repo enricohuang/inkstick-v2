@@ -63,7 +63,9 @@ export {
 export { NativePropertyIndex, type NativePropertyReport } from './semantic/property-rules.js';
 export { NativeCallActionIndex, type NativeCallReport, type NativeCallSignature } from './semantic/calls.js';
 export { NativeTemplateIndex, type NativeTemplateReport, type NativeTemplateScopeReport, type NativeTemplateStatus, type NativeTemplateBinding } from './semantic/templates.js';
-export { parseNativeTemplateTransferRequests, type NativeTemplateTransfer, type NativeTemplateFragment, type NativeTemplateMethodFragment } from './semantic/template-transfer.js';
+export { parseNativeTemplateTransferRequests, parseNativeClassifierCompositionRequests, type NativeTemplateTransfer, type NativeTemplateFragment, type NativeTemplateMethodFragment } from './semantic/template-transfer.js';
+export type { NativeClassifierComposition } from './semantic/template-composition.js';
+export type { NativeTemplateEffectiveReport, NativeTemplateEffectiveViolation } from './semantic/template-effective.js';
 export { createNativeUmlProfile, type NativeProfileDefinition } from './semantic/profile-builder.js';
 export { nativeProfileLibraries, nativeProfileTargets, type NativeProfileTarget } from './semantic/profile-library.js';
 export { nativeExpandedProfileLibraries, nativeExpandedProfileTargets, type NativeExpandedProfileTarget } from './semantic/expanded-profile-library.js';

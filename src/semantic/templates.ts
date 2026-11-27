@@ -1,5 +1,17 @@
 import {
-  buildNativeTemplateTransfer, type NativeTemplateTransfer, type TemplateTransferProjection,
+  buildNativeClassifierComposition,
+  classifierCompositionCycleBindings,
+  type NativeClassifierComposition,
+} from './template-composition.js';
+import {
+  templateEffectiveCandidate,
+  validateTemplateCandidateFacets,
+  type NativeTemplateEffectiveReport,
+  type NativeTemplateEffectiveViolation,
+} from './template-effective.js';
+import {
+  buildNativeTemplateTransfer, templateTransferFragments,
+  type NativeTemplateTransfer, type TemplateTransferProjection,
 } from './template-transfer.js';
 import { nativeOrdinaryTemplateUsePropertyIds, ordinaryTemplateUseRole } from './template-use-policy.js';
 import {
@@ -90,8 +102,8 @@ export class NativeTemplateIndex {
     ownershipAndClassifierExposureChecks: true,
     effectiveDefaultExposureChecks: true,
     copySubstitutionTransfer: true,
-    classifierComposition: false,
-    knownEffectiveTransferChecks: false,
+    classifierComposition: true,
+    knownEffectiveTransferChecks: true,
     fullEffectiveTemplateValidation: false,
     fullTemplateExpansionSemantics: false,
     fullTemplateAccessSemantics: false,
@@ -104,6 +116,9 @@ export class NativeTemplateIndex {
   #ownership: NativeOwnershipIndex;
   #nodes = new Map<string, Node>();
   #coreReport?: NativeTemplateReport;
+  #report?: NativeTemplateReport;
+  #effectiveReport?: NativeTemplateEffectiveReport;
+  #compositions = new Map<string, NativeClassifierComposition>();
   #scopeReport?: NativeTemplateScopeReport;
   #scopeKinds = new Map<string, boolean>();
   constructor(
@@ -709,6 +724,7 @@ export class NativeTemplateIndex {
   #buildTransfer(
     binding: NativeTemplateBinding,
     spend: Work,
+    classifierIntermediate = false,
   ): NativeTemplateTransfer {
     return buildNativeTemplateTransfer(
       this.document,
@@ -738,6 +754,7 @@ export class NativeTemplateIndex {
         unsupported: (id, field, code, message) =>
           this.#error(this.#node(id), field, code, message, 'unsupported-capability'),
       },
+      { classifierIntermediate },
     );
   }
   #projectGeneral(
@@ -865,6 +882,137 @@ export class NativeTemplateIndex {
         methodFormal: formal,
       })),
     };
+  }
+  classifierComposition(
+    reference: UmlModelReference,
+    fromResourceUri?: string,
+    options: { readonly maxSteps?: number } = {},
+  ): NativeClassifierComposition {
+    const n = this.#node(reference, fromResourceUri);
+    if (!this.#is(n, 'Classifier'))
+      throw this.#error(
+        n,
+        '',
+        'classifier-composition-classifier-required',
+        'A composition request must identify a native bound Classifier.',
+        'malformed-transport',
+      );
+    const maxSteps = options.maxSteps ?? this.maxSteps;
+    if (!Number.isSafeInteger(maxSteps) || maxSteps < 1)
+      throw this.#error(
+        n,
+        '',
+        'invalid-classifier-composition-work-budget',
+        'Classifier composition needs a positive safe-integer work budget.',
+        'malformed-transport',
+      );
+    this.assertTemplates();
+    const cached = this.#compositions.get(key(n.identity));
+    if (cached && options.maxSteps === undefined) return cached;
+    let steps = 0;
+    const spend = () => {
+      this.#consumeWork?.();
+      if (++steps > maxSteps)
+        throw this.#error(
+          n,
+          '',
+          'classifier-composition-work-budget-exhausted',
+          'Classifier composition exceeded its ' +
+            maxSteps +
+            '-step budget;no partial composition was published.',
+          'inconclusive',
+        );
+    };
+    const composition = this.#buildComposition(n, spend),
+      raw = validateTemplateCandidateFacets(
+        composition.evaluationModel,
+        {
+          maxSteps: this.maxSteps,
+          maxReferenceFacts: this.classifiers.relations.maxFacts,
+          consumeWork: this.#consumeWork,
+        },
+        (classifiers) =>
+          new NativeTemplateIndex(classifiers, {
+            maxSteps: this.maxSteps,
+            maxTemplateBindings: this.maxTemplateBindings,
+            consumeWork: this.#consumeWork,
+          }).#inspectCore().diagnostics,
+      );
+    const resources = new Set(
+        composition.intermediates.flatMap((i) =>
+          templateTransferFragments(i.transfer).map((f) => f.resource.uri),
+        ),
+      ),
+      cycles = raw.some((d) => d.code === 'Classifier-no_cycles_in_generalization')
+        ? classifierCompositionCycleBindings(composition, spend)
+        : [];
+    const relevant = raw.filter(
+      (d) =>
+        resources.has(d.resourceUri ?? '') ||
+        (d.category === 'inconclusive' && /budget|work-limit/u.test(d.code)) ||
+        (d.code === 'Classifier-no_cycles_in_generalization' && cycles.length),
+    );
+    if (relevant.length)
+      throw new SemanticDataError(
+        relevant.map((d) =>
+          d.category === 'unsupported-capability'
+            ? d
+            : this.#error(
+                n,
+                'templateBinding',
+                d.category === 'invalid-model'
+                  ? 'UML-7.3.3.4-invalid-effective-expansion'
+                  : 'template-effective-validation-inconclusive',
+                'Constructed Classifier composition failed ' + d.code + ': ' + d.message,
+                d.category === 'invalid-model' ? 'invalid-model' : 'inconclusive',
+              ).diagnostics[0]!,
+        ),
+      );
+    if (options.maxSteps === undefined) this.#compositions.set(key(n.identity), composition);
+    return composition;
+  }
+  #buildComposition(n: Node, spend: Work): NativeClassifierComposition {
+    const refs = [...this.#refs(n, 'templateBinding', spend)].sort((a, b) =>
+      key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0,
+    );
+    if (!refs.length)
+      throw this.#error(
+        n,
+        'templateBinding',
+        'classifier-composition-binding-required',
+        'A composition requires at least one native TemplateBinding.',
+      );
+    if (refs.length > this.maxTemplateBindings)
+      throw this.#error(
+        n,
+        'templateBinding',
+        'template-effective-binding-budget-exhausted',
+        'Composition exceeds its explicit binding-count limit.',
+        'inconclusive',
+      );
+    const transfers = refs.map((r) => {
+      const binding = this.#binding(this.#node(r), spend),
+        template = this.#one(this.#node(binding.signature), 'template', spend)!;
+      if (!this.#is(this.#node(template), 'Classifier'))
+        throw this.#error(
+          n,
+          'templateBinding',
+          'classifier-composition-template-kind-unavailable',
+          'Classifier combination needs a Classifier template.',
+          'unsupported-capability',
+        );
+      if (!this.classifiers.maySpecializeType(n.identity, template))
+        throw this.#error(
+          n,
+          'templateBinding',
+          'Classifier-specialize_type',
+          'The bound Classifier cannot specialize the native metaclass kind of this binding intermediate.',
+        );
+      return this.#buildTransfer(binding, spend, true);
+    });
+    return buildNativeClassifierComposition(this.document, n.identity, transfers, spend, {
+      consumeWork: this.#consumeWork,
+    });
   }
   #templateForScope(id: string, spend: (id: string) => void): boolean {
     const cached = this.#scopeKinds.get(id);
@@ -1263,8 +1411,213 @@ export class NativeTemplateIndex {
       fullModelValidation: false,
     }));
   }
+  inspectEffectiveTransfers(): NativeTemplateEffectiveReport {
+    if (this.#effectiveReport) return this.#effectiveReport;
+    const core = this.#inspectCore(),
+      bindings = [...this.#nodes.values()].filter((n) => this.#is(n, 'TemplateBinding')),
+      unavailable: { binding: UmlModelIdentity; diagnostics: readonly SemanticDiagnostic[] }[] = [],
+      violations: NativeTemplateEffectiveViolation[] = [],
+      diagnostics: SemanticDiagnostic[] = [],
+      boundaryRewrites: { binding: UmlModelIdentity; copy: UmlModelIdentity; property: string }[] = [];
+    let checked = 0;
+    const report = (
+      status: NativeTemplateEffectiveReport['status'],
+      blockedBy: readonly SemanticDiagnostic[] = [],
+    ) =>
+      (this.#effectiveReport = immutableData({
+        status,
+        bindings: bindings.length,
+        checked,
+        unavailable,
+        violations,
+        diagnostics,
+        blockedBy,
+        boundaryRewrites,
+        fullEffectiveTemplateValidation: false,
+        fullTemplateExpansionSemantics: false,
+        fullModelValidation: false,
+      }));
+    if (core.status !== 'pass-facet') return report('not-run', core.diagnostics);
+    if (bindings.length > this.maxTemplateBindings) {
+      diagnostics.push(
+        ...this.#error(
+          bindings[0]!,
+          '',
+          'template-effective-binding-budget-exhausted',
+          'Effective validation has ' +
+            bindings.length +
+            ' bindings but its explicit limit is ' +
+            this.maxTemplateBindings +
+            '.',
+          'inconclusive',
+        ).diagnostics,
+      );
+      return report('inconclusive');
+    }
+    const visited = new Set<string>();
+    for (const n of bindings) {
+      if (visited.has(key(n.identity))) continue;
+      // One bound Classifier can combine several transfers. Review that
+      // effective graph once and attribute its diagnostics to each binding.
+      let group = [n];
+      try {
+        const spend = this.#work(n),
+          bound = this.#node(this.#one(n, 'boundElement', spend)!),
+          boundBindings = this.#refs(bound, 'templateBinding', spend);
+        const combine = this.#is(bound, 'Classifier');
+        let composition: NativeClassifierComposition | undefined,
+          transfers: readonly NativeTemplateTransfer[],
+          model: UmlModelDocument;
+        if (combine) {
+          group = boundBindings.map((r) => this.#node(r));
+          for (const member of group) visited.add(key(member.identity));
+          composition = this.#buildComposition(bound, spend);
+          transfers = composition.intermediates.map((i) => i.transfer);
+          model = composition.evaluationModel;
+          boundaryRewrites.push(...composition.boundaryRewrites);
+        } else {
+          visited.add(key(n.identity));
+          const transfer = this.#buildTransfer(this.#binding(n, spend), spend),
+            candidate = templateEffectiveCandidate(this.document, transfer, {
+              consumeWork: this.#consumeWork,
+            });
+          transfers = [transfer];
+          model = candidate.model;
+          for (const property of candidate.boundaryRewrites)
+            boundaryRewrites.push({ binding: n.identity, copy: transfer.root, property });
+        }
+        const raw = validateTemplateCandidateFacets(
+          model,
+          {
+            maxSteps: this.maxSteps,
+            maxReferenceFacts: this.classifiers.relations.maxFacts,
+            consumeWork: this.#consumeWork,
+          },
+          (classifiers) =>
+            new NativeTemplateIndex(classifiers, {
+              maxSteps: this.maxSteps,
+              maxTemplateBindings: this.maxTemplateBindings,
+              consumeWork: this.#consumeWork,
+            }).#inspectCore().diagnostics,
+        );
+        const cycleBindings =
+          composition && raw.some((d) => d.code === 'Classifier-no_cycles_in_generalization')
+            ? new Set(classifierCompositionCycleBindings(composition, spend).map(key))
+            : undefined;
+        for (const transfer of transfers) {
+          const fragments = templateTransferFragments(transfer),
+            resources = new Set(fragments.map((f) => f.resource.uri));
+          const relevant = raw.filter(
+            (d) =>
+              resources.has(d.resourceUri ?? '') ||
+              (d.category === 'inconclusive' && /budget|work-limit/u.test(d.code)) ||
+              (d.code === 'Classifier-no_cycles_in_generalization' &&
+                cycleBindings?.has(key(transfer.binding))) ||
+              (composition &&
+                d.resourceUri === bound.identity.resource &&
+                d.elementId === bound.identity.ref &&
+                ['Classifier-specialize_type', 'Classifier-non_final_parents'].includes(d.code) &&
+                d.relatedElements?.some((parent) => key(parent) === key(transfer.root))),
+          );
+          const supported = relevant.filter((d) => d.category !== 'unsupported-capability');
+          if (relevant.some((d) => d.category === 'unsupported-capability'))
+            unavailable.push({
+              binding: transfer.binding,
+              diagnostics: relevant.filter((d) => d.category === 'unsupported-capability'),
+            });
+          else checked++;
+          const bindingPosition = (bound.element.properties.templateBinding ?? []).findIndex(
+            (a) =>
+              a &&
+              typeof a === 'object' &&
+              'ref' in a &&
+              key(this.#node(a, bound.identity.resource).identity) === key(transfer.binding),
+          );
+          for (const d of supported) {
+            const correspondence = d.elementId
+                ? fragments
+                    .find((f) => f.resource.uri === d.resourceUri)
+                    ?.copies.find((c) => c.copy.ref === d.elementId)
+                : undefined,
+              invalid = d.category === 'invalid-model' || d.category === 'malformed-transport';
+            const diagnostic: SemanticDiagnostic = {
+              severity: 'error',
+              category: invalid ? 'invalid-model' : 'inconclusive',
+              code: invalid
+                ? 'UML-7.3.3.4-invalid-effective-expansion'
+                : 'template-effective-validation-inconclusive',
+              path: bound.path + '/properties/templateBinding/' + Math.max(0, bindingPosition),
+              resourceUri: bound.identity.resource,
+              elementId: bound.identity.ref,
+              message:
+                'Bound ' +
+                bound.identity.ref +
+                ' via ' +
+                transfer.binding.ref +
+                ' has ' +
+                (invalid ? 'an invalid' : 'an inconclusive') +
+                ' effective ' +
+                (correspondence?.source.ref ?? 'candidate') +
+                ' check: ' +
+                d.code +
+                '. ' +
+                d.message,
+              hint:
+                'Repair the actual or template;7.3.3.4applies effective constraints even without stored copies. Effective path ' +
+                d.path +
+                '. ' +
+                d.hint,
+            };
+            diagnostics.push(diagnostic);
+            violations.push({
+              binding: transfer.binding,
+              boundElement: bound.identity,
+              ...(correspondence ? { source: correspondence.source, copy: correspondence.copy } : {}),
+              effectiveDiagnostic: d,
+              diagnostic,
+            });
+          }
+        }
+        if (
+          composition &&
+          !diagnostics.length &&
+          !unavailable.some((u) => group.some((g) => key(g.identity) === key(u.binding)))
+        )
+          this.#compositions.set(key(bound.identity), composition);
+      } catch (e) {
+        if (!(e instanceof SemanticDataError)) throw e;
+        if (e.diagnostics.every((d) => d.category === 'unsupported-capability'))
+          for (const member of group)
+            unavailable.push({ binding: member.identity, diagnostics: e.diagnostics });
+        else diagnostics.push(...e.diagnostics);
+      }
+    }
+    return report(
+      diagnostics.some((d) => d.category === 'invalid-model')
+        ? 'invalid'
+        : diagnostics.length
+          ? 'inconclusive'
+          : unavailable.length
+            ? 'partial'
+            : 'pass-facet',
+    );
+  }
   inspect(): NativeTemplateReport {
-    return this.#inspectCore();
+    if (this.#report) return this.#report;
+    const core = this.#inspectCore();
+    if (core.status !== 'pass-facet') return (this.#report = core);
+    const effective = this.inspectEffectiveTransfers(),
+      diagnostics = [...core.diagnostics, ...effective.diagnostics];
+    return (this.#report = immutableData({
+      ...core,
+      status:
+        effective.status === 'invalid'
+          ? 'invalid'
+          : effective.status === 'inconclusive'
+            ? 'inconclusive'
+            : 'pass-facet',
+      diagnostics,
+    }));
   }
   assertTemplates(): void {
     const r = this.inspect();

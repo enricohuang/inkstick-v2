@@ -56,6 +56,13 @@ export interface TemplateTransferProjection {
 export interface TemplateMethodProjection extends TemplateTransferProjection {
   readonly correspondence: NativeTemplateMethodFragment['parameterCorrespondence'];
 }
+export const templateTransferFragments = (
+  transfer: NativeTemplateTransfer,
+): readonly NativeTemplateFragment[] => [
+  transfer,
+  ...(transfer.equivalentGenerals ?? []),
+  ...(transfer.equivalentMethods ?? []),
+];
 export interface TemplateTransferNode {
   readonly identity: UmlModelIdentity;
   readonly element: UmlModelElement;
@@ -89,6 +96,7 @@ export function buildNativeTemplateTransfer(
   document: UmlModelDocument,
   binding: NativeTemplateBinding,
   access: TemplateTransferAccess,
+  options: { readonly classifierIntermediate?: boolean } = {},
 ): NativeTemplateTransfer {
   const one = (id: UmlModelIdentity, field: string) => access.refs(id, field)[0]!,
     bound = one(binding.binding, 'boundElement'),
@@ -98,7 +106,8 @@ export function buildNativeTemplateTransfer(
   };
   const bindings = access.refs(bound, 'templateBinding');
   if (
-    bindings.length !== 1 || access.owned(bound).some((id) => key(id) !== key(binding.binding))
+    !options.classifierIntermediate &&
+    (bindings.length !== 1 || access.owned(bound).some((id) => key(id) !== key(binding.binding)))
   )
     unsupported(
       bound,
@@ -433,4 +442,24 @@ export function parseNativeTemplateTransferRequests(input: unknown): readonly Um
       },
     ]);
   return immutableData(parsed.data);
+}
+
+/** Explicit bound-Classifier requests share passive transport and a finite request cap. */
+export function parseNativeClassifierCompositionRequests(input: unknown): readonly UmlModelReference[] {
+  try {
+    return parseNativeTemplateTransferRequests(input);
+  } catch (e) {
+    if (!(e instanceof SemanticDataError)) throw e;
+    throw new SemanticDataError(
+      e.diagnostics.map((d) => ({
+        ...d,
+        code: d.code.replace('template-transfer', 'classifier-composition'),
+        path: '/options/classifierCompositions',
+        message: d.message
+          .replace('Template transfer', 'Classifier composition')
+          .replace('transfer requests', 'composition requests'),
+        hint: 'Supply at most64native bound-Classifier references;no coordinates or executable data.',
+      })),
+    );
+  }
 }
