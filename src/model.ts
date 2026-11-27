@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
-export const graphTypes = ['class', 'object', 'component', 'package'] as const;
+export const graphTypes = ['class', 'object', 'component', 'composite-structure', 'package'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
-export const nodeKinds = ['class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact', 'provided-interface', 'required-interface'] as const;
+export const nodeKinds = ['class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'component', 'artifact', 'provided-interface', 'required-interface', 'part'] as const;
 export const relationKinds = [
-  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector',
+  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'delegation',
 ] as const;
 export type GraphType = typeof graphTypes[number];
 export type DiagramType = typeof diagramTypes[number];

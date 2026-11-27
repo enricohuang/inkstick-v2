@@ -15,7 +15,9 @@ const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object|package|interfa
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(${endpoint})\\s+(${plainClassArrow})\\s+(${endpoint})(?:\\s*:\\s*(.+))?$`, 'd');
 
-export function structuralFamily(lines: readonly string[]): GraphType | undefined {
+type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'package' | 'component'>;
+
+export function structuralFamily(lines: readonly string[]): StructuralTextFamily | undefined {
   let object = false;
   let packages = false;
   let component = false;
@@ -66,7 +68,7 @@ export function structuralFamily(lines: readonly string[]): GraphType | undefine
   return component ? 'component' : object ? 'object' : packages ? 'package' : classArrow || interfaceOnly ? 'class' : undefined;
 }
 
-export function compileStructural(lines: readonly string[], type: GraphType): TextCompilation {
+export function compileStructural(lines: readonly string[], type: StructuralTextFamily): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];

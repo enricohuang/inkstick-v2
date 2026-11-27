@@ -57,6 +57,7 @@
             "class",
             "object",
             "component",
+            "composite-structure",
             "package"
           ]
         },
@@ -81,7 +82,8 @@
                   "component",
                   "artifact",
                   "provided-interface",
-                  "required-interface"
+                  "required-interface",
+                  "part"
                 ]
               },
               "parent": {
@@ -330,7 +332,8 @@
                   "link",
                   "import",
                   "merge",
-                  "connector"
+                  "connector",
+                  "delegation"
                 ]
               },
               "label": {

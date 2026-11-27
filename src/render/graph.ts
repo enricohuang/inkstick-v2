@@ -63,11 +63,12 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     const keyword = keywords[node.kind];
     const header = [...(keyword ? [keyword] : []), ...wrapMeasured(caption, 340, text)]
       .map(value => ({ text: value, underline: node.kind === 'object' }));
-    const compartments = ['package', 'component', 'artifact'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
+    const plainPart = node.kind === 'part' && ![node.attributes, node.operations, node.body, node.constraints].some(rows => rows.length);
+    const compartments = plainPart || ['package', 'component', 'artifact'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
     const component = componentView(node);
     const decoration = component === 'uml1' ? componentGutter : component === 'uml2' || node.kind === 'artifact' ? 30 : 0;
     const width = Math.max(
-      node.kind === 'package' || component || node.kind === 'artifact' ? 144 : 192,
+      node.kind === 'package' || component || node.kind === 'artifact' || node.kind === 'part' ? 144 : 192,
       ...header.map(line => text.measure(line.text) + 40),
       ...compartments.flat().map(row => text.measure(row.text) + row.leadingWidth + 40),
     ) + decoration;
@@ -101,12 +102,15 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   };
   const graphNodes = measurements.map(({ width, height }, index): ElkNode => ({ id: `node-${index}`, width, height }));
   root.children = (childIndexes.get(undefined) ?? []).map(index => graphNodes[index]!);
-  for (const [index, { node, headerHeight }] of measurements.entries()) {
+  for (const [index, { node, headerHeight, height, compartments }] of measurements.entries()) {
     const children = childIndexes.get(node.id);
     if (!children?.length) continue;
     graphNodes[index]!.children = children.map(child => graphNodes[child]!);
+    // UML 2.5.1 §11.2.4 places the parts below the ordinary classifier
+    // compartments. Reserve the measured member rows as well as the heading.
+    const contentTop = (compartments.length ? height : headerHeight) + 20;
     graphNodes[index]!.layoutOptions = {
-      'elk.padding': `[top=${headerHeight + 20},left=${componentView(node) === 'uml1' ? 30 + componentGutter : 30},bottom=30,right=30]`,
+      'elk.padding': `[top=${contentTop},left=${componentView(node) === 'uml1' ? 30 + componentGutter : 30},bottom=30,right=30]`,
       'elk.layered.spacing.nodeNodeBetweenLayers': '20',
     };
   }
@@ -182,6 +186,10 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
         drawDescriptionNode(canvas, node);
         continue;
       }
+      if (node.node.kind !== 'package') {
+        drawClassifierNode(canvas, node);
+        continue;
+      }
       canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="package"`, () => {
         // UML 2.5.1 §12.2.4 depicts Package as a tabbed frame. The
         // compound layout reserves the measured header before placing children.
@@ -213,28 +221,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
         drawDescriptionNode(canvas, node);
         continue;
       }
-      canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
-        canvas.rectangle(node.x, node.y, node.width, node.height, node.node.id);
-        node.header.forEach(({ text, underline }, index) =>
-          canvas.text(text, node.x + node.width / 2, node.y + 11 + index * LINE_HEIGHT, undefined, 'center', { italic: node.node.abstract, underline }));
-        // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
-        // rows inside the same measured compartments used for routing.
-        let y = node.y + node.headerHeight;
-        node.compartments.forEach((rows, index) => {
-          if (index === 0 || rows.length || node.compartments[index - 1]?.length) {
-            const key = index === 0 ? `${node.node.id}:header` : `${node.node.id}:compartment-${index}`;
-            canvas.line([{ x: node.x, y }, { x: node.x + node.width, y }], key);
-          }
-          rows.forEach((row, rowIndex) => {
-            const top = y + 7 + rowIndex * LINE_HEIGHT;
-            canvas.group(`data-member-key="${row.key}"`, () => {
-              if (row.icon) canvas.visibilityIcon(node.x + 20, top + 7, row.icon.size, row.icon.visibility);
-              canvas.text(row.text, node.x + 20 + row.leadingWidth, top, undefined, 'left', row);
-            });
-          });
-          y += memberCompartmentHeight(rows);
-        });
-      });
+      drawClassifierNode(canvas, node);
     }
     for (const { labels } of layout.edges) {
       for (const label of labels) label.lines.forEach((line, index) => {
@@ -244,6 +231,31 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   });
   const { width, height } = document;
   return { svg: canvas.svg(width, height), width, height, layout, document };
+}
+
+function drawClassifierNode(canvas: Canvas, node: PlacedNode): void {
+  canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
+    canvas.rectangle(node.x, node.y, node.width, node.height, node.node.id);
+    node.header.forEach(({ text, underline }, index) =>
+      canvas.text(text, node.x + node.width / 2, node.y + 11 + index * LINE_HEIGHT, undefined, 'center', { italic: node.node.abstract, underline }));
+    // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
+    // rows inside the same measured compartments used for routing.
+    let y = node.y + node.headerHeight;
+    node.compartments.forEach((rows, index) => {
+      if (index === 0 || rows.length || node.compartments[index - 1]?.length) {
+        const key = index === 0 ? `${node.node.id}:header` : `${node.node.id}:compartment-${index}`;
+        canvas.line([{ x: node.x, y }, { x: node.x + node.width, y }], key);
+      }
+      rows.forEach((row, rowIndex) => {
+        const top = y + 7 + rowIndex * LINE_HEIGHT;
+        canvas.group(`data-member-key="${row.key}"`, () => {
+          if (row.icon) canvas.visibilityIcon(node.x + 20, top + 7, row.icon.size, row.icon.visibility);
+          canvas.text(row.text, node.x + 20 + row.leadingWidth, top, undefined, 'left', row);
+        });
+      });
+      y += memberCompartmentHeight(rows);
+    });
+  });
 }
 
 function drawDescriptionNode(canvas: Canvas, node: PlacedNode): void {

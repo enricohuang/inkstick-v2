@@ -1,0 +1,13 @@
+{
+  "type": "composite-structure",
+  "title": "Inside the parcel sorter",
+  "nodes": [
+    { "id": "Sorter", "kind": "class", "label": "Sorter", "attributes": [{ "name": "queue", "type": "ParcelQueue" }] },
+    { "id": "Scan", "kind": "part", "label": "scanner: BarcodeReader", "parent": "Sorter" },
+    { "id": "Route", "kind": "part", "label": "router: Diverter", "parent": "Sorter" }
+  ],
+  "edges": [
+    { "from": "Sorter", "to": "Scan", "kind": "delegation" },
+    { "from": "Scan", "to": "Route", "kind": "connector", "label": "route request" }
+  ]
+}

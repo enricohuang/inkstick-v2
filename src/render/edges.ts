@@ -11,6 +11,7 @@ export interface EdgeNotation {
 // retain their UML roles regardless of which direction the route is drawn.
 const classRelations: Record<RelationKind, EdgeNotation> = {
   connector: { source: 'none', target: 'none', dashed: false },
+  delegation: { source: 'none', target: 'none', dashed: false },
   link: { source: 'none', target: 'none', dashed: false },
   association: { source: 'none', target: 'none', dashed: false },
   'directed-association': { source: 'none', target: 'open', dashed: false },

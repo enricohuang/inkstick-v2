@@ -71,3 +71,10 @@ In Component text, declare a provided interface with `interface ID` or
 `() "Display name" as ID`. A solid `-` shaft draws its stem. In Class text,
 `()` declares a named circle and preserves the written realization arrow.
 Keep operation or attribute rows in a rectangular Class Interface view.
+
+Use `type: "composite-structure"` to draw how a structured classifier's roles
+connect. Set a `part` node's `parent` to its containing class, component or
+part. Write the role and its type in the caption, for example
+`scanner: BarcodeReader`. Use `connector` for a link between roles and
+`delegation` for an explicit boundary-to-role delegation. The builder's
+default `connect()` kind in Composite Structure is `connector`.

@@ -82,3 +82,8 @@ the circle or socket and reserve space for its label. See the
 [component interfaces example](../examples/component-interfaces.json).
 Compact text accepts `interface` and `()` declarations for provided
 interfaces. Try the [invoice service](../examples/component-provided.ink).
+
+Composite Structure JSON and builders support nested Class, Component and
+part boxes with connectors and delegation. A Class frame reserves its own
+measured member compartments before laying out the parts. See the
+[parcel sorter example](../examples/composite-structure.json).
