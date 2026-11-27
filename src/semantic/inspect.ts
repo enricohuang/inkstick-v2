@@ -7,7 +7,11 @@ import { immutableData } from './immutable.js';
 import { NativeInstanceIndex } from './instances.js';
 import { NativeMultiplicityIndex, type NativeMultiplicityResult } from './multiplicity.js';
 import { NativeOperationIndex } from './operations.js';
-import { parseNativePackageMergeTraitRequests, type NativePackageMergeTraitRequest } from './package-merge-traits.js';
+import type { NativePackageMergeResult } from './package-merge-expansion.js';
+import {
+  parseNativePackageMergeExpansionQueries, parseNativePackageMergeTraitRequests,
+  type NativePackageMergeExpansionQuery, type NativePackageMergeTraitRequest,
+} from './package-merge-traits.js';
 import { NativePackageMergeIndex, type NativePackageMergeTraitProjection } from './package-merges.js';
 import { assertNativePackageMergeTopology } from './package-merge-native-graph.js';
 import { NativeOwnershipIndex, type UmlModelIdentity } from './ownership.js';
@@ -45,6 +49,7 @@ export interface NativeInspectionOptions {
   readonly maxTemplateTransferSteps?: number;
   readonly maxTemplateBindings?: number;
   readonly packageMergeTraits?: readonly NativePackageMergeTraitRequest[] | string;
+  readonly packageMergeExpansions?: readonly NativePackageMergeExpansionQuery[] | string;
   readonly valueQueries?: readonly NativeValueQueryRequest[] | string;
   readonly redefinitionChecks?: boolean;
 }
@@ -78,12 +83,13 @@ export interface NativeUmlInspection {
   readonly taggedValues?: NativeProfileTagReport;
   readonly redefinitions?: NativeRedefinitionReport;
   readonly packageMergeTraits?: readonly NativePackageMergeTraitProjection[];
+  readonly packageMergeExpansions?: readonly NativePackageMergeResult[];
   readonly valueQueries?: readonly NativeValueQueryResult[];
   readonly primitiveSlots?: readonly NativePrimitiveSlotReport[];
 }
 
 type ModelEvidence = Pick<NativeUmlInspection, 'primitiveSlots' | 'propertySubsetting' | 'profileApplications' |
-  'taggedValues' | 'packageMergeTraits' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions'>;
+  'taggedValues' | 'packageMergeTraits' | 'packageMergeExpansions' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions'>;
 type NativeFacetResult = {
   readonly status: 'pass-facet' | 'invalid' | 'inconclusive';
   readonly diagnostics: readonly SemanticDiagnostic[];
@@ -126,6 +132,7 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
   let compositions: readonly UmlModelReference[] | undefined;
   let values: readonly NativeValueQueryRequest[] | undefined;
   let traitPairs: readonly NativePackageMergeTraitRequest[] | undefined;
+  let expansions: readonly NativePackageMergeExpansionQuery[] | undefined;
   try {
     if (options.valueQueries !== undefined) values = parseNativeValueQueryRequests(options.valueQueries);
     if (options.redefinitionChecks !== undefined && typeof options.redefinitionChecks !== 'boolean') {
@@ -135,6 +142,7 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
         hint: 'Use true to request the explicit native report.',
       }]);
     }
+    if (options.packageMergeExpansions !== undefined) expansions = parseNativePackageMergeExpansionQueries(options.packageMergeExpansions);
     if (options.packageMergeTraits !== undefined) traitPairs = parseNativePackageMergeTraitRequests(options.packageMergeTraits);
     if (options.classifierCompositions !== undefined) {
       compositions = parseNativeClassifierCompositionRequests(options.classifierCompositions);
@@ -261,6 +269,20 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
     try {
       const index = new NativePackageMergeIndex(relationIndex, budget);
       evidence.packageMergeTraits = traitPairs.map(({ receiving, merged }) => index.matchedCharacteristics(receiving, merged));
+    } catch (error) {
+      if (!(error instanceof SemanticDataError)) throw error;
+      diagnostics.push(...error.diagnostics);
+      selected.push(errorStatus(error.diagnostics, true));
+    }
+  }
+  if (expansions && relationIndex) {
+    try {
+      const index = new NativePackageMergeIndex(relationIndex, budget);
+      evidence.packageMergeExpansions = expansions.map(request => {
+        if (!('receiving' in request)) return index.expand(request);
+        const options = { typeChoices: request.typeChoices ?? [] };
+        return request.mode === 'normalize' ? index.normalize(request.receiving, options) : index.expand(request.receiving, options);
+      });
     } catch (error) {
       if (!(error instanceof SemanticDataError)) throw error;
       diagnostics.push(...error.diagnostics);

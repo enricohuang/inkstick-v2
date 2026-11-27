@@ -982,3 +982,14 @@ read-only queries on the input index.
 node examples/semantic/parcel-package-expansion.mjs
 node examples/semantic/parcel-package-expansion.mjs --normalize
 ```
+
+The SDK and MCP inspection field `packageMergeExpansions` accepts either
+a receiving Package reference or an object with `receiving`, optional
+`mode` and qualified `typeChoices`. The default mode is `copy`.
+For a normalized revision, set `mode` to `normalize`.
+
+```sh
+node examples/semantic/parcel-package-expansion.mjs --model |
+  node dist/cli.js semantic-inspect - --json --package-merge-expansions \
+    '[{"receiving":{"resource":"urn:example:parcel-merge","ref":"Dispatch"},"mode":"normalize"}]'
+```
