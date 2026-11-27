@@ -29,6 +29,10 @@ export class GraphBuilder {
     return this.node('object', id, label, options);
   }
 
+  interface(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('interface', id, label, options);
+  }
+
   package(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('package', id, label, options);
   }

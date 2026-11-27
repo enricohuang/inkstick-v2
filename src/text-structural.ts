@@ -5,8 +5,8 @@ import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
-const bareElement = new RegExp(`^(abstract\\s+)?(class|object|package)\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
-const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object|package)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const bareElement = new RegExp(`^(abstract\\s+)?(class|object|package|interface|enum|datatype)\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const aliasedElement = new RegExp(`^(abstract\\s+)?(class|object|package|interface|enum|datatype)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(${identifier})\\s+(${plainClassArrow})\\s+(${identifier})(?:\\s*:\\s*(.+))?$`, 'd');
 
@@ -26,8 +26,9 @@ export function structuralFamily(lines: readonly string[]): GraphType | undefine
       const name = explicit[1]?.toLowerCase();
       return name === 'object' || name === 'package' ? name : 'class';
     }
-    const declaration = /^(?:abstract\s+)?(class|object|package)\b/i.exec(value);
-    if (declaration?.[1]?.toLowerCase() === 'class') return 'class';
+    const declaration = /^(?:abstract\s+)?(class|object|package|interface|enum|datatype)\b/i.exec(value);
+    const keyword = declaration?.[1]?.toLowerCase();
+    if (keyword && ['class', 'interface', 'enum', 'datatype'].includes(keyword)) return 'class';
     if (declaration?.[1]?.toLowerCase() === 'package') {
       packages = true;
       continue;
@@ -77,12 +78,20 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     sourceMap[`${key}.kind`] = location;
     return nodes.length - 1;
   };
+  const kindOf = (keyword: string): NodeKind => keyword.toLowerCase() === 'enum' ? 'enumeration' : keyword.toLowerCase() as NodeKind;
   const addMember = (index: number, value: string, location: SourceLocation) => {
     // PlantUML Object guide, “Adding fields”. Instance slots preserve
     // their display text instead of authoring Class property signatures.
-    const { field, member } = nodes[index]!.kind === 'object'
+    const node = nodes[index]!;
+    const lowered = lowerClassMember(value);
+    if (node.kind === 'enumeration' && lowered.field === 'attributes') {
+      sourceMap[`nodes.${index}.body.${node.body.length}`] = location;
+      node.body.push(value);
+      return;
+    }
+    const { field, member } = node.kind === 'object'
       ? { field: 'attributes' as const, member: value }
-      : lowerClassMember(value);
+      : lowered;
     const rows = nodes[index]![field];
     sourceMap[`nodes.${index}.${field}.${rows.length}`] = location;
     rows.push(member);
@@ -90,7 +99,7 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
   const declare = (kind: NodeKind, id: string, isAbstract: boolean, tail: string | undefined, location: SourceLocation, label?: string) => {
     const index = addNode(id, location, label, kind);
     nodes[index]!.kind = kind;
-    if (isAbstract && kind === 'class') nodes[index]!.abstract = true;
+    if (isAbstract && kind !== 'object' && kind !== 'package') nodes[index]!.abstract = true;
     else delete nodes[index]!.abstract;
     if (tail === undefined) return;
     if (kind === 'package') {
@@ -150,12 +159,12 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     const named = aliasedElement.exec(value);
     if (named) {
       const label = named[3]!.replace(/\\(["\\])/g, '$1');
-      declare(named[2]!.toLowerCase() as NodeKind, named[4]!, named[1] !== undefined, named[5], location, label);
+      declare(kindOf(named[2]!), named[4]!, named[1] !== undefined, named[5], location, label);
       continue;
     }
     const bare = bareElement.exec(value);
     if (bare) {
-      declare(bare[2]!.toLowerCase() as NodeKind, bare[3]!, bare[1] !== undefined, bare[4], location);
+      declare(kindOf(bare[2]!), bare[3]!, bare[1] !== undefined, bare[4], location);
       continue;
     }
     const member = memberStatement.exec(value);
@@ -199,7 +208,7 @@ export function compileStructural(lines: readonly string[], type: GraphType): Te
     if (/^(?:diagram\s+|class\s+.+\{|package\s+|interface\s+|enum\s+|!)/i.test(value)) {
       return fail('This statement is outside the supported structural text subset.', 'Use Class names, optional display labels and a plain structural relationship.', { code: 'text-unsupported' });
     }
-    const name = /^(?:class|object)\b/i.exec(value);
+    const name = /^(?:class|object|interface|enum|datatype)\b/i.exec(value);
     return fail('Expected an element source name or quoted name.',
       'Use a source name, a qualified name or a quoted display name with a stable alias.', {
         location: { ...location, column: location.column + (name?.[0].length ?? 0) },

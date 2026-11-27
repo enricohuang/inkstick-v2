@@ -61,3 +61,7 @@ Canonical Package diagrams also support explicit `import` and `merge` edges.
 Use `showKindLabel: false` to suppress a keyword while retaining a custom
 caption. The [relation example](../examples/package-imports.json) shows
 both kinds.
+
+Class and Package declarations support rectangular Interface, Enumeration
+and DataType classifiers. Enumeration literals keep their order in the
+displayed compartment. See the [classifier example](../examples/classifiers.ink).

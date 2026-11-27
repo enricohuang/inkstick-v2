@@ -52,7 +52,12 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     const caption = node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label;
     // UML 2.5.1 §9.8.4 uses an underlined instance heading. Layout still
     // measures the text and keeps the class-like label separate from the ID.
-    const header = wrapMeasured(caption, 340, text).map(value => ({ text: value, underline: node.kind === 'object' }));
+    const keywords: Partial<Record<DiagramNode['kind'], string>> = {
+      interface: '«interface»', enumeration: '«enumeration»', datatype: '«dataType»',
+    };
+    const keyword = keywords[node.kind];
+    const header = [...(keyword ? [keyword] : []), ...wrapMeasured(caption, 340, text)]
+      .map(value => ({ text: value, underline: node.kind === 'object' }));
     const compartments = node.kind === 'package' ? [] : measureCompartments(node, diagram, text);
     const width = Math.max(
       node.kind === 'package' ? 144 : 192,

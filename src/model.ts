@@ -3,7 +3,7 @@ import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
 export const graphTypes = ['class', 'object', 'package'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
-export const nodeKinds = ['class', 'object', 'package'] as const;
+export const nodeKinds = ['class', 'object', 'package', 'interface', 'enumeration', 'datatype'] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge',
 ] as const;

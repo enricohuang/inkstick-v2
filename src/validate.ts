@@ -88,6 +88,10 @@ export function validateModel(input: unknown): ValidationResult {
       add('classifier-endpoint', path, 'This class relationship requires classifier endpoints, not packages, notes, states or groups.',
         'Use a link with linkNotation for instance presentation.');
     }
+    if (edge.kind === 'generalization' && nodes.get(edge.from)?.kind === 'interface' &&
+        nodes.has(edge.to) && nodes.get(edge.to)?.kind !== 'interface') {
+      add('interface-generalization', path, 'An interface may only generalize another interface.');
+    }
     if (edge.kind === 'generalization' && edge.from === edge.to) {
       add('self-generalization', path, 'An element cannot generalize itself.');
     }

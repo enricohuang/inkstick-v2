@@ -7,11 +7,11 @@ export interface Notation {
 }
 
 export const notation: Record<GraphType, Notation> = {
-  class: { nodes: ['class', 'object', 'package'], edges: relationKinds.filter(kind => kind !== 'import' && kind !== 'merge'), direction: 'down' },
+  class: { nodes: ['class', 'object', 'package', 'interface', 'enumeration', 'datatype'], edges: relationKinds.filter(kind => kind !== 'import' && kind !== 'merge'), direction: 'down' },
   object: {
     nodes: ['object', 'package'], edges: ['link', 'association', 'directed-association', 'dependency', 'realization'], direction: 'right',
   },
-  package: { nodes: ['package', 'class'], edges: ['dependency', 'realization', 'import', 'merge'], direction: 'right' },
+  package: { nodes: ['package', 'class', 'interface', 'enumeration', 'datatype'], edges: ['dependency', 'realization', 'import', 'merge'], direction: 'right' },
 };
 
 export function defaultRelation(type: GraphType): RelationKind {

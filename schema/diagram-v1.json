@@ -73,7 +73,10 @@
                 "enum": [
                   "class",
                   "object",
-                  "package"
+                  "package",
+                  "interface",
+                  "enumeration",
+                  "datatype"
                 ]
               },
               "parent": {

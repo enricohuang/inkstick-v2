@@ -42,3 +42,7 @@ Write slot captions in `attributes` and connect ordinary instances by `link`.
 Author a Package scope with a `kind: "package"` node and use its ID as the
 children's `parent`. Parent IDs must name packages and form an acyclic tree.
 The builder exposes `package(id)` and `within(id, callback)`.
+
+Use `interface`, `enum` and `datatype` to declare additional classifiers
+inside Class and Package text. An Interface can define operation signatures.
+Use `..|>` to draw a realization from an implementing classifier.
