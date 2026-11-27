@@ -53,14 +53,17 @@ export const nativeXmiCapabilities = Object.freeze({
   coreMetamodelMapping: true,
   sourceBoundPreservation: true,
   passiveVendorExtensions: true,
-  appliedProfiles: false,
-  appliedProfileNativeVersions: Object.freeze([] as const),
+  appliedProfiles: true as boolean,
+  appliedProfileNativeVersions: Object.freeze(['2.5.1'] as const),
   uuidReconciliation: false,
   anonymousDefinitions: false,
   fullModelValidation: false,
   fullInterchangeConformance: false,
 } as const);
-export const nativeXmiCapabilitiesFor = (_info: NativeXmiProfileInfo): typeof nativeXmiCapabilities => nativeXmiCapabilities;
+export const nativeXmiCapabilitiesFor = (info: NativeXmiProfileInfo): typeof nativeXmiCapabilities =>
+  info.umlVersion === '2.5.1'
+    ? nativeXmiCapabilities
+    : Object.freeze({ ...nativeXmiCapabilities, appliedProfiles: false });
 export interface NativeXmiLimits {
   readonly maxBytes: number;
   readonly maxDepth: number;
@@ -101,6 +104,23 @@ export interface NativeXmiPreservation {
     readonly name: string;
     readonly index: number;
   }[];
+  readonly profileCarrier?: true;
+  /** Source-bound carrier policy only;native roles/values remain primary XML. */
+  readonly profileCarrierVersion?: 2;
+  readonly profileValues?: readonly {
+    readonly instance: UmlModelIdentity;
+    readonly property: UmlModelIdentity;
+    readonly values: readonly UmlModelAtom[];
+    readonly reason: 'reference-spelling' | 'real-approximation';
+  }[];
+  readonly profileOrder?: {
+    readonly instances: readonly UmlModelIdentity[];
+    readonly bindings: readonly UmlModelIdentity[];
+    readonly tags: readonly {
+      readonly instance: UmlModelIdentity;
+      readonly properties: readonly UmlModelIdentity[];
+    }[];
+  };
 }
 export interface NativeXmiExtension {
   readonly resource: string;
@@ -142,6 +162,8 @@ export interface NativeXmiImport {
 export interface NativeXmiExportOptions {
   readonly profile: NativeXmiProfileId;
   readonly limits?: Partial<NativeXmiLimits>;
+  readonly maxProfileSteps?: number;
+  readonly completeApplications?: boolean;
   readonly lossMode?: 'strict' | 'allow';
   readonly extensions?: readonly NativeXmiExtension[];
   readonly extensionDecision?: 'reject' | 'preserve' | 'drop';
@@ -149,5 +171,8 @@ export interface NativeXmiExportOptions {
 
 export interface NativeXmiImportOptions {
   readonly limits?: Partial<NativeXmiLimits>;
+  readonly expandedProfiles?: boolean;
+  readonly maxProfileSteps?: number;
+  readonly completeApplications?: boolean;
   readonly identities?: NativeXmiIdentityOptions;
 }

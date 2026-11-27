@@ -64,7 +64,7 @@ const capabilities = immutableData({
   uuidLinks: 'supplied-document-single-uuid-xpointer',
   anonymousDefinitions: true,
   anonymousImportOption: 'anonymousContained:true',
-  profileInstanceUuidAttributes: false,
+  profileInstanceUuidAttributes: true,
   uuidExport: false,
   fullAspectReconciliation: false,
   fullInterchangeConformance: false,

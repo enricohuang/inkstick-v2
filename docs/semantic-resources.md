@@ -393,3 +393,23 @@ anonymous contained definitions under the UML 2.5.1 profile, select
 `identities: { version: 1, reconcileUuids: true }` and add
 `anonymousContained: true` for the latter. Links resolve within the supplied
 documents. The importer returns their source locations.
+
+### Stereotype applications in primary XML
+
+Under the UML 2.5.1 mapping, each application is a classifier instance in
+the Profile namespace. The XML field for the selected role can be
+`base_StateMachine` or `base_Class`, for example. Its `xmi:idref` or `href`
+points to the base element. The field name identifies the active role even
+when the target conforms to both candidates. [OMG UML 2.5.1 §§12.3.3.6 and 12.4.9.6](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/xmi-audit-profile.mjs
+```
+
+The [Audit example](../examples/semantic/xmi-audit-profile.mjs) exports two
+instances of one stereotype and reads them from primary XML. Use
+`{ expandedProfiles: true }` when importing raw XML for a version 2
+carrier. When importing a whole bundle, the source-bound manifest records
+the carrier version. Set `completeApplications: true` for either operation
+to verify required Extension roles. `maxProfileSteps` bounds work for
+expanded mappings independently of the XML reader's limits.

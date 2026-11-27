@@ -1,4 +1,10 @@
 import { createHash } from 'node:crypto';
+import {
+  profileXmiWork,
+  expandedProfileImport,
+  completeProfileApplications,
+  type NativeProfileXmiWork,
+} from './profile-xmi-work.js';
 import { z } from 'zod';
 import type { Element } from '@xmldom/xmldom';
 import { XmlWriter } from '../export/xml.js';
@@ -7,10 +13,13 @@ import { immutableData } from './immutable.js';
 import { NativeOwnershipIndex, type UmlModelIdentity } from './ownership.js';
 import { NativeStoredPropertyIndex, nativeRealValueKey } from './properties.js';
 import { NativeReferenceRelations } from './relations.js';
+import { NativeProfileApplicationIndex } from './profile-applications.js';
+import { NativeProfileXmiWriter, importProfileXmi, type PendingProfileXmi } from './profile-xmi.js';
 import {
   parseUmlModelJson,
   readSemanticJson,
   semanticResourceUriSchema,
+  semanticAtomSchema,
   SemanticDataError,
   type SemanticDiagnostic,
   type UmlModelAtom,
@@ -124,6 +133,25 @@ const preservationSchema = z.strictObject({
   explicitLocalReferences: z.array(
     z.strictObject({ owner: identitySchema, name: z.string().min(1), index: z.number().int().min(0) }),
   ),
+  profileCarrier: z.literal(true).optional(),
+  profileCarrierVersion: z.literal(2).optional(),
+  profileValues: z
+    .array(
+      z.strictObject({
+        instance: identitySchema,
+        property: identitySchema,
+        values: z.array(semanticAtomSchema),
+        reason: z.enum(['reference-spelling', 'real-approximation']),
+      }),
+    )
+    .optional(),
+  profileOrder: z
+    .strictObject({
+      instances: z.array(identitySchema),
+      bindings: z.array(identitySchema),
+      tags: z.array(z.strictObject({ instance: identitySchema, properties: z.array(identitySchema) })),
+    })
+    .optional(),
 });
 const bundleSchema = z.strictObject({
   format: z.literal('inkstick.uml-xmi-bundle').optional(),
@@ -161,7 +189,16 @@ function dataError(error: unknown, code: string, message: string): never {
   if (error instanceof SemanticDataError) throw error;
   xmiError('unsupported-capability', code, message + (error instanceof Error ? ' ' + error.message : ''));
 }
-function admitted(document: UmlModelDocument, info: NativeXmiProfileInfo): NativeOwnershipIndex {
+interface ProfileAdmission {
+  work?: NativeProfileXmiWork;
+  profiles?: NativeProfileApplicationIndex;
+  completeApplications?: boolean;
+}
+function admitted(
+  document: UmlModelDocument,
+  info: NativeXmiProfileInfo,
+  profile?: ProfileAdmission,
+): NativeOwnershipIndex {
   if (document.umlVersion !== info.umlVersion)
     xmiError(
       'unsupported-capability',
@@ -171,12 +208,16 @@ function admitted(document: UmlModelDocument, info: NativeXmiProfileInfo): Nativ
   new NativeStoredPropertyIndex(document).assertStoredProperties();
   const ownership = new NativeOwnershipIndex(document);
   new NativeReferenceRelations(document);
-  if (document.profileData || document.resources.some(resource => resource.elements.some(element => element.metaclass === 'ProfileApplication'))) {
-    xmiError(
-      'unsupported-capability',
-      'profile-xmi-unavailable',
-      'Applied Profile instances require a UML profile mapping.',
-    );
+  if (document.profileData || profile?.completeApplications) {
+    const profiles =
+      profile?.profiles ??
+      new NativeProfileApplicationIndex(document, {
+        maxSteps: profile?.work?.maxSteps,
+        consumeWork: profile?.work?.spend,
+        completeApplications: profile?.completeApplications,
+      });
+    profiles.assertApplications();
+    if (profile) profile.profiles = profiles;
   }
   return ownership;
 }
@@ -233,13 +274,24 @@ export function exportNativeXmi(input: unknown, options: NativeXmiExportOptions)
       'xmi-model-element-limit',
       'The model exceeds the explicit element limit.',
     );
-  const ownership = admitted(document, info),
+  const work = profileXmiWork(document.profileData?.version === 2, options.maxProfileSteps),
+    complete = completeProfileApplications(options.completeApplications),
+    profileAdmission: ProfileAdmission | undefined =
+      work || complete ? { work, completeApplications: complete } : undefined;
+  const ownership = admitted(document, info, profileAdmission),
     nodes = new Map<string, ModelNode>(),
     idMaps = new Map<string, Map<string, string>>(),
     locations = new Map<string, string>();
   for (const [ri, resource] of document.resources.entries()) {
     locations.set(resource.uri, 'file:///inkstick-xmi/resource-' + ri + '.xmi');
-    idMaps.set(resource.uri, nativeXmlIds(resource.elements.map(element => element.id)));
+    idMaps.set(
+      resource.uri,
+      nativeXmlIds([
+        ...resource.elements.map((e) => e.id),
+        ...(document.profileData?.instances.filter((s) => s.resource === resource.uri).map((s) => s.id) ??
+          []),
+      ]),
+    );
     for (const [ei, element] of resource.elements.entries()) {
       const identity = { resource: resource.uri, ref: element.id };
       nodes.set(key(identity), { identity, element, path: '/resources/' + ri + '/elements/' + ei });
@@ -248,6 +300,14 @@ export function exportNativeXmi(input: unknown, options: NativeXmiExportOptions)
   const properties: NativeXmiPropertyPreservation[] = [],
     explicitLocalReferences: NativeXmiPreservation['explicitLocalReferences'][number][] = [],
     diagnostics: SemanticDiagnostic[] = [];
+  const profileXml = document.profileData
+    ? new NativeProfileXmiWriter(
+        document,
+        options,
+        diagnostics,
+        profileAdmission ? { index: profileAdmission.profiles, work } : undefined,
+      )
+    : undefined;
   const candidates = new Map<string, Nesting[]>(),
     nesting = new Map<string, Nesting>();
   for (const node of nodes.values())
@@ -428,9 +488,10 @@ export function exportNativeXmi(input: unknown, options: NativeXmiExportOptions)
         emit(depth, e.xml);
       }
     };
-    const emitted = new Set<string>();
     // XMI ptc/2014-09-21 §§7.6.1–7.6.3 and 7.8.5–7.8.6 distinguish
-    // source IDs, typed objects, composite definitions and linked references.
+    // nested definitions from references. Only the owning composite emits
+    // a local definition. Other relationships use idref or a document href.
+    const emitted = new Set<string>();
     const writeNode = (identity: UmlModelIdentity, tag: string, depth: number) => {
       const node = nodes.get(key(identity))!;
       if (emitted.has(identity.ref))
@@ -546,7 +607,7 @@ export function exportNativeXmi(input: unknown, options: NativeXmiExportOptions)
       emit(depth, '</' + tag + '>', node.path);
     };
     emit(0, '<?xml version="1.0" encoding="UTF-8"?>');
-    emit(0, '<xmi:XMI' + attrs({ 'xmlns:xmi': XMI, 'xmlns:uml': UML }) + '>');
+    emit(0, '<xmi:XMI' + attrs({ 'xmlns:xmi': XMI, 'xmlns:uml': UML, ...profileXml?.namespaces }) + '>');
     for (const element of resource.elements) {
       const identity = { resource: resource.uri, ref: element.id },
         edge = nesting.get(key(identity));
@@ -558,6 +619,24 @@ export function exportNativeXmi(input: unknown, options: NativeXmiExportOptions)
         'unserialized-native-element',
         'A native element was not reachable through a serializable containment basis.',
       );
+    profileXml?.write(
+      resource.uri,
+      writer,
+      emit,
+      (id) => idMaps.get(id.resource)!.get(id.ref)!,
+      (target, from) => {
+        const xmlId = idMaps.get(target.resource)?.get(target.ref);
+        if (!xmlId)
+          xmiError(
+            'unresolved-resource',
+            'xmi-target-unavailable',
+            'A profile value/base target has no XML identity.',
+          );
+        return target.resource === from
+          ? { 'xmi:idref': xmlId }
+          : { href: locations.get(target.resource)!.split('/').at(-1)! + '#' + encodeURIComponent(xmlId) };
+      },
+    );
     emitExtensions(undefined, 1);
     emit(0, '</xmi:XMI>');
     const xml = writer.toString();
@@ -585,6 +664,21 @@ export function exportNativeXmi(input: unknown, options: NativeXmiExportOptions)
     })),
     properties,
     explicitLocalReferences,
+    ...(profileXml
+      ? {
+          profileCarrier: true,
+          ...(document.profileData!.version === 2 ? { profileCarrierVersion: 2 as const } : {}),
+          profileValues: profileXml.values,
+          profileOrder: {
+            instances: document.profileData!.instances.map((s) => ({ resource: s.resource, ref: s.id })),
+            bindings: document.profileData!.bindings.map((b) => b.application),
+            tags: document.profileData!.instances.map((s) => ({
+              instance: { resource: s.resource, ref: s.id },
+              properties: s.values.map((v) => v.property),
+            })),
+          },
+        }
+      : {}),
   };
   return immutableData({
     format: 'inkstick.uml-xmi-bundle',
@@ -616,6 +710,21 @@ export function importNativeXmi(input: unknown, options: NativeXmiImportOptions 
   const bundle = parsed.data,
     limits = xmiLimits(options.limits),
     preservation = bundle.preservation as NativeXmiPreservation | undefined;
+  if (preservation?.profileCarrierVersion === 2 && !preservation.profileCarrier)
+    xmiError(
+      'malformed-transport',
+      'profile-carrier-preservation',
+      'A preserved carrier version requires its source-bound carrier marker.',
+    );
+  const expanded = expandedProfileImport(options.expandedProfiles, preservation?.profileCarrierVersion),
+    work = profileXmiWork(expanded, options.maxProfileSteps),
+    complete = completeProfileApplications(options.completeApplications);
+  if (expanded && info.umlVersion !== '2.5.1')
+    xmiError(
+      'unsupported-capability',
+      'profile-native-version',
+      'Expanded profile XML requires the exact native2.5.1profile;no edition relabeling is applied.',
+    );
   if (bundle.resources.reduce((n, r) => n + Buffer.byteLength(r.xml), 0) > limits.maxBytes)
     xmiError(
       'malformed-transport',
@@ -697,6 +806,8 @@ export function importNativeXmi(input: unknown, options: NativeXmiImportOptions 
       [],
     nodeOrigins = new Map<string, NativeXmiOrigin['source']>();
   const proxyTypes: { target: UmlModelIdentity; expected: string; source: NativeXmiOrigin['source'] }[] = [];
+  const profileObjects: PendingProfileXmi[] = [],
+    profileOrigins: NativeXmiOrigin[] = [];
   let modelElements = 0;
   for (const resource of bundle.resources) {
     const name = resource.sourceName ?? resource.documentUri,
@@ -1167,12 +1278,51 @@ export function importNativeXmi(input: unknown, options: NativeXmiImportOptions 
     };
     const rootObject = (e: Element) => {
       if (e.namespaceURI !== UML) {
-        return fail(
-          e,
-          'unsupported-capability',
-          'unsupported-native-model-namespace',
-          'Expected UML definitions in the selected namespace.',
-        );
+        if (info.umlVersion !== '2.5.1')
+          return fail(
+            e,
+            'unsupported-capability',
+            'unsupported-native-model-namespace',
+            'Applied profiles are supported only for native UML2.5.1; releases are not aliased.',
+          );
+        if (++modelElements > limits.maxElements)
+          return fail(
+            e,
+            'malformed-transport',
+            'xmi-model-element-limit',
+            'Native and profile instances exceed the explicit element limit.',
+          );
+        const raw = e.getAttributeNS(XMI, 'id'),
+          xmlId = raw === null ? null : xmlSpace(raw);
+        if (!xmlId || !isNativeXmlId(xmlId))
+          return fail(
+            e,
+            'unsupported-capability',
+            'anonymous-profile-instance-unavailable',
+            'Profile classifier instances require an explicit valid XML identity.',
+          );
+        if (xmlIds.get(resource.uri)!.has(xmlId))
+          return fail(e, 'malformed-transport', 'duplicate-xmi-id', 'An XML identity is defined twice.');
+        xmlIds.get(resource.uri)!.add(xmlId);
+        if (preservation && !maps.get(resource.uri)!.has(xmlId))
+          return fail(
+            e,
+            'malformed-transport',
+            'preservation-id-map',
+            'A profile instance has no preservation identity.',
+          );
+        const identity = { resource: resource.uri, ref: maps.get(resource.uri)?.get(xmlId) ?? xmlId };
+        nodeOrigins.set(key(identity), origin(e));
+        identities?.definition(resource, e, identity);
+        profileObjects.push({
+          identity,
+          element: e,
+          source: origin(e),
+          sourceAt: origin,
+          reference: ref,
+          ...(identities ? { identities: true as const } : {}),
+        });
+        return;
       }
       readNode(e, e.localName ?? e.tagName);
     };
@@ -1232,7 +1382,8 @@ export function importNativeXmi(input: unknown, options: NativeXmiImportOptions 
       const list = records.get(resource.uri)!,
         ids = new Set(list.map((n) => n.id));
       if (
-        ids.size !== resource.identities.length ||
+        ids.size + profileObjects.filter((o) => o.identity.resource === resource.uri).length !==
+          resource.identities.length ||
         resource.elementOrder.length !== ids.size ||
         new Set(resource.elementOrder).size !== ids.size ||
         resource.elementOrder.some((id) => !ids.has(id))
@@ -1351,14 +1502,58 @@ export function importNativeXmi(input: unknown, options: NativeXmiImportOptions 
       values![item.index] = { ref: value.ref, resource: item.owner.resource };
     }
   }
-  let model: UmlModelDocument | undefined;
+  let model: UmlModelDocument | undefined,
+    profileAdmission: ProfileAdmission | undefined =
+      work || complete ? { work, completeApplications: complete } : undefined;
   try {
     model = basicModel();
-    admitted(model, info);
+    if (
+      profileObjects.length ||
+      preservation?.profileCarrier ||
+      model.resources.some((r) => r.elements.some((e) => e.metaclass === 'ProfileApplication')) ||
+      (complete && expanded)
+    ) {
+      const profiled = importProfileXmi(model, profileObjects, preservation, {
+        expandedProfiles: expanded,
+        work,
+        completeApplications: complete,
+      });
+      model = profiled.model;
+      if (profiled.analysis)
+        profileAdmission = { work, profiles: profiled.analysis, completeApplications: complete };
+      profileOrigins.push(...profiled.origins);
+      for (const diagnostic of profiled.diagnostics)
+        if (
+          !diagnostics.some(
+            (d) =>
+              d.code === diagnostic.code &&
+              d.elementId === diagnostic.elementId &&
+              d.resourceUri === diagnostic.resourceUri,
+          )
+        )
+          diagnostics.push(diagnostic);
+    }
+    admitted(model, info, profileAdmission);
   } catch (error) {
     if (error instanceof SemanticDataError) {
       const sourceFor = (d: SemanticDiagnostic) => {
         if (d.source) return d.source;
+        if (d.path.startsWith('/profileData')) {
+          const at = /^\/profileData\/instances\/(\d+)/.exec(d.path),
+            instance = at ? model?.profileData?.instances[Number(at[1])] : undefined;
+          return (
+            profileOrigins.find((o) => o.path === d.path)?.source ??
+            (instance
+              ? nodeOrigins.get(key({ resource: instance.resource, ref: instance.id }))
+              : undefined) ??
+            profileObjects.find(
+              (o) => o.identity.ref === d.elementId && o.identity.resource === d.resourceUri,
+            )?.source ??
+            (d.elementId && d.resourceUri
+              ? nodeOrigins.get(key({ resource: d.resourceUri, ref: d.elementId }))
+              : undefined)
+          );
+        }
         const match = /^\/resources\/(\d+)\/elements\/(\d+)(?:\/properties\/([^/]+)(?:\/(\d+))?)?/.exec(
           d.path,
         );
@@ -1384,7 +1579,7 @@ export function importNativeXmi(input: unknown, options: NativeXmiImportOptions 
     throw error;
   }
   const modelSha = nativeXmiModelHash(model!),
-    origins: NativeXmiOrigin[] = [];
+    origins: NativeXmiOrigin[] = [...profileOrigins];
   const usesByNode = new Map<string, typeof uses>();
   for (const use of uses) {
     const id = key(use.node.identity),
