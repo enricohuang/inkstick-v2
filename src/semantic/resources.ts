@@ -41,7 +41,7 @@ export interface UmlStereotypeApplication {
   readonly stereotype:UmlProfileIdentity;readonly base:UmlProfileIdentity;
   /**
    * The expanded carrier identifies the selected base property by resource
-   * and ID. UML 2.5.1 §12.4.9.5 limits an application to one active role.
+   * and ID. UML 2.5.1 §12.4.9.6 limits an application to one active role.
    * The native validator checks that rule after the carrier is admitted.
    */
   readonly baseProperties?:readonly UmlProfileIdentity[];

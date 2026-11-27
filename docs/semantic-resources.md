@@ -338,3 +338,14 @@ empty collection is checked against the tag multiplicity. Expanded instances
 can use inherited Properties and qualified reference tags.
 [Audit tag values](../examples/semantic/audit-tag-values.mjs) reads an inherited
 Integer default from an expanded carrier.
+
+Apply a Profile to a native Package with `applyNativeUmlProfile()`. Use
+`applyNativeUmlStereotype()` to create a concrete instance and, when several
+roles are compatible, pass one base Property in `baseProperties`. Each
+expanded instance stores exactly one active role. `NativeProfileApplicationIndex`
+checks the Package scope, definition hash, base role and tag values. Pass
+`{ completeApplications: true }` to check required roles before publication.
+
+Run [apply-audit-profile.mjs](../examples/semantic/apply-audit-profile.mjs) to
+select the StateMachine role for an Audit stereotype instance. See OMG UML
+2.5.1 §§12.3.3.3, 12.3.3.6 and 12.4.9.6.

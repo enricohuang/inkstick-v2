@@ -73,3 +73,7 @@ export {
   type NativeExpandedStereotypeDefinition, type NativeProfileExtensionBinding,
 } from './semantic/profiles.js';
 export { NativeProfileTagIndex, type NativeProfileTagReport, type NativeTagDomain, type NativeTagDefinition, type NativeTaggedValues } from './semantic/profile-tags.js';
+export {
+  NativeProfileApplicationIndex, applyNativeUmlProfile, applyNativeUmlStereotype,
+  type NativeProfileApplicationInfo, type NativeStereotypeApplicationInfo, type NativeProfileApplicationReport,
+} from './semantic/profile-applications.js';
