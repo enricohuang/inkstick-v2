@@ -1,5 +1,5 @@
 import { DiagramError, type Diagnostic } from './diagnostics.js';
-import { DiagramSchema, type Diagram, type GraphDiagram } from './model.js';
+import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram } from './model.js';
 import { supportedUmlVersions } from './uml.js';
 
 export interface ValidationResult {
@@ -28,6 +28,7 @@ export function validateModel(input: unknown): ValidationResult {
   }
 
   const diagram = parsed.data;
+  if (diagram.type === 'sequence') return validateSequence(diagram);
   const diagnostics: Diagnostic[] = [];
   const add = (code: string, path: string, message: string, hint?: string) => {
     diagnostics.push({ severity: 'error', code, path, message, ...(hint && { hint }) });
@@ -66,6 +67,36 @@ export function parseModel(input: unknown): Diagram {
   const result = validateModel(input);
   if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics);
   return result.diagram;
+}
+
+function validateSequence(diagram: SequenceDiagram): ValidationResult {
+  const diagnostics: Diagnostic[] = [];
+  const add = (code: string, path: string, message: string, hint?: string) => {
+    diagnostics.push({ severity: 'error', code, path, message, ...(hint && { hint }) });
+  };
+  if (!diagram.participants.length && !diagram.emptyView &&
+      !(diagram.events.length === 0 && !diagram.numbering && (diagram.title || diagram.description))) {
+    add('sequence-empty-view', 'participants', 'A sequence needs visible participants or a mainframe-only view.',
+      'Declare a participant, write a message to infer its participants, or supply a mainframe heading.');
+  }
+  const ids = new Set<string>();
+  for (const [index, participant] of diagram.participants.entries()) {
+    if (ids.has(participant.id)) add('duplicate-id', `participants.${index}.id`, `Duplicate participant "${participant.id}".`);
+    ids.add(participant.id);
+  }
+  const messages = new Set<string>();
+  for (const [index, event] of diagram.events.entries()) {
+    const path = `events.${index}`;
+    if (event.id !== undefined) {
+      if (messages.has(event.id)) add('duplicate-id', `${path}.id`, `Duplicate message style ID "${event.id}".`,
+        'Give each message a distinct style ID; reuse styleClasses for a shared paint.');
+      messages.add(event.id);
+    }
+    for (const end of ['from', 'to'] as const) {
+      if (!ids.has(event[end])) add('unknown-participant', `${path}.${end}`, `Unknown participant "${event[end]}".`);
+    }
+  }
+  return { ok: diagnostics.length === 0, diagram, diagnostics };
 }
 
 function hasGeneralizationCycle(diagram: GraphDiagram): boolean {

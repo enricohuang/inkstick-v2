@@ -50,8 +50,9 @@ test('duplicate node identities and cyclic generalizations are diagnosed', () =>
 
 test('the published input schema declares v1 Class input and default spacing', async () => {
   const schema = JSON.parse(await readFile(new URL('../schema/diagram-v1.json', import.meta.url), 'utf8'));
-  assert.equal(schema.properties.version.const, 1);
-  assert.deepEqual(schema.properties.type.enum, ['class']);
-  assert.equal(schema.properties.spacing.default, 64);
-  assert.equal(schema.additionalProperties, false);
+  const graph = (schema.oneOf ?? schema.anyOf).find(option => option.properties.type.enum?.includes('class'));
+  assert.equal(graph.properties.version.const, 1);
+  assert.deepEqual(graph.properties.type.enum, ['class']);
+  assert.equal(graph.properties.spacing.default, 64);
+  assert.equal(graph.additionalProperties, false);
 });

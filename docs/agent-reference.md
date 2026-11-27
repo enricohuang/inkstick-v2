@@ -12,3 +12,7 @@ Start with the [Class example](../examples/class.json) and check the
 For compact Class text, start with [the equivalent source](../examples/class.ink).
 Use `class ID` for a declaration and `Specific --|> General` for a
 generalization. Assign a separate display label with `class "Display" as ID`.
+
+For a Sequence model, list the lifelines in `participants` in display order
+and the messages in `events` in conversation order. Each message uses `from`
+for its sender and `to` for its receiver. See the [lookup and reply example](../examples/sequence.json).

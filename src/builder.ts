@@ -1,4 +1,9 @@
-import type { DiagramOptions, EdgeOptions, GraphDiagram, GraphInput, GraphType, NodeKind, NodeOptions } from './model.js';
+import type { z } from 'zod';
+import {
+  MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
+  type GraphType, type MessageEndpoint, type NodeKind, type NodeOptions, type ParticipantSchema,
+  type SequenceDiagram, type SequenceInput,
+} from './model.js';
 import { defaultRelation } from './registry.js';
 import { parseModel } from './validate.js';
 
@@ -38,7 +43,7 @@ export class GraphBuilder {
   }
 
   build(): GraphDiagram {
-    return parseModel(this.data);
+    return parseModel(this.data) as GraphDiagram;
   }
 
   toJSON(): GraphDiagram {
@@ -46,6 +51,43 @@ export class GraphBuilder {
   }
 }
 
-export function diagram(type: GraphType, options: DiagramOptions = {}): GraphBuilder {
-  return new GraphBuilder(type, options);
+type SequenceOptions = Omit<SequenceInput, 'type' | 'participants' | 'events'>;
+type ParticipantOptions = Omit<z.input<typeof ParticipantSchema>, 'id' | 'label'>;
+type MessageOptions = Omit<z.input<typeof MessageSchema>, 'type' | 'from' | 'to' | 'label'>;
+
+export class SequenceBuilder {
+  private readonly data: SequenceInput;
+
+  constructor(options: SequenceOptions = {}) {
+    this.data = { ...options, type: 'sequence', participants: [], events: [] };
+  }
+
+  participant(id: string, label = id, options: ParticipantOptions = {}): this {
+    this.data.participants.push({ id, label, ...options });
+    return this;
+  }
+
+  message(from: MessageEndpoint, to: MessageEndpoint, label: string, options: MessageOptions = {}): this {
+    this.data.events.push(MessageSchema.parse({ type: 'message', from, to, label, ...options }));
+    return this;
+  }
+
+  emptyView(): this {
+    this.data.emptyView = true;
+    return this;
+  }
+
+  build(): SequenceDiagram {
+    return parseModel(this.data) as SequenceDiagram;
+  }
+
+  toJSON(): SequenceDiagram {
+    return this.build();
+  }
+}
+
+export function diagram(type: 'sequence', options?: SequenceOptions): SequenceBuilder;
+export function diagram(type: GraphType, options?: DiagramOptions): GraphBuilder;
+export function diagram(type: 'sequence' | GraphType, options: SequenceOptions | DiagramOptions = {}): SequenceBuilder | GraphBuilder {
+  return type === 'sequence' ? new SequenceBuilder(options) : new GraphBuilder(type, options);
 }

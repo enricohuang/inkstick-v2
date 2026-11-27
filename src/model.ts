@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 
 export const graphTypes = ['class'] as const;
-export const diagramTypes = graphTypes;
+export const diagramTypes = [...graphTypes, 'sequence'] as const;
 export const nodeKinds = ['class'] as const;
 export const relationKinds = ['association', 'generalization'] as const;
 export type GraphType = typeof graphTypes[number];
@@ -50,7 +50,7 @@ export const EdgeSchema = z.strictObject({
 export type DiagramEdge = z.infer<typeof EdgeSchema>;
 export type EdgeOptions = Omit<z.input<typeof EdgeSchema>, 'from' | 'to' | 'kind'>;
 
-export const GraphSchema = z.strictObject({
+const common = {
   version: z.literal(1).default(1),
   umlVersion: z.enum(supportedUmlVersions).default(defaultUmlVersion),
   title: text.default(''),
@@ -59,6 +59,10 @@ export const GraphSchema = z.strictObject({
   titleAlignment: z.enum(['left', 'center', 'right']).default('center'),
   theme: z.literal('paper').default('paper'),
   seed: z.number().int().min(1).max(2147483647).default(23),
+};
+
+export const GraphSchema = z.strictObject({
+  ...common,
   type: z.enum(graphTypes),
   nodes: z.array(NodeSchema),
   edges: z.array(EdgeSchema).default([]),
@@ -70,6 +74,41 @@ export type GraphDiagram = z.infer<typeof GraphSchema>;
 export type GraphInput = z.input<typeof GraphSchema>;
 export type DiagramOptions = Omit<GraphInput, 'type' | 'nodes' | 'edges'>;
 
-export const DiagramSchema = GraphSchema;
-export type Diagram = GraphDiagram;
-export type DiagramInput = GraphInput;
+export const participantKinds = ['participant'] as const;
+export const ParticipantSchema = z.strictObject({
+  id,
+  label: text.optional(),
+  kind: z.enum(participantKinds).default('participant'),
+});
+export type Participant = z.infer<typeof ParticipantSchema>;
+
+export const MessageEndpointSchema = id;
+export type MessageEndpoint = z.infer<typeof MessageEndpointSchema>;
+export const MessageSchema = z.strictObject({
+  id: id.optional(),
+  type: z.literal('message'),
+  // UML 2.5.1 §17.4.3.5 distinguishes the send and receive ends.
+  // Participant column order cannot determine message direction.
+  from: MessageEndpointSchema,
+  to: MessageEndpointSchema,
+  label: text.default(''),
+  kind: z.enum(['sync', 'async', 'reply']).default('sync'),
+});
+export type Message = z.infer<typeof MessageSchema>;
+export const SequenceEventSchema = MessageSchema;
+export type SequenceEvent = Message;
+export type SequenceEventInput = z.input<typeof SequenceEventSchema>;
+export const SequenceSchema = z.strictObject({
+  ...common,
+  type: z.literal('sequence'),
+  participants: z.array(ParticipantSchema),
+  events: z.array(SequenceEventSchema),
+  emptyView: z.literal(true).optional(),
+  numbering: z.boolean().default(false),
+});
+export type SequenceDiagram = z.infer<typeof SequenceSchema>;
+export type SequenceInput = z.input<typeof SequenceSchema>;
+
+export const DiagramSchema = z.discriminatedUnion('type', [GraphSchema, SequenceSchema]);
+export type Diagram = z.infer<typeof DiagramSchema>;
+export type DiagramInput = z.input<typeof DiagramSchema>;

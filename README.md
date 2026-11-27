@@ -71,6 +71,19 @@ node dist/cli.js render output/class.model.json -o output/class.svg
 The package provides the `inkstick` binary for the same commands. Pass `-` to
 read stdin and omit `-o` to write piped results to stdout.
 
+## Sequence diagrams from JSON and JavaScript
+
+[Sequence JSON](examples/sequence.json) records the participants and ordered
+messages of a lookup and reply. The builder example checks that JavaScript
+produces the same canonical model.
+
+```sh
+node examples/sequence-builder.mjs
+```
+
+The [coverage table](docs/coverage.md) lists the available renderer and
+authoring paths.
+
 ## Attribution
 
 The Class generalization semantics follow §9.2.3.2 and §9.9.4.8 of the

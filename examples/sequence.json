@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Reader", "label": "Reader" },
+    { "id": "Library", "label": "Library" }
+  ],
+  "events": [
+    { "type": "message", "from": "Reader", "to": "Library", "label": "lookup" },
+    { "type": "message", "from": "Library", "to": "Reader", "label": "found", "kind": "reply" }
+  ]
+}

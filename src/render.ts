@@ -1,4 +1,4 @@
-import { GraphBuilder } from './builder.js';
+import { GraphBuilder, SequenceBuilder } from './builder.js';
 import type { Diagnostic } from './diagnostics.js';
 import type { RenderOptions, RendererName } from './render/backend.js';
 import { renderGraph, type DocumentLayout, type GraphLayout } from './render/graph.js';
@@ -15,7 +15,8 @@ export interface RenderResult {
 }
 
 export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
-  const diagram = input instanceof GraphBuilder ? input.build() : parseDiagram(input);
+  const diagram = input instanceof GraphBuilder || input instanceof SequenceBuilder ? input.build() : parseDiagram(input);
+  if (diagram.type === 'sequence') throw new RangeError('SVG rendering currently supports Class diagrams.');
   return { ...await renderGraph(diagram, options), renderer: options.renderer ?? 'inkstick', diagnostics: [] };
 }
 

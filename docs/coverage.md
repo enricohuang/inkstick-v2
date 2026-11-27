@@ -3,6 +3,7 @@
 | Family | Canonical JSON and builder | SVG |
 | --- | --- | --- |
 | Class | Named Classes, Association and Generalization | Measured Class boxes and orthogonal connections |
+| Sequence | Ordered participants and sync, async and reply messages | Planned |
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout
 preferences describe placement. The renderer uses bundled Kalam for both label
