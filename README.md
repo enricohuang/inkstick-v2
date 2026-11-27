@@ -71,6 +71,13 @@ node dist/cli.js render output/class.model.json -o output/class.svg
 The package provides the `inkstick` binary for the same commands. Pass `-` to
 read stdin and omit `-o` to write piped results to stdout.
 
+Check an input or retrieve its JSON Schema from the command line.
+
+```sh
+node dist/cli.js validate examples/class.ink --json
+node dist/cli.js schema -o output/diagram.schema.json
+```
+
 ## Sequence diagrams
 
 [Sequence JSON](examples/sequence.json) records the participants and ordered

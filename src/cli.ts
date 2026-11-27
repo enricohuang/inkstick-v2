@@ -2,10 +2,13 @@
 import { readFile, mkdir, stat, writeFile, chmod } from 'node:fs/promises';
 import { dirname, extname } from 'node:path';
 import { parseArgs } from 'node:util';
-import { DiagramError, parseDiagram, render, svgToPng } from './index.js';
+import { z } from 'zod';
+import { DiagramError, DiagramSchema, formatDiagnostic, parseDiagram, render, svgToPng, validate } from './index.js';
 
 const usage = `Inkstick — declarative UML diagrams
 
+  inkstick validate <file.json|file.ink|file.puml|-> [--json]
+  inkstick schema [-o schema.json]
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png] [--scale NUMBER] [--renderer inkstick|excalidraw]
 `;
@@ -53,6 +56,7 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: {
       help: { type: 'boolean', short: 'h' },
+      json: { type: 'boolean' },
       output: { type: 'string', short: 'o' },
       format: { type: 'string' },
       scale: { type: 'string' },
@@ -66,17 +70,32 @@ async function main(): Promise<void> {
     process.stdout.write(usage);
     return;
   }
-  if (!input || positionals.length !== 2 || (command !== 'compile' && command !== 'render')) {
-    throw new Error('Use inkstick compile or inkstick render with one input file. See --help.');
+  if (command === 'schema') {
+    if (positionals.length !== 1) throw new Error('schema takes no input file.');
+    const schema = z.toJSONSchema(DiagramSchema, { target: 'draft-2020-12', io: 'input' });
+    await writeOutput(JSON.stringify(schema, null, 2) + '\n', values.output, values.overwrite);
+    return;
+  }
+  if (!input || positionals.length !== 2 || !['compile', 'render', 'validate'].includes(command)) {
+    throw new Error('Use inkstick validate, compile or render with one input file. See --help.');
   }
   if (values.renderer !== undefined && values.renderer !== 'inkstick' && values.renderer !== 'excalidraw') {
     throw new Error(`Unknown renderer "${values.renderer}". Use inkstick or excalidraw.`);
   }
-  if (command === 'compile' && (values.format !== undefined || values.renderer !== undefined || values.scale !== undefined)) {
+  if (command !== 'render' && (values.format !== undefined || values.renderer !== undefined || values.scale !== undefined)) {
     throw new Error('The --format, --renderer and --scale flags apply to render.');
   }
 
+  if (values.json && command !== 'validate') throw new Error('The --json option applies to validate.');
   const source = await readSource(input);
+  if (command === 'validate') {
+    const { ok, diagnostics } = validate(source);
+    if (values.json) process.stdout.write(JSON.stringify({ ok, diagnostics }, null, 2) + '\n');
+    else if (ok) process.stdout.write('Valid diagram\n');
+    else for (const diagnostic of diagnostics) process.stderr.write(formatDiagnostic(diagnostic) + '\n');
+    if (!ok) process.exitCode = 1;
+    return;
+  }
   let model;
   try {
     model = parseDiagram(source);
