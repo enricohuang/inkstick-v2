@@ -257,3 +257,10 @@ export { NativePinIndex, type NativePinReport, type NativePinQuerySource } from 
 
 export { NativeLoopIndex, type NativeLoopReport } from './semantic/loops.js';
 export { NativeConditionalIndex, type NativeConditionalReport } from './semantic/conditionals.js';
+
+export {
+  projectNativeActivityView, projectNativeActivityViews,
+  type NativeActivityViewSelection, type NativeActivityViewSetOptions, type NativeActivityViewSetProjection,
+  type NativeActivityViewOptions, type NativeActivityViewProjection, type NativeActivityNodeBinding,
+  type NativeActivityFlowBinding,
+} from './semantic/project-activity.js';

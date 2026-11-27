@@ -1,0 +1,31 @@
+NATIVE ACTIVITY VIEWS
+
+Run the example from a built package with:
+
+    node examples/semantic/parcel-activity-view.mjs
+
+The workspace contains one Activity model and two view selections. The overview
+shows its flow. The detailed view selects visible partitions and uses their
+occurrence order for the lanes. Each projected flow carries the qualified
+native source and target together with the selected endpoint occurrences.
+
+Use projectNativeActivityView(workspace, viewId, { activity }) for a selected
+view. Pass the qualified {resource, ref} of an Activity and select a view with
+kind "activity". The projection checks membership, Pin and Parameter ownership,
+and selected control-flow topology. It preserves opaque captions and language
+strings as passive data. Branch decisions with an absent optional input flow
+carry a source limitation for the published rule alongside the projection.
+
+ActivityPartition membership comes from the native model. A view occurrence
+parent chooses one visible membership. Several memberships need an explicit
+choice. An unpartitioned node in a partitioned view can use a presentation-only
+lane. Views without partition occurrences omit lanes.
+
+Use projectNativeActivityViews(workspace, selections, options) for up to 64
+distinct view IDs. All selected projections share one native binding snapshot
+and one maxActivitySteps counter. Read the work record to see the selected
+limit and used steps. The default limit is 100000.
+
+The source rules follow OMG UML 2.5.1 §§15.2.4, 15.3.3.6, 15.6.4.1, 15.7.2,
+and 15.7.7, and the selected Pin constraints in §§16.14.24, 16.14.32 and
+16.14.33. https://www.omg.org/spec/UML/2.5.1/PDF

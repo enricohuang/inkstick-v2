@@ -1076,3 +1076,14 @@ node examples/semantic/parcel-action-queries.mjs --model |
 Pass `nodeQueries` as an array of `{node, query}` records in the SDK or MCP.
 Unqualified references are resolved within the model's sole resource when
 there is one. Use `{resource, ref}` to select a node in a multi-resource model.
+
+### Project a native Activity workspace
+
+The parcel example projects the same native Activity as an overview and a
+partitioned view. Inspect its qualified node and flow bindings with the
+SDK and use the `--workspace` example option to save the model and both
+views. [Native Activity view guide](native-activity-views.txt)
+
+```sh
+node examples/semantic/parcel-activity-view.mjs
+```
