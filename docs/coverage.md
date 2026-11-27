@@ -25,3 +25,6 @@ and PNG scale changes the pixel dimensions of that scene.
 
 Both families offer the `inkstick` and `excalidraw` rendering backends for SVG
 and PNG. Each backend carries its own font measurements into layout and paint.
+
+The stdio MCP server exposes notation discovery, diagram schema, validation,
+and SVG/PNG rendering for these two diagram families.

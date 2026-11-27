@@ -119,6 +119,18 @@ node dist/cli.js render examples/class.ink --renderer excalidraw -o output/class
 
 Use `{ renderer: 'excalidraw' }` with `renderSvg` or `renderPng` in the SDK.
 
+## Local MCP server
+
+The built `dist/mcp-cli.js` starts the stdio server. The package provides it
+as `inkstick-mcp`. Run the example client to validate the Sequence diagram.
+
+```sh
+node examples/mcp-stdio.mjs
+```
+
+MCP clients can inspect notation and schema or call `inkstick_render`
+for an SVG resource or a PNG image.
+
 ## Attribution
 
 The Class generalization semantics follow §9.2.3.2 and §9.9.4.8 of the

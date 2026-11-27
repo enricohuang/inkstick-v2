@@ -3,7 +3,8 @@ import { readFile, mkdir, stat, writeFile, chmod } from 'node:fs/promises';
 import { dirname, extname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { DiagramError, DiagramSchema, formatDiagnostic, parseDiagram, render, svgToPng, validate } from './index.js';
+import { DiagramError, DiagramSchema, formatDiagnostic, parseDiagram, render, validate } from './index.js';
+import { encodeSvgExport } from './render/export-format.js';
 
 const usage = `Inkstick — declarative UML diagrams
 
@@ -119,9 +120,9 @@ async function main(): Promise<void> {
   const output = values.output ?? defaultOutput;
   const image = await render(model, { renderer: values.renderer });
   const scale = values.scale === undefined ? 1 : Number(values.scale);
-  const data = format === 'png' ? svgToPng(image.svg, { scale }) : image.svg;
+  const { data, width, height } = encodeSvgExport(image.svg, format, scale);
   await writeOutput(data, output, values.overwrite);
-  if (output) process.stderr.write(`Rendered ${image.width} × ${image.height} → ${output}\n`);
+  if (output) process.stderr.write(`Rendered ${width} × ${height} → ${output}\n`);
 }
 
 await main().catch((error: unknown) => {

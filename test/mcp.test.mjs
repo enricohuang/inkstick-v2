@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { after, before, test } from 'node:test';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { parseDiagram, renderPng, renderSvg, validate } from '@inkstick/core';
+
+const source = await readFile(new URL('../examples/sequence.ink', import.meta.url), 'utf8');
+const executable = fileURLToPath(new URL('../dist/mcp-cli.js', import.meta.url));
+const client = new Client({ name: 'inkstick-stdio-controls', version: '1.0.0' });
+const call = (name, args = {}) => client.callTool({ name: `inkstick_${name}`, arguments: args });
+
+before(() => client.connect(new StdioClientTransport({ command: process.execPath, args: [executable], stderr: 'pipe' })));
+after(() => client.close());
+
+test('the live MCP server exposes the diagram notation and input schema', async () => {
+  const { tools } = await client.listTools();
+  assert.deepEqual(tools.map(tool => tool.name).sort(), [
+    'inkstick_notations', 'inkstick_render', 'inkstick_schema', 'inkstick_validate',
+  ]);
+  const notations = (await call('notations')).structuredContent;
+  assert.deepEqual(notations.types, ['class', 'sequence']);
+  assert.deepEqual(notations.exports.formats, ['svg', 'png']);
+  const schema = (await call('schema')).structuredContent;
+  const alternatives = schema.oneOf ?? schema.anyOf;
+  assert.ok(alternatives.some(option => option.properties.type.const === 'sequence'));
+});
+
+test('MCP validation and render refusals retain physical source diagnostics', async () => {
+  const bad = '  participant ';
+  const { ok, diagnostics } = validate(bad);
+  const checked = await call('validate', { diagram: bad });
+  assert.deepEqual(checked.structuredContent, { ok, diagnostics });
+  const refused = await call('render', { diagram: bad, format: 'svg' });
+  assert.equal(refused.isError, true);
+  assert.deepEqual(refused.structuredContent, { ok, diagnostics });
+});
+
+test('the stdio SVG resource and PNG image match the SDK scene', async () => {
+  const diagram = parseDiagram(source);
+  const svg = await call('render', { diagram: source, format: 'svg', renderer: 'excalidraw' });
+  assert.deepEqual(svg.structuredContent.model, diagram);
+  assert.equal(svg.content[1].type, 'resource');
+  assert.equal(Buffer.from(svg.content[1].resource.blob, 'base64').toString(), await renderSvg(source, { renderer: 'excalidraw' }));
+  const png = await call('render', { diagram, scale: 2 });
+  assert.equal(png.structuredContent.width, 904);
+  assert.equal(png.content[1].type, 'image');
+  assert.deepEqual(Buffer.from(png.content[1].data, 'base64'), await renderPng(source, { scale: 2 }));
+});
