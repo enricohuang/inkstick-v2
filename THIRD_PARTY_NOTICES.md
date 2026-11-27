@@ -4,7 +4,8 @@
 
 Generalization endpoint roles and notation follow the [OMG UML 2.5.1
 specification](https://www.omg.org/spec/UML/2.5.1/About-UML), formal/17-12-05.
-The relevant PDF sections are §9.2.3.2, §9.2.4.2, and §9.9.4.8.
+The relevant PDF sections are §9.2.3.2, §9.2.4.2, and §9.9.4.8. Sequence message endpoints and
+heads follow §17.4.3.5 and §17.4.4.1.
 
 ## Kalam
 

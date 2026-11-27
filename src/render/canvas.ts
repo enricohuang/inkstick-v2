@@ -33,7 +33,9 @@ export class Canvas {
 
   private draw(drawable: Drawable): void {
     for (const path of this.generator.toPaths(drawable)) {
-      this.parts.push(`<path d="${path.d}" stroke="${path.stroke}" stroke-width="${path.strokeWidth}" fill="${path.fill}" stroke-linecap="round" stroke-linejoin="round"/>`);
+      const dash = path.stroke !== 'none' ? drawable.options.strokeLineDash : undefined;
+      const stroke = dash?.length ? ` stroke-dasharray="${dash.join(' ')}"` : '';
+      this.parts.push(`<path d="${path.d}" stroke="${path.stroke}" stroke-width="${path.strokeWidth}" fill="${path.fill}"${stroke} stroke-linecap="round" stroke-linejoin="round"/>`);
     }
   }
 
@@ -47,15 +49,16 @@ export class Canvas {
     this.draw(this.generator.rectangle(x, y, width, height, { ...this.options(`${key}:box`), fill: paper.node, fillStyle: 'solid' }));
   }
 
-  line(points: Point[], key: string): void {
-    this.draw(this.generator.linearPath(points.map(({ x, y }) => [x, y]), this.options(key)));
+  line(points: Point[], key: string, dashed = false): void {
+    const dash = dashed ? { strokeLineDash: [6, 5], disableMultiStroke: true } : {};
+    this.draw(this.generator.linearPath(points.map(({ x, y }) => [x, y]), { ...this.options(key), ...dash }));
   }
 
-  arrow(points: Point[], marker: 'none' | 'triangle', key: string): void {
+  arrow(points: Point[], marker: 'none' | 'triangle' | 'triangle-filled' | 'open', key: string, dashed = false): void {
     const tip = points.at(-1);
     const previous = points.slice(0, -1).reverse().find(point => point.x !== tip?.x || point.y !== tip?.y);
     if (marker === 'none' || !tip || !previous) {
-      this.line(points, key);
+      this.line(points, key, dashed);
       return;
     }
     // Shorten the shaft to the triangle's base so the interior stays hollow.
@@ -65,13 +68,17 @@ export class Canvas {
     const length = Math.min(16, segment);
     const base = { x: tip.x - ux * length, y: tip.y - uy * length };
     const radius = length * 0.49;
-    const triangle = [
-      tip,
-      { x: base.x + uy * radius, y: base.y - ux * radius },
-      { x: base.x - uy * radius, y: base.y + ux * radius },
-    ].map(({ x, y }) => `${x},${y}`).join(' ');
-    this.line([...points.slice(0, -1), base], key);
-    this.parts.push(`<polygon points="${triangle}" fill="${paper.background}" stroke="${paper.ink}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
+    const left = { x: base.x + uy * radius, y: base.y - ux * radius };
+    const right = { x: base.x - uy * radius, y: base.y + ux * radius };
+    if (marker === 'open') {
+      this.line(points, key, dashed);
+      this.line([left, tip, right], `${key}:head`);
+      return;
+    }
+    const triangle = [tip, left, right].map(({ x, y }) => `${x},${y}`).join(' ');
+    this.line([...points.slice(0, -1), base], key, dashed);
+    const fill = marker === 'triangle-filled' ? paper.ink : paper.background;
+    this.parts.push(`<polygon points="${triangle}" fill="${fill}" stroke="${paper.ink}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
   }
 
   text(value: string, x: number, top: number, size = FONT_SIZE, align: 'left' | 'center' | 'right' = 'center'): void {

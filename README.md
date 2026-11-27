@@ -81,6 +81,12 @@ produces the same canonical model.
 node examples/sequence-builder.mjs
 ```
 
+Render the same example as a standalone SVG.
+
+```sh
+node dist/cli.js render examples/sequence.json -o output/sequence.svg
+```
+
 The [coverage table](docs/coverage.md) lists the available renderer and
 authoring paths.
 

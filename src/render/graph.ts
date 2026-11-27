@@ -3,8 +3,9 @@ import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
 import { notation } from '../registry.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
-import { escapeXml, FONT_SIZE, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, type Point } from './canvas.js';
+import { documentLayout, paintDocument } from './document.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 
@@ -28,22 +29,6 @@ export interface GraphLayout {
   height: number;
   nodes: PlacedNode[];
   edges: PlacedEdge[];
-}
-
-interface TextBlock {
-  role: 'title' | 'description';
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  lines: string[];
-}
-
-export interface DocumentLayout {
-  width: number;
-  height: number;
-  body: { x: number; y: number; width: number; height: number };
-  blocks: TextBlock[];
 }
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
@@ -106,37 +91,12 @@ function edgePoints(result: ElkExtendedEdge | undefined): Point[] {
   return [section.startPoint, ...(section.bendPoints ?? []), section.endPoint];
 }
 
-function documentLayout(diagram: GraphDiagram, layout: GraphLayout, text: TextMetrics): DocumentLayout {
-  const width = Math.ceil(Math.max(
-    layout.width, ...[diagram.title, diagram.description].filter(Boolean)
-      .map(value => Math.min(480, text.measure(value, 24) + 48)),
-  ));
-  const blocks: TextBlock[] = [];
-  let y = 0;
-  for (const [role, value, size] of [
-    ['title', diagram.title, 24], ['description', diagram.description, FONT_SIZE],
-  ] as const) {
-    if (!value) continue;
-    const lines = wrapMeasured(value, Math.max(1, width - 32), text, size);
-    const height = lines.length * (size + 9) + 16;
-    blocks.push({ role, x: 16, y, width: width - 32, height, lines });
-    y += height;
-  }
-  const body = { x: (width - layout.width) / 2, y, width: layout.width, height: layout.height };
-  return { width, height: y + layout.height, body, blocks };
-}
-
 export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}) {
   const backend = getRenderingBackend(options.renderer);
   const layout = await placeGraph(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed);
-  for (const block of document.blocks) {
-    const size = block.role === 'title' ? 24 : FONT_SIZE;
-    const align = block.role === 'title' ? diagram.titleAlignment : 'center';
-    const x = align === 'left' ? block.x : align === 'right' ? block.x + block.width : block.x + block.width / 2;
-    block.lines.forEach((line, index) => canvas.text(line, x, block.y + 8 + index * (size + 9), size, align));
-  }
+  paintDocument(canvas, diagram, document);
   canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
     layout.edges.forEach(({ edge, points }, index) => {
       // UML 2.5.1 §9.2.4.2 puts the hollow triangle at the general Classifier.
