@@ -111,6 +111,7 @@
                   "fork",
                   "join",
                   "merge",
+                  "swimlane",
                   "state",
                   "interaction",
                   "stereotype",
@@ -884,6 +885,14 @@
           "type": "number",
           "minimum": 24,
           "maximum": 300
+        },
+        "swimlanes": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+          }
         },
         "templateDisplay": {
           "type": "string",

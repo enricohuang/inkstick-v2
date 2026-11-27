@@ -1,0 +1,19 @@
+{
+  "type": "activity",
+  "title": "Parcel handoff",
+  "seed": 79,
+  "swimlanes": ["depot", "sorting"],
+  "nodes": [
+    { "id": "sorting", "kind": "swimlane", "label": "Sorting" },
+    { "id": "depot", "kind": "swimlane", "label": "Depot" },
+    { "id": "arrive", "kind": "initial", "label": "", "parent": "depot" },
+    { "id": "weigh", "kind": "action", "label": "Weigh the parcel", "parent": "depot" },
+    { "id": "scan", "kind": "action", "label": "Scan the label", "parent": "sorting" },
+    { "id": "stored", "kind": "final", "label": "", "parent": "sorting" }
+  ],
+  "edges": [
+    { "from": "arrive", "to": "weigh", "kind": "control-flow" },
+    { "from": "weigh", "to": "scan", "kind": "control-flow", "label": "Handoff" },
+    { "from": "scan", "to": "stored", "kind": "control-flow" }
+  ]
+}

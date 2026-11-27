@@ -116,6 +116,24 @@ export function validateModel(input: unknown): ValidationResult {
     }
     return node;
   };
+  const lanes = new Set(diagram.swimlanes);
+  if (diagram.swimlanes && !['activity', 'flowchart', 'interaction-overview'].includes(diagram.type)) {
+    add('swimlane-layout', 'swimlanes', 'Swimlanes require an Activity, Flowchart or Interaction Overview diagram.');
+  }
+  diagram.swimlanes?.forEach((id, index) => {
+    const lane = nodes.get(id);
+    if (lane?.kind !== 'swimlane' || lane.parent !== undefined || diagram.swimlanes!.indexOf(id) !== index) {
+      add('swimlane-layout', `swimlanes.${index}`, 'Each lane must identify a distinct root swimlane node.');
+    }
+  });
+  if (diagram.swimlanes) {
+    for (const [index, node] of diagram.nodes.entries()) {
+      if (!lanes.has(node.id) && (node.kind === 'swimlane' || !node.parent || !lanes.has(node.parent))) {
+        add('swimlane-ownership', `nodes.${index}.parent`, 'A one-level swimlane view gives every other node a declared lane parent.');
+      }
+    }
+  }
+
   const edgeIds = new Set<string>();
   const associationClassLinks = new Map<string, number>();
   const associationKinds = ['association', 'directed-association', 'aggregation', 'composition'];
@@ -133,6 +151,9 @@ export function validateModel(input: unknown): ValidationResult {
     if (!allowed.edges.includes(edge.kind)) {
       add('notation', `${path}.kind`, `${edge.kind} is not supported in ${diagram.type} diagrams.`,
         `Use one of: ${allowed.edges.join(', ')}.`);
+    }
+    if (lanes.has(edge.from) || lanes.has(edge.to)) {
+      add('swimlane-endpoint', path, 'Connect workflow nodes inside lanes.');
     }
     if (edge.id !== undefined) {
       if (edgeIds.has(edge.id)) add('duplicate-id', `${path}.id`, `Duplicate edge ID "${edge.id}".`);

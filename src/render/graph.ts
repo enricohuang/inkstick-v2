@@ -15,6 +15,7 @@ import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './port
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
+import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
@@ -42,6 +43,7 @@ export interface PlacedNode {
   ports: PlacedPort[];
   template?: TemplateMetrics;
   interfaceOpening?: Point;
+  lane?: { readonly columns: boolean; readonly headerSize: number };
   compactSymbol?: { readonly shape: 'diamond'; readonly centerY: number; readonly radius: number; readonly labelY?: number };
 }
 
@@ -155,6 +157,32 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     );
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }) };
   });
+  if (diagram.swimlanes) {
+    // Uniform boxes reveal ELK's ranks without size-based offsets. The lane
+    // pass applies the actual measured widths and heights to those ranks.
+    const lanes = new Set(diagram.swimlanes);
+    const columns = direction === 'down' || direction === 'up';
+    const cells = diagram.nodes.filter(node => !lanes.has(node.id));
+    const rankIds = new Map(cells.map((node, index) => [node.id, 'cell-' + index]));
+    const ranked = await new Elk().layout({
+      id: 'ranks',
+      children: cells.map(node => ({ id: rankIds.get(node.id)!, width: 1, height: 1 })),
+      edges: diagram.edges.filter(edge => edge.from !== edge.to).map((edge, index) => ({
+        id: 'rank-edge-' + index, sources: [rankIds.get(edge.from)!], targets: [rankIds.get(edge.to)!],
+      })),
+      layoutOptions: {
+        'elk.algorithm': 'layered',
+        'elk.direction': direction.toUpperCase(),
+        'elk.randomSeed': String(diagram.seed),
+        'elk.layered.cycleBreaking.strategy': 'GREEDY_MODEL_ORDER',
+        'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
+        'elk.layered.nodePlacement.strategy': 'SIMPLE',
+      },
+    });
+    const positions = new Map((ranked.children ?? []).map(node => [node.id, columns ? node.y! : node.x!]));
+    const coordinates = new Map(cells.map(node => [node.id, positions.get(rankIds.get(node.id)!)!]));
+    return placeSwimlanes(diagram, measurements, coordinates, direction, text);
+  }
   const childIndexes = new Map<string | undefined, number[]>();
   for (const [index, { node }] of measurements.entries()) {
     const children = childIndexes.get(node.parent) ?? [];
@@ -319,8 +347,12 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const canvas = new Canvas(backend, diagram.seed);
   paintDocument(canvas, diagram, document);
   canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
-    const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.node.kind === 'system' || node.hasChildren).sort((a, b) => a.depth - b.depth);
+    const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.hasChildren).sort((a, b) => a.depth - b.depth);
     for (const node of frames) {
+      if (node.lane) {
+        drawSwimlane(canvas, node);
+        continue;
+      }
       if (node.node.kind === 'system') {
         drawUseCase(canvas, node);
         continue;
@@ -379,7 +411,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
         canvas.line(link.points, `association-class-${link.edgeIndex}`, true));
     }
     for (const node of layout.nodes) {
-      if (node.node.kind === 'package' || node.node.kind === 'system' || node.hasChildren) continue;
+      if (node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.hasChildren) continue;
       if (node.node.kind === 'association') {
         drawAssociationHub(canvas, node);
         continue;

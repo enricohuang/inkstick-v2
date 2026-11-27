@@ -242,3 +242,11 @@ Use `kind: "fork"` to split a flow and `kind: "join"` to combine flows.
 Give every flow its own `from` and `to` IDs. The shared bar glyph turns across
 the diagram's flow direction. See the
 [parcel verification example](../examples/activity-fork-join.json).
+
+### Activity swimlanes
+
+List lane IDs in `swimlanes` in their intended order. Use a root node with
+`kind: "swimlane"` for each lane and set `parent` on each workflow node.
+In the builder, call `swimlane(id, label)` and use `within(id, callback)`
+to add the members. Down and up diagrams use columns. Right and left
+diagrams use rows. See the [parcel handoff example](../examples/activity-swimlanes.json).

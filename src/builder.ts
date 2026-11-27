@@ -89,6 +89,12 @@ export class GraphBuilder {
     return this.node('package', id, label, options);
   }
 
+  swimlane(id: string, label = id, options: NodeOptions = {}): this {
+    this.node('swimlane', id, label, options);
+    (this.data.swimlanes ??= []).push(id);
+    return this;
+  }
+
   within(parent: string, body: (builder: this) => void): this {
     const previous = this.parent;
     this.parent = parent;

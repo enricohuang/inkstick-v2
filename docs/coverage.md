@@ -9,7 +9,7 @@
 | Package | Package scopes, dependencies, import and merge | Tabbed frames and compound routes |
 | Deployment | Devices, execution environments and artifacts | Three-faced node silhouettes and nested placement |
 | Use Case | Actors, use cases, system boundaries, Include and Extend | Actor glyphs, use case ellipses and attached relationship routes |
-| Activity | Actions, object nodes, control flow and object flow | Rounded actions, initial/final glyphs and oriented fork/join bars |
+| Activity | Actions, object nodes, control and object flows, and one-level lanes | Rounded actions, initial/final glyphs and oriented fork/join bars |
 | State | States, compound scopes and transitions | Rounded state boxes, internal captions and initial/final glyphs |
 | Profile | Stereotype definitions, metaclass references and Extension edges | Classifier compartments and filled Extension heads |
 | Communication | Collaborator objects, actor and component views, links and numbered messages | Sequence expression captions and directed message paths |

@@ -7,7 +7,7 @@ export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'association-class', 'component', 'artifact',
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
   'process', 'terminator', 'decision', 'input-output',
-  'action', 'object-node', 'initial', 'final', 'flow-final', 'fork', 'join', 'merge', 'state', 'interaction', 'stereotype', 'metaclass',
+  'action', 'object-node', 'initial', 'final', 'flow-final', 'fork', 'join', 'merge', 'swimlane', 'state', 'interaction', 'stereotype', 'metaclass',
 ] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation', 'include', 'extend',
@@ -192,6 +192,7 @@ export const GraphSchema = z.strictObject({
   emptyView: z.literal(true).optional(),
   direction: DirectionSchema.optional(),
   spacing: z.number().min(24).max(300).default(64),
+  swimlanes: z.array(id).min(1).optional(),
   templateDisplay: z.enum(['box', 'inline']).optional(),
   visibilityIcons: VisibilityIconsSchema.optional(),
 });

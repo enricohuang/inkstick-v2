@@ -1,0 +1,176 @@
+import type { Direction, GraphDiagram } from '../model.js';
+import type { Canvas, Point } from './canvas.js';
+import { edgeLabel } from './edges.js';
+import type { GraphLayout, PlacedEdge, PlacedNode } from './graph.js';
+import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import { fitWorkflowEnds } from './workflow.js';
+
+export type SwimlaneMeasurement = Pick<PlacedNode, 'node' | 'width' | 'height' | 'header' | 'headerHeight' | 'compartments'>;
+type Route = {
+  edge: GraphDiagram['edges'][number];
+  from: number;
+  to: number;
+  sign: number;
+  exit: number;
+  entry: number;
+  outer?: number;
+  lines: string[];
+  labelWidth: number;
+  labelHeight: number;
+};
+type Channel = { route: Route; end: 'exit' | 'entry' };
+const padding = 32;
+
+/**
+ * UML 2.5.1 §15.6.4.1 depicts lanes along the flow axis. Rank the workflow
+ * globally, then arrange the measured nodes in the authored lane order.
+ * Each inter-rank gap has its own channels, including one for a long flow
+ * leaving the body, so routes can cross lane rules without crossing cells.
+ */
+export function placeSwimlanes(
+  diagram: GraphDiagram, measurements: readonly SwimlaneMeasurement[],
+  coordinates: ReadonlyMap<string, number>, direction: Direction, text: TextMetrics,
+): GraphLayout {
+  const laneIds = new Set(diagram.swimlanes);
+  const columns = direction === 'down' || direction === 'up';
+  const byId = new Map(measurements.map(node => [node.node.id, node]));
+  const rankCoordinates = [...new Set(coordinates.values())].sort((a, b) => a - b);
+  const rankIndex = new Map(rankCoordinates.map((coordinate, index) => [coordinate, index]));
+  const lanes = diagram.swimlanes!.map(id => byId.get(id)!);
+  const area = new Map(lanes.map(lane => [lane.node.id, new Map<number, SwimlaneMeasurement[]>()]));
+  const alongSize = (node: SwimlaneMeasurement) => columns ? node.height : node.width;
+  const crossSize = (node: SwimlaneMeasurement) => columns ? node.width : node.height;
+  const span = (cells: readonly SwimlaneMeasurement[]) =>
+    cells.reduce((total, cell) => total + crossSize(cell), 0) + Math.max(0, cells.length - 1) * diagram.spacing;
+  const headerSize = Math.max(...lanes.map(lane => columns ? lane.headerHeight : lane.width));
+  const sizes = rankCoordinates.map(() => 0);
+  for (const cell of measurements) {
+    if (laneIds.has(cell.node.id)) continue;
+    const rank = rankIndex.get(coordinates.get(cell.node.id)!)!;
+    sizes[rank] = Math.max(sizes[rank]!, alongSize(cell));
+    const cells = area.get(cell.node.parent!)!;
+    const row = cells.get(rank) ?? [];
+    row.push(cell);
+    cells.set(rank, row);
+  }
+  const channels: Channel[][] = Array.from({ length: sizes.length + 1 }, () => []);
+  const ranksOf = (id: string) => rankIndex.get(coordinates.get(id)!)!;
+  const captionExtents = new Map<string, number>();
+  let outer = 0;
+  const routes = diagram.edges.map((edge): Route => {
+    const from = ranksOf(edge.from), to = ranksOf(edge.to);
+    const sign = Math.sign(to - from) || (direction === 'up' || direction === 'left' ? -1 : 1);
+    const lines = wrapMeasured(edgeLabel(edge), 220, text, 15).filter(Boolean);
+    const labelWidth = Math.max(0, ...lines.map(line => text.measure(line, 15))) + 8;
+    const labelHeight = lines.length * LINE_HEIGHT;
+    if (lines.length) {
+      const lane = byId.get(edge.from)!.node.parent!;
+      const required = (columns ? labelWidth : labelHeight) + 16;
+      captionExtents.set(lane, Math.max(captionExtents.get(lane) ?? 0, required));
+    }
+    const route: Route = { edge, from, to, sign, exit: 0, entry: 0, lines, labelWidth, labelHeight };
+    channels[from + Number(sign > 0)]!.push({ route, end: 'exit' });
+    if (Math.abs(to - from) > 1) {
+      route.outer = outer++;
+      channels[to + Number(sign < 0)]!.push({ route, end: 'entry' });
+    }
+    return route;
+  });
+  const rankStarts: number[] = [];
+  const origin = columns ? 40 : 48;
+  let cursor = origin + headerSize + padding;
+  for (const [index, channel] of channels.entries()) {
+    for (const { route, end } of channel) {
+      const label = end === 'exit' && route.lines.length ? (columns ? route.labelHeight : route.labelWidth) + 6 : 0;
+      cursor += label + 12;
+      route[end] = cursor;
+    }
+    cursor += diagram.spacing / 2;
+    if (index < sizes.length) {
+      rankStarts.push(cursor);
+      cursor += sizes[index]! + diagram.spacing / 2;
+    }
+  }
+  const flowSpan = cursor + padding - origin;
+  const xy = (along: number, cross: number): Point =>
+    columns ? { x: cross, y: along } : { x: along, y: cross };
+  const placed = new Map<string, PlacedNode>();
+  let crossCursor = columns ? 48 : 40;
+  for (const lane of lanes) {
+    const rows = area.get(lane.node.id)!;
+    const measured = Math.max(crossSize(lane), 0, ...[...rows.values()].map(span)) + 2 * padding;
+    const extent = Math.max(measured, captionExtents.get(lane.node.id) ?? 0);
+    placed.set(lane.node.id, {
+      ...lane, ...xy(origin, crossCursor), width: columns ? extent : flowSpan, height: columns ? flowSpan : extent,
+      depth: 0, hasChildren: rows.size > 0, ports: [],
+      lane: { columns, headerSize },
+    });
+    for (const [rank, cells] of rows) {
+      let offset = crossCursor + (extent - span(cells)) / 2;
+      for (const cell of cells) {
+        const along = rankStarts[rank]! + (sizes[rank]! - alongSize(cell)) / 2;
+        placed.set(cell.node.id, { ...cell, ...xy(along, offset), depth: 1, hasChildren: false, ports: [] });
+        offset += crossSize(cell) + diagram.spacing;
+      }
+    }
+    crossCursor += extent;
+  }
+
+  const center = (node: PlacedNode) => columns ? node.x + node.width / 2 : node.y + node.height / 2;
+  const boundary = (node: PlacedNode, sign: number) =>
+    (columns ? node.y : node.x) + (sign > 0 ? alongSize(node) : 0);
+  const edges: PlacedEdge[] = routes.map(route => {
+    const { edge, from, to, sign, exit, entry, lines, labelWidth, labelHeight } = route;
+    const source = placed.get(edge.from)!, target = placed.get(edge.to)!;
+    const sameNode = edge.from === edge.to, sameRank = from === to;
+    const start = center(source) - (sameNode ? Math.min(crossSize(source) / 4, 16) : 0);
+    const end = center(target) + (sameNode ? Math.min(crossSize(target) / 4, 16) : 0);
+    const outside = route.outer === undefined ? end : crossCursor + (route.outer + 1) * 20;
+    const steps = [
+      xy(boundary(source, sign), start), xy(exit, start), xy(exit, outside),
+      ...(route.outer === undefined ? [] : [xy(entry, outside), xy(entry, end)]),
+      xy(boundary(target, sameRank ? sign : -sign), end),
+    ];
+    const points = steps.filter((point, index) => index === 0 || point.x !== steps[index - 1]!.x || point.y !== steps[index - 1]!.y);
+    const frame = placed.get(source.node.parent!)!;
+    const crossStart = columns ? frame.x : frame.y;
+    const halfLabel = (columns ? labelWidth : labelHeight) / 2;
+    // Keep the label inside its source lane's clear channel. The cross-lane
+    // segment can meet a divider without that divider crossing the text.
+    const crossCaption = Math.max(crossStart + halfLabel + 8, Math.min(
+      crossStart + crossSize(frame) - halfLabel - 8,
+      start + (Math.sign(outside - start) || 1) * (halfLabel + 10),
+    ));
+    const caption = xy(exit - 5, crossCaption);
+    const labels: PlacedEdge['labels'] = lines.length ? [{
+      lines, x: Math.max(4, caption.x - (columns ? labelWidth / 2 : labelWidth)),
+      y: Math.max(4, caption.y - (columns ? labelHeight : labelHeight / 2)),
+      width: labelWidth, height: labelHeight, position: 'center',
+    }] : [];
+    return { edge, points, labels };
+  });
+  const nodes = measurements.map(cell => placed.get(cell.node.id)!);
+  fitWorkflowEnds(nodes, edges);
+  const end = xy(origin + flowSpan + padding, crossCursor + outer * 20 + padding);
+  for (const edge of edges) for (const label of edge.labels) {
+    end.x = Math.max(end.x, label.x + label.width + 8);
+    end.y = Math.max(end.y, label.y + label.height + 8);
+  }
+  return { nodes, edges, width: Math.ceil(end.x), height: Math.ceil(end.y) };
+}
+
+export function drawSwimlane(canvas: Canvas, node: PlacedNode): void {
+  const { x, y, width, height, lane } = node;
+  const id = node.node.id;
+  const { columns, headerSize } = lane!;
+  canvas.group(`data-node="${escapeXml(id)}" data-kind="swimlane" data-lane-axis="${columns ? 'column' : 'row'}"`, () => {
+    canvas.rectangle(x, y, width, height, id);
+    const rule = columns
+      ? [{ x, y: y + headerSize }, { x: x + width, y: y + headerSize }]
+      : [{ x: x + headerSize, y }, { x: x + headerSize, y: y + height }];
+    canvas.line(rule, `${id}:lane-header`);
+    const center = x + (columns ? width : headerSize) / 2;
+    const top = y + ((columns ? headerSize : height) - node.header.length * LINE_HEIGHT) / 2;
+    node.header.forEach(({ text }, index) => canvas.text(text, center, top + index * LINE_HEIGHT));
+  });
+}
