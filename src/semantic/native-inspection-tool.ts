@@ -1,0 +1,68 @@
+import type { McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+import { inspectNativeDocument } from './inspect.js';
+import { editNativeProfiles, type NativeProfileEditResult } from './profile-edits.js';
+import { readSemanticJson, semanticReferenceSchema, SemanticDataError } from './resources.js';
+import { nativeValueQueryNames } from './value-specifications.js';
+
+const budget = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional();
+const valueQuery = z.strictObject({ value: semanticReferenceSchema, query: z.enum(nativeValueQueryNames) });
+const result = (data: Record<string, unknown>) => ({
+  content: [{ type: 'text' as const, text: JSON.stringify(data) }], structuredContent: data,
+});
+
+export function registerNativeInspectionTool(
+  server: McpServer,
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean },
+): void {
+  server.registerTool('inkstick_semantic_inspect', {
+    description: 'Inspect passive native UML model, workspace or diagram JSON. Select literal queries, redefinition checks, Template transfers and effective Classifier composition. Optional profileEdits returns an atomic edited model.',
+    annotations,
+    inputSchema: z.strictObject({
+      model: z.unknown(),
+      sourceName: z.string().optional(),
+      maxReferenceFacts: budget,
+      maxClassifierSteps: budget,
+      maxTemplateTransferSteps: budget,
+      maxTemplateBindings: budget,
+      templateTransfers: z.array(semanticReferenceSchema).optional(),
+      classifierCompositions: z.array(semanticReferenceSchema).optional(),
+      valueQueries: z.array(valueQuery).optional(),
+      redefinitionChecks: z.boolean().optional(),
+      diagramRules: z.boolean().optional(),
+      profileEdits: z.unknown().optional(),
+      completeApplications: z.boolean().optional(),
+    }),
+  }, async ({ model, profileEdits, completeApplications, ...options }) => {
+    let profileEdit: NativeProfileEditResult | undefined;
+    try {
+      if (completeApplications !== undefined && profileEdits === undefined) {
+        throw new SemanticDataError([{
+          severity: 'error', category: 'unsupported-capability', code: 'profile-completion-option-scope',
+          path: '/options/completeApplications',
+          message: 'completeApplications requires explicit profileEdits in this inspection tool.',
+          hint: 'Supply the atomic profile edit array, including an empty array for completeness-only checking.',
+        }]);
+      }
+      if (profileEdits !== undefined) {
+        profileEdit = editNativeProfiles({
+          format: 'inkstick.profile-edit', version: 1, model: readSemanticJson(model, options),
+          edits: profileEdits, completeApplications,
+        }, options);
+      }
+    } catch (error) {
+      if (!(error instanceof SemanticDataError)) throw error;
+      return {
+        isError: true,
+        ...result({
+          status: error.diagnostics.every(d => d.category === 'inconclusive') ? 'inconclusive' : 'rejected',
+          inputUnchanged: true, fullModelValidation: false, diagnostics: error.diagnostics,
+        }),
+      };
+    }
+    return result({
+      ...inspectNativeDocument(profileEdit?.model ?? model, options),
+      ...(profileEdit ? { profileEdit } : {}),
+    });
+  });
+}

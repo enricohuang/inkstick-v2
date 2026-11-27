@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import {
   DiagramError, DiagramSchema, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
-  getNativeClassViewCapabilities, getNativeStructuralUmlDiCapabilities, parseNativeProfileDisplay,
+  getNativeClassViewCapabilities, getNativeStructuralUmlDiCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
   prepareNativeClassViewArtifacts, render, rendererNames, validate,
 } from './index.js';
 import { publishNativeArtifactBundle } from './cli-native-output.js';
@@ -26,6 +26,9 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick semantic-xmi-export <model-or-diagrams.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-xmi-import <bundle.json|-> [-o import.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-profile-edit <request.json|-> [-o result.json] [--json]
+  inkstick semantic-inspect <native.json|-> [--json] [--diagram-rules]
+    Query options with --json: --template-transfers JSON, --classifier-compositions JSON, --value-queries JSON, --redefinition-checks
+    Work limits: --max-reference-facts COUNT, --max-classifier-steps COUNT, --max-template-transfer-steps COUNT, --max-template-bindings COUNT
   inkstick semantic-capabilities [--class-views|--structural-umldi-capabilities] [--json]
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
     Class render options: --show-operations, --show-associations, --show-nary-associations, --show-association-classes, --show-association-qualifiers, --show-association-end-modifiers, --show-ownership-dots, --show-interfaces, --show-structural-types, --hide-attributes, --profile-display JSON
@@ -101,6 +104,10 @@ const nativeViewFlags = [
   'show-inherited-members', 'show-member-modifiers', 'max-member-steps',
   'show-templates', 'max-template-view-steps', 'show-member-values', 'max-value-steps',
 ] as const;
+const inspectQueryFlags = ['template-transfers', 'classifier-compositions', 'value-queries', 'redefinition-checks'] as const;
+const inspectFlags = [
+  ...inspectQueryFlags, 'diagram-rules', 'max-template-transfer-steps', 'max-template-bindings',
+] as const;
 const discoveryFlags = ['class-views', 'structural-umldi-capabilities'] as const;
 const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
 
@@ -117,6 +124,13 @@ async function main(): Promise<void> {
       overwrite: { type: 'boolean', default: false },
       'max-reference-facts': { type: 'string' },
       'max-classifier-steps': { type: 'string' },
+      'template-transfers': { type: 'string' },
+      'classifier-compositions': { type: 'string' },
+      'value-queries': { type: 'string' },
+      'redefinition-checks': { type: 'boolean' },
+      'diagram-rules': { type: 'boolean' },
+      'max-template-transfer-steps': { type: 'string' },
+      'max-template-bindings': { type: 'string' },
       'output-dir': { type: 'string' },
       profile: { type: 'string' },
       'loss-mode': { type: 'string' },
@@ -300,6 +314,38 @@ async function main(): Promise<void> {
   if ([...xmiSharedFlags, ...xmiExportFlags, ...xmiImportFlags].some(flag => flag in values)) {
     throw new Error('Native XMI options apply to semantic-xmi-export and semantic-xmi-import.');
   }
+  if (command === 'semantic-inspect') {
+    const allowed = ['json', 'max-reference-facts', 'max-classifier-steps', ...inspectFlags];
+    if (!input || positionals.length !== 2 ||
+      Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key))) {
+      throw new Error('semantic-inspect requires one canonical native JSON file or stdin and optional inspection arguments.');
+    }
+    const query = inspectQueryFlags.find(flag => values[flag] !== undefined);
+    if (query && !values.json) throw new Error(`--${query} requires --json for selected inspection results.`);
+    const sourceName = input === '-' ? '<stdin>' : resolve(input);
+    const report = inspectNativeDocument(await readSourceText(input, true), {
+      sourceName,
+      maxReferenceFacts: nativeNumber(values['max-reference-facts']),
+      maxClassifierSteps: nativeNumber(values['max-classifier-steps']),
+      maxTemplateTransferSteps: nativeNumber(values['max-template-transfer-steps']),
+      maxTemplateBindings: nativeNumber(values['max-template-bindings']),
+      templateTransfers: values['template-transfers'],
+      classifierCompositions: values['classifier-compositions'],
+      valueQueries: values['value-queries'],
+      redefinitionChecks: values['redefinition-checks'],
+      diagramRules: values['diagram-rules'],
+    });
+    const summary = [
+      `Native UML inspection: ${report.status};conformance unverified.`,
+      ...report.facets.map(facet => `${facet.id}: ${facet.status}`),
+      ...report.diagnostics.map(diagnostic =>
+        `${diagnostic.category} ${diagnostic.code} ${diagnostic.resourceUri ?? sourceName}${diagnostic.path}: ${diagnostic.message} ${diagnostic.hint}`),
+    ];
+    process.stdout.write((values.json ? JSON.stringify(report, null, 2) : summary.join('\n')) + '\n');
+    process.exitCode = report.status === 'partial' ? 0 : report.status === 'inconclusive' ? 2 : 1;
+    return;
+  }
+  if (inspectFlags.some(flag => values[flag] !== undefined)) throw new Error('Inspection options apply to semantic-inspect.');
   if (command === 'semantic-profile-edit') {
     if (!input || positionals.length !== 2 || values.format !== undefined || values.renderer !== undefined || values.scale !== undefined || values.overwrite) {
       throw new Error('semantic-profile-edit requires one passive request JSON file or stdin, optional -o, --json and native work budgets.');
@@ -316,7 +362,7 @@ async function main(): Promise<void> {
     return;
   }
   if (values['max-reference-facts'] !== undefined || values['max-classifier-steps'] !== undefined) {
-    throw new Error('Native work budgets apply to semantic-profile-edit.');
+    throw new Error('Native work budgets apply to semantic-inspect or semantic-profile-edit.');
   }
   if (command === 'schema') {
     if (positionals.length !== 1) throw new Error('schema takes no input file.');

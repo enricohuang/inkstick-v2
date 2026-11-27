@@ -17,6 +17,7 @@ import { nativeXmiCapabilities, nativeXmiProfile, nativeXmiProfileInfos } from '
 import { umlDiagramXmiProfile } from './semantic/diagram-xmi-options.js';
 import { umlDiagramXmiCapabilities, umlDiagramXmiProfileCapabilities } from './semantic/diagram-xmi-types.js';
 import { getEclipseUml2XmiCapabilities } from './semantic/eclipse-uml2-xmi.js';
+import { registerNativeInspectionTool } from './semantic/native-inspection-tool.js';
 import { registerNativeClassRenderTool } from './semantic/native-class-render-tool.js';
 import { SemanticDataError } from './semantic/resources.js';
 
@@ -91,6 +92,7 @@ export function createDiagramServer(): McpServer {
     nativeSemantics: {
       classViews: getNativeClassViewCapabilities(),
       classViewTool: 'inkstick_semantic_render',
+      inspectTool: 'inkstick_semantic_inspect',
       implementedMetadataReleases: implementedMetamodelReleases,
       implementedSemanticFacetReleases: implementedStructuralSemanticReleases,
       modelInterchange: {
@@ -121,6 +123,7 @@ export function createDiagramServer(): McpServer {
     exports: { formats: exportFormats },
   }));
 
+  registerNativeInspectionTool(server, annotations);
   registerNativeClassRenderTool(server, annotations);
 
   server.registerTool('inkstick_semantic_xmi_export', {

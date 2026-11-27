@@ -905,3 +905,18 @@ document to inspect the pinned diagram rules.
 node examples/semantic/inspect-catalogue.mjs
 node examples/semantic/inspect-catalogue.mjs --json
 ```
+
+Run the same selected queries through the CLI using qualified references.
+The CLI exit codes are `0` for partial, `1` for rejected and `2` for
+inconclusive.
+
+```sh
+node examples/semantic/catalogue-template-view.mjs --workspace |
+  node dist/cli.js semantic-inspect - --json --template-transfers \
+    '[{"resource":"urn:example:catalogue-templates","ref":"BookBinding"}]'
+```
+
+In stdio MCP, call `inkstick_semantic_inspect` with the native document in
+`model` and optional query fields such as `templateTransfers`. The tool
+also accepts `profileEdits` and returns the edited snapshot and its report.
+Pass an explicit edit array to request `completeApplications`.
