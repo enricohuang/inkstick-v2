@@ -11,7 +11,14 @@ import {
   packageIdentityKey as key,
 } from './package-merge-native-graph.js';
 import { packageMergeOrder } from './package-merge-graph.js';
-import { mergePackageCharacteristics, type PackageMergeTraits } from './package-merge-traits.js';
+import {
+  mergePackageCharacteristics, type PackageMergeTraits,
+  type NativePackageMergeExpansionOptions, type NativePackageMergeNormalizationOptions,
+} from './package-merge-traits.js';
+import {
+  expandNativePackageMerge, normalizeNativePackageMerge,
+  type NativePackageMergeExpansion, type NativePackageMergeNormalization,
+} from './package-merge-expansion.js';
 import {
   SemanticDataError,
   SemanticReferenceIndex,
@@ -57,12 +64,12 @@ export class NativePackageMergeIndex {
     topologyConstraints: true,
     matchedScalarCharacteristics: true,
     completeMatchSelection: false,
-    contextualDeepCopy: false,
-    structuralPackageExpansion: false,
-    matchedRedefinitionInvariants: false,
-    matchedSubsettingInvariants: false,
-    propertySubsettingTransformation: false,
-    identityPreservingNormalization: false,
+    contextualDeepCopy: true,
+    structuralPackageExpansion: true,
+    matchedRedefinitionInvariants: true,
+    matchedSubsettingInvariants: true,
+    propertySubsettingTransformation: true,
+    identityPreservingNormalization: true,
     fullPackageMergeSemantics: false,
     fullModelValidation: false,
   } as const);
@@ -113,6 +120,18 @@ export class NativePackageMergeIndex {
     const r = this.#references.resolve(reference, from);
     if (!r.ok) throw new SemanticDataError([r.diagnostic]);
     return this.#nodes.get(key(r.target))!;
+  }
+  expand(
+    reference: UmlModelReference,
+    options: NativePackageMergeExpansionOptions = {},
+  ): NativePackageMergeExpansion {
+    return expandNativePackageMerge(this, reference, options);
+  }
+  normalize(
+    reference: UmlModelReference,
+    options: NativePackageMergeNormalizationOptions = {},
+  ): NativePackageMergeNormalization {
+    return normalizeNativePackageMerge(this, reference, options);
   }
   dependencyOrder(reference: UmlModelReference, from?: string): readonly UmlModelIdentity[] {
     const root = this.#node(reference, from);

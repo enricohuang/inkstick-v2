@@ -217,3 +217,13 @@ export {
   expandPackageMergeTree, combinePackageMergeCopyNodes,
   type PackageMergeSourceNode, type PackageMergeCopyNode, type PackageMergeExpansionGraph,
 } from './semantic/package-merge-expansion-graph.js';
+export {
+  parseNativePackageMergeExpansionQueries, parseNativePackageMergeExpansionOptions, parseNativePackageMergeExpansionRequests,
+  type NativePackageMergeExpansionOptions, type NativePackageMergeNormalizationOptions,
+  type NativePackageMergeTypeChoice, type NativePackageMergeExpansionQuery,
+} from './semantic/package-merge-traits.js';
+export type {
+  NativePackageMergeExpansion, NativePackageMergeNormalization, NativePackageMergeResult, NativePackageMergeTypeResolution,
+} from './semantic/package-merge-expansion.js';
+export type { NativePackageMergeRedefinitionResolution } from './semantic/package-merge-redefinitions.js';
+export type { NativePackageMergeSubsettingResolution } from './semantic/package-merge-subsetting.js';

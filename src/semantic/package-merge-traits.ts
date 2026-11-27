@@ -299,6 +299,110 @@ export interface NativePackageMergeTraitRequest {
   readonly receiving: UmlModelReference;
   readonly merged: UmlModelReference;
 }
+export interface NativePackageMergeTypeChoice {
+  readonly element: UmlModelReference;
+  readonly type: UmlModelReference;
+}
+export interface NativePackageMergeExpansionOptions {
+  readonly resourceUri?: string;
+  readonly typeChoices?: readonly NativePackageMergeTypeChoice[];
+}
+export type NativePackageMergeNormalizationOptions = Pick<
+  NativePackageMergeExpansionOptions,
+  'typeChoices'
+>;
+export type NativePackageMergeExpansionQuery =
+  | UmlModelReference
+  | {
+      readonly receiving: UmlModelReference;
+      readonly mode?: 'copy' | 'normalize';
+      readonly typeChoices?: readonly NativePackageMergeTypeChoice[];
+    };
+const typeChoiceSchema = z.strictObject({
+  element: semanticReferenceSchema,
+  type: semanticReferenceSchema,
+});
+export function parseNativePackageMergeExpansionOptions(
+  input: unknown,
+): NativePackageMergeExpansionOptions {
+  const data = readSemanticJson(input);
+  passive(data, '/options');
+  const p = z
+    .strictObject({
+      resourceUri: z.string().optional(),
+      typeChoices: z.array(typeChoiceSchema).optional(),
+    })
+    .safeParse(data);
+  if (!p.success)
+    throw problem(
+      'invalid-package-merge-expansion-options',
+      'Use passive resourceUri/typeChoices options.',
+      '/options',
+    );
+  if ((p.data.typeChoices?.length ?? 0) > 64)
+    throw problem(
+      'package-merge-type-choice-limit',
+      'At most 64 explicit type choices are evaluated per expansion.',
+      '/options/typeChoices',
+      'inconclusive',
+    );
+  return immutableData(p.data);
+}
+/** Rich query envelopes are additive;the legacy reference parser stays strict. */
+export function parseNativePackageMergeExpansionQueries(
+  input: unknown,
+): readonly NativePackageMergeExpansionQuery[] {
+  const data = readSemanticJson(input);
+  passive(data, '/options/packageMergeExpansions');
+  const p = z
+    .array(
+      z.union([
+        semanticReferenceSchema,
+        z.strictObject({
+          receiving: semanticReferenceSchema,
+          mode: z.enum(['copy', 'normalize']).optional(),
+          typeChoices: z.array(typeChoiceSchema).optional(),
+        }),
+      ]),
+    )
+    .safeParse(data);
+  if (!p.success)
+    throw problem(
+      'invalid-package-merge-expansion-requests',
+      'Supply Package references or {receiving,mode?,typeChoices?} query envelopes.',
+      '/options/packageMergeExpansions',
+    );
+  if (p.data.length > 64)
+    throw problem(
+      'package-merge-expansion-request-limit',
+      'At most 64 explicit expansion requests are evaluated.',
+      '/options/packageMergeExpansions',
+      'inconclusive',
+    );
+  for (const q of p.data)
+    if ('receiving' in q) parseNativePackageMergeExpansionOptions({ typeChoices: q.typeChoices ?? [] });
+  return immutableData(p.data);
+}
+/** Explicit copied-package queries share the passive guard and finite cap. */
+export function parseNativePackageMergeExpansionRequests(input: unknown): readonly UmlModelReference[] {
+  const data = readSemanticJson(input);
+  passive(data, '/options/packageMergeExpansions');
+  const p = z.array(semanticReferenceSchema).safeParse(data);
+  if (!p.success)
+    throw problem(
+      'invalid-package-merge-expansion-requests',
+      'Supply native receiving Package references.',
+      '/options/packageMergeExpansions',
+    );
+  if (p.data.length > 64)
+    throw problem(
+      'package-merge-expansion-request-limit',
+      'At most 64 explicit receiving packages are expanded per request.',
+      '/options/packageMergeExpansions',
+      'inconclusive',
+    );
+  return immutableData(p.data);
+}
 export function parseNativePackageMergeTraitRequests(
   input: unknown,
 ): readonly NativePackageMergeTraitRequest[] {

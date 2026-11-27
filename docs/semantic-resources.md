@@ -966,3 +966,19 @@ Order and its two source identities.
 ```sh
 node examples/semantic/package-copy-plan.mjs
 ```
+
+`NativePackageMergeIndex.expand` returns a separate copied Package,
+its versioned document and an origin-to-copy map. The result also
+records synthesized bounds, Type choices and selected redefinition and
+subsetting evidence. A caller can supply a result resource URI and
+qualified `typeChoices` for an ambiguous common supertype.
+
+Use `normalize` to return a model revision that retains the receiving
+Package and its existing members' identities. The result identifies the
+consumed directives and keeps the source snapshot. Both methods are
+read-only queries on the input index.
+
+```sh
+node examples/semantic/parcel-package-expansion.mjs
+node examples/semantic/parcel-package-expansion.mjs --normalize
+```
