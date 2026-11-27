@@ -372,6 +372,48 @@
                   "maxLength": 8000
                 }
               },
+              "bodyPresentations": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "display": {
+                      "type": "string",
+                      "maxLength": 8000
+                    },
+                    "literalPrefix": {
+                      "type": "boolean"
+                    },
+                    "displayKind": {
+                      "type": "string",
+                      "enum": [
+                        "field",
+                        "method"
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private",
+                        "protected",
+                        "package"
+                      ]
+                    },
+                    "static": {
+                      "type": "boolean"
+                    },
+                    "abstract": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "constraints": {
                 "default": [],
                 "type": "array",

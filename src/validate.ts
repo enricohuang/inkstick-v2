@@ -52,6 +52,12 @@ export function validateModel(input: unknown): ValidationResult {
       add('stereotype-conflict', `nodes.${index}.stereotypes`, 'A node cannot specify both single and ordered stereotype labels.',
         'Use stereotype for one label or stereotypes for ordered labels.');
     }
+    for (const key of Object.keys(node.bodyPresentations ?? {})) {
+      if (Number(key) >= node.body.length) {
+        add('member-presentation-reference', `nodes.${index}.bodyPresentations.${key}`,
+          'This presentation refers to a missing body row.', 'Use a zero-based index of an existing body row.');
+      }
+    }
     if (node.interfaceNotation && (node.kind !== 'interface' || diagram.type !== 'class')) {
       add('interface-circle-owner', `nodes.${index}.interfaceNotation`, 'Circle classifier notation requires an interface in a class or mixed object view.',
         'Use an interface node in a class diagram; component views have provided/required interface nodes.');

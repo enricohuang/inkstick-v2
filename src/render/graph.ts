@@ -75,7 +75,9 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
       stereotype: '«stereotype»', metaclass: '«metaclass»',
       device: '«device»', 'execution-environment': '«executionEnvironment»', artifact: '«artifact»',
     };
-    const keyword = keywords[node.kind];
+    const keyword = node.kind === 'datatype' && node.stereotype === 'primitive'
+      ? undefined
+      : keywords[node.kind];
     const stereotype = node.stereotype ? `«${node.stereotype}»` : undefined;
     const markers = [...new Set([keyword, stereotype].filter(value => value !== undefined))];
     const heading = (text: string) => ({ text, underline: node.kind === 'object', italic: node.abstract });

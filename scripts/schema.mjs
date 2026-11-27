@@ -1,6 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { DiagramSchema, nativeInterfaceViewOptionsSchema, nativeOperationViewOptionsSchema, nativeProfileEditRequestSchema } from '../dist/index.js';
+import {
+  DiagramSchema, nativeInterfaceViewOptionsSchema, nativeOperationViewOptionsSchema,
+  nativeProfileEditRequestSchema, nativeStructuralTypeOptionsSchema,
+} from '../dist/index.js';
 
 const directory = new URL('../schema/', import.meta.url);
 const schema = z.toJSONSchema(DiagramSchema, { target: 'draft-2020-12', io: 'input' });
@@ -23,3 +26,8 @@ const interfaceView = z.toJSONSchema(nativeInterfaceViewOptionsSchema, { target:
 interfaceView.$id = 'https://inkstick.local/schema/interface-view-options-v1.json';
 interfaceView.title = 'Inkstick native Interface view options v1';
 await writeFile(new URL('interface-view-options-v1.json', directory), JSON.stringify(interfaceView, null, 2) + '\n');
+
+const structuralTypes = z.toJSONSchema(nativeStructuralTypeOptionsSchema, { target: 'draft-2020-12', io: 'input' });
+structuralTypes.$id = 'https://inkstick.local/schema/structural-type-options-v1.json';
+structuralTypes.title = 'Inkstick native structural type view options v1';
+await writeFile(new URL('structural-type-options-v1.json', directory), JSON.stringify(structuralTypes, null, 2) + '\n');

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "showStructuralTypes": {
+      "description": "Opt-in exact native251 Enumeration/DataType/PrimitiveType glyphs and direct members;default false.",
+      "default": false,
+      "type": "boolean"
+    },
+    "maxStructuralSteps": {
+      "description": "Shared structural type/literal/member/binding/relationship work;default100000.",
+      "default": 100000,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    }
+  },
+  "additionalProperties": false,
+  "$id": "https://inkstick.local/schema/structural-type-options-v1.json",
+  "title": "Inkstick native structural type view options v1"
+}

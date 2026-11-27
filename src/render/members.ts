@@ -24,21 +24,29 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
       ...(icon && index === 0 && { icon }),
     }));
   };
+  const body = () => node.body.flatMap((name, index) => {
+    const presentation = node.bodyPresentations?.[index];
+    const member = presentation ? { name, display: name, ...presentation } : name;
+    return measure(member, `body.${index}`, false);
+  });
   if (node.kind === 'state') {
-    const behavior = node.body.flatMap((member, index) => measure(member, `body.${index}`, false));
+    const behavior = body();
     const constraints = node.constraints.flatMap((value, index) => measure(`{${value}}`, `constraints.${index}`, false));
     return [behavior, constraints].filter(rows => rows.length);
   }
   const rows = [node.attributes.flatMap((member, index) => measure(member, `attributes.${index}`, false))];
-  if (node.kind === 'enumeration') {
-    rows[0]!.push(...node.body.flatMap((member, index) => measure(member, `body.${index}`, false)));
+  // UML 2.5.1 §10.2.4 puts native EnumerationLiterals below Features.
+  // A compact enumeration body with no Feature rows still draws one cell.
+  if (node.kind === 'enumeration' && node.bodyPresentations === undefined) {
+    rows[0]!.push(...body());
   }
   if (node.kind !== 'object' && (node.kind !== 'enumeration' || node.operations.length)) {
     rows.push(node.operations.flatMap((member, index) => measure(member, `operations.${index}`, true)));
   }
-  if (node.kind !== 'enumeration' && node.body.length) rows.push(node.body.flatMap((member, index) => measure(member, `body.${index}`, false)));
+  const separateLiterals = node.kind === 'enumeration' && node.bodyPresentations !== undefined;
+  if (node.body.length && (node.kind !== 'enumeration' || separateLiterals)) rows.push(body());
   if (node.constraints.length) rows.push(node.constraints.flatMap((value, index) => measure(`{${value}}`, `constraints.${index}`, false)));
-  return rows;
+  return separateLiterals ? rows.filter(section => section.length) : rows;
 }
 
 export function memberCompartmentHeight(rows: readonly MeasuredMember[]): number {

@@ -91,6 +91,7 @@ export const NodeSchema = z.strictObject({
   attributes: z.array(MemberSchema).default([]),
   operations: z.array(MemberSchema).default([]),
   body: z.array(text).default([]),
+  bodyPresentations: z.record(z.string().regex(/^(0|[1-9]\d*)$/), MemberPresentationSchema).optional(),
   constraints: z.array(text).default([]),
   ports: z.array(PortSchema).default([]),
 });

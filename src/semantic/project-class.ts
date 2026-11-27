@@ -1,6 +1,7 @@
 import { NativeInterfaceViews, parseNativeInterfaceViewOptions, type NativeInterfaceBinding, type NativeInterfaceRealizationBinding } from './interface-views.js';
 import { NativeOperationCaptions, parseNativeOperationViewOptions, type NativeOperationBinding } from './operation-captions.js';
 import { NativeProfileCaptions, type NativeProfileCaptionBinding, type NativeProfileDisplay } from './profile-captions.js';
+import { NativeStructuralTypes, parseNativeStructuralTypeOptions, type NativeStructuralTypeBinding } from './structural-types.js';
 import { GraphSchema, type GraphDiagram, type DiagramNode, type Member } from '../model.js';
 import { getUmlMetamodelCatalog } from './catalog.js';
 import { immutableData } from './immutable.js';
@@ -18,6 +19,8 @@ export interface NativeClassViewOptions {
   readonly maxOperationSteps?: number;
   readonly showInterfaces?: boolean;
   readonly maxInterfaceSteps?: number;
+  readonly showStructuralTypes?: boolean;
+  readonly maxStructuralSteps?: number;
   readonly profileDisplay?: NativeProfileDisplay;
   readonly nodeStyles?: Readonly<Record<string, NonNullable<DiagramNode['style']>>>;
   readonly maxReferenceFacts?: number;
@@ -49,6 +52,7 @@ export interface NativeClassViewProjection {
   readonly interfaces?: readonly NativeInterfaceBinding[];
   readonly interfaceRealizations?: readonly NativeInterfaceRealizationBinding[];
   readonly profileApplications?: readonly NativeProfileCaptionBinding[];
+  readonly structuralTypes?: readonly NativeStructuralTypeBinding[];
   readonly capabilities: {
     readonly classViewProjection: true;
     readonly operationProjection: boolean;
@@ -106,6 +110,22 @@ export function projectNativeClassView(
         hint: 'Disable showInterfaces or supply a native251workspace;other native releases retain prior behavior.',
       },
     ]);
+  const structuralOptions = parseNativeStructuralTypeOptions(options);
+  if (
+    structuralOptions.showStructuralTypes &&
+    workspace?.model?.umlVersion !== undefined &&
+    workspace.model.umlVersion !== '2.5.1'
+  )
+    throw new SemanticDataError([
+      {
+        severity: 'error',
+        category: 'unsupported-capability',
+        code: 'native-structural-type-version',
+        path: '/model/umlVersion',
+        message: 'Structural DataType views support native UML 2.5.1.',
+        hint: 'Use a native UML 2.5.1 workspace or omit showStructuralTypes.',
+      },
+    ]);
   const bound = new SemanticWorkspaceBindings(workspace, {
       maxReferenceFacts: options.maxReferenceFacts,
     }),
@@ -146,6 +166,9 @@ export function projectNativeClassView(
   const interfaceViews = interfaceOptions.showInterfaces
     ? new NativeInterfaceViews(bound, interfaceOptions.maxInterfaceSteps)
     : undefined;
+  const structuralTypes = structuralOptions.showStructuralTypes
+    ? new NativeStructuralTypes(bound, structuralOptions.maxStructuralSteps)
+    : undefined;
   const projectedBindings = bound.projectBindings(viewId);
   const visible = projectedBindings.filter(occurrence => !occurrence.effectiveHidden);
   const interfaceEdges = new Map<string, ReturnType<NativeInterfaceViews['realization']>>();
@@ -180,7 +203,7 @@ export function projectNativeClassView(
 
   for (const occurrence of visible) {
     const kind = occurrence.metaclass;
-    if (['Class', 'Package', 'Model'].includes(kind) || (interfaceViews && kind === 'Interface')) {
+    if (['Class', 'Package', 'Model'].includes(kind) || (interfaceViews && kind === 'Interface') || structuralTypes?.supports(kind)) {
       nodeOccurrences.push(occurrence);
     } else if (['Generalization', 'Dependency'].includes(kind) || (interfaceViews && kind === 'InterfaceRealization')) {
       edgeOccurrences.push(occurrence);
@@ -212,7 +235,11 @@ export function projectNativeClassView(
     const id = presentationId(occurrence.id);
     const classNode = element.metaclass === 'Class';
     const interfaceNode = element.metaclass === 'Interface';
-    const memberNode = classNode || interfaceNode;
+    const structural = structuralTypes?.supports(element.metaclass) ? structuralTypes.bind(occurrence, id) : undefined;
+    const memberNode = classNode || interfaceNode || structural !== undefined;
+    for (const literal of structural?.literals ?? []) {
+      memberBindings.push({ presentationId: id, memberKey: literal.memberKey, element: literal.element });
+    }
     if (interfaceNode) interfaceViews!.bind(occurrence, id);
     if (classNode && flag(element, 'isActive'))
       fail(
@@ -256,6 +283,13 @@ export function projectNativeClassView(
           bound.relations().referenceSet(memberIdentity, 'association').length ||
           bound.relations().referenceSet(memberIdentity, 'defaultValue').length
         ) {
+          if (structural)
+            structuralTypes!.fail(
+              memberIdentity,
+              'defaultValue',
+              'native-property-notation-unavailable',
+              `Association-end, aggregation or default notation for Property '${property.id}' needs a separately selected richer mode.`,
+            );
           fail(
             'native-property-notation-unavailable',
             `Association-end,aggregation or default notation for Property '${property.id}' is not implemented.`,
@@ -296,6 +330,7 @@ export function projectNativeClassView(
     }
     const operations = memberNode ? operationCaptions?.rows(occurrence.element, id, occurrence.id) : undefined;
     if (interfaceNode) interfaceViews!.members(attributes.length + (operations?.length ?? 0));
+    if (structural) structuralTypes!.members([...attributes, ...(operations ?? [])]);
     for (const binding of operationCaptions?.bindings.filter(binding => binding.presentationId === id) ?? []) {
       memberBindings.push({ presentationId: id, memberKey: binding.memberKey, element: binding.operation });
     }
@@ -306,10 +341,12 @@ export function projectNativeClassView(
     const captions = profileCaptions.captions(occurrence.element, id, occurrence.id);
     return {
       id,
-      kind: interfaceNode ? 'interface' : classNode ? 'class' : 'package',
+      kind: structural?.kind ?? (interfaceNode ? 'interface' : classNode ? 'class' : 'package'),
       label: occurrence.nativeName ?? '',
       ...(memberNode ? { abstract: flag(element, 'isAbstract') } : { container: true }),
       ...(element.metaclass === 'Model' ? { stereotype: 'model' } : {}),
+      ...(structural ? { body: structural.body, bodyPresentations: structural.bodyPresentations } : {}),
+      ...(structural?.keyword === 'primitive' ? { stereotype: 'primitive' } : {}),
       ...(captions.length ? { stereotypes: captions.map(caption => ({ ...caption, delimiters: 'none' })) } : {}),
       ...(occurrence.parent === undefined ? {} : { parent: presentationId(occurrence.parent) }),
       attributes,
@@ -337,6 +374,8 @@ export function projectNativeClassView(
         '/occurrences',
       );
     const endpointKinds = [resolve(endpoints.sources[0]!).metaclass, resolve(endpoints.targets[0]!).metaclass];
+    if (structuralTypes && endpointKinds.some(kind => structuralTypes.supports(kind)))
+      structuralTypes.relationship(occurrence, endpointKinds, nodeOccurrences.length);
     if (interfaceViews && endpointKinds.includes('Interface')) {
       interfaceViews.spend(
         1 + endpoints.sources.length + endpoints.targets.length + 2 * nodeOccurrences.length + 1,
@@ -403,6 +442,7 @@ export function projectNativeClassView(
     ...(operationCaptions ? { operations: operationCaptions.bindings } : {}),
     ...(interfaceViews ? { interfaces: interfaceViews.bindings, interfaceRealizations: interfaceViews.realizations } : {}),
     ...(bound.document.model.profileData ? { profileApplications: profileCaptions.bindings } : {}),
+    ...(structuralTypes ? { structuralTypes: structuralTypes.bindings } : {}),
     capabilities: {
       classViewProjection: true,
       operationProjection: bound.document.model.umlVersion === '2.5.1',
