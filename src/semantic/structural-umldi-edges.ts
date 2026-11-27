@@ -31,7 +31,10 @@ export interface StructuralUmlDiEdgeBinding {
     | 'association'
     | 'relationship-label'
     | 'end-role'
-    | 'end-multiplicity';
+    | 'end-multiplicity'
+    | 'nary-hub'
+    | 'nary-leg'
+    | 'nary-name';
   readonly diagram: UmlModelIdentity;
   readonly element: UmlModelIdentity;
   readonly presentationId: string;
@@ -40,22 +43,30 @@ export interface StructuralUmlDiEdgeBinding {
   readonly source?: UmlModelIdentity;
   readonly target?: UmlModelIdentity;
 }
-export interface StructuralUmlDiBasicEdgeFragments {
+export interface StructuralUmlDiSourceFacet {
+  readonly element: UmlModelIdentity;
+  readonly diagram: UmlModelIdentity;
+  readonly rule: { readonly source: string; readonly ref: string };
+  readonly status: 'violated';
+  readonly reason: string;
+}
+export interface StructuralUmlDiEdgeFragments {
   readonly elements: readonly UmlDiagramElement[];
   readonly roots: readonly UmlModelIdentity[];
   readonly bindings: readonly StructuralUmlDiEdgeBinding[];
   readonly unmappedPresentations: readonly string[];
+  readonly sourceFacets: readonly StructuralUmlDiSourceFacet[];
 }
 type Endpoint = Pick<
   StructuralUmlDiFragmentBinding,
   'diagram' | 'element' | 'presentationId' | 'occurrenceId'
 >;
-export function structuralUmlDiBasicEdgeFragments(
+export function structuralUmlDiEdgeFragments(
   projection: NativeClassViewProjection,
   layout: GraphLayout,
   shapes: StructuralUmlDiClassifierFragments,
   context: { readonly resource: string; readonly consumeWork: () => void },
-): StructuralUmlDiBasicEdgeFragments {
+): StructuralUmlDiEdgeFragments {
   const spend = context.consumeWork,
     resource = context.resource;
   const fail = (
@@ -145,6 +156,7 @@ export function structuralUmlDiBasicEdgeFragments(
     elements: UmlDiagramElement[] = [],
     roots: UmlModelIdentity[] = [],
     bindings: StructuralUmlDiEdgeBinding[] = [],
+    sourceFacets: StructuralUmlDiSourceFacet[] = [],
     handled = new Set<string>();
   const ref = (id: string) => ({ resource, ref: id });
   const real = (value: number, path: string) => {
@@ -202,8 +214,8 @@ export function structuralUmlDiBasicEdgeFragments(
     element: UmlModelIdentity,
     source: Endpoint,
     target: Endpoint,
-    kind: 'relationship' | 'association',
-    ends?: readonly NativeAssociationEndBinding[],
+    kind: 'relationship' | 'association' | 'nary-leg',
+    ends?: readonly (NativeAssociationEndBinding | undefined)[],
   ) => {
     spend();
     if (handled.has(presentationId))
@@ -403,6 +415,175 @@ export function structuralUmlDiBasicEdgeFragments(
       b.ends,
     );
   }
+  for (const b of projection.naryAssociations ?? []) {
+    spend();
+    if (
+      model.get(key(b.association))?.metaclass !== 'Association' ||
+      b.ends.length < 3 ||
+      b.legs.length !== b.ends.length ||
+      key(b.hub.nativeIdentity) !== key(b.association) ||
+      b.hub.presentationId !== b.presentationId ||
+      b.hub.canonicalModelObject !== false
+    )
+      fail(
+        'structural-umldi-compound-hub-binding',
+        'A nary hub must bind its real Association and one leg per native end.',
+        '/projection/naryAssociations',
+        'invalid-model',
+        b.association,
+      );
+    const nodes = layout.nodes.filter((node) => {
+      spend();
+      return node.node.id === b.hub.presentationId;
+    });
+    const node = nodes[0],
+      symbol = node?.compactSymbol;
+    if (nodes.length !== 1 || !node || symbol?.shape !== 'diamond')
+      fail(
+        'structural-umldi-compound-hub-geometry',
+        'A nary hub needs its exact measured diamond symbol.',
+        '/layout/nodes',
+        'inconclusive',
+        b.association,
+      );
+    const measured = node!,
+      diamond = symbol!;
+    if (diamond.radius < 0 || measured.width < 0 || measured.height < 0)
+      fail(
+        'structural-umldi-compound-hub-size',
+        'Measured hub sizes cannot be negative.',
+        '/layout/nodes',
+      );
+    const hubId = 'hub_' + b.presentationId,
+      labelId = hubId + '_name';
+    const bounds = (x: number, y: number, width: number, height: number) =>
+      diagramDataValue('Bounds', {
+        x: [real(x, '/hub/x')],
+        y: [real(y, '/hub/y')],
+        width: [real(width, '/hub/width')],
+        height: [real(height, '/hub/height')],
+      });
+    const hub = record(
+      hubId,
+      'UMLAssociationOrConnectorOrLinkShape',
+      {
+        modelElement: [b.association],
+        kind: ['diamond'],
+        isIcon: [false],
+        bounds: [
+          bounds(
+            measured.x + measured.width / 2 - diamond.radius,
+            measured.y + diamond.centerY - diamond.radius,
+            diamond.radius * 2,
+            diamond.radius * 2,
+          ),
+        ],
+        [owned]: diamond.labelY === undefined ? [] : [ref(labelId)],
+      },
+      {
+        kind: 'nary-hub',
+        element: b.association,
+        presentationId: b.presentationId,
+        occurrenceId: b.occurrenceId,
+      },
+    );
+    roots.push(hub);
+    if (diamond.labelY !== undefined) {
+      if (diamond.labelY < 0 || diamond.labelY > measured.height)
+        fail(
+          'structural-umldi-compound-hub-label',
+          'The measured caption band lies outside its hub layout box.',
+          '/layout/nodes',
+        );
+      record(
+        labelId,
+        'UMLLabel',
+        {
+          modelElement: [b.association],
+          text: [
+            measured.header
+              .map((row) => {
+                spend();
+                return row.text;
+              })
+              .join('\n'),
+          ],
+          bounds: [
+            bounds(
+              measured.x,
+              measured.y + diamond.labelY,
+              measured.width,
+              measured.height - diamond.labelY,
+            ),
+          ],
+          isIcon: [false],
+        },
+        {
+          kind: 'nary-name',
+          element: b.association,
+          presentationId: b.presentationId,
+          occurrenceId: b.occurrenceId,
+        },
+      );
+    }
+    const ends = new Map<string, NativeAssociationEndBinding>();
+    for (const end of b.ends) {
+      spend();
+      if (model.get(key(end.end))?.metaclass !== 'Property' || ends.has(key(end.end)))
+        fail(
+          'structural-umldi-compound-end-binding',
+          'Nary ends need distinct real native Properties.',
+          '/projection/naryAssociations/ends',
+          'invalid-model',
+          end.end,
+        );
+      ends.set(key(end.end), end);
+    }
+    const seen = new Set<string>();
+    for (const leg of b.legs) {
+      spend();
+      const end = ends.get(key(leg.end));
+      if (
+        !end ||
+        seen.has(key(leg.end)) ||
+        end.occurrenceId !== leg.targetOccurrenceId ||
+        end.presentationId !== leg.targetPresentationId
+      )
+        fail(
+          'structural-umldi-compound-leg-binding',
+          'Each leg must select one distinct real end and its exact classifier occurrence.',
+          '/projection/naryAssociations/legs',
+          'invalid-model',
+          leg.end,
+        );
+      seen.add(key(leg.end));
+      emit(
+        leg.presentationId,
+        b.occurrenceId,
+        leg.end,
+        {
+          diagram: hub,
+          element: b.association,
+          presentationId: b.presentationId,
+          occurrenceId: b.occurrenceId,
+        },
+        endpoint(leg.targetPresentationId, leg.targetOccurrenceId, end!.type),
+        'nary-leg',
+        [undefined, end!],
+      );
+    }
+    // The diamond shape's pinned rule is narrower than the modeling
+    // notation in §11.5.4. Keep the §B.7.3.4 violation explicit.
+    sourceFacets.push({
+      element: copy(b.association),
+      diagram: hub,
+      rule: { source: U, ref: 'UMLAssociationOrConnectorOrLinkShape-edge_association' },
+      status: 'violated',
+      reason:
+        'The pinned UMLDI diamond rule requires two memberEnds. This Association has ' +
+        b.ends.length + ' memberEnds.',
+    });
+  }
   const unmappedPresentations = layout.edges.flatMap((edge, i) => {
     spend();
     const id = edge.edge.id ?? '@layout-edge/' + i;
@@ -413,5 +594,6 @@ export function structuralUmlDiBasicEdgeFragments(
     roots,
     bindings,
     unmappedPresentations,
+    sourceFacets,
   });
 }

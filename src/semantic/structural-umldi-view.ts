@@ -22,8 +22,8 @@ import {
   type StructuralUmlDiClassifierFragments,
 } from './structural-umldi-shapes.js';
 import {
-  structuralUmlDiBasicEdgeFragments,
-  type StructuralUmlDiBasicEdgeFragments,
+  structuralUmlDiEdgeFragments,
+  type StructuralUmlDiEdgeFragments,
 } from './structural-umldi-edges.js';
 const U = 'http://www.omg.org/spec/UML/20161101/UMLDI.xmi',
   owned = U + '#UMLDiagramElement-ownedElement';
@@ -41,11 +41,11 @@ export interface StructuralUmlDiView {
   })[];
   readonly bindings: {
     readonly classifiers: StructuralUmlDiClassifierFragments['bindings'];
-    readonly relationships: StructuralUmlDiBasicEdgeFragments['bindings'];
+    readonly relationships: StructuralUmlDiEdgeFragments['bindings'];
     readonly endDecorations: readonly never[];
     readonly containers: readonly StructuralUmlDiContainerBinding[];
   };
-  readonly sourceFacets: readonly never[];
+  readonly sourceFacets: StructuralUmlDiEdgeFragments['sourceFacets'];
   readonly validation: {
     readonly fullModelValidation: false;
     readonly fullDiagramInterchangeConformance: false;
@@ -174,7 +174,7 @@ export function structuralUmlDiView(
       );
   }
   const classifiers = structuralUmlDiClassifierFragments(projection, layout, context),
-    edges = structuralUmlDiBasicEdgeFragments(projection, layout, classifiers, context);
+    edges = structuralUmlDiEdgeFragments(projection, layout, classifiers, context);
   if (edges.unmappedPresentations.length)
     fail(
       'unmapped-edge',
@@ -211,6 +211,16 @@ export function structuralUmlDiView(
   for (const b of classifiers.bindings) {
     spend();
     if (b.kind === 'classifier')
+      presentations.set(b.presentationId, {
+        presentationId: b.presentationId,
+        occurrenceId: b.occurrenceId,
+        element: b.element,
+        diagram: b.diagram,
+      });
+  }
+  for (const b of edges.bindings) {
+    spend();
+    if (b.kind === 'nary-hub')
       presentations.set(b.presentationId, {
         presentationId: b.presentationId,
         occurrenceId: b.occurrenceId,
@@ -355,7 +365,7 @@ export function structuralUmlDiView(
       endDecorations: [],
       containers,
     },
-    sourceFacets: [],
+    sourceFacets: edges.sourceFacets,
     validation: { fullModelValidation: false, fullDiagramInterchangeConformance: false },
   });
 }

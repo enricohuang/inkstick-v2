@@ -34,6 +34,7 @@ export interface PlacedNode {
   compartments: MeasuredMember[][];
   ports: PlacedPort[];
   interfaceOpening?: Point;
+  compactSymbol?: { readonly shape: 'diamond'; readonly centerY: number; readonly radius: number; readonly labelY?: number };
 }
 
 export interface PlacedEdge {

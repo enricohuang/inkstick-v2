@@ -4,12 +4,14 @@ import {
   umlDiagramXmiProfile,
 } from '@inkstick/core';
 import { libraryAssociationWorkspace } from './library-association-view.mjs';
+import { libraryHandoffWorkspace } from './library-handoff-view.mjs';
 import { libraryOperationWorkspace } from './library-operation-view.mjs';
 
-export async function measuredLibraryView({ renderer = 'inkstick', associations = false } = {}) {
-  const workspace = associations ? libraryAssociationWorkspace() : libraryOperationWorkspace();
-  return renderNativeClassView(workspace, associations ? 'loans' : 'catalogue', {
-    renderer, showAssociations: associations, showOperations: true,
+export async function measuredLibraryView({ renderer = 'inkstick', associations = false, nary = false } = {}) {
+  const workspace = nary ? libraryHandoffWorkspace() : associations ? libraryAssociationWorkspace() : libraryOperationWorkspace();
+  const view = nary ? 'handoff' : associations ? 'loans' : 'catalogue';
+  return renderNativeClassView(workspace, view, {
+    renderer, showAssociations: associations || nary, showNaryAssociations: nary, showOperations: true,
     umlDi: { resource: 'urn:example:library-measured-diagram', diagramId: 'LibraryView' },
   });
 }
@@ -18,6 +20,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { umlDi } = await measuredLibraryView({
     renderer: process.argv.includes('--excalidraw') ? 'excalidraw' : 'inkstick',
     associations: process.argv.includes('--associations'),
+    nary: process.argv.includes('--nary'),
   });
   if (process.argv.includes('--diagram')) {
     process.stdout.write(serializeUmlDiagramJson(umlDi.document));

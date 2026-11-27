@@ -673,3 +673,13 @@ Association's `memberEnd` order.
 node examples/semantic/library-handoff-view.mjs
 node examples/semantic/library-handoff-view.mjs --svg --excalidraw > handoff.svg
 ```
+
+The measured UMLDI view binds the diamond to the Association and each leg
+to its native end Property. The pinned UMLDI diamond rule requires two
+member ends. A view with three or more records the rule violation in
+`sourceFacets`, alongside the measured geometry.
+[OMG UML 2.5.1 §B.7.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-measured-umldi.mjs --nary --bundle > handoff-umldi-xmi.json
+```

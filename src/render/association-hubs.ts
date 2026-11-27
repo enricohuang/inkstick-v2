@@ -12,22 +12,27 @@ export function measureAssociationHub(node: DiagramNode, text: TextMetrics) {
     ? wrapMeasured(node.label, 200, text).map(value => ({ text: value, underline: false }))
     : [];
   const width = Math.max(44, ...header.map(line => text.measure(line.text) + 16));
-  const height = header.length ? labelOffset + header.length * LINE_HEIGHT : 44;
-  return { node, header, headerHeight: height, width, height, compartments: [] };
+  const compactSymbol = {
+    shape: 'diamond' as const, centerY: centerOffset, radius,
+    ...(header.length ? { labelY: labelOffset } : {}),
+  };
+  const height = compactSymbol.labelY === undefined ? 44 : compactSymbol.labelY + header.length * LINE_HEIGHT;
+  return { node, header, headerHeight: height, width, height, compartments: [], compactSymbol };
 }
 
 export function drawAssociationHub(canvas: Canvas, placed: PlacedNode): void {
-  const { node, x, y, width, header } = placed;
+  const { node, x, y, width, header, compactSymbol } = placed;
+  if (!compactSymbol) return;
+  const { radius, centerY, labelY } = compactSymbol;
   const cx = x + width / 2;
-  const cy = y + centerOffset;
+  const cy = y + centerY;
   canvas.group(`data-node="${escapeXml(node.id)}" data-kind="association"`, () => {
     canvas.outline([
       { x: cx, y: cy - radius }, { x: cx + radius, y: cy },
       { x: cx, y: cy + radius }, { x: cx - radius, y: cy },
     ], node.id + ':hub');
-    for (const [index, line] of header.entries()) {
-      canvas.text(line.text, cx, y + labelOffset + index * LINE_HEIGHT);
-    }
+    if (labelY !== undefined) for (const [index, line] of header.entries())
+      canvas.text(line.text, cx, y + labelY + index * LINE_HEIGHT);
   });
 }
 
@@ -39,13 +44,14 @@ export function fitAssociationHubs(nodes: readonly PlacedNode[], edges: readonly
   if (!hubs.size) return;
   for (const placed of edges) for (const end of ['from', 'to'] as const) {
     const hub = hubs.get(placed.edge[end]);
-    if (!hub) continue;
+    if (!hub?.compactSymbol) continue;
     const route = end === 'from' ? placed.points : [...placed.points].reverse();
     const first = route[0]!;
     const index = route.findIndex(point => point.x !== first.x || point.y !== first.y);
     if (index < 0) continue;
     const next = route[index]!;
-    const center = { x: hub.x + hub.width / 2, y: hub.y + centerOffset };
+    const { radius, centerY } = hub.compactSymbol;
+    const center = { x: hub.x + hub.width / 2, y: hub.y + centerY };
     const horizontal = Math.abs(next.x - first.x) >= Math.abs(next.y - first.y);
     const belowCaption = !horizontal && next.y > first.y && hub.header.length > 0;
     const side = Math.sign(belowCaption ? first.x - center.x : next.x - first.x) || 1;
