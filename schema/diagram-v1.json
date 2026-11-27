@@ -61,6 +61,7 @@
             "package",
             "deployment",
             "use-case",
+            "profile",
             "activity",
             "state",
             "communication",
@@ -107,7 +108,9 @@
                   "flow-final",
                   "merge",
                   "state",
-                  "interaction"
+                  "interaction",
+                  "stereotype",
+                  "metaclass"
                 ]
               },
               "parent": {
@@ -396,7 +399,8 @@
                   "control-flow",
                   "object-flow",
                   "transition",
-                  "message"
+                  "message",
+                  "extension"
                 ]
               },
               "label": {

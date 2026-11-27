@@ -183,3 +183,14 @@ unmarked `link`. An explicit `message` adds a direction arrow.
 
 Run `npm run examples -- communication` for the
 [hold request](../examples/communication.json).
+
+## Profile definitions
+
+Use `type: profile` with `stereotype` and `metaclass` nodes. Declare each
+candidate base role with an `extension` from the stereotype to the metaclass.
+Put tagged properties in the stereotype's `attributes` compartment. A Profile
+diagram shows declarations. Native stereotype application and effective role
+selection use the semantic model.
+
+Run `npm run examples -- profile` for the
+[audit vocabulary](../examples/profile.json).

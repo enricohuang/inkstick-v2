@@ -1,0 +1,15 @@
+{
+  "type": "profile",
+  "title": "Audit vocabulary",
+  "nodes": [
+    { "id": "audit", "kind": "stereotype", "label": "Audited", "attributes": ["owner: String"], "constraints": ["owner is specified"] },
+    { "id": "critical", "kind": "stereotype", "label": "Critical" },
+    { "id": "class", "kind": "metaclass", "label": "Class" },
+    { "id": "component", "kind": "metaclass", "label": "Component" }
+  ],
+  "edges": [
+    { "from": "audit", "to": "class", "kind": "extension" },
+    { "from": "audit", "to": "component", "kind": "extension" },
+    { "from": "critical", "to": "audit", "kind": "generalization" }
+  ]
+}

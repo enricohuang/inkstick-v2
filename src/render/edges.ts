@@ -27,6 +27,8 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
   extend: { source: 'none', target: 'open', dashed: true },
   'control-flow': { source: 'none', target: 'open', dashed: false },
   'object-flow': { source: 'none', target: 'open', dashed: false },
+  // UML 2.5.1 §12.3.4 places the solid Extension arrowhead at the extended Class.
+  extension: { source: 'none', target: 'triangle-filled', dashed: false },
   message: { source: 'none', target: 'open', dashed: false },
   transition: { source: 'none', target: 'open', dashed: false },
 };

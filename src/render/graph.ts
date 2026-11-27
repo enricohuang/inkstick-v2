@@ -66,6 +66,7 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     // measures the text and keeps the class-like label separate from the ID.
     const keywords: Partial<Record<DiagramNode['kind'], string>> = {
       interface: '«interface»', enumeration: '«enumeration»', datatype: '«dataType»',
+      stereotype: '«stereotype»', metaclass: '«metaclass»',
       device: '«device»', 'execution-environment': '«executionEnvironment»', artifact: '«artifact»',
     };
     const keyword = keywords[node.kind];

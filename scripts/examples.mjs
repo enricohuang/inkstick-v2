@@ -21,6 +21,7 @@ const examples = new Map([
   ['interaction-overview', 'interaction-overview.json'],
   ['object', 'object.ink'],
   ['package', 'package.ink'],
+  ['profile', 'profile.json'],
   ['sequence', 'sequence.ink'],
   ['sequence-actor', 'sequence-actor.ink'],
   ['state', 'state.json'],

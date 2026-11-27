@@ -131,6 +131,11 @@ export function validateModel(input: unknown): ValidationResult {
     if (diagram.type === 'class' && usesPort && ['association', 'directed-association', 'aggregation', 'composition', 'generalization'].includes(edge.kind)) {
       add('classifier-endpoint', path, 'Class relationships connect classifiers directly; ports are connector endpoints.');
     }
+    // UML 2.5.1 §§12.3.3.6 and 12.3.4. A definition may declare
+    // several Extensions. Each one points from the Stereotype to one metaclass.
+    if (edge.kind === 'extension' && (source?.kind !== 'stereotype' || target?.kind !== 'metaclass')) {
+      add('profile-extension', path, 'An extension goes from a stereotype to a metaclass.');
+    }
     if (edge.kind === 'generalization' && source?.kind === 'interface' && target && target.kind !== 'interface') {
       add('interface-generalization', path, 'An interface may only generalize another interface.');
     }

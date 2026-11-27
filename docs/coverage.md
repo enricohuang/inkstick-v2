@@ -11,6 +11,7 @@
 | Use Case | Actors, use cases, system boundaries, Include and Extend | Actor glyphs, use case ellipses and attached relationship routes |
 | Activity | Actions, object nodes, control flow and object flow | Rounded actions and distinct initial, final and flow-final glyphs |
 | State | States, compound scopes and transitions | Rounded state boxes, internal captions and initial/final glyphs |
+| Profile | Stereotype definitions, metaclass references and Extension edges | Classifier compartments and filled Extension heads |
 | Communication | Collaborator objects, actor and component views, links and numbered messages | Sequence expression captions and directed message paths |
 | Interaction Overview | Interaction-use nodes and guarded control flow | Measured reference frames with ref tabs |
 | Flowchart | Process, terminator, decision, input/output and guarded flow | Workflow silhouettes with directed branches and loops |

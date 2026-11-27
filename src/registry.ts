@@ -32,6 +32,7 @@ export const notation: Record<GraphType, Notation> = {
     edges: ['association', 'directed-association', 'generalization', 'include', 'extend', 'dependency', 'realization'],
     direction: 'right',
   },
+  profile: { nodes: ['stereotype', 'metaclass', 'package', 'enumeration'], edges: ['extension', 'generalization', 'dependency', 'realization', 'association', 'import'], direction: 'down' },
   communication: { nodes: ['object', 'actor', 'component'], edges: ['link', 'message'], direction: 'right' },
   flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output'], edges: ['control-flow'], direction: 'down' },
   activity: { nodes: activityNodes, edges: activityFlows, direction: 'down' },
