@@ -1045,3 +1045,17 @@ The example declares Pin uniqueness explicitly, as required by the native
 Pin constraint. Node requests use passive JSON and share a traversal budget.
 See §§16.14.24, 16.14.32, 16.14.33 and 16.14.55.
 [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+### Inspect loop variables and conditional results
+
+```sh
+node examples/semantic/parcel-structured-checks.mjs
+```
+
+The loop example checks an initial label, loop variable, body output and
+result at the same stored position. A body output Type may conform to the
+loop variable Type. The initial and result Pins use exact Type identities
+and bounds. The conditional example checks the Clause's Boolean decider and
+pairs each body output with an equally positioned result Pin. Both reports
+carry the metamodel rule IDs and source locations. See §§16.14.11, 16.14.15,
+and 16.14.30. [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)

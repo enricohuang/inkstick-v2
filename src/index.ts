@@ -254,3 +254,6 @@ export {
   type NativeNodeQueryRequest, type NativeNodeQueryResult,
 } from './semantic/node-query-requests.js';
 export { NativePinIndex, type NativePinReport, type NativePinQuerySource } from './semantic/pins.js';
+
+export { NativeLoopIndex, type NativeLoopReport } from './semantic/loops.js';
+export { NativeConditionalIndex, type NativeConditionalReport } from './semantic/conditionals.js';
