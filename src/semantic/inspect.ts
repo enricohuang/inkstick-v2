@@ -1,3 +1,5 @@
+import { parseFumlLiteralRequest, type FumlLiteralRequest } from '../execution/fuml-literals.js';
+import { NativeFumlValueEvaluator, type FumlValueEvaluation } from '../execution/fuml-values.js';
 import { NativeActivityIndex, type NativeActivityReport } from './activities.js';
 import { NativeAssociationIndex } from './associations.js';
 import { NativeCallActionIndex } from './calls.js';
@@ -64,6 +66,7 @@ export interface NativeInspectionOptions {
   readonly loopChecks?: boolean;
   readonly conditionalChecks?: boolean;
   readonly nodeQueries?: readonly NativeNodeQueryRequest[] | string;
+  readonly fumlEvaluations?: FumlLiteralRequest | string;
 }
 
 const facetIds = [
@@ -99,6 +102,7 @@ export interface NativeUmlInspection {
   readonly loops?: NativeLoopReport;
   readonly conditionals?: NativeConditionalReport;
   readonly nodeQueries?: readonly NativeNodeQueryResult[];
+  readonly fumlEvaluations?: readonly FumlValueEvaluation[];
   readonly packageMergeTraits?: readonly NativePackageMergeTraitProjection[];
   readonly packageMergeExpansions?: readonly NativePackageMergeResult[];
   readonly valueQueries?: readonly NativeValueQueryResult[];
@@ -107,7 +111,7 @@ export interface NativeUmlInspection {
 
 type ModelEvidence = Pick<NativeUmlInspection, 'primitiveSlots' | 'propertySubsetting' | 'profileApplications' |
   'taggedValues' | 'packageMergeTraits' | 'packageMergeExpansions' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions' | 'activities' |
-  'pins' | 'loops' | 'conditionals' | 'nodeQueries'>;
+  'pins' | 'loops' | 'conditionals' | 'nodeQueries' | 'fumlEvaluations'>;
 type NativeFacetResult = {
   readonly status: 'pass-facet' | 'invalid' | 'inconclusive';
   readonly diagnostics: readonly SemanticDiagnostic[];
@@ -152,6 +156,7 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
   let traitPairs: readonly NativePackageMergeTraitRequest[] | undefined;
   let expansions: readonly NativePackageMergeExpansionQuery[] | undefined;
   let nodeRequests: readonly NativeNodeQueryRequest[] | undefined;
+  let fumlRequest: FumlLiteralRequest | undefined;
   const checkBoolean = (key: keyof NativeInspectionOptions, code: string, hint: string) => {
     if (options[key] !== undefined && typeof options[key] !== 'boolean') {
       throw new SemanticDataError([{
@@ -161,6 +166,7 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
     }
   };
   try {
+    if (options.fumlEvaluations !== undefined) fumlRequest = parseFumlLiteralRequest(options.fumlEvaluations);
     checkBoolean('conditionalChecks', 'invalid-conditional-check-option', 'Use true for the explicit native Conditional/Clause report.');
     checkBoolean('loopChecks', 'invalid-loop-check-option', 'Use true for the explicit native Loop report.');
     if (options.nodeQueries !== undefined) nodeRequests = parseNativeNodeQueryRequests(options.nodeQueries);
@@ -326,6 +332,24 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
       selected.push(errorStatus(error.diagnostics, true));
     }
   };
+  if (fumlRequest) {
+    const { values, locus, ...environment } = fumlRequest;
+    const limits = {
+      ...environment,
+      ...(options.maxClassifierSteps === undefined ? {} : { maxSteps: options.maxClassifierSteps }),
+      ...(options.maxReferenceFacts === undefined ? {} : { maxReferenceFacts: options.maxReferenceFacts }),
+    };
+    checkSelected(() => {
+      if (locus !== undefined) {
+        throw new SemanticDataError([{
+          severity: 'error', category: 'unsupported-capability', code: 'fuml-locus-unavailable',
+          path: '/options/fumlEvaluations/locus', message: 'The selected evaluation does not admit a persistent locus.',
+          hint: 'Evaluate native literals and by-value instances with the explicit fUML 1.4 environment.',
+        }]);
+      }
+      evidence.fumlEvaluations = new NativeFumlValueEvaluator(relationIndex ?? document, limits).evaluateMany(values);
+    });
+  }
   if (relationIndex) {
     if (options.conditionalChecks) checkSelected(() =>
       evidence.conditionals = new NativeConditionalIndex(relationIndex, budget).inspect());

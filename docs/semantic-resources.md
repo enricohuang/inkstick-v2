@@ -1129,3 +1129,13 @@ literal.
 The rules follow fUML 1.4 §§8.5.2.1, 8.6.2.3, 8.6.2.4, and 8.6.2.11.
 Nested native queries and literal visits share the evaluator's budget.
 [OMG fUML 1.4](https://www.omg.org/spec/FUML/1.4/PDF)
+
+For an explicit inspection report, pass the same request to
+`inspectNativeDocument` or the MCP tool `inkstick_semantic_inspect` as
+`fumlEvaluations`. The CLI accepts its JSON through `--fuml-evaluations`.
+
+```sh
+node examples/semantic/parcel-values.mjs --model > parcel-values.json
+node dist/cli.js semantic-inspect parcel-values.json --json \
+  --fuml-evaluations "$(node examples/semantic/parcel-values.mjs --request)"
+```
