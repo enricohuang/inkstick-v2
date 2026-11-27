@@ -29,3 +29,8 @@ literal display strings.
 In Class text, member rows can sit inside the class body or follow
 `ClassID :`. Use a standalone `}` to close a multiline body. See the
 [typed member example](../examples/class-members.ink).
+
+Use `Whole *-- Part` for composition and `Whole o-- Part` for aggregation.
+In JSON, `from` identifies the whole. Directed dependencies and realizations
+instead use client or implementation as `from`. A caption after `:` maps to
+the relationship's `label`.

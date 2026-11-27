@@ -1,4 +1,4 @@
-import type { GraphType, NodeKind, RelationKind } from './model.js';
+import { relationKinds, type GraphType, type NodeKind, type RelationKind } from './model.js';
 
 export interface Notation {
   nodes: readonly NodeKind[];
@@ -7,7 +7,7 @@ export interface Notation {
 }
 
 export const notation: Record<GraphType, Notation> = {
-  class: { nodes: ['class'], edges: ['association', 'generalization'], direction: 'down' },
+  class: { nodes: ['class'], edges: relationKinds, direction: 'down' },
 };
 
 export function defaultRelation(_type: GraphType): RelationKind {

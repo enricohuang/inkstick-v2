@@ -4,7 +4,9 @@ import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 export const graphTypes = ['class'] as const;
 export const diagramTypes = [...graphTypes, 'sequence'] as const;
 export const nodeKinds = ['class'] as const;
-export const relationKinds = ['association', 'generalization'] as const;
+export const relationKinds = [
+  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency',
+] as const;
 export type GraphType = typeof graphTypes[number];
 export type DiagramType = typeof diagramTypes[number];
 export type NodeKind = typeof nodeKinds[number];
@@ -69,6 +71,7 @@ export const EdgeSchema = z.strictObject({
   from: id,
   to: id,
   kind: z.enum(relationKinds),
+  label: text.optional(),
   layout: EdgeLayoutSchema.optional(),
 });
 export type DiagramEdge = z.infer<typeof EdgeSchema>;

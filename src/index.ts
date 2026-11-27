@@ -33,3 +33,4 @@ export {
 } from './semantic/structural-policy.js';
 export { NativeStoredPropertyIndex, type NativeStoredPropertyReport } from './semantic/properties.js';
 export { NativeReferenceRelations } from './semantic/relations.js';
+export { edgeNotation, type EdgeNotation } from './render/edges.js';

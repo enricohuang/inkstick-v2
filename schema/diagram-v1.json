@@ -269,8 +269,17 @@
                 "type": "string",
                 "enum": [
                   "association",
-                  "generalization"
+                  "directed-association",
+                  "aggregation",
+                  "composition",
+                  "generalization",
+                  "realization",
+                  "dependency"
                 ]
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 8000
               },
               "layout": {
                 "type": "object",

@@ -36,3 +36,9 @@ separate body and constraint compartments.
 Class text supports inline or multiline member blocks and `ClassID : member`
 rows. A standalone closing brace ends a multiline block. Recognized visibility,
 static and abstract modifiers lower to structured model fields.
+
+Class relationships include directed associations, aggregation, composition,
+generalization, realization, and dependency. Text accepts the simple
+spelling in either direction and an optional caption after `:`. The
+[relationship example](../examples/class-relations.ink) shows a composition and
+a generalization.

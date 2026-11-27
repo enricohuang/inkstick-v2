@@ -37,6 +37,22 @@ export class GraphBuilder {
     return this.connect(child, parent, 'generalization', options);
   }
 
+  aggregate(whole: string, part: string, options: EdgeOptions = {}): this {
+    return this.connect(whole, part, 'aggregation', options);
+  }
+
+  compose(whole: string, part: string, options: EdgeOptions = {}): this {
+    return this.connect(whole, part, 'composition', options);
+  }
+
+  realize(implementation: string, contract: string, options: EdgeOptions = {}): this {
+    return this.connect(implementation, contract, 'realization', options);
+  }
+
+  depend(client: string, supplier: string, options: EdgeOptions = {}): this {
+    return this.connect(client, supplier, 'dependency', options);
+  }
+
   emptyView(): this {
     this.data.emptyView = true;
     return this;

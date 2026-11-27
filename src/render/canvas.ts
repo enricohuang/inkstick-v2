@@ -5,6 +5,7 @@ import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
 import { escapeXml, FONT_SIZE } from './text.js';
 
 export interface Point { x: number; y: number; }
+export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'open' | 'diamond' | 'diamond-filled';
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
 const paper = { background: '#fcfaf5', node: '#fffcf3' };
@@ -60,7 +61,7 @@ export class Canvas {
     this.draw(this.generator.linearPath(vertices, this.options(key, { type: 'line', width, height }, dash)));
   }
 
-  arrow(points: Point[], marker: 'none' | 'triangle' | 'triangle-filled' | 'open', key: string, dashed = false): void {
+  arrow(points: Point[], marker: Marker, key: string, dashed = false): void {
     const tip = points.at(-1);
     const previous = points.slice(0, -1).reverse().find(point => point.x !== tip?.x || point.y !== tip?.y);
     if (marker === 'none' || !tip || !previous) {
@@ -71,7 +72,7 @@ export class Canvas {
     const segment = Math.hypot(tip.x - previous.x, tip.y - previous.y);
     const ux = (tip.x - previous.x) / segment;
     const uy = (tip.y - previous.y) / segment;
-    const length = Math.min(16, segment);
+    const length = Math.min(16, marker.startsWith('diamond') ? segment / 1.5 : segment);
     const base = { x: tip.x - ux * length, y: tip.y - uy * length };
     const radius = length * 0.49;
     const left = { x: base.x + uy * radius, y: base.y - ux * radius };
@@ -81,10 +82,13 @@ export class Canvas {
       this.line([left, tip, right], `${key}:head`);
       return;
     }
-    const triangle = [tip, left, right].map(({ x, y }) => `${x},${y}`).join(' ');
-    this.line([...points.slice(0, -1), base], key, dashed);
-    const fill = marker === 'triangle-filled' ? this.backend.ink : paper.background;
-    this.parts.push(`<polygon points="${triangle}" fill="${fill}" stroke="${this.backend.ink}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
+    const diamond = marker === 'diamond' || marker === 'diamond-filled';
+    const end = diamond ? { x: tip.x - ux * length * 1.5, y: tip.y - uy * length * 1.5 } : base;
+    const vertices = (diamond ? [tip, left, end, right] : [tip, left, right])
+      .map(({ x, y }) => `${x},${y}`).join(' ');
+    this.line([...points.slice(0, -1), end], key, dashed);
+    const fill = marker.endsWith('-filled') ? this.backend.ink : paper.background;
+    this.parts.push(`<polygon points="${vertices}" fill="${fill}" stroke="${this.backend.ink}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
   }
 
   visibilityIcon(x: number, y: number, size: number, visibility: 'public' | 'private' | 'protected' | 'package'): void {

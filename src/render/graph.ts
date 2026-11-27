@@ -6,6 +6,7 @@ import { visibilitySymbols } from '../members.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, type Point } from './canvas.js';
+import { edgeNotation } from './edges.js';
 import { documentLayout, paintDocument } from './document.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
 
@@ -25,6 +26,7 @@ export interface PlacedNode {
 export interface PlacedEdge {
   edge: DiagramEdge;
   points: Point[];
+  labels: { lines: string[]; x: number; y: number; width: number; height: number; position: 'center' }[];
 }
 
 export interface GraphLayout {
@@ -78,9 +80,16 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   const ids = new Map(diagram.nodes.map((node, index) => [node.id, `node-${index}`]));
   // ELK ids are private to the layout pass. Reversal for placement must
   // never swap the model's specific and general endpoints.
-  input.edges = diagram.edges.map((edge, index) => ({
-    id: `edge-${index}`, sources: [ids.get(edge.from)!], targets: [ids.get(edge.to)!],
-  }));
+  const captions = diagram.edges.map(edge => edge.label ? wrapMeasured(edge.label, 220, text, 15) : []);
+  input.edges = diagram.edges.map((edge, index) => {
+    const lines = captions[index]!;
+    const labels = lines.length ? [{
+      text: lines.join('\n'), width: Math.max(...lines.map(line => text.measure(line, 15))) + 12,
+      height: lines.length * LINE_HEIGHT,
+      layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
+    }] : undefined;
+    return { id: `edge-${index}`, sources: [ids.get(edge.from)!], targets: [ids.get(edge.to)!], labels };
+  });
   const result = await new Elk().layout(input);
   const boxes = new Map(result.children?.map(node => [node.id, node]));
   const routes = new Map(result.edges?.map(edge => [edge.id, edge]));
@@ -89,10 +98,14 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     if (!box) throw new Error(`Layout omitted class "${node.node.id}".`);
     return { ...node, x: box.x ?? 0, y: box.y ?? 0 };
   });
-  const edges = diagram.edges.map((edge, index) => ({
-    edge,
-    points: edgePoints(routes.get(`edge-${index}`)),
-  }));
+  const edges: PlacedEdge[] = diagram.edges.map((edge, index) => {
+    const route = routes.get(`edge-${index}`);
+    const labels = (route?.labels ?? []).map(label => ({
+      lines: captions[index]!, x: label.x ?? 0, y: label.y ?? 0, width: label.width ?? 0,
+      height: label.height ?? 0, position: 'center' as const,
+    }));
+    return { edge, points: edgePoints(route), labels };
+  });
   return { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0), nodes, edges };
 }
 
@@ -110,11 +123,13 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   paintDocument(canvas, diagram, document);
   canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
     layout.edges.forEach(({ edge, points }, index) => {
-      // UML 2.5.1 §9.2.4.2 puts the hollow triangle at the general Classifier.
-      // The route ends at that classifier even when it runs leftward or upward.
-      const marker = edge.kind === 'generalization' ? 'triangle' : 'none';
-      canvas.group(`data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="none" data-target-marker="${marker}"`, () => {
-        canvas.arrow(points, marker, `edge-${index}`);
+      const { source, target, dashed } = edgeNotation(edge);
+      const attrs = `data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="${source}" data-target-marker="${target}"`;
+      canvas.group(attrs, () => {
+        // The canvas draws a marker at the end of its point list. Reverse a
+        // local copy for source-end diamonds while preserving model and layout.
+        const fromEnd = source !== 'none';
+        canvas.arrow(fromEnd ? [...points].reverse() : points, fromEnd ? source : target, `edge-${index}`, dashed);
       });
     });
     for (const node of layout.nodes) {
@@ -139,6 +154,11 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
           });
           y += memberCompartmentHeight(rows);
         });
+      });
+    }
+    for (const { labels } of layout.edges) {
+      for (const label of labels) label.lines.forEach((line, index) => {
+        canvas.text(line, label.x + label.width / 2, label.y + index * LINE_HEIGHT, 15);
       });
     }
   });

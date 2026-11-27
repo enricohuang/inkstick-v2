@@ -1,13 +1,14 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode, Direction } from './model.js';
+import type { DiagramEdge, DiagramNode } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
+import { classRelationship, plainClassArrow } from './text-class-edges.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bareClass = new RegExp(`^(abstract\\s+)?class\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const aliasedClass = new RegExp(`^(abstract\\s+)?class\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
-const relationship = new RegExp(`^(${identifier})\\s+(-{1,2}\\|>|<\\|-{1,2}|-{1,2})\\s+(${identifier})$`, 'd');
+const relationship = new RegExp(`^(${identifier})\\s+(${plainClassArrow})\\s+(${identifier})(?:\\s*:\\s*(.+))?$`, 'd');
 
 export function compileClass(lines: readonly string[]): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
@@ -111,28 +112,26 @@ export function compileClass(lines: readonly string[]): TextCompilation {
       const left = connection[1]!;
       const arrow = connection[2]!;
       const right = connection[3]!;
+      const label = connection[4];
       const [leftColumns, arrowColumns, rightColumns] = connection.indices!.slice(1);
       const start = { ...location, column: location.column + leftColumns![0] };
       const arrowLocation = { ...location, column: location.column + arrowColumns![0] };
       const end = { ...location, column: location.column + rightColumns![0] };
       addNode(left, start);
       addNode(right, end);
-      // Independently implement the PlantUML Class “Relations between classes”
-      // spelling. Reversing the glyph changes placement and source locations.
-      // The model still orders a Generalization specific → general.
-      const reverse = arrow.startsWith('<');
-      const down = arrow.includes('--');
-      const direction: Direction = reverse ? (down ? 'up' : 'left') : (down ? 'down' : 'right');
+      const { kind, reverse, direction } = classRelationship(arrow);
       const key = `edges.${edges.length}`;
       edges.push({
         from: reverse ? right : left,
         to: reverse ? left : right,
-        kind: arrow.includes('|') ? 'generalization' : 'association',
+        kind, ...(label !== undefined && { label }),
         layout: { direction, priority: 'normal' },
       });
       sourceMap[key] = sourceMap[`${key}.kind`] = location;
       sourceMap[`${key}.from`] = reverse ? end : start;
       sourceMap[`${key}.to`] = reverse ? start : end;
+      const labelColumns = connection.indices?.[4];
+      if (labelColumns) sourceMap[`${key}.label`] = { ...location, column: location.column + labelColumns[0] };
       sourceMap[`${key}.layout`] = sourceMap[`${key}.layout.direction`] = sourceMap[`${key}.layout.priority`] = arrowLocation;
       continue;
     }
