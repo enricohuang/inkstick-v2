@@ -7,6 +7,12 @@ specification](https://www.omg.org/spec/UML/2.5.1/About-UML), formal/17-12-05.
 The relevant PDF sections are §9.2.3.2, §9.2.4.2, and §9.9.4.8. Sequence message endpoints and
 heads follow §17.4.3.5 and §17.4.4.1.
 
+## OMG OCL
+
+The passive expression tree represents selected forms from the [OMG OCL 2.3.1
+specification](https://www.omg.org/spec/OCL/2.3.1/About-OCL), formal/12-01-01,
+§9.4. The specification and normative source artifacts retain their own terms.
+
 ## Kalam
 
 Kalam Regular is copyright © 2014 Indian Type Foundry. It is used for

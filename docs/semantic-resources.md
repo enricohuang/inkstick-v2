@@ -232,3 +232,13 @@ in the loaded model. It returns each qualified UseCase identity once. The query
 preserves a path back to the source so the native self-inclusion constraint can
 identify it. Run [returns-includes.mjs](../examples/semantic/returns-includes.mjs).
 See OMG UML 2.5.1 §§18.2.5.5–18.2.5.6.
+
+## Passive OCL expressions
+
+`parseNativeOclExpression()` reads `inkstick.ocl-expression` version 1 and
+returns an immutable expression tree. Its edition is `2.3.1`. Use a plain
+record or JSON text. The transport bounds tree size, depth and literal length.
+
+Run [sorter-active-expression.mjs](../examples/semantic/sorter-active-expression.mjs)
+to inspect an `if` expression with native property navigation. The JSON node
+shapes represent selected expressions from OMG OCL 2.3.1 §9.4.

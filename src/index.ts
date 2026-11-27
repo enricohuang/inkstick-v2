@@ -53,3 +53,5 @@ export { NativePortIndex, type NativePortReport } from './semantic/ports.js';
 export { NativeBehaviorIndex, type NativeBehaviorMethodReport } from './semantic/behaviors.js';
 export { NativeOperationIndex, type NativeOperationReport, type NativeOperationSignature } from './semantic/operations.js';
 export { NativeUseCaseIndex } from './semantic/use-cases.js';
+export { parseNativeOclExpression, type NativeOclExpressionDocument, type NativeOclExpressionNode } from './semantic/ocl-expression.js';
+export type { NativeOclValue, NativeOclScalar, NativeOclCollection, NativeOclCollectionKind, NativeOclType } from './semantic/ocl-values.js';

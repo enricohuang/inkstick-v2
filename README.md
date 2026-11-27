@@ -247,6 +247,9 @@ Compact text accepts documented PlantUML spellings for a subset of diagram
 notation. See the [PlantUML Class syntax](https://plantuml.com/class-diagram)
 and [PlantUML Sequence syntax](https://plantuml.com/sequence-diagram).
 
+Passive constraint expression data follows selected abstract expression forms
+from the [OMG OCL 2.3.1 specification](https://www.omg.org/spec/OCL/2.3.1/About-OCL).
+
 The default renderer uses Kalam by Indian Type Foundry. See the full
 [third-party notices](THIRD_PARTY_NOTICES.md) for sources and licenses.
 

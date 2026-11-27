@@ -1,0 +1,11 @@
+{
+  "format": "inkstick.ocl-expression",
+  "version": 1,
+  "oclVersion": "2.3.1",
+  "expression": {
+    "kind": "if",
+    "condition": { "kind": "property", "source": { "kind": "self" }, "property": "isActive" },
+    "then": { "kind": "literal", "value": { "kind": "string", "value": "active" } },
+    "else": { "kind": "literal", "value": { "kind": "string", "value": "passive" } }
+  }
+}
