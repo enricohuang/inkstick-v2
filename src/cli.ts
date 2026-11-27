@@ -7,10 +7,10 @@ import { DiagramError, DiagramSchema, SemanticDataError, editNativeProfiles, for
 import { publishNativeArtifactBundle } from './cli-native-output.js';
 import { parseNativeXmiIdentityOptions } from './semantic/xmi-identities.js';
 import { readSemanticJson } from './semantic/resources.js';
-import { getNativeXmiProfileInfo } from './semantic/xmi-types.js';
 import {
-  parseNativeXmiExtensions, prepareNativeXmiExportArtifacts, prepareNativeXmiImportArtifacts,
-} from './semantic/xmi-artifacts.js';
+  parseSemanticXmiExtensions, prepareSemanticXmiExportArtifacts, prepareSemanticXmiImportArtifacts,
+  selectSemanticXmiProfile,
+} from './semantic/semantic-xmi-artifacts.js';
 import { encodeSvgExport } from './render/export-format.js';
 
 const usage = `Inkstick — declarative UML diagrams
@@ -132,9 +132,9 @@ async function main(): Promise<void> {
       throw new Error('--extension-decision must be reject, preserve or drop.');
     }
 
-    const profile = exporting ? getNativeXmiProfileInfo(values.profile).id : undefined;
+    const profile = exporting ? selectSemanticXmiProfile(values.profile) : undefined;
     const sourceName = input === '-' ? '<stdin>' : resolve(input);
-    const source = readSemanticJson(await readSourceText(input, true), { sourceName });
+    const source = await readSourceText(input, true);
     const limits = Object.fromEntries(
       Object.entries(xmiLimitFlags).flatMap(([flag, limit]) => {
         const value = values[flag as keyof typeof xmiLimitFlags];
@@ -143,25 +143,26 @@ async function main(): Promise<void> {
     );
     const options = {
       limits,
+      sourceName,
       maxProfileSteps: values['max-profile-steps'] === undefined ? undefined : Number(values['max-profile-steps']),
       completeApplications: values['complete-profiles'],
     };
     const identityOption = values['xmi-identities'];
     const prepared = profile === undefined
-      ? prepareNativeXmiImportArtifacts(source, {
+      ? prepareSemanticXmiImportArtifacts(source, {
         ...options,
         expandedProfiles: values['expanded-profiles'],
         identities: identityOption === undefined ? undefined : parseNativeXmiIdentityOptions(
           readSemanticJson(identityOption, { sourceName: '--xmi-identities' }),
         ),
       })
-      : prepareNativeXmiExportArtifacts(source, {
+      : prepareSemanticXmiExportArtifacts(source, {
         ...options,
         profile,
         lossMode,
         extensionDecision: extensionDecision as 'reject' | 'preserve' | 'drop' | undefined,
-        extensions: values.extensions === undefined ? undefined : parseNativeXmiExtensions(
-          await readSourceText(values.extensions, true), resolve(values.extensions),
+        extensions: values.extensions === undefined ? undefined : parseSemanticXmiExtensions(
+          await readSourceText(values.extensions, true), profile, resolve(values.extensions),
         ),
       });
     if (values['output-dir'] !== undefined) {

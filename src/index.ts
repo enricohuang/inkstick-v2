@@ -106,3 +106,9 @@ export {
   prepareEclipseUml2XmiExportArtifacts, prepareEclipseUml2XmiImportArtifacts,
   type EclipseUml2XmiArtifactManifest, type EclipseUml2XmiExportArtifacts, type EclipseUml2XmiImportArtifacts,
 } from './semantic/eclipse-uml2-xmi-artifacts.js';
+export {
+  semanticXmiProfiles, selectSemanticXmiProfile, parseSemanticXmiExtensions,
+  prepareSemanticXmiExportArtifacts, prepareSemanticXmiImportArtifacts,
+  type SemanticXmiProfile, type SemanticXmiExportOptions,
+  type SemanticXmiExportArtifacts, type SemanticXmiImportArtifacts,
+} from './semantic/semantic-xmi-artifacts.js';

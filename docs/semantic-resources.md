@@ -451,3 +451,16 @@ source and target editions. Primary tool XML may provide its known version
 and schema hint, which the import report records. `lossMode: 'allow'` retains
 the same admitted field list. Install Eclipse UML2 separately to consume the
 primary XML in Eclipse.
+
+Select the same adapter in the shared SDK artifact workflow with the
+`eclipseUml2XmiProfile` constant, or pass its exact ID to the CLI.
+
+```sh
+inkstick semantic-xmi-export examples/semantic/eclipse-uml2-library.model.json \
+  --profile eclipse-uml2-5.6.0-v20260216-0916-core-xmi --output-dir library-xmi
+inkstick semantic-xmi-import library-xmi/bundle.json --output-dir library-restored
+```
+
+Both artifact directories include `adapter-report.json` next to their
+manifest. Complete Profile and expanded-carrier options apply to the
+native mapping.
