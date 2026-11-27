@@ -37,3 +37,23 @@ then looks up the UMLDI redefinition of an edge endpoint. Pass `maxSteps` in
 the options object for bounded traversal. The source URLs, reference
 bindings, and SHA-256 digests are in the bundled
 [UMLDI catalog](../schema/semantic/umldi-2.5.1.catalog.json).
+
+## Canonical UMLDI records
+
+The `inkstick.uml-diagrams` version 1 carrier binds an embedded UML 2.5.1
+model to one or more diagram resources. Elements use metaclass identities
+from the source catalog. Property keys include the declaring document URI
+and fragment. Elements in the model and diagram stores share one ID space
+within each resource URI.
+
+```sh
+node examples/semantic/diagram-bounds.mjs
+node examples/semantic/diagram-bounds.mjs --json
+```
+
+The [example](../examples/semantic/diagram-bounds.mjs) records a Class
+shape linked to its model element and encodes its rectangle as a DC
+`Bounds` value. Helpers resolve unambiguous short property names. When
+several inherited declarations share a name, pass the exact key from
+`diagramPropertyKey()`. `parseUmlDiagramJson()` checks the transport
+shape, edition and resource identities.

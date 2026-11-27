@@ -121,3 +121,8 @@ export {
   type MetamodelSourceReference, type MetamodelGraphEntry, type QualifiedMetamodelProperty,
   type QualifiedMetamodelLiteral,
 } from './semantic/metamodel-source-graph.js';
+export {
+  parseUmlDiagramJson, serializeUmlDiagramJson, diagramElementRecord, diagramDataValue, diagramPropertyKey,
+  type UmlDiagramDocument, type UmlDiagramResource, type UmlDiagramElement, type UmlDiagramAtom,
+  type UmlDiagramDataValue,
+} from './semantic/diagram-resources.js';
