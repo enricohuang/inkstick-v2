@@ -15,16 +15,22 @@
   },
   "files": [
     "dist",
-    "schema"
+    "schema",
+    "assets"
   ],
   "scripts": {
     "build": "tsc && node scripts/schema.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
+    "@types/fontkit": "^2.0.9",
+    "@types/node": "^26.6.4",
     "typescript": "^7.0.2"
   },
   "dependencies": {
+    "elkjs": "^0.12.0",
+    "fontkit": "^2.0.4",
+    "roughjs": "^4.6.6",
     "zod": "^4.6.5"
   }
 }

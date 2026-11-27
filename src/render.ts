@@ -1,0 +1,24 @@
+import { GraphBuilder } from './builder.js';
+import type { Diagnostic } from './diagnostics.js';
+import type { RenderOptions, RendererName } from './render/backend.js';
+import { renderGraph, type DocumentLayout, type GraphLayout } from './render/graph.js';
+import { parseModel } from './validate.js';
+
+export interface RenderResult {
+  svg: string;
+  width: number;
+  height: number;
+  renderer: RendererName;
+  diagnostics: Diagnostic[];
+  layout: GraphLayout;
+  document: DocumentLayout;
+}
+
+export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
+  const diagram = input instanceof GraphBuilder ? input.build() : parseModel(input);
+  return { ...await renderGraph(diagram, options), renderer: options.renderer ?? 'inkstick', diagnostics: [] };
+}
+
+export async function renderSvg(input: unknown, options: RenderOptions = {}): Promise<string> {
+  return (await render(input, options)).svg;
+}

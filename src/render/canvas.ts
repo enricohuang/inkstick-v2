@@ -1,0 +1,90 @@
+import { createRequire } from 'node:module';
+import type { Drawable } from 'roughjs/bin/core.js';
+import type { RoughGenerator } from 'roughjs/bin/generator.js';
+import type { RenderingBackend } from './backend.js';
+import { escapeXml, FONT_SIZE } from './text.js';
+
+export interface Point { x: number; y: number; }
+
+const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
+const paper = { background: '#fcfaf5', ink: '#263449', node: '#fffcf3' };
+
+function seedHash(key: string, initial: number): number {
+  let hash = initial;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
+  return (hash >>> 0) % 2147483646 + 1;
+}
+
+export class Canvas {
+  private readonly generator = rough.generator();
+  private readonly parts: string[] = [];
+
+  constructor(private readonly backend: RenderingBackend, private readonly seed: number) {}
+
+  private options(key: string) {
+    return {
+      seed: seedHash(key, this.seed),
+      stroke: paper.ink,
+      strokeWidth: this.backend.strokeWidth,
+      // Sketch strokes must meet the exact attachment point at both ends.
+      preserveVertices: true,
+    };
+  }
+
+  private draw(drawable: Drawable): void {
+    for (const path of this.generator.toPaths(drawable)) {
+      this.parts.push(`<path d="${path.d}" stroke="${path.stroke}" stroke-width="${path.strokeWidth}" fill="${path.fill}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    }
+  }
+
+  group(attributes: string, draw: () => void): void {
+    this.parts.push(`<g ${attributes}>`);
+    draw();
+    this.parts.push('</g>');
+  }
+
+  rectangle(x: number, y: number, width: number, height: number, key: string): void {
+    this.draw(this.generator.rectangle(x, y, width, height, { ...this.options(`${key}:box`), fill: paper.node, fillStyle: 'solid' }));
+  }
+
+  line(points: Point[], key: string): void {
+    this.draw(this.generator.linearPath(points.map(({ x, y }) => [x, y]), this.options(key)));
+  }
+
+  arrow(points: Point[], marker: 'none' | 'triangle', key: string): void {
+    const tip = points.at(-1);
+    const previous = points.slice(0, -1).reverse().find(point => point.x !== tip?.x || point.y !== tip?.y);
+    if (marker === 'none' || !tip || !previous) {
+      this.line(points, key);
+      return;
+    }
+    // Shorten the shaft to the triangle's base so the interior stays hollow.
+    const segment = Math.hypot(tip.x - previous.x, tip.y - previous.y);
+    const ux = (tip.x - previous.x) / segment;
+    const uy = (tip.y - previous.y) / segment;
+    const length = Math.min(16, segment);
+    const base = { x: tip.x - ux * length, y: tip.y - uy * length };
+    const radius = length * 0.49;
+    const triangle = [
+      tip,
+      { x: base.x + uy * radius, y: base.y - ux * radius },
+      { x: base.x - uy * radius, y: base.y + ux * radius },
+    ].map(({ x, y }) => `${x},${y}`).join(' ');
+    this.line([...points.slice(0, -1), base], key);
+    this.parts.push(`<polygon points="${triangle}" fill="${paper.background}" stroke="${paper.ink}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
+  }
+
+  text(value: string, x: number, top: number, size = FONT_SIZE, align: 'left' | 'center' | 'right' = 'center'): void {
+    const anchor = { left: 'start', center: 'middle', right: 'end' }[align];
+    const y = top + this.backend.text.baseline(size);
+    this.parts.push(`<text x="${x}" y="${y}" font-family="${this.backend.text.family}" font-size="${size}" text-anchor="${anchor}" fill="${paper.ink}">${escapeXml(value)}</text>`);
+  }
+
+  svg(width: number, height: number): string {
+    // Embedding the measured font makes the layout portable across viewers.
+    const { family, embeddedFont } = this.backend.text;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
+      `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}</style>\n` +
+      `<rect width="100%" height="100%" fill="${paper.background}"/>\n${this.parts.join('\n')}\n</svg>\n`;
+  }
+}

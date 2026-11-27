@@ -35,7 +35,21 @@ canonical model as the Class JSON example.
 node examples/class-builder.mjs
 ```
 
+## Render a Class diagram
+
+Generate a standalone SVG from the Class JSON example.
+
+```sh
+node examples/class-svg.mjs
+```
+
+Open `output/class.svg` in a browser. See the [coverage
+table](docs/coverage.md) and [agent authoring reference](docs/agent-reference.md).
+
 ## Attribution
 
 The Class generalization semantics follow §9.2.3.2 and §9.9.4.8 of the
 [OMG UML 2.5.1 specification](https://www.omg.org/spec/UML/2.5.1/About-UML).
+
+The default renderer uses Kalam by Indian Type Foundry. See the full
+[third-party notices](THIRD_PARTY_NOTICES.md) for sources and licenses.

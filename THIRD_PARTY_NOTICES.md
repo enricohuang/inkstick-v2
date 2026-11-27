@@ -1,0 +1,19 @@
+# Third-party notices
+
+## OMG UML
+
+Generalization endpoint roles and notation follow the [OMG UML 2.5.1
+specification](https://www.omg.org/spec/UML/2.5.1/About-UML), formal/17-12-05.
+The relevant PDF sections are §9.2.3.2, §9.2.4.2, and §9.9.4.8.
+
+## Kalam
+
+Kalam Regular is copyright © 2014 Indian Type Foundry. It is used for
+measurement and embedded in standalone SVG. Its full SIL Open Font License 1.1
+and copyright notice accompany the [bundled font](assets/fonts/OFL.txt).
+
+## Drawing dependencies
+
+ELK provides the layered layout engine, fontkit supplies font metrics, and
+Rough.js generates sketch strokes. The npm lockfile records the versions and
+integrity of these unmodified dependencies.
