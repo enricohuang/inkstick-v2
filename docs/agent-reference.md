@@ -8,3 +8,7 @@ markers from the model.
 
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
+
+For compact Class text, start with [the equivalent source](../examples/class.ink).
+Use `class ID` for a declaration and `Specific --|> General` for a
+generalization. Assign a separate display label with `class "Display" as ID`.

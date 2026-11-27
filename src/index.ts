@@ -1,8 +1,9 @@
 export * from './model.js';
 export * from './uml.js';
-export { DiagramError, formatDiagnostic, type Diagnostic } from './diagnostics.js';
+export { DiagramError, formatDiagnostic, type Diagnostic, type SourceLocation } from './diagnostics.js';
 export { validateModel, parseModel, type ValidationResult } from './validate.js';
-export { validateModel as validate, parseModel as parseDiagram } from './validate.js';
+export { validate, parseDiagram, parseText } from './compile.js';
+export { compileText, sourceLocation, maxTextLength, type SourceMap, type TextCompilation, type TextDiagramInput } from './text.js';
 export { diagram, GraphBuilder } from './builder.js';
 export { render, renderSvg, type RenderResult } from './render.js';
 export { layoutGraph, type GraphLayout, type DocumentLayout } from './render/graph.js';

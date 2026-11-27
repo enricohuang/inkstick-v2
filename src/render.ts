@@ -2,7 +2,7 @@ import { GraphBuilder } from './builder.js';
 import type { Diagnostic } from './diagnostics.js';
 import type { RenderOptions, RendererName } from './render/backend.js';
 import { renderGraph, type DocumentLayout, type GraphLayout } from './render/graph.js';
-import { parseModel } from './validate.js';
+import { parseDiagram } from './compile.js';
 
 export interface RenderResult {
   svg: string;
@@ -15,7 +15,7 @@ export interface RenderResult {
 }
 
 export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
-  const diagram = input instanceof GraphBuilder ? input.build() : parseModel(input);
+  const diagram = input instanceof GraphBuilder ? input.build() : parseDiagram(input);
   return { ...await renderGraph(diagram, options), renderer: options.renderer ?? 'inkstick', diagnostics: [] };
 }
 

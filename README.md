@@ -35,6 +35,19 @@ canonical model as the Class JSON example.
 node examples/class-builder.mjs
 ```
 
+## Class diagrams from text
+
+The [Class text example](examples/class.ink) uses plain declarations and a
+generalization arrow. Run it to compile the source and check that its model
+matches the JSON example.
+
+```sh
+node examples/class-text.mjs
+```
+
+For a malformed declaration such as `class` on its own, the diagnostic points
+to the missing name and carries a correction hint.
+
 ## Render a Class diagram
 
 Generate a standalone SVG from the Class JSON example.

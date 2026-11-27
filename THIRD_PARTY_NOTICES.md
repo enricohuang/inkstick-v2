@@ -17,3 +17,10 @@ and copyright notice accompany the [bundled font](assets/fonts/OFL.txt).
 ELK provides the layered layout engine, fontkit supplies font metrics, and
 Rough.js generates sketch strokes. The npm lockfile records the versions and
 integrity of these unmodified dependencies.
+
+## PlantUML syntax
+
+The Class compiler independently implements declarations and plain relationship
+spelling from the public [PlantUML Class diagram guide](https://plantuml.com/class-diagram),
+especially the Declarative element and Relations between classes sections.
+Its fixtures and parser are original.

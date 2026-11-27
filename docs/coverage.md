@@ -9,3 +9,8 @@ preferences describe placement. The renderer uses bundled Kalam for both label
 measurement and SVG text. The `seed` field controls the repeatable sketch strokes.
 
 See the [Class inputs](../examples/class.json) and [rendering example](../examples/class-svg.mjs).
+
+Class text supports plain declarations, quoted labels with aliases, bare
+associations, generalization in either spelling direction, and the optional
+`@startuml` / `@enduml` envelope. The text equivalent of the canonical
+example lives in [class.ink](../examples/class.ink).

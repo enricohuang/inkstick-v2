@@ -1,15 +1,53 @@
+/** One-based physical line and UTF-16 column in text input. */
+export interface SourceLocation {
+  line: number;
+  column: number;
+  file?: string;
+}
+
 export interface Diagnostic {
   severity: 'error' | 'warning';
   code: string;
   path: string;
   message: string;
   hint?: string;
+  location?: SourceLocation;
+  endLocation?: SourceLocation;
+  sourceLine?: string;
+  expected?: string[];
+}
+
+export function withSourceContext(diagnostic: Diagnostic, lines: readonly string[]): Diagnostic {
+  if (!diagnostic.location) return diagnostic;
+  const { line, column } = diagnostic.location;
+  const sourceLine = lines[line - 1];
+  if (sourceLine === undefined) return diagnostic;
+  const tail = sourceLine.slice(column - 1);
+  const token = tail.match(/^(?:"(?:\\.|[^"\\])*"?|[^\s:,]+)/)?.[0] ?? '';
+  return { ...diagnostic, sourceLine, endLocation: diagnostic.endLocation ?? { line, column: column + token.length } };
 }
 
 export function formatDiagnostic(diagnostic: Diagnostic): string {
-  const { severity, path, message, hint } = diagnostic;
-  const header = `${severity}: ${path}: ${message}`;
-  return hint ? `${header}\nHint: ${hint}` : header;
+  const { severity, path, message, hint, location, sourceLine, endLocation } = diagnostic;
+  const position = location ? `${location.file ? location.file + ':' : ''}${location.line}:${location.column}: ` : '';
+  const lines = [`${severity}: ${position}${path}: ${message}`];
+  if (location && sourceLine !== undefined) {
+    const expand = (text: string) => text.replace(/\t/g, '    ').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '�');
+    const text = expand(sourceLine);
+    const offset = expand(sourceLine.slice(0, location.column - 1)).length;
+    const start = Math.max(0, offset - 60);
+    const end = Math.min(text.length, Math.max(offset + 60, start + 120));
+    const prefix = start ? '…' : '';
+    const tokenEnd = endLocation?.line === location.line
+      ? expand(sourceLine.slice(0, endLocation.column - 1)).length : offset + 1;
+    const indent = prefix.length + offset - start;
+    const width = Math.max(1, Math.min(end, tokenEnd) - offset);
+    const gutter = String(location.line);
+    lines.push(`  ${gutter} | ${prefix}${text.slice(start, end)}${end < text.length ? '…' : ''}`);
+    lines.push(`  ${' '.repeat(gutter.length)} | ${' '.repeat(indent)}${'^'.repeat(width)}`);
+  }
+  if (hint) lines.push(`Hint: ${hint}`);
+  return lines.join('\n');
 }
 
 export class DiagramError extends Error {
