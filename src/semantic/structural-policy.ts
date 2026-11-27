@@ -26,7 +26,7 @@ export function getNativeStructuralPolicy(version:SemanticUmlRelease,code='nativ
     const catalog=getUmlMetamodelCatalog(version);
     policy=immutableData({id:'native-selected-structural-25-251-v1',umlVersion:version,
       metamodelSourceSha256:catalog.sources.find(source=>source.name==='UML')!.sha256,
-      facets: ['stored-properties', 'ownership', 'reference-relations'],
+      facets: ['stored-properties', 'ownership', 'literal-multiplicity', 'reference-relations'],
       excludedChangedAreas:['State/Vertex consistency/redefinition','OpaqueExpression behavior parameter restrictions','Transition containment'],
       openRequiredBindings:[],fullModelValidation:false,fullNativeVersionConformance:false});
     policies.set(version,policy);

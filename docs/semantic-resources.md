@@ -95,3 +95,24 @@ node examples/semantic/billing-relations.mjs
 
 Results preserve resource URI and element ID. The index returns membership
 sets. It reports incomplete derivation and work-limit failures explicitly.
+
+## Native multiplicity
+
+`NativeMultiplicityIndex` computes literal and absent bounds for UML 2.5
+and 2.5.1. Its interval contains exact decimal strings or `*` for an unlimited
+upper bound. A missing bound expression normally supplies `1`. An ExtensionEnd
+supplies `0` for a missing lower expression. A referenced literal with an absent
+scalar uses its own default of `0`. The ordering and uniqueness flags select
+`Set`, `OrderedSet`, `Bag` or `Sequence`.
+
+```sh
+node examples/semantic/order-lines.mjs
+```
+
+The [order lines example](../examples/semantic/order-lines.mjs) queries a `1..*`
+property and checks whether it accepts zero entries. `inspect()` distinguishes
+computed, invalid and inconclusive intervals. `lowerBound()` and `upperBound()`
+evaluate their respective expression independently. An opaque expression body
+remains data and produces an inconclusive bound. See the MultiplicityElement
+and ExtensionEnd definitions in [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF),
+§§7.5.3.2, 7.8.8 and 12.4.2, and the [normative XMI](https://www.omg.org/spec/UML/20161101/UML.xmi).
