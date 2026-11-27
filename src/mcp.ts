@@ -3,6 +3,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
   defaultUmlVersion, DiagramError, DiagramSchema, diagramTypes,
+  getNativeClassViewCapabilities, getNativeStructuralUmlDiCapabilities,
   implementedMetamodelReleases, implementedStructuralSemanticReleases, maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
   supportedUmlVersions, validate, type Diagnostic,
 } from './index.js';
@@ -16,6 +17,7 @@ import { nativeXmiCapabilities, nativeXmiProfile, nativeXmiProfileInfos } from '
 import { umlDiagramXmiProfile } from './semantic/diagram-xmi-options.js';
 import { umlDiagramXmiCapabilities, umlDiagramXmiProfileCapabilities } from './semantic/diagram-xmi-types.js';
 import { getEclipseUml2XmiCapabilities } from './semantic/eclipse-uml2-xmi.js';
+import { registerNativeClassRenderTool } from './semantic/native-class-render-tool.js';
 import { SemanticDataError } from './semantic/resources.js';
 
 const annotations = {
@@ -87,6 +89,8 @@ export function createDiagramServer(): McpServer {
   }, async ({ umlVersion }) => jsonResult({
     version: 1,
     nativeSemantics: {
+      classViews: getNativeClassViewCapabilities(),
+      classViewTool: 'inkstick_semantic_render',
       implementedMetadataReleases: implementedMetamodelReleases,
       implementedSemanticFacetReleases: implementedStructuralSemanticReleases,
       modelInterchange: {
@@ -97,6 +101,7 @@ export function createDiagramServer(): McpServer {
         reference: 'docs/semantic-resources.md',
       },
       diagramInterchange: {
+        structuralBridge: getNativeStructuralUmlDiCapabilities(),
         profile: umlDiagramXmiProfile,
         offlineSchemas: { option: 'includeSchemas', reference: 'docs/metamodel.md', fullSchemaProductionConformance: false },
         capabilities: umlDiagramXmiCapabilities, profileMode: umlDiagramXmiProfileCapabilities,
@@ -115,6 +120,8 @@ export function createDiagramServer(): McpServer {
     },
     exports: { formats: exportFormats },
   }));
+
+  registerNativeClassRenderTool(server, annotations);
 
   server.registerTool('inkstick_semantic_xmi_export', {
     description: 'Export native UML or configured UMLDI JSON with an explicit XMI profile. Returns primary XML, a typed bundle and hashed artifacts. Select diagramProfiles to include primary stereotype applications and includeSchemas to include offline UMLDI XSD files.',

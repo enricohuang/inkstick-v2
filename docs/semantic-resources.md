@@ -650,3 +650,10 @@ node dist/cli.js semantic-render loans-workspace.json --view loan-details \
   --umldi '{"resource":"urn:example:library-loans","diagramId":"Loans"}' --json
 node dist/cli.js semantic-capabilities --class-views --json
 ```
+
+The local `inkstick-mcp` server exposes the same workflow through
+`inkstick_semantic_render`. Pass the parsed workspace as `workspace`,
+the view ID as `view`, and any Class view options such as
+`showAssociations`. Use `format: 'png'` to receive the image as a PNG
+content block. The manifest and companion JSON files are included in
+the same reply. `inkstick_notations` lists the supported options.
