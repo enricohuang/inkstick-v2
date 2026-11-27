@@ -23,10 +23,10 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
       ...(icon && index === 0 && { icon }),
     }));
   };
-  const rows = [
-    node.attributes.flatMap((member, index) => measure(member, `attributes.${index}`, false)),
-    node.operations.flatMap((member, index) => measure(member, `operations.${index}`, true)),
-  ];
+  const rows = [node.attributes.flatMap((member, index) => measure(member, `attributes.${index}`, false))];
+  if (node.kind !== 'object') {
+    rows.push(node.operations.flatMap((member, index) => measure(member, `operations.${index}`, true)));
+  }
   if (node.body.length) rows.push(node.body.flatMap((member, index) => measure(member, `body.${index}`, false)));
   if (node.constraints.length) rows.push(node.constraints.flatMap((value, index) => measure(`{${value}}`, `constraints.${index}`, false)));
   return rows;

@@ -54,7 +54,8 @@
         "type": {
           "type": "string",
           "enum": [
-            "class"
+            "class",
+            "object"
           ]
         },
         "nodes": {
@@ -69,7 +70,8 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "class"
+                  "class",
+                  "object"
                 ]
               },
               "label": {
@@ -274,7 +276,8 @@
                   "composition",
                   "generalization",
                   "realization",
-                  "dependency"
+                  "dependency",
+                  "link"
                 ]
               },
               "label": {

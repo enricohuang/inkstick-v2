@@ -49,7 +49,9 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
   const measurements = diagram.nodes.map(node => {
     const label = node.label ?? node.id;
     const caption = node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label;
-    const header = wrapMeasured(caption, 340, text).map(value => ({ text: value, underline: false }));
+    // UML 2.5.1 §9.8.4 uses an underlined instance heading. Layout still
+    // measures the text and keeps the class-like label separate from the ID.
+    const header = wrapMeasured(caption, 340, text).map(value => ({ text: value, underline: node.kind === 'object' }));
     const compartments = measureCompartments(node, diagram, text);
     const width = Math.max(
       192,
@@ -135,8 +137,8 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
     for (const node of layout.nodes) {
       canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
         canvas.rectangle(node.x, node.y, node.width, node.height, node.node.id);
-        node.header.forEach(({ text }, index) =>
-          canvas.text(text, node.x + node.width / 2, node.y + 11 + index * LINE_HEIGHT, undefined, 'center', { italic: node.node.abstract }));
+        node.header.forEach(({ text, underline }, index) =>
+          canvas.text(text, node.x + node.width / 2, node.y + 11 + index * LINE_HEIGHT, undefined, 'center', { italic: node.node.abstract, underline }));
         // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
         // rows inside the same measured compartments used for routing.
         let y = node.y + node.headerHeight;

@@ -1,5 +1,6 @@
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram } from './model.js';
+import { notation } from './registry.js';
 import { supportedUmlVersions } from './uml.js';
 
 export interface ValidationResult {
@@ -33,8 +34,13 @@ export function validateModel(input: unknown): ValidationResult {
   const add = (code: string, path: string, message: string, hint?: string) => {
     diagnostics.push({ severity: 'error', code, path, message, ...(hint && { hint }) });
   };
+  const allowed = notation[diagram.type];
   const nodeIds = new Set<string>();
   for (const [index, node] of diagram.nodes.entries()) {
+    if (!allowed.nodes.includes(node.kind)) {
+      add('notation', `nodes.${index}.kind`, `${node.kind} is not supported in ${diagram.type} diagrams for UML ${diagram.umlVersion}.`,
+        `Use one of: ${allowed.nodes.join(', ')}.`);
+    }
     if (nodeIds.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
     nodeIds.add(node.id);
   }
@@ -42,6 +48,10 @@ export function validateModel(input: unknown): ValidationResult {
   const edgeIds = new Set<string>();
   for (const [index, edge] of diagram.edges.entries()) {
     const path = `edges.${index}`;
+    if (!allowed.edges.includes(edge.kind)) {
+      add('notation', `${path}.kind`, `${edge.kind} is not supported in ${diagram.type} diagrams.`,
+        `Use one of: ${allowed.edges.join(', ')}.`);
+    }
     if (edge.id !== undefined) {
       if (edgeIds.has(edge.id)) add('duplicate-id', `${path}.id`, `Duplicate edge ID "${edge.id}".`);
       edgeIds.add(edge.id);

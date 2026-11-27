@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "nodes": [
+    { "id": "cart", "kind": "object", "label": "cart : Cart", "attributes": ["quantity = 2"] },
+    { "id": "item", "kind": "object", "label": "item : Book" }
+  ],
+  "edges": [{ "from": "cart", "to": "item", "kind": "link" }]
+}

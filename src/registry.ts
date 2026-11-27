@@ -7,9 +7,12 @@ export interface Notation {
 }
 
 export const notation: Record<GraphType, Notation> = {
-  class: { nodes: ['class'], edges: relationKinds, direction: 'down' },
+  class: { nodes: ['class', 'object'], edges: relationKinds, direction: 'down' },
+  object: {
+    nodes: ['object'], edges: ['link', 'association', 'directed-association', 'dependency', 'realization'], direction: 'right',
+  },
 };
 
-export function defaultRelation(_type: GraphType): RelationKind {
-  return 'association';
+export function defaultRelation(type: GraphType): RelationKind {
+  return type === 'object' ? 'link' : 'association';
 }

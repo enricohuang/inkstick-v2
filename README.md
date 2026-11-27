@@ -86,6 +86,15 @@ node dist/cli.js validate examples/class.ink --json
 node dist/cli.js schema -o output/diagram.schema.json
 ```
 
+## Object diagrams
+
+[Object JSON](examples/object.json) describes instances and their slot rows.
+Generate an SVG with the command-line renderer.
+
+```sh
+node dist/cli.js render examples/object.json -o output/object.svg
+```
+
 ## Sequence diagrams
 
 [Sequence JSON](examples/sequence.json) records the participants and ordered

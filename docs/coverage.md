@@ -3,6 +3,7 @@
 | Family | Canonical JSON and builder | SVG |
 | --- | --- | --- |
 | Class | Named Classes, Association and Generalization | Measured Class boxes and orthogonal connections |
+| Object | Named instances, slot rows and links | Underlined captions and measured link routes |
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout

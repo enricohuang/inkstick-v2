@@ -34,3 +34,7 @@ Use `Whole *-- Part` for composition and `Whole o-- Part` for aggregation.
 In JSON, `from` identifies the whole. Directed dependencies and realizations
 instead use client or implementation as `from`. A caption after `:` maps to
 the relationship's `label`.
+
+Use `type: "object"` with `kind: "object"` nodes for Object diagrams.
+Give the instance a stable ID and optional label such as `cart : Cart`.
+Write slot captions in `attributes` and connect ordinary instances by `link`.

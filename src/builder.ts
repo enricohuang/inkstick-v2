@@ -24,6 +24,10 @@ export class GraphBuilder {
     return this.node('class', id, label, options);
   }
 
+  object(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('object', id, label, options);
+  }
+
   connect(from: string, to: string, kind = defaultRelation(this.data.type), options: EdgeOptions = {}): this {
     this.data.edges.push({ from, to, kind, ...options });
     return this;
@@ -31,6 +35,10 @@ export class GraphBuilder {
 
   associate(from: string, to: string, options: EdgeOptions = {}): this {
     return this.connect(from, to, 'association', options);
+  }
+
+  link(from: string, to: string, options: EdgeOptions = {}): this {
+    return this.connect(from, to, 'link', options);
   }
 
   inherit(child: string, parent: string, options: EdgeOptions = {}): this {

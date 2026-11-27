@@ -44,7 +44,7 @@ export function createDiagramServer(): McpServer {
   }, async () => jsonResult(z.toJSONSchema(DiagramSchema, { target: 'draft-2020-12', io: 'input' })));
 
   server.registerTool('inkstick_validate', {
-    description: 'Validate Class or Sequence JSON or compact text. Returns diagnostics with source locations where available.',
+    description: 'Validate diagram JSON or supported compact text. Returns diagnostics with source locations where available.',
     inputSchema: z.strictObject({ diagram: z.unknown() }),
     annotations,
   }, async ({ diagram }) => {
@@ -53,7 +53,7 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_render', {
-    description: 'Render Class or Sequence JSON or compact text to SVG or PNG.',
+    description: 'Render diagram JSON or supported compact text to SVG or PNG.',
     inputSchema: z.strictObject({
       diagram: z.union([DiagramSchema, z.string().max(maxTextLength)]),
       format: z.enum(exportFormats).default('png'),
