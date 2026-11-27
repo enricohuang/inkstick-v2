@@ -845,3 +845,20 @@ node dist/cli.js semantic-render qualified-loans.json --view loan-details \
 ```
 
 Use `showAssociationQualifiers: true` in `inkstick_semantic_render` or the SDK.
+
+### Show derived, subsetted, and redefined ends
+
+Enable `showAssociationEndModifiers` with `showAssociations` to render
+derived and union marks and qualified subsetting and redefinition captions.
+The projection retains the real end name, target Property identities, and
+native redefinition decisions alongside the composed caption. Invalid
+redefinitions report their native diagnostic. This option composes with
+native qualifier rows and AssociationClass paths.
+[OMG UML 2.5.1 §§9.5.4 and 11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/semantic/library-end-modifiers.mjs --workspace > end-modifiers.json
+node dist/cli.js semantic-render end-modifiers.json --view loan-details \
+  --show-associations --show-association-qualifiers --show-association-end-modifiers \
+  --output-dir end-modifier-view
+```

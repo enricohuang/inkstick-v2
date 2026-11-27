@@ -7,6 +7,11 @@
       "default": false,
       "type": "boolean"
     },
+    "showAssociationEndModifiers": {
+      "description": "Project derived, union, subsetting and redefinition captions on selected binary Association ends.",
+      "default": false,
+      "type": "boolean"
+    },
     "showAssociationQualifiers": {
       "description": "Project ordered native qualifier Properties on selected binary Association ends.",
       "default": false,

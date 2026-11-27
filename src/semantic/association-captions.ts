@@ -15,11 +15,14 @@ import type {
   UmlBindingProjection,
   UmlAssociationEndSelector,
 } from './workspace.js';
+import { NativeAssociationEndModifiers, type NativeAssociationEndModifierBinding } from './association-end-modifiers.js';
 import type { NativeProfileCaptions } from './profile-captions.js';
 import { NativeAssociationQualifierCaptions, type NativeAssociationQualifierBinding } from './association-qualifiers.js';
 
 export const nativeAssociationViewOptionsSchema = z.strictObject({
   showAssociations: z.boolean().optional().describe('Project explicitly selected binary native UML 2.5.1 Associations.').meta({ default: false }),
+  showAssociationEndModifiers: z.boolean().optional()
+    .describe('Project derived, union, subsetting and redefinition captions on selected binary Association ends.').meta({ default: false }),
   showAssociationQualifiers: z.boolean().optional()
     .describe('Project ordered native qualifier Properties on selected binary Association ends.').meta({ default: false }),
   showAssociationClasses: z.boolean().optional()
@@ -36,6 +39,7 @@ export function parseNativeAssociationViewOptions(input: unknown): {
   readonly showNaryAssociations?: true;
   readonly showAssociationClasses?: true;
   readonly showAssociationQualifiers?: true;
+  readonly showAssociationEndModifiers?: true;
 } {
   const hint = 'Use showAssociations as a Boolean and maxAssociationSteps as a positive safe integer.';
   if (!input || typeof input !== 'object' || Array.isArray(input))
@@ -45,9 +49,11 @@ export function parseNativeAssociationViewOptions(input: unknown): {
     }]);
   const {
     showAssociations, maxAssociationSteps, showNaryAssociations, showAssociationClasses, showAssociationQualifiers,
+    showAssociationEndModifiers,
   } = input as Record<string, unknown>;
   const parsed = nativeAssociationViewOptionsSchema.safeParse({
     showAssociations, maxAssociationSteps, showNaryAssociations, showAssociationClasses, showAssociationQualifiers,
+    showAssociationEndModifiers,
   });
   if (!parsed.success)
     throw new SemanticDataError(parsed.error.issues.map(issue => ({
@@ -60,6 +66,7 @@ export function parseNativeAssociationViewOptions(input: unknown): {
     ...(parsed.data.showNaryAssociations ? { showNaryAssociations: true as const } : {}),
     ...(parsed.data.showAssociationClasses ? { showAssociationClasses: true as const } : {}),
     ...(parsed.data.showAssociationQualifiers ? { showAssociationQualifiers: true as const } : {}),
+    ...(parsed.data.showAssociationEndModifiers ? { showAssociationEndModifiers: true as const } : {}),
   };
 }
 
@@ -76,6 +83,7 @@ export interface NativeAssociationEndBinding {
   readonly navigationSource: 'classifier' | 'navigableOwnedEnd' | 'none';
   readonly aggregation: 'none' | 'shared' | 'composite';
   readonly qualifiers?: readonly NativeAssociationQualifierBinding[];
+  readonly modifiers?: NativeAssociationEndModifierBinding;
 }
 export interface NativeAssociationBinding {
   readonly presentationId: string;
@@ -135,6 +143,7 @@ export class NativeAssociationCaptions {
   #associations: NativeAssociationIndex;
   #bounds: NativeMultiplicityIndex;
   #qualifiers?: NativeAssociationQualifierCaptions;
+  #endModifiers?: NativeAssociationEndModifiers;
   #steps = 0;
   #paths = new Map<string, string>();
   constructor(
@@ -147,6 +156,7 @@ export class NativeAssociationCaptions {
       readonly showNaryAssociations?: boolean;
       readonly showAssociationClasses?: boolean;
       readonly showAssociationQualifiers?: boolean;
+      readonly showAssociationEndModifiers?: boolean;
       readonly showStructuralTypes?: boolean;
     } = {},
   ) {
@@ -157,6 +167,12 @@ export class NativeAssociationCaptions {
     this.#properties = new NativePropertyIndex(relations);
     this.#associations = new NativeAssociationIndex(relations);
     this.#bounds = new NativeMultiplicityIndex(model);
+    if (endpointOptions.showAssociationEndModifiers) {
+      this.#endModifiers = new NativeAssociationEndModifiers(bound, maxSteps, {
+        spend: amount => this.#spend(amount),
+        node: id => this.#node(id),
+      });
+    }
     if (endpointOptions.showAssociationQualifiers) {
       this.#qualifiers = new NativeAssociationQualifierCaptions(bound, profiles, {
         spend: amount => this.#spend(amount),
@@ -494,6 +510,7 @@ export class NativeAssociationCaptions {
         navigableOwned,
         occurrence.associationEnds,
         this.#qualifiers,
+        this.#endModifiers,
       ),
     );
     const label = association.properties.name?.[0] as string | undefined;
@@ -557,6 +574,7 @@ export class NativeAssociationCaptions {
     navigableOwned: ReadonlySet<string>,
     selectors: readonly UmlAssociationEndSelector[] | undefined,
     qualifiers?: NativeAssociationQualifierCaptions,
+    endModifiers?: NativeAssociationEndModifiers,
   ): NativeAssociationEndBinding {
     const relations = this.bound.relations();
     this.#spend();
@@ -593,7 +611,10 @@ export class NativeAssociationCaptions {
         'native-association-notation-unsupported',
         'Template-dependent endpoint interpretation is outside this view subset.',
       );
-    for (const field of [...(qualifiers ? [] : ['qualifier']), 'subsettedProperty', 'redefinedProperty'])
+    for (const field of [
+      ...(qualifiers ? [] : ['qualifier']),
+      ...(endModifiers ? [] : ['subsettedProperty', 'redefinedProperty']),
+    ])
       if (relations.referenceSet(end, field).length)
         this.#fail(
           end,
@@ -601,9 +622,9 @@ export class NativeAssociationCaptions {
           'native-association-end-unsupported',
           `Selected end ${field} notation is outside this view subset.`,
         );
-    if (
+    if (!endModifiers && (
       property.properties.isDerived?.[0] === true || property.properties.isDerivedUnion?.[0] === true
-    )
+    ))
       this.#fail(
         end,
         'isDerived',
@@ -651,7 +672,9 @@ export class NativeAssociationCaptions {
         .captions(end, id, occurrence.id, 'ends.' + index)
         .map((c) => c.label)
         .join('\n');
-    const primary = this.#label([profile, role].filter((s) => !!s).join('\n'), end),
+    const modifiers = endModifiers?.notation(end, property);
+    const roleCaption = modifiers ? modifiers.prefix + (role ?? '') + modifiers.suffix : role;
+    const primary = this.#label([profile, roleCaption].filter((s) => !!s).join('\n'), end),
       label = {
         primary: primary || multiplicityLabel,
         secondary: primary ? multiplicityLabel : '',
@@ -669,6 +692,7 @@ export class NativeAssociationCaptions {
       navigable: navigationSource !== 'none',
       navigationSource,
       aggregation,
+      ...(modifiers ? { modifiers } : {}),
       ...(qualifiers ? { qualifiers: qualifiers.rows(end, property, id, occurrence.id, index, chosen.id, presentation) } : {}),
     };
   }
