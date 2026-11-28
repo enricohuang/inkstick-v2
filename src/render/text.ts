@@ -71,6 +71,10 @@ export interface CaptionRow {
   structured?: boolean;
 }
 
+export function captionRowsHeight(rows: readonly CaptionRow[]): number {
+  return rows.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
+}
+
 export function measureCaptionRows(
   value: string, width: number, text: TextMetrics, size = FONT_SIZE,
   style?: RichStyle, allowBlocks = true,

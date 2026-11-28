@@ -1,4 +1,4 @@
-import { LINE_HEIGHT } from './text.js';
+import { captionRowsHeight, LINE_HEIGHT } from './text.js';
 import { PageIntervalIndex } from './page-intervals.js';
 import type { SequenceLayout, SequencePageWindow } from './sequence.js';
 
@@ -60,8 +60,12 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
 
   const prepared = geometry(source, count);
   const localRows = prepared.rows.get(index) ?? [];
-  const visualTop = (row: Row) => row.event.type === 'message'
-    ? row.y - row.lines.length * LINE_HEIGHT : row.y;
+  const visualTop = (row: Row) => {
+    // Page windows retain the full measured caption above its send row.
+    const captions = 'captionRows' in row ? row.captionRows : undefined;
+    return row.event.type === 'message'
+      ? row.y - (captions ? captionRowsHeight(captions) : row.lines.length * LINE_HEIGHT) : row.y;
+  };
   const lead = index > 0 && localRows.length ? Math.max(0, from + 20 - Math.min(...localRows.map(visualTop))) : 0;
   const shift = top - from + lead;
   const bottom = top + Math.max(0, to - from) + lead + 12;

@@ -5,7 +5,7 @@ import { messageLifecycle } from '../sequence-messages.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
-import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
 import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 
@@ -26,6 +26,7 @@ interface Lifeline {
   headerY: number;
   headerHeight: number;
   label: string[];
+  captionRows?: CaptionRow[];
   start: number;
   end: number;
   destroyedAt?: number;
@@ -40,6 +41,7 @@ interface MessageRow {
   y: number;
   receiveY?: number;
   lines: string[];
+  captionRows?: CaptionRow[];
   number?: number;
   numberLabel?: string;
   index?: number;
@@ -130,11 +132,15 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     return { width: size, height: size, lifelines: [], rows: [] };
   }
   const lifelines = diagram.participants.map<Lifeline>(participant => {
-    const label = wrapMeasured(participant.label ?? participant.id, 220, text);
-    const width = Math.max(130, ...label.map(line => text.measure(line) + 30));
+    const captions = measureCaptionRows(participant.label ?? participant.id, 220, text);
+    const label = captions.map(row => row.text);
+    const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + 30));
     const headerY = 32;
-    const headerHeight = label.length * LINE_HEIGHT + (participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22);
-    return { participant, width, headerY, headerHeight, label, x: 0, start: headerY + headerHeight, end: 0 };
+    const headerHeight = captionRowsHeight(captions) + (participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22);
+    return {
+      participant, width, headerY, headerHeight, label, x: 0, start: headerY + headerHeight, end: 0,
+      ...(captions.some(row => row.height !== undefined) && { captionRows: captions }),
+    };
   });
   const indices = new Map(lifelines.map(({ participant }, index) => [participant.id, index]));
   const gaps = lifelines.slice(1).map((line, index) => (lifelines[index]!.width + line.width) / 2 + margin);
@@ -143,8 +149,9 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const measured = Array.from(messagesIn(diagram.events), (event, index) => {
     const ordinal = index + 1;
     const label = diagram.numbering ? `${ordinal}.${event.label ? ' ' + event.label : ''}` : event.label;
-    const lines = wrapMeasured(label, 290, text, messageFont);
-    const width = Math.max(0, ...lines.map(line => text.measure(line, messageFont)));
+    const captions = measureCaptionRows(label, 290, text, messageFont);
+    const lines = captions.map(row => row.text);
+    const width = Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont)));
     const from = typeof event.from === 'string' ? indices.get(event.from) : undefined;
     const to = typeof event.to === 'string' ? indices.get(event.to) : undefined;
     const receiver = to === undefined ? undefined : lifelines[to];
@@ -159,7 +166,11 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
       const extra = Math.max(0, (reservation - current) / (right - left));
       for (let i = left; i < right; i++) gaps[i] = gaps[i]! + extra;
     }
-    return { event, lines, labelWidth: width, ...(diagram.numbering && { number: ordinal, numberLabel: String(ordinal) }) };
+    return {
+      event, lines, labelWidth: width,
+      ...(captions.some(row => row.height !== undefined) && { captionRows: captions }),
+      ...(diagram.numbering && { number: ordinal, numberLabel: String(ordinal) }),
+    };
   });
 
   // Reserve loop ink and its caption before fixing the next participant column.
@@ -254,8 +265,9 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
         case 'message': {
           const { labelWidth: _labelWidth, ...content } = measured[rowIndex++]!;
           const self = typeof event.from === 'string' && event.from === event.to;
+          const captionHeight = content.captionRows ? captionRowsHeight(content.captionRows) : content.lines.length * LINE_HEIGHT;
           const placed: MessageRow = {
-            ...content, y: y + Math.max(0, content.lines.length - 1) * LINE_HEIGHT,
+            ...content, y: y + Math.max(0, captionHeight - LINE_HEIGHT),
             ...(paged && { page, index: rows.length }),
           };
           const receiveY = placed.y + (self ? 28 : event.slant ?? 0);
@@ -493,8 +505,12 @@ function participantHeader(canvas: DrawingSurface, line: Lifeline, y: number, ke
   // The actor view extends its header before the measured lifeline begins.
   if (actor) canvas.group('data-sequence-actor="true"', () => drawActor(canvas, line.x, y, key));
   else canvas.rectangle(line.x - line.width / 2, y, line.width, line.headerHeight, key);
-  const captionTop = y + (actor ? actorGeometry.labelTop : 11);
-  line.label.forEach((text, index) => canvas.text(text, line.x, captionTop + index * LINE_HEIGHT));
+  let captionTop = y + (actor ? actorGeometry.labelTop : 11);
+  const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
+  for (const row of rows) {
+    canvas.text(row.text, line.x, captionTop, undefined, 'center', { structured: row.structured });
+    captionTop += row.height ?? LINE_HEIGHT;
+  }
 }
 
 function captionCenter(
@@ -536,7 +552,9 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const source = typeof event.from === 'string' ? byId.get(event.from) : undefined;
     const target = typeof event.to === 'string' ? byId.get(event.to) : undefined;
     const self = source !== undefined && source === target;
-    const labelWidth = Math.max(0, ...lines.map(line => text.measure(line, messageFont)));
+    const captions: CaptionRow[] = ('captionRows' in row ? row.captionRows : undefined) ?? lines.map(text => ({ text }));
+    const labelWidth = Math.max(0, ...captions.map(caption => caption.width ?? text.measure(caption.text, messageFont)));
+    const labelHeight = captionRowsHeight(captions);
     const change = messageLifecycle(event);
     const position = (end: MessageEndpoint, other: Lifeline | undefined) => {
       if (typeof end === 'string') return byId.get(end)!.x;
@@ -572,7 +590,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     // the head at a known receive end. Column placement can reverse either.
     const marker = lost ? 'none' : event.kind === 'sync' ? 'triangle-filled' : 'open';
     const labelX = self ? (fromX + loopX) / 2
-      : captionCenter(fromX, toX, y - lines.length * LINE_HEIGHT, y, labelWidth, layout.lifelines);
+      : captionCenter(fromX, toX, y - labelHeight, y, labelWidth, layout.lifelines);
     const receive = event.receiveAt ? ` data-receive-at="${escapeXml(event.receiveAt)}"` : '';
     const lifetime = change ? ` data-lifecycle="${change}"` : '';
     canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${receive}${lifetime}`, () => {
@@ -584,7 +602,11 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
         canvas.group(`data-unknown-occurrence="${found ? 'found' : 'lost'}"`,
           () => canvas.ellipse(end, 10, 10, `message-${index}:unknown`, true));
       }
-      lines.forEach((line, lineIndex) => canvas.text(line, labelX, y - (lines.length - lineIndex) * LINE_HEIGHT, messageFont));
+      let top = y - labelHeight;
+      for (const caption of captions) {
+        canvas.text(caption.text, labelX, top, messageFont, 'center', { structured: caption.structured });
+        top += caption.height ?? LINE_HEIGHT;
+      }
     });
   }
 }

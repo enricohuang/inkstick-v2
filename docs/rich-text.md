@@ -109,3 +109,11 @@ the entire block and keeps its original member identity.
 ```sh
 node examples/rich-classifier.mjs > manifest-class.svg
 ```
+
+Sequence participant labels and message captions can use the same blocks.
+Their measured height sets the available space above the arrow, and selected
+logical pages use the globally measured interaction.
+
+```sh
+node examples/rich-interaction.mjs > handoff-sequence.svg
+```
