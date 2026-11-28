@@ -303,7 +303,7 @@ export const ExportPagesSchema = z.strictObject({
 }).meta({ id: 'ExportPages' });
 export type ExportPages = z.infer<typeof ExportPagesSchema>;
 export const SvgExportOptionsSchema = z.strictObject({
-  title: text.optional(), description: text.optional(),
+  title: text.optional(), description: text.optional(), dimensionStyle: z.boolean().optional(),
 }).meta({ id: 'SvgExportOptions' });
 export type SvgExportOptions = z.infer<typeof SvgExportOptionsSchema>;
 export const ExportOptionsSchema = z.strictObject({

@@ -1,4 +1,5 @@
 import type { ExportOptions } from '../model.js';
+import { svgDimensionAttributes } from './svg-viewport.js';
 
 /** Uniform model zoom and density map the measured scene to integer pixels. */
 export interface ExportLayout {
@@ -37,12 +38,19 @@ export function resolveExportSize(options: ExportOptions | undefined, width: num
 export function sizeExport<T extends { svg: string; width: number; height: number }>(
   image: T, options: ExportOptions | undefined,
 ): T & { export?: ExportLayout } {
-  if (options?.scale === undefined && options?.dpi === undefined) return image;
-  const size = resolveExportSize(options, image.width, image.height);
-  const density = options.dpi === undefined ? '' : ` data-export-dpi="${size.dpi}"`;
-  // Family renderers emit a numeric outer viewport. Preserve its measured
-  // body and every seeded primitive, changing only the root viewport.
-  const svg = image.svg.replace(/^(<svg\b[^>]*?) width="[^"]*" height="[^"]*" viewBox="[^"]*"/,
-    `$1 width="${size.width}" height="${size.height}" viewBox="0 0 ${size.viewBox.width} ${size.viewBox.height}"${density}`);
-  return { ...image, svg, width: size.width, height: size.height, export: size };
+  const responsive = options?.svg?.dimensionStyle === false;
+  const resized = options?.scale !== undefined || options?.dpi !== undefined;
+  if (!resized && !responsive) return image;
+  const size = resized ? resolveExportSize(options, image.width, image.height) : undefined;
+  const { width, height } = size ?? image;
+  const attributes = svgDimensionAttributes(width, height, responsive);
+  const density = options?.dpi === undefined ? '' : ` data-export-dpi="${options.dpi}"`;
+  // Resolve physical sizing first. A responsive outer viewport can then
+  // defer CSS sizing without discarding the measured scale or density.
+  const svg = image.svg.replace(/^(<svg\b[^>]*?) width="[^"]*" height="[^"]*" viewBox="([^"]*)"/,
+    (_whole, start: string, originalViewBox: string) => {
+      const viewBox = size ? `0 0 ${size.viewBox.width} ${size.viewBox.height}` : originalViewBox;
+      return `${start} ${attributes} viewBox="${viewBox}"${density}`;
+    });
+  return { ...image, svg, width, height, ...(size && { export: size }) };
 }

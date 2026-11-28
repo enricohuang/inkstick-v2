@@ -1,3 +1,17 @@
+/** SVG 2 §§5.1.4 and 8.6 distinguish viewport dimensions from viewBox.
+ * PlantUML SVG, “svgDimensionStyle”, omits intrinsic dimensions in the
+ * responsive form. Carry measured pixels for later fixed-size consumers.
+ * https://www.w3.org/TR/SVG2/coords.html#ViewBoxAttribute
+ * https://plantuml.com/svg */
+export function svgDimensionAttributes(width: number, height: number, responsive: boolean): string {
+  return responsive ? `data-svg-dimensions="responsive" data-export-width="${width}" data-export-height="${height}"`
+    : `width="${width}" height="${height}"`;
+}
+
+export function isResponsiveSvg(svg: string): boolean {
+  return /^<svg\b[^>]*\sdata-svg-dimensions="responsive"/.test(svg);
+}
+
 const numeric = '[\\d.eE+-]+';
 
 export function svgPhysicalViewport(svg: string): { width: number; height: number } {

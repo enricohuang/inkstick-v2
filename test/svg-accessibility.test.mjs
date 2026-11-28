@@ -33,7 +33,7 @@ test('publishes SVG export options for diagrams and referenced document-set entr
   const schema = JSON.parse(await readFile(new URL(`../schema/${name}`, import.meta.url), 'utf8'));
   assert.equal(schema.$defs.ExportOptions.properties.svg.$ref, '#/$defs/SvgExportOptions');
   const properties = schema.$defs.SvgExportOptions.properties;
-  assert.deepEqual(Object.keys(properties), ['title', 'description']);
+  assert.deepEqual(Object.keys(properties), ['title', 'description', 'dimensionStyle']);
   assert.equal(properties.title.maxLength, 8000);
 });
 

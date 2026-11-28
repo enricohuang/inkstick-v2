@@ -3,6 +3,7 @@ import type { ExportPages } from '../model.js';
 import type { RenderResult } from '../render.js';
 import type { ExportLayout } from './export-size.js';
 import { describeTiledSvg } from './svg-accessibility.js';
+import { isResponsiveSvg, materializeSvgDimensions, svgDimensionAttributes } from './svg-viewport.js';
 
 /** A grid partitions the physical viewport after model zoom and DPI. */
 export interface PageGridLayout {
@@ -96,7 +97,9 @@ export function renderExportPage(image: RenderResult, grid: PageGridLayout, numb
   const density = image.svg.match(/<svg[^>]*\bdata-export-dpi="([\d.eE+-]+)"/)?.[1];
   const clip = 'inkstick-export-page-clip-' + number;
   const origin = `x="${grid.margin - page.x}" y="${grid.margin - page.y}"`;
-  const scene = image.svg.replace(/^<svg /, `<svg overflow="visible" ${origin} `);
+  // A nested scene uses its physical size within the tile. Responsive
+  // sizing belongs to the tile's outer SVG viewport.
+  const scene = materializeSvgDimensions(image.svg).replace(/^<svg /, `<svg overflow="visible" ${origin} `);
   // Explicit clipping is in physical units, before a raster engine applies
   // the nested SVG's viewBox transform. Last cells can contain blank padding.
   const clipWidth = Math.max(0, Math.min(grid.cellWidth, grid.sourceWidth - page.x));
@@ -105,7 +108,8 @@ export function renderExportPage(image: RenderResult, grid: PageGridLayout, numb
     `<rect x="${grid.margin - .5}" y="${grid.margin - .5}" width="${grid.cellWidth + 1}" height="${grid.cellHeight + 1}" fill="none" stroke="${grid.borderColor}" stroke-width="1"/>`;
   const densityAttr = density === undefined ? '' : ` data-export-dpi="${density}"`;
   const description = describeTiledSvg(image.svg, number, grid.count);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${grid.width}" height="${grid.height}" viewBox="0 0 ${grid.width} ${grid.height}" data-renderer="${image.renderer}" data-page-number="${number}" data-page-count="${grid.count}"${densityAttr}${description.attributes}>` +
+  const dimensions = svgDimensionAttributes(grid.width, grid.height, isResponsiveSvg(image.svg));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" ${dimensions} viewBox="0 0 ${grid.width} ${grid.height}" data-renderer="${image.renderer}" data-page-number="${number}" data-page-count="${grid.count}"${densityAttr}${description.attributes}>` +
     description.elements +
     `<defs><clipPath id="${clip}"><rect x="${grid.margin}" y="${grid.margin}" width="${clipWidth}" height="${clipHeight}"/></clipPath></defs>` +
     `<rect width="100%" height="100%" fill="${grid.externalColor ?? 'transparent'}"/>` +

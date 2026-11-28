@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Packing station",
+  "nodes": [
+    {"kind": "class", "id": "Station"},
+    {"kind": "class", "id": "Parcel"}
+  ],
+  "edges": [
+    {"kind": "association", "from": "Station", "to": "Parcel", "label": "packs"}
+  ],
+  "exportOptions": {
+    "scale": {"width": 220},
+    "dpi": 144,
+    "svg": {"dimensionStyle": false}
+  }
+}
