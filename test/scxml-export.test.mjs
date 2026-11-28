@@ -49,3 +49,84 @@ test('SCXML rejects unsupported source families with a canonical diagnostic', ()
   assert.throws(() => exportScxml({ version: 1, type: 'class', nodes: [{ id: 'a', kind: 'class' }] }),
     error => error instanceof DiagramError && error.diagnostics.some(row => row.code === 'scxml-family'));
 });
+
+const chart = JSON.parse(await readFile(new URL('../examples/statechart.json', import.meta.url), 'utf8'));
+const statechart = input => exportScxml(input, { profile: 'statechart' });
+const error = code => reason => reason instanceof DiagramError && reason.diagnostics.some(row => row.code === code);
+
+test('the statechart profile maps root and scoped defaults, history and final states', () => {
+  const result = statechart(chart);
+  const doc = read(result.xml);
+  const queued = nodes(doc, 'state').find(element => element.getAttribute('id') === 'Queued');
+  const unchecked = nodes(doc, 'state').find(element => element.getAttribute('id') === 'Unchecked');
+  assert.equal(doc.documentElement.getAttribute('initial'), 'Queued');
+  assert.equal(queued.getAttribute('initial'), unchecked.getAttribute('id'));
+  const [history] = nodes(doc, 'history');
+  assert.equal(history.getAttribute('type'), 'shallow');
+  assert.equal(history.getElementsByTagNameNS(scxmlNamespace, 'transition')[0].getAttribute('target'), 'Unchecked');
+  assert.equal(nodes(doc, 'final').length, 1);
+  assert.equal(nodes(doc, 'transition').find(element => element.getAttribute('event') === 'barcode.accepted').getAttribute('target'),
+    'Checked');
+  const receipt = JSON.parse(doc.documentElement.getAttributeNS(inkstickScxmlNamespace, 'initial'));
+  assert.equal(receipt.node.kind, 'initial');
+  assert.equal(receipt.edge.to, 'Queued');
+});
+
+test('parallel State ownership is independent of the visual Region orientation', () => {
+  const input = {
+    type: 'state', nodes: [
+      { id: 'active', kind: 'state', container: true },
+      { id: 'door', kind: 'region', parent: 'active' },
+      { id: 'closed', kind: 'state', parent: 'door' },
+      { id: 'lamp', kind: 'region', parent: 'active' },
+      { id: 'dark', kind: 'state', parent: 'lamp' },
+    ],
+  };
+  const base = statechart(input).xml;
+  assert.equal(nodes(read(base), 'parallel').length, 1);
+  for (const regionLayout of ['stacked', 'side-by-side']) {
+    const variant = { ...input, nodes: [{ ...input.nodes[0], regionLayout }, ...input.nodes.slice(1)] };
+    assert.equal(statechart(variant).xml, base);
+  }
+});
+
+test('deep and shallow History require different actual ownership of the default target', () => {
+  const input = { type: 'state', nodes: [
+    { id: 'active', kind: 'state' },
+    { id: 'saved', kind: 'deep-history', parent: 'active' },
+    { id: 'reading', kind: 'state', parent: 'active' },
+    { id: 'scanner', kind: 'state', parent: 'reading' },
+  ], edges: [{ from: 'saved', to: 'scanner', kind: 'transition' }] };
+  assert.equal(nodes(read(statechart(input).xml), 'history')[0].getAttribute('type'), 'deep');
+  input.nodes[1].kind = 'history';
+  assert.throws(() => statechart(input), error('scxml-history'));
+});
+
+test('strict refusals keep source positions and preserve passive guards and effects for diagram export', () => {
+  assert.throws(() => statechart(source), reason => reason instanceof DiagramError &&
+    reason.diagnostics.some(row => row.code === 'scxml-behavior' && row.location?.line === 2) &&
+    reason.diagnostics.some(row => row.code === 'scxml-expression' && row.location?.line === 6));
+  const cases = [
+    ['[*] --> Waiting : arriving', 'scxml-initial-event'],
+    ['state Waiting\nWaiting --> Ready : two words', 'scxml-event'],
+    [{ type: 'state', nodes: [{ id: 'H', kind: 'history' }, { id: 'Waiting', kind: 'state' }],
+      edges: [{ from: 'H', to: 'Waiting', kind: 'transition' }] }, 'scxml-history'],
+    [{ type: 'state', nodes: [{ id: 'Gate', kind: 'choice' }, { id: 'Ready', kind: 'state' }],
+      edges: [{ from: 'Gate', to: 'Ready', kind: 'transition' }] }, 'scxml-unsupported'],
+  ];
+  for (const [text, code] of cases) assert.throws(() => statechart(text), error(code));
+  assert.match(exportScxml(source).xml, /code active/);
+});
+
+test('a default History cycle cannot publish a statechart', () => {
+  const input = { type: 'state', nodes: [
+    { id: 'active', kind: 'state' },
+    { id: 'left', kind: 'history', parent: 'active' },
+    { id: 'right', kind: 'history', parent: 'active' },
+    { id: 'ready', kind: 'state', parent: 'active' },
+  ], edges: [
+    { from: 'left', to: 'right', kind: 'transition' },
+    { from: 'right', to: 'left', kind: 'transition' },
+  ] };
+  assert.throws(() => statechart(input), error('scxml-default-cycle'));
+});

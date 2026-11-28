@@ -16,3 +16,18 @@ Pass `metadata: true` to embed the canonical State model and supplied text.
 
 The XML elements and transition roles follow sections 3.2 through 3.5
 of the W3C SCXML 1.0 Recommendation. [SCXML 1.0](https://www.w3.org/TR/2015/REC-scxml-20150901/)
+
+## Event-only profile
+
+```sh
+node examples/state-scxml.mjs --statechart > locker-events.scxml
+```
+
+Select `profile: 'statechart'` for event-only statecharts. A default
+initial vertex selects one descendant destination. A shallow History
+selects an immediate child and deep History can select a descendant.
+Regions owned by one orthogonal State become parallel children. The
+exporter rejects unsupported UML pseudostates, opaque expressions
+and transitions leaving final states. Use literal dot-separated ASCII
+event names such as `barcode.accepted`. See SCXML 1.0 §§3.4–3.7 and
+3.10–3.12. [SCXML 1.0](https://www.w3.org/TR/2015/REC-scxml-20150901/)

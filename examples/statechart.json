@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "type": "state",
+  "title": "Locker event flow",
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "Queued", "kind": "state", "container": true },
+    { "id": "waiting", "kind": "initial", "parent": "Queued" },
+    { "id": "Unchecked", "kind": "state", "parent": "Queued" },
+    { "id": "Checked", "kind": "state", "parent": "Queued" },
+    { "id": "Remember", "kind": "history", "parent": "Queued" },
+    { "id": "Collected", "kind": "state" },
+    { "id": "finish", "kind": "final" }
+  ],
+  "edges": [
+    { "from": "start", "to": "Queued", "kind": "transition" },
+    { "from": "waiting", "to": "Unchecked", "kind": "transition" },
+    { "from": "Unchecked", "to": "Checked", "kind": "transition", "trigger": "barcode.accepted" },
+    { "from": "Remember", "to": "Unchecked", "kind": "transition" },
+    { "from": "Queued", "to": "Collected", "kind": "transition", "trigger": "door.closed" },
+    { "from": "Collected", "to": "finish", "kind": "transition" }
+  ]
+}

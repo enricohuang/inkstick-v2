@@ -2,9 +2,10 @@ import { GraphBuilder } from '../builder.js';
 import { validate, validateSource } from '../compile.js';
 import { DiagramError, type Diagnostic } from '../diagnostics.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
+import { inspectStatechart, portableScxmlEvent } from './scxml-statechart.js';
 import { XmlWriter } from './xml.js';
 
-export const scxmlProfiles = ['diagram'] as const;
+export const scxmlProfiles = ['diagram', 'statechart'] as const;
 export type ScxmlProfile = (typeof scxmlProfiles)[number];
 
 export const scxmlNamespace = 'http://www.w3.org/2005/07/scxml';
@@ -36,10 +37,6 @@ const graphOnlyKinds = new Set([
 ]);
 const isFrame = (node: DiagramNode) => node.kind === 'group' && node.descriptionShape === 'frame';
 
-function portableEvent(value: string): boolean {
-  return /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(value);
-}
-
 function transitionCaption(edge: DiagramEdge): string {
   return [
     edge.trigger, edge.label,
@@ -70,10 +67,11 @@ function describeTransition(edge: DiagramEdge) {
  */
 export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlResult {
   const profile = options.profile ?? 'diagram';
-  if (!scxmlProfiles.includes(profile)) throw new RangeError('SCXML profile must be diagram.');
+  if (!scxmlProfiles.includes(profile)) throw new RangeError('SCXML profile must be diagram or statechart.');
   if (options.metadata !== undefined && typeof options.metadata !== 'boolean')
     throw new RangeError('SCXML metadata must be a boolean.');
 
+  const statechart = profile === 'statechart';
   const source = typeof input === 'string' ? validateSource(input) : undefined;
   const checked = source?.result ?? validate(input instanceof GraphBuilder ? input.build() : input);
   if (!checked.ok || !checked.diagram) throw new DiagramError(checked.diagnostics);
@@ -121,7 +119,7 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
   const warn = (code: string, path: string, message: string, hint: string) =>
     warnings.push(makeDiagnostic(code, path, message, hint, 'warning'));
 
-  for (const node of vertices) {
+  if (!statechart) for (const node of vertices) {
     if (node.kind === 'state' && node.container && !children.has(node.id)) warn(
       'scxml-empty-composite', path(node) + '.container',
       'An explicit empty UML composite has no compound SCXML state representation.',
@@ -130,25 +128,40 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
   }
   const hasOpaqueContent = vertices.some(node => graphOnlyKinds.has(node.kind) ||
     node.body.length || node.attributes.length || node.operations.length || node.constraints.length);
-  if (hasOpaqueContent || diagram.edges.some(edge => edge.guard !== undefined || edge.effect !== undefined))
+  if (!statechart && (hasOpaqueContent || diagram.edges.some(edge => edge.guard !== undefined || edge.effect !== undefined)))
     warn('scxml-diagram-only', '$', 'The diagram profile preserves UML graph data; it does not compile UML execution semantics.',
       'Use profile statechart for a verified event-only structural mapping. Opaque captions and special vertices remain annotated.');
 
-  let transitionCount = 0;
+  const transitions: TransitionRow[] = [];
   for (const [index, edge] of diagram.edges.entries()) {
     if (edge.kind !== 'transition') continue;
-    transitionCount++;
+    transitions.push({ edge, index });
     const rows = outgoing.get(edge.from) ?? [];
     outgoing.set(edge.from, rows);
     rows.push({ edge, index });
     const caption = transitionCaption(edge);
-    if (caption && !portableEvent(caption)) warn(
+    if (!statechart && caption && !portableScxmlEvent(caption)) warn(
       'scxml-opaque-event', 'edges.' + index,
       'The graph caption is preserved as event text but is outside the portable SCXML event-name grammar.',
       'This graph profile can fail SCXML event schema validation. Use statechart with literal trigger names for a structural statechart export.',
     );
   }
 
+  if (statechart) {
+    const errors = inspectStatechart({ vertices, transitions, outgoing, children, parent, path, parallel });
+    if (errors.length) throw new DiagramError(combined(errors));
+  }
+
+  const initialFor = (owner: StateOwner) => {
+    const initial = initials.get(owner);
+    return initial && (statechart ? outgoing.get(initial.id)?.[0]?.edge.to : initial.id);
+  };
+  const initialAnnotation = (owner: StateOwner) => {
+    const initial = statechart ? initials.get(owner) : undefined;
+    return initial ? JSON.stringify({
+      node: describeNode(initial), id: initial.id, edge: outgoing.get(initial.id)?.[0]?.edge,
+    }) : undefined;
+  };
   const writer = new XmlWriter({
     format: 'SCXML', maxBytes: maxScxmlBytes, maxDepth: maxScxmlDepth,
     invalid: at => reject('scxml-xml-character', at,
@@ -156,12 +169,16 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
       'Remove the control/unpaired surrogate before exporting XML.'),
   });
   function visit(node: DiagramNode, depth: number) {
-    const tag = parallel(node) ? 'parallel' : 'state';
+    if (statechart && node.kind === 'initial') return;
+    const history = statechart && (node.kind === 'history' || node.kind === 'deep-history');
+    const tag = parallel(node) ? 'parallel' : history ? 'history'
+      : statechart && node.kind === 'final' ? 'final' : 'state';
     const rows = outgoing.get(node.id) ?? [];
-    const nested = children.get(node.id) ?? [];
+    const nested = (children.get(node.id) ?? []).filter(child => !statechart || child.kind !== 'initial');
     const attrs = writer.attributes({
-      id: node.id, initial: tag === 'state' ? initials.get(node.id)?.id : undefined,
-      'ink:node': JSON.stringify(describeNode(node)),
+      id: node.id, initial: tag === 'state' ? initialFor(node.id) : undefined,
+      type: history ? node.kind === 'deep-history' ? 'deep' : 'shallow' : undefined,
+      'ink:node': JSON.stringify(describeNode(node)), 'ink:initial': initialAnnotation(node.id),
     }, path(node));
     if (!rows.length && !nested.length) {
       writer.emit(depth, '<' + tag + attrs + '/>');
@@ -169,8 +186,9 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
     }
     writer.emit(depth, '<' + tag + attrs + '>');
     for (const { edge, index } of rows) {
+      const event = statechart ? history ? undefined : edge.trigger : transitionCaption(edge) || undefined;
       const attrs = writer.attributes({
-        target: edge.to, event: transitionCaption(edge) || undefined,
+        target: edge.to, event,
         'ink:edge': JSON.stringify(describeTransition(edge)),
       }, 'edges.' + index);
       writer.emit(depth + 1, '<transition' + attrs + '/>');
@@ -183,9 +201,10 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
   writer.emit(0, '<?xml version="1.0" encoding="UTF-8"?>');
   writer.emit(0, '<scxml' + writer.attributes({
     xmlns: scxmlNamespace, 'xmlns:ink': inkstickScxmlNamespace, version: '1.0', datamodel: 'null',
-    initial: initials.get(undefined)?.id, 'ink:profile': profile, 'ink:umlVersion': diagram.umlVersion,
+    initial: initialFor(undefined), 'ink:profile': profile, 'ink:umlVersion': diagram.umlVersion,
     'ink:title': diagram.title || undefined,
     'ink:notes': notes.length ? JSON.stringify(notes) : undefined,
+    'ink:initial': initialAnnotation(undefined),
     'ink:model': options.metadata ? JSON.stringify(diagram) : undefined,
     'ink:source': options.metadata && typeof input === 'string' ? input : undefined,
   }, '$') + '>');
@@ -193,6 +212,8 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
   writer.emit(0, '</scxml>');
   return {
     xml: writer.toString(), format: 'scxml', mimeType: 'application/scxml+xml', profile,
-    model: structuredClone(diagram), diagnostics: combined(warnings), stateCount: vertices.length, transitionCount,
+    model: structuredClone(diagram), diagnostics: combined(warnings),
+    stateCount: statechart ? vertices.filter(node => node.kind !== 'initial').length : vertices.length,
+    transitionCount: transitions.length,
   };
 }
