@@ -11,6 +11,7 @@ const examples = new Map([
   ['page-background', 'page-background.json'],
   ['page-background-text', 'page-background.ink'],
   ['page-background-style', 'page-background-style.ink'],
+  ['page-margins', 'page-margins.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

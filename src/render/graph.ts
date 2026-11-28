@@ -1,4 +1,4 @@
-import { pageBackground } from './svg-background-paint.js';
+import { resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
@@ -362,7 +362,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const backend = getRenderingBackend(options.renderer, diagram.textFormat);
   const layout = await placeGraph(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
-  const canvas = new Canvas(backend, diagram.seed, pageBackground(diagram));
+  const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background);
   paintGraph(diagram, layout, document, canvas);
   const { width, height } = document;
   return { svg: canvas.svg(width, height), width, height, layout, document };

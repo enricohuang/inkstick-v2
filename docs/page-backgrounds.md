@@ -58,3 +58,5 @@ Builders accept the same canonical `pageStyle` option when constructing a
 diagram. A literal page background also works when the output needs a
 transparent canvas. The exported model retains the authored paint.
 [SVG 2, §§14.2.2 and 14.2.4](https://www.w3.org/TR/SVG2/pservers.html#LinearGradients) · [CSS Color 4, §5.2](https://www.w3.org/TR/css-color-4/#hex-notation)
+
+Set the surrounding logical space using [page margins](page-margins.md).

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Loading bay",
+  "header": { "text": "Dispatch ledger", "alignment": "left" },
+  "footer": { "text": "Record copy", "alignment": "right" },
+  "pageStyle": {
+    "background": "aliceblue",
+    "margin": { "top": 18, "right": 32, "bottom": 24, "left": 46 }
+  },
+  "nodes": [
+    { "id": "Parcel", "kind": "class" }
+  ]
+}

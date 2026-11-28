@@ -1,4 +1,5 @@
 import type { Diagram, DocumentText, TextFormat } from '../model.js';
+import { pageInsets, resolvePageStyle } from './page-style.js';
 import type { DrawingSurface } from './canvas.js';
 import { FONT_SIZE, textMetricsFor, wrapMeasured, type TextMetrics } from './text.js';
 
@@ -64,7 +65,17 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const body = { x: (width - layout.width) / 2, y, width: layout.width, height: layout.height };
   y += layout.height;
   margin('footer', diagram.footer);
-  return { width, height: y, body, blocks };
+  const pageMargin = resolvePageStyle(diagram).margin;
+  if (pageMargin === undefined) return { width, height: y, body, blocks };
+  const { top, right, bottom, left } = pageInsets(pageMargin);
+  // The margin counts outside the measured header, body and footer.
+  // Translate together so their internal anchors and routes stay aligned.
+  return {
+    width: Math.ceil(width + left + right),
+    height: Math.ceil(y + top + bottom),
+    body: { ...body, x: body.x + left, y: body.y + top },
+    blocks: blocks.map(block => ({ ...block, x: block.x + left, y: block.y + top })),
+  };
 }
 
 export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document: DocumentLayout): void {

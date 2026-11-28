@@ -200,8 +200,18 @@ export const LinearGradientSchema = z.strictObject({
 export type LinearGradient = z.infer<typeof LinearGradientSchema>;
 export const BackgroundPaintSchema = z.union([ColorSchema, LinearGradientSchema]).meta({ id: 'BackgroundPaint' });
 export type BackgroundPaint = z.infer<typeof BackgroundPaintSchema>;
+// A number uses the same logical distance on all sides. Objects
+// describe each side explicitly so source shorthands have one model.
+const boxDistance = z.number().nonnegative().max(2147483647);
+export const InsetsSchema = z.strictObject({
+  top: boxDistance, right: boxDistance, bottom: boxDistance, left: boxDistance,
+}).meta({ id: 'Insets' });
+export type Insets = z.infer<typeof InsetsSchema>;
+export const BoxSpacingSchema = z.union([boxDistance, InsetsSchema]).meta({ id: 'BoxSpacing' });
+export type BoxSpacing = z.infer<typeof BoxSpacingSchema>;
+
 export const PageStyleSchema = z.strictObject({
-  background: BackgroundPaintSchema.optional(),
+  background: BackgroundPaintSchema.optional(), margin: BoxSpacingSchema.optional(),
 }).meta({ id: 'PageStyle' });
 export type PageStyle = z.infer<typeof PageStyleSchema>;
 

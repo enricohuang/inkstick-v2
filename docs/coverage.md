@@ -206,3 +206,6 @@ bundled outlined glyphs in a standalone document or embeddable picture.
 
 [Page backgrounds](page-backgrounds.md) accept literal colors or two-stop
 gradients across every canonical family, including alpha stops and tiles.
+
+[Page margins](page-margins.md) apply uniform or named logical insets
+around measured document regions before physical export sizing.
