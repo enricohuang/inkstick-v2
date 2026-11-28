@@ -23,3 +23,20 @@ Sequence pages. Changing descriptive text preserves the diagram layout and raste
 [W3C SVG 2 §5.7, The desc and title elements](https://www.w3.org/TR/SVG2/struct.html#DescriptionAndTitleElements)
 [W3C SVG 2 Appendix C.1, Accessibility support](https://www.w3.org/TR/SVG2/access.html#AccessibilityAndSVG)
 [PlantUML SVG, Option for SVG](https://plantuml.com/svg)
+
+## Set the alternatives in source
+
+```sh
+node dist/cli.js render examples/svg-accessibility.ink \
+  --metadata -o output/dispatch-source.svg
+```
+
+Use `!option svgTitle "Dispatch desk and receipt"` and
+`!option svgDesc "The Desk class issues a Receipt"`. Quotes keep spaces
+in a value. The last executed declaration of each field wins. Active
+includes, configurations and procedures can supply the same options.
+
+These directives are preprocessing effects. The emitted option rows and
+physical source locations remain available in `preprocessed.svgOptionDirectives`.
+Definition receipts report ignored options from their preparation phase.
+Each independent document otherwise uses its own settings.

@@ -1,4 +1,5 @@
 import { definitionReceipt } from './text-definition-receipt.js';
+import { applySourceSvgOptions, readSourceSvgOptions } from './text-svg-options.js';
 import { rememberAuthoring } from './authoring-context.js';
 import { selectsCreole } from './display-text.js';
 import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
@@ -85,6 +86,10 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
     const located = locatePreprocessed(compiled, expanded, source, options?.sourceName);
     const diagnostics = [...transport.diagnostics, ...expanded.diagnostics, ...located.diagnostics];
     if (!compiled.ok) return { ok: false, diagnostics, ...(expanded.logs.length && { logs: expanded.logs }) };
+    const svg = readSourceSvgOptions(expanded);
+    if (svg && 'diagnostic' in svg) return { ok: false, diagnostics: [...diagnostics, svg.diagnostic],
+      ...(expanded.logs.length && { logs: expanded.logs }) };
+    if (svg) applySourceSvgOptions(compiled.input, located.sourceMap, svg);
     rememberAuthoring(compiled.input, source, reader, 0, sourceLines(reader).length, undefined, document.scope);
     return { ...compiled, ...located, diagnostics, preprocessed: expanded };
   }

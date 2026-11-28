@@ -1,4 +1,5 @@
 import { captureDefinition, definitionReceipt } from './text-definition-receipt.js';
+import { applySourceSvgOptions, readSourceSvgOptions } from './text-svg-options.js';
 import { definitionKey, type SourceDefinition } from './preprocess/definitions.js';
 import type { PhysicalLine } from './preprocess/source.js';
 import type { IncludeSource } from './preprocess/types.js';
@@ -110,6 +111,7 @@ function* compilePacket(
       for (const [name, text] of Object.entries(expanded.sources)) sources.set(name, text);
       if (!definition) diagnostics.push(...expanded.diagnostics.map(row => ({ ...row, path: `documents.${index}.diagram` })));
     }
+    const svg = expanded && !definition ? readSourceSvgOptions(expanded) : undefined;
     const reader = definition?.reader ?? (expanded ? readerSource(expanded.source, options) : document.source);
     const split = definition ? undefined : splitStructuralPages(reader);
     if (split && 'error' in split) {
@@ -142,6 +144,11 @@ function* compilePacket(
       if (document.sourceIdLocation) sourceMap[prefix + '.sourceId'] = document.sourceIdLocation;
       if (document.outputNameLocation) sourceMap[prefix + '.outputName'] = document.outputNameLocation;
       if (!compiled.ok) continue;
+      if (svg && 'diagnostic' in svg) {
+        diagnostics.push({ ...svg.diagnostic, path: path(svg.diagnostic.path) });
+        continue;
+      }
+      if (svg) applySourceSvgOptions(compiled.input, located.sourceMap, svg);
       for (const [local, physical] of Object.entries(located.sourceMap)) sourceMap[path(local)] = physical;
       // A later document consumer can reject a diagram family without
       // running the reader or invoking its includes a second time.

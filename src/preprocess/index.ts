@@ -1,5 +1,6 @@
 import { sliceSourceSpans, sourceSpanLocation, withSourceContext, type Diagnostic, type SourceLocation } from '../diagnostics.js';
 import { sourceLines } from '../text-source.js';
+import { svgCaptionCommand } from '../text-svg-options.js';
 import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 import { scanCallArguments } from './call-arguments.js';
 import { configurationDiagnostic, configurationLimits, configuredRows, snapshotConfigurations } from './configurations.js';
@@ -50,7 +51,7 @@ export const preprocessingCapabilities = {
   },
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
-  receipts: ['log', 'dump_memory', 'assert'],
+  receipts: ['log', 'dump_memory', 'assert', 'svgTitle', 'svgDesc'],
   libraries: {
     directive: '!import PATH_OR_URL', formats: ['ZIP', 'JAR'], methods: ['stored', 'Deflate'],
     mcp: 'preprocess.archives: {name: paddedBase64}',
@@ -146,6 +147,7 @@ function* expand(
   const sources: Record<string, string> = Object.create(null);
   sources[options.sourceName ?? '<input>'] = source;
   const lines: PreprocessedSource['lines'] = [];
+  const svgOptionDirectives: ExpandedLine[] = [];
   const diagnostics: Diagnostic[] = [];
   const logs: PreprocessedSource['logs'] = [];
   let variables: VariableScope;
@@ -161,6 +163,7 @@ function* expand(
     sourceLines(sources[diagnostic.location?.file ?? '<input>'] ?? source));
   const snapshot = (): PreprocessedSource => ({
     source: lines.map(line => line.raw).join('\n'), lines, sources, logs, diagnostics: diagnostics.map(locate),
+    ...(svgOptionDirectives.length && { svgOptionDirectives }),
   });
 
   function warn(code: string, message: string, hint: string, location: SourceLocation, trace: SourceLocation[]): void {
@@ -726,6 +729,14 @@ function* expand(
               : 'Preprocessing assertion failed.';
             failure(message, token, trace, 'text-syntax', 'Correct the input or assertion condition.');
           }
+          continue;
+        }
+        if (svgCaptionCommand.test(trimmed)) {
+          // PlantUML SVG, “Option for SVG”. This side effect applies even
+          // inside a note or callable. Record the emitted option in order
+          // and charge the normal expansion budget without drawing a row.
+          // https://plantuml.com/svg
+          emitRows(yield* interpolate(row, 0, trace), svgOptionDirectives);
           continue;
         }
         if (definitionCall) {
