@@ -458,11 +458,11 @@ export const SequenceSchema = z.strictObject({
 export type SequenceDiagram = z.infer<typeof SequenceSchema>;
 export type SequenceInput = z.input<typeof SequenceSchema>;
 
-export const timingModes = ['robust', 'concise', 'rectangle', 'binary'] as const;
+export const timingModes = ['robust', 'concise', 'rectangle', 'binary', 'analog'] as const;
 // An authored gap is an interval with unspecified state. A hidden interval
 // omits its trace. Both preserve the time domain and other tracks' positions.
 export const TimingValueSchema = z.union([
-  text.min(1), z.strictObject({ kind: z.literal('gap') }), z.strictObject({ kind: z.literal('hidden') }),
+  text.min(1), z.number(), z.strictObject({ kind: z.literal('gap') }), z.strictObject({ kind: z.literal('hidden') }),
   z.strictObject({ kind: z.literal('ambiguous'), states: z.array(text.min(1)).min(2), label: text.optional() }),
 ]);
 export type TimingValue = z.infer<typeof TimingValueSchema>;
@@ -478,6 +478,9 @@ export const TimingTrackSchema = z.strictObject({
   initialStyle: FrameStyleSchema.optional(),
   prelude: z.strictObject({ state: TimingValueSchema, style: FrameStyleSchema.optional() }).optional(),
   changes: z.array(z.strictObject({ at: z.number(), state: TimingValueSchema, style: FrameStyleSchema.optional() })).default([]),
+  range: z.strictObject({ min: z.number(), max: z.number() }).optional(),
+  ticks: z.number().positive().optional(),
+  height: z.number().min(24).max(1000).optional(),
   compact: z.boolean().optional(),
 });
 export type TimingTrack = z.infer<typeof TimingTrackSchema>;

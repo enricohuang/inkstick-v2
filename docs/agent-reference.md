@@ -292,6 +292,13 @@ A robust uncertainty band can take a fill color after the brace pair.
 Run `npm run examples -- timing-paints` for the
 [changeover indicators](../examples/timing-paints.ink).
 
+Use `analog "Temperature" between -10 and 30 as sensor` for signed numeric
+samples. `sensor is 20` supplies a numeric setpoint. The trace interpolates
+between numeric samples. `sensor ticks num on multiple 10` sets amplitude
+ticks and `sensor is 150 pixels height` sets the track height.
+Run `npm run examples -- timing-analog` for the
+[chamber temperature check](../examples/timing-analog.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

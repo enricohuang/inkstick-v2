@@ -7,7 +7,7 @@ import { TextPageStyles } from './text-page-style.js';
 import { opensClassifierMembers, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
 import { structuralDisplay } from './text-structural-ends.js';
 import { readBinaryValue } from './text-timing-binary.js';
-import { readCategoricalValue } from './text-timing-categorical.js';
+import { readCategoricalValue, type TimingSourceValue } from './text-timing-categorical.js';
 import { isTimingCoordinate, TextTimingCoordinates, timingAnchor } from './text-timing-coordinates.js';
 import { readTimingHighlight } from './text-timing-highlights.js';
 import { readTimingLink, timingTrackReference } from './text-timing-links.js';
@@ -21,8 +21,13 @@ const signalHead = new RegExp('^(?:compact\\s+)?(?:' + modeWords + ')(?:\\s+(?![
 export const timingHeader = /^diagram\s+timing$/i;
 const displayToken = /"(?:[^"\\]|\\.)*"/.source;
 const aliasToken = '(?:' + timingTrackReference + '|\\d+(?:\\.\\d+)?)';
+const decimal = /(?:\d+(?:\.\d+)?|\.\d+)/.source;
+const signedDecimal = '[+-]?' + decimal;
 const trackDeclaration = new RegExp('^(compact\\s+)?(' + modeWords + ')\\s+(' + displayToken + '|' + aliasToken +
-  ')(?:\\s+as\\s+(' + aliasToken + '))?$', 'diu');
+  ')(?:\\s+between\\s+(' + signedDecimal + ')\\s+and\\s+(' + signedDecimal + '))?' +
+  '(?:\\s+as\\s+(' + aliasToken + '))?$', 'diu');
+const trackTicks = new RegExp('^(' + timingTrackReference + ')\\s+ticks\\s+num\\s+on\\s+multiple\\s+(' + decimal + ')$', 'iu');
+const trackHeight = new RegExp('^(' + timingTrackReference + ')\\s+is\\s+(' + decimal + ')\\s+pixels\\s+height$', 'iu');
 const assignment = /^(\S+)\s+is(?:\s+(.*))?$/di;
 const catalog = new RegExp('^(' + aliasToken + ')\\s+has\\s+(.*)$', 'diu');
 const catalogCaption = new RegExp('^(' + displayToken + ')\\s+as\\s+([^\\s,]+)$', 'di');
@@ -30,6 +35,7 @@ const trackSelection = new RegExp('^@(' + timingTrackReference + ')$', 'u');
 const cursorStatement = new RegExp('^@(\\S+)(?:\\s+as\\s+:(' + timingAnchor + '))?$', 'iu');
 const normalizedId = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const nonnegativeDecimal = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+const analogDecimal = new RegExp('^' + signedDecimal + '$');
 const timingScale = /^scale\s+(\d+(?:\.\d+)?)\s+as\s+(\d+(?:\.\d+)?)\s+pixels$/i;
 
 export function timingFamily(lines: readonly string[], statement = signalHead): boolean {
@@ -154,28 +160,50 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
 
     const declaration = trackDeclaration.exec(value);
     if (declaration) {
-      const [, compact, rawMode, name, alias] = declaration;
+      const [, compact, rawMode, name, minimum, maximum, alias] = declaration;
       const mode = rawMode!.toLowerCase() as TimingTrack['mode'];
       if (!timingModes.includes(mode))
-        return fail('This Timing signal mode is not implemented.', 'Use a categorical or binary track.', 'text-unsupported');
+        return fail('This Timing signal mode is not implemented.', 'Use a categorical, binary, or analog track.', 'text-unsupported');
       const quoted = name!.startsWith('"');
       if (quoted && !alias) return fail('Quoted timing tracks require an alias.', 'Write robust "Display name" as trackId.');
-      if (alias && !quoted) return fail('A timing display name before as must be quoted.', 'Quote the display name.', 'text-syntax', offset(at, declaration, 3));
+      const analog = mode === 'analog';
+      if (alias && !quoted && !analog)
+        return fail('A timing display name before as must be quoted.', 'Quote the display name.', 'text-syntax', offset(at, declaration, 3));
       const id = alias ?? name!;
       if (tracks.has(id)) return fail('Duplicate track "' + id + '".', 'Use a distinct track ID.');
       const path = 'tracks.' + tracks.size;
       const caption = quoted ? structuralDisplay(name!, offset(at, declaration, 3), true) : undefined;
       const binary = mode === 'binary';
-      const track: ParsedTrack = { id, mode, label: caption?.text ?? '', states: binary ? ['low', 'high'] : [],
+      const track: ParsedTrack = { id, mode, states: binary ? ['low', 'high'] : [],
         initial: binary ? 'low' : { kind: 'hidden' }, changes: [],
         ...(compact && { compact: true }) };
+      if (caption || !analog || alias) track.label = caption?.text ?? (analog ? name! : '');
       map[path] = map[path + '.mode'] = at;
-      map[path + '.id'] = offset(at, declaration, alias ? 4 : 3);
+      map[path + '.id'] = offset(at, declaration, alias ? 6 : 3);
       if (caption) mapDisplay(map, path + '.label', caption);
+      if (minimum !== undefined) {
+        // PlantUML Timing, “Scaling analog signal”. The ordinate range
+        // describes values, independently of units on the time ruler.
+        // https://plantuml.com/timing-diagram#scaling-analog-signal
+        track.range = { min: Number(minimum), max: Number(maximum) };
+        map[path + '.range'] = at;
+      }
       if (id.includes('-')) warnings.push({ severity: 'warning', code: 'timing-id-extension', path: path + '.id', location: at,
         message: 'Hyphenated timing identifiers are an Inkstick source extension.', hint: 'Use an underscore for shared native syntax.' });
+      if (analog && !quoted) warnings.push({ severity: 'warning', code: 'timing-analog-declaration-extension', path, location: at,
+        message: 'A bare analog display name is an Inkstick source extension.', hint: 'Write analog "Display name" as trackId for shared native syntax.' });
       tracks.set(id, { track, path, orderedCatalog: false, captions: new Map(), changes: new Map() });
-      if (!binary) selected = id;
+      if (!binary && !analog) selected = id;
+      continue;
+    }
+    const ticks = trackTicks.exec(value);
+    const sizingTrack = ticks ?? trackHeight.exec(value);
+    if (sizingTrack) {
+      const draft = tracks.get(sizingTrack[1]!);
+      if (!draft) return fail(unknownTrack(sizingTrack[1]!), trackHint);
+      const key = ticks ? 'ticks' : 'height';
+      draft.track[key] = Number(sizingTrack[2]);
+      map[draft.path + '.' + key] = at;
       continue;
     }
     const states = catalog.exec(value);
@@ -264,7 +292,14 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       const tailAt = { ...tokenAt, column: tokenAt.column + piece.offset };
       if (piece.tail && !piece.tail.startsWith('#'))
         return fail('Unexpected text after the timing value.', 'After a quoted value use a color suffix or a caption.', 'text-syntax', tailAt);
-      const parsed = mode === 'binary' ? readBinaryValue(piece.token, tokenAt, draft.path)
+      if (mode === 'analog') {
+        if (!analogDecimal.test(piece.token))
+          return fail('Analog signal values must be finite numbers.', 'Write a signed decimal setpoint after is.');
+        if (!Number.isFinite(Number(piece.token)))
+          return fail('Analog signal values must be finite.', 'Use a finite decimal setpoint.');
+      }
+      const parsed: TimingSourceValue = mode === 'analog' ? { state: Number(piece.token), warnings: [] }
+        : mode === 'binary' ? readBinaryValue(piece.token, tokenAt, draft.path)
         : readCategoricalValue(piece.token, tokenAt, mode, draft.path);
       if ('error' in parsed) return failure(withSourceContext(parsed.error, lines));
       const { state, caption } = parsed;

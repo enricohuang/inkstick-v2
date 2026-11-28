@@ -51,7 +51,8 @@ export function planTimingRibbon(track: TimingTrack, duration: number, start: nu
   return {
     mode: track.mode, intervals, automaticWidth, prelude: track.prelude,
     ...(snapshot === undefined ? {} : { instant: { state: snapshot, width: labelWidth(snapshot), style: terminal ? terminal.style : track.initialStyle } }),
-    ...(duration > 0 && terminal?.at === end && (typeof terminal.state === 'string' || terminal.state.kind === 'ambiguous')
+    ...(duration > 0 && terminal?.at === end && (typeof terminal.state === 'string' ||
+      (typeof terminal.state === 'object' && terminal.state.kind === 'ambiguous'))
       ? { terminal: { state: terminal.state, width: labelWidth(terminal.state), style: terminal.style } } : {}),
   };
 }
@@ -81,6 +82,7 @@ export function paintTimingRibbon(canvas: DrawingSurface, layout: TimingRibbonLa
   const top = center - layout.height / 2, bottom = center + layout.height / 2;
   for (const [index, { state, x, width, lines, style, terminal, prelude, instant }] of layout.cells.entries()) {
     const id = key + ':ribbon:' + index, right = x + width;
+    if (typeof state === 'number') continue;
     if (typeof state !== 'string' && state.kind !== 'ambiguous') {
       if (state.kind === 'gap') canvas.line([{ x, y: center }, { x: right, y: center }], id, true);
       continue;

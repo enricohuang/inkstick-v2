@@ -75,7 +75,7 @@ export function readTimingIntervalPaint(
     } else warn('Timing interval text/header properties have no native caption or header paint effect.', partOffset, part.length);
   }
   const ribbon = mode === 'concise' || mode === 'rectangle';
-  const uncertainty = mode === 'robust' && typeof state !== 'string' && state.kind === 'ambiguous';
+  const uncertainty = mode === 'robust' && typeof state === 'object' && state.kind === 'ambiguous';
   if (!ribbon && !uncertainty) {
     warn('This signal mode ignores interval color suffixes in native source.');
     return { warnings };

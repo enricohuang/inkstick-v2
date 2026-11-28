@@ -1458,7 +1458,8 @@
                   "robust",
                   "concise",
                   "rectangle",
-                  "binary"
+                  "binary",
+                  "analog"
                 ]
               },
               "states": {
@@ -1486,6 +1487,9 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 8000
+                  },
+                  {
+                    "type": "number"
                   },
                   {
                     "type": "object",
@@ -1554,6 +1558,9 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 8000
+                      },
+                      {
+                        "type": "number"
                       },
                       {
                         "type": "object",
@@ -1636,6 +1643,9 @@
                           "maxLength": 8000
                         },
                         {
+                          "type": "number"
+                        },
+                        {
                           "type": "object",
                           "properties": {
                             "kind": {
@@ -1700,6 +1710,31 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "range": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              },
+              "ticks": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "height": {
+                "type": "number",
+                "minimum": 24,
+                "maximum": 1000
               },
               "compact": {
                 "type": "boolean"

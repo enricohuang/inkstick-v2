@@ -9,7 +9,7 @@ import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequ
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { containerKinds, umlPortOwners } from './registry.js';
-import { timingValueStates, timingWindow } from './timing.js';
+import { analogRange, timingValueStates, timingWindow } from './timing.js';
 import { parseMultiplicity } from './multiplicity.js';
 import { getUmlBackend, isSupportedUmlVersion, supportedUmlVersions, type UmlBackend } from './uml.js';
 import { activityDiagnostics } from './activity-policy.js';
@@ -568,6 +568,17 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
     const states = new Set(track.states);
     if (states.size !== track.states.length) add('duplicate-state', `${path}.states`, 'State names must be unique within a track.');
     const checkState = (state: TimingValue, field: string) => {
+      if (track.mode === 'analog') {
+        if (typeof state !== 'number' && !(typeof state === 'object' && state.kind === 'hidden'))
+          add('signal-value', field, 'Analog values must be finite numbers or hidden.');
+        if (typeof state === 'number' && track.range && (state < track.range.min || state > track.range.max))
+          add('signal-value', field, 'Analog value lies outside its declared range.');
+        return;
+      }
+      if (typeof state === 'number') {
+        add('signal-value', field, 'Categorical signal states use names rather than numeric values.');
+        return;
+      }
       const values = timingValueStates(state);
       for (const value of values) {
         if (!states.has(value)) add('unknown-state', field, `Unknown state "${value}".`);
@@ -578,6 +589,16 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
     };
     checkState(track.initial, `${path}.initial`);
     if (track.prelude) checkState(track.prelude.state, `${path}.prelude.state`);
+    if (track.mode === 'analog') {
+      const { min, max } = analogRange(track);
+      const extent = max - min;
+      if (min >= max) add('signal-config', path + '.range', 'Analog range minimum must be less than its maximum.');
+      if (!Number.isFinite(extent)) add('signal-config', path + '.range', 'Analog range span must be finite.');
+      if (track.ticks !== undefined && extent / track.ticks > 200)
+        add('timing-budget', path + '.ticks', 'Analog axis exceeds 200 ticks.');
+    } else if (track.range || track.ticks !== undefined || track.height !== undefined) {
+      add('signal-config', path, 'Numeric range, ticks and height apply to analog tracks.');
+    }
     let previous = -Infinity;
     for (const [changeIndex, change] of track.changes.entries()) {
       const field = `${path}.changes.${changeIndex}`;

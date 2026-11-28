@@ -211,6 +211,10 @@ Robust uncertainty bands accept a background. Other interval color hints
 produce located diagnostics.
 [Changeover indicators](../examples/timing-paints.ink)
 
+Analog tracks interpolate numeric setpoints and accept a declared range,
+track height and amplitude ticks. Point annotations use the interpolated value.
+[Chamber temperature check](../examples/timing-analog.ink)
+
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer
 measures the captions and stacks intersecting labels when needed.
