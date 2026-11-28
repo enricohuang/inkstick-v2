@@ -4,6 +4,7 @@ import { Resvg } from '@resvg/resvg-js';
 import { excalifontPath, fontPath } from './text.js';
 import { withPngDensity } from './png-density.js';
 import { materializeSvgDimensions, svgPhysicalViewport } from './svg-viewport.js';
+import { cjkFontPaths } from './cjk-fonts.js';
 
 export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer {
   const scale = options.scale ?? 1;
@@ -19,7 +20,8 @@ export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer 
   const bytes = Buffer.from(new Resvg(materializeSvgDimensions(svg), {
     // SVG uses the same font bytes in its embedded face. Disable fallback to
     // system fonts so headless machines produce the same measured glyphs.
-    font: { fontFiles: [fileURLToPath(fontPath), fileURLToPath(excalifontPath)], loadSystemFonts: false, defaultFontFamily: 'Kalam' },
+    font: { fontFiles: [fileURLToPath(fontPath), fileURLToPath(excalifontPath), ...cjkFontPaths(svg)],
+      loadSystemFonts:false, defaultFontFamily:'Kalam' },
     fitTo: { mode: 'zoom', value: scale },
   }).render().asPng());
   const dpi = svg.match(/<svg\b[^>]*\sdata-export-dpi="([\d.eE+-]+)"/)?.[1];

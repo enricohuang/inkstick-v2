@@ -6,6 +6,7 @@ import { intersectBoxes, unionBoxes } from './svg-path.js';
 import { materializeSvgDimensions } from './svg-viewport.js';
 import type { Box } from './svg-scene.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
+import { cjkFontPaths } from './cjk-fonts.js';
 
 export interface VectorImage {
   kind: 'image';
@@ -57,7 +58,7 @@ export class VectorRaster {
     const scoped = this.isolate(element);
     const source = materializeSvgDimensions(serializer.serializeToString(scoped));
     const raster = new Resvg(source, {
-      font: { loadSystemFonts: false, fontFiles, defaultFontFamily: 'Kalam' },
+      font: { loadSystemFonts:false, fontFiles:[...fontFiles, ...cjkFontPaths(source)], defaultFontFamily:'Kalam' },
       fitTo: { mode: 'zoom', value: this.scale },
     });
     const measured = raster.getBBox();

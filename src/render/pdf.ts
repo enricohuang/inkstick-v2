@@ -10,6 +10,7 @@ import { enablePdfDashPatterns } from './pdf-strokes.js';
 import { PdfTextLayers } from './pdf-text.js';
 import { svgPrintViewport } from './svg-print-viewport.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
+import { cjkFont } from './cjk-fonts.js';
 
 export const maxPdfPagePoints = 14_400;
 export interface PdfViewport {
@@ -74,6 +75,7 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
   });
   void finished.catch(() => {});
   const recorded = new Set<string>();
+  const registeredCjk = new Set<string>();
   let pages = 0;
   try {
     for await (const svg of svgs) {
@@ -90,7 +92,13 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
       svgToPdfKit(document, scene.svg, 0, 0, { assumePt: true, width: viewport.width, height: viewport.height,
         fontCallback: (family, bold, italic, flags) => {
           const face = svgFontFamily(family);
-          if (!bundled.has(textLayers.actualFamily(face))) throw new Error(`PDF font "${face}" is unavailable. Use a bundled font or an in-document font snapshot.`);
+          const actual = textLayers.actualFamily(face);
+          if (!bundled.has(actual) && !registeredCjk.has(actual)) {
+            const resource = cjkFont(actual);
+            if (!resource) throw new Error(`PDF font "${face}" is unavailable. Use a bundled font or an in-document font snapshot.`);
+            document.registerFont(actual, resource.bytes);
+            registeredCjk.add(actual);
+          }
           flags.fauxBold = bold;
           flags.fauxItalic = italic;
           return face;
@@ -118,7 +126,7 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
       }
     }
     if (!pages) throw new RangeError('PDF export needs at least one SVG page.');
-    document.file(Buffer.from(svgBundledFontNotices()), { name: 'inkstick-font-licenses.txt', type: 'text/plain',
+    document.file(Buffer.from(svgBundledFontNotices(registeredCjk.size > 0)), { name: 'inkstick-font-licenses.txt', type: 'text/plain',
       description: 'Bundled font copyright and SIL Open Font License notices', creationDate: epoch, modifiedDate: epoch });
     document.end();
     return await finished;

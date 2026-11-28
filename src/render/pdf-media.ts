@@ -3,6 +3,7 @@ import { XMLSerializer, type Element } from '@xmldom/xmldom';
 import { fileURLToPath } from 'node:url';
 import { children, readStaticSvg, svgLength } from './svg-scene.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
+import { cjkFontPaths } from './cjk-fonts.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const media = /^data:image\/(png|jpeg|svg\+xml);base64,([a-z0-9+/]+={0,2})$/i;
@@ -88,7 +89,8 @@ export function preparePdfImages(root: Element): void {
       inner.setAttribute('height', String(height));
       const preserve = image.getAttribute('preserveAspectRatio');
       if (preserve) inner.setAttribute('preserveAspectRatio', preserve);
-      const png = Buffer.from(new Resvg(serializer.serializeToString(inner), { font: { loadSystemFonts: false, fontFiles } }).render().asPng());
+      const drawing = serializer.serializeToString(inner);
+      const png = Buffer.from(new Resvg(drawing, { font:{loadSystemFonts:false,fontFiles:[...fontFiles,...cjkFontPaths(drawing)]} }).render().asPng());
       image.setAttribute('href', 'data:image/png;base64,' + png.toString('base64'));
       image.removeAttribute('xlink:href');
     } else {

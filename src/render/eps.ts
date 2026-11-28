@@ -1,6 +1,7 @@
 import type { Element } from '@xmldom/xmldom';
 import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
-import { svgBundledFontNotices, svgBundledFonts, svgFontFamily } from './svg-fonts.js';
+import { svgBundledFont, svgBundledFontNotices, svgFontFamily } from './svg-fonts.js';
+import { cjkFontPaths } from './cjk-fonts.js';
 import { pathBounds, readSvgPath, rectangle, svgShape, unionBoxes, type Segment } from './svg-path.js';
 import {
   children, compose, identity, readStaticSvg, svgLength, svgNumbers, svgResourceStyle, svgStyle, svgTransform, svgViewport, translate,
@@ -259,7 +260,7 @@ class EpsWriter {
     const size = svgLength(style['font-size'], 16);
     if (!value || size <= 0) return;
     const family = svgFontFamily(style['font-family']);
-    const font = svgBundledFonts().get(family);
+    const font = svgBundledFont(family);
     if (!font) throw new Error(`EPS text needs a bundled or registered snapshot font: ${family}`);
     const scale = size / font.unitsPerEm;
     const run = font.layout(value);
@@ -401,7 +402,8 @@ export function svgToEps(svg: string, options: EpsOptions = {}): string {
     '%!PS-Adobe-3.0 EPSF-3.0', `%%BoundingBox: 0 0 ${Math.ceil(width)} ${Math.ceil(height)}`,
     `%%HiResBoundingBox: 0 0 ${number(width)} ${number(height)}`, '%%Creator: Inkstick',
     '%%LanguageLevel: 3', '%%Pages: 1', '%%DocumentData: Clean7Bit', '%%EndComments',
-    commentRecord('Title', title), commentRecord('Description', description), commentRecord('Notices', svgBundledFontNotices()),
+    commentRecord('Title', title), commentRecord('Description', description),
+    commentRecord('Notices', svgBundledFontNotices(cjkFontPaths(svg).length > 0)),
     ...(metadata ? [commentRecord('Metadata', JSON.stringify(metadata))] : []),
     `% Inkstick-Text: ${mode}`, `% Inkstick-Compositing-Islands: ${patches.length}`,
     '%%BeginProlog', '/inkstickSave save def', '12 dict begin', ...(fonts?.definitions() ?? []), '%%EndProlog',

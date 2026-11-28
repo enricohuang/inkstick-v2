@@ -1,6 +1,6 @@
 import type { Element } from '@xmldom/xmldom';
 import { supportedHyperlinkTarget } from '../hyperlinks.js';
-import { svgBundledFonts, svgFontFamily } from './svg-fonts.js';
+import { svgBundledFont, svgFontFamily } from './svg-fonts.js';
 import { intersectBoxes, pathBounds, readSvgPath, rectangle, svgShape, transformPath, unionBoxes, type Segment } from './svg-path.js';
 import {
   apply, children, compose, identity, readStaticSvg, svgColorHex, svgLength, svgNumbers, svgResourceStyle, svgStyle, svgTransform, svgViewport, translate,
@@ -165,13 +165,12 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
   const ids = svgLocalResources(root);
   const embedded = readEmbeddedSvgs(root, 'Vector scene');
   const embeddedIds = new Map(Array.from(embedded.values(), resource => [resource, svgLocalResources(resource)]));
-  const fonts = svgBundledFonts();
   for (const element of Array.from(root.getElementsByTagName('*'))) {
     if (element.localName === 'style' && (element.textContent ?? '').replace(/@font-face\s*\{[^{}]*\}/g, '').trim())
       throw new Error('Vector scene needs explicit measured attributes.');
     if (element.localName === 'text' || element.localName === 'tspan') {
       const family = svgFontFamily(svgResourceStyle(element)['font-family']);
-      if (!fonts.has(family)) throw new Error(`Vector text needs a bundled or registered snapshot font: ${family}`);
+      if (!svgBundledFont(family)) throw new Error(`Vector text needs a bundled or registered snapshot font: ${family}`);
     }
   }
   const page = { x: 0, y: 0, ...view };
@@ -220,7 +219,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
       return envelope(target, childScope, resources, depth + 1);
     }
     if (name === 'text' || name === 'tspan') {
-      const font = fonts.get(svgFontFamily(style['font-family'])), size = svgLength(style['font-size'], 16);
+      const font = svgBundledFont(svgFontFamily(style['font-family'])), size = svgLength(style['font-size'], 16);
       const text = element.textContent ?? '';
       if (!font || !text || size <= 0) return;
       const em = size / font.unitsPerEm;
@@ -283,7 +282,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
     const value = element.textContent ?? '';
     const { style, matrix } = scope, size = svgLength(style['font-size'], 16);
     if (!value || size <= 0) return;
-    const family = svgFontFamily(style['font-family']), font = fonts.get(family);
+    const family = svgFontFamily(style['font-family']), font = svgBundledFont(family);
     if (!font) throw new Error(`Vector text needs a bundled or registered snapshot font: ${family}`);
     const paint = vectorPaint(scope, ids, nativeGeometry);
     if (!paint) { fallback(element, scope, 'resource text paint'); return; }

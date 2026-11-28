@@ -8,7 +8,8 @@ import {
 } from './excalidraw-file.js';
 import { flattenScenePath, samePoint, sceneClipState, scenePointBounds } from './excalidraw-geometry.js';
 import { readEmbeddedSvgs, svgLocalResources } from './svg-embedded.js';
-import { svgBundledFonts, svgFontFamily } from './svg-fonts.js';
+import { svgBundledFont, svgFontFamily } from './svg-fonts.js';
+import { cjkFontNotice, cjkFontPaths } from './cjk-fonts.js';
 import { intersectBoxes, pathBounds, svgShape, transformPath, type Segment } from './svg-path.js';
 import {
   apply, children, compose, finite, identity, readStaticSvg, svgColorHex, svgLength,
@@ -89,6 +90,8 @@ export function svgToExcalidraw(svg: string, options: ExcalidrawOptions = {}): E
   const notices = Array.from(root.getElementsByTagName('metadata')).filter(node => node.getAttribute('id') !== 'inkstick-source')
     .map(node => ({ attributes: Object.fromEntries(Array.from(node.attributes, attr => [attr.name, attr.value])),
       text: node.textContent ?? '' }));
+  if (cjkFontPaths(svg).length && !notices.some(row => row.attributes['data-inkstick-cjk-license'] === 'true'))
+    notices.push({attributes:{'data-inkstick-cjk-license':'true'},text:cjkFontNotice()});
   const sidecar: ExcalidrawSidecar = { version: 1, kind: 'document', viewport: page, ...(metadata && { metadata }), fallbacks: [], notices };
   const scene: ExcalidrawScene = {
     type: 'excalidraw', version: 2, source: 'urn:inkstick:export', elements: [], files: {},
@@ -165,7 +168,7 @@ export function svgToExcalidraw(svg: string, options: ExcalidrawOptions = {}): E
     }
     const size = svgLength(style['font-size'], 16) * matrix[0];
     if (size <= 0) return;
-    const font = svgBundledFonts().get(metrics.family)!;
+    const font = svgBundledFont(metrics.family)!;
     if ([...text].some(char => !font.hasGlyphForCodePoint(char.codePointAt(0)!))) {
       fallback(node, scope, path, 'glyph outside the shared editor font');
       return;

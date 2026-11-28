@@ -1,5 +1,6 @@
 import { Resvg } from '@resvg/resvg-js';
 import { fileURLToPath } from 'node:url';
+import { cjkFontPaths } from './cjk-fonts.js';
 import { deflateSync } from 'node:zlib';
 import { postscriptOperands as operands } from './postscript.js';
 import { intersectBoxes, unionBoxes } from './svg-path.js';
@@ -38,7 +39,8 @@ export function epsRasterPatches(svg: string, view: { width: number; height: num
     throw new RangeError('EPS compositing exceeds 64 million raster pixels. Use page tiles or reduce rasterScale.');
   const image = new Resvg(materializeSvgDimensions(svg), {
     fitTo: { mode: 'zoom', value: scale },
-    font: { loadSystemFonts: false, defaultFontFamily: 'Kalam', fontFiles: [fontPath, excalifontPath, monoFontPath].map(file => fileURLToPath(file)) },
+    font: { loadSystemFonts: false, defaultFontFamily: 'Kalam',
+      fontFiles: [...[fontPath,excalifontPath,monoFontPath].map(file=>fileURLToPath(file)), ...cjkFontPaths(svg)] },
   }).render();
   const pixels = image.pixels;
   return regions.flatMap(box => {

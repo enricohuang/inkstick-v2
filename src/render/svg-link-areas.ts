@@ -1,6 +1,6 @@
 import type { Element } from '@xmldom/xmldom';
 import { supportedHyperlinkTarget } from '../hyperlinks.js';
-import { svgBundledFonts, svgFontFamily } from './svg-fonts.js';
+import { svgBundledFont, svgFontFamily } from './svg-fonts.js';
 import {
   children, compose, identity, readStaticSvg, svgLength, svgStyle, svgTransform, svgViewport, translate,
   type Box, type Matrix, type SvgStyle,
@@ -40,7 +40,7 @@ function textBounds(element: Element, { matrix, style }: Context): Box | undefin
   const size = svgLength(style['font-size'], 16);
   if (!caption || size <= 0) return;
   const family = svgFontFamily(style['font-family']);
-  const font = svgBundledFonts().get(family);
+  const font = svgBundledFont(family);
   if (!font) throw new Error(`Image map text needs a bundled or registered snapshot font: ${family}`);
   const scale = size / font.unitsPerEm;
   const width = font.layout(caption).positions.reduce((total, position) => total + position.xAdvance, 0) * scale;

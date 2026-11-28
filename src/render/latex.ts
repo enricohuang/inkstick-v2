@@ -3,6 +3,7 @@ import { render, type RenderResult } from '../render.js';
 import type { RenderOptions } from './backend.js';
 import { decimalNumber } from './decimal-number.js';
 import { svgBundledFontNotices } from './svg-fonts.js';
+import { cjkFontPaths } from './cjk-fonts.js';
 import type { Segment } from './svg-path.js';
 import { svgPrintViewport } from './svg-print-viewport.js';
 import type { Box, Matrix, Point } from './svg-scene.js';
@@ -156,7 +157,7 @@ export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult
   // Keep authored strings in passive comments, even if they contain newlines
   // or TeX control characters. The body uses only generated numeric operands.
   const header = '% Inkstick LaTeX/TikZ 1; units: big points (1/72 inch)\n' +
-    record('Title', title) + record('Description', description) + record('Notices', svgBundledFontNotices()) +
+    record('Title', title) + record('Description', description) + record('Notices', svgBundledFontNotices(cjkFontPaths(svg).length > 0)) +
     (metadata ? record('Metadata', JSON.stringify(metadata)) : '');
 
   // PlantUML “How to Use LaTeX Generation” defines standalone and nopreamble
