@@ -29,18 +29,16 @@ export function encodePlantUmlSource(source: string, encoding: PlantUmlSourceEnc
   return encoding === 'zlib' ? '~1' + letters : letters;
 }
 
-function expand(bytes: Buffer, wrapped: boolean): string {
+export function inflateMetadata(bytes: Buffer, wrapped: boolean): Buffer {
   checkMetadataSize(bytes.length, maxMetadataBytes * 2, 'Compressed metadata');
-  let payload: Buffer;
   try {
-    payload = (wrapped ? inflateSync : inflateRawSync)(bytes, { maxOutputLength: maxMetadataBytes });
+    return (wrapped ? inflateSync : inflateRawSync)(bytes, { maxOutputLength: maxMetadataBytes });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE')
       throw new ImageMetadataError('metadata-limit', `Expanded metadata exceeds ${maxMetadataBytes} bytes.`,
         'Use metadata with a smaller decompressed payload.');
     return codecError('metadata-malformed', 'Source metadata contains an invalid compressed stream.');
   }
-  return decodeMetadataUtf8(payload);
 }
 
 /** RFC 1950 §2.2: CM is Deflate, CINFO is at most 7, and the header is divisible by 31. */
@@ -68,15 +66,15 @@ export function decodePlantUmlSource(token: string): string {
   if (!body || body.length % 4 === 1 || /[^0-9A-Za-z_-]/.test(body))
     return codecError('metadata-malformed', 'PlantUML source token contains invalid characters or length.');
   const bytes = Buffer.from(body.replace(/./g, letter => base64[plantUml.indexOf(letter)]!), 'base64');
-  if (prefix === '~1') return expand(bytes, true);
+  if (prefix === '~1') return decodeMetadataUtf8(inflateMetadata(bytes, true));
   try {
     // Raw Deflate follows RFC 1951 §3.2.
-    return expand(bytes, false);
+    return decodeMetadataUtf8(inflateMetadata(bytes, false));
   } catch (error) {
     // A valid raw stream can begin with a zlib-looking header. Only retry
     // an unprefixed malformed stream once, and leave any limit failure intact.
     if (prefix || !(error instanceof ImageMetadataError) || error.code !== 'metadata-malformed' || !hasZlibHeader(bytes))
       throw error;
-    return expand(bytes, true);
+    return decodeMetadataUtf8(inflateMetadata(bytes, true));
   }
 }

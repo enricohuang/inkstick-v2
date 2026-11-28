@@ -3,7 +3,7 @@ import { ImageMetadataError } from './image-errors.js';
 
 export const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
-interface PngChunk {
+export interface PngChunk {
   type: string;
   data: Buffer;
   bytes: Buffer;

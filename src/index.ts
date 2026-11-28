@@ -22,6 +22,9 @@ export {
   decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding,
 } from './source-codecs.js';
 export { ImageMetadataError, maxMetadataBytes, type ImageMetadataErrorCode } from './image-errors.js';
+export {
+  extractDiagramMetadata, extractSource, maxImageBytes, withPngMetadata, withSvgMetadata, type DiagramMetadata,
+} from './image-metadata.js';
 export { notation } from './registry.js';
 export {
   getUmlMetamodelCatalog, semanticUmlReleases, implementedMetamodelReleases, MetamodelCatalogError,
