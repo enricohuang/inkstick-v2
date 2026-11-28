@@ -171,7 +171,9 @@ export const EdgeSchema = z.strictObject({
     kind: z.enum(['deployment', 'implementation', 'residence']),
     visibility: VisibilitySchema.optional(),
   }).optional(),
-  style: z.strictObject({ line: z.enum(['solid', 'dashed']).optional(), hidden: z.boolean().optional() }).optional(),
+  style: z.strictObject({
+    line: z.enum(['solid', 'dashed']).optional(), hidden: z.boolean().optional(), text: z.lazy(() => TextStyleSchema).optional(),
+  }).optional(),
   linkNotation: z.enum(linkNotations).optional(),
   realizationType: z.enum(['generic', 'interface']).optional(),
   endNotation: AssociationEndNotationSchema.optional(),
@@ -280,7 +282,7 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
-const graphTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype', 'qualifier'] as const;
+const graphTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype', 'qualifier', 'edge'] as const;
 export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, ...graphTextTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),

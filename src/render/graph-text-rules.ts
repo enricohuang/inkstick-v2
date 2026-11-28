@@ -1,21 +1,18 @@
-import type { BackgroundPaint, DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
+import type { DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { boxedClassifierKinds } from '../registry.js';
-import type { RichStyle } from '../rich-text.js';
 import { withTextAppearance } from '../text-appearance.js';
-import type { DrawingSurface } from './canvas.js';
 import { styleSpecificity } from './page-style.js';
-import { styledCaption, wrapStyledCaption } from './rich-layout.js';
-import { FONT_SIZE, LINE_HEIGHT, type CaptionRow, type TextMetrics } from './text.js';
 
 const classifierTextParts = {
   'node-header': 'headerTextStyle', 'node-member': 'memberTextStyle', 'node-stereotype': 'stereotypeTextStyle',
 } as const;
 type ClassifierTextPart = keyof typeof classifierTextParts;
-const boxedKinds = new Set<DiagramNode['kind']>(boxedClassifierKinds);
-type CaptionOwner = Pick<DiagramNode, 'id' | 'stereotype' | 'stereotypes'>;
+const boxedKinds: ReadonlySet<string> = new Set(boxedClassifierKinds);
+type CaptionOwner = Pick<DiagramNode, 'stereotype' | 'stereotypes'> & { id?: string };
+type CaptionView = Pick<DiagramNode, 'objectNotation' | 'interfaceNotation'> & { kind: string };
 
 export function matchingGraphTextRules(
-  rules: readonly StyleRule[], node: CaptionOwner | undefined, view?: Pick<DiagramNode, 'kind' | 'objectNotation' | 'interfaceNotation'>,
+  rules: readonly StyleRule[], node: CaptionOwner | undefined, view?: CaptionView,
 ): StyleRule[] {
   const names = node?.stereotypes?.map(value => typeof value === 'string' ? value : value.name) ?? [node?.stereotype];
   const boxed = view && boxedKinds.has(view.kind) && view.objectNotation === undefined && view.interfaceNotation === undefined;
@@ -60,47 +57,4 @@ export function classifierTextStyles(node: DiagramNode, diagramRules: readonly S
     return Object.keys(style).length ? style : undefined;
   };
   return { 'node-header': part('node-header'), 'node-member': part('node-member'), 'node-stereotype': part('node-stereotype') };
-}
-
-export interface ClassifierCaption extends CaptionRow {
-  italic?: boolean;
-  underline?: boolean;
-  appearance?: { style: TextStyle; typography: RichStyle; size: number };
-}
-
-/** Shaping and drawing both use the selected face and the same composed
- * emphasis. UML 2.5.1 §§9.2.4.1 and 9.8.4 supply the abstract/instance
- * emphasis carried by the caller. Font selection follows CSS Fonts 4 §5.
- * https://www.w3.org/TR/2024/WD-css-fonts-4-20240201/#font-matching-algorithm */
-export function measureClassifierCaption(
-  value: string, limit: number, text: TextMetrics, style: TextStyle,
-  emphasis: Pick<ClassifierCaption, 'italic' | 'underline'>, allowBlocks = true,
-): (ClassifierCaption & { underline: boolean })[] {
-  const { font, bold, weight } = style;
-  const underline = emphasis.underline ?? false;
-  const typography = { font, bold, weight, italic: emphasis.italic || style.italic, underline };
-  const size = style.size ?? FONT_SIZE;
-  const wrapWidth = style.wrapWidth ?? limit;
-  const block = allowBlocks ? text.richBlock?.(value, size, typography, style.wrapWidth) : undefined;
-  const rows = block ? [value] : wrapStyledCaption(value, wrapWidth, text, size, typography);
-  return rows.map(textValue => {
-    const layout = block ?? styledCaption(textValue, text, size, typography);
-    const height = Math.max(LINE_HEIGHT, layout.lines.reduce((sum, line) => sum + line.height, 0));
-    return { ...emphasis, underline, text: textValue, width: layout.width, height, structured: Boolean(block), appearance: { style, typography, size } };
-  });
-}
-
-export function drawClassifierCaption(
-  canvas: DrawingSurface, row: ClassifierCaption, left: number, right: number, top: number,
-  alignment: 'left' | 'center', background?: BackgroundPaint,
-): void {
-  const { text, underline, italic, structured, appearance } = row;
-  const align = appearance?.style.alignment ?? alignment;
-  const x = align === 'left' ? left : align === 'right' ? right : (left + right) / 2;
-  const color = appearance?.style.color;
-  canvas.text(text, x, top, appearance?.size, align, {
-    italic, underline, structured, typography: appearance?.typography,
-    wrapWidth: structured ? appearance?.style.wrapWidth : undefined,
-    ...(color !== undefined && { textPaint: { color, background, contrastBackground: appearance?.style.contrastBackground } }),
-  });
 }

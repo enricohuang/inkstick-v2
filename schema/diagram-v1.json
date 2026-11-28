@@ -758,6 +758,9 @@
                   },
                   "hidden": {
                     "type": "boolean"
+                  },
+                  "text": {
+                    "$ref": "#/$defs/TextStyle"
                   }
                 },
                 "additionalProperties": false
@@ -4855,7 +4858,8 @@
                     "node-header",
                     "node-member",
                     "node-stereotype",
-                    "qualifier"
+                    "qualifier",
+                    "edge"
                   ]
                 },
                 "cascade": {

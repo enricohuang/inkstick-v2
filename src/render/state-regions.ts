@@ -1,11 +1,10 @@
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
 import type { Direction, GraphDiagram } from '../model.js';
 import type { Point } from './canvas.js';
-import { measureRelationshipName } from './relationship-labels.js';
+import type { RelationshipNameMetrics } from './relationship-labels.js';
 import type { GraphLayout, PlacedEdge, PlacedEdgeLabel, PlacedNode } from './graph.js';
 import { memberCompartmentHeight } from './members.js';
 import { expanded, overlaps, routeOrthogonal, simplifyRoute, type Rectangle } from './orthogonal-routing.js';
-import type { TextMetrics } from './text.js';
 import { fitWorkflowEnds } from './workflow.js';
 
 type Measure = Pick<PlacedNode, 'node' | 'width' | 'height' | 'headerHeight' | 'header' | 'compartments'>;
@@ -20,18 +19,15 @@ export interface RegionSeparator {
 }
 
 export async function placeStateRegions(
-  diagram: GraphDiagram, measurements: readonly Measure[], direction: Direction, text: TextMetrics,
+  diagram: GraphDiagram, measurements: readonly Measure[], direction: Direction, captions: readonly (RelationshipNameMetrics | undefined)[],
   layout: (input: ElkNode) => Promise<ElkNode>,
 ): Promise<GraphLayout> {
   const byId = new Map(measurements.map(item => [item.node.id, item]));
   const childrenOf = new Map<string | undefined, Measure[]>();
-  const edgeCaptions = diagram.edges.map(edge => {
-    const caption = measureRelationshipName(edge, text, 200, 12, true);
-    return caption ? {
+  const edgeCaptions = captions.map(caption => caption ? {
       text: caption.lines.join('\n'), width: caption.width, height: caption.height,
       layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
-    } : undefined;
-  });
+    } : undefined);
   for (const item of measurements) {
     const siblings = childrenOf.get(item.node.parent) ?? [];
     siblings.push(item);
@@ -133,14 +129,14 @@ export async function placeStateRegions(
   };
   visit(root, { x: 0, y: 0 }, -1);
   const nodes = measurements.map(item => placed.get(item.node.id)!);
-  const edges = routeStateTransitions(diagram, nodes, placed, text, root);
+  const edges = routeStateTransitions(diagram, nodes, placed, captions, root);
   fitWorkflowEnds(nodes, edges);
   return { nodes, edges, separators, width: Math.ceil(root.width), height: Math.ceil(root.height) };
 }
 
 function routeStateTransitions(
   diagram: GraphDiagram, nodes: readonly PlacedNode[], placed: ReadonlyMap<string, PlacedNode>,
-  text: TextMetrics, size: Rectangle,
+  measuresByEdge: readonly (RelationshipNameMetrics | undefined)[], size: Rectangle,
 ): PlacedEdge[] {
   const captions: Rectangle[] = [];
   const clearance = 8;
@@ -160,7 +156,7 @@ function routeStateTransitions(
     }
     return seen;
   };
-  return diagram.edges.map(edge => {
+  return diagram.edges.map((edge, index) => {
     const source = placed.get(edge.from)!, target = placed.get(edge.to)!;
     const from = center(source), to = center(target);
     const same = edge.from === edge.to;
@@ -184,7 +180,7 @@ function routeStateTransitions(
       }
     }
     if (!points) throw new Error(`Layout could not route State transition from "${edge.from}" to "${edge.to}".`);
-    const measures = measureRelationshipName(edge, text, 200, 12, true);
+    const measures = measuresByEdge[index];
     const labels: PlacedEdgeLabel[] = [];
     if (measures) {
       const { width, height } = measures;

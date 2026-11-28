@@ -76,6 +76,15 @@ export async function registeredClassifierStyleExample() {
   return parseText(source, { fonts: await reviewFonts() });
 }
 
+export async function registeredRelationshipExample() {
+  return diagram('class', {
+    title: 'Release handoff', direction: 'right', fonts: await reviewFonts(),
+    styleRules: [{ selector: { target: 'edge', kind: 'directed-association' }, style: { text: { font: 'Editorial', size: 23 } } }],
+  }).class('Release').class('Receipt').connect('Release', 'Receipt', 'directed-association', {
+    label: 'signs receipt', labelDirection: 'target', style: { text: { color: '#294f82' } },
+  }).build();
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const kind = process.argv[2] ?? 'class';
   const examples = new Map([
@@ -84,6 +93,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     ['classifier',registeredClassifierExample],['classifier-bundled',() => registeredClassifierExample(false)],
     ['qualifier',registeredQualifierExample],['classifier-source',registeredClassifierSourceExample],
     ['classifier-style',registeredClassifierStyleExample],
+    ['relationship',registeredRelationshipExample],
   ]);
   const renderModel = examples.get(kind);
   if (!renderModel) throw new Error('Use one of these examples: ' + [...examples.keys()].join(', ') + '.');

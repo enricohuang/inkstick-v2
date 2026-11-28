@@ -2,9 +2,9 @@ import { hasRichBlock } from '../rich-blocks.js';
 import { displayedBodyMember, memberLine, visibilitySymbols } from '../members.js';
 import type { DiagramNode, GraphDiagram, Member, TextStyle, Visibility } from '../model.js';
 import { LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
-import { measureClassifierCaption, type ClassifierCaption } from './classifier-text.js';
+import { measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 
-export interface MeasuredMember extends ClassifierCaption {
+export interface MeasuredMember extends StyledCaptionRow {
   key: string;
   leadingWidth: number;
   icon?: { visibility: Visibility; size: number };
@@ -25,7 +25,7 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
     const icon = iconSize && prefix ? { visibility: prefix[0], size: iconSize } : undefined;
     const label = icon ? line.text.slice(1).trimStart() : line.text;
     const emphasis = { italic: line.italic, underline: line.underline };
-    const captions = typography ? measureClassifierCaption(label, 360, text, typography, emphasis, allowBlocks)
+    const captions = typography ? measureStyledCaption(label, 360, text, typography, emphasis, allowBlocks)
       : measureCaptionRows(label, 360, text, undefined, emphasis, allowBlocks);
     return captions.map((caption, index) => ({
       ...line, ...caption, key,

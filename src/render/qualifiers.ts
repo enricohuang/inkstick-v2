@@ -3,7 +3,8 @@ import type { Direction, GraphDiagram, Port, StyleRule } from '../model.js';
 import { memberLine } from '../members.js';
 import { withTextAppearance } from '../text-appearance.js';
 import type { DrawingSurface } from './canvas.js';
-import { drawClassifierCaption, matchingGraphTextRules, measureClassifierCaption, textFromRules, type ClassifierCaption } from './classifier-text.js';
+import { matchingGraphTextRules, textFromRules } from './graph-text-rules.js';
+import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { moveOrthogonalEnd } from './orthogonal-ends.js';
 import { classifierBody } from './templates.js';
@@ -16,7 +17,7 @@ interface MeasuredQualifier {
   readonly end: End;
   readonly owner: string;
   readonly lines: string[];
-  readonly styledRows?: ClassifierCaption[];
+  readonly styledRows?: StyledCaptionRow[];
   readonly width: number;
   readonly height: number;
   readonly side: Port['side'];
@@ -45,7 +46,7 @@ export function measureQualifiers(diagram: GraphDiagram, direction: Direction, t
     const selected = withTextAppearance(inherited, edge[`${role}QualifierTextStyle`] ?? {});
     const rows = display === undefined ? fields!.map(field => memberLine(field).text) : [display];
     const styledRows = !text.terminal && Object.keys(selected).length
-      ? rows.flatMap(row => measureClassifierCaption(row, 200, text, { size, ...selected }, {})) : undefined;
+      ? rows.flatMap(row => measureStyledCaption(row, 200, text, { size, ...selected }, {})) : undefined;
     const lines = styledRows?.map(row => row.text) ?? rows.flatMap(row => wrapMeasured(row, 200, text, size));
     const widths = styledRows?.map(row => row.width ?? 0) ?? lines.map(line => text.measure(line, size));
     const height = styledRows?.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0) ?? lines.length * LINE_HEIGHT;
@@ -108,7 +109,7 @@ export function drawQualifier(canvas: DrawingSurface, qualifier: PlacedQualifier
     if (styledRows) {
       let top = y + 8;
       for (const row of styledRows) {
-        drawClassifierCaption(canvas, row, x + 12, x + width - 12, top, 'left');
+        drawStyledCaption(canvas, row, x + 12, x + width - 12, top, 'left');
         top += row.height ?? LINE_HEIGHT;
       }
     } else lines.forEach((line, index) => canvas.text(line, x + 12, y + 8 + index * LINE_HEIGHT, size, 'left'));

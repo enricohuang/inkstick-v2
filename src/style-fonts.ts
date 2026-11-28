@@ -25,6 +25,7 @@ export function* styleFontSlots(diagram: FontStyles): Generator<{ style: TextSty
     }
   }
   for (const [index, edge] of (diagram.edges ?? []).entries()) {
+    if (edge.style?.text) yield { style: edge.style.text, path: `edges.${index}.style.text.font` };
     for (const role of ['sourceQualifierTextStyle', 'targetQualifierTextStyle'] as const) {
       if (edge[role]) yield { style: edge[role], path: `edges.${index}.${role}.font` };
     }

@@ -123,6 +123,19 @@ node examples/registered-font-diagrams.mjs qualifier > output/dispatch-route.jso
 node dist/cli.js render output/dispatch-route.json -o output/dispatch-route.svg
 ```
 
+### Style a relationship caption
+
+Set `style.text` on the edge for the caption at the center of its route.
+An `edge` rule reuses typography by relationship kind, ID or diagram
+family. The selected font determines the caption's measured clearance.
+The association's endpoints, navigability and name-reading direction
+remain defined by the relationship fields.
+
+```sh
+node examples/registered-font-diagrams.mjs relationship > output/release-handoff.json
+node dist/cli.js render output/release-handoff.json -o output/release-handoff.pdf
+```
+
 ### Export a captured font
 
 PDF embeds selectable subsets and attaches `inkstick-registered-font-notices.txt`.
