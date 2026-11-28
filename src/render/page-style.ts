@@ -30,6 +30,6 @@ function isBorderRule(rule: StyleRule): rule is Extract<StyleRule, { selector: {
   return rule.selector.target === 'page-border';
 }
 
-export function pageInsets(margin: BoxSpacing): Insets {
-  return typeof margin === 'number' ? { top: margin, right: margin, bottom: margin, left: margin } : margin;
+export function boxInsets(spacing: BoxSpacing = 0): Insets {
+  return typeof spacing === 'number' ? { top: spacing, right: spacing, bottom: spacing, left: spacing } : spacing;
 }

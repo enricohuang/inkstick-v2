@@ -250,7 +250,9 @@ export const TextStyleSchema = z.strictObject({
   alignment: TextAlignmentSchema.optional(),
 }).meta({ id: 'TextStyle' });
 export type TextStyle = z.infer<typeof TextStyleSchema>;
-export const StyleSchema = FrameStyleSchema.extend({ text: TextStyleSchema.optional() }).meta({ id: 'Style' });
+export const StyleSchema = FrameStyleSchema.extend({
+  text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional(), margin: BoxSpacingSchema.optional(),
+}).meta({ id: 'Style' });
 export type Style = z.infer<typeof StyleSchema>;
 
 const PagePaintSchema = z.strictObject({

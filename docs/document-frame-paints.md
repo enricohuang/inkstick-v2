@@ -78,3 +78,17 @@ conditional color for the title and legend over different backgrounds.
 ```sh
 npm run examples -- document-contrast
 ```
+
+Place `padding` and `margin` in `titleStyle` or the annotation’s `style`.
+Padding adds space inside the frame around its text. Margin changes where
+the entire box sits and how much space it reserves on the sheet. Both
+accept one logical distance or an object with `top`, `right`, `bottom`,
+and `left`. Set `padding` to zero to clear the default clearance. The
+sheet’s `pageStyle.margin` still applies around the whole drawing.
+[CSS Box Model Level 3 §2.1](https://www.w3.org/TR/css-box-3/#box-edges)
+
+```sh
+npm run examples -- document-spacing
+```
+
+[Spacing example](../examples/document-spacing.json)

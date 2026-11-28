@@ -1,6 +1,6 @@
-import type { Diagram, DocumentText, FrameStyle, TextFormat } from '../model.js';
+import type { Diagram, DocumentText, FrameStyle, Insets, TextFormat } from '../model.js';
 import { fontFamily, type RichStyle } from '../rich-text.js';
-import { pageInsets, resolvePageStyle } from './page-style.js';
+import { boxInsets, resolvePageStyle } from './page-style.js';
 import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
 import { drawMainframe, measureMainframe, type MainframeLayout } from './mainframe.js';
 import { hasDocumentFrame } from './document-frame.js';
@@ -13,6 +13,8 @@ interface TextBlock {
   alignment?: DocumentText['alignment'];
   textAlignment?: DocumentText['textAlignment'];
   padding?: number;
+  paddingInsets?: Insets;
+  marginInsets?: Insets;
   fontSize?: number;
   framed?: boolean;
   frameStyle?: FrameStyle;
@@ -34,11 +36,14 @@ type MeasuredText = Omit<UnplacedText, 'x'>;
 
 /** PlantUML “Common commands”, document caption and legend examples.
  * Measure the frame independently of its position and its text alignment.
- * https://plantuml.com/commons */
+ * https://plantuml.com/commons
+ * CSS Box Model Level 3 §2.1 distinguishes padding inside the stroke
+ * and margin outside it. Glyph anchors use the padded content width.
+ * https://www.w3.org/TR/css-box-3/#box-edges */
 function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undefined, text: TextMetrics): MeasuredText | undefined {
   if (!block) return;
   const metrics = textMetricsFor(text, block.textFormat);
-  const { text: style, ...legacyFrame } = block.style ?? {};
+  const { text: style, padding: authoredPadding, margin: authoredMargin, ...legacyFrame } = block.style ?? {};
   const ordinarySize = role === 'title' ? 28 : role === 'header' || role === 'footer' ? 14 : 16;
   const fontSize = metrics.terminal && style ? 16 : style?.size ?? ordinarySize;
   const minimumRow = Math.max(26, Math.ceil(fontSize * 1.45));
@@ -55,13 +60,16 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   const framed = role === 'legend' || hasDocumentFrame(block.frameStyle) || hasDocumentFrame(legacyFrame);
   const frameStyle = { ...legacyFrame, ...block.frameStyle };
   const padding = framed ? 16 : 0;
+  const inner = boxInsets(authoredPadding ?? padding);
   const rowHeights = rows.map(row => Math.max(minimumRow, row.height ?? 0));
-  const width = Math.ceil(2 * padding + Math.max(0, ...rows.map(row => row.width ?? metrics.measure(row.text, fontSize))));
+  const width = Math.ceil(inner.left + inner.right + Math.max(0, ...rows.map(row => row.width ?? metrics.measure(row.text, fontSize))));
   return {
     role, width, padding, fontSize, framed, rowHeights, lines: rows.map(row => row.text),
-    height: 2 * padding + rowHeights.reduce((total, height) => total + height, 0),
+    height: inner.top + inner.bottom + rowHeights.reduce((total, height) => total + height, 0),
     alignment: block.alignment, textAlignment: block.textAlignment ?? style?.alignment ?? (role === 'legend' ? 'left' : block.alignment),
     ...(Object.keys(frameStyle).length && { frameStyle }),
+    ...(authoredPadding !== undefined && { paddingInsets: inner }),
+    ...(authoredMargin !== undefined && { marginInsets: boxInsets(authoredMargin) }),
     ...(typography && { typography }),
     ...(style?.color !== undefined && { textPaint: {
       color: style.color, contrastBackground: style.contrastBackground, background: frameStyle.background,
@@ -94,7 +102,8 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
     text: diagram.title, alignment: diagram.titleAlignment, style: diagram.titleStyle, frameStyle: diagram.titleFrameStyle,
   } : undefined;
   const intoBox = (role: 'header' | 'title' | 'footer', field: DocumentText | undefined) =>
-    textOnly || field?.style?.text || field?.style?.color || hasDocumentFrame(field?.style) || hasDocumentFrame(field?.frameStyle)
+    textOnly || field?.style?.text || field?.style?.color || field?.style?.padding !== undefined || field?.style?.margin !== undefined
+      || hasDocumentFrame(field?.style) || hasDocumentFrame(field?.frameStyle)
       ? measureDocumentBox(role, field, text) : undefined;
   const headerBox = intoBox('header', diagram.header);
   const titleBox = intoBox('title', title);
@@ -107,7 +116,8 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const headers: (Pick<DocumentText, 'text' | 'textFormat'> | undefined)[] = textOnly ? [{ text: diagram.description }] : [
     title, { text: diagram.description }, diagram.header, diagram.footer,
   ];
-  const width = Math.ceil(Math.max(bodyWidth, ...measured.map(block => block.width + 2 * outer), ...headers.map(block => {
+  const width = Math.ceil(Math.max(bodyWidth, ...measured.map(block =>
+    block.width + 2 * outer + (block.marginInsets?.left ?? 0) + (block.marginInsets?.right ?? 0)), ...headers.map(block => {
     if (!block?.text) return 0;
     const metrics = textMetricsFor(text, block.textFormat);
     const structured = metrics.richBlock?.(block.text, 24);
@@ -138,8 +148,9 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
     block && measure(role, block.text, 14, block.textAlignment ?? block.alignment, block.textFormat);
   const positionBox = (block: MeasuredText | undefined): UnplacedText | undefined => {
     if (!block) return;
-    const left = outer, right = width - outer - block.width;
-    const x = block.alignment === 'left' ? left : block.alignment === 'right' ? right : (width - block.width) / 2;
+    const margin = block.marginInsets ?? boxInsets();
+    const left = outer + margin.left, right = width - outer - block.width - margin.right;
+    const x = block.alignment === 'left' ? left : block.alignment === 'right' ? right : (left + right) / 2;
     return { ...block, x };
   };
   const topLegend = diagram.legend?.position === 'top';
@@ -156,8 +167,9 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const blocks: TextBlock[] = [];
   let y = outer;
   const place = (block: UnplacedText) => {
-    blocks.push({ ...block, y });
-    y += block.height + gap;
+    const top = block.marginInsets?.top ?? 0;
+    blocks.push({ ...block, y: y + top });
+    y += top + block.height + (block.marginInsets?.bottom ?? 0) + gap;
   };
   above.forEach(place);
   const body = { x: (width - layout.width) / 2, y: y + (frame ? frame.headerHeight + 32 : 0), width: layout.width, height: layout.height };
@@ -170,11 +182,11 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   }
   y += outer;
   const pageStyle = resolvePageStyle(diagram);
-  const { top, right, bottom, left } = pageInsets(pageStyle.margin ?? 0);
+  const { top, right, bottom, left } = boxInsets(pageStyle.margin);
   // The margin counts outside the measured header, body and footer.
   // Translate together so their internal anchors and routes stay aligned.
   const sheetWidth = Math.ceil(width + left + right);
-  const sheetHeight = pageStyle.margin === undefined ? y : Math.ceil(y + top + bottom);
+  const sheetHeight = Math.ceil(y + top + bottom);
   const pageBorder = layoutPageBorder(pageStyle.border, sheetWidth, sheetHeight);
   return {
     width: sheetWidth,
@@ -192,11 +204,12 @@ export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document
   for (const block of document.blocks) {
     const size = block.fontSize ?? (block.role === 'title' ? 24 : block.role === 'description' ? FONT_SIZE : 14);
     const align = block.textAlignment ?? (block.role === 'title' ? diagram.titleAlignment : block.alignment ?? 'center');
-    const padding = block.padding ?? 0;
-    const x = align === 'left' ? block.x + padding : align === 'right' ? block.x + block.width - padding : block.x + block.width / 2;
+    const padding = block.paddingInsets ?? boxInsets(block.padding);
+    const left = block.x + padding.left, right = block.x + block.width - padding.right;
+    const x = align === 'left' ? left : align === 'right' ? right : (left + right) / 2;
     const draw = () => {
       if (block.framed) canvas.documentFrame(block.x, block.y, block.width, block.height, block.role, block.frameStyle);
-      let y = block.y + (block.fontSize !== undefined ? padding : 8);
+      let y = block.y + (block.fontSize !== undefined ? padding.top : 8);
       block.lines.forEach((line, index) => {
         canvas.text(line, x, y, size, align, {
           textFormat: block.textFormat, structured: block.structured, typography: block.typography,

@@ -25,6 +25,7 @@ const examples = new Map([
   ['document-frame-patterns', 'document-frame-patterns.json'],
   ['document-typography', 'document-typography.json'],
   ['document-contrast', 'document-contrast.json'],
+  ['document-spacing', 'document-spacing.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

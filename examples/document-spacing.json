@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Freezer inventory",
+  "titleStyle": { "margin": { "top": 6, "right": 0, "bottom": 20, "left": 0 } },
+  "pageStyle": { "margin": 8 },
+  "legend": {
+    "text": "Each sample is assigned to\na single storage drawer.",
+    "alignment": "right",
+    "textAlignment": "left",
+    "frameStyle": { "background": "#eaf5fa", "color": "#3e7180", "width": 2 },
+    "style": {
+      "padding": { "top": 8, "right": 18, "bottom": 8, "left": 12 },
+      "margin": { "top": 8, "right": 10, "bottom": 8, "left": 0 }
+    }
+  },
+  "nodes": [{ "id": "Sample", "kind": "class" }, { "id": "Drawer", "kind": "class" }],
+  "edges": [{ "kind": "association", "from": "Sample", "to": "Drawer" }]
+}
