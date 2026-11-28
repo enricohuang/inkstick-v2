@@ -7,6 +7,7 @@ import type { RichLayout } from './rich-layout.js';
 
 export const fontPath = new URL('../../assets/fonts/Kalam-Regular.ttf', import.meta.url);
 export const excalifontPath = new URL('../../assets/fonts/InkstickExcalifont-Regular.ttf', import.meta.url);
+export const monoFontPath = new URL('../../assets/fonts/InkstickMono-Regular.ttf', import.meta.url);
 export const FONT_SIZE = 17;
 export const LINE_HEIGHT = 26;
 
@@ -109,8 +110,7 @@ let excalidrawText: TextMetrics | undefined;
 let monoText: TextMetrics | undefined;
 
 export function monoTextMetrics(): TextMetrics {
-  return monoText ??= createTextMetrics(new URL('../../assets/fonts/InkstickMono-Regular.ttf', import.meta.url),
-    'Inkstick Mono', size => size);
+  return monoText ??= createTextMetrics(monoFontPath, 'Inkstick Mono', size => size);
 }
 
 export function inkstickTextMetrics(): TextMetrics {

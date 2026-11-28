@@ -32,3 +32,14 @@ Use `{ text: "selectable" }` as the second argument to retain a text layer
 in converters that support PostScript Type 3 fonts. Glyphs are embedded as
 bounded subsets of the same bundled outlines. The default `"outlines"` mode
 writes paths for every visible glyph. [PostScript Language Reference, 3rd ed., §5.7](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf)
+
+Transparent fills, filters, complex clips and raster images use local
+pixel regions composited over opaque white. Simple embedded SVG keeps
+its own vector paths, viewport and resource IDs. Opaque marks outside those
+regions stay in the vector program. Set `rasterScale` greater than zero and at most eight
+to control those regions' raster resolution.
+The default is 2.
+
+```sh
+node examples/print-eps-composite.mjs > output/parcel-composite.eps
+```
