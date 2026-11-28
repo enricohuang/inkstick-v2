@@ -3,8 +3,9 @@ import { posix } from 'node:path';
 import { ArchiveError, archiveLimits } from '../archive.js';
 import { archiveScheme, createArchiveLibrary, type SourceLibrary } from './archive-library.js';
 import { fileSourceCandidates, type FileIncludeOptions } from './files.js';
-import { httpSourceUrl, isHttpSource } from './source-url.js';
+import { httpSourceRequest, httpSourceUrl, isHttpSource } from './source-url.js';
 import type { IncludeRequest } from './types.js';
+import { createWebResourceLoader, WebResourceLimitError, type WebResourceOptions } from './web-resource.js';
 
 export type LibraryResolver = (request: IncludeRequest) => SourceLibrary | undefined;
 export type AsyncLibraryResolver = (request: IncludeRequest) => SourceLibrary | undefined | PromiseLike<SourceLibrary | undefined>;
@@ -37,7 +38,7 @@ export function createMemoryLibraryResolver(archives: Readonly<Record<string, Ui
     const id = libraryId(target);
     let relative = id;
     if (from && isHttpSource(from)) {
-      if (!target.startsWith('<')) relative = httpSourceUrl(target, from).href;
+      relative = httpSourceRequest(target, from)?.href ?? id;
     } else if (from && !from.startsWith(archiveScheme)) {
       relative = posix.join(posix.dirname(from), id);
     }
@@ -93,5 +94,33 @@ export function createFileLibraryResolver(options: FileIncludeOptions = {}): Lib
       }
     }
     return undefined;
+  };
+}
+
+/** Resolve an explicitly requested HTTP(S) archive to its final URL. */
+export function createWebLibraryResolver(options: WebResourceOptions = {}): AsyncLibraryResolver {
+  const load = createWebResourceLoader('Remote archive', archiveLimits.bytes, options, resource => resource);
+  const libraries = new Map<string, SourceLibrary>();
+  return async ({ target, from }) => {
+    const url = httpSourceRequest(target, from);
+    if (!url) return;
+    try {
+      const resource = await load(url);
+      if (!resource) return;
+
+      // Several requested URLs can redirect to one physical archive.
+      // Use the final URL for both the parsed snapshot and relative members.
+      const { id, bytes } = resource;
+      const cached = libraries.get(id);
+      if (cached) return cached;
+
+      const library = createArchiveLibrary(bytes, { id });
+      if (libraries.size === maxLibraries) libraries.delete(libraries.keys().next().value!);
+      libraries.set(id, library);
+      return library;
+    } catch (error) {
+      if (error instanceof WebResourceLimitError) throw new ArchiveError(error.message, true);
+      throw error;
+    }
   };
 }

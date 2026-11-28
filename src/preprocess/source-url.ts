@@ -10,3 +10,10 @@ export function httpSourceUrl(target: string, from?: string): URL {
   url.hash = '';
   return url;
 }
+
+/** A relative name can use an HTTP(S) caller as its base. */
+export function httpSourceRequest(target: string, from?: string): URL | undefined {
+  const base = from && isHttpSource(from) ? from : undefined;
+  if (target.startsWith('<') || (!base && !isHttpSource(target))) return;
+  return httpSourceUrl(target, base);
+}

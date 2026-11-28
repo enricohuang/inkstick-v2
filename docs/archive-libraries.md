@@ -74,3 +74,22 @@ Both callbacks accept a request with `target`, `location` and optional
 node examples/archive-resolvers.mjs
 node examples/archive-resolvers.mjs file
 ```
+
+## Resolve web libraries explicitly
+
+Use `createWebLibraryResolver({ headers, timeoutMs, fetch })` to resolve an
+HTTP(S) archive. HTTP(S) callers can use relative targets. The resolver uses
+the final URL after redirects as the library ID. Members inside the archive
+still use their archive-relative namespace.
+
+```sh
+node examples/archive-web.mjs
+```
+
+The example starts a loopback server, follows a redirect and compiles its
+supplied archive. The web resolver reuses the
+[explicit HTTP module transport](preprocessing.md#use-http-modules-in-the-sdk)
+with a 16,000,000-byte archive limit. It caches 256 request URLs and up to 64
+library snapshots. Concurrent requests for the same URL share one fetch.
+Missing responses return `undefined`, and failed requests can be retried.
+Supplied headers are copied and dropped on the first cross-origin redirect.
