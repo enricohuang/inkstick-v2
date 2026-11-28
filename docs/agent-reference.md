@@ -225,6 +225,14 @@ explicit duration starts at zero when all coordinates are nonnegative.
 Run `npm run examples -- timing-categorical` for the
 [cold storage monitor](../examples/timing-categorical.ink).
 
+Use `@+2` to advance the shared cursor or `@4 as :handoff` to name a point.
+`@:handoff+1.5` resolves an offset from that point. To write by track, select
+one with `@door` and then write a coordinate assignment such as `0 is Closed`
+or `+2 is Open`. Track selection leaves the current time where it was.
+`manual time-axis` displays the authored points and anchor names.
+`hide time-axis` omits the ruler. Run `npm run examples -- timing-anchors`
+for the [backup pump handoff](../examples/timing-anchors.ink).
+
 Point annotations use `{ "track": "id", "at": 3 }` endpoints. Use `messages` for
 cross-track arrows and `constraints` for duration captions. Run
 `npm run examples -- timing` for the [elevator timeline](../examples/timing.json).

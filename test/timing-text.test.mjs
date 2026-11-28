@@ -97,3 +97,65 @@ test('document sets route Timing independently of Class and Sequence names', () 
   assert.deepEqual(items.map(diagram => diagram.type), ['class', 'timing', 'sequence']);
   assert.deepEqual(items[1].tracks.map(track => track.id), ['_track_2', '_track_1']);
 });
+
+test('relative and absolute cursors share a signed, fractional window', () => {
+  const source = text('robust A', '@-4', 'A is Cool', '@+2.5', 'A is Warm', '@+7');
+  const diagram = parseText(source);
+  assert.equal(diagram.startTime, -4);
+  assert.equal(diagram.duration, 9.5);
+  assert.deepEqual(diagram.tracks[0].changes, [{ at: -1.5, state: 'Warm' }]);
+});
+
+test('an anchor offset can run before its definition time and sets the window minimum', () => {
+  const source = text('robust A', '@10 as :alarm', 'A is Hot', '@:alarm-2.5 as :check', 'A is Warm', '@:check+4');
+  const result = compileText(source);
+  assert.equal(result.ok, true);
+  assert.equal(result.input.startTime, 7.5);
+  assert.equal(result.input.duration, 4);
+  assert.equal(result.input.tracks[0].initial, 'Warm');
+  assert.deepEqual(result.sourceMap.startTime, { line: 4, column: 1 });
+});
+
+test('track selection changes the owner while relative expressions still use the shared cursor', () => {
+  const source = text('robust A', 'robust B', '0 is Offset', '@A', '+2 is Idle', '@B', '+3 is Active', '@8');
+  const diagram = parseText(source);
+  const [first, second] = diagram.tracks;
+  assert.deepEqual(first.changes, [{ at: 2, state: 'Idle' }]);
+  assert.equal(second.initial, 'Offset');
+  assert.deepEqual(second.changes, [{ at: 5, state: 'Active' }]);
+  assert.equal(diagram.duration, 8);
+});
+
+test('rebinding an anchor retains an unlabeled former tick and keeps first origins', () => {
+  const source = text('robust A', 'manual time-axis', '@2 as :mark', 'A is A', '@5 as :mark', 'A is B', '@:mark+2', 'A is C', '@7 as :last');
+  const result = compileText(source);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.input.timeTicks, [{ at: 2 }, { at: 5, label: 'mark' }, { at: 7 }]);
+  assert.equal(result.diagnostics[0].code, 'timing-anchor-redefined');
+  assert.deepEqual(result.sourceMap['timeTicks.2.at'], { line: 7, column: 1 });
+  assert.deepEqual(result.sourceMap['tracks.0.states.2'], { line: 4, column: 6 });
+});
+
+test('the runnable anchor example renders labels on the exact authored ticks', async () => {
+  const source = await readFile(new URL('../examples/timing-anchors.ink', import.meta.url), 'utf8');
+  for (const renderer of ['inkstick', 'excalidraw']) {
+    const { layout, svg } = await render(source, { renderer });
+    assert.deepEqual(layout.ticks.map(({ at, label }) => [at, label]),
+      [[0, 'test'], [4, 'handoff'], [5.5, '5.5'], [6, '6'], [10, 'stable']]);
+    assert.match(svg, /handoff/);
+  }
+  const hidden = parseText(text('robust Fan', 'hide time-axis', 'mode compact', '@0', 'Fan is Spinning', '@4'));
+  assert.equal(hidden.timeAxis, 'hidden');
+  assert.equal(hidden.compact, true);
+});
+
+test('unknown selectors and forward anchors identify the command that failed', () => {
+  for (const [command, message] of [['  @Missing', /Unknown timing track/], ['  @:later-1', /Unknown timing anchor/],
+    ['  @3 as later', /Expected @TIME/]]) {
+    const result = compileText(text('robust A', command));
+    assert.equal(result.ok, false);
+    assert.equal(result.diagnostics[0].code, 'text-syntax');
+    assert.match(result.diagnostics[0].message, message);
+    assert.deepEqual(result.diagnostics[0].location, { line: 2, column: 3 });
+  }
+});

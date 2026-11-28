@@ -172,6 +172,11 @@ an absolute numeric cursor. Bare initial assignments have their own display
 segment before the ruler. Explicit state catalogs fix the row order.
 [Cold storage monitor](../examples/timing-categorical.ink)
 
+Numeric cursors support relative offsets and named anchors. A source can select
+tracks and define their state changes a track at a time. The ruler can show just
+the authored points or be hidden.
+[Backup pump handoff](../examples/timing-anchors.ink)
+
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer
 measures the captions and stacks intersecting labels when needed.

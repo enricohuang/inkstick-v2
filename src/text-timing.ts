@@ -6,22 +6,25 @@ import { TextMainframe } from './text-mainframe.js';
 import { TextPageStyles } from './text-page-style.js';
 import { opensClassifierMembers, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
 import { structuralDisplay } from './text-structural-ends.js';
+import { isTimingCoordinate, TextTimingCoordinates, timingAnchor } from './text-timing-coordinates.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 
 const modeWords = 'robust|concise|rectangle|binary|analog|clock';
 const signalHead = new RegExp('^(?:compact\\s+)?(?:' + modeWords + ')(?:\\s+(?![\\s<.>:\\[-]).*|$)', 'i');
 export const timingHeader = /^diagram\s+timing$/i;
 const displayToken = /"(?:[^"\\]|\\.)*"/.source;
-const aliasToken = /(?:[\p{L}_][\p{L}\p{N}_.-]*|\d+(?:\.\d+)?)/u.source;
+const trackReference = /[\p{L}_][\p{L}\p{N}_.-]*/u.source;
+const aliasToken = '(?:' + trackReference + '|\\d+(?:\\.\\d+)?)';
 const trackDeclaration = new RegExp('^(compact\\s+)?(' + modeWords + ')\\s+(' + displayToken + '|' + aliasToken +
   ')(?:\\s+as\\s+(' + aliasToken + '))?$', 'diu');
-const assignment = new RegExp('^(' + aliasToken + ')\\s+is(?:\\s+(.*))?$', 'diu');
+const assignment = /^(\S+)\s+is(?:\s+(.*))?$/di;
 const catalog = new RegExp('^(' + aliasToken + ')\\s+has\\s+(.*)$', 'diu');
 const catalogCaption = new RegExp('^(' + displayToken + ')\\s+as\\s+([^\\s,]+)$', 'di');
 const wholeDisplay = new RegExp('^' + displayToken + '$');
+const trackSelection = new RegExp('^@(' + trackReference + ')$', 'u');
+const cursorStatement = new RegExp('^@(\\S+)(?:\\s+as\\s+:(' + timingAnchor + '))?$', 'iu');
 const normalizedId = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const nonnegativeDecimal = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
-const absoluteDecimal = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
 
 export function timingFamily(lines: readonly string[], statement = signalHead): boolean {
   let members = false;
@@ -62,9 +65,8 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
   const pageStyles = new TextPageStyles(lines, map);
   const annotations = new TextDocumentAnnotations(lines, map);
   const mainframe = new TextMainframe(lines, map);
-  let cursor: number | undefined;
-  let minimum: { value: number; at: SourceLocation } | undefined;
-  let maximum = -Infinity;
+  const coordinates = new TextTimingCoordinates();
+  let selected: string | undefined;
   let authoredDuration: number | undefined;
   let nextIndex = 0;
 
@@ -107,6 +109,16 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       map.type = at;
       continue;
     }
+    const ruler = /^(hide|manual)\s+time-axis$/i.exec(value)?.[1]?.toLowerCase();
+    if (ruler) {
+      input.timeAxis = ruler === 'hide' ? 'hidden' : 'manual';
+      if (ruler === 'manual') map.timeAxis = at;
+      continue;
+    }
+    if (/^mode\s+compact$/i.test(value)) {
+      input.compact = true;
+      continue;
+    }
     const field = /^(duration|unit)\s+(.*)$/d.exec(value);
     if (field) {
       const key = field[1]!;
@@ -144,6 +156,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       if (id.includes('-')) warnings.push({ severity: 'warning', code: 'timing-id-extension', path: path + '.id', location: at,
         message: 'Hyphenated timing identifiers are an Inkstick source extension.', hint: 'Use an underscore for shared native syntax.' });
       tracks.set(id, { track, path, orderedCatalog: false, captions: new Map(), changes: new Map() });
+      selected = id;
       continue;
     }
     const states = catalog.exec(value);
@@ -167,20 +180,33 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       continue;
     }
 
+    const selection = trackSelection.exec(value);
+    if (selection) {
+      if (!tracks.has(selection[1]!)) return fail(unknownTrack(selection[1]!), trackHint);
+      selected = selection[1];
+      continue;
+    }
     if (value.startsWith('@')) {
-      const token = value.slice(1);
-      if (!absoluteDecimal.test(token))
-        return fail('This timing coordinate is not implemented.', 'Use an absolute numeric cursor, such as @12 or @-2.5.', 'text-unsupported');
-      cursor = Number(token);
-      if (!Number.isFinite(cursor)) return fail('Time must be finite.', 'Use a finite decimal timestamp.');
-      if (!minimum || cursor < minimum.value) minimum = { value: cursor, at };
-      maximum = Math.max(maximum, cursor);
+      const statement = cursorStatement.exec(value);
+      if (!statement) return fail('Expected @TIME or @TIME as :anchor.', 'Add a timestamp and put a colon before an anchor name.');
+      const time = coordinates.resolve(statement[1]!);
+      if (typeof time !== 'number') return fail(time.message, time.hint, time.code);
+      const diagnostic = coordinates.move(time, at, statement[2]);
+      if (diagnostic) warnings.push(diagnostic);
       map.duration ??= at;
       continue;
     }
     const transition = assignment.exec(value);
     if (transition) {
-      const name = transition[1]!;
+      const head = transition[1]!;
+      let name = head;
+      if (isTimingCoordinate(head)) {
+        if (!selected) return fail('A participant-oriented value needs a selected track.', 'Select a track with @TRACK before TIME is VALUE.');
+        const time = coordinates.resolve(head);
+        if (typeof time !== 'number') return fail(time.message, time.hint, time.code);
+        coordinates.move(time, at);
+        name = selected;
+      }
       const draft = tracks.get(name);
       if (!draft) return fail(unknownTrack(name), trackHint);
       const token = transition[2];
@@ -195,6 +221,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       const state: TimingValue = /^\{hidden\}$/i.test(token) ? { kind: 'hidden' } : caption.text;
       if (typeof state === 'string' && !state.length)
         return fail('Expected a state value after is.', 'Use a nonempty caption.', 'text-syntax', tokenAt);
+      const { cursor } = coordinates;
       if (cursor !== undefined && draft.changes.has(cursor)) {
         warnings.push({ severity: 'warning', code: 'timing-duplicate', path: draft.path, location: at,
           message: 'A value already exists for ' + name + ' at ' + cursor + '; the later assignment is ignored.',
@@ -216,7 +243,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
     if (signalHead.test(value))
       return fail('Malformed timing track declaration.', 'Use a bare ID or a quoted display followed by as ID.');
     if (/^(?:compact|mode|hide|manual|highlight|note|scale|skinparam|use|url|newpage)\b/i.test(value) || /(?:->|\s+has\s+)/.test(value))
-      return fail('This timing notation or directive is not implemented.', 'Use a robust track with absolute numeric cursors.', 'text-unsupported');
+      return fail('This timing notation or directive is not implemented.', 'Use a robust track with numeric cursors or named anchors.', 'text-unsupported');
     return fail('Expected a timing track, @time, value assignment or duration constraint.',
       'Write robust Sensor, select @time, then write Sensor is STATE.');
   }
@@ -225,13 +252,20 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
     severity: 'error', code: 'text-syntax', path: '$', location: map.$!, message: 'Timing source needs at least one track.',
     hint: 'Declare a track with robust ID.',
   }, lines));
-  const earliest = minimum?.value ?? 0;
-  const start = authoredDuration !== undefined && earliest >= 0 ? 0 : earliest;
+  const window = coordinates.window(authoredDuration);
+  const { start } = window;
   if (start !== 0) {
     input.startTime = start;
-    map.startTime = minimum!.at;
+    map.startTime = window.at!;
   }
-  input.duration = authoredDuration ?? (minimum ? maximum - earliest : 0);
+  input.duration = window.duration;
+  if (input.timeAxis === 'manual') {
+    input.timeTicks = coordinates.ticks().map(({ tick, at }, index) => {
+      const slot = 'timeTicks.' + index;
+      map[slot] = map[slot + '.at'] = map[slot + '.label'] = at;
+      return tick;
+    });
+  }
   lowerTracks(tracks, input, map, start);
   const exportOptions = sizing.finish();
   const style = pageStyles.finish(input.type, annotations.fields);
