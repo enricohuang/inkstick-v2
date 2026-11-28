@@ -77,7 +77,7 @@ export interface GraphLayout {
 }
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
-  return placeGraph(diagram, getRenderingBackend(options.renderer).text);
+  return placeGraph(diagram, getRenderingBackend(options.renderer, diagram.textFormat).text);
 }
 
 export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<GraphLayout> {
@@ -352,7 +352,7 @@ function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
 }
 
 export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}) {
-  const backend = getRenderingBackend(options.renderer);
+  const backend = getRenderingBackend(options.renderer, diagram.textFormat);
   const layout = await placeGraph(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed);

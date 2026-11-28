@@ -204,6 +204,9 @@ export const ExportOptionsSchema = z.strictObject({
 }).meta({ id: 'ExportOptions' });
 export type ExportOptions = z.infer<typeof ExportOptionsSchema>;
 
+const displayTextFormat = z.enum(['plain', 'creole']);
+export type TextFormat = z.infer<typeof displayTextFormat>;
+
 const textAlignment = z.enum(['left', 'center', 'right']);
 export const DocumentTextSchema = z.strictObject({
   text, alignment: textAlignment.default('center'), textAlignment: textAlignment.optional(),
@@ -216,7 +219,7 @@ const common = {
   umlVersion: z.enum(supportedUmlVersions).default(defaultUmlVersion),
   title: text.default(''),
   description: text.default(''),
-  textFormat: z.literal('plain').default('plain'),
+  textFormat: displayTextFormat.default('plain'),
   titleAlignment: textAlignment.default('center'),
   header: DocumentTextSchema.optional(),
   footer: DocumentTextSchema.optional(),

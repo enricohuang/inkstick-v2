@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { create, type Font } from 'fontkit';
 import { getVerticalOffset } from './vendor/excalidraw.js';
+import type { RichStyle } from '../rich-text.js';
+import type { RichLayout } from './rich-layout.js';
 
 export const fontPath = new URL('../../assets/fonts/Kalam-Regular.ttf', import.meta.url);
 export const excalifontPath = new URL('../../assets/fonts/InkstickExcalifont-Regular.ttf', import.meta.url);
@@ -12,7 +14,8 @@ export interface TextMetrics {
   readonly embeddedFont: string;
   measure(value: string, size?: number): number;
   baseline(size: number): number;
-  authoredLines?(value: string): string[];
+  authoredLines?(value: string, width: number, size: number): string[];
+  richLine?(value: string, size: number, defaults?: RichStyle): RichLayout;
 }
 
 export function xmlVisibleText(value: string): string {
@@ -27,7 +30,7 @@ export function escapeXml(value: string): string {
 }
 
 export function wrapMeasured(value: string, width: number, text: TextMetrics, size = FONT_SIZE): string[] {
-  if (text.authoredLines) return text.authoredLines(value);
+  if (text.authoredLines) return text.authoredLines(value, width, size);
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const result: string[] = [];
   for (const paragraph of value.split(/\r\n|\r|\n/)) {
@@ -71,6 +74,12 @@ function createTextMetrics(path: URL, family: string, baseline: (size: number) =
 
 let inkstickText: TextMetrics | undefined;
 let excalidrawText: TextMetrics | undefined;
+let monoText: TextMetrics | undefined;
+
+export function monoTextMetrics(): TextMetrics {
+  return monoText ??= createTextMetrics(new URL('../../assets/fonts/InkstickMono-Regular.ttf', import.meta.url),
+    'Inkstick Mono', size => size);
+}
 
 export function inkstickTextMetrics(): TextMetrics {
   return inkstickText ??= createTextMetrics(fontPath, 'Kalam', size => size);

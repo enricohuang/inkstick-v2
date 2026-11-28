@@ -150,3 +150,17 @@ extraction instructions are recorded in the
 The `atxt` and `utxt` format names follow the public
 [PlantUML ASCII Art guide](https://plantuml.com/ascii-art). Cell rendering
 uses Inkstick's own drawing implementation.
+
+## Inkstick Mono
+
+The bundled Inkstick Mono is derived from IBM Plex Mono Regular. Copyright
+© 2017 IBM Corp. with Reserved Font Name “Plex”. The original
+[SIL Open Font License 1.1](assets/fonts/Mono-OFL.txt) is embedded in the
+renamed face and distributed alongside it. Glyph outlines and metrics match
+the pinned upstream file. See the
+[font and license source hashes](third_party/mono-font-provenance.json).
+
+To regenerate the face, download the two pinned files as
+`IBMPlexMono-Regular.ttf` and `OFL.txt` into a local directory. Run
+`python3 scripts/vendor-mono-font.py /path/to/font-sources` with FontTools
+installed.

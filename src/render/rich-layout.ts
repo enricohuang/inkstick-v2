@@ -1,0 +1,173 @@
+import { parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
+import { FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, type TextMetrics } from './text.js';
+
+interface PlacedRun extends RichRun {
+  x: number;
+  width: number;
+  size: number;
+  baseline: number;
+  face: TextMetrics;
+  stroke: number;
+}
+
+interface RichLine {
+  width: number;
+  height: number;
+  runs: PlacedRun[];
+}
+
+export interface RichLayout {
+  width: number;
+  marked: boolean;
+  lines: RichLine[];
+}
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const styledMetrics = new WeakMap<TextMetrics, TextMetrics>();
+
+function newLines(runs: RichRun[]): RichRun[][] {
+  const lines: RichRun[][] = [[]];
+  for (const run of runs) {
+    const parts = run.text.split(/\r\n|\r|\n/);
+    for (const [index, text] of parts.entries()) {
+      if (index) lines.push([]);
+      if (text) lines.at(-1)!.push({ text, style: run.style });
+    }
+  }
+  return lines;
+}
+
+function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: RichStyle = {}): RichLine {
+  let x = 0;
+  let baseline = base.baseline(size);
+  const placed = runs.map(run => {
+    const style = { ...defaults, ...run.style };
+    const face = style.font === 'mono' ? monoTextMetrics() : base;
+    const fontSize = (style.size ?? size) * (style.script ? .8 : 1);
+    const shift = style.script === 'sup' ? -size * .4 : style.script === 'sub' ? size * .2 : 0;
+    const stroke = style.bold ? fontSize * .045 : 0;
+    const width = face.measure(run.text, fontSize) + stroke + (style.italic ? .22 * fontSize : 0);
+    const entry = { ...run, style, width, x, size: fontSize, baseline: shift, face, stroke };
+    x += width;
+    baseline = Math.max(baseline, face.baseline(fontSize) - shift);
+    return entry;
+  });
+  let height = LINE_HEIGHT;
+  for (const run of placed) {
+    run.baseline += baseline;
+    height = Math.max(height, run.baseline + run.size * .45);
+  }
+  return { width: x, height: Math.ceil(height), runs: placed };
+}
+
+function compose(value: string, face: TextMetrics, size: number, defaults?: RichStyle): RichLayout {
+  const parsed = parseRichText(value);
+  const lines = newLines(parsed.runs).map(line => placeLine(line, face, size, defaults));
+  return { marked: parsed.marked, width: lines.reduce((max, row) => Math.max(max, row.width), 0), lines };
+}
+
+const encodeText = (value: string) => value.replace(/[&~#*=|_/"<>\[\]-]/g, c => '&#' + c.charCodeAt(0) + ';');
+
+/** A measured row is passed back through the same display scanner at paint
+ * time. Escape literal markers so a cut or decoded entity cannot open a
+ * fresh formatting span at the beginning of a continuation. */
+function serializeRow(runs: RichRun[]): string {
+  return runs.map(({ text, style }) => {
+    const tags: [string, string][] = [];
+    const add = (tag: string, argument?: string) => tags.push([argument === undefined ? '<' + tag + '>' : '<' + tag + ':' + argument + '>',
+      '</' + tag + '>']);
+    if ([style.bold, style.italic, style.underline, style.strike, style.wave].includes(false)) add('plain');
+    if (style.bold) add('b');
+    if (style.italic) add('i');
+    if (style.underline) add('u', style.underlineColor);
+    if (style.strike) add('s', style.strikeColor);
+    if (style.wave) add('w', style.waveColor);
+    if (style.color) add('color', style.color);
+    if (style.background) add('back', style.background);
+    if (style.size !== undefined) add('size', String(style.size));
+    if (style.script) add(style.script);
+    if (style.font) {
+      const name = style.font.replace(/[&"<>]/g, c => '&#' + c.charCodeAt(0) + ';');
+      tags.push([`<font name="${name}">`, '</font>']);
+    }
+    let body = encodeText(text);
+    if (style.href || style.tooltip !== undefined) {
+      const href = style.href ?? '';
+      const target = /[\s{]/.test(href) ? '"' + href + '"' : href;
+      const tooltip = style.tooltip === undefined ? '' : '{' + style.tooltip.replace(/\n/g, '\\n') + '}';
+      body = '[[' + target + tooltip + ' ' + text + ']]';
+    }
+    const opening = tags.map(([tag]) => tag).join('');
+    const closing = tags.reverse().map(([, tag]) => tag).join('');
+    return opening + body + closing;
+  }).join('');
+}
+
+function grouped(units: RichRun[]): RichRun[] {
+  const runs: RichRun[] = [];
+  for (const part of units) {
+    const last = runs.at(-1);
+    if (last?.style === part.style) last.text += part.text;
+    else runs.push({ ...part });
+  }
+  return runs;
+}
+
+function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: number): string[] {
+  let line: RichRun[] = [];
+  let word: RichRun[] = [];
+  let separator: RichRun | undefined;
+  const results: string[] = [];
+  const flush = () => {
+    results.push(serializeRow(grouped(line)));
+    line = [];
+  };
+  const fit = (groups: RichRun[]) => placeLine(grouped(groups), font, size).width <= width;
+  const emitWord = () => {
+    if (!word.length) return;
+    const join = line.length && separator ? [separator] : [];
+    const combined = [...line, ...join, ...word];
+    if (fit(combined)) line = combined;
+    else {
+      if (line.length) flush();
+      if (fit(word)) line = word;
+      else for (const unit of word) {
+        const extended = [...line, unit];
+        if (line.length && !fit(extended)) {
+          flush();
+          line.push(unit);
+        } else line = extended;
+      }
+    }
+    word = [];
+    separator = undefined;
+  };
+  for (const run of source) {
+    for (const { segment } of graphemes.segment(run.text)) {
+      if (/^\s+$/.test(segment) && run.style.font !== 'mono') {
+        emitWord();
+        separator ??= { text: ' ', style: run.style };
+      } else word.push({ text: segment, style: run.style });
+    }
+  }
+  emitWord();
+  flush();
+  return results;
+}
+
+export function richTextMetrics(base: TextMetrics): TextMetrics {
+  const cached = styledMetrics.get(base);
+  if (cached) return cached;
+  const richLine = (value: string, size = FONT_SIZE, defaults?: RichStyle) => compose(value, base, size, defaults);
+  const text: TextMetrics = {
+    ...base, richLine,
+    measure(value, size) { return richLine(value, size).width; },
+    authoredLines(value, width, size) {
+      const parsed = parseRichText(value);
+      if (!parsed.marked) return wrapMeasured(value, width, base, size);
+      return newLines(parsed.runs).flatMap(line => wrapLine(line, width, base, size));
+    },
+  };
+  styledMetrics.set(base, text);
+  return text;
+}

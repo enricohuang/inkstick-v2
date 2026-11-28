@@ -33,7 +33,10 @@
         "textFormat": {
           "default": "plain",
           "type": "string",
-          "const": "plain"
+          "enum": [
+            "plain",
+            "creole"
+          ]
         },
         "titleAlignment": {
           "default": "center",
@@ -987,7 +990,10 @@
         "textFormat": {
           "default": "plain",
           "type": "string",
-          "const": "plain"
+          "enum": [
+            "plain",
+            "creole"
+          ]
         },
         "titleAlignment": {
           "default": "center",
@@ -1126,7 +1132,10 @@
         "textFormat": {
           "default": "plain",
           "type": "string",
-          "const": "plain"
+          "enum": [
+            "plain",
+            "creole"
+          ]
         },
         "titleAlignment": {
           "default": "center",

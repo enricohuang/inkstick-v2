@@ -170,3 +170,6 @@ roles for associations, template formals and Profile applications.
 
 The [terminal text exporter](terminal-text.md) renders all diagram families
 to ASCII or Unicode cells using shared drawing geometry.
+
+Canonical diagrams can opt in to [Creole inline display](rich-text.md).
+SVG and PNG use the shared measured runs for both rendering styles.

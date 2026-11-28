@@ -32,3 +32,16 @@ a target can use `[[{Tooltip} label]]`. Quote a target with braces or spaces.
 The parser preserves the link label literally and returns its target and
 tooltip in the run's metadata. Link parsing makes no network requests.
 [PlantUML hyperlink format](https://plantuml.com/link)
+
+## Render marked captions
+
+```sh
+node examples/rich-class.mjs > manifest.svg
+```
+
+Set `textFormat: "creole"` in canonical JSON or builder options when the
+diagram uses these forms. Keep the same identifiers and relationship ends.
+Labels retain their authored markup in the model. The SVG and PNG renderers
+use the same font metrics to position and paint inline spans. SVG link
+targets and tooltips belong to the caption that carries them. The default
+`textFormat: "plain"` preserves markup characters literally.

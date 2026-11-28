@@ -369,3 +369,7 @@ carrier with `inkstick_render`. A named collection accepts document or
 logical page selection. Use the native model interchange tools when
 resolved resource IDs and semantic ownership are required.
 [Drawing XMI](drawing-xmi.md) · [Native semantic resources](semantic-resources.md)
+
+Set `textFormat: "creole"` on JSON or a JavaScript builder to format display
+captions for SVG and PNG. Keep authored markup out of stable IDs, endpoint
+references and kinds. See [inline display syntax](rich-text.md).

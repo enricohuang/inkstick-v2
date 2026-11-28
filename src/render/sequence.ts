@@ -102,7 +102,7 @@ function outward(end: ExternalMessageEndpoint, other: Lifeline, labelWidth: numb
 }
 
 export function layoutSequence(diagram: SequenceDiagram, options: RenderOptions = {}): SequenceLayout {
-  return placeSequence(diagram, getRenderingBackend(options.renderer).text);
+  return placeSequence(diagram, getRenderingBackend(options.renderer, diagram.textFormat).text);
 }
 
 function* messagesIn(events: readonly SequenceEvent[]): Generator<Message> {
@@ -594,7 +594,7 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
 }
 
 export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceLayout, options: RenderOptions = {}) {
-  const backend = getRenderingBackend(options.renderer);
+  const backend = getRenderingBackend(options.renderer, diagram.textFormat);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed);
   paintSequence(diagram, layout, document, canvas, backend.text);

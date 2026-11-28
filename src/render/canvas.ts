@@ -2,7 +2,8 @@ import { createRequire } from 'node:module';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
 import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
-import { escapeXml, FONT_SIZE } from './text.js';
+import { escapeXml, FONT_SIZE, type TextMetrics } from './text.js';
+import { richSvg } from './rich-svg.js';
 
 export interface Point { x: number; y: number; }
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'open' | 'diamond' | 'diamond-filled';
@@ -22,6 +23,7 @@ export type DrawingSurface = Omit<Canvas, 'svg'>;
 export class Canvas {
   private readonly generator = rough.generator();
   private readonly parts: string[] = [];
+  private readonly usedFaces = new Map<string, TextMetrics>();
 
   constructor(private readonly backend: RenderingBackend, private readonly seed: number) {}
 
@@ -165,6 +167,13 @@ export class Canvas {
     align: 'left' | 'center' | 'right' = 'center',
     style: { italic?: boolean; underline?: boolean } = {},
   ): void {
+    const layout = this.backend.text.richLine?.(value, size, style);
+    if (layout?.marked) {
+      this.parts.push(richSvg(layout, x, top, align, this.backend.ink, face => {
+        if (face.family !== this.backend.text.family) this.usedFaces.set(face.family, face);
+      }));
+      return;
+    }
     const anchor = { left: 'start', center: 'middle', right: 'end' }[align];
     const y = top + this.backend.text.baseline(size);
     const decoration = (style.italic ? ' font-style="italic"' : '') + (style.underline ? ' text-decoration="underline"' : '');
@@ -174,8 +183,10 @@ export class Canvas {
   svg(width: number, height: number): string {
     // Embedding the measured font makes the layout portable across viewers.
     const { family, embeddedFont } = this.backend.text;
+    const extra = [...this.usedFaces.values()].map(face =>
+      `@font-face{font-family:'${face.family}';src:url(data:font/ttf;base64,${face.embeddedFont}) format('truetype')}`).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
-      `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}</style>\n` +
+      `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}${extra}</style>\n` +
       `<rect width="100%" height="100%" fill="${paper.background}"/>\n${this.parts.join('\n')}\n</svg>\n`;
   }
 }

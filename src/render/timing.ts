@@ -69,7 +69,7 @@ export interface TimingLayout {
 }
 
 export function layoutTiming(diagram: TimingDiagram, options: RenderOptions = {}): TimingLayout {
-  return measureTiming(diagram, getRenderingBackend(options.renderer).text);
+  return measureTiming(diagram, getRenderingBackend(options.renderer, diagram.textFormat).text);
 }
 
 export function measureTiming(diagram: TimingDiagram, text: TextMetrics): TimingLayout {
@@ -229,7 +229,7 @@ function trackTraces(
 }
 
 export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}) {
-  const backend = getRenderingBackend(options.renderer);
+  const backend = getRenderingBackend(options.renderer, diagram.textFormat);
   const layout = measureTiming(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed);

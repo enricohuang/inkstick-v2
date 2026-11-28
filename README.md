@@ -317,6 +317,9 @@ ambiguous characters. [Pinned data and notice](third_party/unicode/PROVENANCE.md
 The default renderer uses Kalam by Indian Type Foundry. See the full
 [third-party notices](THIRD_PARTY_NOTICES.md) for sources and licenses.
 
+Monospaced inline spans use [Inkstick Mono](third_party/mono-font-provenance.json),
+an IBM Plex Mono derivative distributed with its [SIL license](assets/fonts/Mono-OFL.txt).
+
 The Excalidraw renderer uses attributed drawing and metric adaptations and an
 Excalifont derivative under its own [font license](assets/fonts/Excalifont-OFL.txt).
 

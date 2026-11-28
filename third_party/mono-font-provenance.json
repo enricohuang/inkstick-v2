@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/google/fonts",
+  "commit": "0b58fb370093f9a9f4ff785d94405710b79de67c",
+  "font": {
+    "url": "https://raw.githubusercontent.com/google/fonts/0b58fb370093f9a9f4ff785d94405710b79de67c/ofl/ibmplexmono/IBMPlexMono-Regular.ttf",
+    "sha256": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46"
+  },
+  "license": {
+    "url": "https://raw.githubusercontent.com/google/fonts/0b58fb370093f9a9f4ff785d94405710b79de67c/ofl/ibmplexmono/OFL.txt",
+    "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+    "path": "assets/fonts/Mono-OFL.txt",
+    "packagedSha256": "d741e57d5f865e294df801f96b7b5161a88b211df65887e4358d271c9fc5fb4f",
+    "packagedFormatting": "Normalize line endings and trailing whitespace. All notice text is preserved."
+  },
+  "derivative": {
+    "path": "assets/fonts/InkstickMono-Regular.ttf",
+    "sha256": "5e2b11e3beec4f7e2185abf225d1e0a239962c14aa5fb86eb2f80423a5e10409",
+    "changes": "Use an independent family name, normalize timestamps and embed the upstream license, while preserving glyph outlines and metrics."
+  },
+  "tool": "scripts/vendor-mono-font.py"
+}
