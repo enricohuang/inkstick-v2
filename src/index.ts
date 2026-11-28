@@ -1,7 +1,7 @@
 export * from './model.js';
 export * from './uml.js';
 export { multiplicityContains, parseMultiplicity, type MultiplicityRange, type MultiplicityResult } from './multiplicity.js';
-export { DiagramError, formatDiagnostic, type Diagnostic, type SourceLocation, type SourceSpan } from './diagnostics.js';
+export { DiagramError, formatDiagnostic, type Diagnostic, type SourceLocation, type SourceSpan, type SourceLog } from './diagnostics.js';
 export { validateModel, parseModel, type ValidationResult } from './validate.js';
 export { validate, validateAsync, parseDiagram, parseDiagramAsync, parseText, parseTextAsync } from './compile.js';
 export { compileText, compileTextAsync, sourceLocation, maxTextLength, type SourceMap, type TextCompilation, type TextDiagramInput } from './text.js';

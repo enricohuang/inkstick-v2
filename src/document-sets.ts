@@ -7,7 +7,7 @@ import { compileText, compileTextBody, maxTextLength, sourceLines, sourceLocatio
 import { scopedReaderText } from './text-source.js';
 import { extractSourceEnvelopes, locateSourceEnvelope } from './source-wrappers.js';
 import { validateModel } from './validate.js';
-import { DiagramError, withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
+import { DiagramError, withSourceContext, type Diagnostic, type SourceLocation, type SourceLog } from './diagnostics.js';
 import {
   DocumentEntrySchema, DocumentSetSchema, type DiagramInput, type DocumentEntry,
   type DocumentEntryInput, type DocumentSetInput, type DocumentSet,
@@ -24,13 +24,14 @@ export interface DocumentSetTextInput {
 }
 export type DocumentSetCompilation =
   | { ok: true; input: DocumentSetTextInput; sourceMap: SourceMap; diagnostics: Diagnostic[];
-      source: string; sources: Record<string, string>; preprocessed?: PreprocessedSource[] }
-  | { ok: false; sourceMap: SourceMap; diagnostics: Diagnostic[] };
+      source: string; sources: Record<string, string>; preprocessed?: PreprocessedSource[]; logs?: SourceLog[] }
+  | { ok: false; sourceMap: SourceMap; diagnostics: Diagnostic[]; logs?: SourceLog[] };
 
 export interface DocumentSetValidation {
   ok: boolean;
   documentSet?: DocumentSet;
   diagnostics: Diagnostic[];
+  logs?: SourceLog[];
 }
 
 export function isDocumentSetInput(input: unknown): boolean {
@@ -55,6 +56,7 @@ function* compilePacket(
   const entries: DocumentSetTextInput['documents'] = [];
   const readerSources: { input: string; offset: number; scopedRows: number }[] = [];
   const expandedDocuments: PreprocessedSource[] = [];
+  const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
   const explicit = options.include || options.includeBehavior || options.limits || options.variables ? options : undefined;
 
@@ -64,6 +66,7 @@ function* compilePacket(
       ? rootPreprocessed(yield scopedReaderText(document.source, document.lineOffset, lines.length), source, options.sourceName)
       : undefined;
     if (outcome?.ok === false) {
+      logs.push(...(outcome.logs ?? []));
       diagnostics.push(...outcome.diagnostics.map(row => ({ ...row, path: `documents.${index}.diagram` })));
       index++;
       continue;
@@ -71,6 +74,7 @@ function* compilePacket(
     const expanded = outcome?.value;
     if (expanded) {
       expandedDocuments.push(expanded);
+      logs.push(...expanded.logs);
       for (const [name, text] of Object.entries(expanded.sources)) sources.set(name, text);
       diagnostics.push(...expanded.diagnostics.map(row => ({ ...row, path: `documents.${index}.diagram` })));
     }
@@ -121,7 +125,8 @@ function* compilePacket(
     severity: 'error', code: 'text-unsupported', path: 'documents.1000', location: sourceMap['documents.1000'],
     message: 'This source exceeds the 1000-document collection budget.', hint: 'Split it into smaller document sets.',
   }, lines));
-  if (diagnostics.some(row => row.severity === 'error')) return { ok: false, sourceMap, diagnostics };
+  if (diagnostics.some(row => row.severity === 'error'))
+    return { ok: false, sourceMap, diagnostics, ...(logs.length && { logs }) };
   for (const [index, entry] of entries.entries()) {
     const { id, sourceId, outputName, sourcePage } = entry;
     const reader = readerSources[index]!;
@@ -134,7 +139,7 @@ function* compilePacket(
   return {
     ok: true, input: { version: 1, type: 'document-set', documents: entries },
     source, sources: Object.fromEntries(sources), sourceMap, diagnostics,
-    ...(expandedDocuments.length && { preprocessed: expandedDocuments }),
+    ...(expandedDocuments.length && { preprocessed: expandedDocuments }), ...(logs.length && { logs }),
   };
 }
 
@@ -153,7 +158,9 @@ export async function compileDocumentSetAsync(source: string, options: AsyncPrep
 }
 
 export function validateCompiledPacket(input: unknown, compiled?: DocumentSetCompilation): DocumentSetValidation {
-  if (compiled?.ok === false) return { ok: false, diagnostics: compiled.diagnostics };
+  const logs = compiled?.logs;
+  const receipts = logs?.length ? { logs } : {};
+  if (compiled?.ok === false) return { ok: false, diagnostics: compiled.diagnostics, ...receipts };
   const value = compiled?.input ?? (input instanceof DocumentSetBuilder ? input.build() : input);
   const set = isDocumentSetInput(value);
   const candidate = set
@@ -226,7 +233,8 @@ export function validateCompiledPacket(input: unknown, compiled?: DocumentSetCom
     }, excerpts.get(key)!);
   }) : diagnostics;
   const ok = !located.some(row => row.severity === 'error');
-  return ok ? { ok, diagnostics: located, documentSet: { ...envelope.data, documents } } : { ok, diagnostics: located };
+  return ok ? { ok, diagnostics: located, documentSet: { ...envelope.data, documents }, ...receipts }
+    : { ok, diagnostics: located, ...receipts };
 }
 
 export function validateDocumentSet(input: unknown, options: DocumentSetTextOptions = {}): DocumentSetValidation {
@@ -239,13 +247,13 @@ export async function validateDocumentSetAsync(input: unknown, options: AsyncPre
 
 export function parseDocumentSet(input: unknown, options: DocumentSetTextOptions = {}): DocumentSet {
   const result = validateDocumentSet(input, options);
-  if (!result.ok || !result.documentSet) throw new DiagramError(result.diagnostics);
+  if (!result.ok || !result.documentSet) throw new DiagramError(result.diagnostics, result.logs);
   return result.documentSet;
 }
 
 export async function parseDocumentSetAsync(input: unknown, options?: AsyncPreprocessOptions): Promise<DocumentSet> {
   const result = await validateDocumentSetAsync(input, options);
-  if (!result.ok || !result.documentSet) throw new DiagramError(result.diagnostics);
+  if (!result.ok || !result.documentSet) throw new DiagramError(result.diagnostics, result.logs);
   return result.documentSet;
 }
 

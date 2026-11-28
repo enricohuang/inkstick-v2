@@ -1,4 +1,5 @@
-import type { Diagnostic } from './diagnostics.js';
+import { sourceLogContent } from './mcp-source-logs.js';
+import type { Diagnostic, SourceLog } from './diagnostics.js';
 import { createHash } from 'node:crypto';
 import { validateDocumentSet } from './document-sets.js';
 import { DiagramError } from './diagnostics.js';
@@ -21,8 +22,10 @@ const maxRasterPixels = 64_000_000;
 
 export async function renderMcpDocumentSet(
   diagram: unknown, options: CollectionRenderOptions, authoredCollection = true, sourceDiagnostics: readonly Diagnostic[] = [],
+  logs: SourceLog[] = [],
 ) {
   const { format, renderer = 'inkstick', scale, metadata, scxmlProfile, xmiDialect } = options;
+  const receipts = logs.length ? { logs } : {};
   const checked = validateDocumentSet(diagram);
   if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics);
   const model = checked.documentSet;
@@ -43,8 +46,9 @@ export async function renderMcpDocumentSet(
       outputs: selected.map(({ xml: _xml, model: _model, diagnostics: _diagnostics, ...output }) => output),
     };
     return {
-      structuredContent: result,
+      structuredContent: { ...result, ...receipts },
       content: [
+        ...sourceLogContent(logs),
         { type: 'text' as const, text: JSON.stringify({ format, ...settings, outputCount: selected.length, diagnostics }) },
         ...selected.map(row => {
           const id = createHash('sha256').update(row.xml).digest('hex').slice(0, 16);
@@ -84,8 +88,9 @@ export async function renderMcpDocumentSet(
     outputs: encoded.map(({ data: _data, diagnostics: _diagnostics, ...output }) => output),
   };
   return {
-    structuredContent: result,
+    structuredContent: { ...result, ...receipts },
     content: [
+      ...sourceLogContent(logs),
       { type: 'text' as const, text: JSON.stringify({ format, outputCount: encoded.length, diagnostics }) },
       ...encoded.map(row => {
         const bytes = Buffer.from(row.data);

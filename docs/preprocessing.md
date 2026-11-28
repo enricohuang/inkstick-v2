@@ -181,3 +181,19 @@ The SDK labels this entry `memory-dump`. `%boolval` converts explicit
 name computed from an expression.
 
 [PlantUML Preprocessing, Logging, !assert and Dump memory](https://plantuml.com/preprocessing)
+
+## Supply initial variables and see receipts
+
+The CLI accepts repeatable `-DNAME=VALUE` or `--define NAME=VALUE` with
+text. Values are strings. MCP accepts passive JSON data in
+`preprocess.variables` and returns ordered `logs` in its progress or error
+record. SDK validation and parse errors also preserve these receipts.
+
+```sh
+node dist/cli.js preprocess examples/preprocess-values.ink '-D$slots=3' --json
+node dist/cli.js render examples/preprocess-values.ink '-D$slots=3' --verbose -o output/compartments.svg
+```
+
+The CLI writes ordinary logs to standard error, keeping standard output
+available for source, JSON or image bytes. Use `--verbose` to print memory
+dumps. A failed assertion retains earlier logs.

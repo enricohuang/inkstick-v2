@@ -1,3 +1,4 @@
+import type { SourceLog } from './diagnostics.js';
 import { transferAuthoring } from './authoring-context.js';
 import { interfaceRealizationClient } from './realizations.js';
 import { messageLifecycle } from './sequence-messages.js';
@@ -17,6 +18,7 @@ export interface ValidationResult {
   ok: boolean;
   diagram?: Diagram;
   diagnostics: Diagnostic[];
+  logs?: SourceLog[];
 }
 
 export function validateModel(input: unknown): ValidationResult {

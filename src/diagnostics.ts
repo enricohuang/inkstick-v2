@@ -90,9 +90,18 @@ export function formatDiagnostic(diagnostic: Diagnostic): string {
   return lines.join('\n');
 }
 
+export interface SourceLog {
+  text: string;
+  location: SourceLocation;
+  kind?: 'memory-dump';
+}
+
 export class DiagramError extends Error {
-  constructor(public diagnostics: Diagnostic[]) {
+  declare logs?: SourceLog[];
+
+  constructor(public diagnostics: Diagnostic[], logs?: SourceLog[]) {
     super(diagnostics.filter(diagnostic => diagnostic.severity === 'error').map(formatDiagnostic).join('\n'));
     this.name = 'DiagramError';
+    if (logs?.length) this.logs = logs;
   }
 }

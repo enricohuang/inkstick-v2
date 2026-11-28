@@ -11,7 +11,7 @@ import {
   getEclipseUml2XmiCapabilities, getNativeXmiIdentityCapabilities, umlDiagramXmiProfileCapabilities,
   DocumentSetSchema, exportScxmlDocuments, exportXmiDocuments, isDocumentSetInput, iterateDocumentExports,
   planDocumentExports, validateDocumentSet, defaultUmlVersion, supportedUmlVersions, umlProfiles,
-  type DocumentExportOptions, type NativeStaticValidationOptions,
+  type DocumentExportOptions, type NativeStaticValidationOptions, type SourceLog,
 } from './index.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
 import { parseNativeStateIdentity } from './semantic/state-workspace.js';
@@ -44,6 +44,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
   inkstick preprocess <file.ink|file.puml|-> [-o expanded.ink] [--json]
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
+    Use -DNAME=VALUE for an initial string and --verbose to print memory receipts.
   inkstick extract <file.svg|file.png> [-o source.ink] [--expanded|--model|--json]
   inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
   inkstick decode <TOKEN|-> [-o source.ink] [--json]
@@ -77,6 +78,14 @@ const usage = `Inkstick — declarative UML diagrams
     Document sets: --document-set, --document ID|NUMBER, --page NUMBER, --pages auto|all|whole,
       --output-dir PATH and --collisions number|error|overwrite.
 `;
+
+function writeSourceLogs(logs: SourceLog[] | undefined, verbose: boolean, preprocessingCommand = false): void {
+  for (const entry of logs ?? []) {
+    if (entry.kind === 'memory-dump' && !verbose) continue;
+    const file = entry.location.file ?? (preprocessingCommand ? '<input>' : undefined);
+    process.stderr.write(`preprocess: ${file ? file + ':' : ''}${entry.location.line}: ${entry.text}\n`);
+  }
+}
 
 async function readLimitedInput(input: string, maximum: number, subject: string): Promise<Buffer> {
   const chunks: Buffer[] = [];
@@ -188,6 +197,8 @@ async function main(): Promise<void> {
       encoding: { type: 'string' },
       'include-path': { type: 'string', multiple: true },
       'include-behavior': { type: 'string' },
+      define: { type: 'string', short: 'D', multiple: true },
+      verbose: { type: 'boolean', short: 'v' },
       format: { type: 'string' },
       metadata: { type: 'boolean' },
       'no-metadata': { type: 'boolean' },
@@ -338,21 +349,26 @@ async function main(): Promise<void> {
     }
     return;
   }
-  const localPreprocess = values['include-path'] !== undefined || values['include-behavior'] !== undefined;
+  const localPreprocess = values['include-path'] !== undefined || values['include-behavior'] !== undefined || values.define !== undefined;
   if (localPreprocess && !['preprocess', 'compile', 'validate', 'render'].includes(command))
     throw new Error('Include options apply to preprocess, compile, validate and render.');
   const sourceOptions = (file: string): PreprocessOptions => ({
     sourceName: file === '-' ? undefined : resolve(file),
     includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
     include: createFileIncludeResolver({ paths: values['include-path'] }),
+    ...(values.define && { variables: Object.fromEntries(values.define.map(definition => {
+      const equals = definition.indexOf('=');
+      return equals === -1 ? [definition, ''] : [definition.slice(0, equals), definition.slice(equals + 1)];
+    })) }),
   });
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior'];
+    const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior', 'define', 'verbose'];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
     const checked = preprocessText(await readSourceText(input), sourceOptions(input));
-    if (!checked.ok) throw new DiagramError(checked.diagnostics);
+    writeSourceLogs(checked.ok ? checked.value.logs : checked.logs, values.verbose ?? false, true);
+    if (!checked.ok) throw new DiagramError(checked.diagnostics, checked.logs);
     const { source, diagnostics, logs } = checked.value;
     await writeOutput(values.json ? JSON.stringify({ ok: true, source, diagnostics, logs }, null, 2) + '\n' : source,
       values.output, values.overwrite);
@@ -638,6 +654,7 @@ async function main(): Promise<void> {
   const requestedCollection = Boolean(values['document-set'] || selected || isDocumentSetInput(source));
   const automatic = typeof source === 'string' && (localPreprocess || usesPreprocessor(source))
     ? validateAutomaticText(source, sourceOptions(input), requestedCollection) : undefined;
+  writeSourceLogs(automatic?.logs, values.verbose ?? false);
   const authoredCollection = requestedCollection || automatic?.collection === true;
   const initial = automatic ?? (command === 'render' && (format === 'png' || format === 'svg') && !authoredCollection
     ? validate(source) : undefined);

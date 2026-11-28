@@ -14,7 +14,7 @@ function validateCompiled(input: string, compiled: TextCompilation, sourceName?:
   locate: (diagnostics: readonly Diagnostic[]) => Diagnostic[];
 } {
   if (!compiled.ok) return {
-    result: { ok: false, diagnostics: compiled.diagnostics },
+    result: { ok: false, diagnostics: compiled.diagnostics, ...(compiled.logs?.length && { logs: compiled.logs }) },
     locate: diagnostics => [...diagnostics],
   };
   const result = validateModel(compiled.input);
@@ -27,7 +27,10 @@ function validateCompiled(input: string, compiled: TextCompilation, sourceName?:
       ...(location?.expansionTrace && { expansionTrace: location.expansionTrace }),
     }, excerpts.get(file)!);
   });
-  return { result: { ...result, diagnostics: locate([...compiled.diagnostics, ...result.diagnostics]) }, locate };
+  const logs = compiled.preprocessed?.logs;
+  return { result: {
+    ...result, ...(logs?.length && { logs }), diagnostics: locate([...compiled.diagnostics, ...result.diagnostics]),
+  }, locate };
 }
 
 export function validate(input: unknown, options?: PreprocessOptions): ValidationResult {
@@ -41,7 +44,7 @@ export async function validateAsync(input: unknown, options?: AsyncPreprocessOpt
 }
 
 function requireDiagram(result: ValidationResult): Diagram {
-  if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics);
+  if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics, result.logs);
   return result.diagram;
 }
 

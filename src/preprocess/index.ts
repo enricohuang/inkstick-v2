@@ -154,7 +154,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
       failure('Preprocessing logs exceed their character budget.', token, trace, 'text-unsupported', hint);
     }
     logSize += text.length + 1;
-    logs.push({ text, location: token, ...(kind && { kind }) });
+    logs.push({ ...(kind && { kind }), text, location: token });
   }
 
   function* visit(rows: PhysicalLine[], trace: SourceLocation[]): Work<void> {

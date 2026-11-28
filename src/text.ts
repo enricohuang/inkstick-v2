@@ -41,7 +41,10 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
   const { transport, lines } = ready;
   const document = transport.documents[0]!;
   if (outcome) outcome = rootPreprocessed(outcome, source, options?.sourceName);
-  if (outcome?.ok === false) return { ok: false, diagnostics: [...transport.diagnostics, ...outcome.diagnostics] };
+  if (outcome?.ok === false) return {
+    ok: false, diagnostics: [...transport.diagnostics, ...outcome.diagnostics],
+    ...(outcome.logs?.length && { logs: outcome.logs }),
+  };
   const expanded = outcome?.value;
   const reader = expanded ? readerSource(expanded.source, options) : document.source;
   const split = splitStructuralPages(reader);
@@ -55,13 +58,15 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
     const rejected = { ok: false as const, diagnostics: [diagnostic] };
     const located = expanded ? locatePreprocessed(rejected, expanded, source, options?.sourceName)
       : locateSourceEnvelope(rejected, document, lines);
-    return { ok: false, diagnostics: [...transport.diagnostics, ...located.diagnostics] };
+    return { ok: false, diagnostics: [...transport.diagnostics, ...located.diagnostics],
+      ...(expanded?.logs.length && { logs: expanded.logs }),
+    };
   }
   const compiled = compileTextBody(reader);
   if (expanded) {
     const located = locatePreprocessed(compiled, expanded, source, options?.sourceName);
     const diagnostics = [...transport.diagnostics, ...expanded.diagnostics, ...located.diagnostics];
-    if (!compiled.ok) return { ok: false, diagnostics };
+    if (!compiled.ok) return { ok: false, diagnostics, ...(expanded.logs.length && { logs: expanded.logs }) };
     rememberAuthoring(compiled.input, source, reader, 0, sourceLines(reader).length);
     return { ...compiled, ...located, diagnostics, preprocessed: expanded };
   }

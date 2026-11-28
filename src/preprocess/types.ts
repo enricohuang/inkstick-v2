@@ -1,4 +1,4 @@
-import type { Diagnostic, SourceLocation, SourceSpan } from '../diagnostics.js';
+import type { Diagnostic, SourceLocation, SourceSpan, SourceLog } from '../diagnostics.js';
 
 export const includeBehaviors = ['documented', 'plantuml-1.2026.8'] as const;
 export type IncludeBehavior = typeof includeBehaviors[number];
@@ -34,7 +34,7 @@ export interface ExpandedLine {
   trace: SourceLocation[];
   origins?: SourceSpan[];
 }
-export interface PreprocessLog { text: string; location: SourceLocation; kind?: 'memory-dump' }
+export type PreprocessLog = SourceLog;
 export interface PreprocessedSource {
   source: string;
   lines: ExpandedLine[];
