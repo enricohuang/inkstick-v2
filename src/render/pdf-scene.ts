@@ -4,6 +4,7 @@ import { children, readStaticSvg, svgNumbers, svgStyle } from './svg-scene.js';
 import type { PdfViewport } from './pdf.js';
 import { preparePdfImages } from './pdf-media.js';
 import { pdfPaintAttribute } from './pdf-paints.js';
+import type { PdfTextLayers } from './pdf-text.js';
 
 const usesFontRules = /@font-face\s*\{[^{}]*\}/g;
 const serializer = new XMLSerializer();
@@ -11,9 +12,10 @@ const serializer = new XMLSerializer();
 /** SVG-to-PDFKit consumes a static drawing. Check local references and
  * strip the exported stylesheet after registering the identical font bytes.
  * https://github.com/alafr/SVG-to-PDFKit#supported-features */
-export function pdfScene(svg: string, viewport: PdfViewport) {
+export function pdfScene(svg: string, viewport: PdfViewport, textLayers: PdfTextLayers) {
   const root = readStaticSvg(svg);
   preparePdfImages(root);
+  textLayers.validate(root);
   const direct = children(root);
   const title = direct.find(element => element.localName === 'title')?.textContent ?? undefined;
   const description = direct.find(element => element.localName === 'desc')?.textContent ?? undefined;
@@ -42,6 +44,7 @@ export function pdfScene(svg: string, viewport: PdfViewport) {
   root.setAttribute('width', String(width));
   root.setAttribute('height', String(height));
   if (!root.hasAttribute('font-family')) root.setAttribute('font-family', 'Kalam');
+  textLayers.prepare(root);
   if (root.hasAttribute('data-page-number') && direct.some(element => element.localName === 'svg')) {
     // A physical page shell clips source SVG. Convert only its lengths to
     // points so the converter retains precision at small physical scales.

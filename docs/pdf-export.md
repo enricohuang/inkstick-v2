@@ -42,3 +42,16 @@ node examples/print-pdf-images.mjs > output/pickup-labels.pdf
 The example repeats an SVG clip ID across two artwork resources. Each clip
 applies to its own label. PNG and JPEG snapshots stay embedded images.
 [SVG 2 §12.3](https://www.w3.org/TR/SVG2/embedded.html#ImageElement)
+
+## Selectable captions and dash patterns
+
+The PDF keeps authored lettering selectable. A decorative stroke behind
+text uses the same embedded glyphs and an empty replacement-text marker.
+The foreground remains searchable, and repeated authored captions keep
+their own selection. Zero-length dash entries preserve dot spacing.
+
+```sh
+node examples/print-pdf-text.mjs > output/pickup-caption.pdf
+```
+
+[ISO 32000-1:2008 §§8.4.3.6 and 14.9.4](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf)

@@ -6,6 +6,8 @@ import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { svgBundledFontNotices, svgFontFamily } from './svg-fonts.js';
 import { pdfScene } from './pdf-scene.js';
 import { pdfImageSnapshot } from './pdf-media.js';
+import { enablePdfDashPatterns } from './pdf-strokes.js';
+import { PdfTextLayers } from './pdf-text.js';
 import { svgPrintViewport } from './svg-print-viewport.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
 
@@ -54,6 +56,8 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
     info: { Producer: 'Inkstick', Creator: 'Inkstick', CreationDate: epoch, ModDate: epoch } });
   for (const [name, file] of bundled) document.registerFont(name, fileURLToPath(file));
   cropLinks(document);
+  enablePdfDashPatterns(document);
+  const textLayers = new PdfTextLayers(document);
   const chunks: Buffer[] = [];
   let bytes = 0;
   let streamError: Error | undefined;
@@ -76,7 +80,7 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
       if (streamError) throw streamError;
       if (++pages > maximum) throw new RangeError(`PDF exceeds maxPages ${maximum}. Select fewer pages/documents or increase maxPages.`);
       const viewport = svgPdfViewport(svg);
-      const scene = pdfScene(svg, viewport);
+      const scene = pdfScene(svg, viewport, textLayers);
       if (pages === 1) {
         document.info.Title = scene.title ?? 'Inkstick diagram';
         if (scene.description) document.info.Subject = scene.description;
@@ -86,7 +90,7 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
       svgToPdfKit(document, scene.svg, 0, 0, { assumePt: true, width: viewport.width, height: viewport.height,
         fontCallback: (family, bold, italic, flags) => {
           const face = svgFontFamily(family);
-          if (!bundled.has(face)) throw new Error(`PDF font "${face}" is unavailable. Use a bundled font or an in-document font snapshot.`);
+          if (!bundled.has(textLayers.actualFamily(face))) throw new Error(`PDF font "${face}" is unavailable. Use a bundled font or an in-document font snapshot.`);
           flags.fauxBold = bold;
           flags.fauxItalic = italic;
           return face;
