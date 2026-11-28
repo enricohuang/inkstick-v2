@@ -1,5 +1,6 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DocumentLegend, DocumentText } from './model.js';
+import type { Diagram, DocumentLegend, DocumentText } from './model.js';
+import { readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { isPageBorderBlock } from './text-page-border.js';
 import { closingReference, readReferenceHeader } from './text-sequence-reference.js';
 import { opensClassifierMembers, type SourceMap } from './text-source.js';
@@ -96,7 +97,10 @@ export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
 }
 
 export class TextDocumentAnnotations {
-  readonly fields: { title?: string; header?: DocumentText; footer?: DocumentText; caption?: DocumentText; legend?: DocumentLegend } = {};
+  readonly fields: {
+    title?: string; titleStyle?: Diagram['titleStyle'];
+    header?: DocumentText; footer?: DocumentText; caption?: DocumentText; legend?: DocumentLegend;
+  } = {};
   error?: Diagnostic;
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap) {}
@@ -114,12 +118,10 @@ export class TextDocumentAnnotations {
 
     const rows: { text: string; at: SourceLocation }[] = [];
     let end = index;
+    let inline: InlineDisplay | undefined;
     if (open.value) {
-      let column = location.column + open.value.column;
-      for (const text of open.value.text.split(/\\n/)) {
-        rows.push({ text, at: { ...location, column } });
-        column += text.length + 2;
-      }
+      inline = readInlineDisplay(open.value.text, { ...location, column: location.column + open.value.column });
+      inline.text.split(/\r\n|\r|\n/).forEach((text, row) => rows.push({ text, at: inline!.rows[row]! }));
     } else {
       end++;
       while (end < this.lines.length && closingRole(this.lines[end]!.trim()) !== open.role) {
@@ -135,20 +137,31 @@ export class TextDocumentAnnotations {
 
     const path = open.role === 'title' ? 'title' : `${open.role}.text`;
     const previous = this.fields[open.role];
-    const oldRows = (typeof previous === 'string' ? previous : previous?.text)?.split('\n').length ?? 0;
+    const oldRows = (typeof previous === 'string' ? previous : previous?.text)?.split(/\r\n|\r|\n/).length ?? 0;
     for (let offset = 0; offset < oldRows; offset++) delete this.map[`${path}.$display.${offset}`];
     for (const [offset, row] of rows.entries()) this.map[`${path}.$display.${offset}`] = row.at;
     this.map[open.role] = location;
-    const content = rows.map(row => row.text).join('\n');
+    const content = inline?.text ?? rows.map(row => row.text).join('\n');
+    const alignment = inline?.alignment;
     if (open.role === 'title') {
       this.fields.title = content;
+      delete this.map['titleStyle.text.alignment'];
+      if (alignment) {
+        this.fields.titleStyle = { text: { alignment: alignment.value } };
+        this.map['titleStyle.text.alignment'] = alignment.location;
+      } else delete this.fields.titleStyle;
       return end;
     }
     this.map[`${open.role}.alignment`] = location;
     // The block field starts at its first physical row. Display entries
     // locate tokens within that row after removing source indentation.
-    this.map[path] = open.value ? rows[0]!.at : { ...rows[0]!.at, column: 1 };
-    const block = { text: content, alignment: open.alignment };
+    this.map[path] = inline?.location ?? { ...rows[0]!.at, column: 1 };
+    // The annotation command positions its box. A caption control
+    // aligns the rows within that box and does not move the box.
+    const field = `${open.role}.textAlignment`;
+    delete this.map[field];
+    if (alignment) this.map[field] = alignment.location;
+    const block = { text: content, alignment: open.alignment, ...(alignment && { textAlignment: alignment.value }) };
     if (open.role === 'legend') {
       this.fields.legend = { ...block, position: open.position };
       this.map['legend.position'] = location;

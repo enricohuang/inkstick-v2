@@ -115,8 +115,11 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   }) : undefined;
   const header = resolveDocumentText(rules, 'header', diagram.header);
   const footer = resolveDocumentText(rules, 'footer', diagram.footer);
+  // The single-row margin path already positions a whole caption.
+  // Multiple rows with an explicit alignment share a measured box.
   const intoBox = (role: 'header' | 'title' | 'footer', field: DocumentText | undefined) =>
-    textOnly || field?.style?.text || field?.style?.color || field?.style?.padding !== undefined || field?.style?.margin !== undefined
+    textOnly || (field?.textAlignment && /[\r\n]/.test(field.text))
+      || field?.style?.text || field?.style?.color || field?.style?.padding !== undefined || field?.style?.margin !== undefined
       || hasDocumentFrame(field?.style) || hasDocumentFrame(field?.frameStyle)
       ? measureDocumentBox(role, field, text) : undefined;
   const headerBox = intoBox('header', header);

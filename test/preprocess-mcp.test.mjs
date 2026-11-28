@@ -156,6 +156,17 @@ test('MCP keeps horizontal tabs in the canonical caption and draws separate runs
   assert.deepEqual(extractDiagramMetadata(svg).model, parseText(diagram));
 });
 
+test('MCP preserves document box and row alignments for display captions', async () => {
+  const diagram = 'left header Desk%right_align()Map\nclass A';
+  const response = await call('render', { diagram, format: 'svg' });
+  assert.equal(response.isError, undefined);
+  assert.deepEqual(response.structuredContent.model.header, {
+    text: 'Desk\rMap', alignment: 'left', textAlignment: 'right',
+  });
+  const svg = Buffer.from(response.content[1].resource.blob, 'base64').toString();
+  assert.match(svg, /text-anchor="end"[^>]*>Map<\/text>/);
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});

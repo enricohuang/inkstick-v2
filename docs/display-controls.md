@@ -53,3 +53,23 @@ tab with inline emphasis.
 ```sh
 npm run examples -- sequence-tabular-caption
 ```
+
+## Document caption alignment
+
+Use `%left_align()` or `%right_align()` inside an inline document
+caption to break the row and align the whole caption. The last control
+sets the alignment. Legacy `\l` and `\r` have the same effect.
+Inside a header or footer, the command prefix still positions its box.
+For example, `left header Stock%right_align()Check` places the header
+on the left and right-aligns its rows.
+
+The corresponding JSON uses `titleStyle.text.alignment` for the title
+and `textAlignment` on the other document text blocks.
+[PlantUML Newline migration](https://plantuml.com/newline) · [PlantUML Common commands](https://plantuml.com/commons)
+
+The [outbound inventory](../examples/document-caption-alignment.ink)
+shows different box positions and row alignments on the same sheet.
+
+```sh
+npm run examples -- document-caption-alignment
+```
