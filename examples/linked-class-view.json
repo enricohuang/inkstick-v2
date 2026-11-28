@@ -1,0 +1,29 @@
+{
+  "type": "class",
+  "title": "Parcel handoff",
+  "textFormat": "creole",
+  "linkOptions": { "topUrl": "https://example.org/warehouse/" },
+  "nodes": [
+    { "id": "Registry", "kind": "package", "label": "Registry", "link": { "href": "registry" } },
+    {
+      "id": "Receipt",
+      "kind": "class",
+      "parent": "Registry",
+      "label": "Receipt [[help Help]]",
+      "link": { "href": "receipt", "tooltip": "Receipt record" }
+    },
+    { "id": "Courier", "kind": "class", "link": { "tooltip": "Review the handoff before collection" } }
+  ],
+  "edges": [
+    {
+      "id": "collection",
+      "from": "Receipt",
+      "to": "Courier",
+      "kind": "association",
+      "label": "release [[contract Contract]]",
+      "link": { "href": "collection", "tooltip": "Collection procedure" },
+      "sourceRole": "sender",
+      "targetMultiplicity": "1..*"
+    }
+  ]
+}

@@ -30,7 +30,7 @@ export function drawUseCase(canvas: DrawingSurface, node: PlacedNode): void {
     const captionTop = subject ? y + 10 : actor ? y + actorLabelTop : y + (height - node.header.length * LINE_HEIGHT) / 2;
     node.header.forEach(({ text }, index) => canvas.text(text, subject ? x + 20 : centerX, captionTop + index * LINE_HEIGHT,
       undefined, subject ? 'left' : 'center'));
-  });
+  }, node.node.link, node);
 }
 
 export function fitUseCaseEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {

@@ -22,7 +22,7 @@ export function supportedHyperlinkTarget(href: string): boolean {
 /** The base is a literal source snapshot. Absolute URLs retain the
  * authored URI, and the empty base suppresses inherited concatenation.
  * https://plantuml.com/link */
-function composeTarget({ href, baseUrl }: Hyperlink, topUrl?: string): string | undefined {
+function composeTarget({ href, baseUrl }: { href?: string; baseUrl?: string }, topUrl?: string): string | undefined {
   const prefix = baseUrl ?? topUrl;
   return href && prefix && !/^[a-z][\w+.-]*:/i.test(href) ? prefix + href : href;
 }
@@ -41,8 +41,10 @@ export const HyperlinkSchema = z.strictObject({
   baseUrl: z.string().max(8000).refine(supportedHyperlinkTarget, 'Use a supported hyperlink base URL.').optional(),
 }).refine(link => link.href !== undefined || link.tooltip !== undefined, 'Supply a URL or tooltip.')
   .refine(link => {
-    const href = composeTarget(link);
-    return href === undefined || supportedHyperlinkTarget(href);
+    const { href, baseUrl } = link;
+    if (!href || !baseUrl || !supportedHyperlinkTarget(href) || !supportedHyperlinkTarget(baseUrl)) return true;
+    const composed = composeTarget(link);
+    return composed === undefined || supportedHyperlinkTarget(composed);
   }, { path: ['href'], message: 'The base and relative target must compose a supported hyperlink.' })
   .meta({ id: 'Hyperlink', anyOf: [{ required: ['href'] }, { required: ['tooltip'] }] });
 export type Hyperlink = z.infer<typeof HyperlinkSchema>;

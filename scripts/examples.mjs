@@ -83,6 +83,7 @@ const examples = new Map([
   ['class-template', 'class-template.json'],
   ['classifier-labels', 'classifier-labels.ink'],
   ['class-catalog', 'class-catalog.ink'],
+  ['linked-class-view', 'linked-class-view.json'],
   ['relationship-ends', 'relationship-ends.ink'],
   ['relationship-paired-ends', 'relationship-paired-ends.ink'],
   ['relationship-colon-labels', 'relationship-colon-labels.ink'],

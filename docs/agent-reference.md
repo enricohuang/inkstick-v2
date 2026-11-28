@@ -193,6 +193,13 @@ inline links. Use a number from 0 through 20 for a specific underline
 width, or `false` to clear it. Run `npm run examples -- hyperlink-options`.
 [Hyperlink options](../examples/hyperlink-options.json) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+Use the same canonical `link` field on a graph node or relationship.
+A node link covers its drawing. A relationship link covers its route
+and captions. Inline captions can contain their own links, including
+inside a linked frame. Run `npm run examples -- linked-class-view` to
+try Class and Package links together with a linked association.
+[Linked Class view](../examples/linked-class-view.json)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

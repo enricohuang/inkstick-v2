@@ -33,7 +33,7 @@ export function drawAssociationHub(canvas: DrawingSurface, placed: PlacedNode): 
     ], node.id + ':hub');
     if (labelY !== undefined) for (const [index, line] of header.entries())
       canvas.text(line.text, cx, y + labelY + index * LINE_HEIGHT);
-  });
+  }, node.link, placed);
 }
 
 /** UML 2.5.1 §11.5.4 connects every leg to the association diamond.

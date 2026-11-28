@@ -291,6 +291,9 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "link": {
+                "$ref": "#/$defs/Hyperlink"
+              },
               "abstract": {
                 "type": "boolean"
               },
@@ -747,6 +750,9 @@
               "label": {
                 "type": "string",
                 "maxLength": 8000
+              },
+              "link": {
+                "$ref": "#/$defs/Hyperlink"
               },
               "labelDirection": {
                 "type": "string",
@@ -5396,6 +5402,37 @@
         }
       ]
     },
+    "Hyperlink": {
+      "type": "object",
+      "properties": {
+        "href": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "tooltip": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "baseUrl": {
+          "type": "string",
+          "maxLength": 8000
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "href"
+          ]
+        },
+        {
+          "required": [
+            "tooltip"
+          ]
+        }
+      ]
+    },
     "JsonData": {
       "oneOf": [
         {
@@ -5520,37 +5557,6 @@
             "type"
           ],
           "additionalProperties": false
-        }
-      ]
-    },
-    "Hyperlink": {
-      "type": "object",
-      "properties": {
-        "href": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 8000
-        },
-        "tooltip": {
-          "type": "string",
-          "maxLength": 8000
-        },
-        "baseUrl": {
-          "type": "string",
-          "maxLength": 8000
-        }
-      },
-      "additionalProperties": false,
-      "anyOf": [
-        {
-          "required": [
-            "href"
-          ]
-        },
-        {
-          "required": [
-            "tooltip"
-          ]
         }
       ]
     },

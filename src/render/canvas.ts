@@ -17,6 +17,7 @@ import { linkOwnedSvg } from './owned-svg-link.js';
 import { resolveHyperlinkTarget } from '../hyperlinks.js';
 
 export interface Point { x: number; y: number; }
+type LinkArea = Point & { width: number; height: number };
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'open' | 'diamond' | 'diamond-filled';
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
@@ -69,9 +70,9 @@ export class Canvas {
     }
   }
 
-  group(attributes: string, draw: () => void): void {
+  group(attributes: string, draw: () => void, link?: Hyperlink, area?: LinkArea): void {
     this.parts.push(`<g ${attributes}>`);
-    draw();
+    this.link(link, draw, area);
     this.parts.push('</g>');
   }
 
@@ -89,12 +90,12 @@ export class Canvas {
     }
   }
 
-  link(link: Hyperlink | undefined, draw: () => void, area: Point & { width: number; height: number }): void {
+  link(link: Hyperlink | undefined, draw: () => void, area?: LinkArea): void {
     const href = link && resolveHyperlinkTarget(link, this.linkOptions?.topUrl);
     const tooltip = link?.tooltip ?? href;
     if (!href && tooltip === undefined) { draw(); return; }
     const start = this.parts.length;
-    this.parts.push(`<rect x="${area.x}" y="${area.y}" width="${area.width}" height="${area.height}" fill="transparent" pointer-events="all" data-link-hit-area="true"/>`);
+    if (area) this.parts.push(`<rect x="${area.x}" y="${area.y}" width="${area.width}" height="${area.height}" fill="transparent" pointer-events="all" data-link-hit-area="true"/>`);
     draw();
     this.parts.push(linkOwnedSvg(this.parts.splice(start).join(''), { href, tooltip }, this.linkOptions?.target));
   }

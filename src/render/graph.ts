@@ -425,7 +425,9 @@ export function paintGraph(
     const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren).sort((a, b) => a.depth - b.depth);
     for (const node of frames) {
       if (node.regionArea) {
-        node.header.forEach(({ text }, index) => canvas.text(text, node.x + node.width / 2, node.y + 12 + index * LINE_HEIGHT));
+        canvas.link(node.node.link, () => {
+          node.header.forEach(({ text }, index) => canvas.text(text, node.x + node.width / 2, node.y + 12 + index * LINE_HEIGHT));
+        }, node);
         continue;
       }
       paintNode(node.node, () => {
@@ -440,7 +442,7 @@ export function paintGraph(
           canvas.tabbedFrame(node.x, node.y, node.width, node.height, tab, node.node.id);
           node.header.forEach(({ text }, index) =>
             canvas.text(text, node.x + 20, node.y + 29 + index * LINE_HEIGHT, undefined, 'left'));
-        });
+        }, node.node.link, node);
       });
     }
     for (const separator of layout.separators ?? []) {
@@ -464,6 +466,10 @@ export function paintGraph(
         companion('source') + companion('target');
       const binding = edge.kind === 'association-class-binding'
         ? ` data-association-class="${escapeXml(edge.from)}" data-association="${escapeXml(edge.to)}"` : '';
+      // SVG 2 §16.2 links the painted connector at its own geometry.
+      // Use the route's individual strokes so adjacent nodes and empty
+      // space within a bent connection keep their own hit tests.
+      // https://www.w3.org/TR/SVG2/linking.html#Links
       drawFocusContext(canvas, edgeOwners(edge), interactive, () => canvas.group(attrs + binding, () => {
         const glyph = glyphByEdge.get(index);
         if (glyph) {
@@ -478,7 +484,7 @@ export function paintGraph(
         // local copy for source-end diamonds while preserving model and layout.
         const fromEnd = source !== 'none';
         canvas.arrow(fromEnd ? [...points].reverse() : points, fromEnd ? source : target, `edge-${index}`, dashed);
-      }), true);
+      }, edge.link), true);
     });
     for (const link of layout.associationClassLinks ?? []) {
       const edge = diagram.edges[link.edgeIndex]!;
@@ -515,11 +521,11 @@ export function paintGraph(
     for (const [index, placed] of layout.edges.entries()) {
       for (const label of placed.labels) {
         const key = placed.edge.id ?? String(index);
-        drawFocusContext(canvas, edgeOwners(placed.edge), interactive, () => {
+        drawFocusContext(canvas, edgeOwners(placed.edge), interactive, () => canvas.link(placed.edge.link, () => {
           if (label.position === 'center') drawRelationshipName(canvas, placed, label, key, pageBackground);
           else canvas.group(`data-edge-label="${label.position}" data-label-edge="${escapeXml(key)}"`,
             () => drawRelationshipRows(canvas, label));
-        }, true);
+        }, label), true);
       }
     }
   });
@@ -535,7 +541,7 @@ function drawInteractionReference(canvas: DrawingSurface, { node, x, y, width, h
     for (const [index, line] of header.entries()) {
       canvas.text(line.text, x + width / 2, y + 32 + index * LINE_HEIGHT);
     }
-  });
+  }, node.link, { x, y, width, height });
 }
 
 function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
@@ -585,7 +591,7 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
         canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], node.node.id + ':region-header'));
     }
     drawTemplate(canvas, node);
-  });
+  }, node.node.link, node);
 }
 
 function drawDescriptionNode(canvas: DrawingSurface, node: PlacedNode): void {
@@ -599,7 +605,7 @@ function drawDescriptionNode(canvas: DrawingSurface, node: PlacedNode): void {
     const captionTop = node.y + 11 + (deployment ? deploymentBevel : 0);
     node.header.forEach(({ text }, index) =>
       canvas.text(text, node.x + node.width / 2 + shift, captionTop + index * LINE_HEIGHT));
-  });
+  }, node.node.link, node);
 }
 
 function isDescriptionNode(node: DiagramNode): boolean {

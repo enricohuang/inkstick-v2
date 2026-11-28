@@ -104,6 +104,7 @@ export const NodeSchema = z.strictObject({
   qualifiedName: z.array(text.regex(/\S/, 'A name segment cannot be blank.')).min(1).max(20).optional(),
   container: z.literal(true).optional(),
   label: text.optional(),
+  link: HyperlinkSchema.optional(),
   abstract: z.boolean().optional(),
   interfaceNotation: z.literal('circle').optional(),
   classifierSymbol: z.literal('circle').optional(),
@@ -167,6 +168,7 @@ export const EdgeSchema = z.strictObject({
   to: endpoint,
   kind: z.enum(relationKinds),
   label: text.optional(),
+  link: HyperlinkSchema.optional(),
   /** Name-reading symbol relative to the canonical relationship ends. */
   labelDirection: z.enum(['source', 'target']).optional(),
   showKindLabel: z.boolean().optional(),

@@ -47,7 +47,7 @@ export function drawInterfaceSymbol(canvas: DrawingSurface, node: PlacedNode, sy
     if (symbol === 'provided') canvas.ellipse(center, radius * 2, radius * 2, `${key}:ball`);
     else drawSocket(canvas, center, opening, radius, `${key}:socket`);
     node.header.forEach(({ text }, index) => canvas.text(text, center.x, node.y + labelOffset + index * LINE_HEIGHT));
-  });
+  }, node.node.link, node);
 }
 
 export function fitInterfaceEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {

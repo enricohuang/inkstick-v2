@@ -96,7 +96,7 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode): void {
     else canvas.outline(corners(node), id);
     const top = y + (height - node.header.length * LINE_HEIGHT) / 2;
     node.header.forEach(({ text }, index) => canvas.text(text, x + width / 2, top + index * LINE_HEIGHT, inside(node.node) ? 15 : undefined));
-  });
+  }, node.node.link, node);
 }
 
 function drawActivityBoundary(canvas: DrawingSurface, { node, x, y, width, height }: PlacedNode): void {

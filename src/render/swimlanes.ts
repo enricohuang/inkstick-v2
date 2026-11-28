@@ -174,5 +174,5 @@ export function drawSwimlane(canvas: DrawingSurface, node: PlacedNode): void {
     const center = x + (columns ? width : headerSize) / 2;
     const top = y + ((columns ? headerSize : height) - node.header.length * LINE_HEIGHT) / 2;
     node.header.forEach(({ text }, index) => canvas.text(text, center, top + index * LINE_HEIGHT));
-  });
+  }, node.node.link, node);
 }
