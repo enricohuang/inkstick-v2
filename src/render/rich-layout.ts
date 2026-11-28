@@ -1,4 +1,5 @@
-import { parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
+import type { TextFormat } from '../model.js';
+import { escapeRichLiteral, parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
 import { FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, type TextMetrics } from './text.js';
 
 interface PlacedRun extends RichRun {
@@ -23,7 +24,7 @@ export interface RichLayout {
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-const styledMetrics = new WeakMap<TextMetrics, TextMetrics>();
+const styledMetrics = new WeakMap<TextMetrics, Record<TextFormat, TextMetrics>>();
 
 function newLines(runs: RichRun[]): RichRun[][] {
   const lines: RichRun[][] = [[]];
@@ -66,8 +67,6 @@ function compose(value: string, face: TextMetrics, size: number, defaults?: Rich
   return { marked: parsed.marked, width: lines.reduce((max, row) => Math.max(max, row.width), 0), lines };
 }
 
-const encodeText = (value: string) => value.replace(/[&~#*=|_/"<>\[\]-]/g, c => '&#' + c.charCodeAt(0) + ';');
-
 /** A measured row is passed back through the same display scanner at paint
  * time. Escape literal markers so a cut or decoded entity cannot open a
  * fresh formatting span at the beginning of a continuation. */
@@ -90,7 +89,7 @@ function serializeRow(runs: RichRun[]): string {
       const name = style.font.replace(/[&"<>]/g, c => '&#' + c.charCodeAt(0) + ';');
       tags.push([`<font name="${name}">`, '</font>']);
     }
-    let body = encodeText(text);
+    let body = escapeRichLiteral(text);
     if (style.href || style.tooltip !== undefined) {
       const href = style.href ?? '';
       const target = /[\s{]/.test(href) ? '"' + href + '"' : href;
@@ -155,12 +154,13 @@ function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: num
   return results;
 }
 
-export function richTextMetrics(base: TextMetrics): TextMetrics {
+export function formattedTextMetrics(base: TextMetrics, format: TextFormat): TextMetrics {
   const cached = styledMetrics.get(base);
-  if (cached) return cached;
+  if (cached) return cached[format];
+  const plain: TextMetrics = { ...base, forFormat: target => formattedTextMetrics(base, target) };
   const richLine = (value: string, size = FONT_SIZE, defaults?: RichStyle) => compose(value, base, size, defaults);
-  const text: TextMetrics = {
-    ...base, richLine,
+  const creole: TextMetrics = {
+    ...plain, richLine,
     measure(value, size) { return richLine(value, size).width; },
     authoredLines(value, width, size) {
       const parsed = parseRichText(value);
@@ -168,6 +168,7 @@ export function richTextMetrics(base: TextMetrics): TextMetrics {
       return newLines(parsed.runs).flatMap(line => wrapLine(line, width, base, size));
     },
   };
-  styledMetrics.set(base, text);
-  return text;
+  const variants = { plain, creole };
+  styledMetrics.set(base, variants);
+  return variants[format];
 }

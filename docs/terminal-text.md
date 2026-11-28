@@ -105,3 +105,7 @@ With MCP, call `inkstick_render` with `format: "utxt"` or `format: "atxt"`.
 The tool returns UTF-8 text resources and structured dimensions in terminal
 cells. Use `document`, `page` or `pages` to select outputs. MCP limits a request
 to 64 outputs and 16 million UTF-8 bytes.
+
+[Creole display markup](rich-text.md) is projected to printable captions
+before measuring terminal cells. Formatted rows interpret markup in link captions. Canonical models retain
+the link source.

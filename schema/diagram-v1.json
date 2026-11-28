@@ -1541,7 +1541,10 @@
         },
         "textFormat": {
           "type": "string",
-          "const": "plain"
+          "enum": [
+            "plain",
+            "creole"
+          ]
         }
       },
       "required": [

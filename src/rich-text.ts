@@ -298,3 +298,9 @@ export function parseRichText(source: string): RichText {
 export function richPlainText(source: string): string {
   return parseRichText(source).runs.map(run => run.text).join('');
 }
+
+
+/** Retain literal ink when a measured row passes through display parsing again. */
+export function escapeRichLiteral(value: string): string {
+  return value.replace(/[&~#*=|_/"<>\[\]-]/g, c => '&#' + c.charCodeAt(0) + ';');
+}

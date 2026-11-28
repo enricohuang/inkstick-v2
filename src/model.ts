@@ -210,7 +210,7 @@ export type TextFormat = z.infer<typeof displayTextFormat>;
 const textAlignment = z.enum(['left', 'center', 'right']);
 export const DocumentTextSchema = z.strictObject({
   text, alignment: textAlignment.default('center'), textAlignment: textAlignment.optional(),
-  textFormat: z.literal('plain').optional(),
+  textFormat: displayTextFormat.optional(),
 }).meta({ id: 'DocumentText' });
 export type DocumentText = z.infer<typeof DocumentTextSchema>;
 

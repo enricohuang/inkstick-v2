@@ -54,3 +54,9 @@ canonical path and the line and column within the caption.
 ```sh
 inkstick render examples/rich-sequence.ink -o parcel-audit.svg
 ```
+
+A header or footer can override the root format with its own `textFormat`.
+For example, a plain diagram can use a bold header while preserving literal
+asterisks on its nodes. Title and margin blocks reserve space for tall spans.
+Terminal exports print the readable captions and retain the original strings
+in their canonical models.

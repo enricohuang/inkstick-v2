@@ -1,3 +1,5 @@
+import type { TextFormat } from '../model.js';
+import { richPlainText } from '../rich-text.js';
 import type { DrawingSurface, Marker, Point } from './canvas.js';
 import type { TextMetrics } from './text.js';
 import { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalCaption, terminalGraphemes, terminalWidth } from './terminal-width.js';
@@ -12,15 +14,25 @@ const cellHeight = 16;
 const north = 1, east = 2, south = 4, west = 8;
 const upright = north | south, across = east | west;
 const joints = [' ', '│', '─', '└', '│', '│', '┌', '├', '─', '┘', '─', '┴', '┐', '┤', '┬', '┼'];
-const terminalLines = (value: string) => terminalCaption(value).split(/\r\n|\r|\n/);
+const terminalLines = (value: string, format: TextFormat) =>
+  terminalCaption(format === 'creole' ? richPlainText(value) : value).split(/\r\n|\r|\n/);
 
-export const terminalMetrics: TextMetrics = {
-  family: 'terminal cells',
-  embeddedFont: '',
-  authoredLines: terminalLines,
-  measure: value => terminalLines(value).reduce((width, line) => Math.max(width, terminalWidth(line)), 0) * cellWidth,
-  baseline: () => cellHeight,
-};
+function makeTerminalMetrics(format: TextFormat): TextMetrics {
+  return {
+    family: 'terminal cells',
+    embeddedFont: '',
+    forFormat: terminalTextMetrics,
+    // Measured rows carry printable text. The caption painter interprets
+    // that row's display markers again, including markup in link labels.
+    authoredLines: value => terminalLines(value, format),
+    measure: value => terminalLines(value, format).reduce((width, line) => Math.max(width, terminalWidth(line)), 0) * cellWidth,
+    baseline: () => cellHeight,
+  };
+}
+const terminalVariants = { plain: makeTerminalMetrics('plain'), creole: makeTerminalMetrics('creole') };
+export function terminalTextMetrics(format: TextFormat): TextMetrics {
+  return terminalVariants[format];
+}
 
 export interface CellViewport extends Point {
   width: number;
@@ -50,7 +62,7 @@ export class TerminalCanvas implements DrawingSurface {
   private bottom = -Infinity;
   readonly reflowed = new Set<string>();
 
-  constructor(private readonly format: TextExportFormat) {}
+  constructor(private readonly format: TextExportFormat, private readonly textFormat: TextFormat = 'plain') {}
 
   private point(point: Point): Point {
     const x = Math.round((point.x + this.origin.x) / cellWidth);
@@ -174,8 +186,11 @@ export class TerminalCanvas implements DrawingSurface {
     this.symbol({ x: x + size / 2, y }, { public: '+', private: '-', protected: '#', package: '~' }[visibility]);
   }
 
-  text(value: string, x: number, top: number, _size?: number, align: 'left' | 'center' | 'right' = 'center'): void {
-    for (const [index, caption] of terminalLines(value).entries()) {
+  text(
+    value: string, x: number, top: number, _size?: number, align: 'left' | 'center' | 'right' = 'center',
+    options: { textFormat?: TextFormat } = {},
+  ): void {
+    for (const [index, caption] of terminalLines(value, options.textFormat ?? this.textFormat).entries()) {
       const width = terminalWidth(caption);
       if (!width) continue;
       enforceExtent(width, 1);

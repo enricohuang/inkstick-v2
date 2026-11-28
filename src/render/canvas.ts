@@ -2,7 +2,8 @@ import { createRequire } from 'node:module';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
 import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
-import { escapeXml, FONT_SIZE, type TextMetrics } from './text.js';
+import type { TextFormat } from '../model.js';
+import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { richSvg } from './rich-svg.js';
 
 export interface Point { x: number; y: number; }
@@ -165,9 +166,10 @@ export class Canvas {
   text(
     value: string, x: number, top: number, size = FONT_SIZE,
     align: 'left' | 'center' | 'right' = 'center',
-    style: { italic?: boolean; underline?: boolean } = {},
+    { textFormat, ...style }: { italic?: boolean; underline?: boolean; textFormat?: TextFormat } = {},
   ): void {
-    const layout = this.backend.text.richLine?.(value, size, style);
+    const metrics = textMetricsFor(this.backend.text, textFormat);
+    const layout = metrics.richLine?.(value, size, style);
     if (layout?.marked) {
       this.parts.push(richSvg(layout, x, top, align, this.backend.ink, face => {
         if (face.family !== this.backend.text.family) this.usedFaces.set(face.family, face);
@@ -175,9 +177,9 @@ export class Canvas {
       return;
     }
     const anchor = { left: 'start', center: 'middle', right: 'end' }[align];
-    const y = top + this.backend.text.baseline(size);
+    const y = top + metrics.baseline(size);
     const decoration = (style.italic ? ' font-style="italic"' : '') + (style.underline ? ' text-decoration="underline"' : '');
-    this.parts.push(`<text x="${x}" y="${y}" font-family="${this.backend.text.family}" font-size="${size}" text-anchor="${anchor}" fill="${this.backend.ink}"${decoration}>${escapeXml(value)}</text>`);
+    this.parts.push(`<text x="${x}" y="${y}" font-family="${metrics.family}" font-size="${size}" text-anchor="${anchor}" fill="${this.backend.ink}"${decoration}>${escapeXml(value)}</text>`);
   }
 
   svg(width: number, height: number): string {

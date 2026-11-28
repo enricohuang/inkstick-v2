@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { create, type Font } from 'fontkit';
 import { getVerticalOffset } from './vendor/excalidraw.js';
+import type { TextFormat } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import type { RichLayout } from './rich-layout.js';
 
@@ -15,7 +16,12 @@ export interface TextMetrics {
   measure(value: string, size?: number): number;
   baseline(size: number): number;
   authoredLines?(value: string, width: number, size: number): string[];
+  forFormat?(format: TextFormat): TextMetrics;
   richLine?(value: string, size: number, defaults?: RichStyle): RichLayout;
+}
+
+export function textMetricsFor(text: TextMetrics, format?: TextFormat): TextMetrics {
+  return format ? text.forFormat?.(format) ?? text : text;
 }
 
 export function xmlVisibleText(value: string): string {

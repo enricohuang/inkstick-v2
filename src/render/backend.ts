@@ -3,7 +3,7 @@ import type { PreprocessOptions } from '../preprocess/types.js';
 import type { Options } from 'roughjs/bin/core.js';
 import { excalidrawTextMetrics, inkstickTextMetrics, type TextMetrics } from './text.js';
 import { generateRoughOptions } from './vendor/excalidraw.js';
-import { richTextMetrics } from './rich-layout.js';
+import { formattedTextMetrics } from './rich-layout.js';
 
 export const rendererNames = ['inkstick', 'excalidraw'] as const;
 export type RendererName = typeof rendererNames[number];
@@ -30,7 +30,7 @@ export interface RenderingBackend {
 }
 
 export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain'): RenderingBackend {
-  const formatText = (text: TextMetrics) => format === 'creole' ? richTextMetrics(text) : text;
+  const formatText = (text: TextMetrics) => formattedTextMetrics(text, format);
   if (name === 'excalidraw') {
     return {
       id: name,

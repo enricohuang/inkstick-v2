@@ -10,7 +10,7 @@ import { planExportPages } from './export-pages.js';
 import { paintGraph, placeGraph } from './graph.js';
 import { layoutSequencePage } from './sequence-pages.js';
 import { paintSequence, placeSequence, type SequenceLayout } from './sequence.js';
-import { TerminalCanvas, terminalMetrics, textExportFormats, type CellViewport, type TextExportFormat } from './terminal-canvas.js';
+import { TerminalCanvas, terminalTextMetrics, textExportFormats, type CellViewport, type TextExportFormat } from './terminal-canvas.js';
 import { measureTiming, paintTiming } from './timing.js';
 
 export { textExportFormats, type TextExportFormat } from './terminal-canvas.js';
@@ -58,18 +58,19 @@ function drawing(
   model: Diagram, layout: Picture, format: TextExportFormat,
   paint: (canvas: TerminalCanvas, document: ReturnType<typeof documentLayout>) => void,
 ): TextView {
-  const canvas = new TerminalCanvas(format);
-  const document = documentLayout(model, layout, terminalMetrics);
+  const canvas = new TerminalCanvas(format, model.textFormat);
+  const document = documentLayout(model, layout, terminalTextMetrics(model.textFormat));
   paint(canvas, document);
   return { canvas, viewport: canvas.viewport(document.width, document.height) };
 }
 
 function sequenceDrawing(diagram: SequenceDiagram, format: TextExportFormat): TextDrawing {
-  const measured = placeSequence(diagram, terminalMetrics);
+  const metrics = terminalTextMetrics(diagram.textFormat);
+  const measured = placeSequence(diagram, metrics);
   const count = (measured.pageBreaks?.length ?? 0) + 1;
   const logical = count > 1 || sequenceHasPageTemplates(diagram);
   const draw = (view: SequenceDiagram, layout: SequenceLayout) =>
-    drawing(view, layout, format, (canvas, document) => paintSequence(view, layout, document, canvas, terminalMetrics));
+    drawing(view, layout, format, (canvas, document) => paintSequence(view, layout, document, canvas, metrics));
   return {
     logicalCount: logical ? count : 0,
     draw(index) {
@@ -85,12 +86,13 @@ function sequenceDrawing(diagram: SequenceDiagram, format: TextExportFormat): Te
 
 async function prepareDrawing(diagram: Diagram, format: TextExportFormat): Promise<TextDrawing> {
   if (diagram.type === 'sequence') return sequenceDrawing(diagram, format);
+  const metrics = terminalTextMetrics(diagram.textFormat);
   if (diagram.type === 'timing') {
-    const layout = measureTiming(diagram, terminalMetrics);
+    const layout = measureTiming(diagram, metrics);
     return { logicalCount: 0, draw: () =>
       drawing(diagram, layout, format, (canvas, document) => paintTiming(diagram, layout, document, canvas)) };
   }
-  const layout = await placeGraph(diagram, terminalMetrics);
+  const layout = await placeGraph(diagram, metrics);
   return { logicalCount: 0, draw: () =>
     drawing(diagram, layout, format, (canvas, document) => paintGraph(diagram, layout, document, canvas)) };
 }
