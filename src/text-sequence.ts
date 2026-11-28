@@ -83,7 +83,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   };
   let umlVersion: string | undefined;
   let ignoreNewpages = false;
-  let envelope: 'none' | 'open' | 'closed' = 'none';
+  let opening: number | undefined;
+  let closing: number | undefined;
 
   const add = (id: string, location: SourceLocation, label?: string, kind?: Participant['kind']) => {
     const index = ids.get(id);
@@ -117,15 +118,15 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         severity: 'error', code: 'text-syntax', path: '$', location, message, hint, ...details,
       }, lines)],
     });
-    if (/^@startuml$/i.test(line) && envelope === 'none' && nodes.length === 0) {
-      envelope = 'open';
+    if (/^@startuml$/i.test(line) && !opening && nodes.length === 0) {
+      opening = location.line;
       continue;
     }
-    if (/^@enduml$/i.test(line) && envelope === 'open') {
-      envelope = 'closed';
+    if (/^@enduml$/i.test(line) && opening && !closing) {
+      closing = location.line;
       continue;
     }
-    if (envelope === 'closed') return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
+    if (closing) return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
     const match = signal.exec(line);
     const uml = !match ? readUmlEditionDeclaration(line, location, lines, sourceMap) : undefined;
     if (uml) {
@@ -352,7 +353,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     return fail('Expected a message with a sender and receiver.', 'Write an arrow such as Reader -> Library: lookup.');
   }
 
-  if (envelope === 'open') {
+  if (opening && !closing) {
     return { ok: false, diagnostics: [withSourceContext({
       severity: 'error', code: 'text-syntax', path: '$', message: 'Expected @enduml.',
       hint: 'Close the @startuml envelope.',
@@ -372,8 +373,28 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const order = [...participantOrder];
   reorderIndexedLocations(sourceMap, 'participants', order);
   const participants = order.map(index => nodes[index]!);
+  // Adjacent markers after PlantUML Sources envelope extraction express
+  // an intentional empty drawing. Retained physical blank rows have a
+  // distinct native reader outcome. Edition declarations are model metadata.
+  // https://plantuml.com/sources
+  if (opening && closing && !participants.length && !events.length) {
+    const firstBodyLine = opening + 1;
+    const body = lines.slice(opening, closing - 1).filter((row, index) =>
+      !row.trimStart().startsWith("'") && sourceMap.umlVersion?.line !== firstBodyLine + index);
+    if (!body.length) sourceMap.emptyView = { line: opening, column: 1 };
+    else if (body.every(row => !row.trim())) return {
+      ok: false, diagnostics: [...diagnostics, withSourceContext({
+        severity: 'error', code: 'text-syntax', path: '$', location: { line: firstBodyLine, column: 1 },
+        message: 'An empty UML envelope contains retained blank body rows.',
+        hint: 'Remove the blank rows between @startuml and @enduml, or add diagram content. JSON/builders can use emptyView: true.',
+      }, lines)],
+    };
+  }
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
+    ok: true, input: { version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,
+      ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }),
+      ...(sourceMap.emptyView && { emptyView: true }),
+    },
     sourceMap, diagnostics, sourceStyleFamily: 'sequence',
   };
 }

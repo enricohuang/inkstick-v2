@@ -72,3 +72,6 @@ from its caller and has an empty definition registry. If a receipt raises an
 error after emitting rows, compilation reports the error and later envelopes
 can still use the emitted prefix. Close preprocessing conditionals with
 `!endif` to retain the definition's closing marker.
+
+An import that emits no rows can leave an [intentional empty interaction](empty-interactions.md)
+when the importing UML envelope contains no retained body rows.
