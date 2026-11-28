@@ -27,6 +27,7 @@ const examples = new Map([
   ['document-contrast', 'document-contrast.json'],
   ['document-spacing', 'document-spacing.json'],
   ['document-wrapping', 'document-wrapping.json'],
+  ['document-outline-wrapping', 'document-outline-wrapping.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

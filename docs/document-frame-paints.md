@@ -106,3 +106,13 @@ npm run examples -- document-wrapping
 ```
 
 [Wrapping example](../examples/document-wrapping.json)
+
+Creole lists and trees also wrap at a positive `wrapWidth`. Continuations
+align under the item text and share its indentation. A number, bullet, or
+tree branch stub appears once for each authored item. Try the
+[outline example](../examples/document-outline-wrapping.json).
+[PlantUML Creole, List and Tree](https://plantuml.com/creole)
+
+```sh
+npm run examples -- document-outline-wrapping
+```

@@ -1,8 +1,9 @@
-import type { RichDocument, RichTable } from '../rich-blocks.js';
+import type { RichDocument, RichList, RichTable, RichTree } from '../rich-blocks.js';
 import type { RichRun, RichStyle } from '../rich-text.js';
 import type { RichLine, RichPrimitive } from './rich-layout.js';
 
 type Shape = (runs: RichRun[], size?: number, defaults?: RichStyle) => RichLine;
+type ProseRows = (runs: RichRun[], size?: number, width?: number) => RichLine[];
 const cellPadding = 8;
 const treeIndent = 16;
 
@@ -56,6 +57,44 @@ function rowWidth(rows: RichLine[]): RichLine[] {
   return rows.map(row => ({ ...row, width }));
 }
 
+/** PlantUML “Creole”, List and Tree. Take the indentation and prefix
+ * from the authored item before fitting its prose. Wrapped rows share
+ * that hanging indent. Only the first row draws a bullet or branch stub.
+ * https://plantuml.com/creole */
+function wrappedOutline(block: RichList | RichTree, width: number, size: number, shape: Shape, proseRows: ProseRows): RichLine[] {
+  const rows = block.items.flatMap(item => {
+    const prefix = 'number' in item && item.number !== undefined
+      ? shape([{ text: `${item.number}.`, style: {} }]) : undefined;
+    const clearance = 24 * item.level + Math.max(0, (prefix?.width ?? 0) - 16);
+    return proseRows(item.runs, size, Math.max(1, width - clearance)).map((row, index) => {
+      const line = indent(row, clearance);
+      const primitives: RichPrimitive[] = [];
+      const first = index === 0;
+      const stem = clearance - 12;
+      const branchY = size * .65;
+      if ('branches' in item) {
+        if (item.continues || first) primitives.push({ kind: 'line', x1: stem, y1: 0,
+          x2: stem, y2: item.continues ? line.height : branchY });
+        if (first) primitives.push({ kind: 'line', x1: stem, y1: branchY, x2: clearance - 3, y2: branchY });
+        for (const level of item.branches) {
+          const x = 24 * level - 12;
+          primitives.push({ kind: 'line', x1: x, y1: 0, x2: x, y2: line.height });
+        }
+      } else if (first) {
+        if (!prefix) primitives.push({ kind: 'circle', x: stem, y: branchY, radius: 2 });
+        else {
+          const baseline = Math.max(size, ...row.runs.map(run => run.baseline));
+          const x = clearance - prefix.width - 8;
+          const y = baseline - prefix.runs[0]!.baseline;
+          line.runs.unshift(...prefix.runs.map(run => ({ ...run, x: run.x + x, baseline: run.baseline + y })));
+        }
+      }
+      return { ...line, kind: block.kind, primitives };
+    });
+  });
+  return rowWidth(rows);
+}
+
 function tabs(value: string): string {
   let column = 0;
   let expanded = '';
@@ -70,7 +109,7 @@ function tabs(value: string): string {
 /** Project the public Creole blocks using the same shaped runs used for
  * ordinary captions. Table columns and tree stems depend on group geometry. */
 export function placeRichBlocks(
-  document: RichDocument, size: number, shape: Shape, proseRows: (runs: RichRun[], size?: number) => RichLine[],
+  document: RichDocument, size: number, shape: Shape, proseRows: ProseRows, wrapWidth = 0,
 ): RichLine[] {
   return document.blocks.flatMap(block => {
     switch (block.kind) {
@@ -85,12 +124,14 @@ export function placeRichBlocks(
         return proseRows(rows, headingSize).map(row => ({ ...row, kind: 'heading' }));
       }
       case 'list':
+        if (wrapWidth) return wrappedOutline(block, wrapWidth, size, shape, proseRows);
         return rowWidth(block.items.map(item => ({
           ...indent(shape([{ text: item.number === undefined ? '• ' : item.number + '. ', style: {} }, ...item.runs]),
             Math.max(0, item.level - 1) * treeIndent),
           kind: 'list',
         })));
       case 'tree':
+        if (wrapWidth) return wrappedOutline(block, wrapWidth, size, shape, proseRows);
         return rowWidth(block.items.map(item => {
           const content = indent(shape(item.runs), item.level * treeIndent);
           const x = item.level * treeIndent - 8, middle = content.height / 2;

@@ -15,7 +15,8 @@ interface PlacedRun extends RichRun {
 
 export type RichPrimitive =
   | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke?: string; strokeWidth?: number; dash?: string }
-  | { kind: 'rect'; x: number; y: number; width: number; height: number; fill: string };
+  | { kind: 'rect'; x: number; y: number; width: number; height: number; fill: string }
+  | { kind: 'circle'; x: number; y: number; radius: number };
 
 export interface RichLine {
   width: number;
@@ -200,11 +201,11 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
     if (!hasRichBlock(value)) return;
     const document = parseRichDocument(value);
     const shape = (runs: RichRun[], rowSize = size, rowDefaults = defaults) => placeLine(runs, base, rowSize, rowDefaults);
-    const lines = placeRichBlocks(document, size, shape, (runs, rowSize = size) => {
+    const lines = placeRichBlocks(document, size, shape, (runs, rowSize = size, width = wrapWidth) => {
       const rows = newLines(runs);
-      return (wrapWidth ? rows.flatMap(row => wrapLine(row, wrapWidth, base, rowSize, defaults)) : rows)
+      return (width ? rows.flatMap(row => wrapLine(row, width, base, rowSize, defaults)) : rows)
         .map(row => shape(row, rowSize));
-    });
+    }, wrapWidth);
     const width = lines.reduce((max, row) => Math.max(max, row.width), 0);
     return { marked: document.marked, lines, width };
   };

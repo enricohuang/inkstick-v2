@@ -23,6 +23,8 @@ export function richSvg(
     for (const primitive of line.primitives ?? []) {
       if (primitive.kind === 'rect') {
         output.push(`<rect x="${left + primitive.x}" y="${y + primitive.y}" width="${primitive.width}" height="${primitive.height}" fill="${primitive.fill}"/>`);
+      } else if (primitive.kind === 'circle') {
+        output.push(`<circle cx="${left + primitive.x}" cy="${y + primitive.y}" r="${primitive.radius}" fill="${ink}"/>`);
       } else {
         const dash = primitive.dash ? ` stroke-dasharray="${primitive.dash}"` : '';
         output.push(`<line x1="${left + primitive.x1}" y1="${y + primitive.y1}" x2="${left + primitive.x2}" y2="${y + primitive.y2}" stroke="${primitive.stroke ?? ink}" stroke-width="${primitive.strokeWidth ?? 1}"${dash}/>`);

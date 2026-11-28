@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Freezer dispatch checklist",
+  "titleStyle": { "text": { "size": 25 } },
+  "legend": {
+    "text": "= Dispatch steps\n# Verify each container seal against the dispatch record\n# Record the previous storage location\n= Storage locations\n|_ Receiving area\n  |_ Cold room on the north side\n  |_ Inspection area beside bay five",
+    "textFormat": "creole",
+    "style": { "text": { "wrapWidth": 210 }, "padding": 12 },
+    "frameStyle": { "background": "#f4f7f8", "color": "#3e7180" }
+  },
+  "nodes": []
+}

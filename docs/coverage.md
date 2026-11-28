@@ -216,7 +216,8 @@ outline around the full sheet in every canonical family.
 [Document captions and legends](document-captions.md) add measured
 annotations outside the drawing and repeat them across Sequence views.
 Their [canonical styles](document-frame-paints.md) support frame patterns,
-conditional text colors, box insets and measured wrapping of prose and headings.
+conditional text colors, box insets and measured wrapping of prose,
+headings, lists and trees.
 
 [Document mainframes](mainframes.md) add a measured frame and tab
 around the family drawing with body-local coordinates.
