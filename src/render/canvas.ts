@@ -5,6 +5,7 @@ import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
 import { svgBackgroundPaint } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint } from './document-frame.js';
+import { documentPattern } from './document-pattern.js';
 import type { BackgroundPaint, FrameStyle, TextFormat } from '../model.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { richSvg } from './rich-svg.js';
@@ -92,20 +93,29 @@ export class Canvas {
   documentFrame(x: number, y: number, width: number, height: number, role: string, style: FrameStyle = {}): void {
     const key = `document:${role}`;
     const geometry = { type: 'rectangle' as const, width, height };
-    const { stroke, fill } = documentFramePaint(style, role === 'legend', this.backend.id);
+    const { stroke, fill, hatch } = documentFramePaint(style, role === 'legend', this.backend.id);
     if (fill !== undefined) {
       this.draw(this.generator.rectangle(x, y, width, height, this.options(key + ':fill', geometry, {
         fill: this.paint(fill), fillStyle: 'solid', roughness: 0, stroke: 'none', strokeWidth: 0,
       })));
     }
-    if (stroke === undefined) return;
     const dash = pageBorderDash(style);
     const pen = this.options(key, geometry, {
-      stroke: this.paint(stroke), roughness: style.roughness ?? 1,
-      strokeWidth: style.width ?? (style.line === 'bold' ? 4 : this.backend.strokeWidth), strokeLineDash: dash,
+      stroke: stroke === undefined ? 'none' : this.paint(stroke), roughness: style.roughness ?? 1,
+      strokeWidth: style.width === 0 ? this.backend.strokeWidth : style.width ?? (style.line === 'bold' ? 4 : this.backend.strokeWidth),
+      strokeLineDash: dash,
     });
+    const resolvedDash = style.dash === undefined ? pen.strokeLineDash : dash;
+    if (hatch) {
+      // The stroke styling of a hatch ink path follows the same
+      // dash convention as the perimeter. Dot geometry stays literal.
+      const pattern = documentPattern(hatch.kind, seedHash(key, this.seed), hatch.ink, hatch.width, x, y, resolvedDash);
+      this.paintDefinitions.add(pattern.definition);
+      this.parts.push(`<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${pattern.fill}"/>`);
+    }
+    if (stroke === undefined) return;
     this.draw(this.generator.rectangle(x, y, width, height, {
-      ...pen, ...(style.width !== undefined && { strokeWidth: style.width }), ...(style.dash && { strokeLineDash: dash }),
+      ...pen, ...(style.width !== undefined && { strokeWidth: style.width }), strokeLineDash: resolvedDash,
     }));
   }
 

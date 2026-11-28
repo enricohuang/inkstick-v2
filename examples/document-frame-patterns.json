@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "class",
+  "seed": 73,
+  "title": "Intake review",
+  "titleFrameStyle": { "color": "blue", "background": "#f1f7fb", "fill": "cross-hatch", "width": 2 },
+  "legend": {
+    "text": "Checked at the unloading desk",
+    "frameStyle": { "color": "red", "background": "#fff4f4", "fill": "dots", "width": 2 }
+  },
+  "caption": {
+    "text": "Figure 1. A receipt identifies a pallet.",
+    "frameStyle": { "color": "green", "fill": "dashed", "width": 0 }
+  },
+  "nodes": [{ "id": "Receipt", "kind": "class" }, { "id": "Pallet", "kind": "class" }],
+  "edges": [{ "from": "Receipt", "to": "Pallet", "kind": "association" }]
+}

@@ -28,3 +28,15 @@ Build and render the [annotated Class example](../examples/document-frame-paints
 npm run build
 npm run examples -- document-frame-paints
 ```
+
+`fill` also accepts `hachure`, `cross-hatch`, `dots`, `zigzag`,
+`dashed`, and `zigzag-line`. Pattern ink repeats from the measured
+box origin, uses the diagram seed, and can sit over a literal or
+gradient background. Line-based patterns also respect the frame’s dash
+spacing. A zero-width outline still leaves the pattern. Try the
+[pattern example](../examples/document-frame-patterns.json).
+[SVG 2 §14.3, Patterns](https://www.w3.org/TR/SVG2/pservers.html#Patterns)
+
+```sh
+npm run examples -- document-frame-patterns
+```

@@ -5,7 +5,7 @@
   "source": "https://github.com/yeun/open-color/blob/4434e648042d63656c871d966e9ad62fdef160a6/open-color.js",
   "license": "MIT",
   "licenseSha256": "62f1f7f590dd772b61fe8e07eff8c52de11d545f3ba079bc25b38a82a6ea4bae",
-  "selection": "Gray 400 and 800, and red, blue, green, yellow, orange and violet 800.",
+  "selection": "Gray 400 and 800, and red, blue, green, yellow, orange and violet 200 and 800.",
   "excalidrawSelection": "https://github.com/excalidraw/excalidraw/blob/ed10ac7dca7e40f3f4a31269b4bfba980d0db41e/packages/common/src/colors.ts",
-  "adaptation": "Palette data for document frame outlines and default legend fill."
+  "adaptation": "Palette data for document frame outlines, background washes and patterned ink."
 }

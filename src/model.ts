@@ -226,7 +226,7 @@ export type PageBorder = z.infer<typeof PageBorderSchema>;
 /** Paint for a measured document frame, independent of its lettering. */
 export const FrameStyleSchema = PageBorderSchema.extend({
   background: BackgroundPaintSchema.optional(),
-  fill: z.enum(['solid', 'none']).optional(),
+  fill: z.enum(['solid', 'hachure', 'cross-hatch', 'dots', 'zigzag', 'dashed', 'zigzag-line', 'none']).optional(),
 }).meta({ id: 'FrameStyle' });
 export type FrameStyle = z.infer<typeof FrameStyleSchema>;
 

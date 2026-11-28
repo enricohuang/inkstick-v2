@@ -22,6 +22,7 @@ const examples = new Map([
   ['document-mainframe', 'document-mainframe.json'],
   ['document-mainframe-source', 'document-mainframe.ink'],
   ['document-frame-paints', 'document-frame-paints.json'],
+  ['document-frame-patterns', 'document-frame-patterns.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],
