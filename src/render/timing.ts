@@ -89,8 +89,11 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const { from: startTime, to: endTime } = timingWindow(diagram);
   const ribbons = diagram.tracks.map(track => planTimingRibbon(track, diagram.duration, startTime, endTime, text));
   const captions = diagram.tracks.map(track => wrapMeasured(track.label ?? track.id, 260, text));
-  const rows = diagram.tracks.map((track, index) => ribbons[index] ? []
-    : track.states.map(name => ({ name, lines: wrapMeasured(timingStateLabel(track, name), 245, text) })));
+  const rows = diagram.tracks.map((track, index) => {
+    if (ribbons[index]) return [];
+    const names = track.mode === 'binary' ? ['high', 'low'] : track.states;
+    return names.map(name => ({ name, lines: wrapMeasured(timingStateLabel(track, name), 245, text) }));
+  });
   const leftLabelWidth = Math.ceil(Math.max(178, ...[...captions.flat(), ...rows.flat().flatMap(row => row.lines)].map(line => text.measure(line) + 64)));
   // PlantUML Timing, “Initial state”. The authored prelude occupies a
   // display strip before the axis, so it adds no duration to the window.
@@ -157,8 +160,9 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const compact = track.compact ?? diagram.compact ?? false;
     const ribbon = ribbonPlan && measureTimingRibbon(ribbonPlan, track,
       { start: startTime, width: plotWidth, preludeX: leftLabelWidth, preludeWidth, xAt }, text);
+    const minimumRow = compact ? 28 : track.mode === 'binary' ? 42 : 38;
     const states = rows[index]!.map(row => {
-      const height = Math.max(compact ? 28 : 38, row.lines.length * LINE_HEIGHT + 10);
+      const height = Math.max(minimumRow, row.lines.length * LINE_HEIGHT + 10);
       const placed = { ...row, y: y + height / 2 };
       y += height;
       return placed;

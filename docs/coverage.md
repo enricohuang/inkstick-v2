@@ -16,7 +16,7 @@
 | Interaction Overview | Interaction-use nodes and guarded control flow | Measured reference frames with ref tabs |
 | Flowchart | Process, terminator, decision, input/output and guarded flow | Workflow silhouettes with directed branches and loops |
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
-| Timing | Categorical state tracks, messages and duration constraints | Shared ruler, measured state captions and transitions. Compact robust, concise, and rectangle modes |
+| Timing | Categorical and binary state tracks, messages and duration constraints | Shared ruler, measured state captions and transitions. Compact robust, concise, rectangle, and binary modes |
 
 Compact source can reuse [explicit modules](preprocessing.md) across diagram
 families. The preprocessor carries physical source and include locations
@@ -196,6 +196,11 @@ time units. Export sizing applies independently.
 Concise and rectangle tracks show states as cells on a single band.
 The first and last instants can have visible cells without adding time.
 [Command queue handoff](../examples/timing-ribbons.ink)
+
+Binary tracks use two levels. Source accepts the words `low` and `high`
+or the digits `0` and `1`. Canonical JSON also represents explicit missing
+spans with hidden or gap values.
+[Cabinet switch readings](../examples/timing-binary.ink)
 
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer

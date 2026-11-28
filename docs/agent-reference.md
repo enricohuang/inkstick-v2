@@ -271,6 +271,13 @@ Explicit state catalogs apply to robust tracks. Run
 `npm run examples -- timing-ribbons` for the
 [command queue handoff](../examples/timing-ribbons.ink).
 
+Use `binary "Door input" as door` for a two-level signal and write `door is high`
+or `door is 1` to set its upper level. `low` and `0` set its lower level.
+Select a binary track explicitly with `@door` before using participant-oriented
+time assignments. Use canonical JSON gap or hidden values when the signal
+was unobserved. Run `npm run examples -- timing-binary` for the
+[cabinet switch readings](../examples/timing-binary.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

@@ -6,6 +6,7 @@ import { TextMainframe } from './text-mainframe.js';
 import { TextPageStyles } from './text-page-style.js';
 import { opensClassifierMembers, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
 import { structuralDisplay } from './text-structural-ends.js';
+import { readBinaryValue } from './text-timing-binary.js';
 import { isTimingCoordinate, TextTimingCoordinates, timingAnchor } from './text-timing-coordinates.js';
 import { readTimingHighlight } from './text-timing-highlights.js';
 import { readTimingLink, timingTrackReference } from './text-timing-links.js';
@@ -154,7 +155,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       const [, compact, rawMode, name, alias] = declaration;
       const mode = rawMode!.toLowerCase() as TimingTrack['mode'];
       if (!timingModes.includes(mode))
-        return fail('This Timing signal mode is not implemented.', 'Use a robust, concise, or rectangle track.', 'text-unsupported');
+        return fail('This Timing signal mode is not implemented.', 'Use a categorical or binary track.', 'text-unsupported');
       const quoted = name!.startsWith('"');
       if (quoted && !alias) return fail('Quoted timing tracks require an alias.', 'Write robust "Display name" as trackId.');
       if (alias && !quoted) return fail('A timing display name before as must be quoted.', 'Quote the display name.', 'text-syntax', offset(at, declaration, 3));
@@ -162,7 +163,9 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       if (tracks.has(id)) return fail('Duplicate track "' + id + '".', 'Use a distinct track ID.');
       const path = 'tracks.' + tracks.size;
       const caption = quoted ? structuralDisplay(name!, offset(at, declaration, 3), true) : undefined;
-      const track: ParsedTrack = { id, mode, label: caption?.text ?? '', states: [], initial: { kind: 'hidden' }, changes: [],
+      const binary = mode === 'binary';
+      const track: ParsedTrack = { id, mode, label: caption?.text ?? '', states: binary ? ['low', 'high'] : [],
+        initial: binary ? 'low' : { kind: 'hidden' }, changes: [],
         ...(compact && { compact: true }) };
       map[path] = map[path + '.mode'] = at;
       map[path + '.id'] = offset(at, declaration, alias ? 4 : 3);
@@ -170,7 +173,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       if (id.includes('-')) warnings.push({ severity: 'warning', code: 'timing-id-extension', path: path + '.id', location: at,
         message: 'Hyphenated timing identifiers are an Inkstick source extension.', hint: 'Use an underscore for shared native syntax.' });
       tracks.set(id, { track, path, orderedCatalog: false, captions: new Map(), changes: new Map() });
-      selected = id;
+      if (!binary) selected = id;
       continue;
     }
     const states = catalog.exec(value);
@@ -250,16 +253,25 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       const tokenAt = offset(at, transition, 2);
       const { token, caption: annotation } = splitTimingStateCaption(body, tokenAt);
       if (!token) return fail('Expected a state value after is.', 'Put a state name before the caption.');
-      const isQuoted = token.startsWith('"');
-      if (isQuoted && !wholeDisplay.test(token))
-        return fail('Invalid quoted timing text.', 'Use a complete quoted display string.', 'text-syntax', tokenAt);
-      if (!isQuoted && (token.includes('#') || (token.startsWith('{') && !/^\{(?:hidden|-)\}$/i.test(token))))
-        return fail('This timing value is not implemented.', 'Use a plain state label, quoted caption, or {hidden}.', 'text-unsupported', tokenAt);
-      const caption = structuralDisplay(token, tokenAt, isQuoted);
-      const state: TimingValue = /^\{hidden\}$/i.test(token) ? { kind: 'hidden' }
-        : token === '{-}' && draft.track.mode !== 'robust' ? { kind: 'gap' } : caption.text;
-      if (typeof state === 'string' && !state.length)
-        return fail('Expected a state value after is.', 'Use a nonempty caption.', 'text-syntax', tokenAt);
+      let state: TimingValue;
+      let caption: Display | undefined;
+      if (draft.track.mode === 'binary') {
+        const parsed = readBinaryValue(token, tokenAt, draft.path);
+        if ('error' in parsed) return failure(withSourceContext(parsed.error, lines));
+        state = parsed.state;
+        warnings.push(...parsed.warnings);
+      } else {
+        const isQuoted = token.startsWith('"');
+        if (isQuoted && !wholeDisplay.test(token))
+          return fail('Invalid quoted timing text.', 'Use a complete quoted display string.', 'text-syntax', tokenAt);
+        if (!isQuoted && (token.includes('#') || (token.startsWith('{') && !/^\{(?:hidden|-)\}$/i.test(token))))
+          return fail('This timing value is not implemented.', 'Use a plain state label, quoted caption, or {hidden}.', 'text-unsupported', tokenAt);
+        caption = structuralDisplay(token, tokenAt, isQuoted);
+        state = /^\{hidden\}$/i.test(token) ? { kind: 'hidden' }
+          : token === '{-}' && draft.track.mode !== 'robust' ? { kind: 'gap' } : caption.text;
+        if (typeof state === 'string' && !state.length)
+          return fail('Expected a state value after is.', 'Use a nonempty caption.', 'text-syntax', tokenAt);
+      }
       const { cursor } = coordinates;
       if (cursor !== undefined && draft.changes.has(cursor)) {
         warnings.push({ severity: 'warning', code: 'timing-duplicate', path: draft.path, location: at,
@@ -269,7 +281,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       }
       if (typeof state === 'string') {
         if (!draft.track.states.includes(state)) draft.track.states.push(state);
-        if (!draft.captions.has(state)) draft.captions.set(state, caption);
+        if (caption && !draft.captions.has(state)) draft.captions.set(state, caption);
       }
       if (cursor === undefined) {
         draft.track.initial = state;

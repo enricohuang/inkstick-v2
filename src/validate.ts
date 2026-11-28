@@ -568,6 +568,8 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
     const states = new Set(track.states);
     if (states.size !== track.states.length) add('duplicate-state', `${path}.states`, 'State names must be unique within a track.');
     const checkState = (state: TimingValue, field: string) => {
+      if (track.mode === 'binary' && typeof state === 'string' && state !== 'low' && state !== 'high')
+        add('signal-value', field, 'Binary and clock states are low or high.');
       if (typeof state === 'string' && !states.has(state)) add('unknown-state', field, `Unknown state "${state}".`);
     };
     checkState(track.initial, `${path}.initial`);
