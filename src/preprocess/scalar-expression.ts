@@ -1,9 +1,9 @@
 import { JsonReadError } from '../json-reader.js';
 import { ExpressionFailure } from './expression-failure.js';
-import { parseSourceInteger, sourceInteger as integer } from './integers.js';
+import { sourceInteger as integer } from './integers.js';
 import { displayValue, JsonNumber, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
-import { stringBuiltins } from './string-builtins.js';
+import { scalarBuiltins } from './scalar-builtins.js';
 
 export { ExpressionFailure } from './expression-failure.js';
 
@@ -29,12 +29,11 @@ export function truth(value: SourceValue): boolean {
 
 const sourceFunctions: Readonly<Record<string, number>> = {
   '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%str2json': 1, '%boolval': 1, '%get_variable_value': 1,
-  '%intval': 1,
 };
 
-export const sourceFunctionNames = [...Object.keys(sourceFunctions), ...stringBuiltins.keys()];
+export const sourceFunctionNames = [...Object.keys(sourceFunctions), ...scalarBuiltins.keys()];
 export const isSourceFunction = (name: string): boolean =>
-  isRuntimeFunction(name) || Object.hasOwn(sourceFunctions, name) || stringBuiltins.has(name);
+  isRuntimeFunction(name) || Object.hasOwn(sourceFunctions, name) || scalarBuiltins.has(name);
 
 function binary(op: Operator, left: SourceValue, right: SourceValue, offset: number): SourceValue {
   if (op === '&&' || op === '||') return Number(op === '&&' ? truth(left) && truth(right) : truth(left) || truth(right));
@@ -203,20 +202,19 @@ function evaluateSourceExpression(
       case 'call': {
         const { name, args, at } = node;
         if (isRuntimeFunction(name)) return runtime.evaluate(name, args.map(evaluate), at);
-        const textFunction = stringBuiltins.get(name);
-        if (textFunction) {
-          const count = textFunction.argumentCount;
+        const scalar = scalarBuiltins.get(name);
+        if (scalar) {
+          const count = scalar.argumentCount;
           const [minimum, maximum] = typeof count === 'number' ? [count, count] : count;
           if (args.length < minimum || args.length > maximum)
             throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
-          return textFunction.apply(args.map(evaluate), at);
+          return scalar.apply(args.map(evaluate), at);
         }
         if (!isSourceFunction(name))
           throw new ExpressionFailure(`Unknown preprocessing function ${name}.`, at);
         if (args.length !== sourceFunctions[name])
           throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
         const value = args[0] && evaluate(args[0]);
-        if (name === '%intval') return parseSourceInteger(displayValue(value!), at);
         if (name === '%str2json') {
           try {
             return parseSourceJson(displayValue(value!));

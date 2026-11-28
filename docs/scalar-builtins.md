@@ -1,4 +1,6 @@
-# Preprocessing string functions
+# Preprocessing scalar functions
+
+## Strings
 
 `%string(value)` returns display text, including the original spelling
 of a JSON number. `%upper(text)` and `%lower(text)` map letter case.
@@ -19,4 +21,27 @@ zone prefix and derives message captions from a shared identifier.
 ```sh
 npm run examples -- preprocess-string-labels
 node dist/cli.js preprocess examples/preprocess-string-labels.ink
+```
+
+## Integers and characters
+
+`%mod(dividend, divisor)` returns the signed remainder. A zero divisor
+produces a diagnostic. `%dec2hex(value)` returns the lowercase unsigned
+32-bit hexadecimal spelling. `%hex2dec(text)` accepts an optional ASCII
+sign, BMP decimal digits, and ASCII or fullwidth A–F. It returns zero for
+invalid or out-of-range input.
+
+`%chr(codePoint)` returns one Unicode code point and uses NUL outside
+the supported range. `%ord(text)` reads the first code point and returns
+zero for empty text. Give `%mod`, `%dec2hex`, and `%chr` authored integers
+or convert explicit JSON and string data with `%intval`. Other value
+types use zero. Canonical text can retain NUL even where SVG's visible
+text projection leaves it out.
+[PlantUML Preprocessing](https://plantuml.com/preprocessing) · [Java SE 21 Character](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Character.html#digit(char,int)) · [XML 1.0 §2.2](https://www.w3.org/TR/xml/#charsets)
+
+The [device acknowledgement](../examples/preprocess-device-code.ink)
+derives a group and its code from the authored hexadecimal bank number.
+
+```sh
+npm run examples -- preprocess-device-code
 ```

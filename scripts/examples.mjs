@@ -105,6 +105,7 @@ const examples = new Map([
   ['runtime-sampling', 'runtime-sampling.ink'],
   ['runtime-context', 'runtime-context.ink'],
   ['preprocess-string-labels', 'preprocess-string-labels.ink'],
+  ['preprocess-device-code', 'preprocess-device-code.ink'],
   ['timing-gaps', 'timing-gaps.json'],
   ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],

@@ -1,4 +1,5 @@
 import { ExpressionFailure } from './expression-failure.js';
+import type { SourceValue } from './json-values.js';
 
 export const minimumSourceInteger = -2_147_483_648;
 export const maximumSourceInteger = 2_147_483_647;
@@ -9,6 +10,10 @@ export function sourceInteger(value: number, offset: number): number {
   if (!Number.isInteger(value) || value < minimumSourceInteger || value > maximumSourceInteger)
     throw outOfRange(offset);
   return value || 0;
+}
+
+export function integerOrZero(value: SourceValue | undefined): number {
+  return typeof value === 'number' ? value : 0;
 }
 
 // Unicode 15.0.0 Decimal_Number zeros in the BMP, in code point order.
@@ -26,12 +31,18 @@ function decimalDigit(unit: number): number {
   return zero === undefined ? -1 : unit - zero;
 }
 
-/** PlantUML Preprocessing, “Builtin functions”, %intval. Java SE 21
+function hexadecimalDigit(unit: number): number {
+  const ascii = unit >= 0xff21 && unit <= 0xff46 ? unit - 0xfee0 : unit;
+  const lower = ascii | 0x20;
+  return lower >= 0x61 && lower <= 0x66 ? lower - 0x61 + 10 : -1;
+}
+
+/** PlantUML Preprocessing, “Builtin functions”, %intval and %hex2dec. Java SE 21
  * Integer.parseInt(String, int) classifies each UTF-16 unit with
  * Character.digit(char, int). Supplementary digits take two such units.
  * https://plantuml.com/preprocessing
  * https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String,int) */
-export function parseSourceInteger(text: string, offset: number): number {
+export function parseSourceInteger(text: string, offset: number, radix: 10 | 16 = 10): number {
   const negative = text.startsWith('-');
   const start = negative || text.startsWith('+') ? 1 : 0;
   const bound = negative ? -minimumSourceInteger : maximumSourceInteger;
@@ -40,9 +51,11 @@ export function parseSourceInteger(text: string, offset: number): number {
   if (start === text.length) throw invalid();
   let magnitude = 0;
   for (let index = start; index < text.length; index++) {
-    const digit = decimalDigit(text.charCodeAt(index));
+    const unit = text.charCodeAt(index);
+    let digit = decimalDigit(unit);
+    if (digit < 0 && radix === 16) digit = hexadecimalDigit(unit);
     if (digit < 0) throw invalid();
-    magnitude = magnitude * 10 + digit;
+    magnitude = magnitude * radix + digit;
     if (magnitude > bound) throw outOfRange(offset);
   }
   return negative && magnitude !== 0 ? -magnitude : magnitude;

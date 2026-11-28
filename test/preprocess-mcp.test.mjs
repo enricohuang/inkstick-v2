@@ -118,6 +118,16 @@ test('MCP lowers nested string builtins before compiling the source diagram', as
   assert.equal(result.structuredContent.model.events[0].label, 'ZONE');
 });
 
+test('MCP preserves numeric scalar evaluation and canonical controls in a rendered model', async () => {
+  const diagram = 'A -> B: %hex2dec("ａ") %ord(%chr(129517)) west%chr(0)east';
+  const answer = await call('render', { diagram, format: 'svg', metadata: true });
+  assert.equal(answer.isError, undefined);
+  assert.equal(answer.structuredContent.model.events[0].label, '10 129517 west\0east');
+  const svg = Buffer.from(answer.content[1].resource.blob, 'base64').toString();
+  assert.match(svg, /westeast/);
+  assert.deepEqual(extractDiagramMetadata(svg).model, parseText(diagram));
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});
