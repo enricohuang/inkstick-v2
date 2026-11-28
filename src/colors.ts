@@ -154,7 +154,8 @@ export const namedColors: Readonly<Record<string, string>> = {
 
 export const namedColorNames = Object.keys(namedColors);
 
-/** PlantUML's public color syntax also permits shorthand gray and hex. */
+/** PlantUML “Colors” (https://plantuml.com/color) includes 1- and
+ * 3-digit hexadecimal shorthand. */
 export function normalizeColor(value: string): string | undefined {
   const token = value.startsWith('#') ? value.slice(1) : value;
   if (value.startsWith('#') && /^[A-Fa-f0-9]+$/.test(token)) {

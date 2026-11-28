@@ -37,3 +37,13 @@ Use `renderPage` for one page, `renderPages` for a bounded result, or
 Each result's `page` describes the physical tile and `sourceExport`
 describes the original export sizing when supplied.
 [PlantUML Class guide, Splitting large files](https://plantuml.com/class-diagram) · [CSS Color 4 §6.1](https://www.w3.org/TR/css-color-4/#named-colors)
+
+Compact structural text accepts `page 2x2` and the diagram-scope
+settings `pageMargin`, `pageExternalColor` and `pageBorderColor` through
+`skinparam`. Collection export numbers a source group's tiles before
+moving to its next independent structural sheet. Select that flat output
+with `page`. Each result also carries its tile's local number.
+
+```sh
+node dist/cli.js render examples/grid-pages.ink --format png --pages all --output-dir output/dispatch
+```

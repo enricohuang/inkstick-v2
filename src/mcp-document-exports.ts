@@ -64,7 +64,8 @@ export async function renderMcpDocumentSet(diagram: unknown, options: Collection
     }
     return {
       ...output, artifact: row.artifact, sourceDocument: row.sourceDocument,
-      renderer: row.renderer, document: row.document, diagnostics: row.diagnostics, ...(row.export && { export: row.export }),
+      renderer: row.renderer, document: row.document, diagnostics: row.diagnostics, ...('export' in row && row.export && { export: row.export }),
+      ...('page' in row && { page: row.page, ...(row.sourceExport && { sourceExport: row.sourceExport }) }),
     };
   });
   const diagnostics = [...checked.diagnostics, ...encoded.flatMap(row => row.diagnostics)];

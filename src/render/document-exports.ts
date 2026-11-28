@@ -1,7 +1,8 @@
 import { posix } from 'node:path';
 import { parseDocumentSet, type DocumentSetTextOptions } from '../document-sets.js';
 import type { DocumentEntry, DocumentSet, SourcePage } from '../model.js';
-import { render, type RenderResult } from '../render.js';
+import { render, renderPageFromResult, type RenderResult } from '../render.js';
+import type { PageRenderResult } from './export-pages.js';
 import type { RenderOptions } from './backend.js';
 import { exportFormats, type ExportFormat } from './export-format.js';
 
@@ -33,12 +34,20 @@ export interface DocumentExportDescriptor {
   artifact: DocumentArtifact;
   page?: number;
 }
-export type DocumentRenderResult = RenderResult & Omit<DocumentExportDescriptor, 'page'>;
+export type DocumentRenderResult = (RenderResult | PageRenderResult) & Omit<DocumentExportDescriptor, 'page'>;
 
 interface SelectedDocument {
   entry: DocumentEntry;
   index: number;
   sourceOffset: number;
+  pages: number;
+  whole: boolean;
+}
+interface NamingRun {
+  selected: SelectedDocument;
+  stem: string;
+  first: number;
+  ordinal: number;
 }
 
 function sourceStem(name: string): string {
@@ -56,6 +65,7 @@ export class DocumentExportPlan {
   readonly count: number;
   readonly #selected: SelectedDocument[];
   readonly #format: ExportFormat;
+  readonly #runs: NamingRun[];
 
   constructor(readonly documents: DocumentSet, readonly options: DocumentExportOptions = {}) {
     this.#format = options.format ?? 'svg';
@@ -70,9 +80,19 @@ export class DocumentExportPlan {
     if (options.page !== undefined && options.pages !== undefined && options.pages !== 'auto')
       throw new RangeError('Choose a page number or pages mode, not both.');
 
-    const entries = documents.documents.map((entry, index) => ({
-      entry, index, sourceOffset: (entry.sourcePage?.number ?? 1) - 1,
-    }));
+    const whole = this.#format === 'scxml' || this.#format === 'xmi' || options.pages === 'whole' ||
+      (this.#format === 'svg' && options.page === undefined && (options.pages ?? 'auto') === 'auto');
+    const offsets = new Map<string, number>();
+    const entries = documents.documents.map((entry, index) => {
+      const grid = entry.diagram.exportOptions?.pages;
+      const pages = whole || !grid ? 1 : grid.columns * grid.rows;
+      if (!Number.isSafeInteger(pages) || pages < 1)
+        throw new RangeError('The combined document page count must be a positive safe integer.');
+      const group = entry.sourcePage?.group;
+      const sourceOffset = group ? offsets.get(group) ?? 0 : 0;
+      if (group) offsets.set(group, sourceOffset + pages);
+      return { entry, index, sourceOffset, pages, whole };
+    });
     const selector = options.document;
     if (typeof selector === 'number') {
       if (!Number.isSafeInteger(selector) || selector < 1 || selector > entries.length)
@@ -92,59 +112,97 @@ export class DocumentExportPlan {
     } else {
       this.#selected = entries;
     }
-    this.count = this.#selected.length;
+    this.count = this.#selected.reduce((total, document) => total + document.pages, 0);
+    if (!Number.isSafeInteger(this.count)) throw new RangeError('The combined document export count must be a safe integer.');
+    let unnamed = 0, ordinal = 0;
+    this.#runs = this.#selected.map(selected => {
+      const named = options.overrideNames ? undefined : selected.entry.outputName;
+      const stem = named === undefined ? options.baseName ?? documents.name ?? 'diagram' : sourceStem(named);
+      const first = named === undefined ? unnamed : selected.sourceOffset;
+      const run = { selected, stem, first, ordinal };
+      unnamed += named === undefined ? selected.pages : selected.pages - (selected.sourceOffset === 0 ? 1 : 0);
+      ordinal += selected.pages;
+      return run;
+    });
     if (options.page !== undefined && (!Number.isSafeInteger(options.page) || options.page < 1 || options.page > this.count))
       throw new RangeError(`Page must be a whole number from 1 through ${this.count}.`);
   }
 
-  *#allDescriptors(): Generator<DocumentExportDescriptor> {
-    const { options } = this;
-    const format = this.#format;
-    const whole = format === 'scxml' || format === 'xmi' || options.pages === 'whole' ||
-      (format === 'svg' && options.page === undefined && (options.pages ?? 'auto') === 'auto');
-    const used = new Set<string>();
-    let unnamed = 0;
-    for (const [index, selected] of this.#selected.entries()) {
-      const { entry, sourceOffset } = selected;
-      const named = options.overrideNames ? undefined : entry.outputName;
-      const stem = named === undefined ? options.baseName ?? this.documents.name ?? 'diagram' : sourceStem(named);
-      const first = named === undefined ? unnamed++ : sourceOffset;
-      if (named !== undefined && sourceOffset > 0) unnamed++;
-      const original = stem + suffix(first);
-      let fileName = original + '.' + format;
-      if (used.has(posix.normalize(fileName))) {
-        if (options.collisions === 'error') throw new RangeError(
-          'An output name is requested more than once. Rename the wrapper, override names, or choose collisions number/overwrite.',
-        );
-        if (options.collisions !== 'overwrite') {
-          let instance = 1;
-          while (used.has(posix.normalize(original + suffix(instance) + '.' + format))) instance++;
-          fileName = original + suffix(instance) + '.' + format;
-        }
+  /** Detect requested-name collisions as intervals, without enumerating tiles. */
+  #hasCollisions(): boolean {
+    const occupied = new Map<string, { first: number; last: number }[]>();
+    let collision = false;
+    const add = (stem: string, first: number, last: number) => {
+      const ranges = occupied.get(stem) ?? [];
+      if (ranges.some(range => first <= range.last && range.first <= last)) collision = true;
+      ranges.push({ first, last });
+      occupied.set(stem, ranges);
+    };
+    for (const run of this.#runs) {
+      const stem = posix.normalize(run.stem + '.svg').slice(0, -4);
+      const last = run.first + run.selected.pages - 1;
+      if (run.first === 0) {
+        // A primary named review_001 can overlap another document's tile.
+        const tail = stem.match(/^(.*)_([0-9]+)$/);
+        const number = Number(tail?.[2]);
+        if (tail && Number.isSafeInteger(number) && number > 0 && suffix(number) === '_' + tail[2])
+          add(tail[1]!, number, number);
+        else add(stem, 0, 0);
       }
-      used.add(posix.normalize(fileName));
-      const { id, sourceId, outputName, sourcePage } = entry;
-      yield {
-        sourceDocument: {
-          id, number: selected.index + 1, count: this.documents.documents.length,
-          ...(sourceId === undefined ? {} : { sourceId }),
-          ...(outputName === undefined ? {} : { outputName }),
-          ...(sourcePage === undefined ? {} : { sourcePage }),
-        },
-        artifact: { number: index + 1, count: this.count, fileName, format },
-        ...(!whole ? { page: 1 } : {}),
-      };
+      if (last >= 1) add(stem, Math.max(1, run.first), last);
     }
+    return collision;
   }
 
   preflight(): void {
-    if (this.options.collisions === 'error') Array.from(this.#allDescriptors());
+    if (this.options.collisions === 'error' && this.#hasCollisions()) throw new RangeError(
+      'An output name is requested more than once. Rename the wrapper, override names, or choose collisions number/overwrite.',
+    );
+  }
+
+  #descriptor(run: NamingRun, page: number, fileName: string): DocumentExportDescriptor {
+    const { selected, ordinal } = run;
+    const { id, sourceId, outputName, sourcePage } = selected.entry;
+    return {
+      sourceDocument: {
+        id, number: selected.index + 1, count: this.documents.documents.length,
+        ...(sourceId === undefined ? {} : { sourceId }), ...(outputName === undefined ? {} : { outputName }),
+        ...(sourcePage === undefined ? {} : { sourcePage }),
+      },
+      artifact: { number: ordinal + page, count: this.count, fileName, format: this.#format },
+      ...(!selected.whole && { page }),
+    };
   }
 
   *descriptors(): Generator<DocumentExportDescriptor> {
     this.preflight();
-    for (const descriptor of this.#allDescriptors()) {
-      if (this.options.page === undefined || descriptor.artifact.number === this.options.page) yield descriptor;
+    const target = this.options.page, extension = '.' + this.#format;
+    if (target !== undefined) {
+      if (this.options.collisions === 'overwrite' || !this.#hasCollisions()) {
+        const run = this.#runs.find(run => target > run.ordinal && target <= run.ordinal + run.selected.pages)!;
+        const local = target - run.ordinal;
+        yield this.#descriptor(run, local, run.stem + suffix(run.first + local - 1) + extension);
+        return;
+      }
+      if (target > 100_000) throw new RangeError(
+        'Selected export exceeds the 100000-name collision-numbering budget. Use collisions overwrite/error, overrideNames, or select one document.',
+      );
+    }
+    const used = new Set<string>();
+    for (const run of this.#runs) {
+      for (let page = 1; page <= run.selected.pages; page++) {
+        const original = run.stem + suffix(run.first + page - 1);
+        let fileName = original + extension;
+        if (this.options.collisions !== 'overwrite' && used.has(posix.normalize(fileName))) {
+          let instance = 1;
+          while (used.has(posix.normalize(original + suffix(instance) + extension))) instance++;
+          fileName = original + suffix(instance) + extension;
+        }
+        used.add(posix.normalize(fileName));
+        if (target !== undefined && run.ordinal + page !== target) continue;
+        yield this.#descriptor(run, page, fileName);
+        if (target !== undefined) return;
+      }
     }
   }
 
@@ -158,9 +216,15 @@ export function planDocumentExports(input: unknown, options: DocumentExportOptio
 }
 
 async function* renderPlan(plan: DocumentExportPlan): AsyncGenerator<DocumentRenderResult> {
-  for (const { sourceDocument, artifact } of plan.descriptors()) {
-    const result = await render(plan.entry(sourceDocument.id).diagram, plan.options);
-    yield { ...result, sourceDocument, artifact };
+  let id: string | undefined;
+  let image: RenderResult | undefined;
+  for (const { sourceDocument, artifact, page } of plan.descriptors()) {
+    if (id !== sourceDocument.id) {
+      id = sourceDocument.id;
+      image = await render(plan.entry(id).diagram, plan.options);
+    }
+    const output = page === undefined ? image! : renderPageFromResult(image!, page);
+    yield { ...output, sourceDocument, artifact };
   }
 }
 

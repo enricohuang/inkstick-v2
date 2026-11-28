@@ -14,7 +14,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const events: Message[] = [];
   const ids = new Map<string, number>();
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
-  const sizing = new TextExportSizing(lines, sourceMap);
+  const sizing = new TextExportSizing(lines, sourceMap, true);
   let umlVersion: string | undefined;
   let envelope: 'none' | 'open' | 'closed' = 'none';
 
