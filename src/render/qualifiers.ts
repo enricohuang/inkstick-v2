@@ -1,7 +1,7 @@
 import type { ElkPort } from 'elkjs/lib/elk-api.js';
 import type { Direction, GraphDiagram, Port } from '../model.js';
 import { memberLine } from '../members.js';
-import type { Canvas } from './canvas.js';
+import type { DrawingSurface } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { moveOrthogonalEnd } from './orthogonal-ends.js';
 import { classifierBody } from './templates.js';
@@ -87,7 +87,7 @@ export function attachQualifiers(qualifiers: readonly PlacedQualifier[], edges: 
   }
 }
 
-export function drawQualifier(canvas: Canvas, qualifier: PlacedQualifier, edgeId: string): void {
+export function drawQualifier(canvas: DrawingSurface, qualifier: PlacedQualifier, edgeId: string): void {
   const { id, end, owner, x, y, width, height, lines } = qualifier;
   canvas.group(`data-qualifier-edge="${escapeXml(edgeId)}" data-qualifier-owner="${escapeXml(owner)}" data-qualifier-end="${end}"`, () => {
     canvas.rectangle(x, y, width, height, id);

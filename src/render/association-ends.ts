@@ -1,5 +1,5 @@
 import type { DiagramEdge, RelationshipEndLabels } from '../model.js';
-import { Canvas, type Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedEdgeLabel, PlacedNode } from './graph.js';
 import { LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 
@@ -58,7 +58,7 @@ function terminalGeometry(adornment: Terminal | undefined, points: readonly Poin
 }
 
 export function drawAssociationTerminals(
-  canvas: Canvas,
+  canvas: DrawingSurface,
   adornments: TerminalSet,
   points: readonly Point[],
   key: string,

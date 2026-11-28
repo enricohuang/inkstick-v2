@@ -1,5 +1,5 @@
 import type { DiagramNode, Direction } from '../model.js';
-import type { Canvas, Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import { drawSmallStateSymbol, fitSmallStateSymbol, smallStateSymbols, stateConnectionPoint } from './state-pseudostates.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
@@ -75,7 +75,7 @@ function cornerRadius(node: PlacedNode): number {
   return Math.min(node.node.kind === 'action' || node.node.kind === 'state' ? 14 : 30, node.width / 2, node.height / 2);
 }
 
-export function drawWorkflow(canvas: Canvas, node: PlacedNode): void {
+export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode): void {
   const { id, kind } = node.node;
   const { x, y, width, height } = node;
   canvas.group(`data-node="${escapeXml(id)}" data-kind="${kind}" data-workflow-shape="${kind}"`, () => {
@@ -99,7 +99,7 @@ export function drawWorkflow(canvas: Canvas, node: PlacedNode): void {
   });
 }
 
-function drawActivityBoundary(canvas: Canvas, { node, x, y, width, height }: PlacedNode): void {
+function drawActivityBoundary(canvas: DrawingSurface, { node, x, y, width, height }: PlacedNode): void {
   const center = { x: x + width / 2, y: y + height / 2 };
   // OMG UML 2.5.1 §15.3.4 distinguishes terminating the Activity from
   // terminating one flow. Paint the final ring and flow-final cross separately.

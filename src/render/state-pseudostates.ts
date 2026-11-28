@@ -1,5 +1,5 @@
 import type { DiagramNode } from '../model.js';
-import type { Canvas, Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedNode } from './graph.js';
 import { moveOrthogonalEnd } from './orthogonal-ends.js';
 import { LINE_HEIGHT } from './text.js';
@@ -16,7 +16,7 @@ const centerOf = ({ node, x, y, width, height }: PlacedNode): Point => ({
 const radiusOf = (node: DiagramNode) => node.kind === 'junction' ? 6 : 15;
 
 /** UML 2.5.1 §14.2.4.6 gives each Pseudostate kind its own visible mark. */
-export function drawSmallStateSymbol(canvas: Canvas, placed: PlacedNode): void {
+export function drawSmallStateSymbol(canvas: DrawingSurface, placed: PlacedNode): void {
   const { node } = placed;
   const center = centerOf(placed);
   if (node.kind !== 'terminate') {

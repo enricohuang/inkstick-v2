@@ -1,5 +1,5 @@
 import type { DiagramEdge } from '../model.js';
-import type { Canvas, Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge } from './graph.js';
 import type { PlacedQualifier } from './qualifiers.js';
 import { escapeXml } from './text.js';
@@ -94,7 +94,7 @@ export function placeOwnershipDots(edges: readonly PlacedEdge[], qualifiers: rea
   return dots;
 }
 /** Draw after classifier/qualifier surfaces so their fills cannot erase the accessory. */
-export function drawOwnershipDot(canvas: Canvas, dot: PlacedOwnershipDot, edge: DiagramEdge): void {
+export function drawOwnershipDot(canvas: DrawingSurface, dot: PlacedOwnershipDot, edge: DiagramEdge): void {
   const id = edge.id ?? String(dot.edgeIndex);
   canvas.group(
     `data-ownership-dot="${dot.end}" data-dot-edge="${escapeXml(id)}" data-dot-owner="${escapeXml(dot.owner)}" ` +

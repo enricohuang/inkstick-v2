@@ -1,5 +1,5 @@
 import type { DiagramNode } from '../model.js';
-import type { Canvas, Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
@@ -15,7 +15,7 @@ export function measureUseCase(
   return { node, header, width, height, headerHeight: height, compartments: [] };
 }
 
-export function drawUseCase(canvas: Canvas, node: PlacedNode): void {
+export function drawUseCase(canvas: DrawingSurface, node: PlacedNode): void {
   const { id, kind } = node.node;
   const { x, y, width, height } = node;
   const centerX = x + width / 2;

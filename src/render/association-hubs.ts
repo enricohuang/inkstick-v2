@@ -1,5 +1,5 @@
 import type { DiagramNode } from '../model.js';
-import type { Canvas, Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 
@@ -20,7 +20,7 @@ export function measureAssociationHub(node: DiagramNode, text: TextMetrics) {
   return { node, header, headerHeight: height, width, height, compartments: [], compactSymbol };
 }
 
-export function drawAssociationHub(canvas: Canvas, placed: PlacedNode): void {
+export function drawAssociationHub(canvas: DrawingSurface, placed: PlacedNode): void {
   const { node, x, y, width, header, compactSymbol } = placed;
   if (!compactSymbol) return;
   const { radius, centerY, labelY } = compactSymbol;

@@ -5,11 +5,11 @@ import { notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
-import { Canvas, type Point } from './canvas.js';
+import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import { edgeLabel, edgeViewNotation } from './edges.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
-import { documentLayout, paintDocument } from './document.js';
+import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { measureCompartments, memberCompartmentHeight, memberRowTop, type MeasuredMember } from './members.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
@@ -80,7 +80,7 @@ export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}):
   return placeGraph(diagram, getRenderingBackend(options.renderer).text);
 }
 
-async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<GraphLayout> {
+export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<GraphLayout> {
   if (!diagram.nodes.length) {
     const size = diagram.title || diagram.description ? 0 : 16;
     return { width: size, height: size, nodes: [], edges: [] };
@@ -356,8 +356,16 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const layout = await placeGraph(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed);
+  paintGraph(diagram, layout, document, canvas);
+  const { width, height } = document;
+  return { svg: canvas.svg(width, height), width, height, layout, document };
+}
+
+export function paintGraph(
+  diagram: GraphDiagram, layout: GraphLayout, document: DocumentLayout, canvas: DrawingSurface,
+): void {
   paintDocument(canvas, diagram, document);
-  canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
+  canvas.translate(document.body.x, document.body.y, () => {
     const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren).sort((a, b) => a.depth - b.depth);
     for (const node of frames) {
       if (node.regionArea) {
@@ -477,11 +485,9 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
       }
     }
   });
-  const { width, height } = document;
-  return { svg: canvas.svg(width, height), width, height, layout, document };
 }
 
-function drawInteractionReference(canvas: Canvas, { node, x, y, width, height, header }: PlacedNode): void {
+function drawInteractionReference(canvas: DrawingSurface, { node, x, y, width, height, header }: PlacedNode): void {
   // UML 2.5.1 §§17.7.4 and 17.10.1.1 use the ref tab for an
   // InteractionUse. The control-flow endpoints attach to the outer frame.
   canvas.group(`data-node="${escapeXml(node.id)}" data-kind="interaction"`, () => {
@@ -494,7 +500,7 @@ function drawInteractionReference(canvas: Canvas, { node, x, y, width, height, h
   });
 }
 
-function drawClassifierNode(canvas: Canvas, node: PlacedNode): void {
+function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
   canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.5 use rounded State outlines.
     if (node.node.kind === 'state') canvas.roundedRectangle(node.x, node.y, node.width, node.height, 14, node.node.id);
@@ -533,7 +539,7 @@ function drawClassifierNode(canvas: Canvas, node: PlacedNode): void {
   });
 }
 
-function drawDescriptionNode(canvas: Canvas, node: PlacedNode): void {
+function drawDescriptionNode(canvas: DrawingSurface, node: PlacedNode): void {
   canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
     const style = componentView(node.node);
     if (style) drawComponent(canvas, node, style);

@@ -1,5 +1,5 @@
 import type { DiagramNode, GraphDiagram } from '../model.js';
-import type { Canvas, Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import { moveOrthogonalEnd } from './orthogonal-ends.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
@@ -106,7 +106,7 @@ export function fitTemplateEndpoint(
   moveOrthogonalEnd(points, end, visible);
 }
 
-export function drawTemplate(canvas: Canvas, node: PlacedNode): void {
+export function drawTemplate(canvas: DrawingSurface, node: PlacedNode): void {
   if (!node.template) return;
   const { width, height, lines } = node.template;
   const left = node.x + node.width - width;

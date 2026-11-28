@@ -168,5 +168,5 @@ Typed native declarations cover the structural subset described in the
 [native authoring guide](native-js-authoring.txt). They use qualified native
 roles for associations, template formals and Profile applications.
 
-The [terminal text exporter](terminal-text.md) renders Sequence diagrams
-to ASCII or Unicode cell output using shared message and frame geometry.
+The [terminal text exporter](terminal-text.md) renders Sequence and
+graph-backed diagrams to ASCII or Unicode cells using shared drawing geometry.

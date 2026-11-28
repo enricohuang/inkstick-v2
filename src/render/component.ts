@@ -1,5 +1,5 @@
 import type { ComponentStyle, DiagramNode } from '../model.js';
-import type { Canvas, Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 
 export const componentGutter = 18;
@@ -11,7 +11,7 @@ export function componentView(node: DiagramNode): ComponentStyle | undefined {
 const tabRows = [12, 28];
 const tabHeight = 9;
 
-export function drawComponent(canvas: Canvas, node: PlacedNode, style: ComponentStyle): void {
+export function drawComponent(canvas: DrawingSurface, node: PlacedNode, style: ComponentStyle): void {
   const { x, y, width, height } = node;
   const key = node.node.id;
   const gutter = style === 'uml1' ? componentGutter : 0;
@@ -32,7 +32,7 @@ export function drawComponent(canvas: Canvas, node: PlacedNode, style: Component
   });
 }
 
-export function drawArtifact(canvas: Canvas, { node, x, y, width, height }: PlacedNode): void {
+export function drawArtifact(canvas: DrawingSurface, { node, x, y, width, height }: PlacedNode): void {
   canvas.rectangle(x, y, width, height, node.id);
   const left = x + width - 27;
   const top = y + 12;

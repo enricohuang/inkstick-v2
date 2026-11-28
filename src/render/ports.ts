@@ -1,6 +1,6 @@
 import type { ElkPort } from 'elkjs/lib/elk-api.js';
 import type { DiagramNode, Port } from '../model.js';
-import type { Canvas, Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import { componentGutter, componentView } from './component.js';
 import { escapeXml, wrapMeasured, type TextMetrics } from './text.js';
 
@@ -56,7 +56,7 @@ export function placedPorts(node: DiagramNode, layout: readonly ElkPort[], posit
   });
 }
 
-export function drawPorts(canvas: Canvas, owner: string, ports: readonly PlacedPort[]): void {
+export function drawPorts(canvas: DrawingSurface, owner: string, ports: readonly PlacedPort[]): void {
   for (const port of ports) {
     canvas.group(`data-port-owner="${escapeXml(owner)}" data-port="${escapeXml(port.id)}"`, () => {
       canvas.rectangle(port.x, port.y, port.width, port.height, `${owner}.${port.id}`);

@@ -41,3 +41,16 @@ font faces and physical scale have no cell representation. When contours
 overlap a caption, the caption stays visible. Colliding captions can move to
 a nearby row and produce a `terminal-reflow` diagnostic.
 [PlantUML ASCII Art format names](https://plantuml.com/ascii-art)
+
+## Render structural and workflow diagrams
+
+```sh
+node examples/terminal-class.mjs
+```
+
+The same SDK entry point accepts graph-backed Class, Object, Component,
+Composite Structure, Package, Deployment, Use Case, Profile, Activity,
+State, Communication, Interaction Overview and Flowchart diagrams. Shared
+node geometry keeps member rows, scopes, guards, and connection directions.
+Terminal shapes represent fine silhouettes and relationship ends with a
+small set of directional and shape glyphs.

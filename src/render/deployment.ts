@@ -1,5 +1,5 @@
 import type { DiagramNode } from '../model.js';
-import type { Canvas } from './canvas.js';
+import type { DrawingSurface } from './canvas.js';
 import type { PlacedNode } from './graph.js';
 
 export const deploymentBevel = 10;
@@ -8,7 +8,7 @@ export function isDeploymentNode(node: DiagramNode): boolean {
   return node.kind === 'device' || node.kind === 'execution-environment';
 }
 
-export function drawDeploymentNode(canvas: Canvas, { node, x, y, width, height }: PlacedNode): void {
+export function drawDeploymentNode(canvas: DrawingSurface, { node, x, y, width, height }: PlacedNode): void {
   const depth = deploymentBevel;
   const faceRight = x + width - depth;
   const top = y + depth;

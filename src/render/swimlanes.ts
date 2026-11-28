@@ -1,5 +1,5 @@
 import type { Direction, GraphDiagram } from '../model.js';
-import type { Canvas, Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import { edgeLabel } from './edges.js';
 import type { GraphLayout, PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
@@ -159,7 +159,7 @@ export function placeSwimlanes(
   return { nodes, edges, width: Math.ceil(end.x), height: Math.ceil(end.y) };
 }
 
-export function drawSwimlane(canvas: Canvas, node: PlacedNode): void {
+export function drawSwimlane(canvas: DrawingSurface, node: PlacedNode): void {
   const { x, y, width, height, lane } = node;
   const id = node.node.id;
   const { columns, headerSize } = lane!;
