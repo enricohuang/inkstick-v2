@@ -1,4 +1,5 @@
 import { sliceSourceSpans, sourceSpanLocation, type SourceLocation, type SourceSpan } from '../diagnostics.js';
+import { scanCallArguments } from './call-arguments.js';
 import { displayValue, JsonInteger, JsonString, type SourceValue } from './json-values.js';
 import { evaluateSourceReference, ExpressionFailure, isSourceFunction } from './scalar-expression.js';
 import type { PreprocessRuntime } from './runtime.js';
@@ -46,11 +47,22 @@ export function* expandSourceLine(
       }
     }
     if (value === undefined && !call) continue;
+    const emission: { lines?: ExpandedLine[] } = {};
     if (call || value !== null && typeof value === 'object' && !(value instanceof JsonString || value instanceof JsonInteger)) {
       try {
-        const reference = yield* evaluateSourceReference(row.raw.slice(offset), lookup, step, runtime, {
+        const source = row.raw.slice(offset);
+        const written = call && context.hasFunction(name) ? scanCallArguments(source, names.lastIndex - offset) : undefined;
+        const inline = written && context.selectsProcedure(name, written.args);
+        // Keep the suffix outside an emitting procedure's reference. Text
+        // after the call belongs to the last generated row, including dots
+        // or brackets that would be access operators in a value expression.
+        const reference = yield* evaluateSourceReference(inline ? source.slice(0, written.end) : source, lookup, step, runtime, {
           ...context,
-          bindFunction: (name, args, at, indirect) => context.bindFunction(name, args, offset + at, indirect),
+          bindFunction: (target, args, at, indirect) => {
+            if (inline && target === name && at === 0 && !indirect)
+              return context.bindSourceCall(target, args, offset, output => { emission.lines = output; });
+            return context.bindFunction(target, args, offset + at, indirect);
+          },
           expandArgument: (start, end) => context.expandArgument(offset + start, offset + end),
         });
         value = reference.value;
@@ -61,6 +73,19 @@ export function* expandSourceLine(
       }
     }
     copy(copied, offset);
+    if (emission.lines) {
+      if (!emission.lines.length) context.warnEmptyProcedure(offset);
+      for (const [index, line] of emission.lines.entries()) {
+        if (index) append('\n', [], offset);
+        append(line.raw, line.origins ?? [{ offset: 0, length: line.raw.length, location: line.location }], offset);
+      }
+      // PlantUML Preprocessing, “Void procedure”. Preserve the caller's
+      // remainder after splicing the emitted rows. A later sigil in that
+      // remainder is literal source. https://plantuml.com/preprocessing
+      copy(names.lastIndex, row.raw.length);
+      copied = row.raw.length;
+      break;
+    }
     const display = displayValue(value!);
     const location = sourceSpanLocation(row.origins, offset) ?? row.location;
     // Scan the authored row only. A generated sigil can display what

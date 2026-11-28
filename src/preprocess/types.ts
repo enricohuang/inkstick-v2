@@ -29,6 +29,10 @@ export interface SourceResourceContext {
   hasFunction: (name: string) => boolean;
   setGlobal: (name: string, value: SourceValue) => void;
   hasUnquotedFunction: (name: string) => boolean;
+  selectsProcedure: (name: string, args: readonly { name?: string }[]) => boolean;
+  bindSourceCall: (name: string, args: readonly SourceCallArgument[], at: number, emit: (lines: ExpandedLine[]) => void) =>
+    BoundSourceFunction | SourceCallIssue;
+  warnEmptyProcedure: (at: number) => void;
   expandArgument: (start: number, end: number) => SourceWork<string>;
   bindFunction: (name: string, args: readonly SourceCallArgument[], at: number, indirect?: boolean) =>
     BoundSourceFunction | SourceCallIssue;

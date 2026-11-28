@@ -25,3 +25,22 @@ perform effects such as logging or a global assignment while emitting no
 diagram statements.
 
 [PlantUML Preprocessing, Void procedure and Local variables](https://plantuml.com/preprocessing)
+
+## Splice a procedure into a row
+
+A tight procedure call can appear inside diagram text. The text before the
+call joins the first emitted row, and the text after it joins the last.
+Each segment retains the physical source location of its caller or
+definition. The remainder of that caller row stays literal.
+
+```sh
+node dist/cli.js preprocess examples/preprocess-inline-procedures.ink
+node dist/cli.js compile examples/preprocess-inline-procedures.ink
+```
+
+The example inserts an inline message label and emits a second message.
+A zero-row inline procedure preserves the surrounding text and reports
+`preprocess-inline-empty`. Use a standalone call for effects such as
+logging when the call has no diagram rows.
+
+[PlantUML Preprocessing, Void procedure](https://plantuml.com/preprocessing)

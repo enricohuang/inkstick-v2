@@ -38,7 +38,10 @@ export const preprocessingCapabilities = {
     forms: ['!function ... !endfunction', 'inline !return'], arguments: ['positional', 'keyword', 'trailing defaults'],
     scope: 'independent local frame', final: 'per signature arity', unquoted: true, reference: 'docs/preprocess-functions.md',
   },
-  procedures: { form: '!procedure ... !endprocedure', invocation: 'standalone source row', reference: 'docs/preprocess-procedures.md' },
+  procedures: {
+    form: '!procedure ... !endprocedure', invocation: ['standalone source row', 'inline source emission'],
+    reference: 'docs/preprocess-procedures.md',
+  },
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
   receipts: ['log', 'dump_memory', 'assert'],
@@ -141,6 +144,9 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
   });
 
   function warn(code: string, message: string, hint: string, location: SourceLocation, trace: SourceLocation[]): void {
+    if (diagnostics.length >= 1000)
+      failure('Preprocessing warning budget exceeded.', location, trace, 'text-unsupported',
+        'Correct repeated unresolved imports or reduce repeated compatibility fallbacks.');
     diagnostics.push({ severity: 'warning', path: '$', code, message, hint, location,
       ...(trace.length && { expansionTrace: trace }) });
   }
@@ -274,7 +280,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     return failure(`Function ${definition.name} reached its end without !return.`, firstToken(definition.row), callTrace);
   }
 
-  function bindCallable(name: string, args: readonly SourceCallArgument[]) {
+  function bindCallable<T extends { name?: string }>(name: string, args: readonly T[]) {
     const positional = args.filter(argument => argument.name === undefined);
     const keywords = new Map(args.flatMap(argument => argument.name === undefined ? [] : [[argument.name, argument] as const]));
     const definition = functions.get(name)?.find(candidate =>
@@ -290,12 +296,39 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     return { definition, bound };
   }
 
+  function bindSourceCall(
+    name: string, args: readonly SourceCallArgument[], row: ReaderLine, trace: SourceLocation[], at: number,
+    emit: (output: ExpandedLine[]) => void,
+  ) {
+    const match = bindCallable(name, args);
+    if (typeof match === 'string') return { message: match };
+    return function* () {
+      const returning = activeCallable?.kind === 'function';
+      const result = yield* invoke(match.definition, match.bound, row, trace, at);
+      if (result.kind === 'value') return result.value;
+      if (returning && result.output.length)
+        return failure('Return functions cannot emit diagram text.', origin(row, at), trace, 'text-syntax',
+          'Use a procedure for generated source; return an expression from !function.');
+      emit(result.output);
+      return '';
+    };
+  }
+
   const resourceContext = (row: ReaderLine, trace: SourceLocation[], start = 0): SourceResourceContext => ({
     file: row.location.file,
     read: (target, required) => readResource(target, row, trace, required),
     hasFunction: name => functions.has(name),
     setGlobal: (name, value) => variables.set(name, value, 'global'),
     hasUnquotedFunction: name => functions.get(name)?.some(definition => definition.unquoted) ?? false,
+    selectsProcedure(name, args) {
+      if (!functions.get(name)?.some(definition => definition.kind === 'procedure')) return false;
+      const match = bindCallable(name, args);
+      return typeof match !== 'string' && match.definition.kind === 'procedure';
+    },
+    bindSourceCall: (name, args, at, emit) => bindSourceCall(name, args, row, trace, start + at, emit),
+    warnEmptyProcedure: at => warn('preprocess-inline-empty',
+      'This inline procedure emits no rows; Inkstick preserves the surrounding text rather than the pinned native stream-reordering defect.',
+      'Keep side-effect-only procedure calls on their own line for portable source.', origin(row, start + at), trace),
     *expandArgument(from, to) {
       try {
         const expanded = yield* interpolate(row, start + from, trace, start + to);
@@ -390,17 +423,9 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     let generated: ExpandedLine[] | undefined;
     context.bindFunction = (target, args, at, indirect) => {
       if (target !== name || at !== 0 || indirect) return bindExpression(target, args, at, indirect);
-      const match = bindCallable(target, args);
-      if (typeof match === 'string') return { message: match };
-      return function* () {
-        const result = yield* invoke(match.definition, match.bound, row, trace, start);
-        if (result.kind === 'value') return result.value;
-        generated = result.output;
-        return '';
-      };
+      return context.bindSourceCall(target, args, at, expanded => { generated = expanded; });
     };
 
-    const returning = activeCallable?.kind === 'function';
     let value: SourceValue;
     try {
       value = yield* evaluateScalar(row.raw.slice(start).trimEnd(), lookup, () => tick(row, trace), runtime, context);
@@ -409,9 +434,6 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       throw new ExpressionFailure(error.message, start + error.offset, error.limit, error.hint);
     }
     if (generated) {
-      if (returning && generated.length)
-        return failure('Return functions cannot emit diagram text.', origin(row, start), trace, 'text-syntax',
-          'Use a procedure for generated source; return an expression from !function.');
       emitRows(generated, output);
     } else if (displayValue(value).length) {
       const raw = displayValue(value);
