@@ -2,14 +2,13 @@ import type { SourceLocation } from './diagnostics.js';
 import type { TimingPoint } from './model.js';
 import type { SourceMap, TextDiagramInput } from './text-source.js';
 import { structuralDisplay } from './text-structural-ends.js';
-import { timingCoordinatePrefix, type TextTimingCoordinates } from './text-timing-coordinates.js';
+import { timingCoordinatePrefix, timingTrackReference, type TextTimingCoordinates } from './text-timing-coordinates.js';
 
 type TimingText = Extract<TextDiagramInput, { type: 'timing' }>;
 type Link = { from: TimingPoint; to: TimingPoint; label: string };
 type Refusal = { message: string; hint: string; code: string; index: number };
 type SourceEnd = { name: string; index: number; expression?: string; coordinateIndex?: number; end: number };
 
-export const timingTrackReference = /[\p{L}_][\p{L}\p{N}_.-]*/u.source;
 const constraint = new RegExp('^(?:(' + timingTrackReference + '))?@(\\S+?)\\s*<->\\s*@(\\S+?)\\s*:\\s*(.*)$', 'du');
 const leftAlias = /^[\p{L}_](?:[\p{L}\p{N}_.]|-(?!-*>))*/u;
 const rightAlias = new RegExp('^' + timingTrackReference, 'u');

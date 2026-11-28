@@ -466,10 +466,13 @@ export const TimingValueSchema = z.union([
   z.strictObject({ kind: z.literal('ambiguous'), states: z.array(text.min(1)).min(2), label: text.optional() }),
 ]);
 export type TimingValue = z.infer<typeof TimingValueSchema>;
-export const TimingClockSchema = z.strictObject({
-  period: z.number().positive(), pulse: z.number().nonnegative().optional(), offset: z.number().optional(),
-  startsAt: z.number().optional(), view: z.literal('periodic').optional(),
-}).meta({ id: 'TimingClock' });
+const clockParameters = {
+  pulse: z.number().nonnegative().optional(), offset: z.number().optional(), startsAt: z.number().optional(),
+};
+export const TimingClockSchema = z.union([
+  z.strictObject({ ...clockParameters, period: z.number().positive(), view: z.literal('periodic').optional() }),
+  z.strictObject({ ...clockParameters, period: z.number().nonnegative(), view: z.literal('cycles') }),
+]).meta({ id: 'TimingClock' });
 export type TimingClock = z.infer<typeof TimingClockSchema>;
 export const TimingPointSchema = z.strictObject({ track: id, at: z.number() });
 export type TimingPoint = z.infer<typeof TimingPointSchema>;

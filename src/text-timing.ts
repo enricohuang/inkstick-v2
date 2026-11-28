@@ -8,9 +8,9 @@ import { opensClassifierMembers, type SourceMap, type TextCompilation, type Text
 import { structuralDisplay } from './text-structural-ends.js';
 import { readBinaryValue } from './text-timing-binary.js';
 import { readCategoricalValue, type TimingSourceValue } from './text-timing-categorical.js';
-import { isTimingCoordinate, TextTimingCoordinates, timingAnchor } from './text-timing-coordinates.js';
+import { isTimingCoordinate, TextTimingCoordinates, timingAnchor, timingTrackName, timingTrackReference } from './text-timing-coordinates.js';
 import { readTimingHighlight } from './text-timing-highlights.js';
-import { readTimingLink, timingTrackReference } from './text-timing-links.js';
+import { readTimingLink } from './text-timing-links.js';
 import { addTimingNote, readTimingNote, splitTimingStateCaption } from './text-timing-notes.js';
 import { readTimingIntervalPaint, splitTimingValuePaint } from './text-timing-paints.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
@@ -20,12 +20,15 @@ const modeWords = 'robust|concise|rectangle|binary|analog|clock';
 const signalHead = new RegExp('^(?:compact\\s+)?(?:' + modeWords + ')(?:\\s+(?![\\s<.>:\\[-]).*|$)', 'i');
 export const timingHeader = /^diagram\s+timing$/i;
 const displayToken = /"(?:[^"\\]|\\.)*"/.source;
-const aliasToken = '(?:' + timingTrackReference + '|\\d+(?:\\.\\d+)?)';
+const aliasToken = timingTrackName;
 const decimal = /(?:\d+(?:\.\d+)?|\.\d+)/.source;
 const signedDecimal = '[+-]?' + decimal;
 const trackDeclaration = new RegExp('^(compact\\s+)?(' + modeWords + ')\\s+(' + displayToken + '|' + aliasToken +
   ')(?:\\s+between\\s+(' + signedDecimal + ')\\s+and\\s+(' + signedDecimal + '))?' +
-  '(?:\\s+as\\s+(' + aliasToken + '))?$', 'diu');
+  '(?:\\s+as\\s+(' + aliasToken + '))?' +
+  '(?:\\s+with\\s+period\\s+(' + decimal + ')(?:\\s+pulse\\s+(' + decimal + '))?(?:\\s+offset\\s+(' + signedDecimal + '))?)?$', 'diu');
+const clockConfigurationHead = new RegExp('^(?:compact\\s+)?clock\\s+(?:' + displayToken + '|' + aliasToken +
+  ')(?:\\s+as\\s+' + aliasToken + ')?\\s+with\\s+(?=period\\b)', 'iu');
 const trackTicks = new RegExp('^(' + timingTrackReference + ')\\s+ticks\\s+num\\s+on\\s+multiple\\s+(' + decimal + ')$', 'iu');
 const trackHeight = new RegExp('^(' + timingTrackReference + ')\\s+is\\s+(' + decimal + ')\\s+pixels\\s+height$', 'iu');
 const assignment = /^(\S+)\s+is(?:\s+(.*))?$/di;
@@ -160,10 +163,10 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
 
     const declaration = trackDeclaration.exec(value);
     if (declaration) {
-      const [, compact, rawMode, name, minimum, maximum, alias] = declaration;
+      const [, compact, rawMode, name, minimum, maximum, alias, clockPeriod, pulse, phase] = declaration;
       const mode = rawMode!.toLowerCase() as TimingTrack['mode'];
-      if (!timingModes.includes(mode) || mode === 'clock')
-        return fail('This Timing signal mode is not implemented.', 'Use a categorical, binary, or analog track.', 'text-unsupported');
+      if (!timingModes.includes(mode))
+        return fail('This Timing signal mode is not implemented.', 'Use a categorical, binary, clock or analog track.', 'text-unsupported');
       const quoted = name!.startsWith('"');
       if (quoted && !alias) return fail('Quoted timing tracks require an alias.', 'Write robust "Display name" as trackId.');
       const analog = mode === 'analog';
@@ -173,9 +176,9 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       if (tracks.has(id)) return fail('Duplicate track "' + id + '".', 'Use a distinct track ID.');
       const path = 'tracks.' + tracks.size;
       const caption = quoted ? structuralDisplay(name!, offset(at, declaration, 3), true) : undefined;
-      const binary = mode === 'binary';
-      const track: ParsedTrack = { id, mode, states: binary ? ['low', 'high'] : [],
-        initial: binary ? 'low' : { kind: 'hidden' }, changes: [],
+      const digital = mode === 'binary' || mode === 'clock';
+      const track: ParsedTrack = { id, mode, states: digital ? ['low', 'high'] : [],
+        initial: digital ? 'low' : { kind: 'hidden' }, changes: [],
         ...(compact && { compact: true }) };
       if (caption || !analog || alias) track.label = caption?.text ?? (analog ? name! : '');
       map[path] = map[path + '.mode'] = at;
@@ -188,12 +191,35 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
         track.range = { min: Number(minimum), max: Number(maximum) };
         map[path + '.range'] = at;
       }
+      if (clockPeriod !== undefined) {
+        const values = [[clockPeriod, 7], [pulse, 8], [phase, 9]] as const;
+        for (const [rawValue, group] of values) {
+          if (rawValue !== undefined && !Number.isFinite(Number(rawValue))) {
+            const field = group === 7 ? 'period' : group === 8 ? 'pulse' : 'offset';
+            return fail('Clock ' + field + ' must be finite.', 'Use a representable finite clock parameter.', 'text-syntax', offset(at, declaration, group));
+          }
+        }
+        const period = Number(clockPeriod);
+        const phaseOffset = Number(phase ?? 0);
+        const pulseWidth = pulse === undefined ? undefined : Number(pulse) || period / 2;
+        track.clock = { period, ...(pulseWidth !== undefined && { pulse: pulseWidth }),
+          ...(phase !== undefined && { offset: phaseOffset }), startsAt: phaseOffset, view: 'cycles' };
+        map[path + '.clock'] = at;
+        if (mode === 'clock') coordinates.declareClock(id, period, at);
+        if (mode === 'clock' && pulse !== undefined && Number(pulse) === 0 && period > 0)
+          warnings.push({ severity: 'warning', code: 'timing-clock-pulse-default', path: path + '.clock.pulse', location: at,
+            message: 'A zero source pulse uses the default half-period pulse.',
+            hint: 'Use canonical JSON with periodic pulse 0 for a constant low signal.' });
+        if (phaseOffset < 0) warnings.push({ severity: 'warning', code: 'timing-clock-offset-extension', path: path + '.clock.offset', location: at,
+          message: 'Negative source clock offsets are an Inkstick extension. PlantUML clock source expects a nonnegative offset.',
+          hint: 'Use a nonnegative offset for shared source syntax.' });
+      }
       if (id.includes('-')) warnings.push({ severity: 'warning', code: 'timing-id-extension', path: path + '.id', location: at,
         message: 'Hyphenated timing identifiers are an Inkstick source extension.', hint: 'Use an underscore for shared native syntax.' });
       if (analog && !quoted) warnings.push({ severity: 'warning', code: 'timing-analog-declaration-extension', path, location: at,
         message: 'A bare analog display name is an Inkstick source extension.', hint: 'Write analog "Display name" as trackId for shared native syntax.' });
       tracks.set(id, { track, path, orderedCatalog: false, captions: new Map(), changes: new Map() });
-      if (!binary && !analog) selected = id;
+      if (!digital && !analog) selected = id;
       continue;
     }
     const ticks = trackTicks.exec(value);
@@ -205,6 +231,17 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       draft.track[key] = Number(sizingTrack[2]);
       map[draft.path + '.' + key] = at;
       continue;
+    }
+    const clockHead = clockConfigurationHead.exec(value);
+    if (clockHead) {
+      const configAt = clockHead[0].length;
+      const fields = value.slice(configAt).matchAll(/\b(period|pulse|offset)\b(?:\s+(\S+))?/gi);
+      for (const field of fields) {
+        const numeric = field[1]!.toLowerCase() === 'offset' ? analogDecimal : nonnegativeDecimal;
+        if (!numeric.test(field[2] ?? '')) return fail('Clock ' + field[1] + ' requires a numeric value.',
+          'Write with period 8 pulse 3 offset 2.', 'text-syntax',
+          { ...at, column: at.column + configAt + field.index + field[0].length - (field[2]?.length ?? 0) });
+      }
     }
     const states = catalog.exec(value);
     if (states) {
@@ -278,6 +315,8 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       }
       const draft = tracks.get(name);
       if (!draft) return fail(unknownTrack(name), trackHint);
+      if (draft.track.mode === 'clock') return fail('Clock assignments are derived from period, pulse and offset.',
+        'Change the clock configuration to change its waveform.', 'text-unsupported');
       const body = transition[2];
       if (!body) return fail('Expected a state value after is.', 'Write a state name or a quoted caption.');
       const tokenAt = offset(at, transition, 2);
@@ -357,7 +396,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
   }
   input.duration = window.duration;
   if (input.timeAxis === 'manual') {
-    input.timeTicks = coordinates.ticks().map(({ tick, at }, index) => {
+    input.timeTicks = coordinates.ticks(window).map(({ tick, at }, index) => {
       const slot = 'timeTicks.' + index;
       map[slot] = map[slot + '.at'] = map[slot + '.label'] = at;
       return tick;

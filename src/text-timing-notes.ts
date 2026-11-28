@@ -2,7 +2,7 @@ import type { Diagnostic, SourceLocation } from './diagnostics.js';
 import type { TimingInput } from './model.js';
 import type { SourceMap } from './text-source.js';
 import { structuralDisplay } from './text-structural-ends.js';
-import { timingTrackReference } from './text-timing-links.js';
+import { timingTrackReference } from './text-timing-coordinates.js';
 import { isTimingPaintProperty } from './text-timing-paints.js';
 
 type SourceNote = NonNullable<TimingInput['notes']>[number];

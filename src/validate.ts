@@ -594,8 +594,11 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
       if (!clock) add('clock-config', path + '.clock', 'Clock tracks require a period.');
       else {
         const pulse = clock.pulse ?? clock.period / 2;
-        if (pulse > clock.period) add('clock-config', path + '.clock.pulse', 'Clock pulse cannot exceed its period.');
-        if (pulse > 0 && pulse < clock.period) {
+        if (clock.view !== 'cycles' && pulse > clock.period)
+          add('clock-config', path + '.clock.pulse', 'Clock pulse cannot exceed its period.');
+        if (clock.view === 'cycles' && !Number.isFinite(to + 1 - Math.min(from, 0, clock.offset ?? 0)))
+          add('clock-config', path + '.clock.offset', 'Clock cycle view requires a finite plot span.');
+        if (clock.period > 0 && (clock.view === 'cycles' || (pulse > 0 && pulse < clock.period))) {
           try {
             clockCycleBounds(track, diagram.duration, from);
           } catch {

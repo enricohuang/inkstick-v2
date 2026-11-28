@@ -8,6 +8,28 @@ export interface TimingInterval {
 }
 
 export const maxClockPeriods = 2000;
+export interface ClockCyclePoint { at: number; state: 'low' | 'high'; }
+export interface ClockCycleView { paths: ClockCyclePoint[][]; repeated?: number; }
+
+/** PlantUML Timing, “Defining a timing diagram”, depicts authored clock
+ * cycles as strokes with an onset. A raw pulse may extend past its cycle.
+ * Its strokes remain usable when periodic sampling has no defined phase.
+ * https://plantuml.com/timing-diagram#defining-a-timing-diagram */
+export function clockCycleView(track: TimingTrack, endTime: number): ClockCycleView {
+  const { period, pulse = period / 2, offset = 0 } = track.clock!;
+  const paths: ClockCyclePoint[][] = [];
+  if (offset !== 0) paths.push([{ at: 0, state: 'low' }, { at: Math.min(offset, endTime), state: 'low' }]);
+  for (let at = offset, cycle = 0; at <= endTime; at += period, cycle++) {
+    if (cycle === maxClockPeriods) throw new RangeError('Cycle view exceeds 2000 periods. Use the measured clock envelope.');
+    const highEnd = Math.min(at + pulse, endTime);
+    const path: ClockCyclePoint[] = [{ at, state: 'low' }, { at, state: 'high' }, { at: highEnd, state: 'high' }];
+    paths.push(path);
+    if (at + pulse >= endTime) break;
+    path.push({ at: highEnd, state: 'low' }, { at: Math.min(at + period, endTime), state: 'low' });
+    if (period === 0) return { paths, repeated: 1000 };
+  }
+  return { paths };
+}
 
 /** PlantUML Timing, “Binary and Clock”, defines period, pulse and offset.
  * The canonical periodic phase is half-open so a falling boundary
@@ -40,8 +62,11 @@ export function clockCycleBounds(track: TimingTrack, duration: number, startTime
 }
 
 export function clockNeedsEnvelope(track: TimingTrack, duration: number, startTime = 0): boolean {
-  if (track.mode !== 'clock' || duration === 0) return false;
-  const { period, pulse = period / 2 } = track.clock!;
+  if (track.mode !== 'clock') return false;
+  const { period, pulse = period / 2, view, offset = 0 } = track.clock!;
+  // The raw path includes the stroke at its closing coordinate.
+  if (view === 'cycles') return period > 0 && Math.max(0, startTime + duration + 1 - offset) / period >= maxClockPeriods;
+  if (duration === 0) return false;
   return pulse > 0 && pulse < period && clockCycleBounds(track, duration, startTime).periods > maxClockPeriods;
 }
 
@@ -54,7 +79,11 @@ export function timingWindow(diagram: Pick<TimingDiagram, 'startTime' | 'duratio
  * “Declaring element or participant”, interpolates analog setpoints.
  * Hidden endpoints keep the trace discontinuous. https://plantuml.com/timing-diagram */
 export function timingValueAt(track: TimingTrack, at: number, startTime = 0): TimingValue {
-  if (track.mode === 'clock') return clockValueAt(track, at);
+  if (track.mode === 'clock') {
+    const { period, pulse = period / 2, startsAt, offset = 0 } = track.clock!;
+    if (period === 0 || pulse > period) return at < (startsAt ?? offset) ? 'low' : { kind: 'ambiguous', states: ['low', 'high'] };
+    return clockValueAt(track, at);
+  }
   let state = track.initial;
   let previous = startTime;
   for (const change of track.changes) {
@@ -96,6 +125,10 @@ function periodicClockIntervals(track: TimingTrack, duration: number, start: num
   const active = Math.min(end, Math.max(start, startsAt));
   const intervals: TimingInterval[] = active > start ? [{ from: start, to: active, state: 'low' }] : [];
   if (active === end) return intervals;
+  if (period === 0 || pulse > period) {
+    intervals.push({ from: active, to: end, state: { kind: 'ambiguous', states: ['low', 'high'] } });
+    return intervals;
+  }
   if (pulse === 0 || pulse === period) {
     intervals.push({ from: active, to: end, state: pulse ? 'high' : 'low' });
     return intervals;

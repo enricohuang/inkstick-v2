@@ -306,6 +306,12 @@ onset. For dense clocks, the renderer draws an envelope and `clockValueAt`
 still queries the level at an exact time. Run `npm run examples -- timing-periodic`
 for the [sampling clocks](../examples/timing-periodic.json).
 
+Compact source declares `clock "Sample clock" as sample with period 4 pulse 1 offset 2`.
+A cursor such as `@sample*3` means 12 time units from zero. The offset places
+the clock waveform. The default source pulse is half the period, including
+when the source spells `pulse 0`. Run `npm run examples -- timing-clock` for the
+[conveyor sampling cycles](../examples/timing-clock.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

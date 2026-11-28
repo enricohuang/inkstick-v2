@@ -1,6 +1,6 @@
 import { resolvePageStyle } from './page-style.js';
 import type { FrameStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
-import { analogRange, clockCycleBounds, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
+import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
   timingWindow, type TimingInterval } from '../timing.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
@@ -43,6 +43,7 @@ export interface TimingTrackLayout {
   ambiguities?: TimingAmbiguity[];
   analog?: AnalogPlacement;
   clockEnvelope?: ClockEnvelope;
+  clockCycles?: { paths: Point[][]; repeated?: number };
 }
 
 interface TimingCaption {
@@ -83,6 +84,8 @@ export interface TimingLayout {
   height: number;
   startTime: number;
   endTime: number;
+  plotStartTime?: number;
+  plotEndTime?: number;
   xOrigin: number;
   stateLabelX?: number;
   plotWidth: number;
@@ -103,6 +106,12 @@ export function layoutTiming(diagram: TimingDiagram, options: RenderOptions = {}
 
 export function measureTiming(diagram: TimingDiagram, text: TextMetrics): TimingLayout {
   const { from: startTime, to: endTime } = timingWindow(diagram);
+  const cycleTracks = diagram.tracks.filter(track => track.clock?.view === 'cycles');
+  const cycleView = cycleTracks.length > 0;
+  const plotStart = cycleTracks.reduce((first, track) => Math.min(first, track.clock!.offset ?? 0),
+    cycleView ? Math.min(startTime, 0) : startTime);
+  const plotEnd = cycleView ? endTime + 1 : endTime;
+  const plotSpan = plotEnd - plotStart;
   const ribbons = diagram.tracks.map(track => planTimingRibbon(track, diagram.duration, startTime, endTime, text));
   const analogRanges = diagram.tracks.map(track => track.mode === 'analog' ? analogRange(track) : undefined);
   const captions = diagram.tracks.map(track => wrapMeasured(track.label ?? track.id, 260, text));
@@ -129,11 +138,11 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const xOrigin = leftLabelWidth + (preludeWidth ? preludeWidth + 12 : 0);
   const plottedScale = diagram.scale;
   const instantWidths = ribbons.flatMap(plan => plan?.instant ? [plan.instant.width] : []);
-  const plotWidth = diagram.duration === 0 ? Math.max(plottedScale || instantWidths.length ? 32 : 48, ...instantWidths)
-    : plottedScale ? Math.min(20000, Math.max(1, diagram.duration / plottedScale.units * plottedScale.pixels))
+  const plotWidth = plotSpan === 0 ? Math.max(plottedScale || instantWidths.length ? 32 : 48, ...instantWidths)
+    : plottedScale ? Math.min(20000, Math.max(1, plotSpan / plottedScale.units * plottedScale.pixels))
     : Math.min(20000, Math.max(680, ...ribbons.map(plan => plan?.automaticWidth ?? 0)));
-  const scale = diagram.duration === 0 ? 0 : plotWidth / diagram.duration;
-  const xAt = (at: number) => xOrigin + Math.min(plotWidth, (at - startTime) * scale);
+  const scale = plotSpan === 0 ? 0 : plotWidth / plotSpan;
+  const xAt = (at: number) => xOrigin + Math.min(plotWidth, (at - plotStart) * scale);
   const notesByTrack = new Map<string, { note: TimingNote; index: number }[]>();
   for (const [index, note] of diagram.notes.entries()) {
     const list = notesByTrack.get(note.track) ?? [];
@@ -179,13 +188,13 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     y += topNotes.bands.height;
     const signalTop = y;
     const clockEnvelope = clockNeedsEnvelope(track, diagram.duration, startTime)
-      ? measureClockEnvelope(track, diagram, startTime, plotWidth, text) : undefined;
+      ? measureClockEnvelope(track, diagram, startTime, plotStart, plotWidth, text) : undefined;
     const ribbonPlan = ribbons[index];
     const compact = track.compact ?? diagram.compact ?? false;
     const range = analogRanges[index];
     const analog = range && { range, top: signalTop, height: track.height ?? (compact ? 90 : 130) };
     const ribbon = ribbonPlan && measureTimingRibbon(ribbonPlan, track,
-      { start: startTime, width: plotWidth, preludeX: leftLabelWidth, preludeWidth, xAt }, text);
+      { start: startTime, end: endTime, width: plotWidth, preludeX: leftLabelWidth, preludeWidth, xAt }, text);
     const minimumRow = Math.max(compact ? 28 : track.mode === 'binary' || track.mode === 'clock' ? 42 : 38,
       clockEnvelope ? clockEnvelope.lines.length * LINE_HEIGHT + 10 : 0);
     const states = rows[index]!.map(row => {
@@ -208,7 +217,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
         points: [{ x: leftLabelWidth, y }, { x: xOrigin - 12, y }],
         ...(track.prelude?.style && { style: track.prelude.style }) };
     }
-    const intervals = clockEnvelope ? [] : ribbonPlan?.intervals ?? timingIntervals(track, diagram.duration, startTime);
+    const rawClock = track.clock?.view === 'cycles';
+    const intervals = clockEnvelope || rawClock ? [] : ribbonPlan?.intervals ?? timingIntervals(track, diagram.duration, startTime);
     const ambiguities: TimingAmbiguity[] = [];
     if (!ribbon) {
       const record = (state: TimingValue, x: number, width: number, style?: FrameStyle,
@@ -228,9 +238,14 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
       if (diagram.duration === 0) record(timingValueAt(track, startTime, startTime), xOrigin, plotWidth, final ? final.style : track.initialStyle);
       else if (final?.at === endTime) record(final.state, xAt(endTime), 8, final.style, 'terminal');
     }
-    const traces = ribbon || clockEnvelope ? []
+    const cycle = rawClock && !clockEnvelope ? clockCycleView(track, plotEnd) : undefined;
+    const clockCycles = cycle && {
+      ...cycle,
+      paths: cycle.paths.map(path => path.map(point => ({ x: xAt(point.at), y: stateY[point.state]! }))),
+    };
+    const traces = ribbon || clockEnvelope || rawClock ? []
       : trackTraces(track, intervals, state => valueY(state, stateY, center, analog), startTime, endTime, xAt, xOrigin + plotWidth);
-    const points = traces.filter(trace => trace.kind === 'state').flatMap(trace => trace.points);
+    const points = clockCycles?.paths.flat() ?? traces.filter(trace => trace.kind === 'state').flatMap(trace => trace.points);
     const ordinary = typeof track.initial === 'string' && !track.initialStyle &&
       track.changes.every(change => typeof change.state === 'string' && !change.style);
     const bottomNotes = notesFor(track.id, 'bottom');
@@ -251,7 +266,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     y += 28;
     return { id: track.id, top, bottom, caption, states, stateY, points, intervals, center,
       ...(ordinary || ribbon ? {} : { traces }), ...(prelude && { prelude }), ...(ribbon && { ribbon }),
-      ...(ambiguities.length && { ambiguities }), ...(analog && { analog }), ...(clockEnvelope && { clockEnvelope }) };
+      ...(ambiguities.length && { ambiguities }), ...(analog && { analog }), ...(clockEnvelope && { clockEnvelope }),
+      ...(clockCycles && { clockCycles }) };
   });
   const trackById = new Map(diagram.tracks.map((track, index) => [track.id, { track, layout: tracks[index]! }]));
   const point = ({ track, at }: TimingPoint): Point => {
@@ -328,6 +344,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   notes.sort((a, b) => a.index - b.index);
   return {
     width, height, startTime, endTime, xOrigin, plotWidth, scale, plotBottom: y, tracks, ticks, constraints, messages,
+    ...(cycleView && { plotStartTime: plotStart, plotEndTime: plotEnd }),
     ...(preludeWidth ? { stateLabelX: leftLabelWidth - 12 } : {}),
     ...(highlights.length ? { highlights } : {}),
     ...(axisTitleY === undefined ? {} : { axisTitleY }), ...(notes.length ? { notes } : {}),
@@ -360,14 +377,15 @@ function analogTicks({ min, max }: ReturnType<typeof analogRange>, step?: number
   return Array.from({ length: count }, (_, index) => first + index * step);
 }
 
-function measureClockEnvelope(track: TimingTrack, diagram: TimingDiagram, start: number, width: number,
+function measureClockEnvelope(track: TimingTrack, diagram: TimingDiagram, start: number, plotStart: number, width: number,
   text: TextMetrics,
 ): ClockEnvelope {
   const { period, pulse = period / 2, offset = 0, startsAt } = track.clock!;
   const unit = diagram.unit;
   const label = `Repeated clock: period ${period} ${unit}, pulse ${pulse} ${unit}, offset ${offset} ${unit}` +
     (startsAt === undefined ? '' : `, starts at ${startsAt} ${unit}`);
-  return { periods: clockCycleBounds(track, diagram.duration, start).periods, from: Math.max(start, startsAt ?? start),
+  const from = track.clock!.view === 'cycles' ? Math.max(plotStart, offset) : Math.max(start, startsAt ?? start);
+  return { periods: clockCycleBounds(track, diagram.duration, start).periods, from,
     label, lines: wrapMeasured(label, Math.max(24, width - 20), text, 14) };
 }
 
@@ -455,13 +473,14 @@ export function paintTiming(
       const signalMode = model.mode === 'analog' || model.mode === 'clock' ? ` data-signal-mode="${model.mode}"` : '';
       canvas.group(`data-track="${escapeXml(track.id)}"${signalMode}`, () => {
         track.caption.forEach((line, index) => canvas.text(line, 24, track.top + index * LINE_HEIGHT, 19, 'left'));
-        for (const [index, row] of track.states.entries()) {
+        const showRules = model.clock?.view !== 'cycles' || model.stateLabels;
+        for (const [index, row] of (showRules ? track.states : []).entries()) {
           row.lines.forEach((line, lineIndex) => canvas.text(line, leftLabelX, row.y + (lineIndex - row.lines.length / 2) * LINE_HEIGHT, 14, 'right'));
           canvas.line([{ x: xOrigin, y: row.y }, { x: right, y: row.y }], `${key}:guide:${index}`, true,
             track.analog ? { line: 'dotted', width: 0.6 } : undefined);
         }
         if (model.mode === 'robust') {
-          const xAt = (at: number) => xOrigin + Math.min(plotWidth, (at - layout.startTime) * layout.scale);
+          const xAt = (at: number) => xOrigin + Math.min(plotWidth, (at - (layout.plotStartTime ?? layout.startTime)) * layout.scale);
           const fill = (x: number, to: number, y: number, style: FrameStyle, key: string) =>
             canvas.documentFrame(x, y - 8, to - x, 16, key, { fill: 'solid', ...style, width: 0 });
           const { prelude } = track;
@@ -482,9 +501,10 @@ export function paintTiming(
         }
         if (track.clockEnvelope) {
           const { periods, from, label, lines } = track.clockEnvelope;
-          const x = xOrigin + (from - layout.startTime) * layout.scale;
+          const planStart = layout.plotStartTime ?? layout.startTime;
+          const x = xOrigin + (from - planStart) * layout.scale;
           const high = track.stateY.high!, low = track.stateY.low!;
-          const before = from > layout.startTime;
+          const before = from > planStart;
           const clock = model.clock!;
           const detail = `data-clock-envelope="${periods}" data-clock-period="${clock.period}" data-clock-pulse="${clock.pulse ?? clock.period / 2}"`;
           // A bounded envelope keeps exact phase queries and visible onset
@@ -495,6 +515,10 @@ export function paintTiming(
               { color: 'gray', background: 'lightgray', fill: 'hachure' });
             lines.forEach((line, index) => canvas.text(line, (x + right) / 2, track.center + (index - lines.length / 2) * LINE_HEIGHT, 14));
           });
+        } else if (track.clockCycles) {
+          const { paths, repeated } = track.clockCycles;
+          canvas.group(`data-clock-cycle-view="true"${repeated ? ` data-clock-repeated="${repeated}"` : ''}`, () =>
+            paths.forEach((path, index) => canvas.line(path, key + ':clock-cycle:' + index)));
         } else if (track.ribbon) paintTimingRibbon(canvas, track.ribbon, track.center, key);
         else if (track.traces === undefined) canvas.line(track.points, `${key}:trace`);
         else track.traces.forEach(({ kind, points, style }, index) => {

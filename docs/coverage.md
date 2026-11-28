@@ -16,7 +16,7 @@
 | Interaction Overview | Interaction-use nodes and guarded control flow | Measured reference frames with ref tabs |
 | Flowchart | Process, terminator, decision, input/output and guarded flow | Workflow silhouettes with directed branches and loops |
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
-| Timing | Categorical, binary, analog and periodic tracks, messages and duration constraints | Shared ruler and measured signals. Compact robust, concise, rectangle, binary and analog modes |
+| Timing | Categorical, binary, analog and periodic tracks, messages and duration constraints | Shared ruler and measured signals. Compact robust, concise, rectangle, binary, analog and clock modes |
 
 Compact source can reuse [explicit modules](preprocessing.md) across diagram
 families. The preprocessor carries physical source and include locations
@@ -218,6 +218,10 @@ track height and amplitude ticks. Point annotations use the interpolated value.
 Canonical periodic clocks derive levels from their period, pulse, phase
 offset and onset. Very dense clocks display a bounded envelope.
 [Sampling clocks](../examples/timing-periodic.json)
+
+Compact clocks show their cycle strokes and support `@CLOCK*INDEX` references.
+Phase offset places the waveform independently of the reference coordinate.
+[Conveyor sampling cycles](../examples/timing-clock.ink)
 
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer

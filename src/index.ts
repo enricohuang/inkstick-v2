@@ -91,7 +91,8 @@ export { NativeAssociationIndex, type NativeAssociationReport } from './semantic
 export { edgeNotation, type EdgeNotation } from './render/edges.js';
 export { layoutTiming, type TimingLayout } from './render/timing.js';
 export {
-  analogRange, clockCycleBounds, clockNeedsEnvelope, clockValueAt, maxClockPeriods,
+  analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, clockValueAt, maxClockPeriods,
+  type ClockCyclePoint, type ClockCycleView,
   timingValueAt, timingIntervals, timingValueLabel, timingStateLabel, type TimingInterval,
 } from './timing.js';
 export {

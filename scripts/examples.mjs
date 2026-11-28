@@ -97,6 +97,7 @@ const examples = new Map([
   ['timing-paints', 'timing-paints.ink'],
   ['timing-analog', 'timing-analog.ink'],
   ['timing-periodic', 'timing-periodic.json'],
+  ['timing-clock', 'timing-clock.ink'],
   ['timing-gaps', 'timing-gaps.json'],
   ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],

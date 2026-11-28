@@ -4830,31 +4830,63 @@
       "additionalProperties": false
     },
     "TimingClock": {
-      "type": "object",
-      "properties": {
-        "period": {
-          "type": "number",
-          "exclusiveMinimum": 0
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "pulse": {
+              "type": "number",
+              "minimum": 0
+            },
+            "offset": {
+              "type": "number"
+            },
+            "startsAt": {
+              "type": "number"
+            },
+            "period": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "view": {
+              "type": "string",
+              "const": "periodic"
+            }
+          },
+          "required": [
+            "period"
+          ],
+          "additionalProperties": false
         },
-        "pulse": {
-          "type": "number",
-          "minimum": 0
-        },
-        "offset": {
-          "type": "number"
-        },
-        "startsAt": {
-          "type": "number"
-        },
-        "view": {
-          "type": "string",
-          "const": "periodic"
+        {
+          "type": "object",
+          "properties": {
+            "pulse": {
+              "type": "number",
+              "minimum": 0
+            },
+            "offset": {
+              "type": "number"
+            },
+            "startsAt": {
+              "type": "number"
+            },
+            "period": {
+              "type": "number",
+              "minimum": 0
+            },
+            "view": {
+              "type": "string",
+              "const": "cycles"
+            }
+          },
+          "required": [
+            "period",
+            "view"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "period"
-      ],
-      "additionalProperties": false
+      ]
     },
     "TimingHighlight": {
       "type": "object",

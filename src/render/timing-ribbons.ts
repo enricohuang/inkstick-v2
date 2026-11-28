@@ -58,10 +58,10 @@ export function planTimingRibbon(track: TimingTrack, duration: number, start: nu
 }
 
 export function measureTimingRibbon(plan: TimingRibbonPlan, track: TimingTrack,
-  projection: { start: number; width: number; preludeX: number; preludeWidth: number; xAt: (at: number) => number },
+  projection: { start: number; end: number; width: number; preludeX: number; preludeWidth: number; xAt: (at: number) => number },
   text: TextMetrics,
 ): TimingRibbonLayout {
-  const { start, width, preludeX, preludeWidth, xAt } = projection;
+  const { start, end, width, preludeX, preludeWidth, xAt } = projection;
   const cells: RibbonCell[] = [];
   const add = (state: TimingValue, x: number, width: number, extra?: Partial<RibbonCell>) => {
     const label = timingValueLabel(state, track);
@@ -70,10 +70,10 @@ export function measureTimingRibbon(plan: TimingRibbonPlan, track: TimingTrack,
   };
   if (plan.prelude) add(plan.prelude.state, preludeX, preludeWidth, { prelude: true, style: plan.prelude.style });
   for (const span of plan.intervals) add(span.state, xAt(span.from), xAt(span.to) - xAt(span.from), { style: span.style });
-  if (plan.instant) add(plan.instant.state, xAt(start), width, { instant: start, style: plan.instant.style });
+  if (plan.instant) add(plan.instant.state, xAt(start), Math.min(width, plan.instant.width), { instant: start, style: plan.instant.style });
   // The value at the final coordinate is an instant. Its caption
   // may extend past the plot but does not add a canonical interval.
-  if (plan.terminal) add(plan.terminal.state, xAt(start) + width, plan.terminal.width, { terminal: true, style: plan.terminal.style });
+  if (plan.terminal) add(plan.terminal.state, xAt(end), plan.terminal.width, { terminal: true, style: plan.terminal.style });
   const height = cells.reduce((maximum, cell) => Math.max(maximum, cell.lines.length * ribbonLineHeight + 16), 40);
   return { mode: plan.mode, height, cells };
 }
