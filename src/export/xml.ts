@@ -1,23 +1,23 @@
-interface XmlWriterOptions {
-  readonly format: string;
-  readonly maxBytes: number;
-  readonly maxDepth: number;
-  readonly invalid: (path: string) => never;
-}
-
-/** Deterministic XML 1.0 output with physical UTF-8 and nesting limits. */
+/** Deterministic XML 1.0 output shared by semantic exporters. */
 export class XmlWriter {
-  readonly #lines: string[] = [];
-  #bytes = 0;
-
-  constructor(private readonly options: XmlWriterOptions) {}
-
+  private readonly lines: string[] = [];
+  private bytes = 0;
+  constructor(
+    private readonly options: {
+      format: string;
+      maxBytes: number;
+      maxDepth: number;
+      invalid: (path: string) => never;
+    },
+  ) {}
   escape(value: string, path: string): string {
-    for (const character of value) {
-      const code = character.codePointAt(0)!;
-      const control = code < 32 && code !== 9 && code !== 10 && code !== 13;
-      const surrogate = code >= 0xd800 && code <= 0xdfff;
-      if (control || surrogate || code === 0xfffe || code === 0xffff) this.options.invalid(path);
+    for (const c of value) {
+      const code = c.codePointAt(0)!;
+      if (
+        ![9, 10, 13].includes(code) &&
+        (code < 32 || (code >= 0xd800 && code <= 0xdfff) || code === 0xfffe || code === 0xffff)
+      )
+        this.options.invalid(path);
     }
     return value
       .replace(/&/g, '&amp;')
@@ -29,24 +29,24 @@ export class XmlWriter {
       .replace(/\r/g, '&#13;')
       .replace(/\t/g, '&#9;');
   }
-
   attributes(values: Record<string, string | undefined>, path: string): string {
     return Object.entries(values)
       .filter((entry): entry is [string, string] => entry[1] !== undefined)
-      .map(([name, value]) => ` ${name}="${this.escape(value, path)}"`)
+      .map(([key, value]) => ` ${key}="${this.escape(value, path)}"`)
       .join('');
   }
-
   emit(depth: number, line: string): void {
-    const { format, maxBytes, maxDepth } = this.options;
-    if (depth > maxDepth) throw new RangeError(`${format} nesting exceeds ${maxDepth} levels.`);
+    if (depth > this.options.maxDepth)
+      throw new RangeError(`${this.options.format} nesting exceeds ${this.options.maxDepth} levels.`);
     const value = '  '.repeat(depth) + line + '\n';
-    this.#bytes += Buffer.byteLength(value);
-    if (this.#bytes > maxBytes) throw new RangeError(`${format} exports are limited to ${maxBytes} UTF-8 bytes.`);
-    this.#lines.push(value);
+    this.bytes += Buffer.byteLength(value);
+    if (this.bytes > this.options.maxBytes)
+      throw new RangeError(
+        `${this.options.format} exports are limited to ${this.options.maxBytes} UTF-8 bytes.`,
+      );
+    this.lines.push(value);
   }
-
   toString(): string {
-    return this.#lines.join('');
+    return this.lines.join('');
   }
 }
