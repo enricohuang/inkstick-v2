@@ -429,12 +429,12 @@ export function compileTiming(lines: readonly string[], timeZone?: string): Text
   }
   lowerTracks(tracks, input, map, start);
   const exportOptions = sizing.finish();
-  const style = pageStyles.finish(input.type, annotations.fields);
+  const style = pageStyles.finish(input.type, annotations.fields, exportOptions);
   const diagnostics = [...warnings, ...sizing.diagnostics, ...pageStyles.diagnostics];
   if (pageStyles.error) return failure(...diagnostics, pageStyles.error);
   if (diagnostics.some(diagnostic => diagnostic.severity === 'error')) return failure(...diagnostics);
   return {
-    ok: true, input: { ...input, ...annotations.fields, ...mainframe.fields, ...style, ...(exportOptions && { exportOptions }) },
+    ok: true, input: { ...input, ...annotations.fields, ...mainframe.fields, ...style },
     sourceMap: map, diagnostics, sourceStyleFamily: 'timing',
   };
 }

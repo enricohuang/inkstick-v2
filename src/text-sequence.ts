@@ -371,7 +371,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   }
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
-  const documentStyle = pageStyles.finish('sequence', annotations.fields);
+  const documentStyle = pageStyles.finish('sequence', annotations.fields, exportOptions);
   const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, frames.reverse().map(({ event, path, location }) =>
     withSourceContext({
       severity: 'warning', code: 'sequence-implicit-fragment-end', path, location,
@@ -408,7 +408,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   }
   return {
     ok: true, input: { version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,
-      ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }),
+      ...(umlVersion !== undefined && { umlVersion }),
       ...(sourceMap.emptyView && { emptyView: true }),
     },
     sourceMap, diagnostics, sourceStyleFamily: 'sequence',
