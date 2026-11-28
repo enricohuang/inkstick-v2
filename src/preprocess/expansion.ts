@@ -50,7 +50,7 @@ export function* expandSourceLine(
       try {
         const reference = yield* evaluateSourceReference(row.raw.slice(offset), lookup, step, runtime, {
           ...context,
-          bindFunction: (name, count, at) => context.bindFunction(name, count, offset + at),
+          bindFunction: (name, args, at) => context.bindFunction(name, args, offset + at),
         });
         value = reference.value;
         names.lastIndex = offset + reference.end;

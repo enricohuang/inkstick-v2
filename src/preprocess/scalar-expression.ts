@@ -11,10 +11,11 @@ export { ExpressionFailure } from './expression-failure.js';
 
 type Operator = '||' | '&&' | '==' | '!=' | '<' | '<=' | '>' | '>=' | '+' | '-' | '*' | '/' | '%';
 
+interface ScalarArgument { name?: string; value: ScalarNode }
 type ScalarNode =
   | { kind: 'literal'; at: number; value: SourceValue; json?: boolean }
   | { kind: 'name'; at: number; value: string }
-  | { kind: 'call'; at: number; name: string; args: ScalarNode[] }
+  | { kind: 'call'; at: number; name: string; args: ScalarArgument[] }
   | { kind: 'access'; at: number; source: ScalarNode; key: ScalarNode; suffix: string }
   | { kind: 'unary'; at: number; operator: '+' | '-' | '!'; value: ScalarNode }
   | { kind: 'binary'; at: number; operator: Operator; left: ScalarNode; right: ScalarNode };
@@ -142,11 +143,16 @@ function* evaluateSourceExpression(
     }
     cursor++;
     space();
-    const args: ScalarNode[] = [];
+    const args: ScalarArgument[] = [];
     if (source[cursor] !== ')') {
       for (;;) {
+        space();
         if (args.length >= 64) throw new ExpressionFailure('Call exceeds 64 arguments.', cursor, true);
-        args.push(expression(0, depth + 1));
+        if (source[cursor] === ',' || source[cursor] === ')')
+          throw new ExpressionFailure('Expected an argument.', cursor);
+        const keyword = /^(\$?[A-Za-z_]\w*)\s*=(?!=)\s*/.exec(source.slice(cursor));
+        if (keyword) cursor += keyword[0].length;
+        args.push({ ...(keyword && { name: keyword[1] }), value: expression(0, depth + 1) });
         space();
         if (source[cursor] !== ',') break;
         cursor++;
@@ -203,9 +209,9 @@ function* evaluateSourceExpression(
     }
   }
 
-  function* evaluateArguments(nodes: ScalarNode[]): SourceWork<SourceValue[]> {
+  function* evaluateArguments(args: ScalarArgument[]): SourceWork<SourceValue[]> {
     const values: SourceValue[] = [];
-    for (const node of nodes) values.push(yield* evaluate(node));
+    for (const argument of args) values.push(yield* evaluate(argument.value));
     return values;
   }
 
@@ -230,13 +236,16 @@ function* evaluateSourceExpression(
         if (!isSourceFunction(name)) {
           if (!context.hasFunction(name))
             throw new ExpressionFailure(`Preprocessing function ${name} is not implemented or defined.`, at, true);
-          const call = context.bindFunction(name, args.length, at);
-          if (!call) throw new ExpressionFailure(`No matching ${name} signature for these arguments.`, at);
-          return yield* call(yield* evaluateArguments(args));
+          const call = context.bindFunction(name, args.map(argument => ({
+            name: argument.name,
+            read: () => evaluate(argument.value),
+          })), at);
+          if (typeof call === 'string') throw new ExpressionFailure(call, at);
+          return yield* call();
         }
         if (args.length !== sourceFunctions[name])
           throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
-        const value = args[0] && (yield* evaluate(args[0]));
+        const value = args[0] && (yield* evaluate(args[0].value));
         // PlantUML Preprocessing, “Builtin functions”, %filename and
         // %dirpath. The physical module ID survives wrapper selection and
         // redirects. Split that identity without consulting the process.

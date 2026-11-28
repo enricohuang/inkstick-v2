@@ -30,3 +30,26 @@ after their declaration in the current document. Remove one with
 `!undef NAME`.
 
 [PlantUML Preprocessing, Return function and Local variables](https://plantuml.com/preprocessing)
+
+## Use defaults, keywords and overloads
+
+Put optional parameters at the end of a signature. A default is evaluated
+only when the caller omits that argument. It can use globals and parameters
+already bound in the same call.
+
+Use the declared parameter name and an equals sign for a keyword argument,
+such as `$handoff($item="Tray", $desk="Dispatch")`. Exact parameter spelling
+includes the `$` when it appears in the declaration. Positional arguments
+come before keywords. A call binds all arguments in parameter order, while
+an explicitly supplied expression still reads the caller's variables.
+
+When several signatures match, the shortest matching parameter list wins.
+Another declaration with the same name and parameter count replaces that
+signature. Other overloads stay available.
+
+```sh
+node dist/cli.js preprocess examples/preprocess-signatures.ink
+node dist/cli.js compile examples/preprocess-signatures.ink
+```
+
+[PlantUML Preprocessing, Default argument value and Keyword arguments](https://plantuml.com/preprocessing)

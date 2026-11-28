@@ -8,11 +8,16 @@ interface Branch {
   body: ProgramNode[];
 }
 
+export interface FunctionParameter {
+  name: string;
+  default?: { expression: string; offset: number };
+}
+
 export interface ReturnFunction {
   kind: 'function';
   row: ReaderLine;
   name: string;
-  parameters: string[];
+  parameters: FunctionParameter[];
   body: ProgramNode[];
 }
 
@@ -24,8 +29,8 @@ export type ProgramNode =
   | { kind: 'foreach'; row: ReaderLine; name: string; expression: string; body: ProgramNode[] };
 
 export class ProgramReadError extends SourceReadError {
-  constructor(message: string, row: ReaderLine, limited = false) {
-    const start = row.raw.length - row.raw.trimStart().length;
+  constructor(message: string, row: ReaderLine, limited = false, at?: number) {
+    const start = at ?? row.raw.length - row.raw.trimStart().length;
     super(message, sourceSpanLocation(row.origins, start) ?? row.location, undefined, limited);
   }
 }
@@ -68,20 +73,76 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
     index++;
   }
 
+  // Parameter splits obey the same nested quote/bracket boundaries as
+  // authored defaults. Keep each expression's start for later evaluation.
+  function readParameters(text: string, row: ReaderLine, opening: number) {
+    const delimiters: string[] = [];
+    const matching = { '(': ')', '[': ']', '{': '}' } as const;
+    const parameters: FunctionParameter[] = [];
+    const before = row.raw.length - row.raw.trimStart().length;
+    let quote: string | undefined;
+    let start = opening + 1;
+    let hasDefault = false;
+    const names = new Set<string>();
+
+    const add = (end: number) => {
+      const slice = text.slice(start, end);
+      const first = start + slice.length - slice.trimStart().length;
+      const spelling = slice.trim();
+      if (!spelling) throw new ProgramReadError('Expected an argument.', row, false, before + first);
+      const item = /^(\$?[A-Za-z_]\w*)(?:\s*=\s*(.*))?$/ds.exec(spelling);
+      if (!item) throw new ProgramReadError('Expected a parameter name or NAME = DEFAULT.', row);
+      const name = item[1]!;
+      const expression = item[2];
+      if (names.has(name)) throw new ProgramReadError('Duplicate parameter name.', row);
+      if (hasDefault && expression === undefined)
+        throw new ProgramReadError('Only trailing parameters may have defaults.', row);
+      if (parameters.length === 64) throw new ProgramReadError('Call exceeds 64 arguments.', row, true, before + first);
+      hasDefault ||= expression !== undefined;
+      names.add(name);
+      parameters.push({ name, ...(expression !== undefined && {
+        default: { expression, offset: before + first + item.indices![2]![0] },
+      }) });
+    };
+    for (let at = start; at < text.length; at++) {
+      const char = text[at]!;
+      if (quote) {
+        if (char === '\\') at++;
+        else if (char === quote) quote = undefined;
+        continue;
+      }
+      if (char === "'" || char === '"') {
+        quote = char;
+        continue;
+      }
+      if (Object.hasOwn(matching, char)) {
+        delimiters.push(matching[char as keyof typeof matching]);
+        if (delimiters.length > 40)
+          throw new ProgramReadError('Argument nesting exceeds 40 levels.', row, true, before + at);
+      } else if (')]}'.includes(char)) {
+        if (char === ')' && !delimiters.length) {
+          if (parameters.length || text.slice(start, at).trim()) add(at);
+          return { parameters, end: at + 1 };
+        }
+        if (delimiters.pop() !== char) throw new ProgramReadError('Mismatched argument delimiter.', row, false, before + at);
+      } else if (char === ',' && !delimiters.length) {
+        add(at);
+        start = at + 1;
+      }
+    }
+    throw new ProgramReadError('Unclosed preprocessing call.', row, false, before + opening);
+  }
+
   /** PlantUML Preprocessing, “Return function”. An inline !return
    * is a body row at its authored columns, just like a block body.
    * https://plantuml.com/preprocessing */
   function readFunction(text: string, row: ReaderLine, depth: number): ReturnFunction {
-    const header = /^!function\s+(\$?[A-Za-z_]\w*)\s*(\([^)]*\))?(.*)$/d.exec(text);
-    if (!header) throw new ProgramReadError('Invalid callable declaration.', row);
-    if (!header[2]) throw new ProgramReadError('Expected a callable parameter list.', row);
-    const list = header[2].slice(1, -1).trim();
-    const parameters = list ? list.split(',').map(parameter => parameter.trim()) : [];
-    if (parameters.some(parameter => !/^\$?[A-Za-z_]\w*$/.test(parameter)))
-      throw new ProgramReadError('Expected a parameter name.', row);
-    if (parameters.length > 64) throw new ProgramReadError('Call exceeds 64 arguments.', row, true);
-    if (new Set(parameters).size !== parameters.length) throw new ProgramReadError('Duplicate parameter name.', row);
-    const tail = header[3]!.trim();
+    const header = /^!function\s+(\$?[A-Za-z_]\w*)\s*/.exec(text);
+    if (!header) throw new ProgramReadError('Expected a callable name and parameter list.', row);
+    const opening = header[0].length;
+    if (text[opening] !== '(') throw new ProgramReadError('Expected a callable parameter list.', row);
+    const { parameters, end } = readParameters(text, row, opening);
+    const tail = text.slice(end).trim();
     const body: ProgramNode[] = [];
     if (tail) {
       if (!/^!return\s/.test(tail)) throw new ProgramReadError('Only a return function can use an inline !return.', row);

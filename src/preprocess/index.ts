@@ -15,7 +15,7 @@ import { LibrarySession } from './library-session.js';
 import { maxLibraries, maxLibraryBytes } from './library-resolvers.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeSource,
   type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult,
-  type SourceResource, type SourceResourceContext, type SourceWork } from './types.js';
+  type SourceCallArgument, type SourceResource, type SourceResourceContext, type SourceWork } from './types.js';
 
 export { includeBehaviors } from './types.js';
 export type {
@@ -33,7 +33,10 @@ export const preprocessingCapabilities = {
   includes: ['include', 'includeurl', 'include_once', 'include_many', 'includesub'],
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
   control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
-  functions: { forms: ['!function ... !endfunction', 'inline !return'], scope: 'independent local frame' },
+  functions: {
+    forms: ['!function ... !endfunction', 'inline !return'], arguments: ['positional', 'keyword', 'trailing defaults'],
+    scope: 'independent local frame', reference: 'docs/preprocess-functions.md',
+  },
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
   receipts: ['log', 'dump_memory', 'assert'],
@@ -122,7 +125,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
   const diagnostics: Diagnostic[] = [];
   const logs: PreprocessedSource['logs'] = [];
   let variables: VariableScope;
-  const functions = new Map<string, ReturnFunction>();
+  const functions = new Map<string, ReturnFunction[]>();
   let activeFunction: ReturnFunction | undefined;
   let runtime: PreprocessRuntime;
   const seen = new Set<string>();
@@ -224,7 +227,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
    * the active frame and return to its exact caller after completion.
    * https://plantuml.com/preprocessing */
   function* invoke(
-    definition: ReturnFunction, args: readonly SourceValue[], row: ReaderLine, trace: SourceLocation[], at: number,
+    definition: ReturnFunction, bound: readonly (SourceCallArgument | undefined)[], row: ReaderLine, trace: SourceLocation[], at: number,
   ): SourceWork<SourceValue> {
     tick(row, trace);
     const caller = origin(row, at);
@@ -234,10 +237,27 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     const callTrace = [...trace, caller];
     const callingScope = variables;
     const callingFunction = activeFunction;
-    variables = variables.frame();
-    activeFunction = definition;
+    const frame = callingScope.frame();
     try {
-      for (const [index, name] of definition.parameters.entries()) variables.set(name, args[index]!, 'local');
+      // Bind in declaration order. An explicit argument reads the caller's
+      // frame. A default reads the globals and already bound parameters.
+      for (const [index, parameter] of definition.parameters.entries()) {
+        const argument = bound[index];
+        let value: SourceValue;
+        if (argument) {
+          variables = callingScope;
+          activeFunction = callingFunction;
+          value = yield* argument.read();
+        } else {
+          variables = frame;
+          activeFunction = definition;
+          const { expression, offset } = parameter.default!;
+          value = yield* evaluate(definition.row, expression, offset, callTrace);
+        }
+        frame.set(parameter.name, value, 'local');
+      }
+      variables = frame;
+      activeFunction = definition;
       yield* execute(definition.body, callTrace);
     } catch (error) {
       if (error instanceof FunctionReturn) return error.value;
@@ -249,15 +269,27 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     return failure(`Function ${definition.name} reached its end without !return.`, firstToken(definition.row), callTrace);
   }
 
+  function bindFunction(name: string, args: readonly SourceCallArgument[], row: ReaderLine, trace: SourceLocation[], at: number) {
+    const positional = args.filter(argument => argument.name === undefined);
+    const keywords = new Map(args.flatMap(argument => argument.name === undefined ? [] : [[argument.name, argument] as const]));
+    const definition = functions.get(name)?.find(candidate =>
+      args.length <= candidate.parameters.length &&
+      candidate.parameters.every((parameter, index) => index < positional.length || keywords.has(parameter.name) || parameter.default) &&
+      [...keywords.keys()].every(keyword => candidate.parameters.some(parameter => parameter.name === keyword)));
+    if (!definition) return `No matching ${name} signature for these arguments.`;
+    if (positional.length + keywords.size !== args.length || args.slice(0, positional.length).some(argument => argument.name !== undefined))
+      return 'Duplicate keyword or positional argument after a keyword.';
+    const duplicate = definition.parameters.slice(0, positional.length).find(parameter => keywords.has(parameter.name));
+    if (duplicate) return `Argument ${duplicate.name} is supplied twice.`;
+    const bound = definition.parameters.map((parameter, index) => positional[index] ?? keywords.get(parameter.name));
+    return () => invoke(definition, bound, row, trace, at);
+  }
+
   const resourceContext = (row: ReaderLine, trace: SourceLocation[], start = 0): SourceResourceContext => ({
     file: row.location.file,
     read: (target, required) => readResource(target, row, trace, required),
     hasFunction: name => functions.has(name),
-    bindFunction: (name, count, at) => {
-      const definition = functions.get(name);
-      if (definition?.parameters.length !== count) return;
-      return args => invoke(definition, args, row, trace, start + at);
-    },
+    bindFunction: (name, args, at) => bindFunction(name, args, row, trace, start + at),
   });
 
   function* interpolate(row: ReaderLine, start: number, trace: SourceLocation[]) {
@@ -317,7 +349,16 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       if (node.kind === 'function') {
         if (!functions.has(node.name) && functions.size >= 1000)
           return failure('Callable registry exceeds 1000 names.', token, trace, 'text-unsupported');
-        functions.set(node.name, node);
+        const signatures = functions.get(node.name) ?? [];
+        const previous = signatures.findIndex(signature => signature.parameters.length === node.parameters.length);
+        if (previous === -1) {
+          signatures.push(node);
+          // Broad signatures with defaults follow exact shorter overloads.
+          signatures.sort((left, right) => left.parameters.length - right.parameters.length);
+        } else {
+          signatures[previous] = node;
+        }
+        functions.set(node.name, signatures);
         continue;
       }
       if (node.kind === 'conditional') {

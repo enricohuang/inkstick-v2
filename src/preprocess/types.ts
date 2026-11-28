@@ -17,12 +17,16 @@ export type SourceRequest = IncludeRequest | LibraryRequest;
 export type SourceResource = IncludeSource | SourceLibrary;
 export type SourceWork<T> = Generator<SourceRequest, T, SourceResource | undefined>;
 export type ReadSourceResource = (target: string, required?: boolean) => SourceWork<IncludeSource | undefined>;
-export type BoundSourceFunction = (args: readonly SourceValue[]) => SourceWork<SourceValue>;
+export interface SourceCallArgument {
+  name?: string;
+  read: () => SourceWork<SourceValue>;
+}
+export type BoundSourceFunction = () => SourceWork<SourceValue>;
 export interface SourceResourceContext {
   file?: string;
   read: ReadSourceResource;
   hasFunction: (name: string) => boolean;
-  bindFunction: (name: string, argumentCount: number, at: number) => BoundSourceFunction | undefined;
+  bindFunction: (name: string, args: readonly SourceCallArgument[], at: number) => BoundSourceFunction | string;
 }
 
 export interface PreprocessLimits {
