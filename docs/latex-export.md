@@ -68,6 +68,25 @@ the current clip and physical viewport. The record stays independent of
 UML identity.
 [PlantUML Creating Links in LaTeX](https://plantuml.com/latex) · [Hyperref manual, §§4.3 and 7.7](https://tug.ctan.org/macros/latex/contrib/hyperref/doc/hyperref-doc.html)
 
+Use the shared document planner to name or select TeX artifacts.
+
+```sh
+inkstick render examples/visio-documents.ink --document handoff --page 2 -o handoff.tex
+inkstick render examples/visio-documents.ink --format latex:nopreamble --document handoff --page 2 -o handoff-picture.tex
+node examples/print-tex-pages.mjs 2 > handoff.tex
+```
+
+A `.tex` filename infers standalone output. Choose `latex:nopreamble`
+for a figure. Asset-free figures can be written to stdout. Drawings
+with assets need an output path or directory. The CLI writes the PNGs
+beside the TeX file at their relative paths.
+
+`iterateLatexDocuments` streams selected authored and tiled pages.
+`renderLatexDocuments` collects at most 256 artifacts by default,
+with `maxExports` to choose a different bound. In MCP, request either
+format using `inkstick_render`. The result returns a TeX resource and
+its PNG resources with each relative path under `latex.assets`.
+
 The supported output modes follow the public PlantUML LaTeX syntax reference.
 Geometry follows the standard PGF path and paint interfaces.
 [PlantUML LaTeX support](https://plantuml.com/latex) · [PGF/TikZ Manual, §§102 and 104](https://tikz.dev/base-paths)

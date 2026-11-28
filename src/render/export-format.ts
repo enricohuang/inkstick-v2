@@ -1,25 +1,30 @@
 import { svgEpsViewport, svgToEps } from './eps.js';
 import { svgPdfViewport, svgToPdf } from './pdf.js';
 import { imageMapMimeType, svgToImageMap } from './image-map.js';
+import { latexMimeType, svgToLatex } from './latex.js';
 import { svgToVdx } from './vdx.js';
 import { svgToPng } from './png.js';
 import { svgPhysicalViewport } from './svg-viewport.js';
 import { textExportFormats, type TextExportFormat } from './terminal-canvas.js';
 
-const svgExportFormats = ['svg', 'png', 'map', 'pdf', 'eps', 'eps:text', 'vdx'] as const;
+const svgExportFormats = ['svg', 'png', 'map', 'pdf', 'eps', 'eps:text', 'vdx', 'latex', 'latex:nopreamble'] as const;
 type SvgExportFormat = typeof svgExportFormats[number];
 export const exportFormats = [...svgExportFormats, 'scxml', 'xmi', ...textExportFormats] as const;
 export type ExportFormat = typeof exportFormats[number];
 // PlantUML EPS Support, https://plantuml.com/eps, names the outline and
 // selectable modes eps and eps:text. They share one physical extension.
-export const exportExtension = (format: string) => format === 'eps:text' ? 'eps' : format;
+export const exportExtension = (format: string) => isLatexExportFormat(format) ? 'tex' : format === 'eps:text' ? 'eps' : format;
+
+export function isLatexExportFormat(format: string): format is 'latex' | 'latex:nopreamble' {
+  return format === 'latex' || format === 'latex:nopreamble';
+}
 
 export function isEpsExportFormat(format: string): format is 'eps' | 'eps:text' {
   return format === 'eps' || format === 'eps:text';
 }
 
-export function isPrintExportFormat(format: string): format is 'eps' | 'eps:text' | 'pdf' | 'vdx' {
-  return format === 'pdf' || format === 'vdx' || isEpsExportFormat(format);
+export function isPrintExportFormat(format: string): format is 'eps' | 'eps:text' | 'pdf' | 'vdx' | 'latex' | 'latex:nopreamble' {
+  return format === 'pdf' || format === 'vdx' || isEpsExportFormat(format) || isLatexExportFormat(format);
 }
 
 export function isTextExportFormat(format: string | undefined): format is TextExportFormat {
@@ -46,6 +51,12 @@ export async function encodeSvgExport(svg: string, format: SvgExportFormat, scal
     return { data: xml, mimeType, width, height, outputUnits: units, vdx: {
       shapeCount, pathCount, glyphCount, linkCount, fallbacks,
     } };
+  }
+  if (isLatexExportFormat(format)) {
+    const { tex, units, width, height, assets, fallbacks, pathCount, glyphCount, linkCount } =
+      svgToLatex(svg, { preamble: format === 'latex' });
+    return { data: tex, outputUnits: units, mimeType: latexMimeType, width, height, assets,
+      latex: { pathCount, glyphCount, linkCount, fallbacks, assets: assets.map(asset => asset.path) } };
   }
   if (isEpsExportFormat(format)) {
     const { width, height, units } = svgEpsViewport(svg);

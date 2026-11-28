@@ -11,6 +11,7 @@ import {
   getUmlBackend, supportedUmlVersions, umlProfiles, validate, validateDocumentSet, isDocumentSetInput, DocumentSetSchema, type Diagnostic, type SourceLog,
 } from './index.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
+import { visualArtifactBytes, visualAssetResources } from './mcp-visual-assets.js';
 import { maxMcpVisualBytes, renderMcpDocumentSet } from './mcp-document-exports.js';
 import { exportXmi, xmiDialects, structuralXmiFamilies } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
@@ -247,6 +248,8 @@ export function createDiagramServer(): McpServer {
         formats: exportFormats,
         pdf: { reference: 'docs/pdf-export.md', vector: true, units: 'PDF points (1/72 inch)',
           metadata: 'Passive JSON attachments', text: 'Selectable authored captions' },
+        latex: { reference: 'docs/latex-export.md', formats: ['latex', 'latex:nopreamble'],
+          units: 'TeX big points (1/72 inch)', assets: 'Relative PNG resources' },
         vdx: { reference: 'docs/vdx-export.md', format: 'vdx', units: 'Visio inches', geometry: 'Editable paths with scoped PNG islands' },
         eps: { reference: 'docs/eps-export.md', textModes: ['outlines', 'selectable'], units: 'PostScript points (1/72 inch)' },
         text: {
@@ -436,7 +439,7 @@ export function createDiagramServer(): McpServer {
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, false, sourceDiagnostics, logs);
       const image = await render(result.diagram, { renderer, metadata });
       const encoded = await encodeSvgExport(image.svg, format, scale);
-      if ((format === 'map' || isPrintExportFormat(format)) && Buffer.byteLength(encoded.data) > maxMcpVisualBytes)
+      if ((format === 'map' || isPrintExportFormat(format)) && visualArtifactBytes(encoded) > maxMcpVisualBytes)
         throw new RangeError('MCP map and print resources are limited to 64 million bytes. Select a smaller page.');
       const id = createHash('sha256').update(image.svg).digest('hex').slice(0, 16);
       const data = {
@@ -445,16 +448,19 @@ export function createDiagramServer(): McpServer {
         model: result.diagram, document: image.document, ...(image.export && { export: image.export }),
         ...(encoded.imageMap && { imageMap: encoded.imageMap }),
         ...(encoded.vdx && { vdx: encoded.vdx }),
+        ...(encoded.latex && { latex: encoded.latex }),
         ...(encoded.outputUnits && { outputUnits: encoded.outputUnits }),
         documentUnits: 'Logical SVG units before model export sizing and PNG raster scale',
       };
       const { width, height, diagnostics } = data;
       const summary = { type: 'text' as const, text: JSON.stringify({ width, height, format, diagnostics }) };
       const blob = Buffer.from(encoded.data).toString('base64');
+      const uri = `inkstick://render/${id}/diagram.${exportExtension(format)}`;
       const artifact = format === 'png'
         ? { type: 'image' as const, mimeType: encoded.mimeType, data: blob }
-        : { type: 'resource' as const, resource: { uri: `inkstick://render/${id}/diagram.${exportExtension(format)}`, mimeType: encoded.mimeType, blob } };
-      return { content: [...sourceLogContent(logs), summary, artifact], structuredContent: { ...data, ...receipts } };
+        : { type: 'resource' as const, resource: { uri, mimeType: encoded.mimeType, blob } };
+      return { content: [...sourceLogContent(logs), summary, artifact, ...visualAssetResources(uri, encoded.assets)],
+        structuredContent: { ...data, ...receipts } };
     } catch (error) {
       const diagnostics: Diagnostic[] = error instanceof DiagramError ? error.diagnostics : [{
         severity: 'error', code: 'render', path: '$', message: error instanceof Error ? error.message : String(error),

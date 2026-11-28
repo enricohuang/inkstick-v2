@@ -423,3 +423,11 @@ Use `renderVdx` for one drawing and `iterateVdxDocuments` or
 accept `format: "vdx"`. Each result is in Visio inches and includes
 measured editable paths plus separately reported media fallbacks.
 [Visio XML guide](vdx-export.md)
+
+### LaTeX and TikZ output
+
+Use `renderLatex` for one drawing or `iterateLatexDocuments` to select
+logical pages and physical tiles. CLI and `inkstick_render` accept
+`format: "latex"` for a standalone document and `"latex:nopreamble"`
+for an embeddable picture. Keep the TeX resource and its returned PNG
+files at the declared relative locations. [LaTeX guide](latex-export.md)

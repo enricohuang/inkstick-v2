@@ -25,6 +25,7 @@ export {
   renderLatex, svgToLatex, svgLatexViewport, maxLatexPagePoints, latexMimeType,
   type LatexOptions, type LatexAsset, type LatexFallback, type LatexResult, type LatexViewport, type LatexRenderResult,
 } from './render/latex.js';
+export { iterateLatexDocuments, renderLatexDocuments } from './render/latex-documents.js';
 export {
   renderVdx, svgToVdx, svgVdxViewport, vdxNamespace, vdxMimeType, maxVdxPageInches,
   type VdxOptions, type VdxViewport, type VdxResult, type VdxRenderResult, type VdxFallback,

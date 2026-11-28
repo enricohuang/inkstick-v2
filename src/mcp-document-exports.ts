@@ -1,3 +1,4 @@
+import { visualArtifactBytes, visualAssetResources } from './mcp-visual-assets.js';
 import { sourceLogContent } from './mcp-source-logs.js';
 import type { Diagnostic, SourceLog } from './diagnostics.js';
 import { createHash } from 'node:crypto';
@@ -17,6 +18,9 @@ interface CollectionRenderOptions extends DocumentExportOptions {
   scxmlProfile: ScxmlProfile;
   xmiDialect: XmiDialect;
 }
+
+type VisualResource = { type: 'image'; mimeType: string; data: string } |
+  { type: 'resource'; resource: { uri: string; mimeType: string; blob: string } };
 
 const maxExports = 64;
 const maxRasterPixels = 64_000_000;
@@ -114,7 +118,7 @@ export async function renderMcpDocumentSet(
       rasterPixels += output.width * output.height;
       if (rasterPixels > maxRasterPixels) throw new RangeError('MCP document images exceed 64 million total raster pixels.');
     }
-    if ((format === 'map' || isPrintExportFormat(format)) && (visualBytes += Buffer.byteLength(output.data)) > maxMcpVisualBytes)
+    if ((format === 'map' || isPrintExportFormat(format)) && (visualBytes += visualArtifactBytes(output)) > maxMcpVisualBytes)
       throw new RangeError('MCP map and print batches are limited to 64 million bytes. Select fewer pages/documents.');
     encoded.push({
       ...output, artifact: row.artifact, sourceDocument: row.sourceDocument,
@@ -124,7 +128,7 @@ export async function renderMcpDocumentSet(
     });
   }
   const diagnostics = [...sourceDiagnostics, ...checked.diagnostics, ...encoded.flatMap(row => row.diagnostics)];
-  const descriptions = encoded.map(({ data: _data, diagnostics: _diagnostics, ...output }) => output);
+  const descriptions = encoded.map(({ data: _data, assets: _assets, diagnostics: _diagnostics, ...output }) => output);
   const result = {
     format, renderer, scale: format === 'png' || format === 'map' ? scale : 1,
     model: authoredCollection ? model : model.documents[0]!.diagram, diagnostics,
@@ -134,6 +138,7 @@ export async function renderMcpDocumentSet(
       ...(format === 'map' || isPrintExportFormat(format) ? {
         ...(encoded[0]!.imageMap && { imageMap: encoded[0]!.imageMap }),
         ...(encoded[0]!.vdx && { vdx: encoded[0]!.vdx }),
+        ...(encoded[0]!.latex && { latex: encoded[0]!.latex }),
         ...(encoded[0]!.outputUnits && { outputUnits: encoded[0]!.outputUnits }),
         pages: descriptions,
         ...('page' in encoded[0]! && { page: encoded[0]!.page }),
@@ -148,14 +153,13 @@ export async function renderMcpDocumentSet(
     content: [
       ...sourceLogContent(logs),
       { type: 'text' as const, text: JSON.stringify({ format, outputCount: encoded.length, diagnostics }) },
-      ...encoded.map(row => {
+      ...encoded.flatMap<VisualResource>(row => {
         const bytes = Buffer.from(row.data);
-        if (format === 'png') return { type: 'image' as const, mimeType: row.mimeType, data: bytes.toString('base64') };
+        if (format === 'png') return [{ type: 'image' as const, mimeType: row.mimeType, data: bytes.toString('base64') }];
         const id = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
-        return { type: 'resource' as const, resource: {
-          uri: `inkstick://render/${id}/output-${row.artifact.number}.${exportExtension(format)}`,
-          mimeType: row.mimeType, blob: bytes.toString('base64'),
-        } };
+        const uri = `inkstick://render/${id}/output-${row.artifact.number}.${exportExtension(format)}`;
+        return [{ type: 'resource' as const, resource: { uri, mimeType: row.mimeType, blob: bytes.toString('base64') } },
+          ...visualAssetResources(uri, row.assets)];
       }),
     ],
   };

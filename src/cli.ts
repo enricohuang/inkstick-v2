@@ -29,6 +29,7 @@ import { exportXmi, xmiDialects } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
 import { encodeSvgExport, exportExtension, exportFormats, isSvgExportFormat, isTextExportFormat } from './render/export-format.js';
+import { writeRenderArtifact } from './cli-render-output.js';
 import { iterateTextDocumentExports, renderText } from './render/text-export.js';
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
 import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding } from './source-codecs.js';
@@ -73,7 +74,7 @@ const usage = `Inkstick — declarative UML diagrams
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
-  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
+  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|latex|latex:nopreamble|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
@@ -652,7 +653,10 @@ async function main(): Promise<void> {
     throw new Error('The --format, --renderer and --scale flags apply to render.');
   }
 
-  const format = values.format ?? (values.output ? extname(values.output).slice(1) : 'svg');
+  const extension = values.output ? extname(values.output).slice(1) : 'svg';
+  const format = values.format ?? (extension === 'tex' ? 'latex' : extension);
+  const writeEncoded = (artifact: Parameters<typeof writeRenderArtifact>[0], target?: string) =>
+    writeRenderArtifact(artifact, target, (data, path) => writeOutput(data, path, values.overwrite));
   const scxml = command === 'render' && format === 'scxml';
   const xmi = command === 'render' && format === 'xmi';
   const terminal = isTextExportFormat(format);
@@ -778,9 +782,9 @@ async function main(): Promise<void> {
       for await (const result of iterateDocumentExports(checked.documentSet, options)) {
         const data = await encodeSvgExport(result.svg, options.format ?? 'svg', scale);
         const path = destinations.get(result.artifact.number);
-        await writeOutput(data.data, path, values.overwrite);
-        if (path && options.format === 'vdx')
-          process.stderr.write(`Rendered ${data.width} × ${data.height} in → ${path}\n`);
+        await writeEncoded(data, path);
+        const units = data.outputUnits === 'Visio inches' ? ' in' : data.outputUnits === 'TeX big points (1/72 inch)' ? ' pt' : '';
+        if (path && units) process.stderr.write(`Rendered ${data.width} × ${data.height}${units} → ${path}\n`);
         for (const row of result.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
       }
     }
@@ -844,9 +848,11 @@ async function main(): Promise<void> {
     throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
   const image = await render(model, { renderer: values.renderer, metadata });
   const scale = values.scale === undefined ? 1 : Number(values.scale);
-  const { data, width, height, outputUnits } = await encodeSvgExport(image.svg, format, scale);
-  await writeOutput(data, output, values.overwrite);
-  if (output) process.stderr.write(`Rendered ${width} × ${height}${outputUnits === 'Visio inches' ? ' in' : outputUnits ? ' pt' : ''} → ${output}\n`);
+  const encoded = await encodeSvgExport(image.svg, format, scale);
+  const { width, height, outputUnits } = encoded;
+  const units = outputUnits === 'Visio inches' ? ' in' : outputUnits ? ' pt' : '';
+  await writeEncoded(encoded, output);
+  if (output) process.stderr.write(`Rendered ${width} × ${height}${units} → ${output}\n`);
 }
 
 await main().catch((error: unknown) => {
