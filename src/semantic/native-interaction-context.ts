@@ -26,6 +26,7 @@ export interface NativeInteractionWork {
 export interface NativeInteractionTrustedContext {
   readonly bound: SemanticWorkspaceBindings;
   readonly work: NativeInteractionWork;
+  readonly allowStateInvariants?: boolean;
 }
 export interface NativeInteractionValue {
   readonly element: UmlModelIdentity;

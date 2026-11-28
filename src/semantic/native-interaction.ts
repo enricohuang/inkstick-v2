@@ -38,6 +38,7 @@ export interface NativeInteractionFragment {
     readonly constraint: UmlModelIdentity;
     readonly specification: NativeInteractionValue;
   };
+  readonly invariant?: NativeInteractionFragment['guard'];
   readonly start?: UmlModelIdentity;
   readonly finish?: UmlModelIdentity;
   readonly refersTo?: UmlModelIdentity;
@@ -168,6 +169,7 @@ function describeFragments(
   c: NativeInteractionContext,
   root: UmlModelIdentity,
   lifelineIds: ReadonlySet<string>,
+  allowStateInvariants = false,
 ) {
   const fragments = new Map<string, NativeInteractionFragment>(),
     scopes: NativeInteractionScope[] = [],
@@ -218,7 +220,8 @@ function describeFragments(
       if (
         !occurrence &&
         !execution &&
-        !['CombinedFragment', 'InteractionUse'].includes(metaclass)
+        !['CombinedFragment', 'InteractionUse'].includes(metaclass) &&
+        !(allowStateInvariants && metaclass === 'StateInvariant')
       )
         c.fail(
           id,
@@ -231,8 +234,19 @@ function describeFragments(
         element: id,
         metaclass,
         owner: scope,
-        covered: covered(id, occurrence || execution),
+        covered: covered(id, occurrence || execution || metaclass === 'StateInvariant'),
       };
+      // UML 2.5.1 §§17.2.4.5 and 17.12.25 attach the invariant
+      // to one Lifeline. Its Constraint identifies a condition at a point.
+      if (metaclass === 'StateInvariant') {
+        const constraint = c.one(id, 'invariant', true)!;
+        if (!c.catalog.isSubtypeOf(c.node(constraint).metaclass, 'Constraint'))
+          c.fail(constraint, '', 'native-timing-invariant-kind', 'A StateInvariant requires an actual native Constraint.');
+        c.requireOwner(constraint, id);
+        const specification = c.one(constraint, 'specification', true)!;
+        c.requireOwner(specification, constraint);
+        Object.assign(record, { invariant: { constraint, specification: c.value(specification) } });
+      }
       // UML 2.5.1 §§17.6.3 and 17.12.3 make an Operand a native
       // scope whose ordered fragments and optional guard must stay together.
       if (metaclass === 'CombinedFragment') {
@@ -592,7 +606,7 @@ export class NativeInteractionViewIndex {
         'unsupported-capability',
       );
     const { lifelines, lifelineIds } = describeLifelines(c, root);
-    const { fragments, scopes, orderFacts } = describeFragments(c, root, lifelineIds);
+    const { fragments, scopes, orderFacts } = describeFragments(c, root, lifelineIds, trusted?.allowStateInvariants);
     const messages = describeMessages(c, root, fragments, orderFacts);
     appendGeneralOrderings(c, root, fragments, orderFacts);
     validateOrderFacts(c, root, orderFacts);

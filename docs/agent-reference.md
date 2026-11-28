@@ -309,3 +309,10 @@ For a native workspace, pass an explicit Interaction to
 `interactionView.linearizations`. The projection keeps the original
 native flow and emits canonical Sequence JSON plus qualified bindings.
 [Native locker view](../examples/semantic/locker-sequence-view.mjs)
+
+### Native Timing facts
+
+Use `describeNativeTiming` for qualified StateInvariant, observation and
+temporal-bound identities. Keep interval literals as exact native atoms
+and keep symbolic captions as passive data.
+[Native Timing example](../examples/semantic/locker-timing-facts.mjs)

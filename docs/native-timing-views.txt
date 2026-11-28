@@ -1,0 +1,21 @@
+NATIVE TIMING FACTS
+
+    node examples/semantic/locker-timing-facts.mjs
+
+Pass describeNativeTiming a qualified Interaction and up to 256 distinct
+temporalElements selectors. It reports actual invariant, observation,
+expression, interval and event roles, preserving their qualified identities.
+A StateInvariant reports its native Constraint and covered Lifeline at its
+point. An observation outside the selected Interaction can be inspected.
+
+For a finite literal, the report retains the exact authored spelling and
+its decimal coefficient and scale. A closed literal interval compares the
+two exact bounds. Symbolic expressions and guards remain passive, and a
+point invariant supplies no state duration. UML 2.5.1 §§8.6.1–8.6.4,
+8.6.18–8.6.21, 17.2.4.5 and 17.12.25 describe these roles.
+https://www.omg.org/spec/UML/2.5.1/PDF
+
+The prose explains Duration firstEvent positionally. The normative XMI
+ptc/18-01-01 gives event ordering separately and defines firstEvent as an
+unordered, unique Boolean property. Inspection preserves both forms.
+https://www.omg.org/spec/UML/20161101/UML.xmi

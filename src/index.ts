@@ -340,3 +340,8 @@ export {
 export { prepareNativeSemanticViewArtifacts, type NativeSemanticViewArtifactOptions } from './semantic/native-view-artifacts.js';
 export { renderNativeSequenceView, type NativeSequenceRenderOptions, type NativeSequenceRenderResult } from './semantic/render-native-sequence.js';
 export { prepareNativeSequenceViewArtifacts, type NativeSequenceArtifactOptions } from './semantic/sequence-view-artifacts.js';
+export {
+  NativeTimingViewIndex, describeNativeTiming,
+  type NativeTimingOptions, type NativeTimingDescription, type NativeTimingEvent,
+  type NativeTimingObservation, type NativeTimingExpression, type NativeTimingConstraint, type NativeTimingLiteral,
+} from './semantic/native-timing.js';
