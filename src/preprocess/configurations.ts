@@ -1,10 +1,12 @@
-import { sourceMarker } from '../source-wrappers.js';
+import { withSourceContext, type Diagnostic } from '../diagnostics.js';
+import { sourceEnvelopeMarker } from '../source-wrappers.js';
+import { sourceLines } from '../text-source.js';
 import { physicalLines, SourceReadError, type PhysicalLine } from './source.js';
 import type { IncludeSource } from './types.js';
 
 export const configurationLimits = { fragments: 1000, nameCharacters: 8000, fragmentCharacters: 200_000 } as const;
 
-/** PlantUML Command line, “Configuration file”. The caller supplies
+/** PlantUML Command line, “Configuration File”. The caller supplies
  * ordered source snapshots, which the interpreter can read across async
  * resolver calls without observing subsequent changes to the input records.
  * https://plantuml.com/command-line */
@@ -70,6 +72,14 @@ export function configurationRows(configurations: readonly IncludeSource[]): Phy
  * runs each independent diagram in its own invocation. */
 export function configuredRows(root: PhysicalLine[], configurations: readonly IncludeSource[]): PhysicalLine[] {
   if (configurations.length === 0) return root;
-  const insertion = root.findIndex(row => /^@start[A-Za-z0-9_]+/.test(sourceMarker(row.raw).text)) + 1;
+  const insertion = root.findIndex(row => sourceEnvelopeMarker(row.raw)?.command === 'start') + 1;
   return root.slice(0, insertion).concat(configurationRows(configurations), root.slice(insertion));
+}
+
+export function configurationDiagnostic(error: SourceReadError, source: string, configurations?: readonly IncludeSource[]): Diagnostic {
+  const context = error.location.file && Array.isArray(configurations)
+    && configurations.find(row => row?.id === error.location.file);
+  return withSourceContext({ severity: 'error', path: '$', code: error.limited ? 'text-unsupported' : 'text-syntax',
+    message: error.message, location: error.location, hint: error.hint,
+  }, sourceLines(context && typeof context.source === 'string' ? context.source : source));
 }

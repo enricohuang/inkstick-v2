@@ -24,7 +24,7 @@ Use a return function when an expression needs a value. A procedure can
 perform effects such as logging or a global assignment while emitting no
 diagram statements.
 
-[PlantUML Preprocessing, Void procedure and Local variables](https://plantuml.com/preprocessing)
+[PlantUML Preprocessing, Procedure and Local variables](https://plantuml.com/preprocessing)
 
 ## Splice a procedure into a row
 
@@ -43,7 +43,7 @@ A zero-row inline procedure preserves the surrounding text and reports
 `preprocess-inline-empty`. Use a standalone call for effects such as
 logging when the call has no diagram rows.
 
-[PlantUML Preprocessing, Void procedure](https://plantuml.com/preprocessing)
+[PlantUML Preprocessing, Procedure](https://plantuml.com/preprocessing)
 
 ## Invoke a procedure by its name
 

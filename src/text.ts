@@ -1,7 +1,7 @@
 import { definitionReceipt } from './text-definition-receipt.js';
 import { rememberAuthoring } from './authoring-context.js';
 import { selectsCreole } from './display-text.js';
-import { preprocessText, preprocessTextAsync, type AsyncPreprocessOptions, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
+import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
 import { splitStructuralPages } from './text-source-pages.js';
 import { compileStructural, structuralFamily, type StructuralTextFamily } from './text-structural.js';
@@ -12,35 +12,40 @@ import { outsideDocumentAnnotations } from './text-document-annotations.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
 import { outsideReferenceBodies } from './text-sequence-reference.js';
 import { compileWorkflow, workflowFamily } from './text-workflow.js';
-import { extractSourceEnvelopes, locateSourceEnvelope } from './source-wrappers.js';
+import { locateSourceEnvelope } from './source-wrappers.js';
+import { configuredSourceEnvelopes } from './text-configured-envelopes.js';
+import { LibrarySession } from './preprocess/library-session.js';
 import { withSourceContext } from './diagnostics.js';
 import { scopedReaderText, sourceLines, type TextCompilation } from './text-source.js';
 
 export { sourceLines, sourceLocation, type SourceMap, type TextDiagramInput, type TextCompilation } from './text-source.js';
 export const maxTextLength = 200_000;
 
-type TextTransport = ReturnType<typeof extractSourceEnvelopes>;
+type TextTransport = ReturnType<typeof configuredSourceEnvelopes>;
 type ReadyText = { ok: true; transport: TextTransport; lines: string[] };
 type FailedText = Extract<TextCompilation, { ok: false }>;
 
-function readSingleText(source: string, sourceName?: string): ReadyText | FailedText {
+function readSingleText(source: string, options?: AsyncPreprocessOptions): ReadyText | FailedText {
   if (source.length > maxTextLength) {
     return { ok: false, diagnostics: [{
       severity: 'error', code: 'text-size', path: '$', message: `Diagram text exceeds ${maxTextLength} characters.`,
     }] };
   }
-  const transport = extractSourceEnvelopes(source, sourceName);
+  const transport = configuredSourceEnvelopes(source, options);
   if (transport.diagnostics.some(row => row.severity === 'error'))
     return { ok: false, diagnostics: transport.diagnostics };
   const lines = sourceLines(source);
-  if (transport.documents.length > 1) return { ok: false, diagnostics: [
-    ...transport.diagnostics, withSourceContext({
-      severity: 'error', code: 'text-unsupported', path: '$',
-      message: `This source contains ${transport.documents.length} independent UML documents.`,
-      hint: 'Use compileDocumentSet/parseDocumentSet and document exports, or select one source envelope. CLI/MCP accept document sets automatically.',
-      location: transport.documents[1]!.start,
-    }, lines),
-  ] };
+  if (transport.documents.length > 1) {
+    const location = transport.documents[1]!.start;
+    const configuration = location.file && transport.configurations?.find(row => row.id === location.file);
+    return { ok: false, diagnostics: [
+      ...transport.diagnostics, withSourceContext({
+        severity: 'error', code: 'text-unsupported', path: '$', location,
+        message: `This source contains ${transport.documents.length} independent UML documents.`,
+        hint: 'Use compileDocumentSet/parseDocumentSet and document exports, or select one source envelope. CLI/MCP accept document sets automatically.',
+      }, configuration ? sourceLines(configuration.source) : lines),
+    ] };
+  }
   return { ok: true, transport, lines };
 }
 
@@ -51,7 +56,7 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
   if (outcome?.ok === false) return {
     ok: false, diagnostics: [...transport.diagnostics, ...outcome.diagnostics],
     ...(outcome.logs?.length && { logs: outcome.logs }),
-    ...(document.definitionHeader !== undefined && outcome.partial && { preprocessed: outcome.partial }),
+    ...(outcome.partial && { preprocessed: outcome.partial }),
   };
   const expanded = outcome?.value;
   if (document.definitionHeader !== undefined && expanded) {
@@ -91,21 +96,25 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
 }
 
 export function compileText(source: string, options?: PreprocessOptions): TextCompilation {
-  const ready = readSingleText(source, options?.sourceName);
+  const ready = readSingleText(source, options);
   if (!ready.ok) return ready;
-  const { source: reader, lineOffset, definitionHeader } = ready.transport.documents[0]!;
-  const expanded = definitionHeader !== undefined || usesPreprocessor(reader, options)
-    ? preprocessText(scopedReaderText(reader, lineOffset, ready.lines.length), options) : undefined;
-  return lowerText(source, ready, expanded, options);
+  const { source: reader, lineOffset, definitionHeader, readerRows } = ready.transport.documents[0]!;
+  if (definitionHeader === undefined && !usesPreprocessor(reader, options)) return lowerText(source, ready, undefined, options);
+  const input = readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length);
+  const settings = { ...options, configurations: ready.transport.configurations };
+  const expanded = preprocessInSession(input, settings, new LibrarySession(), readerRows);
+  return lowerText(source, ready, expanded, settings);
 }
 
 export async function compileTextAsync(source: string, options?: AsyncPreprocessOptions): Promise<TextCompilation> {
-  const ready = readSingleText(source, options?.sourceName);
+  const ready = readSingleText(source, options);
   if (!ready.ok) return ready;
-  const { source: reader, lineOffset, definitionHeader } = ready.transport.documents[0]!;
-  const expanded = definitionHeader !== undefined || usesPreprocessor(reader, options)
-    ? await preprocessTextAsync(scopedReaderText(reader, lineOffset, ready.lines.length), options) : undefined;
-  return lowerText(source, ready, expanded, options);
+  const { source: reader, lineOffset, definitionHeader, readerRows } = ready.transport.documents[0]!;
+  if (definitionHeader === undefined && !usesPreprocessor(reader, options)) return lowerText(source, ready, undefined, options);
+  const input = readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length);
+  const settings = { ...options, configurations: ready.transport.configurations };
+  const expanded = await preprocessInSessionAsync(input, settings, new LibrarySession(), readerRows);
+  return lowerText(source, ready, expanded, settings);
 }
 
 /** Read one body after envelope transport has been resolved. */

@@ -27,5 +27,28 @@ join the diagram's logical source stream, so a conditional, JSON literal
 or line continuation can cross fragment boundaries. `preprocessText`
 returns that stream's physical source locations and logs.
 
-[PlantUML Command line, Configuration file](https://plantuml.com/command-line)
+[PlantUML Command line, Configuration File](https://plantuml.com/command-line)
 [PlantUML Preprocessing](https://plantuml.com/preprocessing)
+
+## Supply complete envelopes
+
+```sh
+node examples/source-configured-envelopes.mjs
+```
+
+The compiler inserts configuration rows after each original UML or
+definition opening marker before selecting documents. A configuration can
+close an unfinished envelope or supply replacement named envelopes.
+Each selected envelope has independent variables and callables. Commands
+outside selected envelopes have no preprocessing effects. Use
+`compileDocumentSet` or `parseDocumentSet` when a configuration supplies
+several documents.
+
+The example supplies a Class summary and a Sequence handoff from two
+named configuration envelopes. For each output, source metadata retains
+the original authored diagram. Expanded source includes the selected
+configuration rows. Keep the configuration files to regenerate the model
+from original source. Source diagnostics point to the physical file that
+contains the instruction.
+
+[PlantUML Sources, File naming and embedded diagrams](https://plantuml.com/sources)

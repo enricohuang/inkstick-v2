@@ -96,7 +96,7 @@ export function* expandSourceLine(
         copied = row.raw.length;
         break;
       }
-      // PlantUML Preprocessing, “Void procedure”. Preserve the caller's
+      // PlantUML Preprocessing, “Procedure”. Preserve the caller's
       // remainder after splicing the emitted rows. A later sigil in that
       // remainder is literal source. https://plantuml.com/preprocessing
       copy(names.lastIndex, row.raw.length);

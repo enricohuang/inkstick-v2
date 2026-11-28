@@ -10,7 +10,7 @@ const ignoredOption = (row: ExpandedLine) =>
  * import pass. A failed program can still leave a usable body prefix.
  * Match the physical closer because an expansion can emit other markers. */
 export function captureDefinition(
-  { id, end }: { id: string; end: SourceLocation }, expanded: PreprocessedSource, completed: boolean,
+  { id, end }: { id: string; end: SourceLocation }, expanded: PreprocessedSource, completed: boolean, sourceName?: string,
 ): SourceDefinition {
   const begin = expanded.lines.findIndex(row => row.raw.trim() === '@startuml');
   let finish = expanded.lines.length - 1;
@@ -26,7 +26,7 @@ export function captureDefinition(
   for (const row of body) {
     for (const location of [row.location, ...(row.origins?.map(span => span.location) ?? [])]) {
       for (const at of [location, ...(location.expansionTrace ?? [])]) {
-        if (at.file !== undefined && at.file !== end.file && Object.hasOwn(expanded.sources, at.file)) files.add(at.file);
+        if (at.file !== undefined && at.file !== sourceName && Object.hasOwn(expanded.sources, at.file)) files.add(at.file);
       }
     }
   }

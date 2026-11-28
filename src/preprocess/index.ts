@@ -2,7 +2,7 @@ import { sliceSourceSpans, sourceSpanLocation, withSourceContext, type Diagnosti
 import { sourceLines } from '../text-source.js';
 import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 import { scanCallArguments } from './call-arguments.js';
-import { configurationLimits, configuredRows, snapshotConfigurations } from './configurations.js';
+import { configurationDiagnostic, configurationLimits, configuredRows, snapshotConfigurations } from './configurations.js';
 import { definitionKey, definitionRows, type SourceDefinition } from './definitions.js';
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { expandSourceLine } from './expansion.js';
@@ -133,7 +133,9 @@ function assertionParts(input: string): { expression: string; detail?: string; d
  * Includes expand in source order and carry the caller path separately.
  * The generator keeps sync and async resolvers on the same expansion path.
  * https://plantuml.com/preprocessing */
-function* expand(source: string, options: AsyncPreprocessOptions, libraries: LibrarySession): SourceWork<PreprocessResult> {
+function* expand(
+  source: string, options: AsyncPreprocessOptions, libraries: LibrarySession, selectedRows?: readonly PhysicalLine[],
+): SourceWork<PreprocessResult> {
   const root: SourceLocation = { line: 1, column: 1, ...(options.sourceName && { file: options.sourceName }) };
   if (source.length > 200_000) return { ok: false, diagnostics: [withSourceContext({
     severity: 'error', path: '$', code: 'text-syntax', message: 'Text source exceeds 200000 characters.',
@@ -177,7 +179,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
         'Reduce loops/recursion or pass an explicit larger bounded steps limit.');
   };
   const lookup = (name: string) => variables.get(name);
-  // PlantUML Command line, “Configuration file”. Resolver search starts
+  // PlantUML Command line, “Configuration File”. Resolver search starts
   // beside the root diagram. Diagnostic locations still belong to the
   // physical configuration file, and ordinary includes keep their base.
   // https://plantuml.com/command-line
@@ -437,7 +439,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     }
   }
 
-  /** PlantUML Preprocessing, “Void procedure”. A whole-row call emits
+  /** PlantUML Preprocessing, “Procedure”. A whole-row call emits
    * rows from the definition. Run the shared expression reader for the
    * arguments so the procedure itself is evaluated once.
    * https://plantuml.com/preprocessing */
@@ -579,7 +581,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     }
   }
 
-  function* visit(rows: PhysicalLine[], trace: SourceLocation[], output = lines): SourceWork<void> {
+  function* visit(rows: readonly PhysicalLine[], trace: SourceLocation[], output = lines): SourceWork<void> {
     const { nodes, error } = readProgram(rows);
     yield* execute(nodes, trace, output);
     if (error) {
@@ -813,13 +815,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       configurations = snapshotConfigurations(options.configurations, source, options.sourceName, limits.inputCharacters);
     } catch (error) {
       if (!(error instanceof SourceReadError)) throw error;
-      const context = error.location.file && Array.isArray(options.configurations)
-        && options.configurations.find(row => row?.id === error.location.file);
-      const excerpt = context && typeof context.source === 'string' ? context.source : source;
-      const diagnostic = withSourceContext({ severity: 'error', path: '$', code: error.limited ? 'text-unsupported' : 'text-syntax',
-        message: error.message, location: error.location, hint: error.hint,
-      }, sourceLines(excerpt));
-      return { ok: false, diagnostics: [diagnostic] };
+      return { ok: false, diagnostics: [configurationDiagnostic(error, source, options.configurations)] };
     }
     for (const { id, source: text } of configurations) {
       configurationFiles.add(id);
@@ -832,7 +828,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       }
     }
     registerDefinitions();
-    yield* visit(configuredRows(physicalLines(source, options.sourceName), configurations), []);
+    yield* visit(selectedRows ?? configuredRows(physicalLines(source, options.sourceName), configurations), []);
     return { ok: true, value: snapshot() };
   } catch (error) {
     if (!(error instanceof PreprocessFailure)) throw error;
@@ -844,8 +840,10 @@ export function preprocessText(source: string, options: PreprocessOptions = {}):
   return preprocessInSession(source, options, new LibrarySession());
 }
 
-export function preprocessInSession(source: string, options: PreprocessOptions, libraries: LibrarySession): PreprocessResult {
-  const work = expand(source, options, libraries);
+export function preprocessInSession(
+  source: string, options: PreprocessOptions, libraries: LibrarySession, rows?: readonly PhysicalLine[],
+): PreprocessResult {
+  const work = expand(source, options, libraries, rows);
   let step = work.next();
   while (!step.done) {
     let resource: SourceResource | undefined;
@@ -870,9 +868,9 @@ export function preprocessTextAsync(source: string, options: AsyncPreprocessOpti
 }
 
 export async function preprocessInSessionAsync(
-  source: string, options: AsyncPreprocessOptions, libraries: LibrarySession,
+  source: string, options: AsyncPreprocessOptions, libraries: LibrarySession, rows?: readonly PhysicalLine[],
 ): Promise<PreprocessResult> {
-  const work = expand(source, options, libraries);
+  const work = expand(source, options, libraries, rows);
   let step = work.next();
   while (!step.done) {
     let resource: SourceResource | undefined;

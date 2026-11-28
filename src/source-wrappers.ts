@@ -1,4 +1,5 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
+import type { PhysicalLine } from './preprocess/source.js';
 import { sourceLines, type SourceMap, type TextCompilation } from './text-source.js';
 
 interface SourceEnvelope {
@@ -12,6 +13,7 @@ interface SourceEnvelope {
   outputNameLocation?: SourceLocation;
   definitionHeader?: string;
   definition?: { id: string; end: SourceLocation };
+  readerRows?: readonly PhysicalLine[];
 }
 interface Marker {
   command: 'start' | 'end';
@@ -58,6 +60,10 @@ function marker(line: ReturnType<typeof sourceMarker>): Marker | undefined {
     family: token[2]!, column: line.column, prefix: line.prefix,
     tail: line.text.slice(token[0].length), tailColumn: line.column + token[0].length,
   };
+}
+
+export function sourceEnvelopeMarker(line: string): Marker | undefined {
+  return marker(sourceMarker(line));
 }
 
 function openEnvelope(header: Marker, line: number, definitionHeader?: string): OpenEnvelope {
@@ -125,18 +131,31 @@ export function sourceEnvelopeHeader(line: string): (Marker & { sourceId?: strin
   return { ...header, ...(sourceId !== undefined && { sourceId }), ...(outputName !== undefined && { outputName }) };
 }
 
-export function extractSourceEnvelopes(source: string, sourceName?: string) {
-  const lines = sourceLines(source);
+export function extractSourceEnvelopes(
+  source: string, sourceName?: string,
+  composed?: { rows: readonly PhysicalLine[]; sources: ReadonlyMap<string, string> },
+) {
+  const original = sourceLines(source);
+  const lines = composed ? composed.rows.map(row => row.raw) : original;
+  const excerpts = new Map<string, string[]>([[sourceName ?? '<input>', original]]);
   const documents: SourceEnvelope[] = [];
   const diagnostics: Diagnostic[] = [];
   const outsideVersions: SourceLocation[] = [];
   let open: OpenEnvelope | undefined;
   let wrapped = false;
-  const location = (line: number, column: number): SourceLocation =>
-    ({ line, column, ...(sourceName === undefined ? {} : { file: sourceName }) });
+  const location = (line: number, column: number): SourceLocation => {
+    const origin = composed?.rows[line - 1]?.location;
+    return origin ? { ...origin, column: origin.column + column - 1 }
+      : { line, column, ...(sourceName === undefined ? {} : { file: sourceName }) };
+  };
+  const context = (at: SourceLocation): string[] => {
+    const file = at.file ?? '<input>';
+    if (!excerpts.has(file)) excerpts.set(file, sourceLines(composed?.sources.get(file) ?? source));
+    return excerpts.get(file)!;
+  };
   const report = (
     severity: Diagnostic['severity'], code: string, message: string, at: SourceLocation, hint: string,
-  ) => diagnostics.push(withSourceContext({ severity, code, path: '$', message, location: at, hint }, lines));
+  ) => diagnostics.push(withSourceContext({ severity, code, path: '$', message, location: at, hint }, context(at)));
   const discard = (previous: OpenEnvelope) => report(
     'warning', 'text-wrapper-discarded',
     'An unfinished UML document was discarded before another wrapper or end of file.',
@@ -166,12 +185,15 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
       }
     } else if (header?.command === 'end') {
       if (!open) continue;
-      open.rows.push(' '.repeat(header.column - 1) + '@enduml');
+      const reader = open.rows;
+      reader.push(' '.repeat(header.column - 1) + '@enduml');
       documents.push({
-        source: open.rows.join('\n'),
+        source: reader.join('\n'),
         scope: lines.slice(open.line - 1, index + 1).join('\n'),
         start: location(open.line, open.marker.column),
         lineOffset: open.line - 1,
+        ...(composed && { readerRows: composed.rows.slice(open.line - 1, index + 1)
+          .map((row, offset) => ({ ...row, raw: reader[offset]! })) }),
         ...(open.definitionHeader !== undefined && { definitionHeader: open.definitionHeader }),
         ...(open.definitionId !== undefined && { definition: { id: open.definitionId, end: location(line, header.column) } }),
         ...(open.sourceId !== undefined ? {
@@ -209,7 +231,8 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
   }
 
   if (!wrapped) return {
-    documents: [{ source, start: location(1, 1), lineOffset: 0 }] as SourceEnvelope[],
+    documents: [{ source: composed ? lines.join('\n') : source, start: location(1, 1), lineOffset: 0,
+      ...(composed && { readerRows: composed.rows }) }] as SourceEnvelope[],
     diagnostics, wrapped,
   };
   if (open) {
