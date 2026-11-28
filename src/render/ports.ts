@@ -1,5 +1,5 @@
 import type { ElkPort } from 'elkjs/lib/elk-api.js';
-import type { BackgroundPaint, DiagramNode, Port, StyleRule } from '../model.js';
+import type { BackgroundPaint, DiagramNode, Port, Style, StyleRule, TextStyle } from '../model.js';
 import { withTextAppearance } from '../text-appearance.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { componentGutter, componentView } from './component.js';
@@ -11,11 +11,16 @@ const portSize = 10;
 const captionSize = 13;
 const captionLeading = 18;
 
-export interface PortCaption {
+interface PortCaption {
   lines: string[];
   rows: StyledCaptionRow[];
   width: number;
   height: number;
+}
+
+export interface PortView {
+  style: Style;
+  caption?: PortCaption;
 }
 
 export interface PlacedPort extends Port, Point {
@@ -24,17 +29,23 @@ export interface PlacedPort extends Port, Point {
   caption?: Point & PortCaption;
 }
 
-function measurePortCaption(port: Port, text: TextMetrics, rules: readonly StyleRule[]): PortCaption | undefined {
+function portStyle(port: Port, rules: readonly StyleRule[]): Style {
+  const matching = matchingGraphTextRules(rules, port, { kind: 'port' });
+  const style: Style = {};
+  for (const rule of matching) Object.assign(style, rule.style);
+  Object.assign(style, port.style);
+  const text = withTextAppearance(textFromRules(matching, ['element', 'port']), port.style?.text ?? {});
+  return { ...style, ...(Object.keys(text).length && { text }) };
+}
+
+function measurePortCaption(port: Port, text: TextMetrics, style?: TextStyle): PortCaption | undefined {
   // UML 2.5.1 §11.3.4 puts the port specification near its square.
   // An omitted display label uses the authored ID in the view. An empty
   // display label reserves no space. Keep both forms distinct in JSON.
   // https://www.omg.org/spec/UML/2.5.1/PDF
   const label = port.label ?? port.id;
   if (!label) return undefined;
-  const matching = matchingGraphTextRules(rules, port, { kind: 'port' });
-  const { size = captionSize, color, contrastBackground, italic } = withTextAppearance(
-    textFromRules(matching, ['element', 'port']), port.style?.text ?? {},
-  );
+  const { size = captionSize, color, contrastBackground, italic } = style ?? {};
   // The port's side sets alignment. Preserve authored line breaks and
   // select any authored face through the caption's inline text spans.
   const alignment = port.side === 'west' ? 'right' : port.side === 'east' ? 'left' : 'center';
@@ -45,14 +56,15 @@ function measurePortCaption(port: Port, text: TextMetrics, rules: readonly Style
 }
 
 export function portLayoutInput(
-  node: DiagramNode, ids: Map<string, string>, text: TextMetrics, rules: readonly StyleRule[], captions: Map<string, PortCaption>,
+  node: DiagramNode, ids: Map<string, string>, text: TextMetrics, rules: readonly StyleRule[], views: Map<string, PortView>,
 ): ElkPort[] {
   const owner = ids.get(node.id)!;
   return node.ports.map((port, index) => {
     const id = `${owner}:port-${index}`;
     ids.set(`${node.id}.${port.id}`, id);
-    const caption = measurePortCaption(port, text, rules);
-    if (caption) captions.set(id, caption);
+    const style = portStyle(port, rules);
+    const caption = measurePortCaption(port, text, style.text);
+    views.set(id, { style, caption });
     const gutter = port.side === 'west' && componentView(node) === 'uml1' ? componentGutter : 0;
     // ELK 0.12 uses the caption extent to place the outside label independently
     // of the square and connector. A classic Component's west wall starts at
@@ -68,7 +80,7 @@ export function portLayoutInput(
 }
 
 export function placedPorts(
-  node: DiagramNode, layout: readonly ElkPort[], position: Point, ids: ReadonlyMap<string, string>, captions: ReadonlyMap<string, PortCaption>,
+  node: DiagramNode, layout: readonly ElkPort[], position: Point, ids: ReadonlyMap<string, string>, views: ReadonlyMap<string, PortView>,
 ): PlacedPort[] {
   const located = new Map(layout.map(port => [port.id, port]));
   return node.ports.map(port => {
@@ -77,9 +89,11 @@ export function placedPorts(
     const x = position.x + box.x;
     const y = position.y + box.y;
     const label = box.labels?.[0];
-    const caption = captions.get(box.id);
+    const view = views.get(box.id)!;
+    const { caption, style } = view;
     return {
       ...port, label: port.label ?? port.id, x, y, width: box.width ?? portSize, height: box.height ?? portSize,
+      ...(Object.keys(style).length && { style }),
       ...(label && caption && { caption: { ...caption, x: x + (label.x ?? 0), y: y + (label.y ?? 0) } }),
     };
   });
@@ -88,7 +102,13 @@ export function placedPorts(
 export function drawPorts(canvas: DrawingSurface, owner: string, ports: readonly PlacedPort[], page?: BackgroundPaint): void {
   for (const port of ports) {
     canvas.group(`data-port-owner="${escapeXml(owner)}" data-port="${escapeXml(port.id)}"`, () => {
-      canvas.rectangle(port.x, port.y, port.width, port.height, `${owner}.${port.id}`);
+      const { text: _text, padding: _padding, margin: _margin, ...square } = port.style ?? {};
+      const paint = Object.keys(square).length ? { fill: 'solid' as const, roughness: .2, ...square } : undefined;
+      // UML 2.5.1 §11.3.4 anchors the connector to the square. Stroke
+      // and fill paint use its existing measured bounds, including for
+      // a transparent fill or an explicitly cleared outline.
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      canvas.rectangle(port.x, port.y, port.width, port.height, `${owner}.${port.id}`, false, paint);
       const caption = port.caption;
       if (!caption) return;
       const { x, width, rows } = caption;

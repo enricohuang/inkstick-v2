@@ -69,7 +69,7 @@ const nodeStyle = z.strictObject({
 
 export const PortSchema = z.strictObject({
   id, label: text.optional(), side: z.enum(['north', 'east', 'south', 'west']).default('east'),
-  style: z.strictObject({ text: z.lazy(() => TextStyleSchema).optional() }).optional(),
+  style: z.lazy(() => StyleSchema).optional(),
 });
 export type Port = z.infer<typeof PortSchema>;
 
@@ -283,8 +283,8 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
-const graphTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype', 'port', 'qualifier', 'edge'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, ...graphTextTargets] as const;
+const graphTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype', 'qualifier', 'edge'] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', ...graphTextTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -308,6 +308,8 @@ export const StyleRuleSchema = z.union([
     .meta(noKindSelector),
   z.strictObject({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
   z.strictObject({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('port') }),
+    style: StyleSchema.omit({ padding: true, margin: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
 ]).meta({ id: 'StyleRule' });

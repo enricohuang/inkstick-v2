@@ -76,9 +76,9 @@ export class Canvas {
   }
 
   rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false,
-    paint?: Pick<FrameStyle, 'background' | 'fill'>): void {
+    paint?: FrameStyle): void {
     if (paint) {
-      this.frameAt(x, y, width, height, `${key}:box`, { ...paint, color: this.backend.ink }, false);
+      this.frameAt(x, y, width, height, `${key}:box`, { color: this.backend.ink, ...paint }, false);
       return;
     }
     const style: Options = {

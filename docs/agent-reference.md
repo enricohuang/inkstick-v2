@@ -125,6 +125,13 @@ delegations. This draws a square on the owner's boundary under UML 2.5.1
 The display uses the ID for an omitted label. Use an empty label to suppress
 the caption, or [set its font and other text properties](font-snapshots.md#port-captions).
 
+Use `ports[].style` or a `port` style rule to set the boundary square's fill
+and outline. An inline style can choose a background, an outline color or
+gradient, a width, and a pattern. Use `fill: "none"` for an empty interior
+and `width: 0` to clear the outline. Caption color comes from `style.text`.
+Run `npm run examples -- painted-ports` to see both drawing styles.
+[Painted ports](../examples/painted-ports.json) · [SVG 2, Fill and stroke properties](https://www.w3.org/TR/SVG2/painting.html#FillProperties)
+
 In compact Component or Deployment source, write `port`, `portin` or
 `portout` inside the owning block. `portin` uses the west boundary. Use
 `portout "Released crate" as dispatch` to choose a caption and source

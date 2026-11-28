@@ -1,0 +1,33 @@
+{
+  "type": "component",
+  "direction": "right",
+  "seed": 48,
+  "styleRules": [
+    {
+      "selector": { "target": "port" },
+      "style": { "color": "#285366", "width": 2, "text": { "size": 16 } }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "Scanner",
+      "kind": "component",
+      "ports": [
+        { "id": "scan", "label": "Scan available", "style": { "background": "#c0e8ed" } }
+      ]
+    },
+    {
+      "id": "Register",
+      "kind": "component",
+      "ports": [
+        {
+          "id": "intake",
+          "label": "Intake ready",
+          "side": "west",
+          "style": { "background": "#f9ded3", "color": "#773c28", "fill": "cross-hatch" }
+        }
+      ]
+    }
+  ],
+  "edges": [{ "from": "Scanner.scan", "to": "Register.intake", "kind": "connector" }]
+}
