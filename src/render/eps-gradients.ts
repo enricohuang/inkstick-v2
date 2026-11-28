@@ -2,7 +2,7 @@ import type { Element } from '@xmldom/xmldom';
 import { colorHex } from '../colors.js';
 import { postscriptOperands as operands } from './postscript.js';
 import { pathBounds, type Segment } from './svg-path.js';
-import { children, compose, svgLength, svgStyle, svgTransform, type Matrix, type SvgStyle } from './svg-scene.js';
+import { children, compose, svgLength, svgResourceStyle, svgTransform, type Matrix, type SvgStyle } from './svg-scene.js';
 
 export interface EpsGradient {
   solid?: number[];
@@ -39,15 +39,6 @@ export function localPaintId(value: string | undefined): string | undefined {
   return value && /^url\(\s*["']?#([^\s)'" ]+)["']?\s*\)$/.exec(value)?.[1] || undefined;
 }
 
-function inheritedColor(element: Element): SvgStyle {
-  const parents: Element[] = [];
-  for (let current: Element | null = element; current; current = current.parentNode?.nodeType === 1 ? current.parentNode as Element : null) {
-    if (parents.length === 128) throw new RangeError('EPS gradient styles exceed 128 resource levels.');
-    parents.unshift(current);
-  }
-  return parents.reduce((style, node) => svgStyle(node, style), {});
-}
-
 // SVG 2 §§14.2.1 and 14.2.4. Stop values are monotone. Equal offsets
 // create a step, which is encoded by joining two positive-width segments.
 // https://www.w3.org/TR/SVG2/pservers.html#GradientStops
@@ -74,13 +65,8 @@ export class EpsGradients {
 
   constructor(private readonly ids: ReadonlyMap<string, Element>) {}
 
-  read(value: string | undefined, path: readonly Segment[], scope: { width: number; height: number }): EpsGradient | undefined {
-    const id = localPaintId(value);
-    if (!id) return;
-    const element = this.ids.get(id);
-    if (!element) throw new Error('EPS paint resources must resolve inside the SVG.');
-    if (element.localName !== 'linearGradient' && element.localName !== 'radialGradient') return;
-    const source = this.source(element, element.localName);
+  read(element: Element, type: GradientSource['type'], path: readonly Segment[], scope: { width: number; height: number }): EpsGradient | undefined {
+    const source = this.source(element, type);
     const { attributes, stops } = source;
     const spread = attributes.spreadMethod ?? 'pad';
     if (!['pad', 'repeat', 'reflect'].includes(spread)) throw new Error('EPS gradient spreadMethod must be pad, repeat or reflect.');
@@ -119,8 +105,8 @@ export class EpsGradients {
       if (fr > 0 || Math.hypot(fx - cx, fy - cy) >= r - fr) return;
       coords = [fx, fy, fr, cx, cy, r];
     }
-    const type = source.type === 'linearGradient' ? 2 : 3;
-    const shading = `<< /ShadingType ${type} /ColorSpace /DeviceRGB /Coords [${operands(coords)}] ` +
+    const shadingType = source.type === 'linearGradient' ? 2 : 3;
+    const shading = `<< /ShadingType ${shadingType} /ColorSpace /DeviceRGB /Coords [${operands(coords)}] ` +
       `/Function ${gradientFunction(stops)} /Extend [true true] >> shfill`;
     return { matrix, shading };
   }
@@ -132,7 +118,7 @@ export class EpsGradients {
     if (this.active.size === 128) throw new RangeError('EPS gradients exceed 128 resource levels.');
     this.active.add(element);
     try {
-      const attributes = inheritedColor(element);
+      const attributes = svgResourceStyle(element);
       const href = element.getAttribute('href') || element.getAttribute('xlink:href');
       const target = href?.startsWith('#') && this.ids.get(href.slice(1));
       if (href && (!target || (target.localName !== 'linearGradient' && target.localName !== 'radialGradient')))
@@ -142,7 +128,7 @@ export class EpsGradients {
       if (elements.length > 4096) throw new RangeError('EPS gradients support up to 4096 stops.');
       let offset = 0;
       const stops = elements.map(stop => {
-        const style = inheritedColor(stop);
+        const style = svgResourceStyle(stop);
         offset = Math.max(offset, Math.min(1, svgLength(style.offset, 0)));
         const paint = epsColor(style['stop-color'] ?? 'black', style.color);
         return { offset, color: paint.rgb, alpha: paint.alpha * svgLength(style['stop-opacity'], 1) };

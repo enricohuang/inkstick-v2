@@ -107,6 +107,15 @@ export function svgStyle(element: Element, parent: SvgStyle): SvgStyle {
   return result;
 }
 
+export function svgResourceStyle(element: Element): SvgStyle {
+  const parents: Element[] = [];
+  for (let current: Element | null = element; current; current = current.parentNode?.nodeType === 1 ? current.parentNode as Element : null) {
+    if (parents.length === 128) throw new RangeError('SVG resource styles exceed 128 resource levels.');
+    parents.unshift(current);
+  }
+  return parents.reduce((style, node) => svgStyle(node, style), {});
+}
+
 export function svgLength(value: string | undefined, fallback: number, reference = 1): number {
   if (!value) return fallback;
   return finite(value.endsWith('%') ? Number(value.slice(0, -1)) * reference / 100 : Number(value.replace(/px$/, '')));

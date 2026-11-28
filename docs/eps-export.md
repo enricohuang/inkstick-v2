@@ -76,3 +76,15 @@ node examples/print-eps-gradients.mjs > output/parcel-gradient.eps
 ```
 
 [SVG 2 §14.2](https://www.w3.org/TR/SVG2/pservers.html#Gradients) · [PostScript Language Reference, 3rd ed., §4.9.3](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf)
+
+## Vector tiled paint
+
+Static SVG patterns with `patternUnits="userSpaceOnUse"` use a native
+PostScript cell. The tile preserves its origin, transform and viewport.
+Translucent cell content uses a bounded composite of the applied region.
+
+```sh
+node examples/print-eps-pattern.mjs > output/parcel-pattern.eps
+```
+
+[SVG 2 §14.3](https://www.w3.org/TR/SVG2/pservers.html#Patterns) · [PostScript Language Reference, 3rd ed., §4.9.2](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf)

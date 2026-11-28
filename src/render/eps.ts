@@ -3,12 +3,12 @@ import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { svgBundledFontNotices, svgBundledFonts, svgFontFamily } from './svg-fonts.js';
 import { pathBounds, readSvgPath, rectangle, svgShape, unionBoxes, type Segment } from './svg-path.js';
 import {
-  children, compose, identity, readStaticSvg, svgLength, svgNumbers, svgStyle, svgTransform, svgViewport, translate,
+  children, compose, identity, readStaticSvg, svgLength, svgNumbers, svgResourceStyle, svgStyle, svgTransform, svgViewport, translate,
   type Box, type Matrix, type SvgStyle,
 } from './svg-scene.js';
 import { svgPhysicalViewport } from './svg-viewport.js';
 import { EpsFonts } from './eps-fonts.js';
-import { EpsGradients, epsColor, type EpsGradient } from './eps-gradients.js';
+import { EpsGradients, epsColor, localPaintId, type EpsGradient } from './eps-gradients.js';
 import { epsRasterPatches, readEmbeddedEpsSvgs } from './eps-raster.js';
 import { postscriptNumber as number, postscriptOperands as operands, postscriptPath as pathCode } from './postscript.js';
 
@@ -42,7 +42,8 @@ interface Context {
   composite?: boolean;
   instance?: { width: number; height: number };
 }
-const suppressed = new Set(['defs', 'style', 'metadata', 'title', 'desc', 'script', 'clipPath', 'linearGradient', 'radialGradient']);
+const suppressed = new Set(['defs', 'style', 'metadata', 'title', 'desc', 'script', 'clipPath', 'linearGradient', 'radialGradient', 'pattern']);
+type EpsPaint = EpsGradient & { pattern?: string };
 const groups = new Set(['svg', 'symbol', 'a', 'g']);
 
 const concat = (matrix: Matrix) => `[${operands(matrix)}] concat`;
@@ -65,12 +66,14 @@ function partialPaint(value: string | undefined, current: string | undefined): b
   return alpha > 0 && alpha < 1;
 }
 
-function needsComposite(style: SvgStyle, hasGeometry: boolean, fill: EpsGradient | undefined, stroke: EpsGradient | undefined): boolean {
-  return ['opacity', 'fill-opacity', 'stroke-opacity'].some(key => {
-    const value = svgLength(style[key], 1);
-    return value > 0 && value < 1;
-  }) || (hasGeometry && ((!fill && partialPaint(style.fill, style.color)) || (!stroke && partialPaint(style.stroke, style.color)))) ||
-    ['filter', 'mask'].some(key => style[key] !== undefined && style[key] !== 'none');
+function needsComposite(style: SvgStyle, hasGeometry: boolean, fill: EpsPaint | undefined, stroke: EpsPaint | undefined): boolean {
+  const opacity = svgLength(style.opacity, 1);
+  if (opacity > 0 && opacity < 1 || ['filter', 'mask'].some(key => style[key] !== undefined && style[key] !== 'none')) return true;
+  if (!hasGeometry) return false;
+  const fillOpacity = svgLength(style['fill-opacity'], 1), strokeOpacity = svgLength(style['stroke-opacity'], 1);
+  return fillOpacity > 0 && style.fill !== 'none' && (fillOpacity < 1 || (!fill && partialPaint(style.fill, style.color))) ||
+    strokeOpacity > 0 && svgLength(style['stroke-width'], 1) > 0 && Boolean(style.stroke && style.stroke !== 'none') &&
+      (strokeOpacity < 1 || (!stroke && partialPaint(style.stroke, style.color)));
 }
 
 function expand(bounds: Box, horizontal: number, vertical = horizontal): Box {
@@ -84,6 +87,7 @@ class EpsWriter {
   private readonly ids = new Map<string, Element>();
   private readonly active = new Set<Element>();
   private readonly gradients = new EpsGradients(this.ids);
+  private readonly activePatterns = new Set<Element>();
   constructor(
     private readonly root: Element,
     private readonly fontSubsets: EpsFonts | undefined,
@@ -170,20 +174,71 @@ class EpsWriter {
     for (const patch of writer.patches) this.patches.push(patch);
   }
 
-  private paint(style: SvgStyle, outline: string, fillGradient?: EpsGradient, strokeGradient?: EpsGradient): void {
+  private readPaint(value: string | undefined, path: readonly Segment[], ctx: Context, depth: number): EpsPaint | undefined {
+    const id = localPaintId(value);
+    if (!id) return;
+    const resource = this.ids.get(id);
+    if (!resource) throw new Error('EPS paint resources must resolve inside the SVG.');
+    if (resource.localName === 'linearGradient' || resource.localName === 'radialGradient') return this.gradients.read(resource, resource.localName, path, ctx);
+    if (resource.localName === 'pattern') return this.pattern(resource, path, ctx, depth);
+    throw new Error(`Unsupported EPS paint resource ${resource.localName}.`);
+  }
+
+  // SVG 2 §14.3 defines a tile viewport and transform. PostScript Language
+  // Reference 3rd ed. §4.9.2 uses a colored Type 1 PaintProc for that cell.
+  // https://www.w3.org/TR/SVG2/pservers.html#Patterns
+  private pattern(resource: Element, path: readonly Segment[], scope: Context, depth: number): EpsPaint | undefined {
+    if (this.activePatterns.has(resource)) throw new Error('EPS contains a cyclic pattern reference.');
+    const style = svgResourceStyle(resource);
+    if (style.patternUnits !== 'userSpaceOnUse') throw new Error('EPS patterns currently need userSpaceOnUse units.');
+    const width = svgLength(style.width, 0, scope.width), height = svgLength(style.height, 0, scope.height);
+    if (width <= 0 || height <= 0) throw new RangeError('EPS pattern dimensions must be positive.');
+    // Templates and partial cell paint need the normal SVG reader. An opaque
+    // cell can reuse the same vector operations as the rest of the page.
+    if (style.href || style['xlink:href'] || needsComposite(style, false, undefined, undefined)) return;
+    const x = svgLength(style.x, 0, scope.width), y = svgLength(style.y, 0, scope.height);
+    const tileMatrix = compose(svgTransform(style.patternTransform ?? ''), translate(x, y));
+    if (Math.abs(tileMatrix[0] * tileMatrix[3] - tileMatrix[1] * tileMatrix[2]) < 1e-14) return;
+    const viewport = svgViewport(resource, width, height);
+    let contentMatrix = viewport.matrix;
+    if (!resource.hasAttribute('viewBox') && style.patternContentUnits === 'objectBoundingBox') {
+      const shape = pathBounds(path);
+      if (!shape || shape.width <= 0 || shape.height <= 0) return {};
+      contentMatrix = [shape.width, 0, 0, shape.height, 0, 0];
+    }
+    const start = this.output.length, patch = this.patches.length;
+    this.activePatterns.add(resource);
+    try {
+      this.output.push(concat(contentMatrix));
+      const context: Context = { width: viewport.width, height: viewport.height, style, world: contentMatrix };
+      for (const child of children(resource)) this.write(child, context, depth + 1);
+      const body = this.output.splice(start).join('\n');
+      if (this.patches.length > patch) { this.patches.splice(patch); return; }
+      return { pattern: `/Pattern setcolorspace << /PatternType 1 /PaintType 1 /TilingType 1 ` +
+        `/BBox [0 0 ${operands([width, height])}] /XStep ${number(width)} /YStep ${number(height)} ` +
+        `/PaintProc { pop\n${body}\n} bind >> [${operands(tileMatrix)}] makepattern setpattern` };
+    } finally {
+      this.activePatterns.delete(resource);
+    }
+  }
+
+  private paint(style: SvgStyle, outline: string, fillPaint?: EpsPaint, strokePaint?: EpsPaint): void {
     const fillOpacity = svgLength(style['fill-opacity'], 1), strokeOpacity = svgLength(style['stroke-opacity'], 1);
-    if ([fillOpacity, strokeOpacity].some(value => value > 0 && value < 1)) throw unsupportedComposition();
-    const fill = fillOpacity === 0 ? undefined : fillGradient ? fillGradient.solid : rgb(style.fill ?? 'black', style.color);
-    const stroke = strokeOpacity === 0 ? undefined : strokeGradient ? strokeGradient.solid : rgb(style.stroke ?? 'none', style.color);
-    const fillShade = fillOpacity === 0 ? undefined : fillGradient?.shading;
-    const strokeShade = strokeOpacity === 0 ? undefined : strokeGradient?.shading;
     const width = svgLength(style['stroke-width'], 1);
-    if (!fill && !fillShade && ((!stroke && !strokeShade) || width <= 0)) return;
+    const strokeVisible = strokeOpacity > 0 && width > 0;
+    const fill = fillOpacity === 0 ? undefined : fillPaint ? fillPaint.solid : rgb(style.fill ?? 'black', style.color);
+    const stroke = !strokeVisible ? undefined : strokePaint ? strokePaint.solid : rgb(style.stroke ?? 'none', style.color);
+    const fillShade = fillOpacity === 0 ? undefined : fillPaint?.shading;
+    const strokeShade = strokeVisible ? strokePaint?.shading : undefined;
+    const fillPattern = fillOpacity === 0 ? undefined : fillPaint?.pattern;
+    const strokePattern = strokeVisible ? strokePaint?.pattern : undefined;
+    if (!fill && !fillShade && !fillPattern && ((!stroke && !strokeShade && !strokePattern) || width <= 0)) return;
     let fillCode: string | undefined;
     let strokeCode: string | undefined;
     if (fill) fillCode = `${operands(fill)} setrgbcolor ${style['fill-rule'] === 'evenodd' ? 'eofill' : 'fill'}`;
-    if (fillShade) fillCode = `${style['fill-rule'] === 'evenodd' ? 'eoclip' : 'clip'} newpath ${concat(fillGradient!.matrix!)} ${fillShade}`;
-    if ((stroke || strokeShade) && width > 0) {
+    if (fillPattern) fillCode = `${fillPattern} ${style['fill-rule'] === 'evenodd' ? 'eofill' : 'fill'}`;
+    if (fillShade) fillCode = `${style['fill-rule'] === 'evenodd' ? 'eoclip' : 'clip'} newpath ${concat(fillPaint!.matrix!)} ${fillShade}`;
+    if ((stroke || strokeShade || strokePattern) && width > 0) {
       const cap = style['stroke-linecap'] === 'round' ? 1 : style['stroke-linecap'] === 'square' ? 2 : 0;
       const join = style['stroke-linejoin'] === 'round' ? 1 : style['stroke-linejoin'] === 'bevel' ? 2 : 0;
       const miter = Math.max(1, svgLength(style['stroke-miterlimit'], 4));
@@ -193,7 +248,7 @@ class EpsWriter {
       const spacing = dash.some(length => length > 0) ? operands(dash) : '';
       const pen = `${number(width)} setlinewidth ${cap} setlinecap ${join} setlinejoin ` +
         `${number(miter)} setmiterlimit [${spacing}] ${number(svgLength(style['stroke-dashoffset'], 0))} setdash`;
-      strokeCode = strokeShade ? `${pen} strokepath clip newpath ${concat(strokeGradient!.matrix!)} ${strokeShade}`
+      strokeCode = strokePattern ? `${strokePattern} ${pen} stroke` : strokeShade ? `${pen} strokepath clip newpath ${concat(strokePaint!.matrix!)} ${strokeShade}`
         : `${operands(stroke!)} setrgbcolor ${pen} stroke`;
     }
     const order = style['paint-order']?.trimStart().startsWith('stroke') ? [strokeCode, fillCode] : [fillCode, strokeCode];
@@ -277,8 +332,10 @@ class EpsWriter {
       const reference = this.embeddedSvgs.get(element);
       const simpleSvg = reference && !['style', 'tspan', 'filter', 'mask'].some(tag => reference.getElementsByTagName(tag).length);
       const geometric = path && name !== 'image';
-      const fill = geometric && this.gradients.read(style.fill, path, ctx) || undefined;
-      const stroke = geometric && this.gradients.read(style.stroke, path, ctx) || undefined;
+      const fill = geometric && svgLength(style['fill-opacity'], 1) > 0
+        ? this.readPaint(style.fill, path, ctx, depth) : undefined;
+      const stroke = geometric && svgLength(style['stroke-opacity'], 1) > 0 && svgLength(style['stroke-width'], 1) > 0
+        ? this.readPaint(style.stroke, path, ctx, depth) : undefined;
       const localComposite = clipNeedsComposite || needsComposite(style, Boolean(geometric) || name === 'text', fill, stroke) ||
         (name === 'image' && !simpleSvg);
       ctx.composite = ctx.composite || localComposite;
