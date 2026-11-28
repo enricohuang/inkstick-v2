@@ -71,3 +71,5 @@ Call MCP `inkstick_render` with `metadata: true` to embed the record.
 `{ ok: true, metadata }` on success. MCP accepts canonical PNG Base64 and
 limits decoded image data to 16,000,000 bytes. Extraction evaluates no
 embedded directives or script content.
+
+[Incremental image receipts](source-freshness.md) compare current source and rendering options.

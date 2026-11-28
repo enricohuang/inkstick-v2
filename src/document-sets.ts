@@ -54,7 +54,7 @@ function* compilePacket(
   if (diagnostics.some(row => row.severity === 'error')) return { ok: false, sourceMap, diagnostics };
   const lines = sourceLines(source);
   const entries: DocumentSetTextInput['documents'] = [];
-  const readerSources: { input: string; offset: number; scopedRows: number }[] = [];
+  const readerSources: { input: string; offset: number; scopedRows: number; scope?: string }[] = [];
   const expandedDocuments: PreprocessedSource[] = [];
   const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
@@ -111,7 +111,7 @@ function* compilePacket(
       if (sourcePage) sourceMap[prefix + '.sourcePage'] = planned.start;
       readerSources.push({
         input: page.source, offset: expanded ? 0 : document.lineOffset,
-        scopedRows: expanded ? sourceLines(page.source).length : lines.length,
+        scopedRows: expanded ? sourceLines(page.source).length : lines.length, scope: document.scope,
       });
       entries.push({
         id, diagram: compiled.input,
@@ -134,7 +134,7 @@ function* compilePacket(
       id, number: index + 1, count: entries.length,
       ...(sourceId !== undefined && { sourceId }), ...(outputName !== undefined && { outputName }),
       ...(sourcePage && { sourcePage }),
-    });
+    }, reader.scope);
   }
   return {
     ok: true, input: { version: 1, type: 'document-set', documents: entries },

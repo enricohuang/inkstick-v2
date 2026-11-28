@@ -67,10 +67,10 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
     const located = locatePreprocessed(compiled, expanded, source, options?.sourceName);
     const diagnostics = [...transport.diagnostics, ...expanded.diagnostics, ...located.diagnostics];
     if (!compiled.ok) return { ok: false, diagnostics, ...(expanded.logs.length && { logs: expanded.logs }) };
-    rememberAuthoring(compiled.input, source, reader, 0, sourceLines(reader).length);
+    rememberAuthoring(compiled.input, source, reader, 0, sourceLines(reader).length, undefined, document.scope);
     return { ...compiled, ...located, diagnostics, preprocessed: expanded };
   }
-  if (compiled.ok) rememberAuthoring(compiled.input, source, document.source, document.lineOffset, lines.length);
+  if (compiled.ok) rememberAuthoring(compiled.input, source, document.source, document.lineOffset, lines.length, undefined, document.scope);
   if (!transport.wrapped) return compiled;
   const located = locateSourceEnvelope(compiled, document, lines);
   const diagnostics = [...transport.diagnostics, ...located.diagnostics];

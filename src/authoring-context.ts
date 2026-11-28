@@ -6,16 +6,17 @@ interface AuthoringContext {
   source: string;
   expandedSource: () => string;
   document?: DocumentIdentity;
+  scope?: string;
 }
 
 /** Keep the editable source off canonical JSON. Its lifetime follows the model. */
 const contexts = new WeakMap<object, AuthoringContext>();
 
 export function rememberAuthoring(
-  model: object, source: string, reader: string, offset: number, lineCount: number, document?: DocumentIdentity,
+  model: object, source: string, reader: string, offset: number, lineCount: number, document?: DocumentIdentity, scope?: string,
 ): void {
   contexts.set(model, {
-    source, document,
+    source, document, scope,
     // Blank out other envelopes rather than relocating this one's reader input.
     // Delay padding until export so many documents can share one source packet.
     expandedSource: () => scopedReaderText(reader, offset, lineCount),
@@ -30,6 +31,10 @@ export function transferAuthoring(input: unknown, output: object): void {
 export function forgetAuthoringDocument(model: object): void {
   const context = contexts.get(model);
   if (context?.document) contexts.set(model, { ...context, document: undefined });
+}
+
+export function authoringScope(model: object): string | undefined {
+  return contexts.get(model)?.scope;
 }
 
 export function authoringMetadata(model: object): Pick<DiagramMetadata, 'source' | 'expandedSource' | 'document'> {

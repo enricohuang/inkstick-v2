@@ -217,7 +217,10 @@ export {
   type NativeInterfaceBinding, type NativeInterfaceRealizationBinding,
 } from './semantic/interface-views.js';
 export type { RenderFingerprint } from './render-fingerprint.js';
-export { createRenderFingerprint, type FreshnessOptions } from './source-freshness.js';
+export {
+  createRenderFingerprint, checkRenderFingerprint, checkImageFreshness, withRenderFingerprint,
+  type FreshnessOptions, type FreshnessResult,
+} from './source-freshness.js';
 export {
   prepareNativeClassViewArtifacts, type NativeViewArtifact, type NativeViewArtifactManifest,
   type NativeViewArtifactSet, type NativeViewArtifactOptions,

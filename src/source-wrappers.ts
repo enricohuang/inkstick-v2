@@ -3,6 +3,7 @@ import { sourceLines, type SourceMap, type TextCompilation } from './text-source
 
 interface SourceEnvelope {
   source: string;
+  scope?: string;
   start: SourceLocation;
   lineOffset: number;
   sourceId?: string;
@@ -150,6 +151,7 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
       open.rows.push(' '.repeat(header.column - 1) + '@enduml');
       documents.push({
         source: open.rows.join('\n'),
+        scope: lines.slice(open.line - 1, index + 1).join('\n'),
         start: location(open.line, open.marker.column),
         lineOffset: open.line - 1,
         ...(open.sourceId !== undefined ? {
