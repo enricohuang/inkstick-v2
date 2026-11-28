@@ -1,6 +1,6 @@
 import { colorHex, normalizeColor } from './colors.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type LinearGradient, type StyleRule } from './model.js';
+import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type LinearGradient, type PageStyle, type StyleRule } from './model.js';
 import type { SourceMap } from './text-source.js';
 
 const styleOpen = /^<style>/i;
@@ -234,7 +234,7 @@ export class TextPageStyles {
     this.append({ margin: spacing }, 'margin', location, valueLocation);
   }
 
-  private append(style: StyleRule['style'], field: keyof StyleRule['style'], location: SourceLocation,
+  private append(style: Pick<PageStyle, 'background' | 'margin'>, field: 'background' | 'margin', location: SourceLocation,
     valueLocation: SourceLocation, family: readonly (DiagramType | undefined)[] = [undefined]): string[] {
     const paths = [];
     for (const diagram of family) {

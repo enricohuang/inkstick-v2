@@ -1,5 +1,6 @@
 import type { Diagram, DocumentText, TextFormat } from '../model.js';
 import { pageInsets, resolvePageStyle } from './page-style.js';
+import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
 import type { DrawingSurface } from './canvas.js';
 import { FONT_SIZE, textMetricsFor, wrapMeasured, type TextMetrics } from './text.js';
 
@@ -21,6 +22,7 @@ export interface DocumentLayout {
   height: number;
   body: { x: number; y: number; width: number; height: number };
   blocks: TextBlock[];
+  pageBorder?: PageBorderLayout;
 }
 
 export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'width' | 'height'>, text: TextMetrics): DocumentLayout {
@@ -65,20 +67,24 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const body = { x: (width - layout.width) / 2, y, width: layout.width, height: layout.height };
   y += layout.height;
   margin('footer', diagram.footer);
-  const pageMargin = resolvePageStyle(diagram).margin;
-  if (pageMargin === undefined) return { width, height: y, body, blocks };
-  const { top, right, bottom, left } = pageInsets(pageMargin);
+  const pageStyle = resolvePageStyle(diagram);
+  const { top, right, bottom, left } = pageInsets(pageStyle.margin ?? 0);
   // The margin counts outside the measured header, body and footer.
   // Translate together so their internal anchors and routes stay aligned.
+  const sheetWidth = Math.ceil(width + left + right);
+  const sheetHeight = pageStyle.margin === undefined ? y : Math.ceil(y + top + bottom);
+  const pageBorder = layoutPageBorder(pageStyle.border, sheetWidth, sheetHeight);
   return {
-    width: Math.ceil(width + left + right),
-    height: Math.ceil(y + top + bottom),
+    width: sheetWidth,
+    height: sheetHeight,
     body: { ...body, x: body.x + left, y: body.y + top },
     blocks: blocks.map(block => ({ ...block, x: block.x + left, y: block.y + top })),
+    ...(pageBorder && { pageBorder }),
   };
 }
 
 export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document: DocumentLayout): void {
+  if (document.pageBorder) canvas.pageOutline(document.pageBorder, document.width, document.height);
   for (const block of document.blocks) {
     const size = block.role === 'title' ? 24 : block.role === 'description' ? FONT_SIZE : 14;
     const align = block.role === 'title' ? diagram.titleAlignment : block.alignment ?? 'center';

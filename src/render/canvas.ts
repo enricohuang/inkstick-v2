@@ -3,6 +3,7 @@ import type { Drawable, Options } from 'roughjs/bin/core.js';
 import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
 import { svgBackgroundPaint } from './svg-background-paint.js';
+import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import type { BackgroundPaint, TextFormat } from '../model.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { richSvg } from './rich-svg.js';
@@ -25,6 +26,7 @@ export type DrawingSurface = Omit<Canvas, 'svg'>;
 export class Canvas {
   private readonly generator = rough.generator();
   private readonly parts: string[] = [];
+  private readonly paintDefinitions = new Set<string>();
   private readonly usedFaces = new Map<string, TextMetrics>();
 
   constructor(
@@ -66,6 +68,23 @@ export class Canvas {
       ...(dashed && { strokeLineDash: [6, 5], disableMultiStroke: true }),
     };
     this.draw(this.generator.rectangle(x, y, width, height, this.options(`${key}:box`, { type: 'rectangle', width, height }, style)));
+  }
+
+  pageOutline(border: PageBorderLayout, _sheetWidth: number, _sheetHeight: number): void {
+    const { x, y, width, height, style } = border;
+    const paint = svgBackgroundPaint(style.strokeGradient ?? style.color);
+    if (paint.definition) this.paintDefinitions.add(paint.definition);
+    const dash = pageBorderDash(style);
+    const options = this.options('document:page-border', { type: 'rectangle', width, height }, {
+      stroke: paint.fill, roughness: style.roughness, strokeWidth: style.width, strokeLineDash: dash,
+      disableMultiStroke: Boolean(dash),
+    });
+    // Explicit widths define the inset. Restore them after backend
+    // roughness and default dash adjustments so the painted edge fits.
+    const outline = this.generator.rectangle(x, y, width, height, {
+      ...options, strokeWidth: style.width, ...(style.dash && { strokeLineDash: dash }),
+    });
+    this.group('data-page-border="true"', () => this.draw(outline));
   }
 
   inkRectangle(x: number, y: number, width: number, height: number, radius: number): void {
@@ -189,7 +208,8 @@ export class Canvas {
     // Embedding the measured font makes the layout portable across viewers.
     const { family, embeddedFont } = this.backend.text;
     const surface = svgBackgroundPaint(this.pageBackground ?? paper.background);
-    const definitions = surface.definition ? `<defs>${surface.definition}</defs>\n` : '';
+    if (surface.definition) this.paintDefinitions.add(surface.definition);
+    const definitions = this.paintDefinitions.size ? `<defs>${[...this.paintDefinitions].join('')}</defs>\n` : '';
     const extra = [...this.usedFaces.values()].map(face =>
       `@font-face{font-family:'${face.family}';src:url(data:font/ttf;base64,${face.embeddedFont}) format('truetype')}`).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +

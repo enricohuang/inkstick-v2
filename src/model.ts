@@ -210,22 +210,38 @@ export type Insets = z.infer<typeof InsetsSchema>;
 export const BoxSpacingSchema = z.union([boxDistance, InsetsSchema]).meta({ id: 'BoxSpacing' });
 export type BoxSpacing = z.infer<typeof BoxSpacingSchema>;
 
-export const PageStyleSchema = z.strictObject({
+export const DashPatternSchema = z.array(z.number().nonnegative()).min(2).max(16).meta({ id: 'DashPattern' });
+
+/** A whole-sheet stroke; zero width explicitly clears its ink. */
+export const PageBorderSchema = z.strictObject({
+  color: ColorSchema.optional(),
+  strokeGradient: LinearGradientSchema.nullable().optional(),
+  width: z.number().nonnegative().optional(),
+  line: z.enum(['solid', 'dashed', 'dotted', 'bold']).optional(),
+  dash: DashPatternSchema.optional(),
+  roughness: z.number().min(0).max(3).optional(),
+}).meta({ id: 'PageBorder' });
+export type PageBorder = z.infer<typeof PageBorderSchema>;
+
+const PagePaintSchema = z.strictObject({
   background: BackgroundPaintSchema.optional(), margin: BoxSpacingSchema.optional(),
-}).meta({ id: 'PageStyle' });
+});
+export const PageStyleSchema = PagePaintSchema.extend({ border: PageBorderSchema.optional() }).meta({ id: 'PageStyle' });
 export type PageStyle = z.infer<typeof PageStyleSchema>;
 
 export const StyleSelectorSchema = z.strictObject({
-  target: z.literal('page'),
+  target: z.enum(['page', 'page-border']),
   cascade: z.enum(['specificity', 'source-order']).optional(),
   diagram: z.enum(diagramTypes).optional(),
   kind: z.string().min(1).max(80).optional(),
 });
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
-export const StyleRuleSchema = z.strictObject({
-  selector: StyleSelectorSchema, style: PageStyleSchema,
-}).refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.')
-  .meta({ id: 'StyleRule', not: { properties: { selector: { required: ['kind'] } } } });
+export const StyleRuleSchema = z.union([
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('page') }), style: PagePaintSchema })
+    .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.'),
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('page-border') }), style: PageBorderSchema })
+    .refine(rule => rule.selector.kind === undefined, 'Page-border rules support stroke paints and optional diagram scope.'),
+]).meta({ id: 'StyleRule', not: { properties: { selector: { required: ['kind'] } } } });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
 
 export const ExportPagesSchema = z.strictObject({

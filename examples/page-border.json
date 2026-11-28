@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "class",
+  "seed": 19,
+  "title": "Workshop sign-off",
+  "header": { "text": "Production engineering", "alignment": "left" },
+  "footer": { "text": "Local review copy", "alignment": "right" },
+  "pageStyle": {
+    "background": "ivory",
+    "margin": { "top": 12, "right": 20, "bottom": 16, "left": 24 },
+    "border": {
+      "strokeGradient": { "kind": "linear-gradient", "from": "#6b3d70", "to": "#376b83", "direction": "horizontal" },
+      "width": 5,
+      "roughness": 0.7
+    }
+  },
+  "nodes": [{ "id": "Permit", "kind": "class" }, { "id": "Review", "kind": "class" }],
+  "edges": [{ "from": "Permit", "to": "Review", "kind": "dependency", "label": "requires" }]
+}

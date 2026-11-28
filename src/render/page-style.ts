@@ -1,4 +1,4 @@
-import type { BoxSpacing, Diagram, Insets, PageStyle } from '../model.js';
+import type { BoxSpacing, Diagram, Insets, PageBorder, PageStyle, StyleRule } from '../model.js';
 
 const specificity = (mode?: 'specificity' | 'source-order') => mode === 'source-order' ? 0 : 1;
 
@@ -9,11 +9,25 @@ export function resolvePageStyle(diagram: Pick<Diagram, 'type' | 'pageStyle' | '
   const rules = (diagram.styleRules ?? []).filter(rule => !rule.selector.diagram || rule.selector.diagram === diagram.type);
   rules.sort((a, b) => specificity(a.selector.cascade) - specificity(b.selector.cascade));
   const style: PageStyle = {};
-  for (const { background, margin } of [...rules.map(rule => rule.style), diagram.pageStyle ?? {}]) {
-    if (background !== undefined) style.background = background;
-    if (margin !== undefined) style.margin = margin;
+  let border: PageBorder = {};
+  for (const rule of rules) {
+    // The rule's target determines which independent surface owns the paint.
+    if (isBorderRule(rule)) border = { ...border, ...rule.style };
+    else {
+      if (rule.style.background !== undefined) style.background = rule.style.background;
+      if (rule.style.margin !== undefined) style.margin = rule.style.margin;
+    }
   }
+  const inline = diagram.pageStyle;
+  if (inline?.background !== undefined) style.background = inline.background;
+  if (inline?.margin !== undefined) style.margin = inline.margin;
+  if (Object.values(border).some(value => value !== undefined) || inline?.border !== undefined)
+    style.border = { ...border, ...inline?.border };
   return style;
+}
+
+function isBorderRule(rule: StyleRule): rule is Extract<StyleRule, { selector: { target: 'page-border' } }> {
+  return rule.selector.target === 'page-border';
 }
 
 export function pageInsets(margin: BoxSpacing): Insets {

@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
-  type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type ParticipantSchema,
+  type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
   type SequenceDiagram, type SequenceInput, type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
 import { defaultRelation } from './registry.js';
@@ -167,6 +167,11 @@ export class GraphBuilder {
     return this;
   }
 
+  pageBorder(border: PageBorder): this {
+    this.data.pageStyle = { ...this.data.pageStyle, border };
+    return this;
+  }
+
   build(): GraphDiagram {
     return parseModel(lowerLegacyImplementationPlacement(this.data).input) as GraphDiagram;
   }
@@ -253,6 +258,11 @@ export class SequenceBuilder {
     return this;
   }
 
+  pageBorder(border: PageBorder): this {
+    this.data.pageStyle = { ...this.data.pageStyle, border };
+    return this;
+  }
+
   build(): SequenceDiagram {
     return parseModel(this.data) as SequenceDiagram;
   }
@@ -299,6 +309,11 @@ export class TimingBuilder {
 
   note(note: NonNullable<TimingInput['notes']>[number]): this {
     this.data.notes.push(note);
+    return this;
+  }
+
+  pageBorder(border: PageBorder): this {
+    this.data.pageStyle = { ...this.data.pageStyle, border };
     return this;
   }
 

@@ -209,3 +209,6 @@ gradients across every canonical family, including alpha stops and tiles.
 
 [Page margins](page-margins.md) apply uniform or named logical insets
 around measured document regions before physical export sizing.
+
+[Page borders](page-borders.md) add a seeded solid, dashed, or gradient
+outline around the full sheet in every canonical family.

@@ -2,6 +2,7 @@ import type { TextFormat } from '../model.js';
 import { parseRichDocument } from '../rich-blocks.js';
 import type { RichRun } from '../rich-text.js';
 import type { DrawingSurface, Marker, Point } from './canvas.js';
+import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import type { TextMetrics } from './text.js';
 import { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalCaption, terminalGraphemes, terminalWidth } from './terminal-width.js';
 
@@ -158,6 +159,16 @@ export class TerminalCanvas implements DrawingSurface {
   rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false): void {
     const right = x + width, bottom = y + height;
     this.line([{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }, { x, y }], key, dashed);
+  }
+
+  pageOutline(border: PageBorderLayout, sheetWidth: number, sheetHeight: number): void {
+    // Use cell extents for the four outside edges. Rounding the SVG
+    // stroke center can otherwise add a column just beyond the viewport.
+    const width = Math.max(0, (Math.ceil(sheetWidth / cellWidth) - 1) * cellWidth);
+    const height = Math.max(0, (Math.ceil(sheetHeight / cellHeight) - 1) * cellHeight);
+    const dash = pageBorderDash(border.style);
+    const dashed = dash?.some((length, index) => length > 0 && (dash.length % 2 !== 0 || index % 2 !== 0));
+    this.rectangle(0, 0, width, height, 'document:page-border', dashed);
   }
 
   roundedRectangle(x: number, y: number, width: number, height: number, _radius: number, key: string): void {

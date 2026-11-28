@@ -13,6 +13,7 @@ const examples = new Map([
   ['page-background-style', 'page-background-style.ink'],
   ['page-margins', 'page-margins.json'],
   ['page-margins-style', 'page-margins.ink'],
+  ['page-border', 'page-border.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],
