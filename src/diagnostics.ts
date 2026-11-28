@@ -3,6 +3,14 @@ export interface SourceLocation {
   line: number;
   column: number;
   file?: string;
+  expansionTrace?: SourceLocation[];
+}
+
+export interface SourceSpan {
+  offset: number;
+  length: number;
+  location: SourceLocation;
+  fixed?: boolean;
 }
 
 export interface Diagnostic {
@@ -15,6 +23,7 @@ export interface Diagnostic {
   endLocation?: SourceLocation;
   sourceLine?: string;
   expected?: string[];
+  expansionTrace?: SourceLocation[];
 }
 
 export function withSourceContext(diagnostic: Diagnostic, lines: readonly string[]): Diagnostic {

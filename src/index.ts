@@ -1,7 +1,7 @@
 export * from './model.js';
 export * from './uml.js';
 export { multiplicityContains, parseMultiplicity, type MultiplicityRange, type MultiplicityResult } from './multiplicity.js';
-export { DiagramError, formatDiagnostic, type Diagnostic, type SourceLocation } from './diagnostics.js';
+export { DiagramError, formatDiagnostic, type Diagnostic, type SourceLocation, type SourceSpan } from './diagnostics.js';
 export { validateModel, parseModel, type ValidationResult } from './validate.js';
 export { validate, parseDiagram, parseText } from './compile.js';
 export { compileText, sourceLocation, maxTextLength, type SourceMap, type TextCompilation, type TextDiagramInput } from './text.js';
@@ -25,6 +25,12 @@ export { ImageMetadataError, maxMetadataBytes, type ImageMetadataErrorCode } fro
 export {
   extractDiagramMetadata, extractSource, maxImageBytes, withPngMetadata, withSvgMetadata, type DiagramMetadata,
 } from './image-metadata.js';
+export {
+  preprocessText, preprocessTextAsync, includeBehaviors, type AsyncIncludeResolver, type AsyncPreprocessOptions,
+  type ExpandedLine, type IncludeBehavior, type IncludeRequest, type IncludeResolver, type IncludeSource,
+  type PreprocessedSource, type PreprocessLog, type PreprocessOptions, type PreprocessResult,
+} from './preprocess/index.js';
+export { createMemoryIncludeResolver } from './preprocess/memory.js';
 export { notation } from './registry.js';
 export {
   getUmlMetamodelCatalog, semanticUmlReleases, implementedMetamodelReleases, MetamodelCatalogError,

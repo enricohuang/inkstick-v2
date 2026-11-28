@@ -298,7 +298,7 @@ notation. See the [PlantUML Class syntax](https://plantuml.com/class-diagram)
 and [PlantUML Sequence syntax](https://plantuml.com/sequence-diagram).
 Compact Deployment mixing and drawing XMI dialect selections also follow
 their publicly documented forms.
-[PlantUML Deployment syntax](https://plantuml.com/deployment-diagram) · [PlantUML XMI dialects](https://plantuml.com/xmi) · [PlantUML source encoding](docs/source-codecs.md) · [SVG and PNG source carriers](docs/source-metadata.md)
+[PlantUML Deployment syntax](https://plantuml.com/deployment-diagram) · [PlantUML XMI dialects](https://plantuml.com/xmi) · [PlantUML source encoding](docs/source-codecs.md) · [SVG and PNG source carriers](docs/source-metadata.md) · [PlantUML preprocessing](docs/preprocessing.md)
 The [compact native text guide](docs/native-text-grammar-v1.txt) describes
 the separate native authoring entry point. Its
 [source record](schema/semantic/native-text-sources-v1.json) pins the
