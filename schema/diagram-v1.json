@@ -1455,7 +1455,9 @@
                 "default": "robust",
                 "type": "string",
                 "enum": [
-                  "robust"
+                  "robust",
+                  "concise",
+                  "rectangle"
                 ]
               },
               "states": {

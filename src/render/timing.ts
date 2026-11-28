@@ -6,6 +6,7 @@ import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { timingLabelBands } from './timing-label-bands.js';
+import { measureTimingRibbon, paintTimingRibbon, planTimingRibbon, type TimingRibbonLayout } from './timing-ribbons.js';
 
 interface StateRow { name: string; lines: string[]; y: number; }
 interface TimingTrace {
@@ -25,6 +26,7 @@ export interface TimingTrackLayout {
   center: number;
   traces?: TimingTrace[];
   prelude?: TimingTrace;
+  ribbon?: TimingRibbonLayout;
 }
 
 interface TimingCaption {
@@ -85,8 +87,10 @@ export function layoutTiming(diagram: TimingDiagram, options: RenderOptions = {}
 
 export function measureTiming(diagram: TimingDiagram, text: TextMetrics): TimingLayout {
   const { from: startTime, to: endTime } = timingWindow(diagram);
+  const ribbons = diagram.tracks.map(track => planTimingRibbon(track, diagram.duration, startTime, endTime, text));
   const captions = diagram.tracks.map(track => wrapMeasured(track.label ?? track.id, 260, text));
-  const rows = diagram.tracks.map(track => track.states.map(name => ({ name, lines: wrapMeasured(timingStateLabel(track, name), 245, text) })));
+  const rows = diagram.tracks.map((track, index) => ribbons[index] ? []
+    : track.states.map(name => ({ name, lines: wrapMeasured(timingStateLabel(track, name), 245, text) })));
   const leftLabelWidth = Math.ceil(Math.max(178, ...[...captions.flat(), ...rows.flat().flatMap(row => row.lines)].map(line => text.measure(line) + 64)));
   // PlantUML Timing, “Initial state”. The authored prelude occupies a
   // display strip before the axis, so it adds no duration to the window.
@@ -99,9 +103,10 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   }, 0);
   const xOrigin = leftLabelWidth + (preludeWidth ? preludeWidth + 12 : 0);
   const plottedScale = diagram.scale;
-  const plotWidth = diagram.duration === 0 ? (plottedScale ? 32 : 48)
+  const instantWidths = ribbons.flatMap(plan => plan?.instant ? [plan.instant.width] : []);
+  const plotWidth = diagram.duration === 0 ? Math.max(plottedScale || instantWidths.length ? 32 : 48, ...instantWidths)
     : plottedScale ? Math.min(20000, Math.max(1, diagram.duration / plottedScale.units * plottedScale.pixels))
-    : 680;
+    : Math.min(20000, Math.max(680, ...ribbons.map(plan => plan?.automaticWidth ?? 0)));
   const scale = diagram.duration === 0 ? 0 : plotWidth / diagram.duration;
   const xAt = (at: number) => xOrigin + Math.min(plotWidth, (at - startTime) * scale);
   const notesByTrack = new Map<string, { note: TimingNote; index: number }[]>();
@@ -148,31 +153,37 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     for (const [index, box] of topNotes.boxes.entries()) box.y = y + topNotes.bands.offsets[index]!;
     y += topNotes.bands.height;
     const signalTop = y;
+    const ribbonPlan = ribbons[index];
+    const compact = track.compact ?? diagram.compact ?? false;
+    const ribbon = ribbonPlan && measureTimingRibbon(ribbonPlan, track,
+      { start: startTime, width: plotWidth, preludeX: leftLabelWidth, preludeWidth, xAt }, text);
     const states = rows[index]!.map(row => {
-      const height = Math.max((track.compact ?? diagram.compact) ? 28 : 38, row.lines.length * LINE_HEIGHT + 10);
+      const height = Math.max(compact ? 28 : 38, row.lines.length * LINE_HEIGHT + 10);
       const placed = { ...row, y: y + height / 2 };
       y += height;
       return placed;
     });
-    if (!states.length) y += 38;
+    if (!states.length) y += ribbon?.height ?? 38;
+    const signalBottom = y;
     const center = (signalTop + y) / 2;
-    const stateY = Object.fromEntries(states.map(state => [state.name, state.y]));
+    const stateY = Object.fromEntries(ribbon ? track.states.map(state => [state, center]) : states.map(state => [state.name, state.y]));
     const before = track.prelude?.state;
     let prelude: TimingTrace | undefined;
-    if (before !== undefined && (typeof before === 'string' || before.kind !== 'hidden')) {
+    if (!ribbon && before !== undefined && (typeof before === 'string' || before.kind !== 'hidden')) {
       const y = valueY(before, stateY, center);
       prelude = { kind: typeof before === 'string' ? 'state' : before.kind,
         points: [{ x: leftLabelWidth, y }, { x: xOrigin - 12, y }] };
     }
-    const intervals = timingIntervals(track, diagram.duration, startTime);
-    const traces = trackTraces(track, intervals, stateY, center, startTime, endTime, xAt, xOrigin + plotWidth);
+    const intervals = ribbonPlan?.intervals ?? timingIntervals(track, diagram.duration, startTime);
+    const traces = ribbon ? [] : trackTraces(track, intervals, stateY, center, startTime, endTime, xAt, xOrigin + plotWidth);
     const points = traces.filter(trace => trace.kind === 'state').flatMap(trace => trace.points);
     const ordinary = typeof track.initial === 'string' && track.changes.every(change => typeof change.state === 'string');
     const bottomNotes = notesFor(track.id, 'bottom');
     for (const [index, box] of bottomNotes.boxes.entries()) box.y = y + 8 + bottomNotes.bands.offsets[index]!;
     if (bottomNotes.boxes.length) y += bottomNotes.bands.height + 8;
     for (const box of [...topNotes.boxes, ...bottomNotes.boxes]) {
-      box.anchor.y = valueY(timingValueAt(track, box.note.at), stateY, center);
+      box.anchor.y = ribbon ? (box.note.position === 'top' ? signalTop : signalBottom)
+        : valueY(timingValueAt(track, box.note.at), stateY, center);
       notes.push(box);
     }
     for (const message of sameTrackMessages.get(track.id) ?? []) {
@@ -184,7 +195,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const bottom = y;
     y += 28;
     return { id: track.id, top, bottom, caption, states, stateY, points, intervals, center,
-      ...(ordinary ? {} : { traces }), ...(prelude && { prelude }) };
+      ...(ordinary || ribbon ? {} : { traces }), ...(prelude && { prelude }), ...(ribbon && { ribbon }) };
   });
   const trackById = new Map(diagram.tracks.map((track, index) => [track.id, { track, layout: tracks[index]! }]));
   const point = ({ track, at }: TimingPoint): Point => {
@@ -192,9 +203,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const value = timingValueAt(placed.track, at);
     return { x: xAt(at), y: valueY(value, placed.layout.stateY, placed.layout.center) };
   };
-  const measureCaption = (event: TimingDiagram['messages'][number], maximum: number): TimingCaption => {
-    const from = point(event.from);
-    const to = point(event.to);
+  const measureCaption = (event: TimingDiagram['messages'][number], maximum: number,
+    from = point(event.from), to = point(event.to)): TimingCaption => {
     const lines = event.label ? wrapMeasured(event.label, maximum, text, 15) : [];
     const textWidth = Math.max(0, ...lines.map(line => text.measure(line, 15)));
     const halfSpan = Math.min(0.5, (textWidth / 2 + 8) / Math.max(1, Math.abs(from.x - to.x)));
@@ -210,8 +220,14 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   });
   const messages = diagram.messages.map((message, index): TimingCaption => {
     const loop = messageLoops.get(index);
-    if (!loop) return measureCaption(message, 160);
-    const from = point(message.from), to = point(message.to);
+    const sender = point(message.from), receiver = point(message.to);
+    const attachment = (track: string, point: Point, neighborY: number): Point => {
+      const ribbon = trackById.get(track)!.layout.ribbon;
+      return ribbon ? { ...point, y: point.y + (neighborY < point.y ? -1 : 1) * ribbon.height / 2 } : point;
+    };
+    const from = attachment(message.from.track, sender, loop ? Infinity : receiver.y);
+    const to = attachment(message.to.track, receiver, loop ? Infinity : sender.y);
+    if (!loop) return measureCaption(message, 160, from, to);
     const floor = loop.y + loop.lines.length * LINE_HEIGHT + 8;
     const sameInstant = from.x === to.x;
     // A return to the same track needs room for its arrowhead even when
@@ -235,7 +251,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   let height = y + (diagram.timeAxis === 'hidden' ? 16 : 62);
   let axisTitleY: number | undefined;
   const endLabelWidth = Math.max(0, ...ticks.map(tick => text.measure(tick.label, 14))) / 2;
-  const width = Math.ceil(Math.max(xOrigin + plotWidth + Math.max(112, Math.min(200, endLabelWidth + 12)),
+  const terminalWidth = Math.max(0, ...ribbons.map(plan => plan?.terminal ? plan.terminal.width + 24 : 0));
+  const width = Math.ceil(Math.max(xOrigin + plotWidth + Math.max(112, Math.min(200, endLabelWidth + 12), terminalWidth),
     ...highlightCaptions.map(label => label.x + label.width + 12)));
   if (diagram.timeAxis === 'manual' || (plottedScale && diagram.timeAxis !== 'hidden')) {
     // UML 2.5.1 §17.11.1.1 separates the time axis from the state
@@ -350,7 +367,8 @@ export function paintTiming(
         }
         if (track.prelude) canvas.group('data-timing-prelude="true"', () =>
           canvas.line(track.prelude!.points, `${key}:prelude`, track.prelude!.kind === 'gap'));
-        if (track.traces === undefined) canvas.line(track.points, `${key}:trace`);
+        if (track.ribbon) paintTimingRibbon(canvas, track.ribbon, track.center, key);
+        else if (track.traces === undefined) canvas.line(track.points, `${key}:trace`);
         else track.traces.forEach(({ kind, points }, index) => {
           const traceKey = `${key}:trace:${index}`;
           canvas.group(`data-timing-trace="${kind}"`, () => {

@@ -16,7 +16,7 @@
 | Interaction Overview | Interaction-use nodes and guarded control flow | Measured reference frames with ref tabs |
 | Flowchart | Process, terminator, decision, input/output and guarded flow | Workflow silhouettes with directed branches and loops |
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
-| Timing | Categorical state tracks, messages and duration constraints | Shared ruler, measured state captions and transitions. Compact robust tracks with numeric absolute time |
+| Timing | Categorical state tracks, messages and duration constraints | Shared ruler, measured state captions and transitions. Compact robust, concise, and rectangle modes |
 
 Compact source can reuse [explicit modules](preprocessing.md) across diagram
 families. The preprocessor carries physical source and include locations
@@ -192,6 +192,10 @@ instant highlight marks a single boundary.
 Explicit Timing scale ties plot width and automatic ruler intervals to
 time units. Export sizing applies independently.
 [Bearing test phase](../examples/timing-scale.ink)
+
+Concise and rectangle tracks show states as cells on a single band.
+The first and last instants can have visible cells without adding time.
+[Command queue handoff](../examples/timing-ribbons.ink)
 
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer

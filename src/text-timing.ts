@@ -1,5 +1,5 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { TimingInput, TimingValue } from './model.js';
+import { timingModes, type TimingInput, type TimingTrack, type TimingValue } from './model.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
 import { TextExportSizing } from './text-export-size.js';
 import { TextMainframe } from './text-mainframe.js';
@@ -152,8 +152,9 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
     const declaration = trackDeclaration.exec(value);
     if (declaration) {
       const [, compact, rawMode, name, alias] = declaration;
-      if (rawMode!.toLowerCase() !== 'robust')
-        return fail('This Timing signal mode is not implemented.', 'Use a robust categorical track.', 'text-unsupported');
+      const mode = rawMode!.toLowerCase() as TimingTrack['mode'];
+      if (!timingModes.includes(mode))
+        return fail('This Timing signal mode is not implemented.', 'Use a robust, concise, or rectangle track.', 'text-unsupported');
       const quoted = name!.startsWith('"');
       if (quoted && !alias) return fail('Quoted timing tracks require an alias.', 'Write robust "Display name" as trackId.');
       if (alias && !quoted) return fail('A timing display name before as must be quoted.', 'Quote the display name.', 'text-syntax', offset(at, declaration, 3));
@@ -161,7 +162,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       if (tracks.has(id)) return fail('Duplicate track "' + id + '".', 'Use a distinct track ID.');
       const path = 'tracks.' + tracks.size;
       const caption = quoted ? structuralDisplay(name!, offset(at, declaration, 3), true) : undefined;
-      const track: ParsedTrack = { id, mode: 'robust', label: caption?.text ?? '', states: [], initial: { kind: 'hidden' }, changes: [],
+      const track: ParsedTrack = { id, mode, label: caption?.text ?? '', states: [], initial: { kind: 'hidden' }, changes: [],
         ...(compact && { compact: true }) };
       map[path] = map[path + '.mode'] = at;
       map[path + '.id'] = offset(at, declaration, alias ? 4 : 3);
@@ -176,6 +177,8 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
     if (states) {
       const draft = tracks.get(states[1]!);
       if (!draft) return fail(unknownTrack(states[1]!), trackHint);
+      if (draft.track.mode !== 'robust')
+        return fail('Explicit state catalogs apply to robust tracks.', 'Write the values directly on a concise or rectangle track.', 'text-unsupported');
       const caption = catalogCaption.exec(states[2]!);
       const names = caption ? [caption[2]!] : states[2]!.split(',').map(name => name.trim());
       if (names.some(name => !name)) return fail('State catalogs need nonempty names.', 'Separate state names with commas.');
@@ -253,7 +256,8 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       if (!isQuoted && (token.includes('#') || (token.startsWith('{') && !/^\{(?:hidden|-)\}$/i.test(token))))
         return fail('This timing value is not implemented.', 'Use a plain state label, quoted caption, or {hidden}.', 'text-unsupported', tokenAt);
       const caption = structuralDisplay(token, tokenAt, isQuoted);
-      const state: TimingValue = /^\{hidden\}$/i.test(token) ? { kind: 'hidden' } : caption.text;
+      const state: TimingValue = /^\{hidden\}$/i.test(token) ? { kind: 'hidden' }
+        : token === '{-}' && draft.track.mode !== 'robust' ? { kind: 'gap' } : caption.text;
       if (typeof state === 'string' && !state.length)
         return fail('Expected a state value after is.', 'Use a nonempty caption.', 'text-syntax', tokenAt);
       const { cursor } = coordinates;
@@ -359,7 +363,7 @@ function lowerTracks(drafts: Map<string, TrackDraft>, input: TimingText, map: So
       const slot = path + '.changes.' + index;
       map[slot] = map[slot + '.at'] = map[slot + '.state'] = origin;
     }
-    if (!orderedCatalog) {
+    if (track.mode === 'robust' && !orderedCatalog) {
       // PlantUML Timing, “Order state of robust signal”. Inferred rows stack
       // opposite their first appearance in the normalized chronological trace.
       const values = [track.prelude?.state, track.initial, ...track.changes.map(change => change.state)];

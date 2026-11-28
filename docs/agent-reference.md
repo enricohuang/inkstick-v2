@@ -264,6 +264,13 @@ The export sizing directive `scale 1.5` still scales the finished diagram.
 Run `npm run examples -- timing-scale` for the
 [bearing test phase](../examples/timing-scale.ink).
 
+Use `concise` for pointed cells or `rectangle` for rectangular cells on one
+band. Use `robust` to give each state its own row. For concise and rectangle
+tracks, `{-}` leaves a dashed gap and `{hidden}` leaves the interval clear.
+Explicit state catalogs apply to robust tracks. Run
+`npm run examples -- timing-ribbons` for the
+[command queue handoff](../examples/timing-ribbons.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the
