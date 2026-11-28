@@ -101,3 +101,18 @@ flows and partitions. Pass the Activity identity to the projection or
 renderer to choose the native owner.
 
 See UML 2.5.1 §§15.2.3.2–4, 16.2.3.2–4 and 16.14.33.6.
+
+STATE MACHINES
+
+    node examples/semantic/locker-state-authoring.mjs
+    node examples/semantic/locker-state-authoring.mjs --svg > locker-door.svg
+
+A StateMachine owns Regions with named vertices and directed transitions.
+A composite State can own its own nested Regions. Give Trigger events
+actual native aliases. A guard carries a Constraint with a literal or
+passive Opaque specification. State and transition behavior text stays
+passive. Use a State occurrence as the view parent of its Regions.
+An internal transition produces a State body row with its own native
+transition identity.
+
+See UML 2.5.1 §§13.4.11, 14.2.3.2–4 and 14.5.11.

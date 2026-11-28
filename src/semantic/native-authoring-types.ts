@@ -259,6 +259,55 @@ export interface NativeAuthoringActivity extends NativeAuthoringNamed {
     readonly edges?: readonly NativeAuthoringReference[];
   })[];
 }
+export interface NativeAuthoringOpaqueBehavior extends NativeAuthoringNamed {
+  readonly body?: readonly string[];
+  readonly languages?: readonly string[];
+}
+export interface NativeAuthoringTrigger extends NativeAuthoringNamed {
+  readonly event: NativeAuthoringReference;
+}
+export interface NativeAuthoringStateTransition extends NativeAuthoringNamed {
+  readonly sourceNode: NativeAuthoringReference;
+  readonly targetNode: NativeAuthoringReference;
+  readonly transitionKind?: 'external' | 'internal' | 'local';
+  readonly triggers?: readonly NativeAuthoringTrigger[];
+  readonly effect?: NativeAuthoringOpaqueBehavior;
+  readonly guard?: NativeAuthoringNamed & {
+    readonly specification: NativeAuthoringLiteral | NativeAuthoringOpaqueValue;
+  };
+}
+export type NativeAuthoringStateVertex =
+  | (NativeAuthoringNamed & {
+      readonly kind: 'state';
+      readonly regions?: readonly NativeAuthoringStateRegion[];
+      readonly entry?: NativeAuthoringOpaqueBehavior;
+      readonly exit?: NativeAuthoringOpaqueBehavior;
+      readonly doActivity?: NativeAuthoringOpaqueBehavior;
+      readonly deferrableTriggers?: readonly NativeAuthoringTrigger[];
+    })
+  | (NativeAuthoringNamed & { readonly kind: 'final-state' })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'pseudostate';
+      readonly pseudostateKind?:
+        | 'initial'
+        | 'choice'
+        | 'junction'
+        | 'fork'
+        | 'join'
+        | 'shallowHistory'
+        | 'deepHistory';
+    });
+export interface NativeAuthoringStateRegion extends NativeAuthoringNamed {
+  readonly vertices: readonly NativeAuthoringStateVertex[];
+  readonly transitions: readonly NativeAuthoringStateTransition[];
+}
+export interface NativeAuthoringStateMachine extends NativeAuthoringNamed {
+  readonly kind: 'state-machine';
+  readonly regions: readonly NativeAuthoringStateRegion[];
+}
+export interface NativeAuthoringAnyReceiveEvent extends NativeAuthoringNamed {
+  readonly kind: 'any-receive-event';
+}
 export type NativeAuthoringDeclaration =
   | NativeAuthoringPackage
   | NativeAuthoringClassifier
@@ -269,7 +318,9 @@ export type NativeAuthoringDeclaration =
   | NativeAuthoringTemplateBinding
   | NativeAuthoringProfile
   | NativeAuthoringProfileApplication
-  | NativeAuthoringActivity;
+  | NativeAuthoringActivity
+  | NativeAuthoringStateMachine
+  | NativeAuthoringAnyReceiveEvent;
 
 export interface NativeAuthoringEndSelector {
   readonly end: NativeAuthoringReference;
@@ -277,7 +328,7 @@ export interface NativeAuthoringEndSelector {
 }
 export interface NativeAuthoringView {
   readonly id: string;
-  readonly kind: 'class' | 'activity';
+  readonly kind: 'class' | 'activity' | 'state';
   readonly title?: string;
   readonly occurrences: readonly {
     readonly alias: string;

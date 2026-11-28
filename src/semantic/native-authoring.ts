@@ -17,7 +17,7 @@ const selectorSchema = z.strictObject({
 });
 const viewSchema = z.strictObject({
   id: authoringAliasSchema,
-  kind: z.enum(['class', 'activity']),
+  kind: z.enum(['class', 'activity', 'state']),
   title: z.string().max(8000).optional(),
   occurrences: z.array(z.strictObject({
     alias: authoringAliasSchema,

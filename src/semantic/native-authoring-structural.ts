@@ -13,6 +13,7 @@ import {
 } from './native-authoring-members.js';
 
 import { authorNativeTemplateBinding } from './native-authoring-templates.js';
+import { authorNativeAnyReceiveEvent, authorNativeStateMachine } from './native-authoring-state.js';
 import { authorNativeActivity } from './native-authoring-activity.js';
 import { authorNativeProfileApplication } from './native-authoring-profile-applications.js';
 import { authorNativeProfile } from './native-authoring-profiles.js';
@@ -38,7 +39,7 @@ const realization = z.strictObject({
 });
 const future = new Set([
   'template',
-  'state-machine', 'protocol-state-machine', 'any-receive-event', 'interaction', 'sequence', 'timing',
+  'interaction', 'sequence', 'timing',
 ]);
 export function authorNativeStructuralDeclarations(
   c: NativeAuthoringContext,
@@ -97,6 +98,10 @@ export function authorNativeStructuralDeclarations(
       authorClassifierMembers(c, n, full, s, p);
     } else if (kind === 'association' || kind === 'association-class') {
       authorNativeAssociation(c, raw, owner, scope, p, kind);
+    } else if (kind === 'state-machine' || kind === 'protocol-state-machine') {
+      authorNativeStateMachine(c, raw, owner, scope, p);
+    } else if (kind === 'any-receive-event') {
+      authorNativeAnyReceiveEvent(c, raw, owner, scope, p);
     } else if (kind === 'activity') {
       authorNativeActivity(c, raw, owner, scope, p);
     } else if (kind === 'profile-application') {
