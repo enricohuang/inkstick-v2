@@ -68,7 +68,7 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
       ...(expanded?.logs.length && { logs: expanded.logs }),
     };
   }
-  const compiled = compileTextBody(reader);
+  const compiled = compileTextBody(reader, undefined, undefined, options?.runtime?.timeZone);
   if (expanded) {
     const located = locatePreprocessed(compiled, expanded, source, options?.sourceName);
     const diagnostics = [...transport.diagnostics, ...expanded.diagnostics, ...located.diagnostics];
@@ -102,7 +102,9 @@ export async function compileTextAsync(source: string, options?: AsyncPreprocess
 }
 
 /** Read one body after envelope transport has been resolved. */
-export function compileTextBody(source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings): TextCompilation {
+export function compileTextBody(
+  source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings, timeZone?: string,
+): TextCompilation {
   const lines = sourceLines(source);
   const detection = pageFamily ? lines : outsideReferenceBodies(outsidePageStyleBlocks(outsideDocumentAnnotations(lines)));
   const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
@@ -110,7 +112,7 @@ export function compileTextBody(source: string, pageFamily?: StructuralTextFamil
   const family = pageFamily ?? (workflow || explicitTiming ? undefined : structuralFamily(detection));
   const result = family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings)
     : workflow ? compileWorkflow(lines, workflow)
-    : explicitTiming || timingFamily(detection) ? compileTiming(lines)
+    : explicitTiming || timingFamily(detection) ? compileTiming(lines, timeZone)
     : compileSequence(lines);
   if (result.ok && selectsCreole(result.input)) result.input.textFormat = 'creole';
   return result;

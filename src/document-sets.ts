@@ -60,7 +60,7 @@ function* compilePacket(
   const expandedDocuments: PreprocessedSource[] = [];
   const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
-  const explicit = options.include || options.includeBehavior || options.limits || options.variables ? options : undefined;
+  const explicit = options.include || options.includeBehavior || options.limits || options.variables || options.runtime ? options : undefined;
 
   let index = 0;
   for (const [envelopeIndex, document] of documents.entries()) {
@@ -102,7 +102,7 @@ function* compilePacket(
         ...document.start, ...(expanded ? expandedLocation(page.start, expanded)
           : { line: page.start.line + document.lineOffset, column: page.start.column }),
       } }) };
-      const compiled = compileTextBody(page.source, page.family, borderSettings);
+      const compiled = compileTextBody(page.source, page.family, borderSettings, options.runtime?.timeZone);
       const located = expanded ? locatePreprocessed(compiled, expanded, source, options.sourceName)
         : locateSourceEnvelope(compiled, planned, lines);
       const path = (value: string) => prefix + '.diagram' + (value === '$' ? '' : '.' + value);

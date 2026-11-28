@@ -4845,6 +4845,12 @@
         "pattern": {
           "type": "string",
           "maxLength": 8000
+        },
+        "timeZone": {
+          "description": "Explicit timezone for date captions; elapsed clock formatting has no timezone.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
         }
       },
       "required": [

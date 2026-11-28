@@ -1,4 +1,5 @@
 import type { SourceLog } from './diagnostics.js';
+import { calendarTimeZone } from './calendar.js';
 import { transferAuthoring } from './authoring-context.js';
 import { richDisplayDiagnostics } from './display-text.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
@@ -550,13 +551,25 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
   if (format?.kind === 'date') {
     if (![from, to].every(at => Number.isFinite(new Date(at * 1000).getTime())))
       add('time-format', 'timeFormat', 'Date window exceeds the supported UTC calendar.');
+    if (format.timeZone !== undefined) {
+      try {
+        calendarTimeZone(format.timeZone);
+      } catch {
+        add('time-format', 'timeFormat.timeZone', 'Unknown date display timezone.',
+          'Use a supported IANA timezone such as UTC, America/New_York or Asia/Tokyo.');
+      }
+    }
     try {
       timingDatePattern(format.pattern ?? 'MM/dd');
     } catch (error) {
       add('time-format', 'timeFormat.pattern', (error as Error).message);
     }
-  } else if (format?.pattern !== undefined) {
-    add('time-format', 'timeFormat.pattern', 'Custom patterns apply to date formatting; elapsed clock formatting uses H:mm:ss.');
+  } else {
+    if (format?.pattern !== undefined)
+      add('time-format', 'timeFormat.pattern', 'Custom patterns apply to date formatting; elapsed clock formatting uses H:mm:ss.');
+    if (format?.timeZone !== undefined)
+      add('time-format', 'timeFormat.timeZone', 'Timezones apply to calendar captions; elapsed clocks are durations.',
+        'Use kind date for timezone display, or omit timeZone for elapsed H:mm:ss.');
   }
   if (diagram.scale) {
     const steps = diagram.duration / diagram.scale.units;

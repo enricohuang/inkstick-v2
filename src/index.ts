@@ -60,7 +60,8 @@ export {
 export {
   preprocessText, preprocessTextAsync, preprocessingCapabilities, includeBehaviors, type AsyncIncludeResolver, type AsyncPreprocessOptions,
   type ExpandedLine, type IncludeBehavior, type IncludeRequest, type IncludeResolver, type IncludeSource,
-  type PreprocessedSource, type PreprocessLog, type PreprocessOptions, type PreprocessResult, type PreprocessValue,
+  type PreprocessedSource, type PreprocessLog, type PreprocessOptions, type PreprocessResult, type PreprocessRuntimeOptions,
+  type PreprocessValue,
 } from './preprocess/index.js';
 export { createMemoryIncludeResolver } from './preprocess/memory.js';
 export { createFileIncludeResolver } from './preprocess/files.js';

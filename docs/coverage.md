@@ -228,8 +228,9 @@ elapsed captions on the ruler. The same coordinates work on linked endpoints.
 [Extraction cycle](../examples/timing-elapsed.ink)
 
 Calendar coordinates denote UTC civil days. The ruler uses date captions
-from either its default pattern or an explicit authored pattern.
-[Pump seal observation week](../examples/timing-calendar.ink)
+from either its default pattern or an explicit authored pattern. Set an
+IANA zone to display the instants in local time.
+[Pump seal observation week](../examples/timing-calendar.ink) · [Overnight inspection](../examples/timing-display-zone.json)
 
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer

@@ -1,4 +1,5 @@
 import type { Diagnostic, SourceLocation, SourceSpan, SourceLog } from '../diagnostics.js';
+import type { CalendarOptions } from '../calendar.js';
 
 export const includeBehaviors = ['documented', 'plantuml-1.2026.8'] as const;
 export type IncludeBehavior = typeof includeBehaviors[number];
@@ -17,6 +18,7 @@ export interface PreprocessLimits {
 }
 
 export type PreprocessValue = string | number | boolean | null | PreprocessValue[] | { [key: string]: PreprocessValue };
+export interface PreprocessRuntimeOptions extends CalendarOptions {}
 
 export interface PreprocessOptions {
   sourceName?: string;
@@ -24,6 +26,7 @@ export interface PreprocessOptions {
   include?: IncludeResolver;
   includeBehavior?: IncludeBehavior;
   limits?: Partial<PreprocessLimits>;
+  runtime?: PreprocessRuntimeOptions;
 }
 export type AsyncPreprocessOptions = Omit<PreprocessOptions, 'include'> & { include?: AsyncIncludeResolver };
 

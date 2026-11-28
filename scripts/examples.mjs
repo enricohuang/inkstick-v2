@@ -100,6 +100,7 @@ const examples = new Map([
   ['timing-clock', 'timing-clock.ink'],
   ['timing-elapsed', 'timing-elapsed.ink'],
   ['timing-calendar', 'timing-calendar.ink'],
+  ['timing-display-zone', 'timing-display-zone.json'],
   ['timing-gaps', 'timing-gaps.json'],
   ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],

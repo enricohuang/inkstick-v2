@@ -503,6 +503,7 @@ export const TimingTickSchema = z.strictObject({ at: z.number(), label: text.opt
 export type TimingTick = z.infer<typeof TimingTickSchema>;
 export const TimingTimeFormatSchema = z.strictObject({
   kind: z.enum(['clock', 'date']), pattern: text.optional(),
+  timeZone: z.string().min(1).max(256).optional().describe('Explicit timezone for date captions; elapsed clock formatting has no timezone.'),
 }).meta({ id: 'TimingTimeFormat' });
 export type TimingTimeFormat = z.infer<typeof TimingTimeFormatSchema>;
 export const TimingHighlightSchema = z.strictObject({

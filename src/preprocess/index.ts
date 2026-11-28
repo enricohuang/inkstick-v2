@@ -1,4 +1,5 @@
 import { sliceSourceSpans, sourceSpanLocation, withSourceContext, type Diagnostic, type SourceLocation } from '../diagnostics.js';
+import { checkCalendarOptions } from '../calendar.js';
 import { sourceLines } from '../text-source.js';
 import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
@@ -13,7 +14,8 @@ import { includeBehaviors, type AsyncPreprocessOptions, type IncludeRequest, typ
 export { includeBehaviors } from './types.js';
 export type {
   AsyncIncludeResolver, AsyncPreprocessOptions, ExpandedLine, IncludeBehavior, IncludeRequest,
-  IncludeResolver, IncludeSource, PreprocessedSource, PreprocessLog, PreprocessOptions, PreprocessResult, PreprocessValue,
+  IncludeResolver, IncludeSource, PreprocessedSource, PreprocessLog, PreprocessOptions, PreprocessResult, PreprocessRuntimeOptions,
+  PreprocessValue,
 } from './types.js';
 
 type Work<T> = Generator<IncludeRequest, T, IncludeSource | undefined>;
@@ -337,6 +339,14 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
   }
 
   try {
+    if (options.runtime !== undefined) {
+      try {
+        checkCalendarOptions(options.runtime);
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        failure(error.message, root, []);
+      }
+    }
     if (options.includeBehavior !== undefined && !includeBehaviors.includes(options.includeBehavior))
       failure('Invalid includeBehavior; choose documented or plantuml-1.2026.8.', root, []);
     for (const key of Object.keys(maximum) as (keyof PreprocessLimits)[])

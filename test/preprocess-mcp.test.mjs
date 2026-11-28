@@ -68,6 +68,18 @@ test('direct authored rendering uses the same SVG, source and model as the SDK',
   assert.equal(extractDiagramMetadata(svg).source,diagram);
 });
 
+test('live MCP preserves an explicit Timing display zone through its supplied modules', async () => {
+  const diagram = '!include day.ink';
+  const day = 'robust Overnight\nuse date format "EEE HH:mm Z"\n@2024/03/09\nOvernight is Open\n@2024/03/11';
+  const runtime = { timeZone: 'America/New_York' };
+  const included = { modules: { 'day.ink': day }, runtime };
+  const response = await call('render', { diagram, format: 'svg', preprocess: included });
+  assert.equal(response.isError, undefined);
+  assert.deepEqual(response.structuredContent.model, parseText(day, { runtime }));
+  const svg = Buffer.from(response.content[1].resource.blob, 'base64').toString();
+  assert.match(svg, /Sun 20:00 -0400/);
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});

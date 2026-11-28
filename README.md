@@ -183,6 +183,8 @@ The [Communication example](examples/communication.json) shows numbered messages
 The [Timing example](examples/timing.json) shows state tracks and a duration constraint.
 The [cold storage monitor](examples/timing-categorical.ink) authors those state
 tracks in compact source.
+The [overnight inspection](examples/timing-display-zone.json) shows local
+calendar captions on a UTC timeline spanning a daylight-saving transition.
 
 ```sh
 npm run examples -- activity-conditional state-text interaction-overview communication timing timing-categorical
@@ -344,6 +346,9 @@ and [PlantUML Sequence syntax](https://plantuml.com/sequence-diagram).
 Compact Deployment mixing and drawing XMI dialect selections also follow
 their publicly documented forms.
 [PlantUML Deployment syntax](https://plantuml.com/deployment-diagram) · [PlantUML XMI dialects](https://plantuml.com/xmi) · [PlantUML source encoding](docs/source-codecs.md) · [SVG and PNG source carriers](docs/source-metadata.md) · [PlantUML preprocessing](docs/preprocessing.md)
+Timing calendar coordinates and patterns follow the public Timing and Java
+date-pattern documentation.
+[PlantUML Timing](https://plantuml.com/timing-diagram#change-date-format) · [Java SE 21 SimpleDateFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/SimpleDateFormat.html)
 The [compact native text guide](docs/native-text-grammar-v1.txt) describes
 the separate native authoring entry point. Its
 [source record](schema/semantic/native-text-sources-v1.json) pins the

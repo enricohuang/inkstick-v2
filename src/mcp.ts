@@ -51,6 +51,7 @@ const preprocessingInput = z.strictObject({
   modules: z.record(z.string().min(1).max(8000), z.string().max(maxTextLength)).optional(),
   includeBehavior: z.enum(includeBehaviors).optional(),
   variables: z.record(z.string().min(1).max(8000), z.json()).optional(),
+  runtime: z.strictObject({ locale: z.string().max(256).optional(), timeZone: z.string().max(256).optional() }).optional(),
 });
 type McpPreprocessing = z.infer<typeof preprocessingInput>;
 
@@ -68,6 +69,7 @@ function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceColl
   }
   return validateAutomaticText(input, {
     sourceName: preprocess?.sourceName, includeBehavior: preprocess?.includeBehavior, variables: preprocess?.variables, include,
+    runtime: preprocess?.runtime,
   }, forceCollection);
 }
 

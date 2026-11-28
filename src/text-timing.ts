@@ -73,7 +73,7 @@ interface TrackDraft {
 /** Independent reader for PlantUML Timing, “Declaring element or participant”
  * and “Negative time value”. Source cursors resolve to coordinates before the
  * renderer or the canonical API sees the track. https://plantuml.com/timing-diagram */
-export function compileTiming(lines: readonly string[]): TextCompilation {
+export function compileTiming(lines: readonly string[], timeZone?: string): TextCompilation {
   const tracks = new Map<string, TrackDraft>();
   const input: TimingText = { version: 1, type: 'timing', duration: 0, tracks: [], constraints: [] };
   const map: SourceMap = { $: { line: 1, column: 1 } };
@@ -410,8 +410,14 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
   }
   input.duration = window.duration;
   if (coordinates.timeFormat) {
+    // PlantUML Timing, “Change Date Format”. Calendar cursor positions are
+    // always UTC. The configured zone applies to ruler captions.
+    // https://plantuml.com/timing-diagram#change-date-format
     input.timeFormat = { kind: coordinates.timeFormat,
-      ...(coordinates.timeFormat === 'date' && calendarPattern !== undefined && { pattern: calendarPattern }) };
+      ...(coordinates.timeFormat === 'date' && {
+        ...(calendarPattern !== undefined && { pattern: calendarPattern }),
+        ...(timeZone !== undefined && timeZone !== 'UTC' && { timeZone }),
+      }) };
     input.unit ??= 's';
   }
   if (input.timeAxis === 'manual') {

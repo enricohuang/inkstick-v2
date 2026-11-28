@@ -324,6 +324,13 @@ Relative offsets use seconds. Named manual ticks retain their labels.
 Run `npm run examples -- timing-calendar` for the
 [pump seal observation week](../examples/timing-calendar.ink).
 
+Set `timeFormat.timeZone` on a JSON date ruler to show an explicit IANA
+zone. For text use `{ runtime: { timeZone: 'America/New_York' } }`
+with `parseText`, or pass `--time-zone America/New_York` on the CLI.
+The time zone affects captions while coordinates stay in UTC. Timing
+date captions use English names. Run `npm run examples -- timing-display-zone`
+for the [overnight inspection](../examples/timing-display-zone.json).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "type": "timing",
+  "title": "Overnight inspection",
+  "startTime": 1709942400,
+  "duration": 172800,
+  "unit": "s",
+  "timeAxis": "manual",
+  "timeFormat": {
+    "kind": "date",
+    "pattern": "EEE yyyy-MM-dd HH:mm Z",
+    "timeZone": "America/New_York"
+  },
+  "timeTicks": [
+    { "at": 1709942400 },
+    { "at": 1710028800 },
+    { "at": 1710115200 }
+  ],
+  "tracks": [
+    {
+      "id": "inspection",
+      "label": "Inspection",
+      "mode": "robust",
+      "initial": "Scheduled",
+      "states": ["Scheduled", "On site", "Complete"],
+      "changes": [
+        { "at": 1710028800, "state": "On site" },
+        { "at": 1710115200, "state": "Complete" }
+      ]
+    }
+  ]
+}

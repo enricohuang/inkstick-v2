@@ -48,6 +48,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
   inkstick preprocess <file.ink|file.puml|-> [-o expanded.ink] [--json]
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
+    Use --time-zone NAME for the Timing date display zone (default UTC).
     Use -DNAME=VALUE for an initial string and --verbose to print memory receipts.
   inkstick extract <file.svg|file.png|file.excalidraw> [-o source.ink] [--expanded|--model|--json]
   inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
@@ -208,6 +209,7 @@ async function main(): Promise<void> {
       encoding: { type: 'string' },
       'include-path': { type: 'string', multiple: true },
       'include-behavior': { type: 'string' },
+      'time-zone': { type: 'string' },
       define: { type: 'string', short: 'D', multiple: true },
       verbose: { type: 'boolean', short: 'v' },
       format: { type: 'string' },
@@ -363,20 +365,23 @@ async function main(): Promise<void> {
     }
     return;
   }
-  const localPreprocess = values['include-path'] !== undefined || values['include-behavior'] !== undefined || values.define !== undefined;
+  const localPreprocess = values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
+    values.define !== undefined || values['time-zone'] !== undefined;
   if (localPreprocess && !['preprocess', 'compile', 'validate', 'render'].includes(command))
-    throw new Error('Include options apply to preprocess, compile, validate and render.');
+    throw new Error(values['time-zone'] !== undefined ? '--time-zone applies to preprocess, compile, validate and render.'
+      : 'Include options apply to preprocess, compile, validate and render.');
   const sourceOptions = (file: string): PreprocessOptions => ({
     sourceName: file === '-' ? undefined : resolve(file),
     includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
     include: createFileIncludeResolver({ paths: values['include-path'] }),
+    ...(values['time-zone'] !== undefined && { runtime: { timeZone: values['time-zone'] } }),
     ...(values.define && { variables: Object.fromEntries(values.define.map(definition => {
       const equals = definition.indexOf('=');
       return equals === -1 ? [definition, ''] : [definition.slice(0, equals), definition.slice(equals + 1)];
     })) }),
   });
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior', 'define', 'verbose'];
+    const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior', 'time-zone', 'define', 'verbose'];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
@@ -671,7 +676,8 @@ async function main(): Promise<void> {
   if (command !== 'render' && selected)
     throw new Error('Document selection and artifact options apply to render.');
   const source = await readSource(input);
-  if (localPreprocess && typeof source !== 'string') throw new Error('Include options require text input.');
+  if (localPreprocess && typeof source !== 'string')
+    throw new Error(values['time-zone'] !== undefined ? '--time-zone requires text input.' : 'Include options require text input.');
   const requestedPacket = Boolean(values['document-set'] || values.document !== undefined ||
     values['output-dir'] !== undefined || isDocumentSetInput(source));
   const requestedCollection = requestedPacket || selected;
