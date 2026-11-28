@@ -1,6 +1,12 @@
 import type { RichLayout } from './rich-layout.js';
 import { escapeXml, type TextMetrics } from './text.js';
 
+interface CaptionPaint {
+  text?(surface?: string): string | undefined;
+  table?: string;
+  link?: string;
+}
+
 function wave(width: number, amplitude: number): string {
   const pieces: string[] = [];
   const period = amplitude * 4;
@@ -13,7 +19,7 @@ function wave(width: number, amplitude: number): string {
 
 export function richSvg(
   layout: RichLayout, x: number, top: number, align: 'left' | 'center' | 'right', ink: string,
-  useFace: (face: TextMetrics) => void, linkInk = '#0000ff',
+  useFace: (face: TextMetrics) => void, paint: CaptionPaint = {},
 ): string {
   const output: string[] = [];
   let y = top;
@@ -27,7 +33,8 @@ export function richSvg(
         output.push(`<circle cx="${left + primitive.x}" cy="${y + primitive.y}" r="${primitive.radius}" fill="${ink}"/>`);
       } else {
         const dash = primitive.dash ? ` stroke-dasharray="${primitive.dash}"` : '';
-        output.push(`<line x1="${left + primitive.x1}" y1="${y + primitive.y1}" x2="${left + primitive.x2}" y2="${y + primitive.y2}" stroke="${primitive.stroke ?? ink}" stroke-width="${primitive.strokeWidth ?? 1}"${dash}/>`);
+        const stroke = primitive.stroke ?? (line.kind === 'table' ? paint.table : undefined) ?? ink;
+        output.push(`<line x1="${left + primitive.x1}" y1="${y + primitive.y1}" x2="${left + primitive.x2}" y2="${y + primitive.y2}" stroke="${stroke}" stroke-width="${primitive.strokeWidth ?? 1}"${dash}/>`);
       }
     }
     for (const run of line.runs) {
@@ -35,7 +42,7 @@ export function richSvg(
       useFace(run.face);
       const px = left + run.x, py = y + run.baseline;
       const { style, size, width } = run;
-      const color = style.color ?? (style.href ? linkInk : ink);
+      const color = style.color ?? (style.href ? paint.link ?? '#0000ff' : paint.text?.(run.contrastSurface) ?? ink);
       const background = style.background
         ? `<rect x="${px}" y="${py - size}" width="${width}" height="${size * 1.22}" fill="${style.background}" />` : '';
       const transform = `translate(${px} ${py})${style.italic ? ' skewX(-12)' : ''}`;

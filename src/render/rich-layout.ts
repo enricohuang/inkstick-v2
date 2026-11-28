@@ -11,6 +11,7 @@ interface PlacedRun extends RichRun {
   baseline: number;
   face: TextMetrics;
   stroke: number;
+  contrastSurface?: string;
 }
 
 export type RichPrimitive =

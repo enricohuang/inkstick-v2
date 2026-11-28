@@ -240,16 +240,22 @@ export class Canvas {
     } = {},
   ): void {
     const metrics = textMetricsFor(this.backend.text, textFormat);
-    const color = textPaint ? resolveTextColor(textPaint.color, this.pageBackground ?? paper.background,
-      textPaint.contrastBackground === 'page' ? undefined : textPaint.background)
-      : legacyTextColor ? documentPaletteStroke(legacyTextColor, this.backend.id) : undefined;
-    const defaults = typography && color !== undefined ? { ...typography, color } : typography;
-    const layout = defaults ? styledCaption(value, metrics, size, defaults, structured, wrapWidth)
+    const page = this.pageBackground ?? paper.background;
+    const legacy = legacyTextColor ? documentPaletteStroke(legacyTextColor, this.backend.id) : undefined;
+    const textInk = (cell?: string) => textPaint ? resolveTextColor(textPaint.color, page,
+      textPaint.contrastBackground === 'page' ? undefined : cell ?? textPaint.background) : legacy;
+    const layout = typography ? styledCaption(value, metrics, size, typography, structured, wrapWidth)
       : (structured ? metrics.richBlock?.(value, size, style) : undefined) ?? metrics.richLine?.(value, size, style);
     if (layout?.marked) {
       this.parts.push(richSvg(layout, x, top, align, this.backend.ink, face => {
         if (face.family !== this.backend.text.family) this.usedFaces.set(face.family, face);
-      }, typography ? documentPaletteStroke('blue', this.backend.id) : undefined));
+      }, {
+        text: textInk,
+        link: typography ? documentPaletteStroke('blue', this.backend.id) : undefined,
+        // A table's default border uses its containing frame. A text
+        // override asking for page contrast only changes glyph paint.
+        table: textPaint ? resolveTextColor(textPaint.color, page, textPaint.background) : legacy,
+      }));
       return;
     }
     const anchor = { left: 'start', center: 'middle', right: 'end' }[align];

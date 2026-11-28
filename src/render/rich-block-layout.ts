@@ -73,11 +73,15 @@ function tableRows(table: RichTable, shape: Shape, size: number, proseRows: Pros
       if (fill) fills.push({ kind: 'rect', x, y: 0, width: column, height, fill });
       if (measured) {
         const { cell, rows } = measured;
+        // Only a cell's own fill supplies a local contrast surface.
+        // The table compares its RGB channels directly. An explicit
+        // fully transparent cell selects the light surface.
+        const contrastSurface = cell.background?.slice(7) === '00' ? '#ffffff' : cell.background?.slice(0, 7);
         let top = wrapWidth ? cellPadding / 2 : (height - rows[0]!.height) / 2;
         for (const ink of rows) {
           const offset = cell.alignment === 'right' ? column - cellPadding - ink.width :
             cell.alignment === 'center' ? (column - ink.width) / 2 : cellPadding;
-          runs.push(...ink.runs.map(run => ({ ...run, x: run.x + x + offset, baseline: run.baseline + top })));
+          runs.push(...ink.runs.map(run => ({ ...run, x: run.x + x + offset, baseline: run.baseline + top, contrastSurface })));
           top += ink.height;
         }
       }

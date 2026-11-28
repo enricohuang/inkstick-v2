@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Loading bay labels",
+  "legend": {
+    "text": "<#edf5f7,#34566d>|=Storage area|=Required check|\n|<#193954>Night dispatch|<#edf5f7>Record the crate seal|\n|<#dce9f2>Day dispatch|<#193954>Update the cold room log|",
+    "textFormat": "creole",
+    "style": { "text": { "wrapWidth": 250, "color": { "kind": "conditional-color", "light": "#092847", "dark": "#fff3b7" } }, "padding": 12 },
+    "frameStyle": { "color": "#3e7180", "background": "#f4f7f8" }
+  },
+  "nodes": []
+}

@@ -138,3 +138,15 @@ npm run examples -- document-table-wrapping
 ```
 
 [Table example](../examples/document-table-wrapping.json)
+
+Explicit cell fills can select the conditional lettering branch for each
+cell. Row fills decorate the table and text without a cell fill uses
+the surrounding annotation’s surface. For cell contrast, partial alpha
+uses the fill’s RGB channels and full transparency selects the light
+surface. A table border uses its authored stroke or the annotation’s
+foreground against its frame. Try the
+[cell contrast example](../examples/document-table-contrast.json).
+
+```sh
+npm run examples -- document-table-contrast
+```
