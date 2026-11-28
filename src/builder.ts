@@ -172,6 +172,11 @@ export class GraphBuilder {
     return this;
   }
 
+  mainframe(label: string): this {
+    this.data.mainframe = { label };
+    return this;
+  }
+
   build(): GraphDiagram {
     return parseModel(lowerLegacyImplementationPlacement(this.data).input) as GraphDiagram;
   }
@@ -314,6 +319,11 @@ export class TimingBuilder {
 
   pageBorder(border: PageBorder): this {
     this.data.pageStyle = { ...this.data.pageStyle, border };
+    return this;
+  }
+
+  mainframe(label: string): this {
+    this.data.mainframe = { label };
     return this;
   }
 

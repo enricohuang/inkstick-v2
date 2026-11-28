@@ -1,6 +1,7 @@
 import type { Diagram, DocumentText, TextFormat } from '../model.js';
 import { pageInsets, resolvePageStyle } from './page-style.js';
 import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
+import { drawMainframe, measureMainframe, type MainframeLayout } from './mainframe.js';
 import type { DrawingSurface } from './canvas.js';
 import { FONT_SIZE, measureCaptionRows, textMetricsFor, wrapMeasured, type TextMetrics } from './text.js';
 
@@ -49,12 +50,18 @@ export interface DocumentLayout {
   body: { x: number; y: number; width: number; height: number };
   blocks: TextBlock[];
   pageBorder?: PageBorderLayout;
+  mainframe?: MainframeLayout;
 }
 
 export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'width' | 'height'>, text: TextMetrics): DocumentLayout {
+  // Sequence owns its frame because page slicing needs the frame and
+  // Lifelines in one coordinate space. Other bodies stay family-local.
+  const frame = diagram.type !== 'sequence' && diagram.mainframe ? measureMainframe(diagram.mainframe, layout, text) : undefined;
+  const bodyWidth = frame ? frame.width + 32 : layout.width;
+  const bodyHeight = frame ? frame.height + 32 : layout.height;
   // A metadata-only sheet derives its entire footprint from the text
   // boxes. The empty body does not contribute an arbitrary minimum.
-  const textOnly = layout.width === 0 && layout.height === 0;
+  const textOnly = bodyWidth === 0 && bodyHeight === 0;
   const title = diagram.title ? { text: diagram.title, alignment: diagram.titleAlignment } : undefined;
   const headerBox = textOnly ? measureDocumentBox('header', diagram.header, text) : undefined;
   const titleBox = textOnly ? measureDocumentBox('title', title, text) : undefined;
@@ -67,7 +74,7 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const headers: (Pick<DocumentText, 'text' | 'textFormat'> | undefined)[] = textOnly ? [{ text: diagram.description }] : [
     title, { text: diagram.description }, diagram.header, diagram.footer,
   ];
-  const width = Math.ceil(Math.max(layout.width, ...measured.map(block => block.width + 2 * outer), ...headers.map(block => {
+  const width = Math.ceil(Math.max(bodyWidth, ...measured.map(block => block.width + 2 * outer), ...headers.map(block => {
     if (!block?.text) return 0;
     const metrics = textMetricsFor(text, block.textFormat);
     const structured = metrics.richBlock?.(block.text, 24);
@@ -120,8 +127,9 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
     y += block.height + gap;
   };
   above.forEach(place);
-  const body = { x: (width - layout.width) / 2, y, width: layout.width, height: layout.height };
-  y += layout.height;
+  const body = { x: (width - layout.width) / 2, y: y + (frame ? frame.headerHeight + 32 : 0), width: layout.width, height: layout.height };
+  const mainframe = frame ? { ...frame, x: (width - bodyWidth) / 2 + 16, y: y + 16 } : undefined;
+  y += bodyHeight;
   if (below.length) {
     y += gap;
     below.forEach(place);
@@ -141,11 +149,13 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
     body: { ...body, x: body.x + left, y: body.y + top },
     blocks: blocks.map(block => ({ ...block, x: block.x + left, y: block.y + top })),
     ...(pageBorder && { pageBorder }),
+    ...(mainframe && { mainframe: { ...mainframe, x: mainframe.x + left, y: mainframe.y + top } }),
   };
 }
 
 export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document: DocumentLayout): void {
   if (document.pageBorder) canvas.pageOutline(document.pageBorder, document.width, document.height);
+  if (document.mainframe) drawMainframe(canvas, document.mainframe, diagram.type);
   for (const block of document.blocks) {
     const framed = block.role === 'legend';
     const supplement = framed || block.role === 'caption';

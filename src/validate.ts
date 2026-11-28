@@ -357,7 +357,7 @@ export function validateModel(input: unknown): ValidationResult {
   }
 
   if (hasGeneralizationCycle(diagram)) add('generalization-cycle', 'edges', 'Generalization must not contain a cycle.');
-  if (!diagram.nodes.length && !hasDocumentAnnotations(diagram) && !diagram.emptyView) {
+  if (!diagram.nodes.length && !hasDocumentAnnotations(diagram) && !diagram.mainframe && !diagram.emptyView) {
     add('empty-diagram', 'nodes', 'Add at least one node.', 'Use emptyView: true only for an intentional empty graph body.');
   }
   diagnostics.push(...implementationDiagnostics(diagram, nodes, backend.rules.implementation));

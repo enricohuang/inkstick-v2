@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "type": "class",
+  "seed": 37,
+  "title": "Stock intake",
+  "mainframe": { "label": "class Receiving model\nWarehouse operations" },
+  "caption": { "text": "Figure 1. Each manifest lists its containers." },
+  "nodes": [
+    { "kind": "class", "id": "Manifest" },
+    { "kind": "class", "id": "Container" }
+  ],
+  "edges": [
+    { "kind": "composition", "from": "Manifest", "to": "Container", "label": "lists" }
+  ]
+}

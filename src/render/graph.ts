@@ -87,7 +87,7 @@ export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}):
 
 export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<GraphLayout> {
   if (!diagram.nodes.length) {
-    const size = hasDocumentAnnotations(diagram) ? 0 : 16;
+    const size = diagram.mainframe || hasDocumentAnnotations(diagram) ? 0 : 16;
     return { width: size, height: size, nodes: [], edges: [] };
   }
 

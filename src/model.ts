@@ -270,6 +270,10 @@ export const DocumentLegendSchema = DocumentTextSchema.extend({
   position: z.enum(['top', 'bottom']).default('bottom'),
 }).meta({ id: 'DocumentLegend' });
 export type DocumentLegend = z.infer<typeof DocumentLegendSchema>;
+export const MainframeSchema = z.strictObject({ label: text.min(1) }).meta({ id: 'Mainframe' });
+export const SequenceMainframeSchema = MainframeSchema;
+export type Mainframe = z.infer<typeof MainframeSchema>;
+export type SequenceMainframe = Mainframe;
 
 const common = {
   version: z.literal(1).default(1),
@@ -282,6 +286,7 @@ const common = {
   footer: DocumentTextSchema.optional(),
   caption: DocumentTextSchema.optional(),
   legend: DocumentLegendSchema.optional(),
+  mainframe: MainframeSchema.optional(),
   theme: z.literal('paper').default('paper'),
   seed: z.number().int().min(1).max(2147483647).default(23),
   exportOptions: ExportOptionsSchema.optional(),
@@ -350,10 +355,6 @@ export type Message = z.infer<typeof MessageSchema>;
 export const fragmentOperators = [
   'alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'assert', 'strict', 'seq', 'ignore', 'consider',
 ] as const;
-export const SequenceMainframeSchema = z.strictObject({ label: text.min(1) });
-export const MainframeSchema = SequenceMainframeSchema;
-export type SequenceMainframe = z.infer<typeof SequenceMainframeSchema>;
-export type Mainframe = SequenceMainframe;
 
 const sequenceReference = z.strictObject({ type: z.literal('reference'), over: z.array(id).min(1), label: text });
 const sequenceDestroy = z.strictObject({ type: z.literal('destroy'), participant: id });
@@ -402,7 +403,6 @@ export const SequenceSchema = z.strictObject({
   type: z.literal('sequence'),
   participants: z.array(ParticipantSchema),
   events: z.array(SequenceEventSchema),
-  mainframe: SequenceMainframeSchema.optional(),
   lifetimePolicy: z.literal('display').optional(),
   executionOrder: z.literal('display').optional(),
   emptyView: z.literal(true).optional(),
