@@ -75,8 +75,10 @@ test('Fitted columns keep independent row fill, cell fill and border paint', asy
 test('A passive table hyperlink survives each wrapped run', async () => {
   const view = await draw('|[[https://example.org Review cargo tracking]]|On hold|', 154);
   const [row] = grid(view);
-  assert.deepEqual(tags(row, 'a').map(anchor => [anchor.getAttribute('href'), anchor.textContent]), [
-    ['https://example.org', 'Review cargo'], ['https://example.org', 'tracking'],
+  assert.deepEqual(tags(row, 'a').map(anchor => [anchor.getAttribute('href'), tags(anchor, 'text')[0].textContent,
+    tags(anchor, 'title')[0].textContent]), [
+    ['https://example.org', 'Review cargo', 'https://example.org'],
+    ['https://example.org', 'tracking', 'https://example.org'],
   ]);
 });
 

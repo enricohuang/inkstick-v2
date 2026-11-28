@@ -1,5 +1,5 @@
 import { DOMParser, XMLSerializer, type Element } from '@xmldom/xmldom';
-import { resolveHyperlinkTarget, type Hyperlink } from '../hyperlinks.js';
+import type { Hyperlink } from '../hyperlinks.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const linkable = new Set(['path', 'rect', 'circle', 'ellipse', 'polyline', 'polygon', 'line', 'text', 'image', 'use']);
@@ -8,11 +8,9 @@ const linkable = new Set(['path', 'rect', 'circle', 'ellipse', 'polyline', 'poly
  * place so an explicit inline anchor keeps its own target and SVG
  * transforms continue to apply to each linked primitive.
  * https://www.w3.org/TR/SVG2/linking.html#Links */
-export function linkOwnedSvg(body: string, link: Hyperlink): string {
+export function linkOwnedSvg(body: string, { href, tooltip }: Hyperlink, target = '_top'): string {
   const document = new DOMParser().parseFromString(`<svg xmlns="${svgNamespace}"><g data-hyperlink="element">${body}</g></svg>`, 'image/svg+xml');
   const group = document.documentElement!.firstChild as Element;
-  const href = resolveHyperlinkTarget(link);
-  const tooltip = link.tooltip ?? href;
   const children = (element: Element) => Array.from(element.childNodes).filter(node => node.nodeType === 1) as Element[];
   const visit = (element: Element): void => {
     if (element.localName === 'a' || element.getAttribute('data-inline-tooltip') === 'true') return;
@@ -24,7 +22,7 @@ export function linkOwnedSvg(body: string, link: Hyperlink): string {
     anchor.setAttribute('data-hyperlink-origin', 'owner');
     if (href) {
       anchor.setAttribute('href', href);
-      anchor.setAttribute('target', '_top');
+      anchor.setAttribute('target', target);
     }
     if (tooltip !== undefined) {
       const title = document.createElementNS(svgNamespace, 'title');

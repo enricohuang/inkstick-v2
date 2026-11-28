@@ -173,6 +173,8 @@ Canonical [port links](../examples/linked-ports.json) use measured square
 and caption hit areas in SVG, PDF and PNG image maps.
 [Compact port URLs](../examples/port-source-urls.ink) admit declaration
 suffixes and URL directives with a warning. Inline caption links stay active.
+[Diagram hyperlink options](../examples/hyperlink-options.json) set a shared
+relative prefix and SVG target, and style inline link text.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
 

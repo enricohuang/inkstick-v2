@@ -1,10 +1,13 @@
+import { resolveHyperlinkTarget } from '../hyperlinks.js';
+import type { HyperlinkOptions } from '../model.js';
 import type { RichLayout } from './rich-layout.js';
 import { escapeXml, type TextMetrics } from './text.js';
 
 interface CaptionPaint {
   text?(surface?: string): string | undefined;
   table?: string;
-  link?: string;
+  link?(surface?: string): string;
+  linkOptions?: HyperlinkOptions;
 }
 
 function wave(width: number, amplitude: number): string {
@@ -42,7 +45,8 @@ export function richSvg(
       useFace(run.face);
       const px = left + run.x, py = y + run.baseline;
       const { style, size, width } = run;
-      const color = style.color ?? (style.href ? paint.link ?? '#0000ff' : paint.text?.(run.contrastSurface) ?? ink);
+      const href = style.href && resolveHyperlinkTarget({ href: style.href }, paint.linkOptions?.topUrl);
+      const color = href ? paint.link?.(run.contrastSurface) ?? '#0000ff' : style.color ?? paint.text?.(run.contrastSurface) ?? ink;
       const background = style.background
         ? `<rect x="${px}" y="${py - size}" width="${width}" height="${size * 1.22}" fill="${style.background}" />` : '';
       // CSS Transforms Level 1 §§7.3 and 9.1. Match the measured cell
@@ -52,18 +56,27 @@ export function richSvg(
       const transform = `translate(${px} ${py})${style.italic ? ' skewX(-12)' : ''}${scale}`;
       const stroke = run.stroke ? ` stroke="${color}" stroke-width="${run.stroke}" stroke-linejoin="round"` : '';
       const caption = `<text data-rich-run="true" font-family="${escapeXml(run.face.family)}" font-size="${size}" transform="${transform}" fill="${color}" xml:space="preserve"${stroke}>${escapeXml(run.text)}</text>`;
-      const lineAt = (offset: number, paint: string) =>
-        `<path d="M ${px} ${py + offset} h ${width}" stroke="${paint}" fill="none"/>`;
-      const underline = style.underline ? lineAt(size * .12, style.underlineColor ?? color) : '';
+      const lineAt = (offset: number, paint: string, strokeWidth?: number) =>
+        `<path d="M ${px} ${py + offset} h ${width}" stroke="${paint}" fill="none"${strokeWidth === undefined ? '' : ` stroke-width="${strokeWidth}"`}/>`;
+      // Link decoration uses the diagram's policy even inside an explicit
+      // underline span. Fonts and placement were already measured.
+      // PlantUML “Using Hyperlinks”, skinparam for link appearance.
+      // https://plantuml.com/link
+      const configuredUnderline = paint.linkOptions?.underline ?? true;
+      const linkWidth = typeof configuredUnderline === 'boolean' ? Number(configuredUnderline) : configuredUnderline;
+      const underline = style.href
+        ? href && linkWidth ? lineAt(size * .12, style.underlineColor ?? color, linkWidth) : ''
+        : style.underline ? lineAt(size * .12, style.underlineColor ?? color) : '';
       const strike = style.strike ? lineAt(-size * .32, style.strikeColor ?? color) : '';
       const waveHeight = Math.max(1, size * .07);
       const waveline = style.wave
         ? `<path d="M ${px} ${py + size * .22} ${wave(width, waveHeight)}" fill="none" stroke="${style.waveColor ?? color}"/>` : '';
-      const tooltip = style.tooltip === undefined ? '' : `<title>${escapeXml(style.tooltip)}</title>`;
+      const title = style.tooltip ?? href;
+      const tooltip = title === undefined ? '' : `<title>${escapeXml(title)}</title>`;
       const body = tooltip + background + caption + underline + strike + waveline;
       // SVG 2 §16.2 uses a local <a> with the href attribute. The
       // measured link span owns its decoration and optional title.
-      output.push(style.href ? `<a href="${escapeXml(style.href)}">${body}</a>`
+      output.push(href ? `<a href="${escapeXml(href)}" target="${escapeXml(paint.linkOptions?.target ?? '_top')}">${body}</a>`
         : tooltip ? `<g data-inline-tooltip="true">${body}</g>` : body);
     }
     if (line.kind) output.push('</g>');

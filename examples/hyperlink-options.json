@@ -1,0 +1,32 @@
+{
+  "type": "component",
+  "textFormat": "creole",
+  "linkOptions": {
+    "topUrl": "https://example.org/manual/",
+    "target": "warehouse-manual",
+    "color": "#235b85",
+    "underline": 2
+  },
+  "nodes": [
+    {
+      "id": "Warehouse",
+      "kind": "component",
+      "label": "Warehouse",
+      "ports": [
+        {
+          "id": "intake",
+          "label": "Intake [[receiving{Receiving procedure} instructions]]",
+          "link": { "href": "intake" },
+          "side": "west"
+        },
+        {
+          "id": "pickup",
+          "label": "Pickup",
+          "link": { "href": "#schedule", "baseUrl": "" }
+        }
+      ]
+    },
+    { "id": "Driver", "kind": "component" }
+  ],
+  "edges": [{ "from": "Driver", "to": "Warehouse.intake", "kind": "connector" }]
+}

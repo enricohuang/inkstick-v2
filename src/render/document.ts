@@ -231,7 +231,8 @@ export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document
     const padding = block.paddingInsets ?? boxInsets(block.padding);
     const left = block.x + padding.left, right = block.x + block.width - padding.right;
     const x = align === 'left' ? left : align === 'right' ? right : (left + right) / 2;
-    const draw = () => {
+    const linkSurface = block.frameStyle?.fill === 'none' ? undefined : block.frameStyle?.background;
+    const draw = () => canvas.withLinkSurface(linkSurface, () => {
       if (block.framed) canvas.documentFrame(block.x, block.y, block.width, block.height, block.role, block.frameStyle);
       let y = block.y + (block.fontSize !== undefined ? padding.top : 8);
       block.lines.forEach((line, index) => {
@@ -241,7 +242,7 @@ export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document
         });
         y += block.rowHeights?.[index] ?? size + 9;
       });
-    };
+    });
     const index = block.index === undefined ? '' : ` data-document-notice="${block.index}"`;
     if (block.framed || block.fontSize !== undefined) canvas.group(`data-document-block="${block.role}"${index}`, draw);
     else draw();

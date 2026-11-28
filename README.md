@@ -364,6 +364,10 @@ from the [OMG OCL 2.3.1 specification](https://www.omg.org/spec/OCL/2.3.1/About-
 The [inline display parser](docs/rich-text.md) implements documented Creole
 and legacy display syntax. [PlantUML Creole](https://plantuml.com/creole)
 
+Hyperlink markup follows the public PlantUML syntax. SVG browsing
+contexts and link titles follow the outgoing-link rules in SVG 2 §16.2.
+[PlantUML Using Hyperlinks](https://plantuml.com/link) · [SVG 2, Outgoing links](https://www.w3.org/TR/SVG2/linking.html#Links)
+
 [Terminal cell measurement](docs/terminal-text.md) uses Unicode 17.0.0
 East Asian Width data under the Unicode License v3, with a Western policy for
 ambiguous characters. [Pinned data and notice](third_party/unicode/PROVENANCE.md)

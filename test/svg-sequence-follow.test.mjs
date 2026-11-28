@@ -100,8 +100,10 @@ test('keeps links and rich runs in the same measured header group', async () => 
   const input = diagram('sequence',{textFormat:'creole',exportOptions:interactive})
     .participant('Desk','[[#locker Desk]]').participant('Locker').message('Desk','Locker','Open');
   const heading = headers(await renderSvg(input))[0];
-  assert.equal(heading.getElementsByTagName('a')[0].getAttribute('href'),'#locker');
-  assert.equal(heading.textContent.trim(),'Desk');
+  const anchor = heading.getElementsByTagName('a')[0];
+  assert.equal(anchor.getAttribute('href'),'#locker');
+  assert.equal(anchor.getElementsByTagName('text')[0].textContent,'Desk');
+  assert.equal(anchor.getElementsByTagName('title')[0].textContent,'#locker');
 });
 
 test('writes roles and the script in the measured nested tile', async () => {

@@ -4,7 +4,7 @@ import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../seq
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
 import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
-import { Canvas, type DrawingSurface, type Point } from './canvas.js';
+import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
@@ -523,10 +523,12 @@ function participantHeader(canvas: DrawingSurface, line: Lifeline, y: number, ke
   const alignment = line.participant.style?.text?.alignment ?? 'center';
   const x = alignment === 'center' ? line.x : captionAnchor(line.x,
     Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
-  for (const row of rows) {
-    canvas.text(row.text, x, captionTop, undefined, alignment, { structured: row.structured });
-    captionTop += row.height ?? LINE_HEIGHT;
-  }
+  canvas.withLinkSurface(actor ? undefined : defaultNodeBackground, () => {
+    for (const row of rows) {
+      canvas.text(row.text, x, captionTop, undefined, alignment, { structured: row.structured });
+      captionTop += row.height ?? LINE_HEIGHT;
+    }
+  });
 }
 
 function captionCenter(
@@ -639,7 +641,7 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
 export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceLayout, options: RenderOptions = {}) {
   const backend = getDiagramRenderingBackend(diagram, options);
   const document = documentLayout(diagram, layout, backend.text);
-  const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background);
+  const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background, diagram.linkOptions);
   paintSequence(diagram, layout, document, canvas, backend.text);
   const { width, height } = document;
   const drawing = canvas.svg(width, height);

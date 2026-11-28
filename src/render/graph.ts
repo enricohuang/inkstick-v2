@@ -6,7 +6,7 @@ import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
-import { Canvas, type DrawingSurface, type Point } from './canvas.js';
+import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import { edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
@@ -393,7 +393,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const layout = await placeGraph(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
-  const canvas = new Canvas(backend, diagram.seed, pageBackground);
+  const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);
   paintGraph(diagram, layout, document, canvas, pageBackground);
   const { width, height } = document;
   const drawing = canvas.svg(width, height);
@@ -406,6 +406,13 @@ export function paintGraph(
 ): void {
   paintDocument(canvas, diagram, document);
   const interactive = diagram.exportOptions?.svg?.interactive === true;
+  // Conditional link ink follows the visible owner fill, including for
+  // an owned Port caption drawn beyond the classifier boundary.
+  // PlantUML Colors, Automatic Font Color, https://plantuml.com/color.
+  const linkSurface = ({ style, kind }: DiagramNode) => style?.fill === 'none' ? 'transparent'
+    : style?.background ?? (kind === 'actor' ? undefined : defaultNodeBackground);
+  const paintNode = (node: DiagramNode, draw: () => void) => drawFocusNode(canvas, node, interactive,
+    () => canvas.withLinkSurface(linkSurface(node), draw));
   const relationships = new Map(diagram.edges.flatMap(edge => edge.id ? [[edge.id, edge]] : []));
   const nodeFor = (endpoint: string) => endpoint.split('.', 1)[0]!;
   const edgeOwners = (edge: DiagramEdge): string[] => {
@@ -421,7 +428,7 @@ export function paintGraph(
         node.header.forEach(({ text }, index) => canvas.text(text, node.x + node.width / 2, node.y + 12 + index * LINE_HEIGHT));
         continue;
       }
-      drawFocusNode(canvas, node.node, interactive, () => {
+      paintNode(node.node, () => {
         if (node.lane) return drawSwimlane(canvas, node);
         if (node.node.kind === 'system') return drawUseCase(canvas, node);
         if (isDescriptionNode(node.node)) return drawDescriptionNode(canvas, node);
@@ -482,7 +489,7 @@ export function paintGraph(
     }
     for (const node of layout.nodes) {
       if (node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren) continue;
-      drawFocusNode(canvas, node.node, interactive, () => {
+      paintNode(node.node, () => {
         if (node.node.kind === 'association') return drawAssociationHub(canvas, node);
         if (node.node.kind === 'actor' || node.node.kind === 'usecase') return drawUseCase(canvas, node);
         if (workflowShapes.has(node.node.kind)) return drawWorkflow(canvas, node);
@@ -494,7 +501,8 @@ export function paintGraph(
       });
     }
     for (const { node, ports } of layout.nodes) if (ports.length)
-      drawFocusContext(canvas, [node.id], interactive, () => drawPorts(canvas, node.id, ports, pageBackground));
+      drawFocusContext(canvas, [node.id], interactive,
+        () => canvas.withLinkSurface(linkSurface(node), () => drawPorts(canvas, node.id, ports, pageBackground)));
     for (const qualifier of layout.qualifiers ?? []) {
       const edge = diagram.edges[qualifier.edgeIndex]!;
       drawFocusContext(canvas, edgeOwners(edge), interactive,

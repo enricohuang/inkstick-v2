@@ -6,7 +6,7 @@ import { svgBackgroundPaint } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { documentPattern } from './document-pattern.js';
-import type { BackgroundPaint, FrameStyle, Hyperlink, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
+import type { BackgroundPaint, FrameStyle, Hyperlink, HyperlinkOptions, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { cjkFontNotice } from './cjk-fonts.js';
@@ -14,13 +14,14 @@ import { styledCaption } from './rich-layout.js';
 import { richSvg } from './rich-svg.js';
 import { resolveTextColor } from './text-color.js';
 import { linkOwnedSvg } from './owned-svg-link.js';
+import { resolveHyperlinkTarget } from '../hyperlinks.js';
 
 export interface Point { x: number; y: number; }
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'open' | 'diamond' | 'diamond-filled';
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
 export const defaultPageBackground = '#fcfaf5';
-const paper = { background: defaultPageBackground, node: '#fffcf3' };
+export const defaultNodeBackground = '#fffcf3';
 
 function seedHash(key: string, initial: number): number {
   let hash = initial;
@@ -42,9 +43,11 @@ export class Canvas {
   private readonly paintDefinitions = new Set<string>();
   private readonly usedFaces = new Map<string, TextMetrics>();
   private readonly fontNotices = new Map<string, { source?: string; notices: Set<string> }>();
+  private linkSurface?: BackgroundPaint;
 
   constructor(
     private readonly backend: RenderingBackend, private readonly seed: number, private readonly pageBackground?: BackgroundPaint,
+    private readonly linkOptions?: HyperlinkOptions,
   ) {}
 
   private options(key: string, geometry: PrimitiveGeometry, paint: Options = {}): Options {
@@ -76,12 +79,24 @@ export class Canvas {
     this.group(`transform="translate(${x} ${y})"`, draw);
   }
 
+  withLinkSurface(surface: BackgroundPaint | undefined, draw: () => void): void {
+    const previous = this.linkSurface;
+    this.linkSurface = surface;
+    try {
+      draw();
+    } finally {
+      this.linkSurface = previous;
+    }
+  }
+
   link(link: Hyperlink | undefined, draw: () => void, area: Point & { width: number; height: number }): void {
-    if (!link) { draw(); return; }
+    const href = link && resolveHyperlinkTarget(link, this.linkOptions?.topUrl);
+    const tooltip = link?.tooltip ?? href;
+    if (!href && tooltip === undefined) { draw(); return; }
     const start = this.parts.length;
     this.parts.push(`<rect x="${area.x}" y="${area.y}" width="${area.width}" height="${area.height}" fill="transparent" pointer-events="all" data-link-hit-area="true"/>`);
     draw();
-    this.parts.push(linkOwnedSvg(this.parts.splice(start).join(''), link));
+    this.parts.push(linkOwnedSvg(this.parts.splice(start).join(''), { href, tooltip }, this.linkOptions?.target));
   }
 
   rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false,
@@ -91,7 +106,7 @@ export class Canvas {
       return;
     }
     const style: Options = {
-      fill: paper.node, fillStyle: 'solid',
+      fill: defaultNodeBackground, fillStyle: 'solid',
       ...(dashed && { strokeLineDash: [6, 5], disableMultiStroke: true }),
     };
     this.draw(this.generator.rectangle(x, y, width, height, this.options(`${key}:box`, { type: 'rectangle', width, height }, style)));
@@ -158,7 +173,7 @@ export class Canvas {
   }
 
   ellipse(center: Point, width: number, height: number, key: string, solidInk = false): void {
-    const paint = this.options(key, { type: 'ellipse', width, height }, { fill: solidInk ? this.backend.ink : paper.node, fillStyle: 'solid' });
+    const paint = this.options(key, { type: 'ellipse', width, height }, { fill: solidInk ? this.backend.ink : defaultNodeBackground, fillStyle: 'solid' });
     this.draw(this.generator.ellipse(center.x, center.y, width, height, paint));
   }
 
@@ -168,7 +183,7 @@ export class Canvas {
     const path = `M ${x + radius} ${y} H ${right - radius} ${corner} ${right} ${y + radius} ` +
       `V ${bottom - radius} ${corner} ${right - radius} ${bottom} H ${x + radius} ` +
       `${corner} ${x} ${bottom - radius} V ${y + radius} ${corner} ${x + radius} ${y} Z`;
-    const paint = this.options(key, { type: 'rectangle', width, height, rounded: true }, { fill: paper.node, fillStyle: 'solid' });
+    const paint = this.options(key, { type: 'rectangle', width, height, rounded: true }, { fill: defaultNodeBackground, fillStyle: 'solid' });
     this.draw(this.generator.path(path, paint));
   }
 
@@ -181,7 +196,7 @@ export class Canvas {
     const vertices = points.map(({ x, y }): [number, number] => [x, y]);
     const width = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));
     const height = Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y));
-    const fill = style?.fill === 'none' ? 'none' : style?.background !== undefined ? this.paint(style.background) : solidInk ? this.backend.ink : paper.node;
+    const fill = style?.fill === 'none' ? 'none' : style?.background !== undefined ? this.paint(style.background) : solidInk ? this.backend.ink : defaultNodeBackground;
     const stroke = style?.strokeGradient ?? style?.color;
     const dash = style && pageBorderDash(style);
     const options = this.options(key, { type: 'polygon', width, height }, {
@@ -198,7 +213,7 @@ export class Canvas {
   tabbedFrame(x: number, y: number, width: number, height: number, tab: number, key: string): void {
     const path = `M ${x} ${y + 18} V ${y} H ${x + tab} L ${x + tab + 10} ${y + 18} H ${x + width} V ${y + height} H ${x} Z`;
     const geometry = { type: 'path' as const, width, height };
-    this.draw(this.generator.path(path, this.options(key, geometry, { fill: paper.node, fillStyle: 'solid' })));
+    this.draw(this.generator.path(path, this.options(key, geometry, { fill: defaultNodeBackground, fillStyle: 'solid' })));
     this.line([{ x, y: y + 18 }, { x: x + width, y: y + 18 }], `${key}:tab`);
   }
 
@@ -246,7 +261,7 @@ export class Canvas {
     const vertices = (diamond ? [tip, left, end, right] : [tip, left, right])
       .map(({ x, y }) => `${x},${y}`).join(' ');
     this.line([...points.slice(0, -1), end], key, dashed);
-    const fill = marker.endsWith('-filled') ? this.backend.ink : paper.background;
+    const fill = marker.endsWith('-filled') ? this.backend.ink : defaultPageBackground;
     this.parts.push(`<polygon points="${vertices}" fill="${fill}" stroke="${this.backend.ink}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
   }
 
@@ -278,7 +293,7 @@ export class Canvas {
     } = {},
   ): void {
     const metrics = textMetricsFor(this.backend.text, textFormat);
-    const page = this.pageBackground ?? paper.background;
+    const page = this.pageBackground ?? defaultPageBackground;
     const legacy = legacyTextColor ? documentPaletteStroke(legacyTextColor, this.backend.id) : undefined;
     const textInk = (cell?: string) => textPaint ? resolveTextColor(textPaint.color, page,
       textPaint.contrastBackground === 'page' ? undefined : cell ?? textPaint.background) : legacy;
@@ -295,7 +310,9 @@ export class Canvas {
         }
       }, {
         text: textInk,
-        link: typography ? documentPaletteStroke('blue', this.backend.id) : undefined,
+        linkOptions: this.linkOptions,
+        link: cell => this.linkOptions?.color === undefined ? documentPaletteStroke('blue', this.backend.id)
+          : resolveTextColor(this.linkOptions.color, page, cell ?? this.linkSurface ?? textPaint?.background),
         // A table's default border uses its containing frame. A text
         // override asking for page contrast only changes glyph paint.
         table: textPaint ? resolveTextColor(textPaint.color, page, textPaint.background) : legacy,
@@ -311,7 +328,7 @@ export class Canvas {
   svg(width: number, height: number): string {
     // Embedding the measured font makes the layout portable across viewers.
     const { family, embeddedFont } = this.backend.text;
-    const surface = this.paint(this.pageBackground ?? paper.background);
+    const surface = this.paint(this.pageBackground ?? defaultPageBackground);
     const definitions = this.paintDefinitions.size ? `<defs>${[...this.paintDefinitions].join('')}</defs>\n` : '';
     const extra: string[] = [], captured: string[] = [];
     for (const face of this.usedFaces.values()) {

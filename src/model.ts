@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HyperlinkSchema } from './hyperlinks.js';
+import { HyperlinkSchema, supportedHyperlinkTarget } from './hyperlinks.js';
 export { HyperlinkSchema, type Hyperlink } from './hyperlinks.js';
 import { namedColorNames } from './colors.js';
 import { FontAliasesSchema, FontNameSchema, FontsSchema } from './fonts.js';
@@ -265,6 +265,18 @@ export const ConditionalTextColorSchema = z.strictObject({
 }).meta({ id: 'ConditionalTextColor' });
 export const TextColorSchema = z.union([ColorSchema, ConditionalTextColorSchema]).meta({ id: 'TextColor' });
 export type TextColor = z.infer<typeof TextColorSchema>;
+export const SvgLinkTargetSchema = text.min(1)
+  .regex(/^(?![\s\S]*[\u0000-\u001f\u007f])/, 'Use a browsing-context name without control characters.')
+  .meta({ id: 'SvgLinkTarget' });
+export const HyperlinkUnderlineSchema = z.union([z.boolean(), z.number().min(0).max(20)])
+  .meta({ id: 'HyperlinkUnderline' });
+export const HyperlinkOptionsSchema = z.strictObject({
+  target: SvgLinkTargetSchema.optional(),
+  topUrl: text.refine(supportedHyperlinkTarget, 'Use a supported hyperlink base URL.').optional(),
+  color: TextColorSchema.optional(),
+  underline: HyperlinkUnderlineSchema.optional(),
+}).meta({ id: 'HyperlinkOptions' });
+export type HyperlinkOptions = z.infer<typeof HyperlinkOptionsSchema>;
 export const TextStyleSchema = z.strictObject({
   color: TextColorSchema.optional(),
   contrastBackground: z.enum(['surface', 'page']).optional(),
@@ -368,6 +380,7 @@ const common = {
   title: text.default(''),
   description: text.default(''),
   textFormat: displayTextFormat.default('plain'),
+  linkOptions: HyperlinkOptionsSchema.optional(),
   titleAlignment: TextAlignmentSchema.default('center'),
   titleStyle: StyleSchema.optional(),
   titleFrameStyle: FrameStyleSchema.optional(),

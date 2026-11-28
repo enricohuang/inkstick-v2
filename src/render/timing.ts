@@ -448,7 +448,7 @@ export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}
   const backend = getDiagramRenderingBackend(diagram, options);
   const layout = measureTiming(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
-  const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background);
+  const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background, diagram.linkOptions);
   paintTiming(diagram, layout, document, canvas);
   return { svg: canvas.svg(document.width, document.height), width: document.width, height: document.height, document, layout };
 }

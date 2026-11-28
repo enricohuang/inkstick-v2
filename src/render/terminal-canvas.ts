@@ -1,4 +1,4 @@
-import type { FrameStyle, Hyperlink, TextFormat } from '../model.js';
+import type { BackgroundPaint, FrameStyle, Hyperlink, TextFormat } from '../model.js';
 import { parseRichDocument } from '../rich-blocks.js';
 import type { RichRun } from '../rich-text.js';
 import type { DrawingSurface, Marker, Point } from './canvas.js';
@@ -85,6 +85,10 @@ export class TerminalCanvas implements DrawingSurface {
   constructor(private readonly format: TextExportFormat, private readonly textFormat: TextFormat = 'plain') {}
 
   link(_link: Hyperlink | undefined, draw: () => void): void {
+    draw();
+  }
+
+  withLinkSurface(_surface: BackgroundPaint | undefined, draw: () => void): void {
     draw();
   }
 

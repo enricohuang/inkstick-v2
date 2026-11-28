@@ -185,6 +185,14 @@ inside the quoted caption when it needs a clickable destination.
 Run `npm run examples -- port-source-urls` to try both forms.
 [Source port URLs](../examples/port-source-urls.ink) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+Set diagram-wide `linkOptions.topUrl` for relative destinations and
+`linkOptions.target` for their SVG browsing context. A port's explicit
+`baseUrl` overrides the diagram prefix. Use an empty `baseUrl` to keep
+a fragment in the current document. `color` and `underline` style
+inline links. Use a number from 0 through 20 for a specific underline
+width, or `false` to clear it. Run `npm run examples -- hyperlink-options`.
+[Hyperlink options](../examples/hyperlink-options.json) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly
