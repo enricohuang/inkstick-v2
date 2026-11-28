@@ -16,7 +16,7 @@
 | Interaction Overview | Interaction-use nodes and guarded control flow | Measured reference frames with ref tabs |
 | Flowchart | Process, terminator, decision, input/output and guarded flow | Workflow silhouettes with directed branches and loops |
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
-| Timing | Categorical state tracks, messages and duration constraints | Shared ruler, measured state captions and transitions |
+| Timing | Categorical state tracks, messages and duration constraints | Shared ruler, measured state captions and transitions. Compact robust tracks with numeric absolute time |
 
 Compact source can reuse [explicit modules](preprocessing.md) across diagram
 families. The preprocessor carries physical source and include locations
@@ -166,6 +166,11 @@ Gaps preserve the authored time range with a dashed trace. Hidden spans
 leave the same time range clear. Solid state traces resume at the next
 authored change.
 [Observer coverage](../examples/timing-gaps.json)
+
+Compact Timing source declares robust tracks and assigns states before or after
+an absolute numeric cursor. Bare initial assignments have their own display
+segment before the ruler. Explicit state catalogs fix the row order.
+[Cold storage monitor](../examples/timing-categorical.ink)
 
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer

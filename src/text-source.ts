@@ -1,12 +1,12 @@
 import type { PreprocessedSource } from './preprocess/types.js';
 import type { Diagnostic, SourceLocation, SourceLog } from './diagnostics.js';
-import type { GraphInput, GraphType, SequenceInput } from './model.js';
+import type { DiagramInput, DiagramType } from './model.js';
 
 export type SourceMap = Record<string, SourceLocation>;
-type AuthoredEdition<Input> = Omit<Input, 'umlVersion'> & { umlVersion?: string };
-export type TextDiagramInput = AuthoredEdition<GraphInput> | AuthoredEdition<SequenceInput>;
+type AuthoredEdition<Input> = Input extends DiagramInput ? Omit<Input, 'umlVersion'> & { umlVersion?: string } : never;
+export type TextDiagramInput = AuthoredEdition<DiagramInput>;
 export type TextCompilation =
-  | { ok: true; input: TextDiagramInput; sourceMap: SourceMap; diagnostics: Diagnostic[]; preprocessed?: PreprocessedSource; sourceStyleFamily: GraphType | 'sequence' }
+  | { ok: true; input: TextDiagramInput; sourceMap: SourceMap; diagnostics: Diagnostic[]; preprocessed?: PreprocessedSource; sourceStyleFamily: DiagramType }
   | { ok: false; diagnostics: Diagnostic[]; logs?: SourceLog[] };
 
 export function sourceLines(source: string): string[] {

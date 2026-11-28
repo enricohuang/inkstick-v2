@@ -474,6 +474,7 @@ export const TimingTrackSchema = z.strictObject({
   states: z.array(text.min(1)).default([]),
   stateLabels: z.record(z.string(), text).optional(),
   initial: TimingValueSchema,
+  prelude: z.strictObject({ state: TimingValueSchema }).optional(),
   changes: z.array(z.strictObject({ at: z.number(), state: TimingValueSchema })).default([]),
   compact: z.boolean().optional(),
 });

@@ -215,6 +215,16 @@ caption. A categorical track declares its `states`, `initial` value, and ordered
 `changes` with absolute `at` coordinates. At a change, the new value takes effect
 at the coordinate itself. Zero duration gives a snapshot.
 
+In compact source, declare a track with a quoted caption and an alias, such as
+`robust "Door sensor" as door`. Follow a cursor such as `@-2.5` or `@8` with
+`door is Open`. A bare assignment before the first cursor supplies the starting
+value and a separate pre-time trace. Add `door has Closed, Open` to fix the row
+order, or use `door has "Door open" as Open` for a display alias. The earliest and
+latest cursors bound the window unless you provide an explicit `duration`. An
+explicit duration starts at zero when all coordinates are nonnegative.
+Run `npm run examples -- timing-categorical` for the
+[cold storage monitor](../examples/timing-categorical.ink).
+
 Point annotations use `{ "track": "id", "at": 3 }` endpoints. Use `messages` for
 cross-track arrows and `constraints` for duration captions. Run
 `npm run examples -- timing` for the [elevator timeline](../examples/timing.json).

@@ -5,6 +5,7 @@ import { locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } 
 import { splitStructuralPages } from './text-source-pages.js';
 import { compileStructural, structuralFamily, type StructuralTextFamily } from './text-structural.js';
 import { compileSequence } from './text-sequence.js';
+import { compileTiming, timingFamily, timingHeader } from './text-timing.js';
 import { outsidePageStyleBlocks } from './text-page-style.js';
 import { outsideDocumentAnnotations } from './text-document-annotations.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
@@ -104,10 +105,13 @@ export async function compileTextAsync(source: string, options?: AsyncPreprocess
 export function compileTextBody(source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings): TextCompilation {
   const lines = sourceLines(source);
   const detection = pageFamily ? lines : outsideReferenceBodies(outsidePageStyleBlocks(outsideDocumentAnnotations(lines)));
-  const workflow = pageFamily ? undefined : workflowFamily(detection);
-  const family = pageFamily ?? (workflow ? undefined : structuralFamily(detection));
-  const result = family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings) :
-    workflow ? compileWorkflow(lines, workflow) : compileSequence(lines);
+  const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
+  const workflow = pageFamily || explicitTiming ? undefined : workflowFamily(detection);
+  const family = pageFamily ?? (workflow || explicitTiming ? undefined : structuralFamily(detection));
+  const result = family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings)
+    : workflow ? compileWorkflow(lines, workflow)
+    : explicitTiming || timingFamily(detection) ? compileTiming(lines)
+    : compileSequence(lines);
   if (result.ok && selectsCreole(result.input)) result.input.textFormat = 'creole';
   return result;
 }

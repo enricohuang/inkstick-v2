@@ -22,8 +22,9 @@ const semanticFields = new Set([
 function* captions(value: unknown, path = '', key = '', format?: TextFormat): Generator<Caption> {
   if (typeof value === 'string') {
     const associationEnd = /\.(?:source|target)EndLabels\.(?:primary|secondary)$/.test(path);
+    const timingCaption = /(?:^|\.)tracks\.\d+\.stateLabels\./.test(path);
     const memberType = key === 'type' && /\.(?:attributes|operations|sourceQualifiers|targetQualifiers)\./.test(path);
-    if (associationEnd || memberType || scalarCaptions.has(key) || captionLists.has(key) ||
+    if (associationEnd || timingCaption || memberType || scalarCaptions.has(key) || captionLists.has(key) ||
         (key === 'format' && path.startsWith('events.'))) yield { text: value, path, format };
     return;
   }

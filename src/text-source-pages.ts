@@ -6,6 +6,7 @@ import { isMainframeDirective } from './text-mainframe.js';
 import type { Diagnostic, SourceLocation } from './diagnostics.js';
 import { structuralFamily, type StructuralTextFamily } from './text-structural.js';
 import { opensClassifierMembers, sourceLines } from './text-source.js';
+import { timingFamily, timingHeader } from './text-timing.js';
 import { workflowFamily } from './text-workflow.js';
 
 interface SourcePage {
@@ -34,7 +35,8 @@ export function splitStructuralPages(source: string): SplitPages | undefined {
   if (!/newpage/i.test(source)) return undefined;
   const rows = sourceLines(source);
   const detection = outsideReferenceBodies(outsidePageStyleBlocks(outsideDocumentAnnotations(rows)));
-  if (workflowFamily(detection)) return undefined;
+  if (workflowFamily(detection) || timingFamily(detection, timingHeader) ||
+      (!structuralFamily(detection) && timingFamily(detection))) return undefined;
   const boundaries: number[] = [];
   let members = false;
   for (const [index, raw] of detection.entries()) {

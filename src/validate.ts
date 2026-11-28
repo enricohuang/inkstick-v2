@@ -563,6 +563,7 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
       if (typeof state === 'string' && !states.has(state)) add('unknown-state', field, `Unknown state "${state}".`);
     };
     checkState(track.initial, `${path}.initial`);
+    if (track.prelude) checkState(track.prelude.state, `${path}.prelude.state`);
     let previous = -Infinity;
     for (const [changeIndex, change] of track.changes.entries()) {
       const field = `${path}.changes.${changeIndex}`;

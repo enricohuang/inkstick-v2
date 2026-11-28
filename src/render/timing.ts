@@ -24,6 +24,7 @@ export interface TimingTrackLayout {
   intervals: TimingInterval[];
   center: number;
   traces?: TimingTrace[];
+  prelude?: TimingTrace;
 }
 
 interface TimingCaption {
@@ -58,6 +59,7 @@ export interface TimingLayout {
   startTime: number;
   endTime: number;
   xOrigin: number;
+  stateLabelX?: number;
   plotWidth: number;
   scale: number;
   plotBottom: number;
@@ -77,7 +79,17 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const { from: startTime, to: endTime } = timingWindow(diagram);
   const captions = diagram.tracks.map(track => wrapMeasured(track.label ?? track.id, 260, text));
   const rows = diagram.tracks.map(track => track.states.map(name => ({ name, lines: wrapMeasured(timingStateLabel(track, name), 245, text) })));
-  const xOrigin = Math.ceil(Math.max(178, ...[...captions.flat(), ...rows.flat().flatMap(row => row.lines)].map(line => text.measure(line) + 64)));
+  const leftLabelWidth = Math.ceil(Math.max(178, ...[...captions.flat(), ...rows.flat().flatMap(row => row.lines)].map(line => text.measure(line) + 64)));
+  // PlantUML Timing, “Initial state”. The authored prelude occupies a
+  // display strip before the axis, so it adds no duration to the window.
+  // https://plantuml.com/timing-diagram#initial-state
+  const preludeWidth = diagram.tracks.reduce((width, track) => {
+    if (!track.prelude) return width;
+    const { state } = track.prelude;
+    const label = typeof state === 'string' ? timingStateLabel(track, state) : '';
+    return Math.max(width, Math.min(280, Math.max(24, text.measure(label, 14)) + 32));
+  }, 0);
+  const xOrigin = leftLabelWidth + (preludeWidth ? preludeWidth + 12 : 0);
   const plotWidth = diagram.duration === 0 ? 48 : 680;
   const scale = diagram.duration === 0 ? 0 : plotWidth / diagram.duration;
   const xAt = (at: number) => xOrigin + Math.min(plotWidth, (at - startTime) * scale);
@@ -117,6 +129,13 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     if (!states.length) y += 38;
     const center = (signalTop + y) / 2;
     const stateY = Object.fromEntries(states.map(state => [state.name, state.y]));
+    const before = track.prelude?.state;
+    let prelude: TimingTrace | undefined;
+    if (before !== undefined && (typeof before === 'string' || before.kind !== 'hidden')) {
+      const y = valueY(before, stateY, center);
+      prelude = { kind: typeof before === 'string' ? 'state' : before.kind,
+        points: [{ x: leftLabelWidth, y }, { x: xOrigin - 12, y }] };
+    }
     const intervals = timingIntervals(track, diagram.duration, startTime);
     const traces = trackTraces(track, intervals, stateY, center, startTime, endTime, xAt, xOrigin + plotWidth);
     const points = traces.filter(trace => trace.kind === 'state').flatMap(trace => trace.points);
@@ -131,7 +150,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const bottom = y;
     y += 28;
     return { id: track.id, top, bottom, caption, states, stateY, points, intervals, center,
-      ...(ordinary ? {} : { traces }) };
+      ...(ordinary ? {} : { traces }), ...(prelude && { prelude }) };
   });
   const trackById = new Map(diagram.tracks.map((track, index) => [track.id, { track, layout: tracks[index]! }]));
   const point = ({ track, at }: TimingPoint): Point => {
@@ -189,6 +208,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   notes.sort((a, b) => a.index - b.index);
   return {
     width, height, startTime, endTime, xOrigin, plotWidth, scale, plotBottom: y, tracks, ticks, constraints, messages,
+    ...(preludeWidth ? { stateLabelX: leftLabelWidth - 12 } : {}),
     ...(axisTitleY === undefined ? {} : { axisTitleY }), ...(notes.length ? { notes } : {}),
   };
 }
@@ -244,15 +264,18 @@ export function paintTiming(
   paintDocument(canvas, diagram, document);
   canvas.translate(document.body.x, document.body.y, () => {
     const { xOrigin, plotWidth, plotBottom } = layout;
+    const leftLabelX = layout.stateLabelX ?? xOrigin - 12;
     const right = xOrigin + plotWidth;
     for (const track of layout.tracks) {
       const key = `timing:${track.id}`;
       canvas.group(`data-track="${escapeXml(track.id)}"`, () => {
         track.caption.forEach((line, index) => canvas.text(line, 24, track.top + index * LINE_HEIGHT, 19, 'left'));
         for (const [index, row] of track.states.entries()) {
-          row.lines.forEach((line, lineIndex) => canvas.text(line, xOrigin - 12, row.y + (lineIndex - row.lines.length / 2) * LINE_HEIGHT, 14, 'right'));
+          row.lines.forEach((line, lineIndex) => canvas.text(line, leftLabelX, row.y + (lineIndex - row.lines.length / 2) * LINE_HEIGHT, 14, 'right'));
           canvas.line([{ x: xOrigin, y: row.y }, { x: right, y: row.y }], `${key}:guide:${index}`, true);
         }
+        if (track.prelude) canvas.group('data-timing-prelude="true"', () =>
+          canvas.line(track.prelude!.points, `${key}:prelude`, track.prelude!.kind === 'gap'));
         if (track.traces === undefined) canvas.line(track.points, `${key}:trace`);
         else track.traces.forEach(({ kind, points }, index) => {
           const traceKey = `${key}:trace:${index}`;

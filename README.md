@@ -181,9 +181,11 @@ Run the [Activity branch](examples/activity-conditional.ink),
 [State transitions](examples/state.ink), and [Interaction Overview](examples/interaction-overview.json).
 The [Communication example](examples/communication.json) shows numbered messages.
 The [Timing example](examples/timing.json) shows state tracks and a duration constraint.
+The [cold storage monitor](examples/timing-categorical.ink) authors those state
+tracks in compact source.
 
 ```sh
-npm run examples -- activity-conditional state-text interaction-overview communication timing
+npm run examples -- activity-conditional state-text interaction-overview communication timing timing-categorical
 ```
 
 The [Profile example](examples/profile.json) declares two candidate Extension
