@@ -1,7 +1,6 @@
-import { create as createFont, type Font } from 'fontkit';
 import type { Element } from '@xmldom/xmldom';
 import { supportedHyperlinkTarget } from '../hyperlinks.js';
-import { excalidrawTextMetrics, inkstickTextMetrics, monoTextMetrics } from './text.js';
+import { svgBundledFonts, svgFontFamily } from './svg-fonts.js';
 import {
   children, compose, identity, readStaticSvg, svgLength, svgStyle, svgTransform, svgViewport, translate,
   type Box, type Matrix, type SvgStyle,
@@ -35,22 +34,13 @@ interface Context {
 
 const omitted = new Set(['defs', 'style', 'metadata', 'title', 'desc', 'script', 'clipPath']);
 const containers = new Set(['svg', 'g', 'a', 'symbol']);
-let bundledFonts: Map<string, Font> | undefined;
-
-function faces(): Map<string, Font> {
-  if (bundledFonts) return bundledFonts;
-  bundledFonts = new Map([inkstickTextMetrics(), excalidrawTextMetrics(), monoTextMetrics()].map(metric =>
-    [metric.family, createFont(Buffer.from(metric.embeddedFont, 'base64')) as Font]));
-  return bundledFonts;
-}
-
 function textBounds(element: Element, { matrix, style }: Context): Box | undefined {
   if (children(element).length) throw new Error('Image maps need explicit measured text rows. Split nested SVG text into rows.');
   const caption = element.textContent ?? '';
   const size = svgLength(style['font-size'], 16);
   if (!caption || size <= 0) return;
-  const family = (style['font-family'] ?? 'Kalam').split(',')[0]!.replace(/["']/g, '').trim();
-  const font = faces().get(family);
+  const family = svgFontFamily(style['font-family']);
+  const font = svgBundledFonts().get(family);
   if (!font) throw new Error(`Image map text needs a bundled or registered snapshot font: ${family}`);
   const scale = size / font.unitsPerEm;
   const width = font.layout(caption).positions.reduce((total, position) => total + position.xAdvance, 0) * scale;

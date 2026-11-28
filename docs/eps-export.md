@@ -1,0 +1,29 @@
+# Encapsulated PostScript export
+
+Convert a measured SVG from either renderer to a single EPS page. Captions
+use outlines from the same bundled fonts used for SVG layout. The export
+also carries their notices and retains the authored print density.
+
+```sh
+mkdir -p output
+node examples/print-eps.mjs > output/parcel.eps
+node examples/print-eps.mjs excalidraw > output/parcel-sketch.eps
+```
+
+```js
+import { render, svgEpsViewport, svgToEps } from '@inkstick/core';
+
+const image = await render(source);
+const viewport = svgEpsViewport(image.svg);
+const eps = svgToEps(image.svg);
+```
+
+`viewport.width` and `viewport.height` are points. Inkstick uses 72 points
+per inch and a default density of 96 pixels per inch. An authored DPI applies
+to the measured physical viewport. EPS pages have an upper bound of 14,400
+points per side. To write a specific diagram page, convert the SVG returned
+by `renderPage`.
+
+The encoder supports static opaque shapes, clip paths and measured text.
+It uses EPSF 3.0 page bounds and restores the including page's graphics
+state. [Adobe EPSF 3.0, Tech Note 5002, §2](https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf)

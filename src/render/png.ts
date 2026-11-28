@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
 import { excalifontPath, fontPath } from './text.js';
 import { withPngDensity } from './png-density.js';
-import { svgPhysicalViewport } from './svg-viewport.js';
+import { materializeSvgDimensions, svgPhysicalViewport } from './svg-viewport.js';
 
 export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer {
   const scale = options.scale ?? 1;
@@ -16,7 +16,7 @@ export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer 
   if (!(width > 0 && height > 0 && pixels <= 64_000_000)) {
     throw new RangeError('PNG export is limited to 64 million pixels. Use SVG or a smaller scale.');
   }
-  const bytes = Buffer.from(new Resvg(svg, {
+  const bytes = Buffer.from(new Resvg(materializeSvgDimensions(svg), {
     // SVG uses the same font bytes in its embedded face. Disable fallback to
     // system fonts so headless machines produce the same measured glyphs.
     font: { fontFiles: [fileURLToPath(fontPath), fileURLToPath(excalifontPath)], loadSystemFonts: false, defaultFontFamily: 'Kalam' },

@@ -285,7 +285,8 @@ Use the [export sizing guide](docs/export-sizing.md) to fit a measured scene
 to a target viewport or split it into a page grid.
 
 The [image-map example](docs/image-maps.md) pairs a PNG with HTML hit areas
-for diagram captions and tooltips.
+for diagram captions and tooltips. The [EPS example](docs/eps-export.md)
+exports vector paths and bundled glyph outlines at print size.
 
 ## Attribution
 
@@ -304,6 +305,10 @@ UML 2.2 Infrastructure Specification, §11.9.3 (formal/09-02-04).
 Image-map hit areas use SVG viewport, path and link geometry and the HTML
 image-map processing model.
 [W3C SVG 2](https://www.w3.org/TR/SVG2/) · [WHATWG HTML image maps](https://html.spec.whatwg.org/multipage/image-maps.html)
+
+EPS transport follows Adobe's single-page file format and PostScript path
+and graphics-state rules.
+[Adobe EPSF 3.0, Tech Note 5002](https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf) · [Adobe PostScript Language Reference, 3rd ed.](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf)
 
 Literal color names come from the standard sRGB color table.
 [CSS Color Level 4 §6.1](https://www.w3.org/TR/css-color-4/#named-colors)
