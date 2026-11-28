@@ -1,4 +1,4 @@
-import type { GraphType, NodeKind, RelationKind } from './model.js';
+import type { DiagramNode, GraphType, NodeKind, RelationKind } from './model.js';
 
 export interface Notation {
   nodes: readonly NodeKind[];
@@ -52,4 +52,9 @@ export function defaultRelation(type: GraphType): RelationKind {
   if (type === 'object' || type === 'communication') return 'link';
   if (type === 'composite-structure') return 'connector';
   return type === 'package' ? 'dependency' : 'association';
+}
+
+/** Group frames carry comments instead of State containment identities. */
+export function isStateFrame(node: Pick<DiagramNode, 'kind' | 'descriptionShape'>): boolean {
+  return node.kind === 'group' && node.descriptionShape === 'frame';
 }

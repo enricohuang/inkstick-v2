@@ -49,3 +49,23 @@ See UML 1.4 §§2.10.2.3–2.10.2.4, 2.10.2.6 and 2.10.2.8, UML 2.4.1
 Superstructure §§14.3.2–14.3.3, 14.3.7 and 14.3.17–14.3.21, and
 XMI 2.1 §§4.5.3 and 6.4.
 [OMG UML 1.4](https://www.omg.org/spec/UML/1.4/PDF) · [OMG UML 2.4.1 Superstructure](https://www.omg.org/spec/UML/2.4.1/Superstructure/PDF) · [OMG XMI 2.1](https://www.omg.org/spec/XMI/2.1/PDF)
+
+## State carriers
+
+```sh
+node examples/drawing-state-xmi.mjs > locker.xmi
+node examples/drawing-state-xmi.mjs --argo > locker-legacy.xmi
+```
+
+`standard`, `star` and `script` emit StateMachine-owned Regions and
+State-owned connection points under UML 2.4.1 and XMI 2.1. A Transition
+uses the closest common containing Region, with a diagnostic if it
+needs the fallback root Region. Its guard and effect use distinct
+opaque elements. Trigger captions remain passive without an Event identity.
+
+`argo` uses a UML 1.4 CompositeState carrier. Choose it for a legacy Region
+that serves as a Transition endpoint. A displayed frame becomes a Comment.
+
+See UML 1.4 §§2.12.2.3, 2.12.2.7, 2.12.2.11 and 2.12.2.17, and
+UML 2.4.1 Superstructure §§15.3.8, 15.3.10, 15.3.12 and 15.3.14.
+[OMG UML 1.4](https://www.omg.org/spec/UML/1.4/PDF) · [OMG UML 2.4.1 Superstructure](https://www.omg.org/spec/UML/2.4.1/Superstructure/PDF)

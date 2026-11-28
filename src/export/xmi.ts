@@ -3,17 +3,19 @@ import { validate, validateSource } from '../compile.js';
 import { DiagramError, type Diagnostic } from '../diagnostics.js';
 import type { GraphDiagram, SequenceDiagram } from '../model.js';
 import { XmlWriter } from './xml.js';
+import { serializeStateXmi } from './xmi-state.js';
 import { serializeSequenceXmi } from './xmi-sequence.js';
 import { serializeClassXmi } from './xmi-class.js';
 import type { XmiContext } from './xmi-context.js';
 import {
-  maxXmiBytes, maxXmiDepth, xmiDialects, type ClassXmiResult, type ObjectXmiResult, type SequenceXmiResult, type GraphXmiResult, type XmiOptions, type XmiResult,
+  maxXmiBytes, maxXmiDepth, xmiDialects, type ClassXmiResult, type ObjectXmiResult, type SequenceXmiResult, type StateXmiResult, type GraphXmiResult, type XmiOptions, type XmiResult,
 } from './xmi-types.js';
 
 export * from './xmi-types.js';
 
 export function exportXmi(input: GraphDiagram & { type: 'class' }, options?: XmiOptions): ClassXmiResult;
 export function exportXmi(input: GraphDiagram & { type: 'object' }, options?: XmiOptions): ObjectXmiResult;
+export function exportXmi(input: GraphDiagram & { type: 'state' }, options?: XmiOptions): StateXmiResult;
 export function exportXmi(input: GraphBuilder | GraphDiagram, options?: XmiOptions): GraphXmiResult;
 export function exportXmi(input: SequenceBuilder | SequenceDiagram, options?: XmiOptions): SequenceXmiResult;
 export function exportXmi(input: unknown, options?: XmiOptions): XmiResult;
@@ -39,8 +41,8 @@ export function exportXmi(input: unknown, options: XmiOptions = {}): XmiResult {
     if (severity === 'error') throw new DiagramError(withWarnings([diagnostic]));
     warnings.push(diagnostic);
   };
-  if (model.type !== 'class' && model.type !== 'object' && model.type !== 'sequence') {
-    diagnose('xmi-family', 'type', 'Drawing XMI exports are available for Class, Object and Sequence diagrams.',
+  if (model.type !== 'class' && model.type !== 'object' && model.type !== 'sequence' && model.type !== 'state') {
+    diagnose('xmi-family', 'type', 'Drawing XMI exports are available for Class, Object, Sequence and State diagrams.',
       'Select a supported diagram family, or use a visual export.', 'error');
   }
   if (model.type === 'class' && model.edges.some(edge => edge.implementationBinding))
@@ -63,7 +65,8 @@ export function exportXmi(input: unknown, options: XmiOptions = {}): XmiResult {
     emit: (depth, line) => writer.emit(depth, line),
   };
   const result = model.type === 'sequence' ? serializeSequenceXmi({ ...context, model })
-    : serializeClassXmi({ ...context, model: model as GraphDiagram });
+    : model.type === 'state' ? serializeStateXmi({ ...context, model })
+      : serializeClassXmi({ ...context, model: model as GraphDiagram });
   return {
     ...result, xml: writer.toString(), format: 'xmi', mimeType: 'application/vnd.xmi+xml',
     dialect, diagnostics: withWarnings(warnings),

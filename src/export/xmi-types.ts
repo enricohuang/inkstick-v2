@@ -42,7 +42,18 @@ export interface ObjectXmiResult extends ClassCarrierResult {
   objectCount: number;
 }
 
-export type GraphXmiResult = ClassXmiResult | ObjectXmiResult;
+export interface StateXmiResult extends XmiBase<GraphDiagram> {
+  family: 'state';
+  serialization: { xmiVersion: '1.1'; umlVersion: '1.4' } | { xmiVersion: '2.1'; umlVersion: '2.4.1' };
+  vertexCount: number;
+  stateCount: number;
+  pseudostateCount: number;
+  regionCount: number;
+  transitionCount: number;
+  commentCount: number;
+}
+
+export type GraphXmiResult = ClassXmiResult | ObjectXmiResult | StateXmiResult;
 export interface SequenceXmiResult extends XmiBase<SequenceDiagram> {
   family: 'sequence';
   serialization: { xmiVersion: '1.2'; umlVersion: '1.4' } | { xmiVersion: '2.1'; umlVersion: '2.4.1' };

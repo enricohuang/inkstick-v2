@@ -2,6 +2,7 @@ import { GraphBuilder } from '../builder.js';
 import { validate, validateSource } from '../compile.js';
 import { DiagramError, type Diagnostic } from '../diagnostics.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
+import { isStateFrame } from '../registry.js';
 import { inspectStatechart, portableScxmlEvent } from './scxml-statechart.js';
 import { XmlWriter } from './xml.js';
 
@@ -35,7 +36,6 @@ const graphOnlyKinds = new Set([
   'initial', 'final', 'history', 'deep-history', 'choice', 'junction', 'fork', 'join',
   'entry-point', 'exit-point', 'terminate',
 ]);
-const isFrame = (node: DiagramNode) => node.kind === 'group' && node.descriptionShape === 'frame';
 
 function transitionCaption(edge: DiagramEdge): string {
   return [
@@ -89,7 +89,7 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
     'Use SVG/PNG/PDF/text for another family, or author a state diagram.',
   );
   const diagram: GraphDiagram = model;
-  const vertices = diagram.nodes.filter(node => !isFrame(node));
+  const vertices = diagram.nodes.filter(node => !isStateFrame(node));
   if (!vertices.length) return reject(
     'scxml-empty', 'nodes', 'SCXML requires at least one state vertex.',
     'Add a state; annotations and page metadata alone do not define a state machine.',
@@ -100,7 +100,7 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
   const path = (node: DiagramNode) => 'nodes.' + positions.get(node.id);
   const parent = (node: DiagramNode) => {
     let owner = node.parent;
-    while (owner && isFrame(nodes.get(owner)!)) owner = nodes.get(owner)!.parent;
+    while (owner && isStateFrame(nodes.get(owner)!)) owner = nodes.get(owner)!.parent;
     return owner;
   };
   const children = new Map<StateOwner, DiagramNode[]>();
@@ -197,7 +197,7 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
     writer.emit(depth, '</' + tag + '>');
   }
 
-  const notes = diagram.nodes.filter(isFrame);
+  const notes = diagram.nodes.filter(isStateFrame);
   writer.emit(0, '<?xml version="1.0" encoding="UTF-8"?>');
   writer.emit(0, '<scxml' + writer.attributes({
     xmlns: scxmlNamespace, 'xmlns:ink': inkstickScxmlNamespace, version: '1.0', datamodel: 'null',
