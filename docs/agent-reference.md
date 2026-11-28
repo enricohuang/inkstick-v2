@@ -382,6 +382,12 @@ For a qualified association, put ordered `sourceQualifiers` or
 and multiplicity. For display-only qualifier text, supply
 `sourceQualifierLabel` or `targetQualifierLabel`. The box attaches at the end
 that owns the qualifier. See [route lookup](../examples/association-qualifiers.json).
+In compact Class or Object source, write `Depot [bay: BayCode] -r-> Route`.
+The bracketed caption stays on its owning end when the arrow is reversed.
+Use a space on each side of a bracketed caption and add a bracketed caption
+before the second endpoint to qualify both ends. Run
+`npm run examples -- association-qualifiers-source`.
+[PlantUML Class Diagram, Qualified associations](https://plantuml.com/class-diagram#fbeb2067fcf011c5)
 Use `sourceQualifierTextStyle` or `targetQualifierTextStyle` to override a
 qualifier's typography. A `qualifier` rule can select the owning Classifier
 by ID or stereotype. [Runnable qualifier typography example](font-snapshots.md#style-association-qualifiers)

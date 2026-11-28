@@ -17,8 +17,9 @@ import { containerKinds } from './registry.js';
 import { readUseCaseDeclaration, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
 import { orderStateNodes, stateTransition } from './text-state.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
-import { mapInlineDisplay } from './text-display.js';
+import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { readClassifierLabels } from './text-classifier-labels.js';
+import { malformedQualifierOffset, qualifiedArrow, qualifiedClassArrow, qualifierCaptionPattern } from './text-qualified-association.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
@@ -40,10 +41,22 @@ const captionedRelationship = new RegExp(
   `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?` +
   `(?<right>${endpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'd',
 );
+const qualifiedRelationship = new RegExp(
+  `^(?<left>${simpleEndpoint})\\s+(?:(?<leftQualifier>${qualifierCaptionPattern})\\s+)?` +
+  `(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${qualifiedArrow})\\s+` +
+  `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?(?:(?<rightQualifier>${qualifierCaptionPattern})\\s+)?` +
+  `(?<right>${simpleEndpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'id',
+);
+const qualifierOpening = new RegExp(`^${simpleEndpoint}\\s+(?:${qualifiedArrow}\\s+)?(\\[)`, 'id');
+const hasQualifiers = (fields: RegExpExecArray['groups']): boolean =>
+  fields?.leftQualifier !== undefined || fields?.rightQualifier !== undefined;
 
 function structuralRelationship(value: string): RegExpExecArray | null {
   const plain = relationship.exec(value);
-  if (plain || !value.includes('"')) return plain;
+  if (plain) return plain;
+  const qualified = value.includes('[') ? qualifiedRelationship.exec(value) : null;
+  if (hasQualifiers(qualified?.groups)) return qualified;
+  if (!value.includes('"')) return null;
   const captioned = captionedRelationship.exec(value);
   return captioned?.groups?.leftCaption || captioned?.groups?.rightCaption ? captioned : null;
 }
@@ -151,7 +164,8 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
-    if (link?.leftCaption || link?.rightCaption || /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
+    if (link?.leftCaption || link?.rightCaption || hasQualifiers(link) || !link && qualifierOpening.test(value) ||
+        /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }
   if (!deployment && !useCase && !component && !object && hasJson) {
     const joinsImplicitClassifier = lines.some(raw => {
@@ -593,7 +607,20 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const arrow = fields.arrow!;
       const rightName = fields.right!;
       const leftData = dataEndpoint.exec(leftName)?.[1], rightData = dataEndpoint.exec(rightName)?.[1];
-      const relation = classRelationship(arrow);
+      const qualified = hasQualifiers(fields);
+      const qualifierAt = columns.leftQualifier?.[0] ?? columns.rightQualifier?.[0];
+      if (qualified && type !== 'class' && type !== 'object') {
+        return fail('This reader does not admit qualifier captions.', 'Write qualified relationships in a Class or Object diagram.', {
+          location: { ...location, column: location.column + qualifierAt! },
+        });
+      }
+      const qualifiedRelation = qualified ? qualifiedClassArrow(arrow) : undefined;
+      if (qualifiedRelation?.issue !== undefined) {
+        return fail('Unknown relationship layout direction.', 'Use left, right, up or down in the arrow shaft.', {
+          location: { ...location, column: location.column + columns.arrow![0] + qualifiedRelation.issue },
+        });
+      }
+      const relation = qualifiedRelation ?? classRelationship(arrow);
       const delimited = (name: string) => name.startsWith('[') || useCaseEndpointKind(name) !== undefined;
       // PlantUML State “Start/End state”. The same token is initial at
       // the semantic source and final at the semantic destination.
@@ -672,14 +699,29 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (caption?.right) captions.push({ end: reverse ? 'source' as const : 'target' as const, caption: caption.right });
       if (captions.length) endCaptions.set(edges.length, captions);
       const key = `edges.${edges.length}`;
-      edges.push({
+      const explicitDirection = qualifiedRelation?.placement;
+      const edge: DiagramEdge = {
         from: reverse ? right : left,
         to: reverse ? left : right,
         kind, ...(label !== undefined && { label }), ...(line && { style: { line } }), ...transition,
         ...(labelDirection && { labelDirection }),
         ...(showKindLabel !== undefined && { showKindLabel }),
-        layout: { direction, priority: 'normal' },
-      });
+        layout: explicitDirection ? { direction: explicitDirection }
+          : { direction: qualified && left === right ? 'right' : direction, priority: 'normal' },
+      };
+      for (const [field, end] of [['leftQualifier', reverse ? 'target' : 'source'], ['rightQualifier', reverse ? 'source' : 'target']] as const) {
+        const token = fields[field];
+        if (token === undefined) continue;
+        const opening = location.column + columns[field]![0];
+        if (token.length === 2) return fail('A qualifier caption cannot be empty.', 'Put a display caption between [ and ].', {
+          location: { ...location, column: opening },
+        });
+        const name = `${end}QualifierLabel` as const;
+        const display = readInlineDisplay(token.slice(1, -1), { ...location, column: opening + 1 });
+        edge[name] = display.text;
+        mapInlineDisplay(sourceMap, `${key}.${name}`, display);
+      }
+      edges.push(edge);
       sourceMap[key] = sourceMap[`${key}.kind`] = location;
       sourceMap[`${key}.from`] = reverse ? end : start;
       sourceMap[`${key}.to`] = reverse ? start : end;
@@ -689,6 +731,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (type === 'state') for (const field of ['trigger', 'guard', 'effect']) sourceMap[`${key}.${field}`] = location;
       sourceMap[`${key}.layout`] = sourceMap[`${key}.layout.direction`] = sourceMap[`${key}.layout.priority`] = arrowLocation;
       continue;
+    }
+
+    const qualifier = qualifierOpening.exec(value)?.indices?.[1];
+    if (qualifier) {
+      return fail('Malformed qualifier caption or relationship.', 'Write brackets and a space between the caption and the relationship arrow.', {
+        location: { ...location, column: location.column + malformedQualifierOffset(value, qualifier[0]) },
+      });
     }
 
     if (/^(?:diagram\s+|class\s+.+\{|package\s+|interface\s+|enum\s+|!)/i.test(value)) {

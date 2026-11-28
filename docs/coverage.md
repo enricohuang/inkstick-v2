@@ -62,6 +62,7 @@ keeps the initial participant band visible when scrolling.
 [Rectangular Classifiers](font-snapshots.md#style-rectangular-classifiers) measure independently styled headings, stereotype labels and member rows.
 Compact Class source supports flat and nested `skinparam` font names for those roles.
 [Association qualifiers](font-snapshots.md#style-association-qualifiers) measure font styles at each owning end.
+[Compact qualifier captions](../examples/association-qualifiers.ink) preserve the written owner and can carry separate multiplicity captions.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.
