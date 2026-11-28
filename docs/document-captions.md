@@ -30,3 +30,15 @@ Render the [two-party example](../examples/document-captions.json).
 npm run build
 npm run examples -- document-captions
 ```
+
+Use `caption TEXT` and `legend TEXT` in compact source. A caption with
+no inline text opens a block closed by `end caption`. A legend opens a
+block when it is bare or followed by an exact placement such as
+`legend top right`. Close it with `end legend`. An explicit colon
+introduces literal text, so `legend: TOP RIGHT` displays those words.
+Inline text accepts `\n`. Wrap a literal inline legend in double quotes
+when it matches a placement keyword. [PlantUML common commands](https://plantuml.com/commons)
+
+```sh
+npm run examples -- document-captions-source
+```

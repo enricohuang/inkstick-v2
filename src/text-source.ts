@@ -13,6 +13,9 @@ export function sourceLines(source: string): string[] {
   return source.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
 }
 
+export const opensClassifierMembers = (statement: string): boolean =>
+  /^(?:abstract\s+)?(?:class|interface|enum|datatype|object)\s+.*\{[^}]*$/i.test(statement);
+
 export function scopedReaderText(reader: string, offset: number, lineCount: number): string {
   const rows = sourceLines(reader);
   return '\n'.repeat(offset) + rows.join('\n') + '\n'.repeat(Math.max(0, lineCount - offset - rows.length));

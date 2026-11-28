@@ -1,5 +1,6 @@
 import { TextPageStyles, isPageStyleDirective } from './text-page-style.js';
 import { readDocumentMargin, isDocumentMargin } from './text-document-margins.js';
+import { TextDocumentSupplements } from './text-document-supplements.js';
 import { TextExportSizing, isExportSizingDirective } from './text-export-size.js';
 import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
@@ -56,6 +57,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
   const pageStyles = new TextPageStyles(lines, sourceMap, { workflowMargin: true });
+  const supplements = new TextDocumentSupplements(lines, sourceMap);
   let tails: Tail[] = [];
   const conditionals: Conditional[] = [];
   const diagnostics: Diagnostic[] = [];
@@ -132,6 +134,12 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }
     const margin = conditionals.length === 0 ? readDocumentMargin(value, location, sourceMap) : undefined;
     if (margin) { margins[margin.kind] = margin.block; continue; }
+    const supplement = conditionals.length === 0 ? supplements.read(index, location) : undefined;
+    if (supplement !== undefined) {
+      if (supplements.error) return { ok: false, diagnostics: [supplements.error] };
+      index = supplement;
+      continue;
+    }
     const header = workflowHeader.exec(value);
     if (header && header[1]?.toLowerCase() === type && !sourceMap.type) {
       sourceMap.type = { ...location, column: location.column + header.indices![1]![0] };
@@ -227,7 +235,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...margins, ...documentStyle, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }), ...(direction && { direction }) },
+    ok: true, input: { version: 1, type, nodes, edges, ...margins, ...supplements.fields, ...documentStyle, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }

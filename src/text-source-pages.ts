@@ -1,9 +1,10 @@
 import { outsideReferenceBodies } from './text-sequence-reference.js';
+import { outsideDocumentSupplements } from './text-document-supplements.js';
 import { isPageStyleDirective, outsidePageStyleBlocks } from './text-page-style.js';
 import { isExportSizingDirective } from './text-export-size.js';
 import type { Diagnostic, SourceLocation } from './diagnostics.js';
 import { structuralFamily, type StructuralTextFamily } from './text-structural.js';
-import { sourceLines } from './text-source.js';
+import { opensClassifierMembers, sourceLines } from './text-source.js';
 import { workflowFamily } from './text-workflow.js';
 
 interface SourcePage {
@@ -14,7 +15,6 @@ interface SourcePage {
 type SplitPages = { pages: SourcePage[] } | { error: Diagnostic };
 const wrapper = /^@(?:start|end)uml$/i;
 const edition = /^uml\s+\d+\.\d+(?:\.\d+)?$/i;
-const memberBlock = /^(?:abstract\s+)?(?:class|interface|enum|datatype|object)\s+.*\{[^}]*$/i;
 const pageMarker = (value: string) => {
   const match = /^newpage(?:\s+(.*))?$/i.exec(value);
   return match !== null && !/^[-.:<>]/.test(match[1]?.trimStart() ?? '');
@@ -32,7 +32,7 @@ const description = (family: StructuralTextFamily) =>
 export function splitStructuralPages(source: string): SplitPages | undefined {
   if (!/newpage/i.test(source)) return undefined;
   const rows = sourceLines(source);
-  const detection = outsideReferenceBodies(outsidePageStyleBlocks(rows));
+  const detection = outsideReferenceBodies(outsidePageStyleBlocks(outsideDocumentSupplements(rows)));
   if (workflowFamily(detection)) return undefined;
   const boundaries: number[] = [];
   let members = false;
@@ -42,7 +42,7 @@ export function splitStructuralPages(source: string): SplitPages | undefined {
       if (row === '}') members = false;
       continue;
     }
-    if (memberBlock.test(row)) members = true;
+    if (opensClassifierMembers(row)) members = true;
     else if (pageMarker(row)) boundaries.push(index);
   }
   if (!boundaries.length) return undefined;

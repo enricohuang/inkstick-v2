@@ -1,6 +1,7 @@
 import { TextPageStyles } from './text-page-style.js';
 import { closingReference, outsideReferenceBodies, participantIdentifier, readReferenceHeader } from './text-sequence-reference.js';
 import { readDocumentMargin } from './text-document-margins.js';
+import { outsideDocumentSupplements, TextDocumentSupplements } from './text-document-supplements.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
@@ -30,7 +31,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const frames: SourceFrame[] = [];
   const ids = new Map<string, number>();
   const reservedIds = new Set<string>();
-  for (const raw of outsideReferenceBodies(lines)) {
+  for (const raw of outsideReferenceBodies(outsideDocumentSupplements(lines))) {
     const line = raw.trim();
     const actor = declaration.exec(line)?.[2] ?? alias.exec(line)?.[3];
     if (actor) reservedIds.add(actor);
@@ -60,6 +61,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap, true);
   const pageStyles = new TextPageStyles(lines, sourceMap);
+  const supplements = new TextDocumentSupplements(lines, sourceMap);
 
   const append = (event: SequenceEventInput, location: SourceLocation): string => {
     const frame = frames.at(-1);
@@ -132,6 +134,12 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
     const margin = !match ? readDocumentMargin(line, location, sourceMap) : undefined;
     if (margin) { margins[margin.kind] = margin.block; continue; }
+    const supplement = !match ? supplements.read(index, location) : undefined;
+    if (supplement !== undefined) {
+      if (supplements.error) return { ok: false, diagnostics: [supplements.error] };
+      index = supplement;
+      continue;
+    }
 
     // PlantUML Sequence, “With newpage” and “Ignore newpage”.
     // https://plantuml.com/sequence-diagram
@@ -319,7 +327,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }, lines)));
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...documentStyle, ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
+    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...supplements.fields, ...documentStyle, ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
     sourceMap, diagnostics, sourceStyleFamily: 'sequence',
   };
 }

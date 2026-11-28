@@ -1,4 +1,5 @@
 import { TextPageStyles } from './text-page-style.js';
+import { TextDocumentSupplements } from './text-document-supplements.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
 import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
@@ -106,6 +107,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
   const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings });
+  const supplements = new TextDocumentSupplements(lines, sourceMap);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const scope: { index: number; location: SourceLocation }[] = [];
@@ -286,6 +288,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     const margin = scope.length === 0 && !relationship.test(value) ? readDocumentMargin(value, location, sourceMap) : undefined;
     if (margin) { margins[margin.kind] = margin.block; continue; }
+    const supplement = scope.length === 0 && !relationship.test(value) ? supplements.read(index, location) : undefined;
+    if (supplement !== undefined) {
+      if (supplements.error) return { ok: false, diagnostics: [supplements.error] };
+      index = supplement;
+      continue;
+    }
     // PlantUML Common commands “Title” applies to the current sheet.
     // https://plantuml.com/commons
     const heading = scope.length === 0 && !relationship.test(value) && /^title\s+(.+)$/id.exec(value);
@@ -573,7 +581,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   const placement = lowerLegacyImplementationPlacement({
-    version: 1 as const, type, nodes: orderedNodes, edges, ...margins, ...documentStyle, ...(exportOptions && { exportOptions }),
+    version: 1 as const, type, nodes: orderedNodes, edges, ...margins, ...supplements.fields, ...documentStyle, ...(exportOptions && { exportOptions }),
     ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });
