@@ -18,7 +18,10 @@ export type { DocumentLayout } from './render/document.js';
 export { layoutSequence, type SequenceLayout, type SequencePageBoundary, type SequencePageWindow } from './render/sequence.js';
 export { svgToPng } from './render/png.js';
 export { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalWidth } from './render/terminal-width.js';
-export { renderText, textExportFormats, type TextExportFormat, type TextRenderOptions, type TextRenderResult } from './render/text-export.js';
+export {
+  iterateTextPages, renderText, renderTextPage, renderTextPages, textExportFormats,
+  type TextExportFormat, type TextPage, type TextRenderOptions, type TextRenderResult,
+} from './render/text-export.js';
 export { exportFormats, type ExportFormat } from './render/export-format.js';
 export {
   decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding,

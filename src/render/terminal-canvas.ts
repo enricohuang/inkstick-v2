@@ -22,6 +22,11 @@ export const terminalMetrics: TextMetrics = {
   baseline: () => cellHeight,
 };
 
+export interface CellViewport extends Point {
+  width: number;
+  height: number;
+}
+
 interface Cell {
   stroke: number;
   solid: boolean;
@@ -212,12 +217,31 @@ export class TerminalCanvas implements DrawingSurface {
     return this.format === 'utxt' ? joints[cell.stroke]! : horizontal ? '-' : vertical ? '|' : '+';
   }
 
-  output(): { text: string; columns: number; rows: number } {
+  viewport(width: number, height: number): CellViewport {
+    const x = Math.min(0, this.left), y = Math.min(0, this.top);
+    const columns = Math.max(1, Math.ceil(width / cellWidth), this.right + 1) - x;
+    const rows = Math.max(1, Math.ceil(height / cellHeight), this.bottom + 1) - y;
+    enforceExtent(columns, rows);
+    return { x, y, width: columns, height: rows };
+  }
+
+  output(view?: CellViewport): { text: string; columns: number; rows: number } {
+    const left = view ? Math.max(this.left, view.x) : this.left;
+    const top = view ? Math.max(this.top, view.y) : this.top;
+    const right = view ? Math.min(this.right, view.x + view.width - 1) : this.right;
+    const bottom = view ? Math.min(this.bottom, view.y + view.height - 1) : this.bottom;
     const lines: string[] = [];
-    for (let y = this.top; y <= this.bottom; y++) {
+    for (let y = top; y <= bottom; y++) {
       const row = this.rows.get(y);
       let line = '';
-      for (let x = this.left; x <= this.right; x++) line += this.glyph(row?.get(x), x, y);
+      for (let x = left; x <= right; x++) {
+        const cell = row?.get(x);
+        // A cut through a two-cell span preserves the blank column on each
+        // side. Emitting either part would shift every later glyph in the row.
+        if (x === left && cell?.continuation || x === right && row?.get(x + 1)?.continuation)
+          line += ' ';
+        else line += this.glyph(cell, x, y);
+      }
       lines.push(line.trimEnd());
     }
     while (lines.length && !lines[0]) lines.shift();

@@ -64,3 +64,17 @@ node examples/terminal-timing.mjs
 Timing tracks, ruler positions, and notes share their measured model with
 SVG and PNG. The terminal view keeps authored tick captions, including
 exact decimal strings, and uses a dashed trace for explicit gaps.
+
+## Select and stream pages
+
+```sh
+node examples/terminal-pages.mjs
+```
+
+`renderText` draws the whole diagram. `renderTextPage(model, 2)` selects
+one page, `renderTextPages(model)` collects up to 256 by default, and
+`iterateTextPages(model)` streams. Sequence pages reuse global message
+positions, numbering and active lifetimes. Each view resolves its own page
+title, header and footer. Explicit page grids visit rows down each column
+and cut at cell boundaries. A glyph that spans a grid cut is omitted from
+both tiles. Output reports selected page identity and terminal dimensions.
