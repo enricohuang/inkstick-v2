@@ -19,6 +19,7 @@ import { VectorRaster } from './svg-vector-raster.js';
 import { svgPhysicalViewport } from './svg-viewport.js';
 import { excalidrawTextMetrics } from './text.js';
 import { dashVectorPath } from './vector-dashes.js';
+import { collectRegisteredSvgFonts } from './font-resources.js';
 
 interface Scope {
   matrix: Matrix;
@@ -83,15 +84,19 @@ export function svgToExcalidraw(svg: string, options: ExcalidrawOptions = {}): E
   if (!(width > 0 && height > 0 && width <= 1_000_000 && height <= 1_000_000))
     throw new RangeError('Excalidraw scene dimensions must be positive and at most 1000000 pixels. Use page tiles or reduce export sizing.');
   const resources = svgLocalResources(root);
-  for (const nested of readEmbeddedSvgs(root, 'Excalidraw scene').values()) svgLocalResources(nested);
+  const embedded = readEmbeddedSvgs(root, 'Excalidraw scene');
+  for (const nested of embedded.values()) svgLocalResources(nested);
+  const { fonts, notices: fontNotices } = collectRegisteredSvgFonts([root, ...embedded.values()]);
   const page = { x: 0, y: 0, width, height };
-  const raster = new VectorRaster(root, page, options.rasterScale ?? 2, true);
+  const raster = new VectorRaster(root, page, options.rasterScale ?? 2, fonts, true);
   const metadata = extractDiagramMetadata(svg);
   const notices = Array.from(root.getElementsByTagName('metadata')).filter(node => node.getAttribute('id') !== 'inkstick-source')
     .map(node => ({ attributes: Object.fromEntries(Array.from(node.attributes, attr => [attr.name, attr.value])),
       text: node.textContent ?? '' }));
   if (cjkFontPaths(svg).length && !notices.some(row => row.attributes['data-inkstick-cjk-license'] === 'true'))
     notices.push({attributes:{'data-inkstick-cjk-license':'true'},text:cjkFontNotice()});
+  for (const text of fontNotices) if (!notices.some(row => row.text.includes(text)))
+    notices.push({ attributes: { 'data-inkstick-font-license': 'true' }, text });
   const sidecar: ExcalidrawSidecar = { version: 1, kind: 'document', viewport: page, ...(metadata && { metadata }), fallbacks: [], notices };
   const scene: ExcalidrawScene = {
     type: 'excalidraw', version: 2, source: 'urn:inkstick:export', elements: [], files: {},
@@ -159,6 +164,10 @@ export function svgToExcalidraw(svg: string, options: ExcalidrawOptions = {}): E
     const metrics = excalidrawTextMetrics();
     const text = node.textContent ?? '';
     if (!text || !fill.alpha) return;
+    // Excalidraw scene schema v2 ties editable text to an editor font ID.
+    // Use an embedded file for a captured face's appearance. The source
+    // sidecar still preserves its authored characters and font snapshot.
+    // https://plus.excalidraw.com/docs/sdk/codebase/json-schema#excalidraw-files
     if (svgFontFamily(style['font-family']) !== metrics.family || !uniform || stroke.alpha || children(node).length ||
       (style['font-style'] && style['font-style'] !== 'normal') ||
       (style['font-weight'] && !['400', 'normal'].includes(style['font-weight'])) ||

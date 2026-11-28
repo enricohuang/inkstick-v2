@@ -24,15 +24,16 @@ function selectFace({ faces }: FontFamily, weight: number, italic: boolean): Fon
 }
 
 export function registeredFontResolver(fonts: Readonly<Fonts>): (style: RichStyle) => TextMetrics | undefined {
-  const byName = new Map(Object.entries(fonts).map(([name, family]) => [name.toLowerCase(), family]));
-  const measured = new Map<FontFamily, Map<FontFace, TextMetrics>>();
+  const byName = new Map(Object.entries(fonts).map(([name, family]) => [name.toLowerCase(), { name, family }]));
+  const measured = new Map<string, Map<FontFace, TextMetrics>>();
   return style => {
     if (!style.font) return;
-    const family = byName.get(style.font.toLowerCase());
-    if (!family) return;
+    const selected = byName.get(style.font.toLowerCase());
+    if (!selected) return;
+    const { name, family } = selected;
     const face = selectFace(family, requestedFontWeight(style), Boolean(style.italic));
-    let cached = measured.get(family);
-    if (!cached) measured.set(family, cached = new Map());
+    let cached = measured.get(name);
+    if (!cached) measured.set(name, cached = new Map());
     const existing = cached.get(face);
     if (existing) return existing;
     const exportedName = fontExportName(face);
@@ -43,7 +44,7 @@ export function registeredFontResolver(fonts: Readonly<Fonts>): (style: RichStyl
     const metrics = {
       ...fontMetrics(font, bytes, exportedName, size => ascent * size / unitsPerEm),
       lineHeight: (size: number) => (ascent - descent + Math.max(0, lineGap)) * size / unitsPerEm,
-      registered: { weight: face.weight, italic: face.italic, kind, notices: retained },
+      registered: { weight: face.weight, italic: face.italic, kind, name, source: family.source, notices: retained },
     };
     cached.set(face, metrics);
     return metrics;

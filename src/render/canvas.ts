@@ -39,7 +39,7 @@ export class Canvas {
   private readonly parts: string[] = [];
   private readonly paintDefinitions = new Set<string>();
   private readonly usedFaces = new Map<string, TextMetrics>();
-  private readonly fontNotices = new Set<string>();
+  private readonly fontNotices = new Map<string, { source?: string; notices: Set<string> }>();
 
   constructor(
     private readonly backend: RenderingBackend, private readonly seed: number, private readonly pageBackground?: BackgroundPaint,
@@ -277,7 +277,12 @@ export class Canvas {
     if (layout?.marked) {
       this.parts.push(richSvg(layout, x, top, align, this.backend.ink, face => {
         if (face.family !== this.backend.text.family) this.usedFaces.set(face.family, face);
-        for (const notice of face.registered?.notices ?? []) this.fontNotices.add(notice);
+        if (face.registered) {
+          const { name, source, notices } = face.registered;
+          let record = this.fontNotices.get(name);
+          if (!record) this.fontNotices.set(name, record = { source, notices: new Set() });
+          for (const notice of notices) record.notices.add(notice);
+        }
       }, {
         text: textInk,
         link: typography ? documentPaletteStroke('blue', this.backend.id) : undefined,
@@ -298,17 +303,23 @@ export class Canvas {
     const { family, embeddedFont } = this.backend.text;
     const surface = this.paint(this.pageBackground ?? paper.background);
     const definitions = this.paintDefinitions.size ? `<defs>${[...this.paintDefinitions].join('')}</defs>\n` : '';
-    const extra = [...this.usedFaces.values()].map(face => {
+    const extra: string[] = [], captured: string[] = [];
+    for (const face of this.usedFaces.values()) {
       const kind = face.registered?.kind ?? 'ttf';
       const format = kind === 'otf' ? 'opentype' : 'truetype';
-      return `@font-face{font-family:'${face.family}';src:url(data:font/${kind};base64,${face.embeddedFont}) format('${format}')}`;
-    }).join('');
+      // The alias already designates the selected, fully shaped face.
+      // State the normalized descriptors so other consumers can reuse it.
+      const descriptors = face.registered ? ';font-weight:400;font-style:normal' : '';
+      const target = face.registered ? captured : extra;
+      target.push(`@font-face{font-family:'${face.family}';src:url(data:font/${kind};base64,${face.embeddedFont}) format('${format}')${descriptors}}`);
+    }
     const notices = [...this.usedFaces.keys()].some(name=>name.startsWith('Inkstick CJK '))
       ? `<metadata data-inkstick-cjk-license="true">${escapeXml(cjkFontNotice())}</metadata>\n` : '';
-    const registered = this.fontNotices.size
-      ? `<metadata data-inkstick-font-license="true">${escapeXml([...this.fontNotices].join('\n\n'))}</metadata>\n` : '';
+    const registered = captured.length ? `<style data-inkstick-font-assets="true">${captured.join('')}</style>\n` : '';
+    const attribution = [...this.fontNotices].map(([name, { source, notices }]) =>
+      `<metadata data-inkstick-font-license="true">${escapeXml([name, source ?? '', [...notices].join('\n\n')].join('\n'))}</metadata>\n`).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
-      `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}${extra}</style>\n` +
-      notices + registered + definitions + `<rect width="100%" height="100%" fill="${surface}"/>\n${this.parts.join('\n')}\n</svg>\n`;
+      `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}${extra.join('')}</style>\n` +
+      registered + notices + attribution + definitions + `<rect width="100%" height="100%" fill="${surface}"/>\n${this.parts.join('\n')}\n</svg>\n`;
   }
 }

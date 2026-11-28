@@ -20,7 +20,9 @@ export interface TextMetrics {
   readonly terminal?: boolean;
   readonly widthSamples?: WidthMatcher;
   readonly cjkFallback?: boolean;
-  readonly registered?: { weight: number; italic: boolean; kind: 'ttf' | 'otf'; notices: readonly string[] };
+  readonly registered?: {
+    weight: number; italic: boolean; kind: 'ttf' | 'otf'; name: string; source?: string; notices: readonly string[];
+  };
   resolveFont?(style: RichStyle): TextMetrics | undefined;
   hasGlyphs?(value: string): boolean;
   lineHeight?(size: number): number;

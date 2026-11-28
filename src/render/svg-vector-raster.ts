@@ -7,6 +7,7 @@ import { materializeSvgDimensions } from './svg-viewport.js';
 import type { Box } from './svg-scene.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
 import { cjkFontPaths } from './cjk-fonts.js';
+import { withRegisteredFontFiles, type EmbeddedFace } from './font-resources.js';
 
 export interface VectorImage {
   kind: 'image';
@@ -47,7 +48,8 @@ export class VectorRaster {
   private readonly unique = new Map<string, Buffer>();
   private readonly resourceGroups: Element[];
 
-  constructor(private readonly root: Element, private readonly page: Box, private readonly scale: number, private readonly deduplicate = false) {
+  constructor(private readonly root: Element, private readonly page: Box, private readonly scale: number,
+    private readonly fonts: ReadonlyMap<string, EmbeddedFace>, private readonly deduplicate = false) {
     if (!Number.isFinite(scale) || scale <= 0 || scale > 8)
       throw new RangeError('Vector scene rasterScale must be greater than zero and at most eight.');
     this.resourceGroups = Array.from(root.getElementsByTagName('*')).filter(element =>
@@ -57,29 +59,31 @@ export class VectorRaster {
   image(element: Element, reason: string, extent?: Box, fullPage = false): VectorImage | undefined {
     const scoped = this.isolate(element);
     const source = materializeSvgDimensions(serializer.serializeToString(scoped));
-    const raster = new Resvg(source, {
-      font: { loadSystemFonts:false, fontFiles:[...fontFiles, ...cjkFontPaths(source)], defaultFontFamily:'Kalam' },
-      fitTo: { mode: 'zoom', value: this.scale },
+    return withRegisteredFontFiles(this.fonts, files => {
+      const raster = new Resvg(source, {
+        font: { loadSystemFonts:false, fontFiles:[...fontFiles, ...cjkFontPaths(source), ...files], defaultFontFamily:'Kalam' },
+        fitTo: { mode: 'zoom', value: this.scale },
+      });
+      const measured = raster.getBBox();
+      if (!measured) return;
+      const combined = unionBoxes(extent, { x: measured.x, y: measured.y, width: measured.width, height: measured.height })!;
+      const bounds = fullPage ? this.page : intersectBoxes({
+        x: combined.x - 2, y: combined.y - 2, width: combined.width + 4, height: combined.height + 4,
+      }, this.page);
+      if (!bounds.width || !bounds.height) return;
+      const columns = Math.ceil(bounds.width * this.scale), rows = Math.ceil(bounds.height * this.scale);
+      if (columns > 16_384 || rows > 16_384 || columns * rows > 16_000_000)
+        throw new RangeError('Vector media island exceeds 16 million pixels or 16384 pixels per side. Reduce rasterScale or export pages.');
+      Object.assign(measured, bounds);
+      raster.cropByBBox(measured);
+      const data = Buffer.from(raster.render().asPng());
+      const sha256 = this.deduplicate ? createHash('sha256').update(data).digest('hex') : undefined;
+      const shared = sha256 && this.unique.get(sha256);
+      if (shared) return { kind: 'image', data: shared, bounds, reason, sha256 };
+      if ((this.mediaBytes += data.length) > 64_000_000) throw new RangeError('Vector media exceeds 64 million bytes. Export pages.');
+      if (sha256) this.unique.set(sha256, data);
+      return { kind: 'image', data, bounds, reason, sha256 };
     });
-    const measured = raster.getBBox();
-    if (!measured) return;
-    const combined = unionBoxes(extent, { x: measured.x, y: measured.y, width: measured.width, height: measured.height })!;
-    const bounds = fullPage ? this.page : intersectBoxes({
-      x: combined.x - 2, y: combined.y - 2, width: combined.width + 4, height: combined.height + 4,
-    }, this.page);
-    if (!bounds.width || !bounds.height) return;
-    const columns = Math.ceil(bounds.width * this.scale), rows = Math.ceil(bounds.height * this.scale);
-    if (columns > 16_384 || rows > 16_384 || columns * rows > 16_000_000)
-      throw new RangeError('Vector media island exceeds 16 million pixels or 16384 pixels per side. Reduce rasterScale or export pages.');
-    Object.assign(measured, bounds);
-    raster.cropByBBox(measured);
-    const data = Buffer.from(raster.render().asPng());
-    const sha256 = this.deduplicate ? createHash('sha256').update(data).digest('hex') : undefined;
-    const shared = sha256 && this.unique.get(sha256);
-    if (shared) return { kind: 'image', data: shared, bounds, reason, sha256 };
-    if ((this.mediaBytes += data.length) > 64_000_000) throw new RangeError('Vector media exceeds 64 million bytes. Export pages.');
-    if (sha256) this.unique.set(sha256, data);
-    return { kind: 'image', data, bounds, reason, sha256 };
   }
 
   private isolate(element: Element): Element {

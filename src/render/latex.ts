@@ -156,8 +156,9 @@ export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult
   const description = root.getElementsByTagName('desc')[0]?.textContent ?? '';
   // Keep authored strings in passive comments, even if they contain newlines
   // or TeX control characters. The body uses only generated numeric operands.
+  const notices = [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...scene.fontNotices].join('\n\n');
   const header = '% Inkstick LaTeX/TikZ 1; units: big points (1/72 inch)\n' +
-    record('Title', title) + record('Description', description) + record('Notices', svgBundledFontNotices(cjkFontPaths(svg).length > 0)) +
+    record('Title', title) + record('Description', description) + record('Notices', notices) +
     (metadata ? record('Metadata', JSON.stringify(metadata)) : '');
 
   // PlantUML “How to Use LaTeX Generation” defines standalone and nopreamble

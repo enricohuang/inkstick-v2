@@ -5,7 +5,7 @@ import type { PdfViewport } from './pdf.js';
 import { preparePdfImages } from './pdf-media.js';
 import { pdfPaintAttribute } from './pdf-paints.js';
 import type { PdfTextLayers } from './pdf-text.js';
-import { registeredSvgFontNotices, registeredSvgFonts } from './font-resources.js';
+import { collectRegisteredSvgFonts } from './font-resources.js';
 
 const usesFontRules = /@font-face\s*\{[^{}]*\}/g;
 const serializer = new XMLSerializer();
@@ -15,8 +15,7 @@ const serializer = new XMLSerializer();
  * https://github.com/alafr/SVG-to-PDFKit#supported-features */
 export function pdfScene(svg: string, viewport: PdfViewport, textLayers: PdfTextLayers) {
   const root = readStaticSvg(svg);
-  const fonts = registeredSvgFonts(root);
-  const fontNotices = registeredSvgFontNotices(root, fonts);
+  const { fonts, notices: fontNotices } = collectRegisteredSvgFonts([root]);
   preparePdfImages(root);
   textLayers.validate(root);
   const direct = children(root);

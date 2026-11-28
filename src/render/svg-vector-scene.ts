@@ -1,6 +1,7 @@
 import type { Element } from '@xmldom/xmldom';
 import { supportedHyperlinkTarget } from '../hyperlinks.js';
 import { svgBundledFont, svgFontFamily } from './svg-fonts.js';
+import { collectRegisteredSvgFonts } from './font-resources.js';
 import { intersectBoxes, pathBounds, readSvgPath, rectangle, svgShape, transformPath, unionBoxes, type Segment } from './svg-path.js';
 import {
   apply, children, compose, identity, readStaticSvg, svgColorHex, svgLength, svgNumbers, svgResourceStyle, svgStyle, svgTransform, svgViewport, translate,
@@ -165,17 +166,22 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
   const ids = svgLocalResources(root);
   const embedded = readEmbeddedSvgs(root, 'Vector scene');
   const embeddedIds = new Map(Array.from(embedded.values(), resource => [resource, svgLocalResources(resource)]));
+  const { fonts, notices: fontNotices } = collectRegisteredSvgFonts([root, ...embedded.values()]);
+  // SVG 2 §11.1.3. Layout, glyph outline and bounding box need the
+  // same font metrics, including the original registered face advances.
+  // https://www.w3.org/TR/SVG2/text.html#GlyphMetrics
+  const fontFor = (family: string) => fonts.get(family)?.font ?? svgBundledFont(family);
   for (const element of Array.from(root.getElementsByTagName('*'))) {
     if (element.localName === 'style' && (element.textContent ?? '').replace(/@font-face\s*\{[^{}]*\}/g, '').trim())
       throw new Error('Vector scene needs explicit measured attributes.');
     if (element.localName === 'text' || element.localName === 'tspan') {
       const family = svgFontFamily(svgResourceStyle(element)['font-family']);
-      if (!svgBundledFont(family)) throw new Error(`Vector text needs a bundled or registered snapshot font: ${family}`);
+      if (!fontFor(family)) throw new Error(`Vector text needs a bundled or registered snapshot font: ${family}`);
     }
   }
   const page = { x: 0, y: 0, ...view };
   const { nativeGeometry } = options;
-  const raster = new VectorRaster(root, page, options.rasterScale, options.assetFiles);
+  const raster = new VectorRaster(root, page, options.rasterScale, fonts, options.assetFiles);
   const budget = (depth: number) => {
     if (++visits > 800_000 || depth > 128) throw new RangeError('Vector scene exceeds 800000 visits or 128 resource levels.');
   };
@@ -219,7 +225,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
       return envelope(target, childScope, resources, depth + 1);
     }
     if (name === 'text' || name === 'tspan') {
-      const font = svgBundledFont(svgFontFamily(style['font-family'])), size = svgLength(style['font-size'], 16);
+      const font = fontFor(svgFontFamily(style['font-family'])), size = svgLength(style['font-size'], 16);
       const text = element.textContent ?? '';
       if (!font || !text || size <= 0) return;
       const em = size / font.unitsPerEm;
@@ -282,7 +288,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
     const value = element.textContent ?? '';
     const { style, matrix } = scope, size = svgLength(style['font-size'], 16);
     if (!value || size <= 0) return;
-    const family = svgFontFamily(style['font-family']), font = svgBundledFont(family);
+    const family = svgFontFamily(style['font-family']), font = fontFor(family);
     if (!font) throw new Error(`Vector text needs a bundled or registered snapshot font: ${family}`);
     const paint = vectorPaint(scope, ids, nativeGeometry);
     if (!paint) { fallback(element, scope, 'resource text paint'); return; }
@@ -464,5 +470,5 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
   }
 
   visit(root, { ...view, matrix: identity, style: {}, clips: nativeGeometry ? [] : [{ box: page, rectangular: true, rule: 'nonzero', path: rectangle(0, 0, view.width, view.height) }] });
-  return { root, operations, links, pathCount, glyphCount, textGlyphCount };
+  return { root, operations, links, pathCount, glyphCount, textGlyphCount, fontNotices };
 }

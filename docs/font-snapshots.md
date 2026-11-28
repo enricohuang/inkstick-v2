@@ -55,6 +55,11 @@ EPS paints the captured outlines. The `eps:text` format encodes the
 same outlines as selectable Type 3 glyphs. EPS keeps font notices in
 the UTF-8 comments alongside the physical page information.
 
+TikZ and VDX use the captured glyph outlines. Image maps use the measured
+caption bounds for linked text. An Excalidraw scene keeps the appearance
+of a supplied face in an embedded PNG, with authored text, font data and
+notices in the source sidecar when source metadata is enabled.
+
 [OpenType 1.9.1 font file format](https://learn.microsoft.com/en-us/typography/opentype/spec/otff)
 
 [OpenType 1.9.1 naming table and copyright records](https://learn.microsoft.com/en-us/typography/opentype/spec/name)

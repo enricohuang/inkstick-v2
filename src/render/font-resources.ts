@@ -25,11 +25,14 @@ export function registeredSvgFonts(root: Element): Map<string, EmbeddedFace> {
   let total = 0;
   for (const style of Array.from(root.getElementsByTagName('style'))) {
     const css = style.textContent ?? '';
-    if (!css.includes('InkstickFont')) continue;
-    for (const [, body] of css.matchAll(/@font-face\s*\{([^{}]*)\}/g)) {
+    const snapshotSheet = style.getAttribute('data-inkstick-font-assets') === 'true';
+    if (!snapshotSheet && !css.includes('InkstickFont')) continue;
+    let consumed = 0;
+    for (const [rule, body] of css.matchAll(/@font-face\s*\{([^{}]*)\}/g)) {
       if (!body?.trimStart().startsWith("font-family:'InkstickFont")) continue;
       const match = declaration.exec(body);
       if (!match) throw new FontAssetError('Invalid embedded font declaration.');
+      consumed += rule.length;
       const family = match[1]!, extension = match[2], data = match[3]!, format = match[4];
       const { font, tables, notices } = decodeFontSnapshot(data);
       const kind = tables.has('CFF ') ? 'otf' : 'ttf';
@@ -47,6 +50,7 @@ export function registeredSvgFonts(root: Element): Map<string, EmbeddedFace> {
       if (total > 64_000_000) throw new FontAssetError('Embedded SVG fonts exceed 64000000 decoded bytes.', true);
       faces.set(family, { bytes, font, kind, notices });
     }
+    if (snapshotSheet && consumed !== css.length) throw new FontAssetError('Invalid embedded font declaration.');
   }
   for (const text of [...Array.from(root.getElementsByTagName('text')), ...Array.from(root.getElementsByTagName('tspan'))]) {
     const family = svgFontFamily(svgResourceStyle(text)['font-family']);
@@ -73,6 +77,17 @@ export function mergeRegisteredSvgFonts(target: Map<string, EmbeddedFace>, entri
     if (existing && !existing.bytes.equals(face.bytes)) throw new FontAssetError('Conflicting snapshots for SVG font ' + name + '.');
     if (!existing) target.set(name, face);
   }
+}
+
+export function collectRegisteredSvgFonts(roots: Iterable<Element>): { fonts: Map<string, EmbeddedFace>; notices: string[] } {
+  const fonts = new Map<string, EmbeddedFace>();
+  const notices = new Set<string>();
+  for (const root of roots) {
+    const resources = registeredSvgFonts(root);
+    mergeRegisteredSvgFonts(fonts, resources);
+    for (const notice of registeredSvgFontNotices(root, resources)) notices.add(notice);
+  }
+  return { fonts, notices: [...notices] };
 }
 
 /** The raster engine accepts font file paths. Give each render its own

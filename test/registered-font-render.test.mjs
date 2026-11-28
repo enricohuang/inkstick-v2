@@ -38,11 +38,13 @@ test('chooses a documented family using a case-insensitive authored name', async
 
 test('embeds only used faces and their attached licenses', async () => {
   const model = styled('Review',{},{
-    'Catalog Trial':fontFamily([regular],{license:'Supplied used notice'}),
+    'Catalog Trial':fontFamily([regular],{license:'Supplied used notice',source:'Font distribution example'}),
     Unused:fontFamily([italic],{license:'Supplied unused notice'}),
   });
   const svg = await renderSvg(model);
   assert.deepEqual([...fontMap(svg).keys()],[expected(regular)]);
+  assert.match(svg,/<style data-inkstick-font-assets="true">@font-face\{/);
+  assert.match(svg,/Catalog Trial\nFont distribution example\nSupplied used notice/);
   assert.match(svg,/Supplied used notice/);
   assert.doesNotMatch(svg,/Supplied unused notice/);
 });

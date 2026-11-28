@@ -13,7 +13,7 @@ import { EpsGradients, epsColor, localPaintId, type EpsGradient } from './eps-gr
 import { epsRasterPatches } from './eps-raster.js';
 import { readEmbeddedSvgs } from './svg-embedded.js';
 import { postscriptNumber as number, postscriptOperands as operands, postscriptPath as pathCode } from './postscript.js';
-import { mergeRegisteredSvgFonts, registeredSvgFontNotices, registeredSvgFonts, type EmbeddedFace } from './font-resources.js';
+import { collectRegisteredSvgFonts, type EmbeddedFace } from './font-resources.js';
 
 export interface EpsViewport {
   width: number;
@@ -405,13 +405,7 @@ export function svgToEps(svg: string, options: EpsOptions = {}): string {
   const viewport = svgEpsViewport(svg);
   const root = readStaticSvg(svg);
   const artwork = readEmbeddedSvgs(root, 'EPS');
-  const registered = new Map<string, EmbeddedFace>();
-  const notices = new Set([svgBundledFontNotices(cjkFontPaths(svg).length > 0)]);
-  for (const source of [root, ...artwork.values()]) {
-    const selected = registeredSvgFonts(source);
-    mergeRegisteredSvgFonts(registered, selected);
-    for (const notice of registeredSvgFontNotices(source, selected)) notices.add(notice);
-  }
+  const { fonts: registered, notices } = collectRegisteredSvgFonts([root, ...artwork.values()]);
   // PostScript Language Reference, 3rd ed., §§5.4 and 5.7. Outlines
   // and Type 3 character programs read the same shaped font snapshot.
   // https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
@@ -428,7 +422,7 @@ export function svgToEps(svg: string, options: EpsOptions = {}): string {
     `%%HiResBoundingBox: 0 0 ${number(width)} ${number(height)}`, '%%Creator: Inkstick',
     '%%LanguageLevel: 3', '%%Pages: 1', '%%DocumentData: Clean7Bit', '%%EndComments',
     commentRecord('Title', title), commentRecord('Description', description),
-    commentRecord('Notices', [...notices].join('\n\n')),
+    commentRecord('Notices', [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...notices].join('\n\n')),
     ...(metadata ? [commentRecord('Metadata', JSON.stringify(metadata))] : []),
     `% Inkstick-Text: ${mode}`, `% Inkstick-Compositing-Islands: ${patches.length}`,
     '%%BeginProlog', '/inkstickSave save def', '12 dict begin', ...(fonts?.definitions() ?? []), '%%EndProlog',

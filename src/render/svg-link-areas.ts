@@ -6,6 +6,7 @@ import {
   type Box, type Matrix, type SvgStyle,
 } from './svg-scene.js';
 import { intersectBoxes, pathBounds, rectangle, svgShape, unionBoxes, type Segment } from './svg-path.js';
+import { registeredSvgFonts, type EmbeddedFace } from './font-resources.js';
 
 export interface SvgLinkArea {
   href?: string;
@@ -34,13 +35,13 @@ interface Context {
 
 const omitted = new Set(['defs', 'style', 'metadata', 'title', 'desc', 'script', 'clipPath']);
 const containers = new Set(['svg', 'g', 'a', 'symbol']);
-function textBounds(element: Element, { matrix, style }: Context): Box | undefined {
+function textBounds(element: Element, { matrix, style }: Context, fonts: ReadonlyMap<string, EmbeddedFace>): Box | undefined {
   if (children(element).length) throw new Error('Image maps need explicit measured text rows. Split nested SVG text into rows.');
   const caption = element.textContent ?? '';
   const size = svgLength(style['font-size'], 16);
   if (!caption || size <= 0) return;
   const family = svgFontFamily(style['font-family']);
-  const font = svgBundledFont(family);
+  const font = fonts.get(family)?.font ?? svgBundledFont(family);
   if (!font) throw new Error(`Image map text needs a bundled or registered snapshot font: ${family}`);
   const scale = size / font.unitsPerEm;
   const width = font.layout(caption).positions.reduce((total, position) => total + position.xAdvance, 0) * scale;
@@ -100,6 +101,7 @@ function measureViewport(element: Element, context: Context, root: Element, view
  * https://html.spec.whatwg.org/multipage/image-maps.html#processing-model */
 export function svgLinkAreas(svg: string, view: { width: number; height: number }): SvgLinkArea[] {
   const root = readStaticSvg(svg);
+  const fonts = registeredSvgFonts(root);
   const ids = new Map<string, Element>();
   for (const element of [root, ...Array.from(root.getElementsByTagName('*'))]) {
     if (element.hasAttribute('id')) ids.set(element.getAttribute('id')!, element);
@@ -181,7 +183,7 @@ export function svgLinkAreas(svg: string, view: { width: number; height: number 
       } else if (containers.has(name)) {
         for (const child of children(element)) visit(child, context, depth + 1);
       } else {
-        let box = name === 'text' ? textBounds(element, context) : local && pathBounds(local, context.matrix);
+        let box = name === 'text' ? textBounds(element, context, fonts) : local && pathBounds(local, context.matrix);
         if (name === 'image') {
           const { width, height } = context;
           box = pathBounds(rectangle(svgLength(style.x, 0, width), svgLength(style.y, 0, height),
