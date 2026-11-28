@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { projectNativeSequenceView, renderSvg } from '@inkstick/core';
+import { prepareNativeSequenceViewArtifacts, projectNativeSequenceView, renderNativeSequenceView } from '@inkstick/core';
 import { interaction, interactionRef, lockerInteractionWorkspace } from './locker-interaction.mjs';
 
 export { interaction, interactionRef };
@@ -52,11 +52,14 @@ export function lockerSequenceWorkspace() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const workspace = lockerSequenceWorkspace();
-  const view = projectNativeSequenceView(workspace, 'pickup', { interaction, seed: 37 });
+  const options = { interaction, seed: 37,
+    renderer: process.argv.includes('--excalidraw') ? 'excalidraw' : 'inkstick' };
   if (process.argv.includes('--svg')) {
-    const renderer = process.argv.includes('--excalidraw') ? 'excalidraw' : 'inkstick';
-    process.stdout.write(await renderSvg(view.diagram, { renderer }));
+    process.stdout.write((await renderNativeSequenceView(workspace, 'pickup', options)).image.svg);
   } else {
-    console.log(JSON.stringify(process.argv.includes('--workspace') ? workspace : view, null, 2));
+    const result = process.argv.includes('--workspace') ? workspace
+      : process.argv.includes('--bundle') ? await prepareNativeSequenceViewArtifacts(workspace, 'pickup', options)
+        : projectNativeSequenceView(workspace, 'pickup', options);
+    console.log(JSON.stringify(result, null, 2));
   }
 }

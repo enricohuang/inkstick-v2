@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { GraphDiagram } from '../model.js';
+import type { Diagram } from '../model.js';
 import type { RenderResult } from '../render.js';
 import { svgToPng } from '../render/png.js';
 import { createRenderFingerprint } from '../source-freshness.js';
@@ -73,7 +73,7 @@ export async function prepareNativeClassViewArtifacts(
 
 export function packNativeViewArtifacts(
   result: {
-    projection: { workspace: UmlModelWorkspace; diagram: GraphDiagram };
+    projection: { workspace: UmlModelWorkspace; diagram: Diagram };
     image: RenderResult;
     umlDi?: NativeStructuralUmlDiView;
   },

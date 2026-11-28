@@ -27,3 +27,12 @@ A transaction can rename a native Message and replace display order together.
 It publishes the new model, views and projections after every selected view
 passes. Failed validation, exhausted work or a stale transaction leaves the
 prior snapshot and revision in place.
+
+LOCAL ARTIFACTS
+
+    node examples/semantic/locker-sequence-view.mjs --bundle
+
+Use renderNativeSequenceView for an image and qualified projection or
+prepareNativeSequenceViewArtifacts for the complete local bundle. Supply
+the Interaction identity and choose SVG or PNG. The manifest records the
+image and workspace/projection sidecar hashes.

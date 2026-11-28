@@ -15,7 +15,7 @@ import { nativeStructuralUmlDiOptionsSchema } from './structural-umldi.js';
 import { NativeValidationWorkLimitError } from './validation-work.js';
 import { nativeStateIdentitySchema } from './state-workspace.js';
 import { activityIdentitySchema } from './project-activity.js';
-import { prepareNativeSemanticViewArtifacts } from './activity-view-artifacts.js';
+import { prepareNativeSemanticViewArtifacts } from './native-view-artifacts.js';
 
 export function registerNativeViewRenderTool(
   server: McpServer,

@@ -267,8 +267,7 @@ export {
 
 export { NativeActivityWorkspaceRepository, type NativeActivityWorkspaceOptions } from './semantic/activity-workspace.js';
 export {
-  prepareNativeActivityViewArtifacts, prepareNativeSemanticViewArtifacts,
-  type NativeActivityArtifactOptions, type NativeSemanticViewArtifactOptions,
+  prepareNativeActivityViewArtifacts, type NativeActivityArtifactOptions,
 } from './semantic/activity-view-artifacts.js';
 export {
   renderNativeActivityView, type NativeActivityRenderOptions, type NativeActivityRenderResult,
@@ -338,3 +337,6 @@ export {
   type NativeSequenceViewSelection, type NativeSequenceViewSetOptions, type NativeSequenceViewSetProjection,
   type NativeSequenceWorkspaceOptions,
 } from './semantic/sequence-workspace.js';
+export { prepareNativeSemanticViewArtifacts, type NativeSemanticViewArtifactOptions } from './semantic/native-view-artifacts.js';
+export { renderNativeSequenceView, type NativeSequenceRenderOptions, type NativeSequenceRenderResult } from './semantic/render-native-sequence.js';
+export { prepareNativeSequenceViewArtifacts, type NativeSequenceArtifactOptions } from './semantic/sequence-view-artifacts.js';
