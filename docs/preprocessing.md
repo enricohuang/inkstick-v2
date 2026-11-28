@@ -74,6 +74,12 @@ Compiler diagnostics identify the original module and include chain. A
 metadata-enabled render preserves the original root source and the
 expanded source consumed during that render.
 
+## Supply an archive as a module resolver
+
+Use [the ZIP and JAR library SDK](archive-libraries.md) to compile an
+explicitly supplied archive in memory. Archive-relative includes share
+the normal source reader and retain their member identities.
+
 ## Independent document scopes
 
 A source packet can include the same module in different envelopes.

@@ -346,6 +346,8 @@ and [PlantUML Sequence syntax](https://plantuml.com/sequence-diagram).
 Compact Deployment mixing and drawing XMI dialect selections also follow
 their publicly documented forms.
 [PlantUML Deployment syntax](https://plantuml.com/deployment-diagram) · [PlantUML XMI dialects](https://plantuml.com/xmi) · [PlantUML source encoding](docs/source-codecs.md) · [SVG and PNG source carriers](docs/source-metadata.md) · [PlantUML preprocessing](docs/preprocessing.md)
+Source libraries follow the ZIP record layout and raw Deflate format.
+[ZIP and JAR source libraries](docs/archive-libraries.md) · [PKWARE ZIP APPNOTE 6.3.10](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT) · [RFC 1951 §3](https://www.rfc-editor.org/rfc/rfc1951.html#section-3)
 Ordered data tables use the publicly documented JSON display notation and
 preserve JSON scalar spellings. [PlantUML Object Diagram](https://plantuml.com/object-diagram) · [RFC 8259 §§4–7](https://www.rfc-editor.org/rfc/rfc8259.html#section-4)
 Timing calendar coordinates and patterns follow the public Timing and Java

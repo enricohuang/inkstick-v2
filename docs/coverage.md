@@ -18,6 +18,7 @@
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
 | Timing | Categorical, binary, analog and periodic tracks, messages and duration constraints | Shared ruler and measured signals. Compact robust, concise, rectangle, binary, analog and clock modes |
 
+[ZIP and JAR source libraries](archive-libraries.md) supply SDK module resolvers.
 Compact source can reuse [explicit modules](preprocessing.md) across diagram
 families. JSON preprocessing preserves authored entries and duplicates when
 counting, listing and editing keys. It retains explicit scalar types and
