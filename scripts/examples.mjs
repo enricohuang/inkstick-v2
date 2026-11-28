@@ -18,6 +18,7 @@ const examples = new Map([
   ['document-captions', 'document-captions.json'],
   ['document-captions-source', 'document-captions.ink'],
   ['document-annotations', 'document-annotations.ink'],
+  ['document-cover', 'document-cover.ink'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

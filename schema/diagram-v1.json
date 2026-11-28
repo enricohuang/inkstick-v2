@@ -48,7 +48,41 @@
           ]
         },
         "header": {
-          "$ref": "#/$defs/DocumentText"
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 8000
+            },
+            "alignment": {
+              "default": "right",
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            },
+            "textAlignment": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            },
+            "textFormat": {
+              "type": "string",
+              "enum": [
+                "plain",
+                "creole"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
         },
         "footer": {
           "$ref": "#/$defs/DocumentText"
@@ -1020,7 +1054,41 @@
           ]
         },
         "header": {
-          "$ref": "#/$defs/DocumentText"
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 8000
+            },
+            "alignment": {
+              "default": "right",
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            },
+            "textAlignment": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            },
+            "textFormat": {
+              "type": "string",
+              "enum": [
+                "plain",
+                "creole"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
         },
         "footer": {
           "$ref": "#/$defs/DocumentText"
@@ -1177,7 +1245,41 @@
           ]
         },
         "header": {
-          "$ref": "#/$defs/DocumentText"
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 8000
+            },
+            "alignment": {
+              "default": "right",
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            },
+            "textAlignment": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            },
+            "textFormat": {
+              "type": "string",
+              "enum": [
+                "plain",
+                "creole"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
         },
         "footer": {
           "$ref": "#/$defs/DocumentText"

@@ -55,3 +55,13 @@ text fields around a Class drawing.
 ```sh
 npm run examples -- document-annotations
 ```
+
+Text fields can also make a [cover sheet](../examples/document-cover.ink)
+with no drawing. Its dimensions come from the measured annotations,
+and `render().document.body` then has width and height zero. Structural
+source pages and independent envelopes can combine these sheets with
+ordinary drawings.
+
+```sh
+npm run examples -- document-cover
+```

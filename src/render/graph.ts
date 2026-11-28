@@ -11,6 +11,7 @@ import { componentView, componentGutter, drawComponent, drawArtifact, fitClassic
 import { edgeLabel, edgeViewNotation } from './edges.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
+import { hasDocumentAnnotations } from '../document-annotations.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
@@ -86,7 +87,7 @@ export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}):
 
 export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<GraphLayout> {
   if (!diagram.nodes.length) {
-    const size = diagram.title || diagram.description ? 0 : 16;
+    const size = hasDocumentAnnotations(diagram) ? 0 : 16;
     return { width: size, height: size, nodes: [], edges: [] };
   }
 

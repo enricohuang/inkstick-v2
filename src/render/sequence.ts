@@ -6,6 +6,7 @@ import { messageLifecycle } from '../sequence-messages.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
+import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
 import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
@@ -129,8 +130,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
         ...(pageBreaks.length && { pageBreaks, interactionTop: 0, interactionBottom: 0 }),
       };
     }
-    const size = diagram.title || diagram.description || diagram.header || diagram.footer ? 0 : 16;
-    return { width: size, height: size, lifelines: [], rows: [] };
+    const textOnly = hasDocumentAnnotations(diagram);
+    return { width: textOnly ? 0 : 128, height: textOnly ? 0 : 80, lifelines: [], rows: [] };
   }
   const lifelines = diagram.participants.map<Lifeline>(participant => {
     const captions = measureCaptionRows(participant.label ?? participant.id, 220, text);

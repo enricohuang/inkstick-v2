@@ -278,7 +278,7 @@ const common = {
   description: text.default(''),
   textFormat: displayTextFormat.default('plain'),
   titleAlignment: textAlignment.default('center'),
-  header: DocumentTextSchema.optional(),
+  header: DocumentTextSchema.extend({ alignment: textAlignment.default('right') }).optional(),
   footer: DocumentTextSchema.optional(),
   caption: DocumentTextSchema.optional(),
   legend: DocumentLegendSchema.optional(),
