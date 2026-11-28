@@ -100,3 +100,12 @@ height of the structured caption before drawing the diagram.
 ```sh
 node examples/rich-document.mjs > handoff.svg
 ```
+
+Rectangular Class and Object captions can contain one formatted block.
+Put the complete table, tree or code fence in a single JSON member string
+to share its columns and indentation. The measured member band includes
+the entire block and keeps its original member identity.
+
+```sh
+node examples/rich-classifier.mjs > manifest-class.svg
+```

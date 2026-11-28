@@ -4,13 +4,13 @@ import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
 import { notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
-import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import { edgeLabel, edgeViewNotation } from './edges.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
-import { measureCompartments, memberCompartmentHeight, memberRowTop, type MeasuredMember } from './members.js';
+import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
@@ -29,6 +29,9 @@ import {
 } from './templates.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
+const classifierBlockKinds = new Set<DiagramNode['kind']>([
+  'class', 'interface', 'enumeration', 'datatype', 'object', 'association-class', 'stereotype', 'metaclass', 'part',
+]);
 
 export interface PlacedNode {
   node: DiagramNode;
@@ -36,7 +39,7 @@ export interface PlacedNode {
   y: number;
   width: number;
   height: number;
-  header: { text: string; underline: boolean; italic?: boolean }[];
+  header: (CaptionRow & { underline: boolean; italic?: boolean })[];
   headerHeight: number;
   depth: number;
   hasChildren: boolean;
@@ -122,14 +125,17 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
       : keywords[node.kind];
     const stereotype = node.stereotype ? `«${node.stereotype}»` : undefined;
     const markers = [...new Set([keyword, stereotype].filter(value => value !== undefined))];
-    const heading = (text: string) => ({ text, underline: node.kind === 'object', italic: node.abstract });
+    const nameStyle = { underline: node.kind === 'object', italic: node.abstract };
+    const heading = (text: string) => ({ text, ...nameStyle });
     // The same measured rows paint the explicit labels, including multi-line
     // tag captions. Name emphasis belongs to the heading, not those labels.
-    const header = [
+    const header: PlacedNode['header'] = [
       ...(explicitLabels
         ? explicitLabels.flatMap(value => wrapMeasured(value, 340, text).map(text => ({ text, underline: false })))
         : markers.map(heading)),
-      ...wrapMeasured(caption, 340, text).map(heading),
+      ...(classifierBlockKinds.has(node.kind)
+        ? measureCaptionRows(caption, 340, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
+        : wrapMeasured(caption, 340, text).map(heading)),
     ];
     if (node.kind === 'actor' || node.kind === 'usecase') return measureUseCase(node, header, text);
     if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text, direction);
@@ -154,10 +160,10 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
       reserve('north', 'width') + (template?.width ?? 0),
       reserve('south', 'width'),
       node.kind === 'package' || component || node.kind === 'artifact' || node.kind === 'part' || deployment ? 144 : 192,
-      ...header.map(line => text.measure(line.text) + 40),
-      ...compartments.flat().map(row => text.measure(row.text) + row.leadingWidth + 40),
+      ...header.map(line => (line.width ?? text.measure(line.text)) + 40),
+      ...compartments.flat().map(row => (row.width ?? text.measure(row.text)) + row.leadingWidth + 40),
     ) + decoration + (template ? templateOverhang : 0);
-    const headerHeight = header.length * LINE_HEIGHT + 22 + (template?.height ?? 0) + (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
+    const headerHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 22) + (template?.height ?? 0) + (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
     const height = Math.max(
       component === 'uml1' ? 50 : 0,
       headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0),
@@ -509,9 +515,12 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
       canvas.rectangle(node.x, body.y, body.width, body.height, node.node.id);
     }
     const bodyWidth = classifierBody(node).width;
-    const headerTop = node.y + (node.template?.height ?? 0) + 11;
-    node.header.forEach(({ text, underline, italic }, index) =>
-      canvas.text(text, node.x + bodyWidth / 2, headerTop + index * LINE_HEIGHT, undefined, 'center', { italic, underline }));
+    let headerTop = node.y + (node.template?.height ?? 0) + 11;
+    for (const row of node.header) {
+      const { text, underline, italic, structured } = row;
+      canvas.text(text, node.x + bodyWidth / 2, headerTop, undefined, 'center', { italic, underline, structured });
+      headerTop += row.height ?? LINE_HEIGHT;
+    }
     // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
     // rows inside the same measured compartments used for routing.
     let y = node.y + node.headerHeight;
@@ -520,13 +529,15 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
         const key = index === 0 ? `${node.node.id}:header` : `${node.node.id}:compartment-${index}`;
         canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], key);
       }
-      rows.forEach((row, rowIndex) => {
-        const top = y + memberRowTop(rowIndex);
+      let top = y + 7;
+      for (const row of rows) {
         canvas.group(`data-member-key="${row.key}"`, () => {
           if (row.icon) canvas.visibilityIcon(node.x + 20, top + 7, row.icon.size, row.icon.visibility);
-          canvas.text(row.text, node.x + 20 + row.leadingWidth, top, undefined, 'left', row);
+          canvas.text(row.text, node.x + 20 + row.leadingWidth, top, undefined, 'left',
+            { italic: row.italic, underline: row.underline, structured: row.structured });
         });
-      });
+        top += row.height ?? LINE_HEIGHT;
+      }
       y += memberCompartmentHeight(rows);
     });
     if (node.node.regionLayout) {

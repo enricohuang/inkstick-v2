@@ -64,6 +64,27 @@ export function wrapMeasured(value: string, width: number, text: TextMetrics, si
   return result;
 }
 
+export interface CaptionRow {
+  text: string;
+  width?: number;
+  height?: number;
+  structured?: boolean;
+}
+
+export function measureCaptionRows(
+  value: string, width: number, text: TextMetrics, size = FONT_SIZE,
+  style?: RichStyle, allowBlocks = true,
+): CaptionRow[] {
+  const withLayout = (caption: string, layout: RichLayout | undefined, structured = false): CaptionRow => {
+    if (!layout?.marked) return { text: caption };
+    const height = layout.lines.reduce((sum, row) => sum + row.height, 0);
+    return { text: caption, width: layout.width, height: Math.max(LINE_HEIGHT, height), ...(structured && { structured }) };
+  };
+  const block = allowBlocks ? text.richBlock?.(value, size, style) : undefined;
+  if (block) return [withLayout(value, block, true)];
+  return wrapMeasured(value, width, text, size).map(caption => withLayout(caption, text.richLine?.(caption, size, style)));
+}
+
 function createTextMetrics(path: URL, family: string, baseline: (size: number) => number): TextMetrics {
   const bytes = readFileSync(path);
   const font = create(bytes) as Font;

@@ -1,8 +1,9 @@
+import { hasRichBlock } from '../rich-blocks.js';
 import { memberLine, visibilitySymbols, type MemberText } from '../members.js';
 import type { DiagramNode, GraphDiagram, Member, Visibility } from '../model.js';
-import { LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import { LINE_HEIGHT, measureCaptionRows, type CaptionRow, type TextMetrics } from './text.js';
 
-export interface MeasuredMember extends MemberText {
+export interface MeasuredMember extends MemberText, CaptionRow {
   key: string;
   leadingWidth: number;
   icon?: { visibility: Visibility; size: number };
@@ -15,11 +16,16 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
   const measure = (member: Member, key: string, operation: boolean): MeasuredMember[] => {
     const line = memberLine(member, operation);
     const literalPrefix = typeof member === 'object' && member.display !== undefined && member.literalPrefix;
-    const prefix = literalPrefix ? undefined : visibilities.find(([, symbol]) => line.text.startsWith(symbol));
+    const allowBlocks = !literalPrefix && (typeof member === 'string' || member.display !== undefined);
+    const blockSource = allowBlocks && text.richBlock && hasRichBlock(line.text);
+    // Class member visibility is semantic. A raw heading or list in a
+    // display row consumes its marker as caption syntax instead.
+    const prefix = literalPrefix || blockSource ? undefined : visibilities.find(([, symbol]) => line.text.startsWith(symbol));
     const icon = iconSize && prefix ? { visibility: prefix[0], size: iconSize } : undefined;
     const label = icon ? line.text.slice(1).trimStart() : line.text;
-    return wrapMeasured(label, 360, text).map((value, index) => ({
-      ...line, text: value, key,
+    const style = { italic: line.italic, underline: line.underline };
+    return measureCaptionRows(label, 360, text, undefined, style, allowBlocks).map((caption, index) => ({
+      ...line, ...caption, key,
       leadingWidth: icon ? iconSize + 11 : 0,
       ...(icon && index === 0 && { icon }),
     }));
@@ -50,11 +56,8 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
 }
 
 export function memberCompartmentHeight(rows: readonly MeasuredMember[]): number {
-  return Math.max(LINE_HEIGHT, rows.length * LINE_HEIGHT, ...rows.map(row => row.icon?.size ?? 0)) + 14;
-}
-
-export function memberRowTop(rowIndex: number): number {
-  return 7 + rowIndex * LINE_HEIGHT;
+  const text = rows.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
+  return Math.max(LINE_HEIGHT, text, ...rows.map(row => row.icon?.size ?? 0)) + 14;
 }
 
 /** A bound member can wrap across several measured lines in one compartment. */
@@ -66,8 +69,9 @@ export function memberRowBand(
   for (const rows of node.compartments) {
     const first = rows.findIndex(row => row.key === memberKey);
     if (first >= 0) {
-      const lines = rows.filter(row => row.key === memberKey).length;
-      return { top: top + memberRowTop(first), height: lines * LINE_HEIGHT };
+      const from = rows.slice(0, first).reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), top + 7);
+      const height = rows.filter(row => row.key === memberKey).reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
+      return { top: from, height };
     }
     top += memberCompartmentHeight(rows);
   }
