@@ -54,3 +54,13 @@ State, Communication, Interaction Overview and Flowchart diagrams. Shared
 node geometry keeps member rows, scopes, guards, and connection directions.
 Terminal shapes represent fine silhouettes and relationship ends with a
 small set of directional and shape glyphs.
+
+## Render a Timing diagram
+
+```sh
+node examples/terminal-timing.mjs
+```
+
+Timing tracks, ruler positions, and notes share their measured model with
+SVG and PNG. The terminal view keeps authored tick captions, including
+exact decimal strings, and uses a dashed trace for explicit gaps.

@@ -6,6 +6,7 @@ import type { RenderOptions } from './backend.js';
 import { documentLayout } from './document.js';
 import { paintGraph, placeGraph } from './graph.js';
 import { paintSequence, placeSequence } from './sequence.js';
+import { measureTiming, paintTiming } from './timing.js';
 import { TerminalCanvas, terminalMetrics, textExportFormats, type TextExportFormat } from './terminal-canvas.js';
 
 export { textExportFormats, type TextExportFormat } from './terminal-canvas.js';
@@ -33,12 +34,15 @@ export async function renderText(input: unknown, options: TextRenderOptions = {}
   const source = input instanceof GraphBuilder || input instanceof SequenceBuilder || input instanceof TimingBuilder ? input.build() : input;
   const { ok, diagram, diagnostics, logs } = validate(source, options.preprocess);
   if (!ok || !diagram) throw new DiagramError(diagnostics, logs);
-  if (diagram.type === 'timing') throw new RangeError('Terminal rendering is unavailable for Timing diagrams.');
   const canvas = new TerminalCanvas(format);
   if (diagram.type === 'sequence') {
     const layout = placeSequence(diagram, terminalMetrics);
     const document = documentLayout(diagram, layout, terminalMetrics);
     paintSequence(diagram, layout, document, canvas, terminalMetrics);
+  } else if (diagram.type === 'timing') {
+    const layout = measureTiming(diagram, terminalMetrics);
+    const document = documentLayout(diagram, layout, terminalMetrics);
+    paintTiming(diagram, layout, document, canvas);
   } else {
     const layout = await placeGraph(diagram, terminalMetrics);
     const document = documentLayout(diagram, layout, terminalMetrics);

@@ -1,8 +1,8 @@
 import type { TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
 import { timingIntervals, timingStateLabel, timingValueAt, timingWindow, type TimingInterval } from '../timing.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
-import { Canvas, type Point } from './canvas.js';
-import { documentLayout, paintDocument } from './document.js';
+import { Canvas, type DrawingSurface, type Point } from './canvas.js';
+import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { timingLabelBands } from './timing-label-bands.js';
 
@@ -72,7 +72,7 @@ export function layoutTiming(diagram: TimingDiagram, options: RenderOptions = {}
   return measureTiming(diagram, getRenderingBackend(options.renderer).text);
 }
 
-function measureTiming(diagram: TimingDiagram, text: TextMetrics): TimingLayout {
+export function measureTiming(diagram: TimingDiagram, text: TextMetrics): TimingLayout {
   const { from: startTime, to: endTime } = timingWindow(diagram);
   const captions = diagram.tracks.map(track => wrapMeasured(track.label ?? track.id, 260, text));
   const rows = diagram.tracks.map(track => track.states.map(name => ({ name, lines: wrapMeasured(timingStateLabel(track, name), 245, text) })));
@@ -233,8 +233,15 @@ export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}
   const layout = measureTiming(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed);
+  paintTiming(diagram, layout, document, canvas);
+  return { svg: canvas.svg(document.width, document.height), width: document.width, height: document.height, document, layout };
+}
+
+export function paintTiming(
+  diagram: TimingDiagram, layout: TimingLayout, document: DocumentLayout, canvas: DrawingSurface,
+): void {
   paintDocument(canvas, diagram, document);
-  canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
+  canvas.translate(document.body.x, document.body.y, () => {
     const { xOrigin, plotWidth, plotBottom } = layout;
     const right = xOrigin + plotWidth;
     for (const track of layout.tracks) {
@@ -303,5 +310,4 @@ export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}
       canvas.text(diagram.unit, xOrigin + plotWidth / 2, layout.axisTitleY ?? plotBottom + 37, 14);
     }
   });
-  return { svg: canvas.svg(document.width, document.height), width: document.width, height: document.height, document, layout };
 }
