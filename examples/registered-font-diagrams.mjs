@@ -82,6 +82,7 @@ export async function registeredRelationshipExample() {
     styleRules: [{ selector: { target: 'edge', kind: 'directed-association' }, style: { text: { font: 'Editorial', size: 23 } } }],
   }).class('Release').class('Receipt').connect('Release', 'Receipt', 'directed-association', {
     label: 'signs receipt', labelDirection: 'target', style: { text: { color: '#294f82' } },
+    sourceRole: 'issuer', targetEndLabels: { primary: '1', secondary: 'signed copy' },
   }).build();
 }
 

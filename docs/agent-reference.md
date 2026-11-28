@@ -63,8 +63,8 @@ In JSON, `from` identifies the whole. Directed dependencies and realizations
 instead use client or implementation as `from`. A caption after `:` maps to
 the relationship's `label`.
 
-Use `style.text` on a graph edge to style its central caption. An `edge`
-rule can select by kind or edge ID across a diagram.
+Use `style.text` on a graph edge to style its central and end captions.
+An `edge` rule can select by kind or edge ID across a diagram.
 [Runnable relationship typography example](font-snapshots.md#style-a-relationship-caption)
 
 Use `type: "object"` with `kind: "object"` nodes for Object diagrams.

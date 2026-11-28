@@ -16,6 +16,7 @@ type Route = {
   outer?: number;
   lines: string[];
   styledRows?: RelationshipNameMetrics['styledRows'];
+  readingColor?: RelationshipNameMetrics['readingColor'];
   labelWidth: number;
   labelHeight: number;
 };
@@ -68,7 +69,8 @@ export function placeSwimlanes(
       const required = (columns ? labelWidth : labelHeight) + 16;
       captionExtents.set(lane, Math.max(captionExtents.get(lane) ?? 0, required));
     }
-    const route: Route = { edge, from, to, sign, exit: 0, entry: 0, lines, labelWidth, labelHeight, styledRows: caption?.styledRows };
+    const route: Route = { edge, from, to, sign, exit: 0, entry: 0, lines, labelWidth, labelHeight,
+      styledRows: caption?.styledRows, readingColor: caption?.readingColor };
     channels[from + Number(sign > 0)]!.push({ route, end: 'exit' });
     if (Math.abs(to - from) > 1) {
       route.outer = outer++;
@@ -120,7 +122,7 @@ export function placeSwimlanes(
   const boundary = (node: PlacedNode, sign: number) =>
     (columns ? node.y : node.x) + (sign > 0 ? alongSize(node) : 0);
   const edges: PlacedEdge[] = routes.map(route => {
-    const { edge, from, to, sign, exit, entry, lines, styledRows, labelWidth, labelHeight } = route;
+    const { edge, from, to, sign, exit, entry, lines, styledRows, readingColor, labelWidth, labelHeight } = route;
     const source = placed.get(edge.from)!, target = placed.get(edge.to)!;
     const sameNode = edge.from === edge.to, sameRank = from === to;
     const start = center(source) - (sameNode ? Math.min(crossSize(source) / 4, 16) : 0);
@@ -143,7 +145,7 @@ export function placeSwimlanes(
     ));
     const caption = xy(exit - 5, crossCaption);
     const labels: PlacedEdge['labels'] = lines.length ? [{
-      lines, ...(styledRows && { styledRows }), x: Math.max(4, caption.x - (columns ? labelWidth / 2 : labelWidth)),
+      lines, ...(styledRows && { styledRows }), ...(readingColor !== undefined && { readingColor }), x: Math.max(4, caption.x - (columns ? labelWidth / 2 : labelWidth)),
       y: Math.max(4, caption.y - (columns ? labelHeight : labelHeight / 2)),
       width: labelWidth, height: labelHeight, position: 'center',
     }] : [];

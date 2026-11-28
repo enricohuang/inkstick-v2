@@ -1,7 +1,8 @@
-import type { DiagramEdge, RelationshipEndLabels } from '../model.js';
+import type { DiagramEdge, RelationshipEndLabels, TextStyle } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedEdgeLabel, PlacedNode } from './graph.js';
 import { LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import { measureStyledCaption, styledCaptionExtent } from './styled-caption.js';
 
 export const associationEnds = ['source', 'target'] as const;
 export type AssociationEnd = typeof associationEnds[number];
@@ -115,10 +116,16 @@ function occupiedNode(node: PlacedNode): Box {
   return { x: node.x, y: node.y, width: node.width, height: node.hasChildren ? node.headerHeight : node.height };
 }
 
-function labelBoxes(pair: RelationshipEndLabels, end: AssociationEnd, text: TextMetrics): PlacedEdgeLabel[] {
+function labelBoxes(pair: RelationshipEndLabels, end: AssociationEnd, text: TextMetrics,
+  styledText: TextMetrics, style?: TextStyle): PlacedEdgeLabel[] {
   return (['primary', 'secondary'] as const).flatMap(part => {
     const value = pair[part];
     if (!value) return [];
+    if (style) {
+      const styledRows = measureStyledCaption(value, 200, styledText, { size: 15, ...style }, {});
+      const { width, height } = styledCaptionExtent(styledRows);
+      return [{ position: `${end}-${part}`, lines: styledRows.map(row => row.text), styledRows, width: width + 14, height, x: 0, y: 0 }];
+    }
     const lines = wrapMeasured(value, 200, text, 15);
     const width = Math.max(...lines.map(line => text.measure(line, 15))) + 14;
     return [{ position: `${end}-${part}`, lines, width, height: lines.length * LINE_HEIGHT, x: 0, y: 0 }];
@@ -131,18 +138,23 @@ export function placeAssociationLabels(
   edges: readonly PlacedEdge[],
   size: { width: number; height: number },
   text: TextMetrics,
-  decorations: readonly Box[] = [],
+  { edgeStyles, decorations, plain }: {
+    edgeStyles: readonly (TextStyle | undefined)[]; decorations: readonly Box[]; plain: boolean;
+  },
 ): void {
   if (!edges.some(({ edge }) => associationEnds.some(end => endLabels(edge, end)))) return;
+  // Plain wrapped end captions consume the separator at a word break.
+  // Keep the shared shaping/measurement functions for the resulting rows.
+  const styledText = plain ? { ...text, authoredLines: undefined } : text;
   const occupied = [...nodes.map(occupiedNode), ...edges.flatMap(edge => edge.labels), ...decorations];
   const shafts = edges.flatMap(edge => edge.points.slice(1).map((b, index) => {
     const a = edge.points[index]!;
     return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) };
   }));
-  for (const placed of edges) for (const end of associationEnds) {
+  for (const [index, placed] of edges.entries()) for (const end of associationEnds) {
     const pair = endLabels(placed.edge, end);
     if (!pair) continue;
-    const labels = labelBoxes(pair, end, text);
+    const labels = labelBoxes(pair, end, text, styledText, edgeStyles[index]);
     const points = end === 'source' ? placed.points : [...placed.points].reverse();
     const extent = Math.max(size.width, size.height);
     const adornment = placed.edge.endAdornments?.[end];

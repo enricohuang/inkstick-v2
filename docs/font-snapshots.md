@@ -125,11 +125,13 @@ node dist/cli.js render output/dispatch-route.json -o output/dispatch-route.svg
 
 ### Style a relationship caption
 
-Set `style.text` on the edge for the caption at the center of its route.
+Set `style.text` on the edge for its central caption, end roles and
+multiplicities. The name-reading symbol shares the caption's color.
 An `edge` rule reuses typography by relationship kind, ID or diagram
 family. The selected font determines the caption's measured clearance.
 The association's endpoints, navigability and name-reading direction
-remain defined by the relationship fields.
+remain defined by the relationship fields. The qualifier box uses its
+own typography. [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
 ```sh
 node examples/registered-font-diagrams.mjs relationship > output/release-handoff.json

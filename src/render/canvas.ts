@@ -18,7 +18,8 @@ export interface Point { x: number; y: number; }
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'open' | 'diamond' | 'diamond-filled';
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
-const paper = { background: '#fcfaf5', node: '#fffcf3' };
+export const defaultPageBackground = '#fcfaf5';
+const paper = { background: defaultPageBackground, node: '#fffcf3' };
 
 function seedHash(key: string, initial: number): number {
   let hash = initial;

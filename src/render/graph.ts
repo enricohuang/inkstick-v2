@@ -1,7 +1,7 @@
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
-import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
+import type { BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagram, TextColor } from '../model.js';
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
@@ -9,14 +9,14 @@ import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetr
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import { edgeViewNotation } from './edges.js';
-import { drawRelationshipName, measureRelationshipName } from './relationship-labels.js';
+import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
-import { classifierTextStyles } from './graph-text-rules.js';
+import { classifierTextStyles, relationshipTextStyle } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
@@ -67,6 +67,7 @@ export interface PlacedEdge {
 export interface PlacedEdgeLabel {
   lines: string[];
   styledRows?: StyledCaptionRow[];
+  readingColor?: TextColor;
   x: number;
   y: number;
   width: number;
@@ -200,9 +201,10 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
   });
   const stateRegions = diagram.type === 'state' && diagram.nodes.some(node => ['region', 'group'].includes(node.kind));
   const edgeRules = diagramRules.filter(({ selector }) => selector.target === 'element' || selector.target === 'edge');
+  const edgeStyles = diagram.edges.map(edge => text.terminal ? undefined : relationshipTextStyle(edge, edgeRules));
   const captionOptions = { wrapWidth: stateRegions ? 200 : 220, padding: diagram.swimlanes ? 8 : 12,
     omitEmptyRows: stateRegions || Boolean(diagram.swimlanes) };
-  const captions = diagram.edges.map(edge => measureRelationshipName(edge, text, edgeRules, captionOptions));
+  const captions = diagram.edges.map((edge, index) => measureRelationshipName(edge, text, edgeStyles[index], captionOptions));
   if (stateRegions) {
     return placeStateRegions(diagram, measurements, direction, captions, input => new Elk().layout(input));
   }
@@ -367,7 +369,7 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
   const ownershipDots = placeOwnershipDots(edges, qualifiers);
   const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
   const size = { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0) };
-  placeAssociationLabels(nodes, edges, size, text, qualifiers);
+  placeAssociationLabels(nodes, edges, size, text, { edgeStyles, decorations: qualifiers, plain: diagram.textFormat === 'plain' });
   return {
     ...size, nodes, edges,
     ...(interfaceGlyphs.length && { interfaceGlyphs }),
@@ -388,8 +390,9 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const backend = getDiagramRenderingBackend(diagram, options);
   const layout = await placeGraph(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
-  const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background);
-  paintGraph(diagram, layout, document, canvas);
+  const pageBackground = resolvePageStyle(diagram).background;
+  const canvas = new Canvas(backend, diagram.seed, pageBackground);
+  paintGraph(diagram, layout, document, canvas, pageBackground);
   const { width, height } = document;
   const drawing = canvas.svg(width, height);
   const svg = diagram.exportOptions?.svg?.interactive ? addGraphFocus(drawing, diagram.type) : drawing;
@@ -397,7 +400,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
 }
 
 export function paintGraph(
-  diagram: GraphDiagram, layout: GraphLayout, document: DocumentLayout, canvas: DrawingSurface,
+  diagram: GraphDiagram, layout: GraphLayout, document: DocumentLayout, canvas: DrawingSurface, pageBackground?: BackgroundPaint,
 ): void {
   paintDocument(canvas, diagram, document);
   const interactive = diagram.exportOptions?.svg?.interactive === true;
@@ -501,13 +504,11 @@ export function paintGraph(
     }
     for (const [index, placed] of layout.edges.entries()) {
       for (const label of placed.labels) {
-        const paint = () => label.lines.forEach((line, row) => {
-          canvas.text(line, label.x + label.width / 2, label.y + row * LINE_HEIGHT, 15);
-        });
         const key = placed.edge.id ?? String(index);
         drawFocusContext(canvas, edgeOwners(placed.edge), interactive, () => {
-          if (label.position === 'center') drawRelationshipName(canvas, placed, label, key);
-          else canvas.group(`data-edge-label="${label.position}" data-label-edge="${escapeXml(key)}"`, paint);
+          if (label.position === 'center') drawRelationshipName(canvas, placed, label, key, pageBackground);
+          else canvas.group(`data-edge-label="${label.position}" data-label-edge="${escapeXml(key)}"`,
+            () => drawRelationshipRows(canvas, label));
         }, true);
       }
     }

@@ -1,4 +1,4 @@
-import type { DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
+import type { DiagramEdge, DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { boxedClassifierKinds } from '../registry.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { styleSpecificity } from './page-style.js';
@@ -57,4 +57,10 @@ export function classifierTextStyles(node: DiagramNode, diagramRules: readonly S
     return Object.keys(style).length ? style : undefined;
   };
   return { 'node-header': part('node-header'), 'node-member': part('node-member'), 'node-stereotype': part('node-stereotype') };
+}
+
+export function relationshipTextStyle(edge: DiagramEdge, rules: readonly StyleRule[]): TextStyle | undefined {
+  const matching = matchingGraphTextRules(rules, { id: edge.id }, { kind: edge.kind });
+  const style = withTextAppearance(textFromRules(matching, ['element', 'edge']), edge.style?.text ?? {});
+  return Object.keys(style).length ? style : undefined;
 }

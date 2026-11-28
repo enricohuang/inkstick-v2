@@ -2,7 +2,7 @@ import type { BackgroundPaint, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import type { DrawingSurface } from './canvas.js';
 import { styledCaption, wrapStyledCaption } from './rich-layout.js';
-import { FONT_SIZE, LINE_HEIGHT, type CaptionRow, type TextMetrics } from './text.js';
+import { captionRowsHeight, FONT_SIZE, LINE_HEIGHT, type CaptionRow, type TextMetrics } from './text.js';
 
 export interface StyledCaptionRow extends CaptionRow {
   italic?: boolean;
@@ -45,4 +45,8 @@ export function drawStyledCaption(
     wrapWidth: structured ? appearance?.style.wrapWidth : undefined,
     ...(color !== undefined && { textPaint: { color, background, contrastBackground: appearance?.style.contrastBackground } }),
   });
+}
+
+export function styledCaptionExtent(rows: readonly StyledCaptionRow[]): { width: number; height: number } {
+  return { width: Math.max(0, ...rows.map(row => row.width ?? 0)), height: captionRowsHeight(rows) };
 }
