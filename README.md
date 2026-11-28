@@ -271,6 +271,11 @@ node examples/drawing-xmi.mjs argo > catalogue.xmi
 The [drawing XMI guide](docs/drawing-xmi.md) lists the dialects and the
 canonical data retained in each export.
 
+## Export sizing and pages
+
+Use the [export sizing guide](docs/export-sizing.md) to fit a measured scene
+to a target viewport or split it into a page grid.
+
 ## Attribution
 
 Inkstick follows the OMG UML metamodel and uses its normative machine-readable
@@ -284,6 +289,9 @@ and the [metamodel artifact inventory](docs/metamodel.md).
 The edition-selected PackageMerge scalar rules also reference the
 UML 2.2 Infrastructure Specification, §11.9.3 (formal/09-02-04).
 [OMG UML 2.2 Infrastructure](https://www.omg.org/spec/UML/2.2/Infrastructure/PDF)
+
+Literal color names come from the standard sRGB color table.
+[CSS Color Level 4 §6.1](https://www.w3.org/TR/css-color-4/#named-colors)
 
 Compact text accepts documented PlantUML spellings for a subset of diagram
 notation. See the [PlantUML Class syntax](https://plantuml.com/class-diagram)

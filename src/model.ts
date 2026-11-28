@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { namedColorNames } from './colors.js';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 import { graphTypes, diagramTypes } from './diagram-families.js';
 export { graphTypes, diagramTypes } from './diagram-families.js';
@@ -185,8 +186,21 @@ export const ExportFitSchema = z.strictObject({
   .meta({ id: 'ExportFit', anyOf: [{ required: ['width'] }, { required: ['height'] }] });
 export const ExportScaleSchema = z.union([z.number().positive(), ExportFitSchema]);
 export type ExportScale = z.infer<typeof ExportScaleSchema>;
+export const ColorSchema = z.union([
+  z.enum(namedColorNames),
+  z.string().regex(/^#(?:[0-9a-fA-F]|[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/,
+    'Use a lowercase CSS color name or #RGB, #RRGGBB, #RRGGBBAA, or a one-digit gray shorthand.'),
+]);
+export const ExportPagesSchema = z.strictObject({
+  columns: z.number().int().positive().max(2147483647),
+  rows: z.number().int().positive().max(2147483647),
+  margin: z.number().nonnegative().optional(),
+  externalColor: ColorSchema.optional(),
+  borderColor: ColorSchema.optional(),
+}).meta({ id: 'ExportPages' });
+export type ExportPages = z.infer<typeof ExportPagesSchema>;
 export const ExportOptionsSchema = z.strictObject({
-  scale: ExportScaleSchema.optional(), dpi: z.number().positive().optional(),
+  scale: ExportScaleSchema.optional(), dpi: z.number().positive().optional(), pages: ExportPagesSchema.optional(),
 }).meta({ id: 'ExportOptions' });
 export type ExportOptions = z.infer<typeof ExportOptionsSchema>;
 

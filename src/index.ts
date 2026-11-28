@@ -6,8 +6,11 @@ export { validateModel, parseModel, type ValidationResult } from './validate.js'
 export { validate, parseDiagram, parseText } from './compile.js';
 export { compileText, sourceLocation, maxTextLength, type SourceMap, type TextCompilation, type TextDiagramInput } from './text.js';
 export { diagram, GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
+export { planExportPages, renderExportPage, type PageGridLayout, type PageViewport, type PageRenderResult } from './render/export-pages.js';
 export { resolveExportSize, type ExportLayout } from './render/export-size.js';
-export { render, renderSvg, renderPng, type RenderResult } from './render.js';
+export {
+  render, renderSvg, renderPng, renderPage, renderPages, iteratePages, pageExportCount, renderPageFromResult, type RenderResult,
+} from './render.js';
 export { layoutGraph, type GraphLayout } from './render/graph.js';
 export { getRenderingBackend, rendererNames, type RendererName, type RenderOptions, type RenderingBackend } from './render/backend.js';
 export type { DocumentLayout } from './render/document.js';

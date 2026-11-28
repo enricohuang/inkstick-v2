@@ -19,3 +19,21 @@ npm run examples -- export-sizing
 Both renderers measure the original scene with their bundled font.
 Physical sizing changes the SVG viewport and preserves measured paths,
 labels and seed behavior. DPI applies after the zoom or fit.
+
+## Physical page grids
+
+Use `exportOptions.pages` with positive integer `columns` and `rows`.
+Optional margins and colors style the physical page boundary. A declared
+border reserves one physical pixel. Cells are emitted down each column
+before moving to the next column.
+
+```sh
+node examples/page-grid.mjs 3 > page-3.svg
+node examples/page-grid.mjs 4 --png > page-4.png
+```
+
+Use `renderPage` for one page, `renderPages` for a bounded result, or
+`iteratePages` to stream. Grid cropping reuses the measured whole scene.
+Each result's `page` describes the physical tile and `sourceExport`
+describes the original export sizing when supplied.
+[PlantUML Class guide, Splitting large files](https://plantuml.com/class-diagram) · [CSS Color 4 §6.1](https://www.w3.org/TR/css-color-4/#named-colors)
