@@ -3,6 +3,7 @@ import type { CalendarOptions } from '../calendar.js';
 import type { SourceLibrary } from './archive-library.js';
 import type { AsyncLibraryResolver, LibraryResolver } from './library-resolvers.js';
 import type { SourceValue } from './json-values.js';
+import type { SourceDefinition } from './definitions.js';
 
 export const includeBehaviors = ['documented', 'plantuml-1.2026.8'] as const;
 export type IncludeBehavior = typeof includeBehaviors[number];
@@ -69,6 +70,7 @@ export interface PreprocessOptions {
   variables?: Readonly<Record<string, PreprocessValue>>;
   include?: IncludeResolver;
   library?: LibraryResolver;
+  definitions?: readonly SourceDefinition[];
   includeBehavior?: IncludeBehavior;
   limits?: Partial<PreprocessLimits>;
   runtime?: PreprocessRuntimeOptions;

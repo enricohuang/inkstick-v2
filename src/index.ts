@@ -64,6 +64,7 @@ export {
   type PreprocessedSource, type PreprocessLog, type PreprocessOptions, type PreprocessResult, type PreprocessRuntimeOptions,
   type PreprocessValue,
 } from './preprocess/index.js';
+export type { SourceDefinition } from './preprocess/definitions.js';
 export { createMemoryIncludeResolver } from './preprocess/memory.js';
 export { createFileIncludeResolver } from './preprocess/files.js';
 export { createWebIncludeResolver, type WebIncludeResolverOptions } from './preprocess/web.js';

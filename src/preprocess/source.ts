@@ -1,9 +1,10 @@
-import { sourceSpanLocation, type SourceLocation, type SourceSpan } from '../diagnostics.js';
+import { sliceSourceSpans, sourceSpanLocation, type SourceLocation, type SourceSpan } from '../diagnostics.js';
 import { sourceLines } from '../text-source.js';
 
 export interface PhysicalLine {
   raw: string;
   location: SourceLocation;
+  origins?: SourceSpan[];
 }
 
 export interface ReaderLine extends PhysicalLine {
@@ -66,9 +67,10 @@ function assembleJson(
  * https://plantuml.com/preprocessing */
 export function* logicalLines(rows: readonly PhysicalLine[]): Generator<ReaderLine> {
   let blockStart: SourceLocation | undefined;
-  const locationAt = (line: number, column: number): SourceLocation => ({
-    ...rows[line]!.location, column,
-  });
+  const locationAt = (line: number, column: number): SourceLocation => {
+    const row = rows[line]!;
+    return sourceSpanLocation(row.origins, column - 1) ?? { ...row.location, column: row.location.column + column - 1 };
+  };
   const read = (index: number): ReaderLine | undefined => {
     const physical = rows[index]!.raw;
     let start = 0;
@@ -87,7 +89,10 @@ export function* logicalLines(rows: readonly PhysicalLine[]): Generator<ReaderLi
     const raw = physical.slice(start);
     if (raw.trimStart().startsWith("'")) return undefined;
     const location = locationAt(index, start + 1);
-    return { raw, location, origins: raw ? [{ offset: 0, length: raw.length, location }] : [] };
+    const authored = rows[index]!.origins;
+    const origins = authored?.length ? sliceSourceSpans(authored, start, physical.length)
+      : raw ? [{ offset: 0, length: raw.length, location }] : [];
+    return { raw, location, origins };
   };
   const continued = (row: string) => /(?<!\\)\\$/.test(row);
   for (let index = 0; index < rows.length; index++) {
@@ -99,11 +104,13 @@ export function* logicalLines(rows: readonly PhysicalLine[]): Generator<ReaderLi
     for (;;) {
       const append = continued(current.raw);
       const raw = append ? current.raw.slice(0, -1) : current.raw;
-      if (raw) origins.push({ offset: length, length: raw.length, location: current.location });
+      for (const span of sliceSourceSpans(current.origins, 0, raw.length))
+        origins.push({ ...span, offset: length + span.offset });
       parts.push(raw);
       length += raw.length;
       if (!append) break;
-      const slash = { ...current.location, column: current.location.column + raw.length };
+      const slash = sourceSpanLocation(current.origins, raw.length) ??
+        { ...current.location, column: current.location.column + raw.length };
       let next: ReaderLine | undefined;
       while (index + 1 < rows.length && !next) next = read(++index);
       if (!next) throw new SourceReadError(blockStart

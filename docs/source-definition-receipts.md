@@ -25,3 +25,23 @@ Set those options on the diagram that displays the body or use canonical
 export options for the receipt.
 
 [PlantUML Sources, Include with definition identifier](https://plantuml.com/sources)
+
+## Import a definition supplied by the SDK
+
+The low-level `definitions` option accepts `SourceDefinition` records with
+an ID, body rows and optional source context. Use `!includedef NAME` to
+import the selected body. IDs match case-insensitively. The import executes
+with the values and callables visible at the call site. Variable changes
+and callable declarations in the imported body stay in that import.
+
+```sh
+node examples/source-definition-sdk.mjs
+```
+
+The example binds a prepared source placeholder in its caller and retains
+the body's physical file and row names. Repeated imports share the
+caller's instruction, input, output, variable data and depth bounds.
+Imported archive search capabilities remain available in the source
+session. An unknown definition produces a located warning and emits no rows.
+
+[PlantUML Sources, Include with definition identifier](https://plantuml.com/sources)

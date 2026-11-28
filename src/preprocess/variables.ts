@@ -9,9 +9,13 @@ const namePattern = /^\$?[A-Za-z_]\w*$/;
 export class VariableScope {
   readonly #values = new Map<string, { value: SourceValue; characters: number }>();
   #size = 0;
-  #work = 0;
+  readonly #work: { written: number };
 
-  constructor(input: Readonly<Record<string, PreprocessValue>> = {}, private readonly global?: VariableScope) {
+  constructor(
+    input: Readonly<Record<string, PreprocessValue>> = {}, private readonly global?: VariableScope,
+    budget?: { written: number },
+  ) {
+    this.#work = budget ?? (global ? global.#work : { written: 0 });
     for (const [name, value] of Object.entries(input)) {
       if (!namePattern.test(name)) throw new ExpressionFailure('Invalid initial variable name.', 0);
       let supplied: PreprocessValue;
@@ -47,6 +51,15 @@ export class VariableScope {
     return new VariableScope({}, this.global ?? this);
   }
 
+  /** A definition starts with the visible caller values and a separate
+   * write scope. Copying values still counts toward the shared data budget. */
+  forDefinition(): VariableScope {
+    const inherited = this.global ? new Map([...this.global.#values, ...this.#values]) : this.#values;
+    const scope = new VariableScope({}, undefined, this.#work);
+    for (const [name, entry] of inherited) scope.set(name, entry.value);
+    return scope;
+  }
+
   get(name: string): SourceValue | undefined {
     return this.#values.has(name) ? this.#values.get(name)!.value : this.global?.get(name);
   }
@@ -59,9 +72,8 @@ export class VariableScope {
     }
     const characters = displayValue(value).length;
     if (characters > 200_000) throw new ExpressionFailure('Variable data exceeds 200000 characters.', 0, true);
-    const budget = this.global ?? this;
-    budget.#work += characters;
-    if (budget.#work > 10_000_000) throw new ExpressionFailure('Cumulative variable data exceeds 10000000 characters.', 0, true);
+    this.#work.written += characters;
+    if (this.#work.written > 10_000_000) throw new ExpressionFailure('Cumulative variable data exceeds 10000000 characters.', 0, true);
     const previous = this.#values.get(name);
     if (!previous && this.#values.size >= 1000) throw new ExpressionFailure('Variable scope exceeds 1000 entries.', 0, true);
     const size = this.#size - (previous?.characters ?? 0) + characters;

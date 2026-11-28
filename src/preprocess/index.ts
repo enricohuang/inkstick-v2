@@ -2,6 +2,7 @@ import { sliceSourceSpans, sourceSpanLocation, withSourceContext, type Diagnosti
 import { sourceLines } from '../text-source.js';
 import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 import { scanCallArguments } from './call-arguments.js';
+import { definitionKey, definitionRows, type SourceDefinition } from './definitions.js';
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { expandSourceLine } from './expansion.js';
 import { evaluateScalar, ExpressionFailure, sourceFunctionNames, truth } from './scalar-expression.js';
@@ -62,6 +63,10 @@ export const preprocessingCapabilities = {
     reference: 'docs/preprocessing.md#use-http-modules-in-the-sdk',
   },
   limits: { defaults, maximum },
+  definitions: {
+    directive: '!includedef NAME', sdk: 'SourceDefinition[]', scope: 'isolated caller values and callables',
+    reference: 'docs/source-definition-receipts.md',
+  },
   reference: 'docs/preprocessing.md',
 } as const;
 
@@ -77,15 +82,17 @@ class FunctionReturn {
 }
 type CallResult = { kind: 'value'; value: SourceValue } | { kind: 'rows'; source: SourceEmission };
 
-const firstToken = ({ raw, location }: ReaderLine): SourceLocation => ({
-  ...location, column: location.column + raw.length - raw.trimStart().length,
-});
+const firstToken = ({ raw, location, origins }: ReaderLine): SourceLocation => {
+  const leading = raw.length - raw.trimStart().length;
+  return sourceSpanLocation(origins, leading) ?? { ...location, column: location.column + leading };
+};
 
 function failure(message: string, location: SourceLocation, expansionTrace: SourceLocation[],
   code = 'text-syntax', hint = syntaxHint): never {
+  const trace = location.expansionTrace ?? expansionTrace;
   throw new PreprocessFailure({
     severity: 'error', path: '$', code, message, hint, location,
-    ...(expansionTrace.length && { expansionTrace }),
+    ...(trace.length && { expansionTrace: trace }),
   });
 }
 
@@ -135,10 +142,11 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
   const diagnostics: Diagnostic[] = [];
   const logs: PreprocessedSource['logs'] = [];
   let variables: VariableScope;
-  const functions = new Map<string, CallableDefinition[]>();
+  let functions = new Map<string, CallableDefinition[]>();
+  let definitions = new Map<string, SourceDefinition>();
   let activeCallable: CallableDefinition | undefined;
   let runtime: PreprocessRuntime;
-  const seen = new Set<string>();
+  let seen = new Set<string>();
   const pinned = options.includeBehavior === 'plantuml-1.2026.8';
   let inputSize = source.length, outputSize = 0, logSize = 0, steps = 0;
   const locate = (diagnostic: Diagnostic) => withSourceContext(diagnostic,
@@ -151,8 +159,9 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     if (diagnostics.length >= 1000)
       failure('Preprocessing warning budget exceeded.', location, trace, 'text-unsupported',
         'Correct repeated unresolved imports or reduce repeated compatibility fallbacks.');
+    const frames = location.expansionTrace ?? trace;
     diagnostics.push({ severity: 'warning', path: '$', code, message, hint, location,
-      ...(trace.length && { expansionTrace: trace }) });
+      ...(frames.length && { expansionTrace: frames }) });
   }
 
   const origin = (row: ReaderLine, offset: number) => sourceSpanLocation(row.origins, offset) ?? row.location;
@@ -495,6 +504,69 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     }
   }
 
+  function registerDefinitions(): void {
+    let size = 0;
+    let contexts = 0;
+    for (const definition of options.definitions ?? []) {
+      if (typeof definition.id !== 'string' || !Array.isArray(definition.body) ||
+          definition.body.some(row => typeof row?.raw !== 'string' || !row.location))
+        return failure('Invalid source definition.', root, []);
+      size += definition.id.length + definition.body.reduce((sum, row) => sum + row.raw.length + 1, 0);
+      for (const [file, text] of Object.entries(definition.sources ?? {})) {
+        if (!file || file.length > 8000 || file.includes('\0') || typeof text !== 'string')
+          return failure('Invalid source definition context.', root, []);
+        if (Object.hasOwn(sources, file)) continue;
+        if (++contexts > 1000)
+          return failure('Source definition contexts exceed 1000 files.', root, [], 'text-unsupported',
+            'Reduce retained module contexts or split the source file.');
+        size += file.length + text.length;
+        sources[file] = text;
+      }
+      if (size > limits.inputCharacters || definitions.size >= 1000)
+        return failure('Source definition registry exceeds its bounded input/entry budget.', root, [], 'text-unsupported');
+      const key = definitionKey(definition.id);
+      if (!definitions.has(key)) definitions.set(key, { ...definition, body: structuredClone(definition.body) });
+    }
+  }
+
+  /** PlantUML Sources, “Include with definition identifier”. Re-read stored
+   * rows with inherited values and callables. Isolate writes and the
+   * definition registry, while charging the caller's execution budgets.
+   * https://plantuml.com/sources */
+  function* includeDefinition(target: string, row: ReaderLine, trace: SourceLocation[], output: ExpandedLine[]): SourceWork<void> {
+    const token = firstToken(row);
+    const definition = definitions.get(definitionKey(target));
+    if (!definition) {
+      warn('text-definition-noop', `No preceding source definition matches ${JSON.stringify(target)}; this import emits no text.`,
+        'Declare @startdef(id=NAME) at the beginning of its line before this document. Named, decorated or indented definition headers are receipts only. Definitions are unavailable inside an imported definition.',
+        token, trace);
+      return;
+    }
+    if (definition.incomplete)
+      return failure('The referenced definition did not emit its closing envelope.', token, trace, 'text-syntax',
+        'Add explicit !endif statements inside the definition so preprocessing retains its @enddef marker.');
+    if (trace.length >= limits.callDepth)
+      return failure('Source definition/include/call depth exceeded.', token, trace, 'text-unsupported',
+        'Reduce nested calls or raise the bounded callDepth limit.');
+    inputSize += definition.body.reduce((length, body) => length + body.raw.length + 1, 0);
+    if (inputSize > limits.inputCharacters)
+      return failure('Source definition imports exceed their input character budget.', token, trace, 'text-unsupported',
+        'Reduce repeated imports or raise the bounded inputCharacters limit.');
+
+    const inherited = { variables, functions, definitions, seen, activeCallable };
+    try {
+      variables = variables.forDefinition();
+      functions = new Map(Array.from(functions, ([name, values]) => [name, values.slice()]));
+      definitions = new Map();
+      seen = new Set();
+      activeCallable = undefined;
+      const callTrace = [...trace, token];
+      yield* visit(definitionRows(definition.body, callTrace), callTrace, output);
+    } finally {
+      ({ variables, functions, definitions, seen, activeCallable } = inherited);
+    }
+  }
+
   function* visit(rows: PhysicalLine[], trace: SourceLocation[], output = lines): SourceWork<void> {
     const { nodes, error } = readProgram(rows);
     yield* execute(nodes, trace, output);
@@ -567,6 +639,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       if (exact && exact !== exact.toLowerCase() && !(assignment && exact.toLowerCase() === 'dump_memory'))
         failure('This preprocessing command requires lowercase spelling.', token, trace, 'text-syntax',
           `Use !${exact.toLowerCase()} with valid arguments; quote a complete classifier name when it collides with a command.`);
+      const definitionCall = /^!includedef(?:\s+(.*)|$)/d.exec(trimmed);
       const statement = /^!(include|includeurl|include_once|include_many|includesub|import)(?:\s+(.*)|$)/d.exec(trimmed);
       let name: string | undefined;
       try {
@@ -639,6 +712,13 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
               : 'Preprocessing assertion failed.';
             failure(message, token, trace, 'text-syntax', 'Correct the input or assertion condition.');
           }
+          continue;
+        }
+        if (definitionCall) {
+          const offset = definitionCall.indices?.[1]?.[0];
+          const target = offset === undefined ? '' :
+            (yield* interpolate(row, start + offset, trace)).map(line => line.raw).join('\n').trim();
+          yield* includeDefinition(target, row, trace, output);
           continue;
         }
         if (!statement) {
@@ -716,6 +796,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       if (!(error instanceof ExpressionFailure)) throw error;
       failure(error.message, root, [], error.limit ? 'text-unsupported' : 'text-syntax', error.hint);
     }
+    registerDefinitions();
     yield* visit(physicalLines(source, options.sourceName), []);
     return { ok: true, value: snapshot() };
   } catch (error) {
