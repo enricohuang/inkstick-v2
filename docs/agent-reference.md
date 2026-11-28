@@ -245,6 +245,13 @@ relative endpoint. Both commands leave the shared cursor where it was.
 Run `npm run examples -- timing-handoff` for the
 [interlock handoff](../examples/timing-handoff.ink).
 
+Add a point note with `note bottom of alarm : Check inlet`. A multiline note
+starts with `note top of alarm` or `note bottom of alarm` and closes with
+`end note`. Add a plain caption after an assignment, as in
+`alarm is Cleared : Resume cooling`. For a state containing a colon, put the
+state in quotes. Run `npm run examples -- timing-inspection` for the
+[cooling inspection](../examples/timing-inspection.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

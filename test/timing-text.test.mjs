@@ -222,3 +222,69 @@ test('the handoff example draws point arrows, duration lines, and a same-instant
     assert.match(svg, /data-timing-constraint="0"/);
   }
 });
+
+test('standalone Timing notes attach to the current coordinate and retain physical rows', () => {
+  const source = text('robust A', '@3', 'note top of A : Inspect\\nRecord', 'note bottom of A',
+    '   Valve one', '     Valve two', '', '   Valve three', 'end note', '@5');
+  const result = compileText(source);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.input.notes, [
+    { track: 'A', at: 3, position: 'top', label: 'Inspect\nRecord' },
+    { track: 'A', at: 3, position: 'bottom', label: 'Valve one\nValve two\n\nValve three' },
+  ]);
+  assert.deepEqual(result.sourceMap['notes.0.label.$display.1'], { line: 3, column: 26 });
+  assert.deepEqual(result.sourceMap['notes.1.label.$display.1'], { line: 6, column: 6 });
+  assert.deepEqual(result.diagnostics.map(({ code }) => code), ['timing-note-extension', 'timing-note-extension']);
+});
+
+test('standalone note blocks parse literal diagram-like statements and leave the cursor in place', () => {
+  const source = text('@startuml', 'robust A', 'note top of A', '   class Marker', '   newpage', '   @42', '   title',
+    'end note', '@2', '  A is Settled', '@enduml');
+  const diagram = parseText(source);
+  assert.equal(diagram.type, 'timing');
+  assert.equal(diagram.notes[0].label, 'class Marker\nnewpage\n@42\ntitle');
+  assert.equal(diagram.notes[0].at, 0);
+  assert.equal(diagram.duration, 2);
+  assert.deepEqual(diagram.tracks[0].changes, [{ at: 2, state: 'Settled' }]);
+});
+
+test('assignment captions are separate from quoted state content and point to the state coordinate', () => {
+  const source = text('robust A', 'A is Ready : boot', '@4', 'A is "C:Hot" : Reason: valves\\nCall');
+  const result = compileText(source);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.input.tracks[0].changes, [{ at: 4, state: 'C:Hot' }]);
+  assert.deepEqual(result.input.notes.map(({ label, at, shape }) => [label, at, shape]),
+    [['boot', 0, 'plain'], ['Reason: valves\nCall', 4, 'plain']]);
+  assert.equal(result.diagnostics[0].code, 'timing-caption-initial');
+  assert.deepEqual(result.sourceMap['notes.1.label.$display.1'], { line: 4, column: 32 });
+});
+
+test('duplicate states discard the new caption and alias lowering keeps notes on the authored track', () => {
+  const source = text('robust "Fan" as fan.1', '@2', 'fan.1 is Ready : first', 'fan.1 is Hot : second',
+    'note top of fan.1 : third');
+  const diagram = parseText(source);
+  assert.deepEqual(diagram.notes.map(({ track, label }) => [track, label]), [['_track_1', 'first'], ['_track_1', 'third']]);
+});
+
+test('malformed and unclosed notes retain their physical source entry', () => {
+  for (const [rows, message, column] of [
+    [['   note top of A :'], /inline timing note needs text/, 4],
+    [['   note top of A', 'row'], /Unclosed timing note/, 4],
+    [['   note top of Missing: text'], /Unknown timing track/, 16],
+  ]) {
+    const result = validate(text('@startuml', 'robust A', ...rows, '@enduml'));
+    assert.equal(result.ok, false);
+    assert.match(result.diagnostics[0].message, message);
+    assert.deepEqual(result.diagnostics[0].location, { line: 3, column });
+  }
+});
+
+test('the inspection example draws folded notes and plain point captions separately', async () => {
+  const source = await readFile(new URL('../examples/timing-inspection.ink', import.meta.url), 'utf8');
+  for (const renderer of ['inkstick', 'excalidraw']) {
+    const { layout, svg } = await render(source, { renderer });
+    assert.deepEqual(layout.notes.map(({ note }) => [note.at, note.shape]), [[4, 'plain'], [4, 'folded'], [12, 'plain']]);
+    assert.match(svg, /data-timing-note-shape="folded"/);
+    assert.match(svg, /data-timing-note-shape="plain"/);
+  }
+});

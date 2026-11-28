@@ -3,6 +3,7 @@ import type { DocumentLegend, DocumentText } from './model.js';
 import { isPageBorderBlock } from './text-page-border.js';
 import { closingReference, readReferenceHeader } from './text-sequence-reference.js';
 import { opensClassifierMembers, type SourceMap } from './text-source.js';
+import { closesTimingNote, opensTimingNote } from './text-timing-notes.js';
 
 type Role = 'title' | 'header' | 'footer' | 'caption' | 'legend';
 interface Opening {
@@ -57,11 +58,11 @@ function closingRole(line: string): Role | undefined {
   return closer.exec(line)?.[1]?.toLowerCase() as Role | undefined;
 }
 
-/** Class members and reference bodies own their literal rows. Mask only
- * document metadata here, preserving physical rows for later diagnostics. */
+/** Class members and reference bodies own their literal rows. Mask document
+ * metadata and Timing note bodies for family inference while preserving rows. */
 export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
   let role: Role | undefined;
-  let literal: 'brace' | 'reference' | 'style' | undefined;
+  let literal: 'brace' | 'reference' | 'style' | 'timing-note' | undefined;
   return lines.map(row => {
     const text = row.trim();
     if (role) {
@@ -69,6 +70,10 @@ export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
       return '';
     }
     if (literal) {
+      if (literal === 'timing-note') {
+        if (closesTimingNote(text) || wrapper.test(text)) literal = undefined;
+        return '';
+      }
       const closed = literal === 'brace' ? text === '}' : literal === 'style' ? /^<\/style>/i.test(text) : closingReference(text);
       if (closed) literal = undefined;
       return row;
@@ -78,6 +83,7 @@ export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
     else {
       const reference = readReferenceHeader(text);
       if (reference && 'participants' in reference && !reference.caption) literal = 'reference';
+      if (opensTimingNote(text)) literal = 'timing-note';
       const supplement = opening(text);
       if (supplement) {
         if (!supplement.value && !supplement.error) role = supplement.role;

@@ -345,7 +345,7 @@ export function paintTiming(
             { x: x + width, y: y + height }, { x, y: y + height }], key);
           canvas.line([{ x: x + width - fold, y }, { x: x + width - fold, y: y + fold },
             { x: x + width, y: y + fold }], key + ':fold');
-        } else canvas.rectangle(x, y, width, height, key);
+        }
         lines.forEach((line, index) => canvas.text(line, x + width / 2, y + 7 + index * LINE_HEIGHT, 15));
       });
     }

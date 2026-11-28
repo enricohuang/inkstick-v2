@@ -8,6 +8,7 @@ import { opensClassifierMembers, type SourceMap, type TextCompilation, type Text
 import { structuralDisplay } from './text-structural-ends.js';
 import { isTimingCoordinate, TextTimingCoordinates, timingAnchor } from './text-timing-coordinates.js';
 import { readTimingLink, timingTrackReference } from './text-timing-links.js';
+import { addTimingNote, readTimingNote, splitTimingStateCaption } from './text-timing-notes.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 
 const modeWords = 'robust|concise|rectangle|binary|analog|clock';
@@ -183,6 +184,15 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
     const link = readTimingLink(value, at, coordinates, selected, name => tracks.has(name), input, map);
     if (link === 'handled') continue;
     if (link) return fail(link.message, link.hint, link.code, { ...at, column: at.column + link.index });
+    const note = readTimingNote(lines, index, value, at, coordinates.cursor ?? 0, name => tracks.get(name)?.track.mode);
+    if (note) {
+      if ('message' in note) return fail(note.message, note.hint, 'text-syntax', { ...at, column: note.column });
+      const path = addTimingNote(input.notes ??= [], map, note.note, at, note.rows);
+      if (note.warning) warnings.push({ ...note.warning, path });
+      coordinates.observe(note.note.at, at);
+      nextIndex = note.next;
+      continue;
+    }
 
     const selection = trackSelection.exec(value);
     if (selection) {
@@ -213,9 +223,11 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       }
       const draft = tracks.get(name);
       if (!draft) return fail(unknownTrack(name), trackHint);
-      const token = transition[2];
-      if (!token) return fail('Expected a state value after is.', 'Write a state name or a quoted caption.');
+      const body = transition[2];
+      if (!body) return fail('Expected a state value after is.', 'Write a state name or a quoted caption.');
       const tokenAt = offset(at, transition, 2);
+      const { token, caption: annotation } = splitTimingStateCaption(body, tokenAt);
+      if (!token) return fail('Expected a state value after is.', 'Put a state name before the caption.');
       const isQuoted = token.startsWith('"');
       if (isQuoted && !wholeDisplay.test(token))
         return fail('Invalid quoted timing text.', 'Use a complete quoted display string.', 'text-syntax', tokenAt);
@@ -241,6 +253,15 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
         draft.initialOrigin = at;
       } else {
         draft.changes.set(cursor, { value: state, at });
+      }
+      if (annotation) {
+        const time = cursor ?? 0;
+        const path = addTimingNote(input.notes ??= [], map,
+          { track: name, at: time, label: annotation.text, position: 'top', shape: 'plain' }, at, annotation.rows);
+        coordinates.observe(time, at);
+        if (cursor === undefined) warnings.push({ severity: 'warning', code: 'timing-caption-initial', path, location: at,
+          message: 'PlantUML omits a bare initial caption. Inkstick displays it as an annotation.',
+          hint: 'Place the assignment after @0 for a timed caption.' });
       }
       continue;
     }
@@ -337,4 +358,5 @@ function lowerTracks(drafts: Map<string, TrackDraft>, input: TimingText, map: So
       link.to.track = drafts.get(link.to.track)!.track.id;
     }
   }
+  for (const note of input.notes ?? []) note.track = drafts.get(note.track)!.track.id;
 }
