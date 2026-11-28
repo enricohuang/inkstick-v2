@@ -29,6 +29,9 @@ import { registerNativeInspectionTool } from './semantic/native-inspection-tool.
 import { registerNativeViewRenderTool } from './semantic/native-view-render-tool.js';
 import { SemanticDataError } from './semantic/resources.js';
 
+import { imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
+import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings } from './source-codecs.js';
+
 const annotations = {
   readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
 };
@@ -161,6 +164,11 @@ export function createDiagramServer(): McpServer {
         default: 'inkstick', supported: rendererNames,
         selection: 'renderer argument to inkstick_render; independent of theme and UML version',
       },
+      sourceCodecs: {
+        encodings: plantUmlSourceEncodings, decodeForms: ['deflate', '~0', '~1', 'unprefixed-zlib', '~h'],
+        encodeTool: 'inkstick_encode', decodeTool: 'inkstick_decode', maxSourceBytes: maxMetadataBytes,
+        reference: 'docs/source-codecs.md', semantics: 'Passive UTF-8 transport; no source evaluation or rendering.',
+      },
       exports: {
         formats: exportFormats,
         xmi: {
@@ -174,6 +182,29 @@ export function createDiagramServer(): McpServer {
         },
       },
     });
+  });
+
+  server.registerTool('inkstick_encode', {
+    description: 'Encode passive UTF-8 source as a PlantUML Deflate, zlib or hex token.',
+    inputSchema: z.object({ source: z.string().max(maxMetadataBytes), encoding: z.enum(plantUmlSourceEncodings).default('deflate') }),
+    annotations,
+  }, async ({ source, encoding }) => {
+    try {
+      return jsonResult({ ok: true, encoding, token: encodePlantUmlSource(source, encoding) });
+    } catch (error) {
+      return { isError: true, ...jsonResult({ ok: false, diagnostics: [imageMetadataDiagnostic(error, 'source')] }) };
+    }
+  });
+  server.registerTool('inkstick_decode', {
+    description: 'Decode a PlantUML source token to passive UTF-8 with the original line endings.',
+    inputSchema: z.object({ token: z.string().max(maxMetadataBytes * 2 + 2) }),
+    annotations,
+  }, async ({ token }) => {
+    try {
+      return jsonResult({ ok: true, source: decodePlantUmlSource(token) });
+    } catch (error) {
+      return { isError: true, ...jsonResult({ ok: false, diagnostics: [imageMetadataDiagnostic(error, 'token')] }) };
+    }
   });
 
   registerNativeAuthoringTool(server, annotations);

@@ -1,3 +1,5 @@
+import type { Diagnostic } from './diagnostics.js';
+
 export type ImageMetadataErrorCode =
   'metadata-malformed' | 'metadata-unsupported' | 'metadata-limit' | 'metadata-missing';
 
@@ -7,6 +9,14 @@ export class ImageMetadataError extends Error {
     super(message);
     this.name = 'ImageMetadataError';
   }
+}
+
+export function imageMetadataDiagnostic(error: unknown, path: string): Diagnostic {
+  return {
+    severity: 'error', path, code: error instanceof ImageMetadataError ? error.code : 'metadata-malformed',
+    message: error instanceof Error ? error.message : String(error),
+    ...(error instanceof ImageMetadataError && { hint: error.hint }),
+  };
 }
 
 export const maxMetadataBytes = 8_000_000;

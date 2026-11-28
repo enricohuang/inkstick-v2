@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createReadStream } from 'node:fs';
 import { readFile, mkdir, stat, writeFile, chmod } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -28,10 +29,14 @@ import { exportXmi, xmiDialects } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
 import { encodeSvgExport, exportFormats } from './render/export-format.js';
+import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
+import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding } from './source-codecs.js';
 
 const usage = `Inkstick — declarative UML diagrams
 
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
+  inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
+  inkstick decode <TOKEN|-> [-o source.ink] [--json]
   inkstick versions [--json]
   inkstick schema [--document-set] [-o schema.json]
   inkstick semantic-xmi-export <model-or-diagrams.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
@@ -61,6 +66,17 @@ const usage = `Inkstick — declarative UML diagrams
     Document sets: --document-set, --document ID|NUMBER, --page NUMBER, --pages auto|all|whole,
       --output-dir PATH and --collisions number|error|overwrite.
 `;
+
+async function readLimitedInput(input: string, maximum: number, subject: string): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const chunk of input === '-' ? process.stdin : createReadStream(input)) {
+    length += chunk.length;
+    checkMetadataSize(length, maximum, subject);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, length);
+}
 
 async function readSourceText(input: string, strictUtf8 = false): Promise<string> {
   let bytes: Buffer;
@@ -158,6 +174,7 @@ async function main(): Promise<void> {
       help: { type: 'boolean', short: 'h' },
       json: { type: 'boolean' },
       output: { type: 'string', short: 'o' },
+      encoding: { type: 'string' },
       format: { type: 'string' },
       metadata: { type: 'boolean' },
       'scxml-profile': { type: 'string' },
@@ -257,6 +274,30 @@ async function main(): Promise<void> {
   const [command, input] = positionals;
   if (values.help || command === undefined || command === 'help') {
     process.stdout.write(usage);
+    return;
+  }
+  if (values.encoding !== undefined && command !== 'encode')
+    throw new Error('--encoding is only valid with encode.');
+  if (command === 'encode' || command === 'decode') {
+    const allowed = ['json', 'output', 'overwrite', 'encoding'];
+    if (!input || positionals.length !== 2 ||
+        Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
+      throw new Error(`${command} expects one ${command === 'encode' ? 'source file' : 'token'} or "-" for stdin.`);
+    const encoding = (values.encoding ?? 'deflate') as PlantUmlSourceEncoding;
+    if (!plantUmlSourceEncodings.includes(encoding)) throw new Error('--encoding must be deflate, zlib or hex.');
+    if (command === 'encode') {
+      const source = decodeMetadataUtf8(await readLimitedInput(input, maxMetadataBytes, 'Source'));
+      const token = encodePlantUmlSource(source, encoding);
+      await writeOutput((values.json ? JSON.stringify({ ok: true, encoding, token }) : token) + '\n',
+        values.output, values.overwrite);
+    } else {
+      // A piped token line may end with whitespace. A positional token is exact.
+      const token = input === '-' ? decodeMetadataUtf8(
+        await readLimitedInput('-', maxMetadataBytes * 2 + 2 + 4096, 'Encoded source input')).trim() : input;
+      const source = decodePlantUmlSource(token);
+      await writeOutput(values.json ? JSON.stringify({ ok: true, source }) + '\n' : source,
+        values.output, values.overwrite);
+    }
     return;
   }
   if (command === 'versions') {
@@ -676,7 +717,9 @@ await main().catch((error: unknown) => {
     process.exitCode = inconclusive ? 2 : 1;
     return;
   }
-  if (error instanceof DiagramError && process.argv.includes('--json')) {
+  if (error instanceof ImageMetadataError && process.argv.includes('--json')) {
+    process.stderr.write(JSON.stringify({ ok: false, diagnostics: [imageMetadataDiagnostic(error, '$')] }) + '\n');
+  } else if (error instanceof DiagramError && process.argv.includes('--json')) {
     process.stderr.write(JSON.stringify({ ok: false, diagnostics: error.diagnostics }) + '\n');
   } else {
     process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n');
