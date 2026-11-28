@@ -1,7 +1,7 @@
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { Message, Participant } from './model.js';
+import type { Participant, SequenceEventInput } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
@@ -11,11 +11,13 @@ const signal = new RegExp(`^(${identifier}?)\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(
 
 export function compileSequence(lines: readonly string[]): TextCompilation {
   const nodes: Participant[] = [];
-  const events: Message[] = [];
+  const events: SequenceEventInput[] = [];
   const ids = new Map<string, number>();
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap, true);
   let umlVersion: string | undefined;
+  let title: string | undefined;
+  let ignoreNewpages = false;
   let envelope: 'none' | 'open' | 'closed' = 'none';
 
   const add = (id: string, location: SourceLocation, label?: string, kind?: Participant['kind']) => {
@@ -58,6 +60,31 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
 
 
     if (sizing.read(line, location)) continue;
+
+    // PlantUML Sequence, “With newpage” and “Ignore newpage”.
+    // https://plantuml.com/sequence-diagram
+    // A boundary carries a title for the next view of the same Interaction.
+    if (/^ignore\s+newpage$/i.test(line)) {
+      ignoreNewpages = true;
+      continue;
+    }
+    const page = !signal.test(line) && /^newpage(?=$|[\s:])(?:\s*:)?\s*(.*)$/id.exec(line);
+    if (page) {
+      if (!ignoreNewpages) {
+        const path = 'events.' + events.length;
+        const label = page[1]!.replace(/\\n/g, '\n');
+        sourceMap[path] = location;
+        if (label) sourceMap[path + '.title'] = { ...location, column: location.column + page.indices![1]![0] };
+        events.push({ type: 'page-break', ...(label && { title: label }) });
+      }
+      continue;
+    }
+    const heading = !signal.test(line) && /^title\s+(.+)$/id.exec(line);
+    if (heading) {
+      title = heading[1]!.replace(/\\n/g, '\n');
+      sourceMap.title = { ...location, column: location.column + heading.indices![1]![0] };
+      continue;
+    }
 
     // PlantUML Sequence “Declaring participant” uses the actor silhouette
     // while the ID and every message endpoint still identify a lifeline.
@@ -129,7 +156,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
+    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
     sourceMap, diagnostics: sizing.diagnostics, sourceStyleFamily: 'sequence',
   };
 }

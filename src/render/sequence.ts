@@ -1,5 +1,6 @@
 import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent } from '../model.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
+import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type Point } from './canvas.js';
@@ -9,6 +10,8 @@ import { actorGeometry, drawActor } from './actor.js';
 import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 
 type Fragment = Extract<SequenceEvent, { type: 'fragment' }>;
+export interface SequencePageBoundary { y: number; title?: string }
+
 interface Destruction {
   participant: string;
   y: number;
@@ -60,6 +63,9 @@ export interface SequenceLayout {
   frames?: SequenceFrame[];
   references?: SequenceReference[];
   destructions?: Destruction[];
+  pageBreaks?: SequencePageBoundary[];
+  interactionTop?: number;
+  interactionBottom?: number;
 }
 
 const messageFont = 15;
@@ -91,7 +97,13 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
     if (diagram.mainframe) {
       const frame = measureFrame('sd', diagram.mainframe.label, 12, 12, 360, text);
       frame.height = frame.headerHeight + 50;
-      return { width: 384, height: frame.height + 24, lifelines: [], rows: [], mainframe: frame };
+      const pageBreaks = sequencePageBreaks(diagram.events).map(event => ({
+        y: 0, ...(event.title !== undefined && { title: event.title }),
+      }));
+      return {
+        width: 384, height: frame.height + 24, lifelines: [], rows: [], mainframe: frame,
+        ...(pageBreaks.length && { pageBreaks, interactionTop: 0, interactionBottom: 0 }),
+      };
     }
     const size = diagram.title || diagram.description ? 0 : 16;
     return { width: size, height: size, lifelines: [], rows: [] };
@@ -179,6 +191,7 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
   const deaths = new Map<SequenceEvent, Destruction>();
   let rowIndex = 0;
   let y = defaultHeaderY + maximumHeaderHeight + 70;
+  const interactionTop = y, pageBreaks: SequencePageBoundary[] = [];
   let lastOccurrenceY = defaultHeaderY + maximumHeaderHeight;
   const finishExecutions = (id: string, at: number) => {
     for (const span of active.get(id) ?? []) span.end = Math.max(span.start, at);
@@ -225,6 +238,9 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
           rows.push(placed);
           break;
         }
+        case 'page-break':
+          pageBreaks.push({ y, ...(event.title !== undefined && { title: event.title }) });
+          break;
         case 'space':
           y += event.height;
           if (event.point !== undefined) {
@@ -346,6 +362,7 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
     ...(visibleExecutions.length ? { executions: visibleExecutions } : {}),
     ...(references.length ? { references } : {}),
     ...(destructions.length ? { destructions } : {}),
+    ...(pageBreaks.length && { pageBreaks, interactionTop, interactionBottom: y }),
   };
 }
 

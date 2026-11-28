@@ -14,7 +14,7 @@ export {
 export { layoutGraph, type GraphLayout } from './render/graph.js';
 export { getRenderingBackend, rendererNames, type RendererName, type RenderOptions, type RenderingBackend } from './render/backend.js';
 export type { DocumentLayout } from './render/document.js';
-export { layoutSequence, type SequenceLayout } from './render/sequence.js';
+export { layoutSequence, type SequenceLayout, type SequencePageBoundary } from './render/sequence.js';
 export { svgToPng } from './render/png.js';
 export { exportFormats, type ExportFormat } from './render/export-format.js';
 export { notation } from './registry.js';

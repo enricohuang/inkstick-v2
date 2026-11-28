@@ -289,7 +289,11 @@ const sequenceDeactivate = z.strictObject({ type: z.literal('deactivate'), parti
 const sequenceSpace = z.strictObject({
   type: z.literal('space'), height: z.number().int().min(0).max(10000), point: SequenceAnchorNameSchema.optional(),
 });
-type SequenceControl = z.infer<typeof sequenceActivate> | z.infer<typeof sequenceDeactivate> | z.infer<typeof sequenceSpace>;
+export const SequencePageBreakSchema = z.strictObject({
+  type: z.literal('page-break'), title: text.optional(),
+}).meta({ id: 'SequencePageBreak' });
+export type SequencePageBreak = z.infer<typeof SequencePageBreakSchema>;
+type SequenceControl = z.infer<typeof sequenceActivate> | z.infer<typeof sequenceDeactivate> | z.infer<typeof sequenceSpace> | SequencePageBreak;
 
 export interface SequenceOperand<Event = SequenceEvent> {
   guard?: string;
@@ -312,6 +316,7 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
   sequenceActivate,
   sequenceDeactivate,
   sequenceSpace,
+  SequencePageBreakSchema,
   z.strictObject({
     type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
     viewOnly: z.literal(true).optional(), operands: z.array(z.strictObject({

@@ -53,3 +53,17 @@ whole scene. Pass `--pages all` to write SVG tiles or `--pages whole`
 to keep a PNG whole. Pass `--page NUMBER` for one tile. MCP
 `inkstick_render` uses the corresponding `pages` and `page` arguments
 and returns the physical viewport with each selected tile.
+
+## Sequence page breaks
+
+In Sequence text, `newpage Follow-up` records a logical page break with
+an optional following-page title. The builder offers `pageBreak(title)`.
+These controls stay inside one canonical interaction with the same
+lifelines, messages and execution spans. `ignore newpage` suppresses
+later break directives in the text. The whole-scene layout reports
+the measured boundary positions.
+[PlantUML Sequence guide, With newpage](https://plantuml.com/sequence-diagram)
+
+```sh
+node dist/cli.js compile examples/sequence-page-breaks.ink
+```

@@ -212,6 +212,11 @@ export class SequenceBuilder {
     return this;
   }
 
+  pageBreak(title?: string): this {
+    this.data.events.push({ type: 'page-break', ...(title !== undefined && { title }) });
+    return this;
+  }
+
   destroy(participant: string): this {
     this.data.events.push({ type: 'destroy', participant });
     return this;
