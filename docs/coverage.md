@@ -18,6 +18,10 @@
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
 | Timing | Categorical state tracks, messages and duration constraints | Shared ruler, measured state captions and transitions |
 
+Compact source can reuse [explicit modules](preprocessing.md) across diagram
+families. The preprocessor carries physical source and include locations
+into the compiler. Canonical JSON carries the resulting UML elements.
+
 Class relationship endpoints are model IDs. Diagram direction and edge layout
 preferences describe placement. The renderer uses bundled Kalam for both label
 measurement and SVG text. The `seed` field controls the repeatable sketch strokes.

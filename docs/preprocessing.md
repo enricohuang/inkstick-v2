@@ -98,3 +98,13 @@ To use this local capability in the SDK, supply
 `createFileIncludeResolver({ paths, baseDirectory })` as the `include`
 callback. It returns canonical file identities so aliases share the
 include-once check.
+
+## Supply modules to MCP
+
+In `inkstick_validate` or `inkstick_render`, pass `preprocess: { sourceName,
+modules, includeBehavior }`. The module map contains source text keyed by
+POSIX name. `sourceName` controls relative resolution and can be omitted.
+The two tools resolve only the supplied modules. They use the same envelope,
+subpart and documented or pinned policies as the SDK. Failures retain module
+locations and the root include chain. `inkstick_notations` describes the
+available options and bundle limits.

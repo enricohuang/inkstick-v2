@@ -1,6 +1,9 @@
 import { posix } from 'node:path';
 import type { IncludeResolver, IncludeSource } from './types.js';
 
+export const maxMemoryModules = 1000;
+export const maxMemoryModuleCharacters = 4_000_000;
+
 const http = /^https?:\/\//i;
 
 function moduleUrl(target: string, from?: string): string {
@@ -26,7 +29,7 @@ export function createMemoryIncludeResolver(sources: Readonly<Record<string, str
     if (typeof source !== 'string' || source.length > 200_000)
       throw new TypeError('Each in-memory module must be a string of at most 200000 characters.');
     characters += name.length + source.length;
-    if (modules.size >= 1000 || characters > 4_000_000)
+    if (modules.size >= maxMemoryModules || characters > maxMemoryModuleCharacters)
       throw new RangeError('In-memory modules exceed the 1000-module/4000000-character bundle limit.');
     if (modules.has(id)) throw new TypeError(`Duplicate normalized module name ${id}.`);
     modules.set(id, { id, source });

@@ -35,6 +35,35 @@ import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings } f
 import { extractDiagramMetadata } from './image-metadata.js';
 import { pngSignature } from './png-chunks.js';
 
+import { includeBehaviors, preprocessingCapabilities } from './preprocess/index.js';
+import { createMemoryIncludeResolver, maxMemoryModuleCharacters, maxMemoryModules } from './preprocess/memory.js';
+import { validateAutomaticText } from './text-auto.js';
+import { usesPreprocessor } from './text-preprocessing.js';
+
+const preprocessingInput = z.strictObject({
+  sourceName: z.string().min(1).max(8000).optional(),
+  modules: z.record(z.string().min(1).max(8000), z.string().max(maxTextLength)).optional(),
+  includeBehavior: z.enum(includeBehaviors).optional(),
+});
+type McpPreprocessing = z.infer<typeof preprocessingInput>;
+
+function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceCollection = false) {
+  if (typeof input !== 'string' || (!preprocess && !usesPreprocessor(input))) return undefined;
+  let include;
+  try {
+    if (preprocess?.modules) include = createMemoryIncludeResolver(preprocess.modules);
+  } catch (error) {
+    throw new DiagramError([{
+      severity: 'error', code: 'schema', path: 'preprocess.modules',
+      message: error instanceof Error ? error.message : String(error),
+      hint: 'Supply a bounded bundle with unique normalized POSIX module names.',
+    }]);
+  }
+  return validateAutomaticText(input, {
+    sourceName: preprocess?.sourceName, includeBehavior: preprocess?.includeBehavior, include,
+  }, forceCollection);
+}
+
 const maxMcpImageBytes = 16_000_000;
 
 function mcpImage(image: string, format: 'svg' | 'png'): string | Buffer {
@@ -190,6 +219,10 @@ export function createDiagramServer(): McpServer {
         default: 'inkstick', supported: rendererNames,
         selection: 'renderer argument to inkstick_render; independent of theme and UML version',
       },
+      preprocessing: {
+        ...preprocessingCapabilities, modules: { maximum: maxMemoryModules, characters: maxMemoryModuleCharacters },
+        resolver: 'supplied modules', option: 'preprocess',
+      },
       sourceMetadata: {
         default: false, formats: ['svg', 'png'], renderOption: 'metadata: true', extractTool: 'inkstick_extract',
         maxImageBytes: maxMcpImageBytes, recordVersion: 1, reference: 'docs/source-metadata.md',
@@ -311,17 +344,24 @@ export function createDiagramServer(): McpServer {
 
   server.registerTool('inkstick_validate', {
     description: 'Validate diagram JSON or supported compact text. Returns diagnostics with source locations where available.',
-    inputSchema: z.strictObject({ diagram: z.unknown() }),
+    inputSchema: z.strictObject({ diagram: z.unknown(), preprocess: preprocessingInput.optional() }),
     annotations,
-  }, async ({ diagram }) => {
-    const { ok, diagnostics } = isDocumentSetInput(diagram) ? validateDocumentSet(diagram) : validate(diagram);
-    return jsonResult({ ok, diagnostics });
+  }, async ({ diagram, preprocess }) => {
+    try {
+      const result = prepareMcpText(diagram, preprocess)
+        ?? (isDocumentSetInput(diagram) ? validateDocumentSet(diagram) : validate(diagram));
+      return jsonResult({ ok: result.ok, diagnostics: result.diagnostics });
+    } catch (error) {
+      if (!(error instanceof DiagramError)) throw error;
+      return jsonResult({ ok: false, diagnostics: error.diagnostics });
+    }
   });
 
   server.registerTool('inkstick_render', {
     description: 'Render diagram JSON or compact text to SVG or PNG, or export a semantic drawing carrier in XMI or SCXML.',
     inputSchema: z.strictObject({
       diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
+      preprocess: preprocessingInput.optional(),
       format: z.enum(exportFormats).default('png'),
       renderer: z.enum(rendererNames).default('inkstick'),
       scale: z.number().positive().max(8).default(1),
@@ -334,16 +374,21 @@ export function createDiagramServer(): McpServer {
       collisions: z.enum(['number', 'error', 'overwrite']).default('number'),
     }),
     annotations,
-  }, async ({ diagram, format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions }) => {
+  }, async ({ diagram, preprocess, format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions }) => {
     try {
-      const authoredCollection = isDocumentSetInput(diagram) || document !== undefined;
+      const prepared = prepareMcpText(diagram, preprocess, document !== undefined);
+      if (prepared && !prepared.ok) throw new DiagramError(prepared.diagnostics);
+      const source = prepared?.diagram ?? diagram;
+      const sourceDiagnostics = prepared?.diagnostics ?? [];
+      const authoredCollection = prepared?.collection === true || isDocumentSetInput(diagram) || document !== undefined;
       const collectionOptions = { format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions };
       if (authoredCollection || page !== undefined || pages !== 'auto')
-        return await renderMcpDocumentSet(diagram, collectionOptions, authoredCollection);
+        return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, authoredCollection, sourceDiagnostics);
       if (format === 'scxml' || format === 'xmi') {
-        const { xml, model, diagnostics, ...summary } = format === 'xmi'
-          ? exportXmi(diagram, { dialect: xmiDialect, metadata })
-          : exportScxml(diagram, { profile: scxmlProfile, metadata });
+        const { xml, model, diagnostics: emitted, ...summary } = format === 'xmi'
+          ? exportXmi(source, { dialect: xmiDialect, metadata })
+          : exportScxml(source, { profile: scxmlProfile, metadata });
+        const diagnostics = [...sourceDiagnostics, ...emitted];
         const settings = format === 'xmi' ? { dialect: xmiDialect } : { profile: scxmlProfile };
         const id = createHash('sha256').update(xml).digest('hex').slice(0, 16);
         const output = {
@@ -362,10 +407,10 @@ export function createDiagramServer(): McpServer {
           ],
         };
       }
-      const result = validate(diagram);
+      const result = prepared ?? validate(source);
       if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics);
       if (hasAutomaticVisualPages(result.diagram, format))
-        return await renderMcpDocumentSet(diagram, collectionOptions, false);
+        return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, false, sourceDiagnostics);
       const image = await render(result.diagram, { renderer, metadata });
       const encoded = encodeSvgExport(image.svg, format, scale);
       const id = createHash('sha256').update(image.svg).digest('hex').slice(0, 16);

@@ -13,6 +13,12 @@ For compact Class text, start with [the equivalent source](../examples/class.ink
 Use `class ID` for a declaration and `Specific --|> General` for a
 generalization. Assign a separate display label with `class "Display" as ID`.
 
+Use an explicit module bundle for shared compact source. MCP accepts
+`preprocess.modules` on validation and rendering. The CLI resolves local
+modules relative to the including file, with repeatable `--include-path`
+search directories. See [source preprocessing](preprocessing.md) for named
+envelope and subpart selection.
+
 For a Sequence model, list the lifelines in `participants` in display order
 and the messages in `events` in conversation order. Each message uses `from`
 for its sender and `to` for its receiver. See the [lookup and reply example](../examples/sequence.json).

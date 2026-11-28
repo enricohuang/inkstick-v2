@@ -16,6 +16,14 @@ const syntaxHint = 'Use documented preprocessing expressions and balanced !if/!e
 const defaults: PreprocessLimits = { steps: 100_000, outputCharacters: 200_000, inputCharacters: 1_000_000, callDepth: 30 };
 const maximum: PreprocessLimits = { steps: 1_000_000, outputCharacters: 200_000, inputCharacters: 4_000_000, callDepth: 100 };
 
+export const preprocessingCapabilities = {
+  includeBehaviors,
+  includes: ['include', 'includeurl', 'include_once', 'include_many', 'includesub'],
+  moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
+  limits: { defaults, maximum },
+  reference: 'docs/preprocessing.md',
+} as const;
+
 class PreprocessFailure extends Error {
   constructor(readonly diagnostic: Diagnostic) {
     super(diagnostic.message);

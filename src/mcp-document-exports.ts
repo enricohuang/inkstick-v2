@@ -1,3 +1,4 @@
+import type { Diagnostic } from './diagnostics.js';
 import { createHash } from 'node:crypto';
 import { validateDocumentSet } from './document-sets.js';
 import { DiagramError } from './diagnostics.js';
@@ -18,7 +19,9 @@ interface CollectionRenderOptions extends DocumentExportOptions {
 const maxExports = 64;
 const maxRasterPixels = 64_000_000;
 
-export async function renderMcpDocumentSet(diagram: unknown, options: CollectionRenderOptions, authoredCollection = true) {
+export async function renderMcpDocumentSet(
+  diagram: unknown, options: CollectionRenderOptions, authoredCollection = true, sourceDiagnostics: readonly Diagnostic[] = [],
+) {
   const { format, renderer = 'inkstick', scale, metadata, scxmlProfile, xmiDialect } = options;
   const checked = validateDocumentSet(diagram);
   if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics);
@@ -33,7 +36,7 @@ export async function renderMcpDocumentSet(diagram: unknown, options: Collection
     const settings = format === 'xmi' ? { dialect: xmiDialect } : { profile: scxmlProfile };
     const bytes = selected.reduce((sum, row) => sum + Buffer.byteLength(row.xml), 0);
     if (bytes > 16_000_000) throw new RangeError('MCP ' + kind + ' batches are limited to 16 million UTF-8 bytes.');
-    const diagnostics = [...checked.diagnostics, ...selected.flatMap(row => row.diagnostics)];
+    const diagnostics = [...sourceDiagnostics, ...checked.diagnostics, ...selected.flatMap(row => row.diagnostics)];
     const result = {
       format, ...settings, model: authoredCollection ? model : selected[0]!.model, diagnostics,
       outputCount: selected.length, totalOutputCount: selected[0]!.artifact.count,
@@ -69,7 +72,7 @@ export async function renderMcpDocumentSet(diagram: unknown, options: Collection
       ...(row.pageExports && { pageExports: row.pageExports }),
     };
   });
-  const diagnostics = [...checked.diagnostics, ...encoded.flatMap(row => row.diagnostics)];
+  const diagnostics = [...sourceDiagnostics, ...checked.diagnostics, ...encoded.flatMap(row => row.diagnostics)];
   const result = {
     format, renderer, scale: format === 'png' ? scale : 1,
     model: authoredCollection ? model : model.documents[0]!.diagram, diagnostics,

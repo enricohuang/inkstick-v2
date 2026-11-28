@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { test, after, before } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { createMemoryIncludeResolver, extractDiagramMetadata, parseText, renderDocuments, renderSvg, svgToPng } from '@inkstick/core';
+
+const client = new Client({name:'source-module-controls',version:'1.0.0'});
+const executable = fileURLToPath(new URL('../dist/mcp-cli.js', import.meta.url));
+const call = (method, args) => client.callTool({name:'inkstick_'+method,arguments:args});
+const modules={
+  'bundle/shared.ink':'class Locker',
+  'bundle/views.ink':'class Intake\nnewpage\nclass Handoff',
+  'bundle/bad.ink':'class Loop\n  Loop --|> Loop',
+  'bundle/selection.ink':'@startuml(id=initial)\nclass Before\n@enduml\n@startuml(id=target)\nclass After\n@enduml',
+  'bundle/open.ink':'@startuml(id=public)\nclass Parcel',
+};
+const supplied={sourceName:'bundle/source.ink',modules};
+const preprocess={sourceName:supplied.sourceName,include:createMemoryIncludeResolver(modules)};
+let sandbox;
+
+before(async () => {
+  sandbox=await mkdtemp(join(tmpdir(),'inkstick-passive-mcp-'));
+  await writeFile(join(sandbox,'ambient.ink'),'class Unauthorized');
+  await client.connect(new StdioClientTransport({command:process.execPath,args:[executable],cwd:sandbox,stderr:'pipe'}));
+});
+after(async () => { await client.close(); await rm(sandbox,{recursive:true,force:true}); });
+
+test('live MCP discovers bound include policies and validates supplied module text', async () => {
+  const checked = await call('validate',{diagram:'!include shared.ink\nclass Ticket',preprocess:supplied});
+  assert.deepEqual(checked.structuredContent,{ok:true,diagnostics:[]});
+  const discovery=(await call('notations',{})).structuredContent.preprocessing;
+  assert.ok(discovery.includes.includes('includesub'));
+  assert.deepEqual(discovery.includeBehaviors,['documented','plantuml-1.2026.8']);
+  assert.equal(discovery.modules.maximum,1000);
+});
+
+test('live MCP validates physical locations in a supplied module and retains its include chain', async () => {
+  const checked = await call('validate',{diagram:'!include bad.ink',preprocess:supplied});
+  assert.equal(checked.structuredContent.ok,false);
+  const row=checked.structuredContent.diagnostics[0];
+  assert.equal(row.path,'edges.0');
+  assert.equal(row.code,'self-generalization');
+  assert.equal(row.sourceLine,'  Loop --|> Loop');
+  assert.deepEqual(row.expansionTrace,[{line:1,column:1,file:supplied.sourceName}]);
+  assert.equal(row.location.file,'bundle/bad.ink');
+});
+
+test('missing modules and invalid bundle identity are refused using only supplied input', async () => {
+  const ambient=await call('render',{diagram:'!include ambient.ink',format:'svg'});
+  assert.equal(ambient.isError,true);
+  assert.match(ambient.structuredContent.diagnostics[0].message,/requires an include resolver/);
+  const bundle=await call('validate',{diagram:'!include a.ink',preprocess:{modules:{'a.ink':'class A','./a.ink':'class B'}}});
+  assert.equal(bundle.structuredContent.ok,false);
+  assert.equal(bundle.structuredContent.diagnostics[0].path,'preprocess.modules');
+});
+
+test('direct authored rendering uses the same SVG, source and model as the SDK', async () => {
+  const diagram='!include shared.ink\nclass Ticket\nLocker -- Ticket';
+  const result=await call('render',{diagram,format:'svg',metadata:true,preprocess:supplied});
+  assert.equal(result.isError,undefined);
+  const svg=Buffer.from(result.content[1].resource.blob,'base64').toString();
+  assert.equal(svg,await renderSvg(diagram,{preprocess,metadata:true}));
+  assert.deepEqual(result.structuredContent.model,parseText(diagram,preprocess));
+  assert.equal(extractDiagramMetadata(svg).source,diagram);
+});
+
+test('structural pages can come from a module and output selection keeps original identity', async () => {
+  const source='!include views.ink';
+  const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});
+  assert.equal(first.structuredContent.outputCount,2);
+  assert.equal(first.structuredContent.model.type,'document-set');
+  const [view]=await renderDocuments(source,{preprocess,format:'png',page:2,metadata:true});
+  const result=await call('render',{diagram:source,format:'png',preprocess:supplied,page:2,metadata:true});
+  assert.equal(result.isError,undefined);
+  const png=Buffer.from(result.content[1].data,'base64');
+  assert.deepEqual(png,svgToPng(view.svg));
+  assert.deepEqual(result.structuredContent.outputs[0].sourceDocument,view.sourceDocument);
+  assert.equal(extractDiagramMetadata(png).document.sourcePage.number,2);
+});
+
+test('multiple selected documents retain warning receipts and include policy', async () => {
+  const diagram='@startuml(id=first)\n!include open.ink!public\n@enduml\n@startuml(id=second)\n!include selection.ink!target\n@enduml';
+  const result=await call('render',{diagram,format:'svg',document:'second',preprocess:{...supplied,includeBehavior:'plantuml-1.2026.8'}});
+  assert.equal(result.isError,undefined);
+  const source=Buffer.from(result.content[1].resource.blob,'base64').toString();
+  assert.match(source,/Before/);
+  assert.doesNotMatch(source,/>After</);
+  assert.ok(result.structuredContent.diagnostics.some(row=>row.code==='text-include-compatibility'));
+  assert.ok(result.structuredContent.diagnostics.some(row=>row.code==='text-include-unclosed'));
+});

@@ -26,7 +26,7 @@ export {
   extractDiagramMetadata, extractSource, maxImageBytes, withPngMetadata, withSvgMetadata, type DiagramMetadata,
 } from './image-metadata.js';
 export {
-  preprocessText, preprocessTextAsync, includeBehaviors, type AsyncIncludeResolver, type AsyncPreprocessOptions,
+  preprocessText, preprocessTextAsync, preprocessingCapabilities, includeBehaviors, type AsyncIncludeResolver, type AsyncPreprocessOptions,
   type ExpandedLine, type IncludeBehavior, type IncludeRequest, type IncludeResolver, type IncludeSource,
   type PreprocessedSource, type PreprocessLog, type PreprocessOptions, type PreprocessResult,
 } from './preprocess/index.js';
