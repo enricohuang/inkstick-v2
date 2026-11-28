@@ -1,0 +1,12 @@
+@startuml(id=catalogue) library-types
+class "Catalogue" as Catalog
+class "Book record" as Book
+Catalog *-- Book
+@enduml
+
+@startuml(id=pickup) parcel-events
+actor "Desk clerk" as Clerk
+participant "Parcel locker" as Locker
+Clerk -> Locker: read ticket
+Locker --> Clerk: show parcel
+@enduml

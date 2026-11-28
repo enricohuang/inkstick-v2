@@ -355,3 +355,11 @@ authored record and preserves canonical JSON for the existing validators
 and renderers.
 [Locker declarations](../examples/semantic/locker-authoring.mjs)
 [Typed native authoring guide](native-js-authoring.txt)
+
+### Drawing XMI
+
+Set `format: "xmi"` and select `xmiDialect` when requesting an XML
+carrier with `inkstick_render`. A named collection accepts document or
+logical page selection. Use the native model interchange tools when
+resolved resource IDs and semantic ownership are required.
+[Drawing XMI](drawing-xmi.md) · [Native semantic resources](semantic-resources.md)

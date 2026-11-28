@@ -42,7 +42,11 @@ The families offer the `inkstick` and `excalidraw` rendering backends for SVG
 and PNG. Each backend carries its own font measurements into layout and paint.
 
 The stdio MCP server exposes notation discovery, diagram schema, validation,
-and SVG/PNG rendering for the registered diagram families.
+and SVG/PNG rendering for the registered diagram families. It also exposes
+State SCXML and drawing XMI. Drawing XMI covers Class, Object, Sequence,
+State, Component, Package, Deployment and Use Case with selected typed
+carriers and passive annotations.
+[Drawing XMI](drawing-xmi.md) · [State SCXML](statechart-export.md)
 
 Class JSON and the builder accept structured and literal attribute and
 operation rows, visibility markers, abstract and static modifiers, and

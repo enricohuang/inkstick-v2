@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { validateDocumentSet } from './document-sets.js';
 import { DiagramError } from './diagnostics.js';
-import { exportScxmlDocuments } from './export/documents.js';
+import { exportScxmlDocuments, exportXmiDocuments } from './export/documents.js';
+import type { XmiDialect } from './export/xmi.js';
 import type { ScxmlProfile } from './export/scxml.js';
 import { renderDocuments, type DocumentExportOptions } from './render/document-exports.js';
 import { encodeSvgExport, type ExportFormat } from './render/export-format.js';
@@ -11,38 +12,41 @@ interface CollectionRenderOptions extends DocumentExportOptions {
   scale: number;
   metadata?: boolean;
   scxmlProfile: ScxmlProfile;
+  xmiDialect: XmiDialect;
 }
 
 const maxExports = 64;
 const maxRasterPixels = 64_000_000;
 
 export async function renderMcpDocumentSet(diagram: unknown, options: CollectionRenderOptions) {
-  const { format, renderer = 'inkstick', scale, metadata, scxmlProfile } = options;
+  const { format, renderer = 'inkstick', scale, metadata, scxmlProfile, xmiDialect } = options;
   const checked = validateDocumentSet(diagram);
   if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics);
   const model = checked.documentSet;
-  if (format === 'scxml') {
+  if (format === 'scxml' || format === 'xmi') {
+    const kind = format.toUpperCase();
     if (options.pages === 'all')
-      throw new RangeError('SCXML has one artifact per document; visual pages cannot split identity.');
-    const selected = await exportScxmlDocuments(model, {
-      ...options, profile: scxmlProfile, metadata, maxExports,
-    });
+      throw new RangeError(kind + ' has one artifact per document; visual pages cannot split identity.');
+    const selected = format === 'xmi'
+      ? await exportXmiDocuments(model, { ...options, dialect: xmiDialect, metadata, maxExports })
+      : await exportScxmlDocuments(model, { ...options, profile: scxmlProfile, metadata, maxExports });
+    const settings = format === 'xmi' ? { dialect: xmiDialect } : { profile: scxmlProfile };
     const bytes = selected.reduce((sum, row) => sum + Buffer.byteLength(row.xml), 0);
-    if (bytes > 16_000_000) throw new RangeError('MCP SCXML batches are limited to 16 million UTF-8 bytes.');
+    if (bytes > 16_000_000) throw new RangeError('MCP ' + kind + ' batches are limited to 16 million UTF-8 bytes.');
     const diagnostics = [...checked.diagnostics, ...selected.flatMap(row => row.diagnostics)];
     const result = {
-      format, profile: scxmlProfile, model, diagnostics,
+      format, ...settings, model, diagnostics,
       outputCount: selected.length, totalOutputCount: selected[0]!.artifact.count,
       outputs: selected.map(({ xml: _xml, model: _model, diagnostics: _diagnostics, ...output }) => output),
     };
     return {
       structuredContent: result,
       content: [
-        { type: 'text' as const, text: JSON.stringify({ format, profile: scxmlProfile, outputCount: selected.length, diagnostics }) },
+        { type: 'text' as const, text: JSON.stringify({ format, ...settings, outputCount: selected.length, diagnostics }) },
         ...selected.map(row => {
           const id = createHash('sha256').update(row.xml).digest('hex').slice(0, 16);
           return { type: 'resource' as const, resource: {
-            uri: `inkstick://export/${id}/output-${row.artifact.number}.scxml`,
+            uri: `inkstick://export/${id}/output-${row.artifact.number}.${format}`,
             mimeType: row.mimeType, text: row.xml,
           } };
         }),

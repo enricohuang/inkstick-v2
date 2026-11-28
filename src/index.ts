@@ -396,5 +396,6 @@ export {
 } from './render/document-exports.js';
 export {
   exportScxmlDocuments, iterateScxmlDocuments, type ScxmlDocumentOptions, type ScxmlDocumentResult,
+  exportXmiDocuments, iterateXmiDocuments, type XmiDocumentOptions, type XmiDocumentResult,
 } from './export/documents.js';
 export * from './export/xmi.js';

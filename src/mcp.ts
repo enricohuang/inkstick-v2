@@ -11,6 +11,7 @@ import {
   getUmlBackend, supportedUmlVersions, umlProfiles, validate, validateDocumentSet, isDocumentSetInput, DocumentSetSchema, type Diagnostic,
 } from './index.js';
 import { renderMcpDocumentSet } from './mcp-document-exports.js';
+import { exportXmi, xmiDialects, structuralXmiFamilies } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { encodeSvgExport, exportFormats } from './render/export-format.js';
 import {
@@ -157,6 +158,10 @@ export function createDiagramServer(): McpServer {
       },
       exports: {
         formats: exportFormats,
+        xmi: {
+          dialects: xmiDialects, families: ['class', 'object', 'sequence', 'state', ...structuralXmiFamilies],
+          coordinates: false, reference: 'docs/drawing-xmi.md',
+        },
         scxml: {
           profiles: scxmlProfiles, families: ['state'], reference: 'docs/statechart-export.md',
           coordinates: false,
@@ -233,7 +238,7 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_render', {
-    description: 'Render diagram JSON or compact text to SVG or PNG, or export State diagrams as SCXML.',
+    description: 'Render diagram JSON or compact text to SVG or PNG, or export a semantic drawing carrier in XMI or SCXML.',
     inputSchema: z.strictObject({
       diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
       format: z.enum(exportFormats).default('png'),
@@ -241,34 +246,38 @@ export function createDiagramServer(): McpServer {
       scale: z.number().positive().max(8).default(1),
       metadata: z.boolean().optional(),
       scxmlProfile: z.enum(scxmlProfiles).default('diagram'),
+      xmiDialect: z.enum(xmiDialects).default('star'),
       document: z.union([z.string().min(1), z.number().int().positive()]).optional(),
       page: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
       pages: z.enum(['auto', 'all', 'whole']).default('auto'),
       collisions: z.enum(['number', 'error', 'overwrite']).default('number'),
     }),
     annotations,
-  }, async ({ diagram, format, renderer, scale, metadata, scxmlProfile, document, page, pages, collisions }) => {
+  }, async ({ diagram, format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions }) => {
     try {
       if (isDocumentSetInput(diagram) || document !== undefined || page !== undefined || pages !== 'auto') {
         return await renderMcpDocumentSet(diagram, {
-          format, renderer, scale, metadata, scxmlProfile, document, page, pages, collisions,
+          format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions,
         });
       }
-      if (format === 'scxml') {
-        const { xml, model, diagnostics, ...summary } = exportScxml(diagram, { profile: scxmlProfile, metadata });
+      if (format === 'scxml' || format === 'xmi') {
+        const { xml, model, diagnostics, ...summary } = format === 'xmi'
+          ? exportXmi(diagram, { dialect: xmiDialect, metadata })
+          : exportScxml(diagram, { profile: scxmlProfile, metadata });
+        const settings = format === 'xmi' ? { dialect: xmiDialect } : { profile: scxmlProfile };
         const id = createHash('sha256').update(xml).digest('hex').slice(0, 16);
         const output = {
           ...summary,
           sourceDocument: { id: 'document-1', number: 1, count: 1 },
-          artifact: { number: 1, count: 1, fileName: 'diagram.scxml', format },
+          artifact: { number: 1, count: 1, fileName: 'diagram.' + format, format },
         };
-        const result = { format, profile: scxmlProfile, model, diagnostics, outputCount: 1, totalOutputCount: 1, outputs: [output] };
+        const result = { format, ...settings, model, diagnostics, outputCount: 1, totalOutputCount: 1, outputs: [output] };
         return {
           structuredContent: result,
           content: [
-            { type: 'text' as const, text: JSON.stringify({ format, profile: scxmlProfile, outputCount: 1, diagnostics }) },
+            { type: 'text' as const, text: JSON.stringify({ format, ...settings, outputCount: 1, diagnostics }) },
             { type: 'resource' as const, resource: {
-              uri: `inkstick://export/${id}/output-1.scxml`, mimeType: summary.mimeType, text: xml,
+              uri: `inkstick://export/${id}/output-1.${format}`, mimeType: summary.mimeType, text: xml,
             } },
           ],
         };

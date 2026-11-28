@@ -63,7 +63,7 @@ export class DocumentExportPlan {
       throw new RangeError('Document format must be ' + exportFormats.join(', ') + '.');
     if (options.pages !== undefined && !['auto', 'all', 'whole'].includes(options.pages))
       throw new RangeError('Document pages must be auto, all or whole.');
-    if (this.#format === 'scxml' && options.pages === 'all')
+    if ((this.#format === 'scxml' || this.#format === 'xmi') && options.pages === 'all')
       throw new RangeError('Semantic exports have one artifact/catalog per document; visual pages cannot split identity.');
     if (options.collisions !== undefined && !['number', 'error', 'overwrite'].includes(options.collisions))
       throw new RangeError('Name collisions must use number, error or overwrite.');
@@ -100,7 +100,7 @@ export class DocumentExportPlan {
   *#allDescriptors(): Generator<DocumentExportDescriptor> {
     const { options } = this;
     const format = this.#format;
-    const whole = format === 'scxml' || options.pages === 'whole' ||
+    const whole = format === 'scxml' || format === 'xmi' || options.pages === 'whole' ||
       (format === 'svg' && options.page === undefined && (options.pages ?? 'auto') === 'auto');
     const used = new Set<string>();
     let unnamed = 0;

@@ -92,3 +92,19 @@ applicable role without creating false namespace ownership.
 See UML 1.4 §§2.5.2.12, 2.5.2.18 and 2.5.2.29, and UML 2.5.1
 §§7.8.11, 10.5.6, 12.4.6, 18.2.4, 19.5.4 and 19.5.9.
 [OMG UML 1.4](https://www.omg.org/spec/UML/1.4/PDF) · [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Use the CLI and MCP
+
+```sh
+node dist/cli.js render examples/drawing-xmi-collection.puml --format xmi --xmi-dialect star --output-dir output/xmi
+node dist/cli.js render examples/drawing-xmi-collection.puml --format xmi --document pickup -o output/pickup.xmi
+```
+
+Use `exportXmiDocuments` to collect a bounded batch or
+`iterateXmiDocuments` to stream. Use `document` to select a source ID or
+ordinal and `page` to select a logical output. One artifact represents an
+independent document. A visual page grid cannot divide its identity space.
+
+For MCP, call `inkstick_render` with `format: "xmi"` and optional
+`xmiDialect`, `document`, `page` and `metadata`. The tool returns XML
+resources, diagnostic details and canonical document identities.
