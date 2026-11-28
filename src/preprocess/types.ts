@@ -4,6 +4,7 @@ import type { SourceLibrary } from './archive-library.js';
 import type { AsyncLibraryResolver, LibraryResolver } from './library-resolvers.js';
 import type { SourceValue } from './json-values.js';
 import type { SourceDefinition } from './definitions.js';
+import type { Fonts } from '../fonts.js';
 
 export const includeBehaviors = ['documented', 'plantuml-1.2026.8'] as const;
 export type IncludeBehavior = typeof includeBehaviors[number];
@@ -71,6 +72,7 @@ export interface PreprocessOptions {
   include?: IncludeResolver;
   library?: LibraryResolver;
   definitions?: readonly SourceDefinition[];
+  fonts?: Readonly<Fonts>;
   /** Ordered configuration fragments for each independent source program. */
   configurations?: readonly IncludeSource[];
   includeBehavior?: IncludeBehavior;

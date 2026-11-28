@@ -17,6 +17,7 @@ import { locateSourceEnvelope } from './source-wrappers.js';
 import { configuredSourceEnvelopes } from './text-configured-envelopes.js';
 import { LibrarySession } from './preprocess/library-session.js';
 import { withSourceContext } from './diagnostics.js';
+import { captureSourceFonts } from './text-fonts.js';
 import { scopedReaderText, sourceLines, type TextCompilation } from './text-source.js';
 
 export { sourceLines, sourceLocation, type SourceMap, type TextDiagramInput, type TextCompilation } from './text-source.js';
@@ -63,7 +64,7 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
   if (document.definitionHeader !== undefined && expanded) {
     const receipt = definitionReceipt(document.definitionHeader, document.start, expanded);
     rememberAuthoring(receipt.compilation.input, source, receipt.reader, 0, sourceLines(receipt.reader).length, undefined, document.scope);
-    return { ...receipt.compilation, diagnostics: [...transport.diagnostics, ...receipt.compilation.diagnostics] };
+    return captureSourceFonts({ ...receipt.compilation, diagnostics: [...transport.diagnostics, ...receipt.compilation.diagnostics] }, options?.fonts);
   }
   const reader = expanded ? readerSource(expanded.source, options) : document.source;
   const split = splitStructuralPages(reader);
@@ -81,7 +82,7 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
       ...(expanded?.logs.length && { logs: expanded.logs }),
     };
   }
-  const compiled = compileTextBody(reader, undefined, undefined, options?.runtime?.timeZone);
+  const compiled = captureSourceFonts(compileTextBody(reader, undefined, undefined, options?.runtime?.timeZone), options?.fonts);
   if (expanded) {
     const located = locatePreprocessed(compiled, expanded, source, options?.sourceName);
     const diagnostics = [...transport.diagnostics, ...expanded.diagnostics, ...located.diagnostics];

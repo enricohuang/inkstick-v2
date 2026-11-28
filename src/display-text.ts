@@ -1,7 +1,8 @@
 import type { Diagram, TextFormat } from './model.js';
 import type { Diagnostic } from './diagnostics.js';
 import { parseRichDocument, hasRichBlock } from './rich-blocks.js';
-import { parseRichText, RichTextError } from './rich-text.js';
+import { createRichTextContext, parseRichText, RichTextError, type RichTextContext } from './rich-text.js';
+import { fontReferences } from './fonts.js';
 import type { SourceMap } from './text-source.js';
 
 interface Caption { text: string; path: string; format?: TextFormat }
@@ -63,24 +64,59 @@ export function selectsCreole(input: unknown): boolean {
   return false;
 }
 
+const captionLocation = (text: string, offset: number) => {
+  const before = text.slice(0, offset).split(/\r\n|\r|\n/);
+  return { line: before.length, column: before.at(-1)!.length + 1 };
+};
+
+function readCaption(text: string, inline: boolean, knownFont?: RichTextContext['knownFont'],
+  fontReference?: RichTextContext['fontReference']) {
+  if (inline) {
+    parseRichText(text, createRichTextContext(knownFont, fontReference));
+    return [];
+  }
+  return parseRichDocument(text, knownFont, fontReference).warnings ?? [];
+}
+
+export function displayFontOccurrences(input: unknown, knownFont?: RichTextContext['knownFont']) {
+  const references: { name: string; path: string; textLocation: ReturnType<typeof captionLocation> }[] = [];
+  for (const { text, path, format } of captions(input)) {
+    if (format !== 'creole') continue;
+    const inline = path.endsWith('.format');
+    const value = inline ? text : text.replace(/\r\n?/g, '\n');
+    try {
+      readCaption(value, inline, knownFont, (name, offset) => {
+        references.push({ name, path, textLocation: captionLocation(value, offset) });
+      });
+    } catch (error) {
+      // Canonical validation reports malformed caption syntax with the
+      // same source mapping. The earlier valid font references survive.
+      if (!(error instanceof RichTextError)) throw error;
+    }
+  }
+  return references;
+}
+
 export function richDisplayDiagnostics(diagram: Diagram): Diagnostic[] {
   if (diagram.textFormat === 'plain' && ![diagram.header, diagram.footer, diagram.caption, diagram.legend, ...(diagram.notices ?? [])]
     .some(block => block?.textFormat === 'creole')) return [];
   const result: Diagnostic[] = [];
+  const names = fontReferences(diagram.fonts, diagram.fontAliases);
+  const knownFont = (name: string) => names.has(name.toLowerCase());
+  const checkFont = (name: string, offset: number) => {
+    if (name !== 'diagram' && name !== 'mono' && !knownFont(name)) {
+      throw new RichTextError(`Font family "${name}" is not registered.`, offset,
+        'Supply a captured family or a portable alias for the requested font.');
+    }
+  };
   for (const { text, path, format } of captions(diagram)) {
     if (format !== 'creole') continue;
     const inline = path.endsWith('.format');
     const payload = inline ? text : text.replace(/\r\n?/g, '\n');
-    const at = (offset: number) => {
-      const before = payload.slice(0, offset).split(/\r\n|\r|\n/);
-      return { line: before.length, column: before.at(-1)!.length + 1 };
-    };
+    const at = (offset: number) => captionLocation(payload, offset);
     try {
-      if (inline) parseRichText(payload);
-      else {
-        for (const { offset, message, hint } of parseRichDocument(payload).warnings ?? []) {
-          result.push({ severity: 'warning', code: 'rich-table-color-fallback', path, message, hint, textLocation: at(offset) });
-        }
+      for (const { offset, message, hint } of readCaption(payload, inline, knownFont, checkFont)) {
+        result.push({ severity: 'warning', code: 'rich-table-color-fallback', path, message, hint, textLocation: at(offset) });
       }
     } catch (error) {
       if (!(error instanceof RichTextError)) throw error;

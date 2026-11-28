@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { diagram, fontFamily } from '@inkstick/core';
+import { diagram, fontFamily, parseText } from '@inkstick/core';
 
 async function reviewFonts() {
   const font = new URL('../assets/fonts/InkstickMono-Regular.ttf', import.meta.url);
@@ -29,10 +29,15 @@ export async function registeredSequenceExample() {
     .message('Register','Desk','Recorded',{kind:'reply'}).build();
 }
 
+export async function registeredInlineExample() {
+  const source = await readFile(new URL('./registered-font-inline.ink', import.meta.url), 'utf8');
+  return parseText(source, { fonts: await reviewFonts() });
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const kind = process.argv[2] ?? 'class';
-  const examples = new Map([['class',registeredClassExample],['sequence',registeredSequenceExample]]);
+  const examples = new Map([['class',registeredClassExample],['sequence',registeredSequenceExample],['inline',registeredInlineExample]]);
   const renderModel = examples.get(kind);
-  if (!renderModel) throw new Error('Use the class or sequence example.');
+  if (!renderModel) throw new Error('Use the class, sequence or inline example.');
   console.log(JSON.stringify(await renderModel(),null,2));
 }

@@ -5,6 +5,7 @@ import type { PhysicalLine } from './preprocess/source.js';
 import type { IncludeSource } from './preprocess/types.js';
 import { configuredSourceEnvelopes } from './text-configured-envelopes.js';
 import { locateDisplayDiagnostic } from './display-text.js';
+import { captureSourceFonts } from './text-fonts.js';
 import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessedSource, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { LibrarySession } from './preprocess/library-session.js';
 import { expandedLocation, locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
@@ -134,9 +135,10 @@ function* compilePacket(
         ...document.start, ...(expanded ? expandedLocation(page.start, expanded)
           : { line: page.start.line + document.lineOffset, column: page.start.column }),
       } }) };
-      const compiled = definition?.compilation ?? compileTextBody(page.source, page.family, borderSettings, options.runtime?.timeZone);
-      const located = definition?.compilation ?? (expanded ? locatePreprocessed(compiled, expanded, source, options.sourceName)
-        : locateSourceEnvelope(compiled, planned, lines));
+      const compiled = captureSourceFonts(definition?.compilation ??
+        compileTextBody(page.source, page.family, borderSettings, options.runtime?.timeZone), options.fonts);
+      const located = definition && compiled.ok ? compiled : expanded ? locatePreprocessed(compiled, expanded, source, options.sourceName)
+        : locateSourceEnvelope(compiled, planned, lines);
       const path = (value: string) => prefix + '.diagram' + (value === '$' ? '' : '.' + value);
       for (const row of located.diagnostics) diagnostics.push({ ...row, path: path(row.path) });
       sourceMap[prefix] = planned.start;

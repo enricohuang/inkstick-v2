@@ -5,7 +5,7 @@ import { z } from 'zod';
 const maxFaceBytes = 16_000_000;
 const maxFontBytes = 64_000_000;
 const maxBase64Length = Math.ceil(maxFaceBytes / 3) * 4;
-const maxFamilies = 64;
+export const maxFontFamilies = 64;
 
 export class FontAssetError extends Error {
   constructor(message: string, readonly unsupported = false) {
@@ -187,7 +187,7 @@ export const FontsSchema = z.record(FontNameSchema, FontFamilySchema).superRefin
   const families = Object.keys(registry);
   const names = new Set(families.map(name => name.toLowerCase()));
   const issue = (message: string) => context.addIssue({ code: 'custom', message });
-  if (families.length > maxFamilies) issue('A diagram supports at most 64 font families.');
+  if (families.length > maxFontFamilies) issue('A diagram supports at most 64 font families.');
   if (families.length !== names.size) issue('Font family names must be unique ignoring case.');
   if (names.has('diagram') || names.has('mono')) issue('diagram and mono are reserved backend font references.');
   const total = Object.values(registry).reduce((sum, family) => sum + family.faces.reduce((bytes, face) =>
@@ -200,13 +200,13 @@ export const FontAliasesSchema = z.record(FontNameSchema, FontNameSchema).superR
   const names = Object.keys(aliases);
   const folded = new Set(names.map(name => name.toLowerCase()));
   const issue = (message: string) => context.addIssue({ code: 'custom', message });
-  if (names.length > maxFamilies) issue('A diagram supports at most 64 font aliases.');
+  if (names.length > maxFontFamilies) issue('A diagram supports at most 64 font aliases.');
   if (names.length !== folded.size) issue('Font alias names must be unique ignoring case.');
   if (folded.has('diagram') || folded.has('mono')) issue('diagram and mono are reserved backend font references.');
 }).meta({ id: 'FontAliases' });
 export type FontAliases = z.infer<typeof FontAliasesSchema>;
 
-export function fontNames(fonts?: Readonly<Fonts>): Map<string, string> {
+export function fontNames(fonts?: Readonly<Record<string, unknown>>): Map<string, string> {
   return new Map(Object.keys(fonts ?? {}).map(name => [name.toLowerCase(), name]));
 }
 

@@ -170,10 +170,11 @@ export interface RichTextContext {
   style: RichStyle;
   stack: { name: string; previous: RichStyle }[];
   knownFont?: NamedFont;
+  fontReference?: (name: string, offset: number) => void;
 }
 
-export function createRichTextContext(knownFont?: NamedFont): RichTextContext {
-  return { style: {}, stack: [], ...(knownFont && { knownFont }) };
+export function createRichTextContext(knownFont?: NamedFont, fontReference?: RichTextContext['fontReference']): RichTextContext {
+  return { style: {}, stack: [], ...(knownFont && { knownFont }), ...(fontReference && { fontReference }) };
 }
 
 /** PlantUML Creole, “Emphasized text”, “Escape character”, “Special characters”
@@ -263,6 +264,7 @@ export function parseRichText(source: string, context: RichTextContext = createR
         }
         const tag = body.startsWith('/') ? undefined : legacyStyle(body, index, context.knownFont);
         if (tag) {
+          if (tag.name === 'font' && tag.style.font) context.fontReference?.(tag.style.font, index);
           open(tag.name, tag.style);
           index = end + 1;
           continue;

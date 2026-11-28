@@ -69,6 +69,24 @@ caption bounds for linked text. An Excalidraw scene keeps the appearance
 of a supplied face in an embedded PNG, with authored text, font data and
 notices in the source sidecar when source metadata is enabled.
 
+## Capture fonts from source authoring
+
+Pass the registry to `parseText` as `{ fonts }`, or to a rendering method
+as `{ preprocess: { fonts } }`. This also works when a source packet
+contains several diagrams or expands an include. The original label text
+and the captured bytes remain available in canonical JSON.
+
+```sh
+node examples/registered-font-diagrams.mjs inline > output/editorial-inline.json
+node dist/cli.js render output/editorial-inline.json -o output/editorial-inline.svg
+node dist/cli.js compile examples/registered-font-inline.ink > output/editorial-fallback.json
+```
+
+The final command records an `Editorial` alias to `diagram` and reports
+where the source requests that family. The resulting JSON renders with
+the same bundled fallback on every machine. An explicit reference in
+canonical JSON needs either its captured face or a declared alias.
+
 [OpenType 1.9.1 font file format](https://learn.microsoft.com/en-us/typography/opentype/spec/otff)
 
 [OpenType 1.9.1 naming table and copyright records](https://learn.microsoft.com/en-us/typography/opentype/spec/name)
