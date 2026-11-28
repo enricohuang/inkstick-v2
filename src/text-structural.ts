@@ -1,8 +1,9 @@
+import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
+import type { DocumentText, DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
@@ -108,6 +109,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   let hasHeader = false;
   let umlVersion: string | undefined;
   let title: string | undefined;
+  const margins: { header?: DocumentText; footer?: DocumentText } = {};
   let mixingDirective: SourceLocation | undefined;
   let body: { index: number; location: SourceLocation } | undefined;
   const defaultKind: NodeKind = type === 'deployment' ? 'device' : type === 'use-case' ? 'usecase' : type;
@@ -260,6 +262,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     if (scope.length === 0 && sizing.read(value, location)) continue;
+    const margin = scope.length === 0 && !relationship.test(value) ? readDocumentMargin(value, location, sourceMap) : undefined;
+    if (margin) { margins[margin.kind] = margin.block; continue; }
     // PlantUML Common commands “Title” applies to the current sheet.
     // https://plantuml.com/commons
     const heading = scope.length === 0 && !relationship.test(value) && /^title\s+(.+)$/id.exec(value);
@@ -544,7 +548,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   diagnostics.push(...sizing.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   const placement = lowerLegacyImplementationPlacement({
-    version: 1 as const, type, nodes: orderedNodes, edges, ...(exportOptions && { exportOptions }),
+    version: 1 as const, type, nodes: orderedNodes, edges, ...margins, ...(exportOptions && { exportOptions }),
     ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });

@@ -204,13 +204,22 @@ export const ExportOptionsSchema = z.strictObject({
 }).meta({ id: 'ExportOptions' });
 export type ExportOptions = z.infer<typeof ExportOptionsSchema>;
 
+const textAlignment = z.enum(['left', 'center', 'right']);
+export const DocumentTextSchema = z.strictObject({
+  text, alignment: textAlignment.default('center'), textAlignment: textAlignment.optional(),
+  textFormat: z.literal('plain').optional(),
+}).meta({ id: 'DocumentText' });
+export type DocumentText = z.infer<typeof DocumentTextSchema>;
+
 const common = {
   version: z.literal(1).default(1),
   umlVersion: z.enum(supportedUmlVersions).default(defaultUmlVersion),
   title: text.default(''),
   description: text.default(''),
   textFormat: z.literal('plain').default('plain'),
-  titleAlignment: z.enum(['left', 'center', 'right']).default('center'),
+  titleAlignment: textAlignment.default('center'),
+  header: DocumentTextSchema.optional(),
+  footer: DocumentTextSchema.optional(),
   theme: z.literal('paper').default('paper'),
   seed: z.number().int().min(1).max(2147483647).default(23),
   exportOptions: ExportOptionsSchema.optional(),

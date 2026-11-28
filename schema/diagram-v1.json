@@ -44,6 +44,12 @@
             "right"
           ]
         },
+        "header": {
+          "$ref": "#/$defs/DocumentText"
+        },
+        "footer": {
+          "$ref": "#/$defs/DocumentText"
+        },
         "theme": {
           "default": "paper",
           "type": "string",
@@ -992,6 +998,12 @@
             "right"
           ]
         },
+        "header": {
+          "$ref": "#/$defs/DocumentText"
+        },
+        "footer": {
+          "$ref": "#/$defs/DocumentText"
+        },
         "theme": {
           "default": "paper",
           "type": "string",
@@ -1124,6 +1136,12 @@
             "center",
             "right"
           ]
+        },
+        "header": {
+          "$ref": "#/$defs/DocumentText"
+        },
+        "footer": {
+          "$ref": "#/$defs/DocumentText"
         },
         "theme": {
           "default": "paper",
@@ -1488,6 +1506,40 @@
     }
   ],
   "$defs": {
+    "DocumentText": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "alignment": {
+          "default": "center",
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "textAlignment": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "textFormat": {
+          "type": "string",
+          "const": "plain"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
     "ExportOptions": {
       "type": "object",
       "properties": {

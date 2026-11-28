@@ -88,3 +88,13 @@ document. XMI retains one semantic artifact for that complete interaction.
 node dist/cli.js render examples/sequence-page-collection.ink --format svg --output-dir output/pickup
 node dist/cli.js render examples/sequence-page-collection.ink --document interaction --page 2 -o output/pickup-next.svg
 ```
+
+In Sequence page views, `%page%` and `%lastpage%` expand in the title,
+inline header and inline footer. A template also works for a single
+page. The whole document and canonical JSON retain the editable strings.
+The optional `left`, `center` or `right` prefix aligns a margin caption.
+[PlantUML Sequence guide, %page% and %lastpage% variables](https://plantuml.com/sequence-diagram) · [PlantUML Common commands, Footer and header](https://plantuml.com/commons)
+
+```sh
+node dist/cli.js render examples/sequence-page-templates.ink --page 2 --format svg -o output/sequence-page-two.svg
+```

@@ -1,7 +1,8 @@
+import { readDocumentMargin, isDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing, isExportSizingDirective } from './text-export-size.js';
 import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { Direction, GraphInput, NodeKind } from './model.js';
+import type { Direction, DocumentText, GraphInput, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 
 type WorkflowFamily = 'flowchart' | 'activity';
@@ -37,7 +38,7 @@ function branchTail(id: string, fallback: 'true' | 'false', location: SourceLoca
 export function workflowFamily(lines: readonly string[]): WorkflowFamily | undefined {
   for (const raw of lines) {
     const value = raw.trim();
-    if (!value || value.startsWith("'") || /^@startuml$/i.test(value) || isUmlEditionDeclaration(value) || isExportSizingDirective(value) || titleLine.test(value) || directions.has(value.toLowerCase())) continue;
+    if (!value || value.startsWith("'") || /^@startuml$/i.test(value) || isUmlEditionDeclaration(value) || isExportSizingDirective(value) || isDocumentMargin(value) || titleLine.test(value) || directions.has(value.toLowerCase())) continue;
     const explicit = workflowHeader.exec(value)?.[1]?.toLowerCase();
     if (explicit === 'flowchart' || explicit === 'activity') return explicit;
     // A leading colon followed by an actor delimiter can start a Use Case
@@ -58,6 +59,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const diagnostics: Diagnostic[] = [];
   let caption: { text: string; location: SourceLocation } | undefined;
   let title: string | undefined;
+  const margins: { header?: DocumentText; footer?: DocumentText } = {};
   let umlVersion: string | undefined;
   let direction: Direction | undefined;
   let envelope: 'none' | 'open' | 'closed' = 'none';
@@ -116,6 +118,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }
 
     if (conditionals.length === 0 && sizing.read(value, location)) continue;
+    const margin = conditionals.length === 0 ? readDocumentMargin(value, location, sourceMap) : undefined;
+    if (margin) { margins[margin.kind] = margin.block; continue; }
     const header = workflowHeader.exec(value);
     if (header && header[1]?.toLowerCase() === type && !sourceMap.type) {
       sourceMap.type = { ...location, column: location.column + header.indices![1]![0] };
@@ -209,7 +213,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   diagnostics.push(...sizing.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }), ...(direction && { direction }) },
+    ok: true, input: { version: 1, type, nodes, edges, ...margins, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }

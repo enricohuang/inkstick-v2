@@ -1,4 +1,4 @@
-import type { SequenceEvent, SequencePageBreak } from './model.js';
+import type { SequenceDiagram, SequenceEvent, SequencePageBreak } from './model.js';
 
 /** A page boundary follows event traversal order, including operand scopes. */
 export function sequencePageBreaks(events: readonly SequenceEvent[]): SequencePageBreak[] {
@@ -14,4 +14,21 @@ export function sequencePageBreaks(events: readonly SequenceEvent[]): SequencePa
   };
   walk(events, 0);
   return result;
+}
+
+/** Page variables are evaluated only in selected presentation views. */
+export function sequenceHasPageTemplates(diagram: SequenceDiagram): boolean {
+  return [diagram.title, diagram.header?.text, diagram.footer?.text].some(text =>
+    text !== undefined && /%(?:page|lastpage)%/.test(text));
+}
+
+export function sequencePageDiagram(
+  diagram: SequenceDiagram, number: number, count: number, title?: string,
+): SequenceDiagram {
+  const interpolate = (text: string) => text.replaceAll('%page%', String(number)).replaceAll('%lastpage%', String(count));
+  return {
+    ...diagram, title: interpolate(number === 1 ? diagram.title : title ?? ''),
+    ...(diagram.header && { header: { ...diagram.header, text: interpolate(diagram.header.text) } }),
+    ...(diagram.footer && { footer: { ...diagram.footer, text: interpolate(diagram.footer.text) } }),
+  };
 }

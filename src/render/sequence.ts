@@ -126,7 +126,7 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
         ...(pageBreaks.length && { pageBreaks, interactionTop: 0, interactionBottom: 0 }),
       };
     }
-    const size = diagram.title || diagram.description ? 0 : 16;
+    const size = diagram.title || diagram.description || diagram.header || diagram.footer ? 0 : 16;
     return { width: size, height: size, lifelines: [], rows: [] };
   }
   const lifelines = diagram.participants.map<Lifeline>(participant => {

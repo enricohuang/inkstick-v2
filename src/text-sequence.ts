@@ -1,7 +1,8 @@
+import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { Participant, SequenceEventInput } from './model.js';
+import type { DocumentText, Participant, SequenceEventInput } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
@@ -17,6 +18,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const sizing = new TextExportSizing(lines, sourceMap, true);
   let umlVersion: string | undefined;
   let title: string | undefined;
+  const margins: { header?: DocumentText; footer?: DocumentText } = {};
   let ignoreNewpages = false;
   let envelope: 'none' | 'open' | 'closed' = 'none';
 
@@ -60,6 +62,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
 
 
     if (sizing.read(line, location)) continue;
+    const margin = !signal.test(line) ? readDocumentMargin(line, location, sourceMap) : undefined;
+    if (margin) { margins[margin.kind] = margin.block; continue; }
 
     // PlantUML Sequence, “With newpage” and “Ignore newpage”.
     // https://plantuml.com/sequence-diagram
@@ -156,7 +160,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
+    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
     sourceMap, diagnostics: sizing.diagnostics, sourceStyleFamily: 'sequence',
   };
 }

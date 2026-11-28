@@ -346,7 +346,7 @@ export function validateModel(input: unknown): ValidationResult {
   }
 
   if (hasGeneralizationCycle(diagram)) add('generalization-cycle', 'edges', 'Generalization must not contain a cycle.');
-  if (!diagram.nodes.length && !diagram.title && !diagram.description && !diagram.emptyView) {
+  if (!diagram.nodes.length && !diagram.title && !diagram.description && !diagram.header && !diagram.footer && !diagram.emptyView) {
     add('empty-diagram', 'nodes', 'Add at least one node.', 'Use emptyView: true only for an intentional empty graph body.');
   }
   diagnostics.push(...implementationDiagnostics(diagram, nodes, backend.rules.implementation));
@@ -368,7 +368,7 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
     add('empty-view-content', 'emptyView', 'An empty sequence view cannot contain participants, events, boxes or numbering.',
       'Remove emptyView when adding interaction content.');
   if (!diagram.participants.length && !diagram.emptyView && !diagram.mainframe &&
-      !(diagram.events.length === 0 && !diagram.numbering && (diagram.title || diagram.description))) {
+      !(diagram.events.length === 0 && !diagram.numbering && (diagram.title || diagram.description || diagram.header || diagram.footer))) {
     add('sequence-empty-view', 'participants', 'A sequence needs visible participants or a mainframe-only view.',
       'Declare a participant, write a message to infer its participants, or supply a mainframe heading.');
   }

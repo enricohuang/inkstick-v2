@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 import { parseDocumentSet, type DocumentSetTextOptions } from '../document-sets.js';
 import type { Diagram, DocumentEntry, DocumentSet, SourcePage } from '../model.js';
-import { sequencePageBreaks } from '../sequence-pages.js';
+import { sequenceHasPageTemplates, sequencePageBreaks } from '../sequence-pages.js';
 import { render, renderPageFromResult, type RenderResult } from '../render.js';
 import type { PageRenderResult } from './export-pages.js';
 import type { RenderOptions } from './backend.js';
@@ -64,7 +64,7 @@ const suffix = (number: number) => number === 0 ? '' : '_' + String(number).padS
 /** Sequence page breaks request image views. PNG also defaults to the grid. */
 export function hasAutomaticVisualPages(diagram: Diagram | undefined, format: string): boolean {
   if (!diagram || (format !== 'svg' && format !== 'png')) return false;
-  if (diagram.type === 'sequence' && sequencePageBreaks(diagram.events).length) return true;
+  if (diagram.type === 'sequence' && (sequencePageBreaks(diagram.events).length || sequenceHasPageTemplates(diagram))) return true;
   const grid = diagram.exportOptions?.pages;
   return format === 'png' && grid !== undefined && (grid.columns > 1 || grid.rows > 1);
 }
@@ -95,7 +95,8 @@ export class DocumentExportPlan {
       const diagram = entry.diagram;
       const grid = diagram.exportOptions?.pages;
       const logical = diagram.type === 'sequence' && !semantic ? sequencePageBreaks(diagram.events).length + 1 : 1;
-      const whole = semantic || options.pages === 'whole' || (this.#format === 'svg' && logical === 1 &&
+      const templated = diagram.type === 'sequence' && sequenceHasPageTemplates(diagram);
+      const whole = semantic || options.pages === 'whole' || (this.#format === 'svg' && logical === 1 && !templated &&
         options.page === undefined && (options.pages ?? 'auto') === 'auto');
       const pages = whole ? 1 : logical * (grid ? grid.columns * grid.rows : 1);
       if (!Number.isSafeInteger(pages) || pages < 1)
