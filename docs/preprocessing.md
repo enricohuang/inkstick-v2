@@ -39,7 +39,14 @@ its physical row and column even when wrapper comments or embedded
 
 ```sh
 node examples/preprocess-include.mjs named
+node examples/preprocess-subparts.mjs
+node examples/preprocess-subparts.mjs all
 ```
+
+The last two commands select a named subpart and expand a whole module,
+respectively. A normal diagram or `!include` keeps statements inside
+subparts and removes the boundary marker lines. An explicit selection
+ends at the first `!endsub` boundary.
 
 The pinned policy uses the first wrapped body of a local include and emits
 a warning when it ignores a selector. Explicit subpart selectors remain

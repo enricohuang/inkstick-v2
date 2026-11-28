@@ -56,6 +56,8 @@ function subpart(lines: PhysicalLine[], selector: string | undefined): PhysicalL
     if (start) {
       if (start[1] === selector) collecting = found = true;
     } else if (/^!endsub(?:\s|$)/.test(value)) {
+      // Selection ends at the next closer, including a closer after an
+      // intervening opener. Repeated matches resume at their own opener.
       collecting = false;
     } else if (collecting) {
       rows.push(row);

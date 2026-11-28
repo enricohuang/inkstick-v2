@@ -274,6 +274,15 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
           variables.set(key!, yield* evaluate(row, value!, start + assignment.indices![3]![0], trace));
           continue;
         }
+        // PlantUML Preprocessing, “Including Subpart”. A whole document
+        // or ordinary include keeps the enclosed statements. Only an
+        // explicit !includesub selects a section from the module reader.
+        // https://plantuml.com/preprocessing
+        if (/^!startsub(?:\s|$)/.test(trimmed)) {
+          if (!/^!startsub\s+\S+$/.test(trimmed)) return failure('Missing or malformed argument for !startsub.', token, trace);
+          continue;
+        }
+        if (trimmed === '!endsub') continue;
         if (definition) {
           variables.set(definition[1]!, definition[2]!.trimStart());
           continue;
