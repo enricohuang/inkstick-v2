@@ -23,6 +23,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
 const declaration = /^skinparam\s+(backgroundcolor|margin)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const svgInteractive = /^!pragma\s+svginteractive(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const skinBlockHead = /^skinparam\s+(?:(?:title|header|footer|caption|legend|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?=\s|<|\{).*?)?\{/i;
@@ -59,7 +60,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 }
 
 export const isPageStyleDirective = (statement: string): boolean =>
-  declaration.test(statement) || svgSkin.test(statement) ||
+  declaration.test(statement) || svgSkin.test(statement) || svgInteractive.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -92,6 +93,21 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
+    const interaction = svgInteractive.exec(statement);
+    if (interaction) {
+      const value = interaction[1] ?? '';
+      const at = { ...location, column: location.column + (interaction.indices![1]?.[0] ?? statement.length) };
+      // PlantUML SVG, “Interactive SVG”, uses a literal true pragma.
+      // Diagram readers shield display bodies before calling this method.
+      // https://plantuml.com/svg
+      this.svg.interactive = value.toLowerCase() === 'true';
+      this.map['exportOptions.svg.interactive'] = at;
+      if (!/^(true|false)$/i.test(value)) this.diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-style-noop', path: 'exportOptions.svg', location: at,
+        message: 'svgInteractive uses the native false fallback; use true or false explicitly.',
+      }, this.lines));
+      return true;
+    }
     const svg = svgSkin.exec(statement);
     if (svg) {
       if (svg[3]) this.assignSvgSkinProperty(svg[1]!.toLowerCase(), svg[3],

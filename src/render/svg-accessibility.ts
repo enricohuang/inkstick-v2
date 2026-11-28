@@ -21,12 +21,12 @@ function identifierSuffix(title: string, description: string | undefined): strin
  * references. Separate root and tile ID namespaces keep nested viewport
  * labels addressable. The caller supplies escaped text for these elements.
  * https://www.w3.org/TR/SVG2/struct.html#DescriptionAndTitleElements */
-function descriptionElements(prefix: string, title: string, description: string | undefined, suffix = '') {
+function descriptionElements(prefix: string, title: string, description: string | undefined, suffix = '', interactive = false) {
   const titleId = prefix + '-title' + suffix;
   const descId = prefix + '-desc' + suffix;
   const identifiers = description === undefined ? titleId : `${titleId} ${descId}`;
   return {
-    attributes: ` role="img" aria-labelledby="${identifiers}"`,
+    attributes: ` role="${interactive ? 'group' : 'img'}" aria-labelledby="${identifiers}"`,
     elements: `<title id="${titleId}">${title}</title>` +
       (description === undefined ? '' : `<desc id="${descId}">${description}</desc>`),
   };
@@ -74,7 +74,7 @@ export function describeDiagramSvg(svg: string, diagram: Diagram, renderer: Rend
   const description = options?.description ?? (diagram.description || defaultDescription(diagram));
   const flags = (options?.title === undefined ? '' : titleOverride) + (options?.description === undefined ? '' : descriptionOverride);
   const presentation = descriptionElements('inkstick', escapeAlternative(title), escapeAlternative(description),
-    flags ? identifierSuffix(title, description) : '');
+    flags ? identifierSuffix(title, description) : '', options?.interactive);
   return svg.replace(rootElement, opening => opening.slice(0, -1) +
     ` data-renderer="${renderer}"${flags}${presentation.attributes}>${presentation.elements}`);
 }
@@ -89,5 +89,5 @@ export function describeTiledSvg(svg: string, number: number, count: number) {
     ? /<desc\b[^>]*>([\s\S]*?)<\/desc>/.exec(svg)?.[1] ?? '' : undefined;
   const suffix = opening.includes(titleOverride) || description !== undefined
     ? identifierSuffix(title.replaceAll('&#9;', '\t'), description?.replaceAll('&#9;', '\t')) : '';
-  return descriptionElements('inkstick-page', title, description, suffix);
+  return descriptionElements('inkstick-page', title, description, suffix, opening.includes(' role="group"'));
 }

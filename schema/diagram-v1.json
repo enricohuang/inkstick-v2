@@ -4220,6 +4220,9 @@
               "pattern": "^#(?:[0-9a-fA-F]|[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
             }
           ]
+        },
+        "interactive": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

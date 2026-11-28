@@ -10,6 +10,7 @@ import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import { edgeViewNotation } from './edges.js';
 import { drawRelationshipName, measureRelationshipName } from './relationship-labels.js';
+import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
@@ -375,13 +376,24 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background);
   paintGraph(diagram, layout, document, canvas);
   const { width, height } = document;
-  return { svg: canvas.svg(width, height), width, height, layout, document };
+  const drawing = canvas.svg(width, height);
+  const svg = diagram.exportOptions?.svg?.interactive ? addGraphFocus(drawing, diagram.type) : drawing;
+  return { svg, width, height, layout, document };
 }
 
 export function paintGraph(
   diagram: GraphDiagram, layout: GraphLayout, document: DocumentLayout, canvas: DrawingSurface,
 ): void {
   paintDocument(canvas, diagram, document);
+  const interactive = diagram.exportOptions?.svg?.interactive === true;
+  const relationships = new Map(diagram.edges.flatMap(edge => edge.id ? [[edge.id, edge]] : []));
+  const nodeFor = (endpoint: string) => endpoint.split('.', 1)[0]!;
+  const edgeOwners = (edge: DiagramEdge): string[] => {
+    const relation = edge.kind === 'association-class-binding' ? relationships.get(edge.to) : undefined;
+    const endpoints = relation ? [edge.from, nodeFor(relation.from), nodeFor(relation.to)] : [nodeFor(edge.from), nodeFor(edge.to)];
+    if (edge.associationClass) endpoints.push(edge.associationClass);
+    return endpoints;
+  };
   canvas.translate(document.body.x, document.body.y, () => {
     const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren).sort((a, b) => a.depth - b.depth);
     for (const node of frames) {
@@ -389,34 +401,25 @@ export function paintGraph(
         node.header.forEach(({ text }, index) => canvas.text(text, node.x + node.width / 2, node.y + 12 + index * LINE_HEIGHT));
         continue;
       }
-      if (node.lane) {
-        drawSwimlane(canvas, node);
-        continue;
-      }
-      if (node.node.kind === 'system') {
-        drawUseCase(canvas, node);
-        continue;
-      }
-      if (isDescriptionNode(node.node)) {
-        drawDescriptionNode(canvas, node);
-        continue;
-      }
-      if (node.node.kind !== 'package') {
-        drawClassifierNode(canvas, node);
-        continue;
-      }
-      canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="package"`, () => {
-        // UML 2.5.1 §12.2.4 depicts Package as a tabbed frame. The
-        // compound layout reserves the measured header before placing children.
-        const tab = Math.min(node.width - 10, 80);
-        canvas.tabbedFrame(node.x, node.y, node.width, node.height, tab, node.node.id);
-        node.header.forEach(({ text }, index) =>
-          canvas.text(text, node.x + 20, node.y + 29 + index * LINE_HEIGHT, undefined, 'left'));
+      drawFocusNode(canvas, node.node, interactive, () => {
+        if (node.lane) return drawSwimlane(canvas, node);
+        if (node.node.kind === 'system') return drawUseCase(canvas, node);
+        if (isDescriptionNode(node.node)) return drawDescriptionNode(canvas, node);
+        if (node.node.kind !== 'package') return drawClassifierNode(canvas, node);
+        canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="package"`, () => {
+          // UML 2.5.1 §12.2.4 depicts Package as a tabbed frame. The
+          // compound layout reserves the measured header before placing children.
+          const tab = Math.min(node.width - 10, 80);
+          canvas.tabbedFrame(node.x, node.y, node.width, node.height, tab, node.node.id);
+          node.header.forEach(({ text }, index) =>
+            canvas.text(text, node.x + 20, node.y + 29 + index * LINE_HEIGHT, undefined, 'left'));
+        });
       });
     }
     for (const separator of layout.separators ?? []) {
-      canvas.group(`data-state-region-separator="${escapeXml(separator.state)}" data-orientation="${separator.orientation}"`, () =>
-        canvas.line([...separator.points], `${separator.state}:region:${separator.after}`, true));
+      drawFocusContext(canvas, [separator.state], interactive, () =>
+        canvas.group(`data-state-region-separator="${escapeXml(separator.state)}" data-orientation="${separator.orientation}"`, () =>
+          canvas.line([...separator.points], `${separator.state}:region:${separator.after}`, true)));
     }
     const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
     const glyphByEdge = new Map(layout.interfaceGlyphs?.map(glyph => [glyph.edgeIndex, glyph]));
@@ -434,7 +437,7 @@ export function paintGraph(
         companion('source') + companion('target');
       const binding = edge.kind === 'association-class-binding'
         ? ` data-association-class="${escapeXml(edge.from)}" data-association="${escapeXml(edge.to)}"` : '';
-      canvas.group(attrs + binding, () => {
+      drawFocusContext(canvas, edgeOwners(edge), interactive, () => canvas.group(attrs + binding, () => {
         const glyph = glyphByEdge.get(index);
         if (glyph) {
           drawAssembly(canvas, points, glyph, `edge-${index}`, dashed);
@@ -448,49 +451,38 @@ export function paintGraph(
         // local copy for source-end diamonds while preserving model and layout.
         const fromEnd = source !== 'none';
         canvas.arrow(fromEnd ? [...points].reverse() : points, fromEnd ? source : target, `edge-${index}`, dashed);
-      });
+      }), true);
     });
     for (const link of layout.associationClassLinks ?? []) {
-      const edgeId = diagram.edges[link.edgeIndex]!.id ?? String(link.edgeIndex);
-      canvas.group(`data-association-class="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () =>
-        canvas.line(link.points, `association-class-${link.edgeIndex}`, true));
+      const edge = diagram.edges[link.edgeIndex]!;
+      const edgeId = edge.id ?? String(link.edgeIndex);
+      drawFocusContext(canvas, edgeOwners(edge), interactive, () =>
+        canvas.group(`data-association-class="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () =>
+          canvas.line(link.points, `association-class-${link.edgeIndex}`, true)), true);
     }
     for (const node of layout.nodes) {
       if (node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren) continue;
-      if (node.node.kind === 'association') {
-        drawAssociationHub(canvas, node);
-        continue;
-      }
-      if (node.node.kind === 'actor' || node.node.kind === 'usecase') {
-        drawUseCase(canvas, node);
-        continue;
-      }
-      if (workflowShapes.has(node.node.kind)) {
-        drawWorkflow(canvas, node);
-        continue;
-      }
-      if (node.node.kind === 'interaction') {
-        drawInteractionReference(canvas, node);
-        continue;
-      }
-      const symbol = interfaceSymbol(node.node);
-      if (symbol) {
-        drawInterfaceSymbol(canvas, node, symbol);
-        continue;
-      }
-      if (isDescriptionNode(node.node)) {
-        drawDescriptionNode(canvas, node);
-        continue;
-      }
-      drawClassifierNode(canvas, node);
+      drawFocusNode(canvas, node.node, interactive, () => {
+        if (node.node.kind === 'association') return drawAssociationHub(canvas, node);
+        if (node.node.kind === 'actor' || node.node.kind === 'usecase') return drawUseCase(canvas, node);
+        if (workflowShapes.has(node.node.kind)) return drawWorkflow(canvas, node);
+        if (node.node.kind === 'interaction') return drawInteractionReference(canvas, node);
+        const symbol = interfaceSymbol(node.node);
+        if (symbol) return drawInterfaceSymbol(canvas, node, symbol);
+        if (isDescriptionNode(node.node)) return drawDescriptionNode(canvas, node);
+        drawClassifierNode(canvas, node);
+      });
     }
-    for (const { node, ports } of layout.nodes) drawPorts(canvas, node.id, ports);
+    for (const { node, ports } of layout.nodes) if (ports.length)
+      drawFocusContext(canvas, [node.id], interactive, () => drawPorts(canvas, node.id, ports));
     for (const qualifier of layout.qualifiers ?? []) {
       const edge = diagram.edges[qualifier.edgeIndex]!;
-      drawQualifier(canvas, qualifier, edge.id ?? String(qualifier.edgeIndex));
+      drawFocusContext(canvas, edgeOwners(edge), interactive,
+        () => drawQualifier(canvas, qualifier, edge.id ?? String(qualifier.edgeIndex)), true);
     }
     for (const dot of layout.ownershipDots ?? []) {
-      drawOwnershipDot(canvas, dot, diagram.edges[dot.edgeIndex]!);
+      const edge = diagram.edges[dot.edgeIndex]!;
+      drawFocusContext(canvas, edgeOwners(edge), interactive, () => drawOwnershipDot(canvas, dot, edge), true);
     }
     for (const [index, placed] of layout.edges.entries()) {
       for (const label of placed.labels) {
@@ -498,8 +490,10 @@ export function paintGraph(
           canvas.text(line, label.x + label.width / 2, label.y + row * LINE_HEIGHT, 15);
         });
         const key = placed.edge.id ?? String(index);
-        if (label.position === 'center') drawRelationshipName(canvas, placed, label, key);
-        else canvas.group(`data-edge-label="${label.position}" data-label-edge="${escapeXml(key)}"`, paint);
+        drawFocusContext(canvas, edgeOwners(placed.edge), interactive, () => {
+          if (label.position === 'center') drawRelationshipName(canvas, placed, label, key);
+          else canvas.group(`data-edge-label="${label.position}" data-label-edge="${escapeXml(key)}"`, paint);
+        }, true);
       }
     }
   });

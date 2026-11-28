@@ -156,6 +156,20 @@ export class TextDocumentAnnotations {
       while (end < this.lines.length && closingRole(this.lines[end]!.trim()) !== open.role) {
         const raw = this.lines[end]!, text = raw.trim();
         if (wrapper.test(text)) break;
+        if (/^!pragma(?=\s|$)/i.test(text)) {
+          // PlantUML Common commands and Interactive SVG reserve pragma
+          // for the diagram reader. Multiline metadata reports the command
+          // span; inline captions and classifier members have other rules.
+          // https://plantuml.com/commons
+          // https://plantuml.com/svg#interactive-svg
+          const at = { line: end + 1, column: raw.length - raw.trimStart().length + 1 };
+          this.error = withSourceContext({ severity: 'error', code: 'text-unsupported', path: '$',
+            message: 'This preprocessing directive is not implemented.',
+            hint: 'See docs/preprocessing.md for supported directives, or provide expanded display text.',
+            location: at, endLocation: { ...at, column: at.column + '!pragma'.length },
+          }, this.lines);
+          return end;
+        }
         if (!text.startsWith("'")) rows.push({ raw, line: end + 1 });
         end++;
       }
