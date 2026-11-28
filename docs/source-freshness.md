@@ -55,3 +55,16 @@ unchanged output when a sibling changes. `--no-metadata` disables receipt
 reuse. Standard output always emits the requested image. The legacy
 `-checkmetadata` and `--checkmetadata` spellings select the same workflow.
 [PlantUML command-line documentation](https://plantuml.com/command-line)
+
+## Compare a supplied image in MCP
+
+Call `inkstick_check_freshness` with `diagram`, `format` and `image`.
+Provide SVG text for `format: 'svg'` or canonical PNG Base64 for
+`format: 'png'`. Supply the same renderer, scale and document/page options
+used to export the image. The tool accepts explicit `preprocess` modules
+and variables for current source. It evaluates current authoring once,
+then checks its selected receipt without laying out an image.
+
+Select one artifact for a packet or grid, or pass `pages: 'whole'` for one
+unsplit document. MCP accepts up to 16,000,000 decoded image bytes and
+reports malformed input or ambiguous selection through diagnostics.

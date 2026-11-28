@@ -41,6 +41,9 @@ import { validateAutomaticText } from './text-auto.js';
 import { sourceLogContent } from './mcp-source-logs.js';
 import { usesPreprocessor } from './text-preprocessing.js';
 
+import { checkImageFreshness } from './source-freshness.js';
+import { planFreshExports } from './freshness-plan.js';
+
 const preprocessingInput = z.strictObject({
   sourceName: z.string().min(1).max(8000).optional(),
   modules: z.record(z.string().min(1).max(8000), z.string().max(maxTextLength)).optional(),
@@ -68,22 +71,23 @@ function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceColl
 
 const maxMcpImageBytes = 16_000_000;
 
-function mcpImage(image: string, format: 'svg' | 'png'): string | Buffer {
-  const oversized = () => new ImageMetadataError('metadata-limit', 'MCP image extraction is limited to 16000000 decoded bytes.',
-    'Use a smaller image or the SDK/CLI extraction API.');
+function mcpImage(image: string, format: 'svg' | 'png', read: 'extract' | 'freshness' = 'extract'): string | Buffer {
+  const subject = read === 'extract' ? 'image extraction is' : 'freshness checks are';
+  const oversized = () => new ImageMetadataError('metadata-limit', `MCP ${subject} limited to 16000000 decoded bytes.`,
+    read === 'extract' ? 'Use a smaller image or the SDK/CLI extraction API.' : 'Use a smaller image or the SDK/CLI API.');
   if (format === 'svg') {
     if (Buffer.byteLength(image) > maxMcpImageBytes) throw oversized();
     return image;
   }
   if (image.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(image))
     throw new ImageMetadataError('metadata-malformed', 'PNG input must be canonical Base64.',
-      'Supply the PNG image data without a data: URL prefix.');
+      read === 'extract' ? 'Supply the PNG image data without a data: URL prefix.' : 'Supply PNG bytes without a data: URL prefix.');
   const png = Buffer.from(image, 'base64');
   if (png.length > maxMcpImageBytes) throw oversized();
   if (png.toString('base64') !== image)
-    throw new ImageMetadataError('metadata-malformed', 'PNG input contains noncanonical Base64.',
-      'Supply canonical PNG Base64 bytes.');
-  if (!png.subarray(0, pngSignature.length).equals(pngSignature))
+    throw new ImageMetadataError('metadata-malformed', read === 'extract' ? 'PNG input contains noncanonical Base64.'
+      : 'PNG Base64 is noncanonical.', read === 'extract' ? 'Supply canonical PNG Base64 bytes.' : 'Supply canonical Base64.');
+  if (read === 'extract' && !png.subarray(0, pngSignature.length).equals(pngSignature))
     throw new ImageMetadataError('metadata-malformed', 'PNG input has no PNG signature.',
       'Set format to svg for SVG text, or supply PNG Base64.');
   return png;
@@ -228,6 +232,10 @@ export function createDiagramServer(): McpServer {
       sourceMetadata: {
         default: false, formats: ['svg', 'png'], renderOption: 'metadata: true', extractTool: 'inkstick_extract',
         maxImageBytes: maxMcpImageBytes, recordVersion: 1, reference: 'docs/source-metadata.md',
+      },
+      sourceFreshness: {
+        formats: ['svg', 'png'], tool: 'inkstick_check_freshness', cli: 'render --skip-fresh',
+        maxImageBytes: maxMcpImageBytes, reference: 'docs/source-freshness.md',
       },
       sourceCodecs: {
         encodings: plantUmlSourceEncodings, decodeForms: ['deflate', '~0', '~1', 'unprefixed-zlib', '~h'],
@@ -442,6 +450,56 @@ export function createDiagramServer(): McpServer {
         ...jsonResult({ ok: false, diagnostics, ...(receipts.length && { logs: receipts }) }),
         isError: true,
       };
+    }
+  });
+
+  server.registerTool('inkstick_check_freshness', {
+    description: 'Compare a supplied SVG or PNG render receipt against current diagram source and selected export settings.',
+    inputSchema: z.strictObject({
+      format: z.enum(['svg', 'png']),
+      image: z.string().max(22_000_000),
+      diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
+      preprocess: preprocessingInput.optional(),
+      renderer: z.enum(rendererNames).optional(),
+      scale: z.number().positive().optional(),
+      document: z.union([z.number().int().positive(), z.string().min(1)]).optional(),
+      page: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+      pages: z.enum(['auto', 'all', 'whole']).optional(),
+    }),
+    annotations,
+  }, async ({ diagram, preprocess, image, format, renderer, scale, document, page, pages }) => {
+    try {
+      const carried = mcpImage(image, format, 'freshness');
+      const prepared = prepareMcpText(diagram, preprocess);
+      if (prepared && !prepared.ok) throw new DiagramError(prepared.diagnostics, prepared.logs);
+      const collection = prepared?.collection ?? isDocumentSetInput(diagram);
+      let checked = prepared;
+      if (!checked) {
+        const single = collection ? undefined : validate(diagram);
+        if (single && (!single.ok || !single.diagram)) throw new DiagramError(single.diagnostics, single.logs);
+        checked = { ...validateDocumentSet(single?.diagram ?? diagram), collection };
+      }
+      if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics, checked.logs);
+      const plan = planFreshExports(checked.documentSet, { format, document, page, pages }, collection);
+      if (page === undefined && plan.count !== 1) throw new DiagramError([{
+        severity: 'error', code: 'freshness-selection', path: 'document',
+        message: 'Choose one document/page for this image freshness check.',
+        hint: 'Supply document and page selectors, or pages: whole for one unsplit document.',
+      }]);
+      const selected = plan.descriptors().next().value!;
+      const model = plan.entry(selected.sourceDocument.id).diagram;
+      const freshness = checkImageFreshness(carried, model, {
+        format, renderer, scale, page: selected.page, ...(collection && { document: selected.sourceDocument }),
+      });
+      return jsonResult({ ok: true, ...freshness });
+    } catch (error) {
+      const diagnostics = error instanceof DiagramError ? error.diagnostics : [
+        error instanceof ImageMetadataError ? imageMetadataDiagnostic(error, 'image') : {
+          severity: 'error', code: 'freshness', path: 'image', message: error instanceof Error ? error.message : String(error),
+        },
+      ];
+      const logs = error instanceof DiagramError ? error.logs : undefined;
+      return { isError: true, ...jsonResult({ ok: false, diagnostics, ...(logs?.length && { logs }) }) };
     }
   });
 
