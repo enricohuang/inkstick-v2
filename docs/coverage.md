@@ -55,6 +55,7 @@ browser feedback on drawn paths. [Graph focus](svg-graph-focus.md)
 highlights immediate neighbors in a browser. A [Sequence header control](svg-sequence-follow.md)
 keeps the initial participant band visible when scrolling.
 [Text width samples](svg-text-widths.md) reserve space in the active font.
+[CJK captions](cjk-text.md) use bundled subsets in both visual renderers.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

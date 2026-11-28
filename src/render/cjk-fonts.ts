@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { create as decodeFont, type Font } from 'fontkit';
 
-interface SubsetRecord { file: string; bytes: number; sha256: string }
-interface FontManifest { chunks: Record<string, SubsetRecord> }
+interface SubsetRecord { file: string; bytes: number; sha256: string; codepoints: number[] }
+interface FontManifest { sharedCodepoints: number[]; chunks: Record<string, SubsetRecord> }
 export interface CjkFont { family: string; path: string; bytes: Buffer; font: Font }
 
 const directory = new URL('../../assets/fonts/cjk/', import.meta.url);
@@ -15,6 +15,10 @@ const cached = new Map<string, CjkFont>();
 let manifest: FontManifest | undefined;
 let license: string | undefined;
 
+function fontManifest(): FontManifest {
+  return manifest ??= JSON.parse(readFileSync(manifestUrl,'utf8')) as FontManifest;
+}
+
 /** The renamed Xiaolai subsets carry their original OpenType 1.9.1
  * cmap mappings. Resolve the SVG family through the pinned manifest
  * to share the file between raster and outline consumers.
@@ -24,8 +28,7 @@ export function cjkFont(family: string): CjkFont | undefined {
   if (!key) return;
   const previous = cached.get(key);
   if (previous) return previous;
-  manifest ??= JSON.parse(readFileSync(manifestUrl, 'utf8')) as FontManifest;
-  const entry = manifest.chunks[key];
+  const entry = fontManifest().chunks[key];
   if (entry?.file !== `${key}.ttf`) return;
   const path = fileURLToPath(new URL(entry.file, directory));
   const bytes = readFileSync(path);
@@ -34,6 +37,19 @@ export function cjkFont(family: string): CjkFont | undefined {
   const resource = {family,path,bytes,font:decodeFont(bytes) as Font};
   cached.set(key, resource);
   return resource;
+}
+
+/** The shared Kana marks are copied into every subset. Choose a family
+ * only when its own map can shape the complete grapheme. */
+export function cjkFontForGrapheme(value: string): CjkFont | undefined {
+  const {chunks,sharedCodepoints} = fontManifest();
+  const points = [...value].map(char=>char.codePointAt(0)!);
+  const base = points.find(point=>!sharedCodepoints.includes(point)) ?? points[0];
+  if (base === undefined) return;
+  const block = (base >>> 8).toString(16).padStart(4,'0');
+  const subset = chunks[block];
+  if (subset && points.every(point=>subset.codepoints.includes(point) || sharedCodepoints.includes(point)))
+    return cjkFont('Inkstick CJK ' + block.toUpperCase());
 }
 
 /** The renderer emits literal font-family names on its measured text.

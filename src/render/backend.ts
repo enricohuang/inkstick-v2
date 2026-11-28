@@ -31,12 +31,14 @@ export interface RenderingBackend {
 }
 
 export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOptions): RenderingBackend {
-  return getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths);
+  return getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths, true);
 }
 
-export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain', widths?: Readonly<TextWidths>): RenderingBackend {
+export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain',
+  widths?: Readonly<TextWidths>, cjkFallback = false): RenderingBackend {
   const match = widths && Object.keys(widths).length ? textWidthMatcher(widths) : undefined;
-  const formatText = (text: TextMetrics) => formattedTextMetrics(match ? {...text,widthSamples:match} : text, format);
+  const formatText = (text: TextMetrics) => formattedTextMetrics(match || cjkFallback
+    ? {...text,widthSamples:match,cjkFallback} : text, format);
   if (name === 'excalidraw') {
     return {
       id: name,

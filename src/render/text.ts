@@ -6,6 +6,7 @@ import type { RichStyle } from '../rich-text.js';
 import type { WidthMatcher } from '../text-widths.js';
 import type { RichLayout } from './rich-layout.js';
 import { positionTabRuns } from './text-tabs.js';
+import type { CjkFont } from './cjk-fonts.js';
 
 export const fontPath = new URL('../../assets/fonts/Kalam-Regular.ttf', import.meta.url);
 export const excalifontPath = new URL('../../assets/fonts/InkstickExcalifont-Regular.ttf', import.meta.url);
@@ -18,11 +19,14 @@ export interface TextMetrics {
   readonly embeddedFont: string;
   readonly terminal?: boolean;
   readonly widthSamples?: WidthMatcher;
+  readonly cjkFallback?: boolean;
+  hasGlyphs?(value: string): boolean;
+  lineHeight?(size: number): number;
   measure(value: string, size?: number): number;
   baseline(size: number): number;
   authoredLines?(value: string, width: number, size: number, defaults?: RichStyle): string[];
   forFormat?(format: TextFormat): TextMetrics;
-  richLine?(value: string, size: number, defaults?: RichStyle): RichLayout;
+  richLine?(value: string, size: number, defaults?: RichStyle): RichLayout | undefined;
   richBlock?(value: string, size: number, defaults?: RichStyle, wrapWidth?: number): RichLayout | undefined;
 }
 
@@ -112,9 +116,7 @@ export function measureCaptionRows(
   return wrapMeasured(value, width, text, size).map(caption => withLayout(caption, text.richLine?.(caption, size, style)));
 }
 
-function createTextMetrics(path: URL, family: string, baseline: (size: number) => number): TextMetrics {
-  const bytes = readFileSync(path);
-  const font = create(bytes) as Font;
+function fontMetrics(font: Font, bytes: Buffer, family: string, baseline: (size: number) => number): TextMetrics {
   const measure = (value: string, size: number) => {
     const run = font.layout(xmlVisibleText(value));
     const advance = run.positions.reduce((width, position) => width + position.xAdvance, 0);
@@ -123,12 +125,32 @@ function createTextMetrics(path: URL, family: string, baseline: (size: number) =
   return {
     family,
     embeddedFont: bytes.toString('base64'),
+    hasGlyphs: value => [...value].every(char => font.hasGlyphForCodePoint(char.codePointAt(0)!)),
     measure(value, size = FONT_SIZE) {
       if (!value.includes('\t')) return measure(value, size);
       return positionTabRuns(value, run => measure(run, size), measure(' ', size)).end;
     },
     baseline,
   };
+}
+
+function createTextMetrics(path: URL, family: string, baseline: (size: number) => number): TextMetrics {
+  const bytes = readFileSync(path);
+  return fontMetrics(create(bytes) as Font,bytes,family,baseline);
+}
+
+const cjkMetrics = new WeakMap<CjkFont, TextMetrics>();
+
+export function cjkTextMetrics(resource: CjkFont): TextMetrics {
+  const cached = cjkMetrics.get(resource);
+  if (cached) return cached;
+  const {font,bytes,family} = resource;
+  const metrics = {
+    ...fontMetrics(font,bytes,family,size=>font.ascent*size/font.unitsPerEm),
+    lineHeight:(size: number) => (font.ascent-font.descent+Math.max(0,font.lineGap))*size/font.unitsPerEm,
+  };
+  cjkMetrics.set(resource,metrics);
+  return metrics;
 }
 
 let inkstickText: TextMetrics | undefined;

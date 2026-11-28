@@ -9,6 +9,7 @@ import { documentPattern } from './document-pattern.js';
 import type { BackgroundPaint, FrameStyle, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
+import { cjkFontNotice } from './cjk-fonts.js';
 import { styledCaption } from './rich-layout.js';
 import { richSvg } from './rich-svg.js';
 import { resolveTextColor } from './text-color.js';
@@ -297,8 +298,10 @@ export class Canvas {
     const definitions = this.paintDefinitions.size ? `<defs>${[...this.paintDefinitions].join('')}</defs>\n` : '';
     const extra = [...this.usedFaces.values()].map(face =>
       `@font-face{font-family:'${face.family}';src:url(data:font/ttf;base64,${face.embeddedFont}) format('truetype')}`).join('');
+    const notices = [...this.usedFaces.keys()].some(name=>name.startsWith('Inkstick CJK '))
+      ? `<metadata data-inkstick-cjk-license="true">${escapeXml(cjkFontNotice())}</metadata>\n` : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
       `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}${extra}</style>\n` +
-      definitions + `<rect width="100%" height="100%" fill="${surface}"/>\n${this.parts.join('\n')}\n</svg>\n`;
+      notices + definitions + `<rect width="100%" height="100%" fill="${surface}"/>\n${this.parts.join('\n')}\n</svg>\n`;
   }
 }

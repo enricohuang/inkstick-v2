@@ -56,6 +56,8 @@ const examples = new Map([
   ['svg-sequence-follow', 'svg-sequence-follow.ink'],
   ['svg-text-widths', 'svg-text-widths.json'],
   ['svg-text-widths-source', 'svg-text-widths.ink'],
+  ['cjk-class', 'cjk-class.ink'],
+  ['cjk-sequence', 'cjk-sequence.ink'],
   ['class-template', 'class-template.json'],
   ['class-catalog', 'class-catalog.ink'],
   ['relationship-ends', 'relationship-ends.ink'],
