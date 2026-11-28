@@ -23,6 +23,7 @@ export interface TextMetrics {
   readonly registered?: {
     weight: number; italic: boolean; kind: 'ttf' | 'otf'; name: string; source?: string; notices: readonly string[];
   };
+  knownFont?(name: string): boolean;
   resolveFont?(style: RichStyle): TextMetrics | undefined;
   hasGlyphs?(value: string): boolean;
   lineHeight?(size: number): number;

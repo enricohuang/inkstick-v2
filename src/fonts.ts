@@ -196,6 +196,37 @@ export const FontsSchema = z.record(FontNameSchema, FontFamilySchema).superRefin
 }).meta({ id: 'Fonts' });
 export type Fonts = z.infer<typeof FontsSchema>;
 
+export const FontAliasesSchema = z.record(FontNameSchema, FontNameSchema).superRefine((aliases, context) => {
+  const names = Object.keys(aliases);
+  const folded = new Set(names.map(name => name.toLowerCase()));
+  const issue = (message: string) => context.addIssue({ code: 'custom', message });
+  if (names.length > maxFamilies) issue('A diagram supports at most 64 font aliases.');
+  if (names.length !== folded.size) issue('Font alias names must be unique ignoring case.');
+  if (folded.has('diagram') || folded.has('mono')) issue('diagram and mono are reserved backend font references.');
+}).meta({ id: 'FontAliases' });
+export type FontAliases = z.infer<typeof FontAliasesSchema>;
+
+export function fontNames(fonts?: Readonly<Fonts>): Map<string, string> {
+  return new Map(Object.keys(fonts ?? {}).map(name => [name.toLowerCase(), name]));
+}
+
+export function directFontTarget(target: string, names: ReadonlyMap<string, string>): string | undefined {
+  if (target === 'diagram' || target === 'mono') return target;
+  return names.get(target.toLowerCase());
+}
+
+/** Resolve aliases against captured families or the two bundled references.
+ * An alias target never consults the alias table. */
+export function fontReferences(fonts?: Readonly<Fonts>, aliases?: Readonly<FontAliases>): Map<string, string> {
+  const names = fontNames(fonts);
+  const references = new Map(names);
+  for (const [name, target] of Object.entries(aliases ?? {})) {
+    const actual = directFontTarget(target, names);
+    if (actual) references.set(name.toLowerCase(), actual);
+  }
+  return references;
+}
+
 export function fontFace(bytes: Uint8Array, options: Partial<Pick<FontFace, 'weight' | 'italic'>> = {}): FontFace {
   if (bytes.byteLength > maxFaceBytes) throw new FontAssetError('A font face exceeds 16000000 decoded bytes.', true);
   const data = Buffer.from(bytes).toString('base64');

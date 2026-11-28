@@ -13,9 +13,10 @@ async function reviewFonts() {
 export async function registeredClassExample() {
   return diagram('class', {
     fonts: await reviewFonts(),
+    fontAliases: { 'Review Heading': 'Editorial' },
     textFormat: 'creole',
     title: 'Inspection register',
-    titleStyle: { text: { font: 'Editorial' } },
+    titleStyle: { text: { font: 'Review Heading' } },
   }).class('Register', 'Inspection register', { attributes: ['id: String', '<font:Editorial>batch: R107</font>'] })
     .class('Receipt').connect('Register','Receipt','association').build();
 }

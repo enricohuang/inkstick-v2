@@ -129,6 +129,9 @@
         "fonts": {
           "$ref": "#/$defs/Fonts"
         },
+        "fontAliases": {
+          "$ref": "#/$defs/FontAliases"
+        },
         "exportOptions": {
           "$ref": "#/$defs/ExportOptions"
         },
@@ -1190,6 +1193,9 @@
         "fonts": {
           "$ref": "#/$defs/Fonts"
         },
+        "fontAliases": {
+          "$ref": "#/$defs/FontAliases"
+        },
         "exportOptions": {
           "$ref": "#/$defs/ExportOptions"
         },
@@ -1411,6 +1417,9 @@
         },
         "fonts": {
           "$ref": "#/$defs/Fonts"
+        },
+        "fontAliases": {
+          "$ref": "#/$defs/FontAliases"
         },
         "exportOptions": {
           "$ref": "#/$defs/ExportOptions"
@@ -3706,6 +3715,15 @@
         "data"
       ],
       "additionalProperties": false
+    },
+    "FontAliases": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/FontName"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/FontName"
+      }
     },
     "ExportOptions": {
       "type": "object",

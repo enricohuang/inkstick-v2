@@ -18,6 +18,7 @@ import { getUmlBackend, isSupportedUmlVersion, supportedUmlVersions, type UmlBac
 import { activityDiagnostics } from './activity-policy.js';
 import { stateMachineDiagnostics } from './state-machine-policy.js';
 import { implementationDiagnostics } from './implementation-policy.js';
+import { directFontTarget, fontNames } from './fonts.js';
 
 export interface ValidationResult {
   ok: boolean;
@@ -29,6 +30,13 @@ export interface ValidationResult {
 export function validateModel(input: unknown): ValidationResult {
   const dataIssue = jsonDataDiagnostic(input);
   if (dataIssue) return { ok: false, diagnostics: [dataIssue] };
+  // The record parser omits this reserved property. Locate it before
+  // schema parsing so a supplied alias cannot disappear from the model.
+  if (input && typeof input === 'object' && 'fontAliases' in input && input.fontAliases &&
+      typeof input.fontAliases === 'object' && Object.hasOwn(input.fontAliases, '__proto__')) {
+    return { ok: false, diagnostics: [{ severity: 'error', code: 'font-alias-name', path: 'fontAliases.__proto__',
+      message: 'This font alias name is reserved by the JSON resource registry.', hint: 'Use a different logical family name.' }] };
+  }
   if (input && typeof input === 'object' && 'umlVersion' in input &&
       typeof input.umlVersion === 'string' && !isSupportedUmlVersion(input.umlVersion)) {
     return { ok: false, diagnostics: [{
@@ -59,6 +67,16 @@ export function validateModel(input: unknown): ValidationResult {
     }],
   };
   const diagnostics = richDisplayDiagnostics(diagram);
+  if (diagram.fontAliases) {
+    const names = fontNames(diagram.fonts);
+    for (const [name, target] of Object.entries(diagram.fontAliases)) {
+      const path = `fontAliases.${name}`;
+      if (names.has(name.toLowerCase())) diagnostics.push({ severity: 'error', code: 'font-alias-collision', path,
+        message: `Font alias "${name}" conflicts with a registered family.`, hint: 'Use a distinct alias name.' });
+      if (!directFontTarget(target, names)) diagnostics.push({ severity: 'error', code: 'font-alias-target', path,
+        message: `Font alias target "${target}" is not registered.`, hint: 'Target diagram, mono or a captured family directly.' });
+    }
+  }
   if (diagram.type === 'sequence') {
     const result = validateSequence(diagram, backend);
     return diagnostics.length

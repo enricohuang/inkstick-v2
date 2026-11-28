@@ -45,8 +45,13 @@ const tagName = (name: string) => {
   return normalized === 'strike' || normalized === 'del' ? 's' : normalized;
 };
 
-export function fontFamily(value: string, offset: number): string {
+type NamedFont = (name: string) => boolean;
+
+export function fontFamily(value: string, offset: number, knownFont?: NamedFont): string {
   const name = value.replace(/^"(.*)"$/, '$1');
+  // An explicit resource takes precedence over legacy display aliases
+  // such as Monospaced. The public parser still recognizes those aliases.
+  if (knownFont?.(name.trim())) return name.trim();
   if (/^(?:mono|monospaced|monospace|courier(?: new)?|inkstick mono)$/i.test(name)) return 'mono';
   if (/^(?:kalam|inkstick excalifont|excalifont|diagram)$/i.test(name)) return 'diagram';
   if (name.length > 200)
@@ -64,7 +69,7 @@ function isXmlCharacter(code: number): boolean {
     (code >= 0x10000 && code <= 0x10ffff);
 }
 
-function fontAttributes(source: string, offset: number): RichStyle | undefined {
+function fontAttributes(source: string, offset: number, knownFont?: NamedFont): RichStyle | undefined {
   const style: RichStyle = {};
   let remaining = source.trim();
   while (remaining) {
@@ -91,7 +96,7 @@ function fontAttributes(source: string, offset: number): RichStyle | undefined {
             'Use a valid Unicode character reference.', false);
           return String.fromCodePoint(code);
         });
-        style.font = fontFamily(family, offset);
+        style.font = fontFamily(family, offset, knownFont);
         break;
       }
       default:
@@ -103,7 +108,7 @@ function fontAttributes(source: string, offset: number): RichStyle | undefined {
   return style;
 }
 
-function legacyStyle(body: string, offset: number): { name: string; style: RichStyle } | undefined {
+function legacyStyle(body: string, offset: number, knownFont?: NamedFont): { name: string; style: RichStyle } | undefined {
   const head = /^[a-z]+/i.exec(body)?.[0];
   if (!head) return;
   const name = tagName(head);
@@ -127,9 +132,9 @@ function legacyStyle(body: string, offset: number): { name: string; style: RichS
   } else if (name === 'sub' || name === 'sup') {
     style.script = name;
   } else if (name === 'font') {
-    if (argument && colon) style.font = fontFamily(argument, offset);
+    if (argument && colon) style.font = fontFamily(argument, offset, knownFont);
     else if (argument) {
-      const attributes = fontAttributes(argument, offset);
+      const attributes = fontAttributes(argument, offset, knownFont);
       if (!attributes) return;
       style = attributes;
     }
@@ -164,10 +169,11 @@ function sameStyle(left: RichStyle, right: RichStyle): boolean {
 export interface RichTextContext {
   style: RichStyle;
   stack: { name: string; previous: RichStyle }[];
+  knownFont?: NamedFont;
 }
 
-export function createRichTextContext(): RichTextContext {
-  return { style: {}, stack: [] };
+export function createRichTextContext(knownFont?: NamedFont): RichTextContext {
+  return { style: {}, stack: [], ...(knownFont && { knownFont }) };
 }
 
 /** PlantUML Creole, “Emphasized text”, “Escape character”, “Special characters”
@@ -255,7 +261,7 @@ export function parseRichText(source: string, context: RichTextContext = createR
             continue;
           }
         }
-        const tag = body.startsWith('/') ? undefined : legacyStyle(body, index);
+        const tag = body.startsWith('/') ? undefined : legacyStyle(body, index, context.knownFont);
         if (tag) {
           open(tag.name, tag.style);
           index = end + 1;

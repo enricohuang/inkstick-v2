@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { namedColorNames } from './colors.js';
-import { FontNameSchema, FontsSchema } from './fonts.js';
+import { FontAliasesSchema, FontNameSchema, FontsSchema } from './fonts.js';
 import { JsonDataSchema } from './json-data.js';
 import { TextWidthsSchema } from './text-widths.js';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
@@ -351,6 +351,7 @@ const common = {
   theme: z.literal('paper').default('paper'),
   seed: z.number().int().min(1).max(2147483647).default(23),
   fonts: FontsSchema.optional(),
+  fontAliases: FontAliasesSchema.optional(),
   exportOptions: ExportOptionsSchema.optional(),
   pageStyle: PageStyleSchema.optional(),
   styleRules: z.array(StyleRuleSchema).optional(),

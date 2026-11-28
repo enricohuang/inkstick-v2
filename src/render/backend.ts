@@ -1,11 +1,11 @@
 import type { Diagram, TextFormat, TextWidths } from '../model.js';
 import type { PreprocessOptions } from '../preprocess/types.js';
 import type { Options } from 'roughjs/bin/core.js';
-import { excalidrawTextMetrics, inkstickTextMetrics, type TextMetrics } from './text.js';
+import { excalidrawTextMetrics, inkstickTextMetrics, monoTextMetrics, type TextMetrics } from './text.js';
 import { generateRoughOptions } from './vendor/excalidraw.js';
 import { formattedTextMetrics } from './rich-layout.js';
 import { textWidthMatcher } from '../text-widths.js';
-import type { Fonts } from '../fonts.js';
+import { fontReferences, type FontAliases, type Fonts } from '../fonts.js';
 import { registeredFontResolver } from './registered-fonts.js';
 
 export const rendererNames = ['inkstick', 'excalidraw'] as const;
@@ -33,15 +33,28 @@ export interface RenderingBackend {
 }
 
 export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOptions): RenderingBackend {
-  return getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths, true, diagram.fonts);
+  return getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths,
+    true, diagram.fonts, diagram.fontAliases);
 }
 
 export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain',
-  widths?: Readonly<TextWidths>, cjkFallback = false, fonts?: Readonly<Fonts>): RenderingBackend {
+  widths?: Readonly<TextWidths>, cjkFallback = false, fonts?: Readonly<Fonts>, aliases?: Readonly<FontAliases>): RenderingBackend {
   const match = widths && Object.keys(widths).length ? textWidthMatcher(widths) : undefined;
-  const resolveFont = fonts && Object.keys(fonts).length ? registeredFontResolver(fonts) : undefined;
-  const formatText = (text: TextMetrics) => formattedTextMetrics(match || cjkFallback || resolveFont
-    ? {...text,widthSamples:match,cjkFallback,resolveFont} : text, format);
+  const references = fontReferences(fonts, aliases);
+  const captured = fonts && Object.keys(fonts).length ? registeredFontResolver(fonts) : undefined;
+  const formatText = (text: TextMetrics) => {
+    const configured: TextMetrics = match || cjkFallback ? { ...text, widthSamples: match, cjkFallback } : text;
+    if (!references.size) return formattedTextMetrics(configured, format);
+    return formattedTextMetrics({ ...configured,
+      knownFont: family => references.has(family.toLowerCase()),
+      resolveFont(style) {
+        const target = style.font && references.get(style.font.toLowerCase());
+        if (target === 'diagram') return text;
+        if (target === 'mono') return monoTextMetrics();
+        if (target) return captured?.({ ...style, font: target });
+      },
+    }, format);
+  };
   if (name === 'excalidraw') {
     return {
       id: name,

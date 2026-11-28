@@ -1,7 +1,7 @@
 import { hasRichBlock, parseRichDocument } from '../rich-blocks.js';
 import { placeRichBlocks } from './rich-block-layout.js';
 import type { TextFormat } from '../model.js';
-import { escapeRichLiteral, fontFamily, parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
+import { createRichTextContext, escapeRichLiteral, fontFamily, parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
 import { fontStrokeWidth, requestedFontWeight, withTextAppearance } from '../text-appearance.js';
 import { cjkTextMetrics, FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, type TextMetrics } from './text.js';
 import { positionTabRuns } from './text-tabs.js';
@@ -142,7 +142,7 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
 }
 
 function compose(value: string, face: TextMetrics, size: number, defaults?: RichStyle): RichLayout {
-  const parsed = parseRichText(value);
+  const parsed = parseRichText(value, createRichTextContext(face.knownFont));
   const lines = newLines(parsed.runs).map(line => placeLine(line, face, size, defaults));
   return describeLines(lines, parsed.marked || value.includes('\t'));
 }
@@ -303,7 +303,7 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
   const richLine = (value: string, size = FONT_SIZE, defaults?: RichStyle) => compose(value, base, size, defaults);
   const richBlock = (value: string, size = FONT_SIZE, defaults?: RichStyle, wrapWidth = 0): RichLayout | undefined => {
     if (!hasRichBlock(value)) return;
-    const document = parseRichDocument(value);
+    const document = parseRichDocument(value, base.knownFont);
     const shape = (runs: RichRun[], rowSize = size, rowDefaults = defaults) => placeLine(runs, base, rowSize, rowDefaults);
     const lines = placeRichBlocks(document, size, shape, (runs, rowSize = size, width = wrapWidth) => {
       const rows = newLines(runs);
@@ -317,7 +317,7 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
     ...plain, richLine, richBlock,
     measure(value, size) { return richLine(value, size).width; },
     authoredLines(value, width, size, defaults) {
-      const parsed = parseRichText(value);
+      const parsed = parseRichText(value, createRichTextContext(base.knownFont));
       if (!defaults && !parsed.marked) return wrapMeasured(value, width, plain, size);
       const lines = newLines(parsed.runs);
       if (width === 0) return lines.map(serializeRow);

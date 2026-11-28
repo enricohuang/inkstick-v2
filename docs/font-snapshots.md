@@ -50,6 +50,15 @@ match case-insensitively. Each export assigns a deterministic name to
 the selected face from its bytes and style descriptors. This keeps
 unrelated drawings with the same authored font name independent.
 
+Use `fontAliases` to give a role a reusable name. The Class example
+binds `Review Heading` to `Editorial`. An alias can also target `diagram`
+or `mono` for the selected drawing style's primary or monospaced face.
+Give the alias a distinct name and point it directly to its target.
+
+```json
+{"fontAliases": {"Review Heading": "Editorial", "Code Sample": "mono"}}
+```
+
 PDF embeds selectable subsets and attaches `inkstick-registered-font-notices.txt`.
 EPS paints the captured outlines. The `eps:text` format encodes the
 same outlines as selectable Type 3 glyphs. EPS keeps font notices in

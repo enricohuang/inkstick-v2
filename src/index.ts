@@ -1,7 +1,7 @@
 export * from './model.js';
 export { JsonDataSchema, jsonData, jsonDataText, type JsonData } from './json-data.js';
-export { fontFace, fontFamily, FontFaceSchema, FontFamilySchema, FontsSchema, FontAssetError,
-  type FontFace, type FontFamily, type Fonts } from './fonts.js';
+export { fontFace, fontFamily, FontFaceSchema, FontFamilySchema, FontsSchema, FontAliasesSchema, FontAssetError,
+  type FontFace, type FontFamily, type Fonts, type FontAliases } from './fonts.js';
 export * from './uml.js';
 export { multiplicityContains, parseMultiplicity, type MultiplicityRange, type MultiplicityResult } from './multiplicity.js';
 export { DiagramError, formatDiagnostic, type Diagnostic, type SourceLocation, type SourceSpan, type SourceLog } from './diagnostics.js';
