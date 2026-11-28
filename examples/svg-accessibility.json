@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Dispatch workflow",
+  "description": "The dispatch desk issues a receipt",
+  "nodes": [
+    {"kind": "class", "id": "Desk"},
+    {"kind": "class", "id": "Receipt"}
+  ],
+  "edges": [
+    {"kind": "association", "from": "Desk", "to": "Receipt", "label": "issues"}
+  ],
+  "exportOptions": {
+    "svg": {
+      "title": "Dispatch desk and receipt",
+      "description": "The Desk class issues a Receipt"
+    }
+  }
+}

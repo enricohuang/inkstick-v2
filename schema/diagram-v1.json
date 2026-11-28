@@ -3660,6 +3660,9 @@
         },
         "pages": {
           "$ref": "#/$defs/ExportPages"
+        },
+        "svg": {
+          "$ref": "#/$defs/SvgExportOptions"
         }
       },
       "additionalProperties": false
@@ -4040,6 +4043,20 @@
         "columns",
         "rows"
       ],
+      "additionalProperties": false
+    },
+    "SvgExportOptions": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 8000
+        }
+      },
       "additionalProperties": false
     },
     "PageStyle": {

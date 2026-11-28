@@ -47,6 +47,9 @@ Use `actor` for a Sequence lifeline with a stick-figure heading. Try the
 An [intentional empty interaction](empty-interactions.md) uses adjacent
 UML markers after preprocessing or the canonical `emptyView` flag.
 
+[SVG accessibility text](svg-accessibility.md) can describe the
+exported drawing separately from its visible heading.
+
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.
 

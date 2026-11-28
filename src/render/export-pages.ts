@@ -2,6 +2,7 @@ import { colorHex } from '../colors.js';
 import type { ExportPages } from '../model.js';
 import type { RenderResult } from '../render.js';
 import type { ExportLayout } from './export-size.js';
+import { describeTiledSvg } from './svg-accessibility.js';
 
 /** A grid partitions the physical viewport after model zoom and DPI. */
 export interface PageGridLayout {
@@ -103,8 +104,9 @@ export function renderExportPage(image: RenderResult, grid: PageGridLayout, numb
   const border = grid.borderColor === undefined ? '' :
     `<rect x="${grid.margin - .5}" y="${grid.margin - .5}" width="${grid.cellWidth + 1}" height="${grid.cellHeight + 1}" fill="none" stroke="${grid.borderColor}" stroke-width="1"/>`;
   const densityAttr = density === undefined ? '' : ` data-export-dpi="${density}"`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${grid.width}" height="${grid.height}" viewBox="0 0 ${grid.width} ${grid.height}" data-renderer="${image.renderer}" data-page-number="${number}" data-page-count="${grid.count}"${densityAttr} role="img" aria-labelledby="inkstick-page-title">` +
-    `<title id="inkstick-page-title">Diagram page ${number} of ${grid.count}</title>` +
+  const description = describeTiledSvg(image.svg, number, grid.count);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${grid.width}" height="${grid.height}" viewBox="0 0 ${grid.width} ${grid.height}" data-renderer="${image.renderer}" data-page-number="${number}" data-page-count="${grid.count}"${densityAttr}${description.attributes}>` +
+    description.elements +
     `<defs><clipPath id="${clip}"><rect x="${grid.margin}" y="${grid.margin}" width="${clipWidth}" height="${clipHeight}"/></clipPath></defs>` +
     `<rect width="100%" height="100%" fill="${grid.externalColor ?? 'transparent'}"/>` +
     `<rect x="${grid.margin}" y="${grid.margin}" width="${grid.cellWidth}" height="${grid.cellHeight}" fill="${background}"/>` +

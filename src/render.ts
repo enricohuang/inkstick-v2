@@ -14,6 +14,7 @@ import { layoutSequencePage } from './render/sequence-pages.js';
 import { pageExportCount, registerPageSources, renderPageFromResult, type PageExportSummary } from './render/page-sources.js';
 import { sizeExport, type ExportLayout } from './render/export-size.js';
 import { svgToPng } from './render/png.js';
+import { describeDiagramSvg } from './render/svg-accessibility.js';
 
 export interface RenderResult {
   svg: string;
@@ -39,9 +40,10 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options);
   const sized = sizeExport(image, diagram.exportOptions);
+  const svg = describeDiagramSvg(sized.svg, diagram, renderer);
   const pages = diagram.exportOptions?.pages;
   const result: RenderResult = {
-    ...sized, ...(metadata && { svg: withSvgMetadata(sized.svg, metadata) }), renderer, diagnostics,
+    ...sized, svg: metadata ? withSvgMetadata(svg, metadata) : svg, renderer, diagnostics,
     ...(pages && { pagination: planExportPages(sized.width, sized.height, pages) }),
   };
   if (diagram.type === 'sequence') {
@@ -52,9 +54,10 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
       const { title, ...window } = layout.page!;
       const view = sequencePageDiagram(diagram, index + 1, count, title);
       const pageImage = sizeExport(renderSequenceLayout(view, layout, options), diagram.exportOptions);
+      const pageSvg = describeDiagramSvg(pageImage.svg, view, renderer);
       return {
         image: {
-          ...pageImage, ...(metadata && { svg: withSvgMetadata(pageImage.svg, metadata) }), renderer, diagnostics,
+          ...pageImage, svg: metadata ? withSvgMetadata(pageSvg, metadata) : pageSvg, renderer, diagnostics,
         },
         logical: { ...window, ...(view.title && { title: view.title }), units: 'whole-interaction logical SVG units' },
       };

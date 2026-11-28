@@ -302,8 +302,13 @@ export const ExportPagesSchema = z.strictObject({
   borderColor: ColorSchema.optional(),
 }).meta({ id: 'ExportPages' });
 export type ExportPages = z.infer<typeof ExportPagesSchema>;
+export const SvgExportOptionsSchema = z.strictObject({
+  title: text.optional(), description: text.optional(),
+}).meta({ id: 'SvgExportOptions' });
+export type SvgExportOptions = z.infer<typeof SvgExportOptionsSchema>;
 export const ExportOptionsSchema = z.strictObject({
   scale: ExportScaleSchema.optional(), dpi: z.number().positive().optional(), pages: ExportPagesSchema.optional(),
+  svg: SvgExportOptionsSchema.optional(),
 }).meta({ id: 'ExportOptions' });
 export type ExportOptions = z.infer<typeof ExportOptionsSchema>;
 
