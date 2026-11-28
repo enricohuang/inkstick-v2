@@ -283,3 +283,14 @@ npm run examples -- document-legacy-frame
 ```
 
 [Legacy frame example](../examples/document-legacy-frame.ink)
+
+The same legacy fields can appear on separate lines inside
+`skinparam title {` or `skinparam legend {`, with a closing brace on
+its own line. An unnamed `skinparam {` block can group the full
+field names. [PlantUML Skinparam](https://plantuml.com/skinparam)
+
+```sh
+npm run examples -- document-legacy-block
+```
+
+[Legacy block example](../examples/document-legacy-block.ink)

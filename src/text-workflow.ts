@@ -124,7 +124,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     if (conditionals.length === 0 && sizing.read(value, location)) continue;
     const styleEnd = pageStyles.readBlock(index, location);
     if (styleEnd !== undefined) {
-      if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
+      if (pageStyles.error) return { ok: false, diagnostics: [...pageStyles.diagnostics, pageStyles.error] };
       index = styleEnd;
       continue;
     }

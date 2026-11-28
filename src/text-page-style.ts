@@ -20,7 +20,11 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   timingdiagram: ['timing'],
 };
 const declaration = /^skinparam\s+(backgroundcolor|margin)(?:\s+(.*))?$/id;
-const flatAnnotationPaint = /^skinparam\s+(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle)(?:<<([^>]+)>>)?(?:\s+(.*))?$/id;
+const skinPrefix = /^skinparam\s+/i;
+const flatAnnotationPaint = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const annotationBlockHead = /^skinparam\s+(?:(?:title|header|footer|caption|legend)(?=\s|<|\{).*?)?\{/i;
+const annotationBlock = /^skinparam\s+(?:(title|header|footer|caption|legend)(?:<<([^<>]+)>>)?\s*)?\{$/i;
+const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 // Family detection and structural page splitting ignore stylesheet syntax.
 export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
@@ -35,7 +39,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
       if (!/<\/style>\s*$/i.test(value)) inside = 'style';
       return '';
     }
-    if (isPageBorderBlock(value)) {
+    if (isPageBorderBlock(value) || annotationBlock.test(value)) {
       inside = 'border';
       return '';
     }
@@ -44,7 +48,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 }
 
 export const isPageStyleDirective = (statement: string): boolean =>
-  declaration.test(statement) || flatAnnotationPaint.test(statement) || isPageBorderDirective(statement);
+  declaration.test(statement) || (skinPrefix.test(statement) && flatAnnotationPaint.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
  * CSS 2.1 §8.3 supplies the one-to-four-value side order. This source
@@ -75,7 +79,7 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
-    const metadata = flatAnnotationPaint.exec(statement);
+    const metadata = skinPrefix.test(statement) ? flatAnnotationPaint.exec(statement) : null;
     if (metadata) {
       this.readFlatAnnotationPaint(metadata, statement.length, location);
       return true;
@@ -110,6 +114,11 @@ export class TextPageStyles {
       this.error = this.syntax('A skinparam property needs a value.', valueLocation);
       return;
     }
+    this.assignLegacyFrame(role, key, value, location, valueLocation, stereotype);
+  }
+
+  private assignLegacyFrame(role: AnnotationRole, key: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, stereotype?: string): void {
     if ((role !== 'title' && role !== 'legend') || (key !== 'backgroundcolor' && key !== 'bordercolor' && key !== 'borderthickness')) {
       this.warning('This skinparam has no native annotation paint effect. Use a CSS annotation frame role.', location);
       return;
@@ -129,6 +138,7 @@ export class TextPageStyles {
    * https://plantuml.com/style-evolution */
   readBlock(start: number, location: SourceLocation): number | undefined {
     const opening = this.lines[start]!.trim();
+    if (annotationBlockHead.test(opening)) return this.readLegacyAnnotationBlock(start, opening, location);
     if (!styleOpen.test(opening)) {
       const end = this.border.readBlock(start, location);
       this.error = this.border.error;
@@ -172,6 +182,41 @@ export class TextPageStyles {
     else if (!this.error && this.lines[end]!.trim().toLowerCase() !== '</style>')
       this.error = this.syntax('</style> must close on its own line.', { line: end + 1, column: 1 });
     return end;
+  }
+
+  /** PlantUML “Skinparam command” permits a named property block.
+   * Each field keeps its own position. A block qualifier owns the
+   * declarations inside it, even when a field carries another label.
+   * https://plantuml.com/skinparam */
+  private readLegacyAnnotationBlock(start: number, opening: string, location: SourceLocation): number {
+    const match = annotationBlock.exec(opening);
+    if (!match) {
+      this.error = this.syntax('A skinparam block opens and closes on separate lines.', location);
+      return start;
+    }
+    const role = match[1]?.toLowerCase() as AnnotationRole | undefined;
+    for (let index = start + 1; index < this.lines.length; index++) {
+      const raw = this.lines[index]!, entry = raw.trim();
+      if (entry === '}') return index;
+      if (!entry || entry.startsWith("'")) continue;
+      const origin = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
+      const property = legacyProperty.exec(entry);
+      if (!property) {
+        this.error = this.syntax('Malformed skinparam block property or stereotype qualifier.', origin);
+        return index;
+      }
+      if (role) {
+        const at = { ...origin, column: origin.column + property.indices![3]![0] };
+        this.assignLegacyFrame(role, property[1]!.toLowerCase(), property[3]!, origin, at, (match[2] ?? property[2])?.trim());
+      } else {
+        const flat = flatAnnotationPaint.exec(entry);
+        if (flat) this.readFlatAnnotationPaint(flat, entry.length, origin);
+        else this.warning(`Unregistered skinparam ${property[1]} is accepted without an implemented effect.`, origin);
+      }
+      if (this.error) return index;
+    }
+    this.error = this.syntax('Unclosed skinparam block.', location, 'Close the skinparam block with } on its own line.');
+    return this.lines.length - 1;
   }
 
   finish(type: DiagramType, annotations: TextDocumentAnnotations['fields']): { styleRules?: StyleRule[]; pageStyle?: PageStyle } {

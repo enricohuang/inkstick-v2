@@ -124,7 +124,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     if (sizing.read(line, location)) continue;
     const styleEnd = pageStyles.readBlock(index, location);
     if (styleEnd !== undefined) {
-      if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
+      if (pageStyles.error) return { ok: false, diagnostics: [...pageStyles.diagnostics, pageStyles.error] };
       index = styleEnd;
       continue;
     }
