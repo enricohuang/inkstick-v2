@@ -104,6 +104,7 @@ const examples = new Map([
   ['runtime-calendar', 'runtime-calendar.ink'],
   ['runtime-sampling', 'runtime-sampling.ink'],
   ['runtime-context', 'runtime-context.ink'],
+  ['preprocess-string-labels', 'preprocess-string-labels.ink'],
   ['timing-gaps', 'timing-gaps.json'],
   ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],

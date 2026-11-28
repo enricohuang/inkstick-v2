@@ -103,6 +103,9 @@ Use the [preprocessing runtime functions](runtime-functions.md) for
 reproducible calendar captions, seeded selection, supplied variables
 and frontend versions.
 
+Use the [preprocessing string functions](scalar-builtins.md) to extract,
+search and normalize captions before parsing diagrams.
+
 ## Supply modules to MCP
 
 In `inkstick_validate` or `inkstick_render`, pass `preprocess: { sourceName,

@@ -3,6 +3,7 @@ import { ExpressionFailure } from './expression-failure.js';
 import { parseSourceInteger, sourceInteger as integer } from './integers.js';
 import { displayValue, JsonNumber, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
+import { stringBuiltins } from './string-builtins.js';
 
 export { ExpressionFailure } from './expression-failure.js';
 
@@ -31,8 +32,9 @@ const sourceFunctions: Readonly<Record<string, number>> = {
   '%intval': 1,
 };
 
-export const sourceFunctionNames = Object.keys(sourceFunctions);
-export const isSourceFunction = (name: string): boolean => isRuntimeFunction(name) || Object.hasOwn(sourceFunctions, name);
+export const sourceFunctionNames = [...Object.keys(sourceFunctions), ...stringBuiltins.keys()];
+export const isSourceFunction = (name: string): boolean =>
+  isRuntimeFunction(name) || Object.hasOwn(sourceFunctions, name) || stringBuiltins.has(name);
 
 function binary(op: Operator, left: SourceValue, right: SourceValue, offset: number): SourceValue {
   if (op === '&&' || op === '||') return Number(op === '&&' ? truth(left) && truth(right) : truth(left) || truth(right));
@@ -201,6 +203,14 @@ function evaluateSourceExpression(
       case 'call': {
         const { name, args, at } = node;
         if (isRuntimeFunction(name)) return runtime.evaluate(name, args.map(evaluate), at);
+        const textFunction = stringBuiltins.get(name);
+        if (textFunction) {
+          const count = textFunction.argumentCount;
+          const [minimum, maximum] = typeof count === 'number' ? [count, count] : count;
+          if (args.length < minimum || args.length > maximum)
+            throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
+          return textFunction.apply(args.map(evaluate), at);
+        }
         if (!isSourceFunction(name))
           throw new ExpressionFailure(`Unknown preprocessing function ${name}.`, at);
         if (args.length !== sourceFunctions[name])

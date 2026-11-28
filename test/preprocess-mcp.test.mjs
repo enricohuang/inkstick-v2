@@ -110,6 +110,14 @@ test('MCP keeps explicit variables and frontend version in its selected source d
   assert.equal(result.structuredContent.model.events[0].label, 'Evening 1.2.3 []');
 });
 
+test('MCP lowers nested string builtins before compiling the source diagram', async () => {
+  const diagram = 'A -> B: %upper(%substr("zone/locker", 0, %strpos("zone/locker", "/")))';
+  const result = await call('render', { diagram, format: 'svg' });
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(result.structuredContent.model, parseText(diagram));
+  assert.equal(result.structuredContent.model.events[0].label, 'ZONE');
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});
