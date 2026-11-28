@@ -1,4 +1,4 @@
-import type { TimingDiagram, TimingPoint, TimingTrack } from '../model.js';
+import type { TimingDiagram, TimingPoint, TimingTrack, TimingValue } from '../model.js';
 import { timingIntervals, timingStateLabel, timingValueAt, timingWindow, type TimingInterval } from '../timing.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type Point } from './canvas.js';
@@ -6,6 +6,10 @@ import { documentLayout, paintDocument } from './document.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 
 interface StateRow { name: string; lines: string[]; y: number; }
+interface TimingTrace {
+  kind: 'state' | 'gap';
+  points: Point[];
+}
 
 export interface TimingTrackLayout {
   id: string;
@@ -16,6 +20,8 @@ export interface TimingTrackLayout {
   stateY: Record<string, number>;
   points: Point[];
   intervals: TimingInterval[];
+  center: number;
+  traces?: TimingTrace[];
 }
 
 interface TimingCaption {
@@ -58,23 +64,30 @@ function measureTiming(diagram: TimingDiagram, text: TextMetrics): TimingLayout 
     const top = y;
     const caption = captions[index]!;
     y += caption.length * LINE_HEIGHT + 27;
+    const signalTop = y;
     const states = rows[index]!.map(row => {
       const height = Math.max((track.compact ?? diagram.compact) ? 28 : 38, row.lines.length * LINE_HEIGHT + 10);
       const placed = { ...row, y: y + height / 2 };
       y += height;
       return placed;
     });
+    if (!states.length) y += 38;
+    const center = (signalTop + y) / 2;
     const stateY = Object.fromEntries(states.map(state => [state.name, state.y]));
     const intervals = timingIntervals(track, diagram.duration, startTime);
-    const points = trackPoints(track, intervals, stateY, startTime, endTime, xAt, xOrigin + plotWidth);
+    const traces = trackTraces(track, intervals, stateY, center, startTime, endTime, xAt, xOrigin + plotWidth);
+    const points = traces.filter(trace => trace.kind === 'state').flatMap(trace => trace.points);
+    const ordinary = typeof track.initial === 'string' && track.changes.every(change => typeof change.state === 'string');
     const bottom = y;
     y += 28;
-    return { id: track.id, top, bottom, caption, states, stateY, points, intervals };
+    return { id: track.id, top, bottom, caption, states, stateY, points, intervals, center,
+      ...(ordinary ? {} : { traces }) };
   });
   const trackById = new Map(diagram.tracks.map((track, index) => [track.id, { track, layout: tracks[index]! }]));
   const point = ({ track, at }: TimingPoint): Point => {
     const placed = trackById.get(track)!;
-    return { x: xAt(at), y: placed.layout.stateY[timingValueAt(placed.track, at)]! };
+    const value = timingValueAt(placed.track, at);
+    return { x: xAt(at), y: valueY(value, placed.layout.stateY, placed.layout.center) };
   };
   const measureCaption = (event: TimingDiagram['messages'][number], maximum: number): TimingCaption => {
     const from = point(event.from);
@@ -100,20 +113,40 @@ function measureTiming(diagram: TimingDiagram, text: TextMetrics): TimingLayout 
     xOrigin, plotWidth, scale, plotBottom: y, tracks, ticks, constraints, messages };
 }
 
-function trackPoints(track: TimingTrack, intervals: TimingInterval[], stateY: Record<string, number>, start: number, end: number, xAt: (at: number) => number, right: number): Point[] {
-  if (start === end) {
-    const y = stateY[timingValueAt(track, start)]!;
-    return [{ x: xAt(start), y }, { x: right, y }];
+function valueY(state: TimingValue, stateY: Readonly<Record<string, number>>, center: number): number {
+  return typeof state === 'string' ? stateY[state]! : center;
+}
+
+function trackTraces(
+  track: TimingTrack, intervals: TimingInterval[], stateY: Readonly<Record<string, number>>,
+  center: number, start: number, end: number, xAt: (at: number) => number, right: number,
+): TimingTrace[] {
+  const traces: TimingTrace[] = [];
+  let current: TimingTrace | undefined;
+  const add = (state: TimingValue, from: number, to: number) => {
+    const kind = typeof state === 'string' ? 'state' : state.kind;
+    // A gap or hidden interval interrupts its neighboring solid traces.
+    // Drawing one continuous path would imply an unprovided state change.
+    if (kind === 'hidden') {
+      current = undefined;
+      return;
+    }
+    const y = valueY(state, stateY, center);
+    if (current?.kind !== kind) {
+      current = { kind, points: [] };
+      traces.push(current);
+    }
+    const last = current.points.at(-1);
+    if (!last || last.y !== y || last.x !== from) current.points.push({ x: from, y });
+    if (to !== from) current.points.push({ x: to, y });
+  };
+  if (start === end) add(timingValueAt(track, start), xAt(start), right);
+  else {
+    for (const interval of intervals) add(interval.state, xAt(interval.from), xAt(interval.to));
+    // A value assigned at the right boundary is still visible at that instant.
+    add(timingValueAt(track, end), xAt(end), xAt(end));
   }
-  const points: Point[] = [];
-  for (const interval of intervals) {
-    const y = stateY[interval.state]!;
-    if (points.at(-1)?.y !== y) points.push({ x: xAt(interval.from), y });
-    points.push({ x: xAt(interval.to), y });
-  }
-  const terminal = stateY[timingValueAt(track, end)]!;
-  if (points.at(-1)?.y !== terminal) points.push({ x: xAt(end), y: terminal });
-  return points;
+  return traces;
 }
 
 export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}) {
@@ -133,7 +166,14 @@ export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}
           row.lines.forEach((line, lineIndex) => canvas.text(line, xOrigin - 12, row.y + (lineIndex - row.lines.length / 2) * LINE_HEIGHT, 14, 'right'));
           canvas.line([{ x: xOrigin, y: row.y }, { x: right, y: row.y }], `${key}:guide:${index}`, true);
         }
-        canvas.line(track.points, `${key}:trace`);
+        if (track.traces === undefined) canvas.line(track.points, `${key}:trace`);
+        else track.traces.forEach(({ kind, points }, index) => {
+          const traceKey = `${key}:trace:${index}`;
+          canvas.group(`data-timing-trace="${kind}"`, () => {
+            if (points.length === 1) canvas.ellipse(points[0]!, 6, 6, traceKey, true);
+            else canvas.line(points, traceKey, kind === 'gap');
+          });
+        });
       });
     }
     // UML 2.5.1 §17.11.1.1 places a message's endpoints on the corresponding lifelines.

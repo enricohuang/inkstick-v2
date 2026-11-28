@@ -2,7 +2,7 @@ import { messageLifecycle } from './sequence-messages.js';
 import { sequenceControlDiagnostics } from './sequence-controls.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
-import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram } from './model.js';
+import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { containerKinds, notation, umlPortOwners } from './registry.js';
 import { timingWindow } from './timing.js';
 import { supportedUmlVersions } from './uml.js';
@@ -482,8 +482,8 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
     ids.add(track.id);
     const states = new Set(track.states);
     if (states.size !== track.states.length) add('duplicate-state', `${path}.states`, 'State names must be unique within a track.');
-    const checkState = (state: string, field: string) => {
-      if (!states.has(state)) add('unknown-state', field, `Unknown state "${state}".`);
+    const checkState = (state: TimingValue, field: string) => {
+      if (typeof state === 'string' && !states.has(state)) add('unknown-state', field, `Unknown state "${state}".`);
     };
     checkState(track.initial, `${path}.initial`);
     let previous = -Infinity;

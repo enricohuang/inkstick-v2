@@ -144,3 +144,9 @@ Sequence can display different send and receive rows through a named spacing
 point. An Execution interval can identify its start and finish with a shared
 key. Both features preserve authored occurrence order and use measured rows.
 [Delayed confirmation](../examples/sequence-receive-rows.json)
+
+A categorical Timing track can contain explicit gaps and hidden spans.
+Gaps preserve the authored time range with a dashed trace. Hidden spans
+leave the same time range clear. Solid state traces resume at the next
+authored change.
+[Observer coverage](../examples/timing-gaps.json)

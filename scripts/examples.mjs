@@ -37,6 +37,7 @@ const examples = new Map([
   ['state-regions', 'state-regions.json'],
   ['state-text', 'state.ink'],
   ['timing', 'timing.json'],
+  ['timing-gaps', 'timing-gaps.json'],
   ['use-case', 'use-case.json'],
   ['use-case-text', 'use-case.ink'],
 ]);

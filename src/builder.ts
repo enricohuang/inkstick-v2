@@ -259,7 +259,7 @@ export class TimingBuilder {
     this.data = { ...options, type: 'timing', tracks: [], constraints: [], messages: options.messages ?? [] };
   }
 
-  track(id: string, label: string, states: string[], initial: string): this {
+  track(id: string, label: string, states: string[], initial: TimingInput['tracks'][number]['initial']): this {
     return this.signal({ id, label, states, initial });
   }
 

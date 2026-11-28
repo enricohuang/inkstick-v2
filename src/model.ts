@@ -305,7 +305,11 @@ export type SequenceDiagram = z.infer<typeof SequenceSchema>;
 export type SequenceInput = z.input<typeof SequenceSchema>;
 
 export const timingModes = ['robust'] as const;
-export const TimingValueSchema = text.min(1);
+// An authored gap is an interval with unspecified state. A hidden interval
+// omits its trace. Both preserve the time domain and other tracks' positions.
+export const TimingValueSchema = z.union([
+  text.min(1), z.strictObject({ kind: z.literal('gap') }), z.strictObject({ kind: z.literal('hidden') }),
+]);
 export type TimingValue = z.infer<typeof TimingValueSchema>;
 export const TimingPointSchema = z.strictObject({ track: id, at: z.number() });
 export type TimingPoint = z.infer<typeof TimingPointSchema>;

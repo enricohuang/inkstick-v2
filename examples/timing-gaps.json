@@ -1,0 +1,33 @@
+{
+  "type": "timing",
+  "title": "Pickup observer coverage",
+  "seed": 37,
+  "startTime": 10,
+  "duration": 18,
+  "unit": "ms",
+  "tracks": [
+    {
+      "id": "door",
+      "label": "Door condition",
+      "states": ["locked", "releasing"],
+      "initial": { "kind": "gap" },
+      "changes": [
+        { "at": 12, "state": "locked" },
+        { "at": 16, "state": "releasing" },
+        { "at": 20, "state": { "kind": "hidden" } },
+        { "at": 23, "state": "locked" },
+        { "at": 26, "state": { "kind": "gap" } }
+      ]
+    },
+    {
+      "id": "inspection",
+      "label": "Auxiliary observer",
+      "states": [],
+      "initial": { "kind": "gap" },
+      "changes": [{ "at": 16, "state": { "kind": "hidden" } }]
+    }
+  ],
+  "messages": [
+    { "from": { "track": "door", "at": 16 }, "to": { "track": "inspection", "at": 18 }, "label": "pickup accepted" }
+  ]
+}

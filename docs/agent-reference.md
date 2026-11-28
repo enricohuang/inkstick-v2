@@ -316,3 +316,10 @@ Use `describeNativeTiming` for qualified StateInvariant, observation and
 temporal-bound identities. Keep interval literals as exact native atoms
 and keep symbolic captions as passive data.
 [Native Timing example](../examples/semantic/locker-timing-facts.mjs)
+
+### Timing gaps
+
+Use `{kind: "gap"}` for an interval whose state is unspecified and
+`{kind: "hidden"}` to omit the trace for an interval. Put either value
+in `initial` or in a change's `state` and keep the same time domain.
+[Observer coverage example](../examples/timing-gaps.json)
