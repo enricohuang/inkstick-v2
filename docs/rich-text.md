@@ -23,3 +23,12 @@ tag or an unpaired Creole marker stays literal. Open legacy tags may
 span multiple lines. Unicode escapes decode decimal and hex spellings
 that can be represented in XML 1.0.
 [PlantUML Creole](https://plantuml.com/creole) · [XML 1.0 Fifth Edition §2.2](https://www.w3.org/TR/xml/#charsets)
+
+## Inline links
+
+An inline link uses `[[target label]]` or `[[target{Tooltip} label]]`.
+The target is the printed text when the label is omitted. A tooltip without
+a target can use `[[{Tooltip} label]]`. Quote a target with braces or spaces.
+The parser preserves the link label literally and returns its target and
+tooltip in the run's metadata. Link parsing makes no network requests.
+[PlantUML hyperlink format](https://plantuml.com/link)

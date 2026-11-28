@@ -1,0 +1,90 @@
+export interface Hyperlink {
+  href?: string;
+  tooltip?: string;
+}
+
+interface LabelledLink {
+  link: Hyperlink;
+  label: string;
+  end: number;
+  empty?: boolean;
+  literal?: boolean;
+}
+
+export class HyperlinkError extends Error {
+  constructor(message: string, readonly offset: number, readonly hint: string) { super(message); }
+}
+
+export function supportedHyperlinkTarget(href: string): boolean {
+  const target = href.trim();
+  const hasScheme = /^[a-z][\w+.-]*:/i.test(target);
+  return (!href || !!target) && !/[\u0000-\u001f\u007f]/.test(href) &&
+    (!hasScheme || /^(?:https?|mailto|ftp):/i.test(target) || /^latex:\/\/.+/i.test(target));
+}
+
+function unquotedTooltip(body: string): { open: number; close: number } | undefined {
+  const first = body.indexOf('{');
+  const firstSpace = body.search(/\s/);
+  const afterSpace = firstSpace < 0 ? -1 : body.slice(firstSpace).search(/\S/);
+  const tokenEnd = afterSpace < 0 ? body.length : firstSpace + afterSpace;
+  if (first >= 0 && first <= tokenEnd && body.endsWith('}'))
+    return { open: first, close: body.length - 1 };
+
+  let open = -1;
+  for (let cursor = 0; cursor < body.length; cursor++) {
+    if (body[cursor] === '{') open = cursor;
+    if (body[cursor] !== '}') continue;
+    if (open >= 0 && open <= tokenEnd && /\s/.test(body[cursor + 1] ?? ''))
+      return { open, close: cursor };
+    open = -1;
+  }
+}
+
+/** PlantUML “Using Hyperlinks”, Format definition and Links contained
+ * curly bracket sections, https://plantuml.com/link. */
+export function parseInlineLink(source: string, start: number): LabelledLink | undefined {
+  const close = source.indexOf(']]', start + 2);
+  if (close < 0) return;
+  const end = close + 2, body = source.slice(start + 2, close).trim();
+  const literal = { link: {}, label: '', end, literal: true };
+  let href = '', tooltip: string | undefined, label = '';
+
+  if (body.startsWith('"')) {
+    const quote = body.indexOf('"', 1);
+    if (quote < 0) return literal;
+    href = body.slice(1, quote);
+    let next = quote + 1;
+    if (body[next] === '{') {
+      const brace = body.indexOf('}', next + 1);
+      if (brace < 0 || body.slice(next + 1, brace).includes('{')) return literal;
+      tooltip = body.slice(next + 1, brace);
+      next = brace + 1;
+    }
+    if (next < body.length && !/\s/.test(body[next]!)) return literal;
+    label = body.slice(next).trimStart();
+  } else {
+    // A complete {tooltip} must touch a URL token and end at a label
+    // boundary. Other braces belong to the literal target.
+    const span = unquotedTooltip(body);
+    if (span) {
+      href = body.slice(0, span.open).trimEnd();
+      tooltip = body.slice(span.open + 1, span.close);
+      label = body.slice(span.close + 1).trimStart();
+    } else {
+      const boundary = body.search(/\s/);
+      href = boundary < 0 ? body : body.slice(0, boundary);
+      label = boundary < 0 ? '' : body.slice(boundary).trimStart();
+    }
+  }
+
+  if (!supportedHyperlinkTarget(href))
+    throw new HyperlinkError('This hyperlink target is not supported.', start,
+      'Use HTTP(S), mailto, FTP, latex://anchor, a fragment or a relative document link.');
+  return {
+    link: {
+      ...(href && { href }),
+      ...(tooltip !== undefined && { tooltip: tooltip.replace(/\\n/g, '\n') }),
+    },
+    label, end, ...(!href && tooltip === undefined && !label && { empty: true }),
+  };
+}

@@ -1,4 +1,5 @@
 import { colorHex } from './colors.js';
+import { HyperlinkError, parseInlineLink } from './hyperlinks.js';
 
 export interface RichStyle {
   bold?: boolean;
@@ -14,6 +15,8 @@ export interface RichStyle {
   font?: string;
   size?: number;
   script?: 'sub' | 'sup';
+  href?: string;
+  tooltip?: string;
 }
 
 export interface RichRun { text: string; style: RichStyle }
@@ -163,15 +166,16 @@ export function parseRichText(source: string): RichText {
   const runs: RichRun[] = [];
   const stack: { name: string; previous: RichStyle }[] = [];
   const decimals = /&#(\d+);/y;
+  const lastLinkEnd = source.lastIndexOf(']]');
   let marked = false;
   let style: RichStyle = {};
   let lastStyle: RichStyle | undefined;
-  const append = (value: string) => {
+  const append = (value: string, formatting = style) => {
     if (!value) return;
     const last = runs.at(-1);
-    if (last && (lastStyle === style || sameStyle(last.style, style))) last.text += value;
-    else runs.push({ text: value, style: { ...style } });
-    lastStyle = style;
+    if (last && (lastStyle === formatting || sameStyle(last.style, formatting))) last.text += value;
+    else runs.push({ text: value, style: { ...formatting } });
+    lastStyle = formatting;
   };
   const open = (name: string, change: RichStyle) => {
     if (stack.length >= 40)
@@ -199,6 +203,31 @@ export function parseRichText(source: string): RichText {
       append(source[index + 1]!);
       marked = true;
       index += 2;
+      continue;
+    }
+
+    if (pair === '[[' && lastLinkEnd >= index + 2) {
+      // An extra opening bracket surrounds the inline link literally.
+      // Whole-member links are processed separately from display captions.
+      if (source[index + 2] === '[') {
+        append('[');
+        index++;
+        continue;
+      }
+      let link;
+      try {
+        link = parseInlineLink(source, index)!;
+      } catch (error) {
+        if (!(error instanceof HyperlinkError)) throw error;
+        throw new RichTextError(error.message, error.offset, error.hint);
+      }
+      const { href, tooltip } = link.link;
+      if (link.empty || link.literal) append(source.slice(index, link.end));
+      else append(link.label || href || '', {
+        ...style, ...(href && { href, underline: true }), ...(tooltip !== undefined && { tooltip }),
+      });
+      marked ||= !link.empty;
+      index = link.end;
       continue;
     }
 
