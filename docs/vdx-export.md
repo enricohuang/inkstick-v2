@@ -50,6 +50,22 @@ Each address is a passive shape property. Tooltip-only regions stay in the
 source. Activation depends on the drawing reader.
 [Microsoft Visio 2003 SDK, Hyperlink row](https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa195695%28v%3Doffice.11%29) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+Render one drawing per selected document or page from the CLI, SDK, or MCP.
+
+```sh
+inkstick render examples/visio-documents.ink --document handoff --page 2 --metadata -o handoff.vdx
+node examples/visio-pages.mjs 2 > handoff.vdx
+```
+
+`iterateVdxDocuments(input, { document, page, metadata })` streams named
+drawings through the ordinary document and page planner.
+`renderVdxDocuments` collects up to 256 drawings by default.
+Request `pages: 'whole'` for one drawing per document. Use
+`format: 'vdx'` with `inkstick_render` for `.vdx` resources with
+MIME type `application/vnd.visio`, physical inches, counts and fallback
+records. Optional metadata carries the selected canonical model and its
+document identity.
+
 The drawing uses the Visio 2003 core schema, with cubic curves expressed as
 NURBS geometry rows. Author and edit UML using Inkstick's canonical JSON.
 [Microsoft Visio 2003 SDK, Geom element](https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa197729%28v%3Doffice.11%29) · [Microsoft ShapeSheet NURBS function](https://learn.microsoft.com/en-us/office/client-developer/visio/nurbs-function)

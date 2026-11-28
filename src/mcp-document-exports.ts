@@ -133,6 +133,7 @@ export async function renderMcpDocumentSet(
       ...(encoded[0]!.pageExports && { pageExports: encoded[0]!.pageExports }),
       ...(format === 'map' || isPrintExportFormat(format) ? {
         ...(encoded[0]!.imageMap && { imageMap: encoded[0]!.imageMap }),
+        ...(encoded[0]!.vdx && { vdx: encoded[0]!.vdx }),
         ...(encoded[0]!.outputUnits && { outputUnits: encoded[0]!.outputUnits }),
         pages: descriptions,
         ...('page' in encoded[0]! && { page: encoded[0]!.page }),

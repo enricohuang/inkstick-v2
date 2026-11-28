@@ -415,3 +415,11 @@ Use `renderPdf` to compose selected diagram pages into one booklet.
 Request `format: "pdf"` from CLI or `inkstick_render` for one PDF resource
 per view. Set `metadata: true` to attach the selected canonical model and
 recoverable source. [PDF guide](pdf-export.md)
+
+### Visio XML output
+
+Use `renderVdx` for one drawing and `iterateVdxDocuments` or
+`renderVdxDocuments` for named selections. CLI and `inkstick_render`
+accept `format: "vdx"`. Each result is in Visio inches and includes
+measured editable paths plus separately reported media fallbacks.
+[Visio XML guide](vdx-export.md)

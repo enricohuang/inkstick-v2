@@ -73,7 +73,7 @@ const usage = `Inkstick — declarative UML diagrams
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
-  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
+  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
@@ -777,7 +777,10 @@ async function main(): Promise<void> {
       const scale = values.scale === undefined ? 1 : Number(values.scale);
       for await (const result of iterateDocumentExports(checked.documentSet, options)) {
         const data = await encodeSvgExport(result.svg, options.format ?? 'svg', scale);
-        await writeOutput(data.data, destinations.get(result.artifact.number), values.overwrite);
+        const path = destinations.get(result.artifact.number);
+        await writeOutput(data.data, path, values.overwrite);
+        if (path && options.format === 'vdx')
+          process.stderr.write(`Rendered ${data.width} × ${data.height} in → ${path}\n`);
         for (const row of result.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
       }
     }
@@ -843,7 +846,7 @@ async function main(): Promise<void> {
   const scale = values.scale === undefined ? 1 : Number(values.scale);
   const { data, width, height, outputUnits } = await encodeSvgExport(image.svg, format, scale);
   await writeOutput(data, output, values.overwrite);
-  if (output) process.stderr.write(`Rendered ${width} × ${height}${outputUnits ? ' pt' : ''} → ${output}\n`);
+  if (output) process.stderr.write(`Rendered ${width} × ${height}${outputUnits === 'Visio inches' ? ' in' : outputUnits ? ' pt' : ''} → ${output}\n`);
 }
 
 await main().catch((error: unknown) => {

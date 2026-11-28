@@ -247,6 +247,7 @@ export function createDiagramServer(): McpServer {
         formats: exportFormats,
         pdf: { reference: 'docs/pdf-export.md', vector: true, units: 'PDF points (1/72 inch)',
           metadata: 'Passive JSON attachments', text: 'Selectable authored captions' },
+        vdx: { reference: 'docs/vdx-export.md', format: 'vdx', units: 'Visio inches', geometry: 'Editable paths with scoped PNG islands' },
         eps: { reference: 'docs/eps-export.md', textModes: ['outlines', 'selectable'], units: 'PostScript points (1/72 inch)' },
         text: {
           formats: textExportFormats, units: 'terminal cells', families: diagramTypes,
@@ -443,6 +444,7 @@ export function createDiagramServer(): McpServer {
         scale: format === 'png' || format === 'map' ? scale : 1, diagnostics: [...result.diagnostics, ...image.diagnostics],
         model: result.diagram, document: image.document, ...(image.export && { export: image.export }),
         ...(encoded.imageMap && { imageMap: encoded.imageMap }),
+        ...(encoded.vdx && { vdx: encoded.vdx }),
         ...(encoded.outputUnits && { outputUnits: encoded.outputUnits }),
         documentUnits: 'Logical SVG units before model export sizing and PNG raster scale',
       };

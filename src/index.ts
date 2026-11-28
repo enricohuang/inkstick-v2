@@ -25,6 +25,7 @@ export {
   renderVdx, svgToVdx, svgVdxViewport, vdxNamespace, vdxMimeType, maxVdxPageInches,
   type VdxOptions, type VdxViewport, type VdxResult, type VdxRenderResult, type VdxFallback,
 } from './render/vdx.js';
+export { iterateVdxDocuments, renderVdxDocuments } from './render/vdx-documents.js';
 export { imageMapMimeType, renderImageMap, renderMappedPng, svgToImageMap,
   type ImageMapArea, type ImageMapOptions, type ImageMapRenderResult, type ImageMapResult, type MappedPngResult,
 } from './render/image-map.js';

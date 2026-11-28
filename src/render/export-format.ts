@@ -1,11 +1,12 @@
 import { svgEpsViewport, svgToEps } from './eps.js';
 import { svgPdfViewport, svgToPdf } from './pdf.js';
 import { imageMapMimeType, svgToImageMap } from './image-map.js';
+import { svgToVdx } from './vdx.js';
 import { svgToPng } from './png.js';
 import { svgPhysicalViewport } from './svg-viewport.js';
 import { textExportFormats, type TextExportFormat } from './terminal-canvas.js';
 
-const svgExportFormats = ['svg', 'png', 'map', 'pdf', 'eps', 'eps:text'] as const;
+const svgExportFormats = ['svg', 'png', 'map', 'pdf', 'eps', 'eps:text', 'vdx'] as const;
 type SvgExportFormat = typeof svgExportFormats[number];
 export const exportFormats = [...svgExportFormats, 'scxml', 'xmi', ...textExportFormats] as const;
 export type ExportFormat = typeof exportFormats[number];
@@ -17,8 +18,8 @@ export function isEpsExportFormat(format: string): format is 'eps' | 'eps:text' 
   return format === 'eps' || format === 'eps:text';
 }
 
-export function isPrintExportFormat(format: string): format is 'eps' | 'eps:text' | 'pdf' {
-  return format === 'pdf' || isEpsExportFormat(format);
+export function isPrintExportFormat(format: string): format is 'eps' | 'eps:text' | 'pdf' | 'vdx' {
+  return format === 'pdf' || format === 'vdx' || isEpsExportFormat(format);
 }
 
 export function isTextExportFormat(format: string | undefined): format is TextExportFormat {
@@ -39,6 +40,12 @@ export async function encodeSvgExport(svg: string, format: SvgExportFormat, scal
   if (format === 'pdf') {
     const { width, height, units } = svgPdfViewport(svg);
     return { data: await svgToPdf(svg), mimeType: 'application/pdf', width, height, outputUnits: units };
+  }
+  if (format === 'vdx') {
+    const { xml, width, height, units, mimeType, shapeCount, pathCount, glyphCount, linkCount, fallbacks } = svgToVdx(svg);
+    return { data: xml, mimeType, width, height, outputUnits: units, vdx: {
+      shapeCount, pathCount, glyphCount, linkCount, fallbacks,
+    } };
   }
   if (isEpsExportFormat(format)) {
     const { width, height, units } = svgEpsViewport(svg);
