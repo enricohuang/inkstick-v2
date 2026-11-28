@@ -22,7 +22,8 @@ import {
   parseSemanticXmiExtensions, prepareSemanticXmiExportArtifacts, prepareSemanticXmiImportArtifacts,
   selectSemanticXmiProfile, semanticXmiProfiles,
 } from './semantic/semantic-xmi-artifacts.js';
-import { encodeSvgExport } from './render/export-format.js';
+import { exportScxml, scxmlProfiles } from './export/scxml.js';
+import { encodeSvgExport, exportFormats } from './render/export-format.js';
 
 const usage = `Inkstick — declarative UML diagrams
 
@@ -49,7 +50,8 @@ const usage = `Inkstick — declarative UML diagrams
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
-  inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png] [--scale NUMBER] [--renderer inkstick|excalidraw]
+  inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png|scxml] [--scale NUMBER] [--renderer inkstick|excalidraw]
+    SCXML options: --scxml-profile diagram|statechart, --metadata and --json.
 `;
 
 async function readSourceText(input: string, strictUtf8 = false): Promise<string> {
@@ -67,7 +69,10 @@ async function readSourceText(input: string, strictUtf8 = false): Promise<string
 async function readSource(input: string): Promise<unknown> {
   const extension = extname(input).toLowerCase();
   const source = await readSourceText(input);
-  const json = extension === '.json' || (!['.ink', '.puml', '.uml'].includes(extension) && /^[\s\uFEFF]*[\[{]/.test(source));
+  // An initial State marker can be the first token of a stdin document.
+  const stateInitial = source.trimStart().startsWith('[*]');
+  const json = extension === '.json' ||
+    (!stateInitial && !['.ink', '.puml', '.uml'].includes(extension) && /^[\s\uFEFF]*[\[{]/.test(source));
   if (!json) return source;
   try {
     return JSON.parse(source.replace(/^\uFEFF/, ''));
@@ -146,6 +151,8 @@ async function main(): Promise<void> {
       json: { type: 'boolean' },
       output: { type: 'string', short: 'o' },
       format: { type: 'string' },
+      metadata: { type: 'boolean' },
+      'scxml-profile': { type: 'string' },
       scale: { type: 'string' },
       renderer: { type: 'string' },
       overwrite: { type: 'boolean', default: false },
@@ -495,7 +502,13 @@ async function main(): Promise<void> {
     throw new Error('The --format, --renderer and --scale flags apply to render.');
   }
 
-  if (values.json && command !== 'validate') throw new Error('The --json option applies to validate.');
+  const format = values.format ?? (values.output ? extname(values.output).slice(1) : 'svg');
+  const scxml = command === 'render' && format === 'scxml';
+  if (values.json && command !== 'validate' && !scxml)
+    throw new Error('The --json option applies to validate and SCXML render diagnostics.');
+  if (!scxml && (values['scxml-profile'] !== undefined || values.metadata))
+    throw new Error('--scxml-profile and --metadata apply to SCXML export.');
+
   const source = await readSource(input);
   if (command === 'validate') {
     const { ok, diagnostics } = validate(source);
@@ -505,13 +518,32 @@ async function main(): Promise<void> {
     if (!ok) process.exitCode = 1;
     return;
   }
-  const { ok, diagram: model, diagnostics } = validate(source);
-  const located = diagnostics.map(diagnostic => ({
+  const atSource = (diagnostic: Parameters<typeof formatDiagnostic>[0]) => ({
     ...diagnostic,
-    ...(diagnostic.location && { location: {
-      ...diagnostic.location, file: input === '-' ? '<stdin>' : input,
-    } }),
-  }));
+    ...(diagnostic.location && {
+      location: { ...diagnostic.location, file: input === '-' ? '<stdin>' : input },
+    }),
+  });
+  if (scxml) {
+    const profile = z.enum(scxmlProfiles).default('diagram').parse(values['scxml-profile']);
+    let result: ReturnType<typeof exportScxml>;
+    try {
+      result = exportScxml(source, { profile, metadata: values.metadata });
+    } catch (error) {
+      if (error instanceof DiagramError) throw new DiagramError(error.diagnostics.map(atSource));
+      throw error;
+    }
+    const output = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.scxml');
+    await writeOutput(result.xml, output, values.overwrite);
+    if (result.diagnostics.length) {
+      const diagnostics = result.diagnostics.map(atSource);
+      process.stderr.write((values.json ? JSON.stringify({ diagnostics })
+        : diagnostics.map(formatDiagnostic).join('\n')) + '\n');
+    }
+    return;
+  }
+  const { ok, diagram: model, diagnostics } = validate(source);
+  const located = diagnostics.map(atSource);
   if (!ok || !model) throw new DiagramError(located);
   for (const diagnostic of located) process.stderr.write(formatDiagnostic(diagnostic) + '\n');
 
@@ -519,8 +551,8 @@ async function main(): Promise<void> {
     await writeOutput(JSON.stringify(model, null, 2) + '\n', values.output, values.overwrite);
     return;
   }
-  const format = values.format ?? (values.output ? extname(values.output).slice(1) : 'svg');
-  if (format !== 'svg' && format !== 'png') throw new Error('Output format must be svg or png.');
+  if (format !== 'svg' && format !== 'png')
+    throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
   const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + `.${format}`;
   const output = values.output ?? defaultOutput;
   const image = await render(model, { renderer: values.renderer });
@@ -546,6 +578,10 @@ await main().catch((error: unknown) => {
     process.exitCode = inconclusive ? 2 : 1;
     return;
   }
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  if (error instanceof DiagramError && process.argv.includes('--json')) {
+    process.stderr.write(JSON.stringify({ ok: false, diagnostics: error.diagnostics }) + '\n');
+  } else {
+    process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n');
+  }
   process.exitCode = 1;
 });

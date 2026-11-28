@@ -234,6 +234,9 @@ node examples/semantic/locker-profile-application-authoring.mjs --svg > audited.
 The [typed native authoring guide](docs/native-js-authoring.txt) shows how
 qualified aliases resolve and how to select a Profile base role.
 
+The [SCXML guide](docs/statechart-export.md) shows how to export State
+diagrams and event-only statecharts through the SDK, CLI and MCP.
+
 ## Verify and package locally
 
 ```sh

@@ -10,6 +10,7 @@ import {
   implementedMetamodelReleases, implementedStructuralSemanticReleases, maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
   supportedUmlVersions, validate, type Diagnostic,
 } from './index.js';
+import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { encodeSvgExport, exportFormats } from './render/export-format.js';
 import {
   prepareSemanticXmiExportArtifacts, prepareSemanticXmiImportArtifacts, semanticXmiProfiles,
@@ -135,7 +136,14 @@ export function createDiagramServer(): McpServer {
       default: 'inkstick', supported: rendererNames,
       selection: 'renderer argument to inkstick_render; independent of theme and UML version',
     },
-    exports: { formats: exportFormats },
+    exports: {
+      formats: exportFormats,
+      scxml: {
+        profiles: scxmlProfiles, families: ['state'], reference: 'docs/statechart-export.md',
+        coordinates: false,
+        execution: 'Passive diagram export or event-only statechart mapping',
+      },
+    },
   }));
 
   registerNativeAuthoringTool(server, annotations);
@@ -204,16 +212,37 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_render', {
-    description: 'Render diagram JSON or supported compact text to SVG or PNG.',
+    description: 'Render diagram JSON or compact text to SVG or PNG, or export State diagrams as SCXML.',
     inputSchema: z.strictObject({
       diagram: z.union([DiagramSchema, z.string().max(maxTextLength)]),
       format: z.enum(exportFormats).default('png'),
       renderer: z.enum(rendererNames).default('inkstick'),
       scale: z.number().positive().max(8).default(1),
+      metadata: z.boolean().optional(),
+      scxmlProfile: z.enum(scxmlProfiles).default('diagram'),
     }),
     annotations,
-  }, async ({ diagram, format, renderer, scale }) => {
+  }, async ({ diagram, format, renderer, scale, metadata, scxmlProfile }) => {
     try {
+      if (format === 'scxml') {
+        const { xml, model, diagnostics, ...summary } = exportScxml(diagram, { profile: scxmlProfile, metadata });
+        const id = createHash('sha256').update(xml).digest('hex').slice(0, 16);
+        const output = {
+          ...summary,
+          sourceDocument: { id: 'document-1', number: 1, count: 1 },
+          artifact: { number: 1, count: 1, fileName: 'diagram.scxml', format },
+        };
+        const result = { format, profile: scxmlProfile, model, diagnostics, outputCount: 1, totalOutputCount: 1, outputs: [output] };
+        return {
+          structuredContent: result,
+          content: [
+            { type: 'text' as const, text: JSON.stringify({ format, profile: scxmlProfile, outputCount: 1, diagnostics }) },
+            { type: 'resource' as const, resource: {
+              uri: `inkstick://export/${id}/output-1.scxml`, mimeType: summary.mimeType, text: xml,
+            } },
+          ],
+        };
+      }
       const result = validate(diagram);
       if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics);
       const image = await render(result.diagram, { renderer });
