@@ -28,6 +28,7 @@ const examples = new Map([
   ['document-spacing', 'document-spacing.json'],
   ['document-wrapping', 'document-wrapping.json'],
   ['document-outline-wrapping', 'document-outline-wrapping.json'],
+  ['document-code-wrapping', 'document-code-wrapping.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

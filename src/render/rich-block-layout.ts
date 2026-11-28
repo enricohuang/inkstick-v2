@@ -1,4 +1,4 @@
-import type { RichDocument, RichList, RichTable, RichTree } from '../rich-blocks.js';
+import type { RichBlock, RichDocument, RichList, RichRule, RichTable, RichTree } from '../rich-blocks.js';
 import type { RichRun, RichStyle } from '../rich-text.js';
 import type { RichLine, RichPrimitive } from './rich-layout.js';
 
@@ -106,12 +106,38 @@ function tabs(value: string): string {
   return expanded;
 }
 
+/** PlantUML “Creole”, Horizontal lines. Each line reserves the larger
+ * of its own label aperture and the surrounding block width. Center the
+ * gap on the widest continuation so the rule never crosses the label.
+ * https://plantuml.com/creole */
+function wrappedRule(block: RichRule, label: RichLine[], commonWidth: number): RichLine {
+  const labelWidth = Math.max(0, ...label.map(row => row.width));
+  const width = Math.max(commonWidth, labelWidth + 32);
+  let height = 0;
+  const runs = label.flatMap(row => {
+    const left = (width - row.width) / 2;
+    const runs = row.runs.map(run => ({ ...run, x: run.x + left, baseline: run.baseline + height }));
+    height += row.height;
+    return runs;
+  });
+  const gap = labelWidth / 2 + 8;
+  const segments = labelWidth ? [[0, width / 2 - gap], [width / 2 + gap, width]] : [[0, width]];
+  const offsets = block.style === 'double' ? [-1.5, 1.5] : [0];
+  const primitives: RichPrimitive[] = segments.flatMap(([x1, x2]) => offsets.map(offset => {
+    const y = height / 2 + offset;
+    return { kind: 'line', x1: x1!, y1: y, x2: x2!, y2: y,
+      ...(block.style === 'dotted' && { dash: '2 3' }),
+      ...(block.style === 'strong' && { strokeWidth: 2.5 }) };
+  }));
+  return { width, height, runs, kind: 'rule', primitives };
+}
+
 /** Project the public Creole blocks using the same shaped runs used for
  * ordinary captions. Table columns and tree stems depend on group geometry. */
 export function placeRichBlocks(
   document: RichDocument, size: number, shape: Shape, proseRows: ProseRows, wrapWidth = 0,
 ): RichLine[] {
-  return document.blocks.flatMap(block => {
+  const placeBlock = (block: RichBlock): RichLine[] => {
     switch (block.kind) {
       case 'paragraph':
         return proseRows(block.runs);
@@ -143,6 +169,7 @@ export function placeRichBlocks(
           return { ...content, kind: 'tree', primitives: stem };
         }));
       case 'rule': {
+        if (wrapWidth) return proseRows(block.runs, size, Math.max(1, wrapWidth - 32));
         const label = shape(block.runs);
         const side = block.runs.length ? 28 : 36;
         const width = label.width + side * 2;
@@ -162,11 +189,19 @@ export function placeRichBlocks(
         return [{ ...indent(label, side), width, kind: 'rule', primitives: strokes }];
       }
       case 'code':
-        return rowWidth(block.lines.map(text => ({
-          ...shape([{ text: tabs(text), style: block.style }]), kind: 'code',
-        })));
+        // PlantUML “Creole”, Code. Fenced rows have already been parsed
+        // as literals. Expand their tabs before measuring continuations.
+        // https://plantuml.com/creole
+        return rowWidth(block.lines.flatMap(text => {
+          const runs = [{ text: tabs(text), style: block.style }];
+          return (wrapWidth ? proseRows(runs) : [shape(runs)]).map(row => ({ ...row, kind: 'code' }));
+        }));
       case 'table':
         return tableRows(block, shape);
     }
-  });
+  };
+  if (!wrapWidth) return document.blocks.flatMap(placeBlock);
+  const blocks = document.blocks.map(block => ({ block, rows: placeBlock(block) }));
+  const width = Math.max(80, ...blocks.flatMap(({ block, rows }) => block.kind === 'rule' ? [] : rows.map(row => row.width)));
+  return blocks.flatMap(({ block, rows }) => block.kind === 'rule' ? [wrappedRule(block, rows, width)] : rows);
 }

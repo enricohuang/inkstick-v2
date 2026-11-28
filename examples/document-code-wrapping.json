@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Cold room samples",
+  "legend": {
+    "text": "--Collect readings from the two current locations--\n<code>\nconst readings = [frontRack, rearRack].map(readTemperature);\n  record(readings);\n</code>\n..Record the collection time..",
+    "textFormat": "creole",
+    "style": { "text": { "wrapWidth": 205 }, "padding": 14 },
+    "frameStyle": { "color": "#3e7180", "background": "#f4f7f8" }
+  },
+  "nodes": []
+}

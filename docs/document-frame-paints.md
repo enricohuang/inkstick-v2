@@ -116,3 +116,13 @@ tree branch stub appears once for each authored item. Try the
 ```sh
 npm run examples -- document-outline-wrapping
 ```
+
+Fenced `<code>` wraps as literal text in the bundled mono face. Tabs
+expand before measurement. A labeled horizontal rule reserves a gap
+for its wrapped label, and it can extend to match a wider sibling block.
+The [code and horizontal-rule example](../examples/document-code-wrapping.json)
+includes both solid and dotted labels. [PlantUML Creole, Code and Horizontal lines](https://plantuml.com/creole)
+
+```sh
+npm run examples -- document-code-wrapping
+```
