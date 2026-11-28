@@ -99,9 +99,9 @@ To use this local capability in the SDK, supply
 callback. It returns canonical file identities so aliases share the
 include-once check.
 
-Use `%date()` and `%now()` to include date captions and timestamps.
-See [Preprocessing clock and calendar](runtime-functions.md) for the
-runtime options and reproducible examples.
+Use the [preprocessing runtime functions](runtime-functions.md) for
+reproducible calendar captions, seeded selection, supplied variables
+and frontend versions.
 
 ## Supply modules to MCP
 

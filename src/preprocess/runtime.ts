@@ -1,12 +1,15 @@
 import { checkCalendarOptions, formatCalendarDate } from '../calendar.js';
+import { packageVersion } from '../package-version.js';
 import { ExpressionFailure } from './expression-failure.js';
 import { maximumSourceInteger, sourceInteger } from './integers.js';
 import { displayValue, type SourceValue } from './json-values.js';
 import type { PreprocessRuntimeOptions } from './types.js';
 
-export const runtimeBuiltinNames = ['%date', '%now', '%random'] as const;
+export const runtimeBuiltinNames = ['%date', '%now', '%random', '%getenv', '%version'] as const;
 export type RuntimeBuiltin = typeof runtimeBuiltinNames[number];
-const maximumArguments: Record<RuntimeBuiltin, number> = { '%date': 3, '%now': 0, '%random': 2 };
+const argumentLimits: Record<RuntimeBuiltin, [number, number]> = {
+  '%date': [0, 3], '%now': [0, 0], '%random': [0, 2], '%getenv': [1, 1], '%version': [0, 0],
+};
 
 export function isRuntimeFunction(name: string): name is RuntimeBuiltin {
   return (runtimeBuiltinNames as readonly string[]).includes(name);
@@ -19,6 +22,8 @@ export class PreprocessRuntime {
   readonly #now: number;
   readonly #locale: string | undefined;
   readonly #zone: string | undefined;
+  readonly #version: string;
+  readonly #environment = new Map<string, string>();
   #randomState: number;
 
   constructor(options: PreprocessRuntimeOptions = {}) {
@@ -34,15 +39,36 @@ export class PreprocessRuntime {
     this.#randomState = options.seed ?? 23;
     if (!Number.isInteger(this.#randomState) || this.#randomState < 1 || this.#randomState > maximumSourceInteger)
       throw new ExpressionFailure('Runtime seed must be an integer from 1 to 2147483647.', 0);
+    if (options.version !== undefined && (typeof options.version !== 'string' || options.version.length > 8000))
+      throw new ExpressionFailure('Runtime version must be a string of at most 8000 characters.', 0);
+    if (options.environment !== undefined &&
+        (!options.environment || typeof options.environment !== 'object' || Array.isArray(options.environment)))
+      throw new ExpressionFailure('Runtime environment must be a map of string values.', 0);
+    this.#version = options.version ?? packageVersion;
+    let characters = 0;
+    // Snapshot the explicit map before invoking source resolvers. The
+    // PlantUML spelling %getenv uses only this supplied data in Inkstick.
+    // https://plantuml.com/preprocessing
+    for (const [name, value] of Object.entries(options.environment ?? {})) {
+      if (!name || name.length > 8000 || name.includes('\0') || typeof value !== 'string')
+        throw new ExpressionFailure('Runtime environment needs nonempty names without NUL and string values.', 0);
+      characters += name.length + value.length;
+      if (this.#environment.size >= 1000 || characters > 200_000)
+        throw new ExpressionFailure('Runtime environment exceeds 1000 entries/200000 characters.', 0, true);
+      this.#environment.set(name, value);
+    }
     this.#locale = options.locale;
     this.#zone = options.timeZone;
   }
 
   evaluate(name: RuntimeBuiltin, args: readonly SourceValue[], offset: number): SourceValue {
-    if (args.length > maximumArguments[name])
+    const [minimum, maximum] = argumentLimits[name];
+    if (args.length < minimum || args.length > maximum)
       throw new ExpressionFailure('Invalid argument count for ' + name + '.', offset);
     if (name === '%now') return Math.floor(this.#now / 1000) | 0;
     if (name === '%random') return this.random(args, offset);
+    if (name === '%getenv') return this.#environment.get(displayValue(args[0]!)) ?? '';
+    if (name === '%version') return this.#version;
     const [pattern, timestamp, zone] = args;
     // An authored integer has already passed the signed 32-bit range
     // check. A JSON number or string stays a separate value type.

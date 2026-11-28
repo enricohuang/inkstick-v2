@@ -100,6 +100,16 @@ test('MCP uses the supplied seed for integer sampling and preserves its diagnost
   assert.match(invalid.structuredContent.diagnostics[0].message, /%intval/);
 });
 
+test('MCP keeps explicit variables and frontend version in its selected source document', async () => {
+  const diagram = '!include values.ink';
+  const runtime = { environment: { ROUTE: 'Evening' }, version: '1.2.3' };
+  const modules = { 'values.ink': 'A -> B: %getenv("ROUTE") %version() [%getenv("PATH")]' };
+  const result = await call('render', { diagram, format: 'svg', preprocess: { runtime, modules } });
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(result.structuredContent.model, parseText(modules['values.ink'], { runtime }));
+  assert.equal(result.structuredContent.model.events[0].label, 'Evening 1.2.3 []');
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});

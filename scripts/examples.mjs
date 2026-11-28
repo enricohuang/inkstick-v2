@@ -103,6 +103,7 @@ const examples = new Map([
   ['timing-display-zone', 'timing-display-zone.json'],
   ['runtime-calendar', 'runtime-calendar.ink'],
   ['runtime-sampling', 'runtime-sampling.ink'],
+  ['runtime-context', 'runtime-context.ink'],
   ['timing-gaps', 'timing-gaps.json'],
   ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],

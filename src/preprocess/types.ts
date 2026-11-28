@@ -23,6 +23,10 @@ export interface PreprocessRuntimeOptions extends CalendarOptions {
   now?: number;
   /** Independent seeded stream, reset at each source document. */
   seed?: number;
+  /** Explicit strings, snapshotted before source expansion. */
+  environment?: Readonly<Record<string, string>>;
+  /** Version returned by the source frontend. */
+  version?: string;
 }
 
 export interface PreprocessOptions {

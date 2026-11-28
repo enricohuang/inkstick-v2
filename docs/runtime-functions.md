@@ -62,3 +62,26 @@ node dist/cli.js compile examples/runtime-sampling.ink --random-seed 91
 
 The [inspection slots](../examples/runtime-sampling.ink) example samples
 four times. Each draw is independent, so a slot can appear more than once.
+
+## Explicit environment and version
+
+`%getenv(name)` reads a case-sensitive value from the supplied
+`runtime.environment` map. Missing values expand to empty text.
+The reader snapshots the map when expansion starts and uses only
+those values. Supply at most 1,000 entries and 200,000 UTF-16
+code units across all names and values. Names must be nonempty
+and contain no NUL character.
+
+`%version()` reports the Inkstick package version by default.
+`runtime.version` supplies a separate frontend label for generated
+text. The diagram's UML edition and the renderer version are independent.
+[PlantUML Preprocessing](https://plantuml.com/preprocessing)
+
+```sh
+npm run examples -- runtime-context
+node dist/cli.js compile examples/runtime-context.ink --env ROUTE=Express --runtime-version 1.2.3
+```
+
+The [pickup request](../examples/runtime-context.ink) uses an explicit
+route with a default for missing input. Pass `--env` once per name,
+or use `preprocess.runtime` for these options with MCP.

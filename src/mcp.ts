@@ -37,6 +37,7 @@ import { extractDiagramMetadata } from './image-metadata.js';
 import { pngSignature } from './png-chunks.js';
 
 import { includeBehaviors, preprocessingCapabilities } from './preprocess/index.js';
+import { packageVersion } from './package-version.js';
 import { createMemoryIncludeResolver, maxMemoryModuleCharacters, maxMemoryModules } from './preprocess/memory.js';
 import { validateAutomaticText } from './text-auto.js';
 import { sourceLogContent } from './mcp-source-logs.js';
@@ -55,6 +56,8 @@ const preprocessingInput = z.strictObject({
     now: z.number().int().min(-8_640_000_000_000_000).max(8_640_000_000_000_000).optional(),
     seed: z.number().int().min(1).max(2_147_483_647).optional(),
     locale: z.string().max(256).optional(), timeZone: z.string().max(256).optional(),
+    environment: z.record(z.string().min(1).max(8000), z.string().max(maxTextLength)).optional(),
+    version: z.string().max(8000).optional(),
   }).optional(),
 });
 type McpPreprocessing = z.infer<typeof preprocessingInput>;
@@ -162,7 +165,7 @@ function xmiToolError(error: unknown) {
 }
 
 export function createDiagramServer(): McpServer {
-  const server = new McpServer({ name: 'inkstick', version: '0.1.0' });
+  const server = new McpServer({ name: 'inkstick', version: packageVersion });
   server.registerTool('inkstick_notations', {
     description: 'List diagram types, notation, renderers and export formats.',
     inputSchema: z.strictObject({ umlVersion: z.enum(supportedUmlVersions).optional() }),

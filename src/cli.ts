@@ -51,6 +51,7 @@ const usage = `Inkstick — declarative UML diagrams
     Use --time-zone NAME for preprocessing and Timing dates (default UTC).
     Use --locale NAME for preprocessing dates and --now MILLISECONDS to set the preprocessing clock.
     Use --random-seed NUMBER to set the preprocessing random stream (default 23).
+    Supply repeatable --env NAME=VALUE entries and --runtime-version VERSION for text expansion.
     Use -DNAME=VALUE for an initial string and --verbose to print memory receipts.
   inkstick extract <file.svg|file.png|file.excalidraw> [-o source.ink] [--expanded|--model|--json]
   inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
@@ -215,6 +216,8 @@ async function main(): Promise<void> {
       locale: { type: 'string' },
       now: { type: 'string' },
       'random-seed': { type: 'string' },
+      env: { type: 'string', multiple: true },
+      'runtime-version': { type: 'string' },
       define: { type: 'string', short: 'D', multiple: true },
       verbose: { type: 'boolean', short: 'v' },
       format: { type: 'string' },
@@ -370,7 +373,7 @@ async function main(): Promise<void> {
     }
     return;
   }
-  const runtimeFlags = ['time-zone', 'locale', 'now', 'random-seed'] as const;
+  const runtimeFlags = ['time-zone', 'locale', 'now', 'random-seed', 'env', 'runtime-version'] as const;
   const runtimeFlag = runtimeFlags.find(flag => values[flag] !== undefined);
   const localPreprocess = values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
     values.define !== undefined || runtimeFlag !== undefined;
@@ -385,6 +388,12 @@ async function main(): Promise<void> {
       timeZone: values['time-zone'], locale: values.locale,
       now: values.now === undefined ? undefined : Number(values.now),
       seed: values['random-seed'] === undefined ? undefined : Number(values['random-seed']),
+      version: values['runtime-version'],
+      environment: values.env && Object.fromEntries(values.env.map(entry => {
+        const separator = entry.indexOf('=');
+        if (separator < 1) throw new Error('--env requires NAME=VALUE.');
+        return [entry.slice(0, separator), entry.slice(separator + 1)];
+      })),
     } }),
     ...(values.define && { variables: Object.fromEntries(values.define.map(definition => {
       const equals = definition.indexOf('=');

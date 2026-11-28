@@ -1,5 +1,6 @@
 import { memberLine } from '../members.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram, Member } from '../model.js';
+import { packageVersion } from '../package-version.js';
 import type { XmiContext } from './xmi-context.js';
 import {
   inkstickXmiNamespace, legacyXmiUmlNamespace, xmiIdentity,
@@ -232,7 +233,7 @@ export function serializeClassXmi(context: XmiContext<GraphDiagram>): ClassCarri
   emit(1, '<XMI.header>');
   emit(2, '<XMI.documentation>');
   emit(3, '<XMI.exporter>Inkstick</XMI.exporter>');
-  emit(3, '<XMI.exporterVersion>0.1.0</XMI.exporterVersion>');
+  emit(3, '<XMI.exporterVersion>' + packageVersion + '</XMI.exporterVersion>');
   emit(2, '</XMI.documentation>');
   emit(2, '<XMI.metamodel xmi.name="UML" xmi.version="1.4"/>');
   emit(1, '</XMI.header>');
