@@ -1,5 +1,5 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { sourceLines } from './text-source.js';
+import { sourceLines, type SourceMap, type TextCompilation } from './text-source.js';
 
 interface SourceEnvelope {
   source: string;
@@ -22,32 +22,36 @@ interface OpenEnvelope {
   marker: Marker;
   line: number;
   rows: string[];
+  paused: boolean;
   sourceId?: string;
   outputName?: string;
   sourceIdColumn?: number;
   outputNameColumn?: number;
 }
 
-/**
- * The wrapper, optional source ID and filename spellings come from the
- * "How and where diagrams can be written", "File naming" and "Include with
- * identifier" sections of PlantUML's public source guide.
- * https://plantuml.com/sources
- */
-function marker(line: string): Marker | undefined {
+function sourceMarker(line: string): { text: string; column: number; prefix?: string } {
   const leading = line.length - line.trimStart().length;
   const comment = /^(\/{2,}|\/\*+|\*+|<!--|'|%|#)\s*/.exec(line.slice(leading));
   const offset = leading + (comment?.[0].length ?? 0);
-  const token = /^@(start|end)([A-Za-z0-9_]+)/.exec(line.slice(offset));
-  if (!token) return undefined;
   const prefix = comment?.[1];
   return {
-    command: token[1] === 'start' ? 'start' : 'end',
-    family: token[2]!,
-    column: offset + 1,
+    text: line.slice(offset), column: offset + 1,
     ...(prefix ? { prefix: prefix.startsWith('/*') ? '*' : prefix } : {}),
-    tail: line.slice(offset + token[0].length),
-    tailColumn: offset + token[0].length + 1,
+  };
+}
+
+/**
+ * PlantUML sources, “How and where diagrams can be written”, “File
+ * naming” and “Include with identifier” define the wrapper and its
+ * optional source ID/name. https://plantuml.com/sources
+ */
+function marker(line: ReturnType<typeof sourceMarker>): Marker | undefined {
+  const token = /^@(start|end)([A-Za-z0-9_]+)/.exec(line.text);
+  if (!token) return undefined;
+  return {
+    command: token[1] === 'start' ? 'start' : 'end',
+    family: token[2]!, column: line.column, prefix: line.prefix,
+    tail: line.text.slice(token[0].length), tailColumn: line.column + token[0].length,
   };
 }
 
@@ -86,7 +90,7 @@ function openEnvelope(header: Marker, line: number): OpenEnvelope {
   }
   if (/[<>]/.test(outputName)) outputName = '';
   return {
-    marker: header, line, rows: [' '.repeat(header.column - 1) + '@startuml'],
+    marker: header, line, rows: [' '.repeat(header.column - 1) + '@startuml'], paused: false,
     ...(id ? { sourceId: id[1]!, sourceIdColumn: header.tailColumn + 4 } : {}),
     ...(outputName ? { outputName, outputNameColumn: column } : {}),
   };
@@ -121,7 +125,8 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
 
   for (const [index, text] of lines.entries()) {
     const line = index + 1;
-    const header = marker(text);
+    const control = sourceMarker(text);
+    const header = marker(control);
     if (header?.command === 'start') {
       wrapped = true;
       if (open) discard(open);
@@ -148,7 +153,24 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
       });
       open = undefined;
     } else if (open) {
-      open.rows.push(maskPrefix(text, open.marker.prefix));
+      // PlantUML sources, “Put PlantUML directives on programming source
+      // code”. Keep one row per physical line and pad appended payloads to
+      // their original columns before passing them to a family reader.
+      // https://plantuml.com/sources
+      const directive = /^@(pause|unpause|append)(?:\s+(.*))?$/d.exec(control.text.trimEnd());
+      let row = '';
+      if (directive?.[1] === 'pause') open.paused = true;
+      else if (open.paused) {
+        if (directive?.[1] === 'unpause') open.paused = false;
+        else if (directive?.[1] === 'append' && directive[2]) {
+          const column = control.column + directive.indices![2]![0];
+          row = ' '.repeat(column - 1) + directive[2];
+        }
+      } else if (directive) {
+        report('error', 'text-syntax', 'This transport command requires an active @pause.',
+          location(line, control.column), 'Add @pause before embedded host code; use @append for a UML line or @unpause to resume the UML body.');
+      } else row = maskPrefix(text, open.marker.prefix);
+      open.rows.push(row);
     } else if (/^\s*uml\s+\d+\.\d+(?:\.\d+)?\s*$/.test(text)) {
       outsideVersions.push(location(line, text.length - text.trimStart().length + 1));
     }
@@ -173,4 +195,24 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
   if (documents.length > 1000) report('error', 'text-unsupported',
     'This source exceeds the 1000-document collection budget.', documents[1000]!.start, 'Split it into smaller document sets.');
   return { documents, diagnostics, wrapped };
+}
+
+/** Map compact-reader positions back to the original host source. */
+export function locateSourceEnvelope(
+  compiled: TextCompilation, document: SourceEnvelope, lines: readonly string[],
+): { diagnostics: Diagnostic[]; sourceMap: SourceMap } {
+  const position = (value: SourceLocation): SourceLocation => ({
+    ...value, line: value.line + document.lineOffset,
+    ...(document.start.file === undefined ? {} : { file: document.start.file }),
+  });
+  const diagnostics = compiled.diagnostics.map(row => withSourceContext({
+    ...row,
+    ...(row.location && { location: position(row.location) }),
+    ...(row.endLocation && { endLocation: position(row.endLocation) }),
+  }, lines));
+  const sourceMap: SourceMap = { $: document.start };
+  if (compiled.ok) {
+    for (const [path, local] of Object.entries(compiled.sourceMap)) if (path !== '$') sourceMap[path] = position(local);
+  }
+  return { diagnostics, sourceMap };
 }

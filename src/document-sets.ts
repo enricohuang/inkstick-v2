@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { compileText, maxTextLength, sourceLines, sourceLocation, type SourceMap, type TextDiagramInput } from './text.js';
-import { extractSourceEnvelopes } from './source-wrappers.js';
+import { compileText, compileTextBody, maxTextLength, sourceLines, sourceLocation, type SourceMap, type TextDiagramInput } from './text.js';
+import { extractSourceEnvelopes, locateSourceEnvelope } from './source-wrappers.js';
 import { validateModel } from './validate.js';
 import { DiagramError, withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import {
@@ -51,26 +51,17 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
 
   for (const [index, document] of documents.entries()) {
     const prefix = 'documents.' + index;
-    const compiled = compileText(document.source);
-    const position = (value: SourceLocation): SourceLocation => ({
-      ...value,
-      line: value.line + document.lineOffset,
-      ...(options.sourceName === undefined ? {} : { file: options.sourceName }),
-    });
+    const compiled = compileTextBody(document.source);
+    const located = locateSourceEnvelope(compiled, document, lines);
     const path = (value: string) => prefix + '.diagram' + (value === '$' ? '' : '.' + value);
-    for (const row of compiled.diagnostics) diagnostics.push(withSourceContext({
-      ...row,
-      path: path(row.path),
-      ...(row.location ? { location: position(row.location) } : {}),
-      ...(row.endLocation ? { endLocation: position(row.endLocation) } : {}),
-    }, lines));
+    for (const row of located.diagnostics) diagnostics.push({ ...row, path: path(row.path) });
     sourceMap[prefix] = document.start;
     sourceMap[prefix + '.id'] = document.start;
     if (document.sourceIdLocation) sourceMap[prefix + '.sourceId'] = document.sourceIdLocation;
     if (document.outputNameLocation) sourceMap[prefix + '.outputName'] = document.outputNameLocation;
     if (!compiled.ok) continue;
-    for (const [location, physical] of Object.entries(compiled.sourceMap))
-      sourceMap[path(location)] = position(physical);
+    for (const [location, physical] of Object.entries(located.sourceMap))
+      sourceMap[path(location)] = physical;
     entries.push({
       id: 'document-' + (index + 1), diagram: compiled.input,
       ...(document.sourceId === undefined ? {} : { sourceId: document.sourceId }),

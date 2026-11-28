@@ -79,3 +79,15 @@ optional `document`, `page`, `pages` and `collisions` controls.
 An output includes its `sourceDocument` and `artifact`. SVG and SCXML
 arrive as resources, while PNG arrives as an image. A request yields up
 to 64 artifacts with a total raster limit of 64 million pixels.
+
+## Diagrams embedded in source files
+
+Use `@pause` to skip host source, `@append` to add one UML line from a
+comment while paused, and `@unpause` to resume the regular diagram.
+Diagnostics report the original host file, line and column. The example
+runs as plain text input to the Inkstick CLI.
+[PlantUML source guide](https://plantuml.com/sources)
+
+```sh
+node dist/cli.js compile examples/embedded-source.c
+```
