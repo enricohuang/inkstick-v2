@@ -67,7 +67,7 @@ export {
 export { createMemoryIncludeResolver } from './preprocess/memory.js';
 export { createFileIncludeResolver } from './preprocess/files.js';
 export { createWebIncludeResolver, type WebIncludeResolverOptions } from './preprocess/web.js';
-export { ArchiveError, archiveLimits } from './archive.js';
+export { ArchiveError, archiveLimits, ZipArchiveReader } from './archive.js';
 export {
   createArchiveLibrary, type ArchiveLibraryOptions, type SourceLibrary, type LibraryImage,
 } from './preprocess/archive-library.js';

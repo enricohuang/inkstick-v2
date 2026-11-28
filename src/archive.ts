@@ -24,13 +24,23 @@ const signatures = {
   central: 0x02014b50,
   centralSignature: 0x05054b50,
   end: 0x06054b50,
+  zip64End: 0x06064b50,
+  zip64Locator: 0x07064b50,
   descriptor: 0x08074b50,
 } as const;
 const needsDescriptor = 0x0008;
 const utf8Name = 0x0800;
 const encrypted = 0x2041;
 const uint32Max = 0xffffffff;
+const zip64EndBytes = Buffer.from([0x50, 0x4b, 0x06, 0x06]);
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+interface DirectoryInfo {
+  count: number;
+  offset: number;
+  size: number;
+  end: number;
+}
 
 interface DirectoryEntry {
   name: string;
@@ -52,28 +62,54 @@ function decodeName(bytes: Buffer, label: string): string {
 }
 
 function checkRange(offset: number, size: number, end: number): void {
-  if (!Number.isSafeInteger(offset) || offset < 0 || size < 0 || offset > end - size) {
+  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(size) || offset < 0 || size < 0 || offset > end - size) {
     throw new ArchiveError('Archive contains a truncated or invalid record range.');
   }
+}
+
+function safeZip64Value(value: bigint, error: string): number {
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new ArchiveError(error, true);
+  return Number(value);
+}
+
+/** APPNOTE 6.3.10, §4.5.3. Values appear in field order, and only the
+ * sentinel fields have replacements. The disk number occupies four bytes. */
+function zip64Fields(extra: Buffer | undefined, incomplete: string, tooLarge: string) {
+  let at = 0;
+  return (width: 4 | 8): number => {
+    if (!extra || at + width > extra.length) throw new ArchiveError(incomplete);
+    const value = width === 4 ? extra.readUInt32LE(at) : safeZip64Value(extra.readBigUInt64LE(at), tooLarge);
+    at += width;
+    return value;
+  };
 }
 
 export class ZipArchiveReader {
   private readonly entries = new Map<string, DirectoryEntry>();
   private readonly expanded = new Map<string, Buffer>();
   private readonly centralStart: number;
+  private readonly data: Buffer;
+  readonly names: readonly string[];
 
-  /** The caller gives this reader a private snapshot of the supplied bytes. */
-  constructor(private readonly data: Buffer) {
-    const end = this.endRecord();
-    const { count, offset, size } = this.directoryInfo(end);
+  constructor(bytes: Uint8Array) {
+    if (!(bytes instanceof Uint8Array)) throw new TypeError('Archive data must be bytes.');
+    if (bytes.byteLength > archiveLimits.bytes) {
+      throw new ArchiveError(`Archive exceeds ${archiveLimits.bytes} bytes.`, true);
+    }
+    this.data = Buffer.from(bytes);
+    const { count, offset, size, end } = this.directoryInfo(this.endRecord());
+    if (count > archiveLimits.entries) {
+      throw new ArchiveError(`Archive exceeds ${archiveLimits.entries} entries.`, true);
+    }
     this.centralStart = end - size;
-    checkRange(this.centralStart, size, end);
     // PKWARE APPNOTE 6.3.10, §§4.3.12, 4.3.16. A prepended stub may
     // precede the origin used by the stored offsets. The central size is
     // measured backward from its footer, so every member uses the same shift.
     const shift = this.centralStart - offset;
     if (shift < 0) throw new ArchiveError('Archive central directory offset is invalid.');
+    checkRange(this.centralStart, size, end);
     this.indexDirectory(count, shift, end);
+    this.names = Object.freeze([...this.entries.keys()]);
   }
 
   has(name: string): boolean {
@@ -103,7 +139,7 @@ export class ZipArchiveReader {
     throw new ArchiveError('Archive has no complete ZIP end record.');
   }
 
-  private directoryInfo(end: number): { count: number; offset: number; size: number } {
+  private directoryInfo(end: number): DirectoryInfo {
     const count = this.data.readUInt16LE(end + 10);
     if (this.data.readUInt16LE(end + 4) || this.data.readUInt16LE(end + 6) ||
         this.data.readUInt16LE(end + 8) !== count) {
@@ -111,13 +147,45 @@ export class ZipArchiveReader {
     }
     const size = this.data.readUInt32LE(end + 12);
     const offset = this.data.readUInt32LE(end + 16);
-    if (count === 0xffff || size === uint32Max || offset === uint32Max) {
-      throw new ArchiveError('ZIP64 directory entries are unsupported.', true);
+    if (count === 0xffff || size === uint32Max || offset === uint32Max) return this.zip64DirectoryInfo(end);
+    return { count, offset, size, end };
+  }
+
+  private zip64Value(at: number): number {
+    return safeZip64Value(this.data.readBigUInt64LE(at), 'Archive ZIP64 value exceeds the supported resource range.');
+  }
+
+  private zip64DirectoryInfo(end: number): DirectoryInfo {
+    const data = this.data;
+    const locator = end - 20;
+    checkRange(locator, 20, end);
+    if (data.readUInt32LE(locator) !== signatures.zip64Locator) {
+      throw new ArchiveError('Archive is missing its ZIP64 locator.');
     }
-    if (count > archiveLimits.entries) {
-      throw new ArchiveError(`Archive exceeds ${archiveLimits.entries} entries.`, true);
+    if (data.readUInt32LE(locator + 4) || data.readUInt32LE(locator + 16) !== 1) {
+      throw new ArchiveError('Split ZIP64 archives are unsupported.', true);
     }
-    return { count, offset, size };
+
+    const reported = this.zip64Value(locator + 8);
+    // APPNOTE 6.3.10, §§4.3.14–4.3.15. The locator immediately follows
+    // the variable-length ZIP64 end record. A prepended stub can shift
+    // the locator's recorded offset. A fallback candidate must end at the locator.
+    const fits = (at: number) => at >= 0 && at <= locator - 56 &&
+      data.readUInt32LE(at) === signatures.zip64End &&
+      data.readBigUInt64LE(at + 4) === BigInt(locator - at - 12);
+    let record = reported;
+    if (!fits(record)) {
+      const last = locator - 56;
+      record = last < 0 ? -1 : data.lastIndexOf(zip64EndBytes, last);
+      while (record > 0 && !fits(record)) record = data.lastIndexOf(zip64EndBytes, record - 1);
+    }
+    if (!fits(record)) throw new ArchiveError('Archive has an invalid ZIP64 end record.');
+    const countOnDisk = this.zip64Value(record + 24);
+    const count = this.zip64Value(record + 32);
+    if (data.readUInt32LE(record + 16) || data.readUInt32LE(record + 20) || countOnDisk !== count) {
+      throw new ArchiveError('Split ZIP64 archives are unsupported.', true);
+    }
+    return { count, size: this.zip64Value(record + 40), offset: this.zip64Value(record + 48), end: record };
   }
 
   private indexDirectory(count: number, shift: number, end: number): void {
@@ -155,13 +223,16 @@ export class ZipArchiveReader {
 
     const flags = data.readUInt16LE(at + 8);
     const method = data.readUInt16LE(at + 10);
-    const size = data.readUInt32LE(at + 24);
-    const compressed = data.readUInt32LE(at + 20);
-    const relative = data.readUInt32LE(at + 42);
-    const disk = data.readUInt16LE(at + 34);
-    if (size === uint32Max || compressed === uint32Max || relative === uint32Max || disk === 0xffff) {
-      throw new ArchiveError('ZIP64 member metadata is unsupported.', true);
-    }
+    const take = zip64Fields(extraFields.get(1), 'Archive ZIP64 member metadata is incomplete.',
+      'Archive ZIP64 member exceeds the supported resource range.');
+    const size32 = data.readUInt32LE(at + 24);
+    const compressed32 = data.readUInt32LE(at + 20);
+    const relative32 = data.readUInt32LE(at + 42);
+    const disk16 = data.readUInt16LE(at + 34);
+    const size = size32 === uint32Max ? take(8) : size32;
+    const compressed = compressed32 === uint32Max ? take(8) : compressed32;
+    const relative = relative32 === uint32Max ? take(8) : relative32;
+    const disk = disk16 === 0xffff ? take(4) : disk16;
     if (disk) throw new ArchiveError('Split archive members are unsupported.', true);
     if (flags & encrypted) throw new ArchiveError('Encrypted archive members are unsupported.', true);
     if (method !== 0 && method !== 8) {
@@ -229,19 +300,22 @@ export class ZipArchiveReader {
     if (bytes.length !== entry.size || crc32(bytes) !== entry.crc) {
       throw new ArchiveError(`Archive member ${name} has an invalid expanded size or CRC.`);
     }
-    if (flags & needsDescriptor) this.checkDescriptor(entry, contentAt + compressed);
+    if (flags & needsDescriptor) {
+      const wide = data.readUInt32LE(offset + 18) === uint32Max || data.readUInt32LE(offset + 22) === uint32Max;
+      this.checkDescriptor(entry, contentAt + compressed, wide);
+    }
     return bytes;
   }
 
   private checkLocalSizes(entry: DirectoryEntry, extraAt: number, contentAt: number): void {
     const { offset, name, size, compressed, crc } = entry;
     const data = this.data;
-    this.extraFields(extraAt, contentAt);
-    const localSize = data.readUInt32LE(offset + 22);
-    const localCompressed = data.readUInt32LE(offset + 18);
-    if (localSize === uint32Max || localCompressed === uint32Max) {
-      throw new ArchiveError('Local ZIP64 member sizes are unsupported.', true);
-    }
+    const take = zip64Fields(this.extraFields(extraAt, contentAt).get(1),
+      'Archive local ZIP64 sizes are incomplete.', 'Archive local ZIP64 size exceeds the supported range.');
+    const size32 = data.readUInt32LE(offset + 22);
+    const compressed32 = data.readUInt32LE(offset + 18);
+    const localSize = size32 === uint32Max ? take(8) : size32;
+    const localCompressed = compressed32 === uint32Max ? take(8) : compressed32;
     if (localSize !== size || localCompressed !== compressed || data.readUInt32LE(offset + 14) !== crc) {
       throw new ArchiveError(`Archive member ${name} sizes/checksum headers disagree.`);
     }
@@ -261,14 +335,19 @@ export class ZipArchiveReader {
     }
   }
 
-  private checkDescriptor(entry: DirectoryEntry, at: number): void {
+  private checkDescriptor(entry: DirectoryEntry, at: number, wide: boolean): void {
     const data = this.data;
     // APPNOTE 6.3.10, §4.3.9. The optional signature can also be the
     // CRC of an unsigned descriptor. Accept the signed shape only when
     // the following CRC and both sizes agree, then try the unsigned shape.
-    const matches = (start: number) => start + 12 <= this.centralStart &&
-      data.readUInt32LE(start) === entry.crc && data.readUInt32LE(start + 4) === entry.compressed &&
-      data.readUInt32LE(start + 8) === entry.size;
+    const size = wide ? 20 : 12;
+    const matches = (start: number) => {
+      if (start + size > this.centralStart || data.readUInt32LE(start) !== entry.crc) return false;
+      if (wide) {
+        return this.zip64Value(start + 4) === entry.compressed && this.zip64Value(start + 12) === entry.size;
+      }
+      return data.readUInt32LE(start + 4) === entry.compressed && data.readUInt32LE(start + 8) === entry.size;
+    };
     const signed = at + 4 <= this.centralStart && data.readUInt32LE(at) === signatures.descriptor;
     if (!(signed && matches(at + 4)) && !matches(at)) {
       throw new ArchiveError(`Archive member ${entry.name} has an invalid data descriptor.`);

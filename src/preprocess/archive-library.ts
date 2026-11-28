@@ -41,7 +41,7 @@ export function createArchiveLibrary(bytes: Uint8Array, options: ArchiveLibraryO
     throw new ArchiveError(`Archive exceeds ${archiveLimits.bytes} bytes.`, true);
   }
 
-  const snapshot = Buffer.from(bytes);
+  let snapshot: Buffer | undefined = Buffer.from(bytes);
   const prefix = archiveScheme + encodeURIComponent(id) + '/';
   const identity = (name: string) => prefix + name.split('/').map(encodeURIComponent).join('/');
   const sources = new Map<string, string>();
@@ -61,20 +61,26 @@ export function createArchiveLibrary(bytes: Uint8Array, options: ArchiveLibraryO
       const origin = decodeURIComponent(from.slice(prefix.length));
       candidates.unshift(posix.join(posix.dirname(origin), target));
     }
-    reader ??= new ZipArchiveReader(snapshot);
-    const name = candidates.find(candidate => reader!.has(candidate));
-    return name === undefined ? undefined : { name, id: identity(name), reader };
+    if (!reader) {
+      reader = new ZipArchiveReader(snapshot!);
+      // The public reader now owns its own snapshot. Release the copy that
+      // kept member lookup stable before the lazy index existed.
+      snapshot = undefined;
+    }
+    const archive = reader;
+    const name = candidates.find(candidate => archive.has(candidate));
+    return name === undefined ? undefined : { name, id: identity(name), archive };
   };
 
   const library: SourceLibrary = {
     id,
-    bytes: snapshot.length,
+    bytes: bytes.byteLength,
     include({ target, from }) {
       const found = resolveMember(target, from);
       if (!found) return;
       let source = sources.get(found.name);
       if (source === undefined) {
-        const member = found.reader.read(found.name)!;
+        const member = found.archive.read(found.name)!;
         if (decode) {
           source = decode(member, found.id);
         } else {
@@ -90,7 +96,7 @@ export function createArchiveLibrary(bytes: Uint8Array, options: ArchiveLibraryO
     },
     image({ source, from }) {
       const found = resolveMember(source, from);
-      return found ? { id: found.id, data: found.reader.read(found.name)! } : undefined;
+      return found ? { id: found.id, data: found.archive.read(found.name)! } : undefined;
     },
   };
   return Object.freeze(library);

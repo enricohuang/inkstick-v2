@@ -22,7 +22,17 @@ bodies use UTF-8. For a different source encoding, supply
 the member bytes and runs once per source member. The optional `image`
 callback returns the member ID and a fresh byte copy for explicit use.
 
-The SDK reads stored and Deflate members on demand. It validates the central
+For direct inspection, construct a `ZipArchiveReader(bytes)`. Its frozen
+`names` list contains unique file members in archive order. Use
+`has(name)` for a precise member name and `read(name)` for an independent
+byte copy. The example lists a ZIP with local ZIP64 size fields.
+
+```sh
+node examples/archive-inspect.mjs
+```
+
+The SDK reads stored and Deflate members on demand, including ZIP64
+directories, member sizes and streamed descriptors. It validates the central
 directory, matching local metadata, streamed data descriptors, expanded
 length and CRC. Members stay in memory, including when a JAR contains
 compiled classes. Missing members return `undefined`. Invalid archives
@@ -37,5 +47,5 @@ throw `ArchiveError`, with `unsupported` tracking format and resource limits.
 | Member name | 8,000 UTF-16 code units |
 
 The ZIP reader uses the layout and checks in the public
-[PKWARE ZIP APPNOTE 6.3.10, §§4.3.7, 4.3.9, 4.3.12, 4.3.16, and 4.6.9](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT)
+[PKWARE ZIP APPNOTE 6.3.10, §§4.3.7, 4.3.9, 4.3.12–4.3.16, 4.5.3, and 4.6.9](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT)
 and [RFC 1951 §3](https://www.rfc-editor.org/rfc/rfc1951.html#section-3).
