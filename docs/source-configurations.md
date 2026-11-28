@@ -73,3 +73,16 @@ resolve from the diagram's directory.
 reports the physical configuration file and line for errors. Use
 `--skip-fresh` to reuse an image when its effective configured model and
 render settings still match.
+
+## Supply configuration snapshots to MCP
+
+```sh
+node examples/source-configurations-mcp.mjs > output/configured-handoff.svg
+```
+
+Pass ordered `{ id, source }` records in `preprocess.configurations` to
+`inkstick_validate`, `inkstick_render`, and `inkstick_check_freshness`.
+The example supplies the named envelopes from the CLI example and renders
+`HANDOFF`. Use `preprocess.modules` for referenced source files when the
+configuration includes modules. Use the same snapshots when checking
+the freshness of an image stamped by `render --skip-fresh` or the SDK.

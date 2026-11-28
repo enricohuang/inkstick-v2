@@ -17,7 +17,9 @@ Use an explicit module bundle for shared compact source. MCP accepts
 `preprocess.modules` on validation and rendering. The CLI resolves local
 modules relative to the including file, with repeatable `--include-path`
 search directories. See [source preprocessing](preprocessing.md) for named
-envelope and subpart selection.
+envelope and subpart selection. Supply explicit
+[configuration fragments](source-configurations.md) with `--config` in the
+CLI or `preprocess.configurations` in MCP.
 
 For a Sequence model, list the lifelines in `participants` in display order
 and the messages in `events` in conversation order. Each message uses `from`

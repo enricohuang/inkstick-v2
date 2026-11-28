@@ -25,6 +25,8 @@ counting, listing and editing keys. It retains explicit scalar types and
 authored order through patches and merges.
 The preprocessor carries physical source and include locations
 into the compiler. Canonical JSON carries the resulting UML elements.
+[Configuration fragments and envelopes](source-configurations.md) supply
+ordered defaults and named documents through SDK, CLI and MCP.
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout
 preferences describe placement. The renderer uses bundled Kalam for both label

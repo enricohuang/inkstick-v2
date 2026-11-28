@@ -65,7 +65,7 @@ export const preprocessingCapabilities = {
   },
   limits: { defaults, maximum },
   configurations: {
-    sdk: 'configurations: {id, source}[]', limits: configurationLimits,
+    sdk: 'configurations: {id, source}[]', mcp: 'preprocess.configurations', limits: configurationLimits,
     resourceBase: 'root diagram', reference: 'docs/source-configurations.md',
   },
   definitions: {

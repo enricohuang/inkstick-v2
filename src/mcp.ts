@@ -37,6 +37,7 @@ import { extractDiagramMetadata } from './image-metadata.js';
 import { pngSignature } from './png-chunks.js';
 
 import { includeBehaviors, preprocessingCapabilities } from './preprocess/index.js';
+import { configurationLimits } from './preprocess/configurations.js';
 import { packageVersion } from './package-version.js';
 import { createMemoryIncludeResolver, maxMemoryModuleCharacters, maxMemoryModules } from './preprocess/memory.js';
 import { ArchiveError, archiveLimits } from './archive.js';
@@ -57,6 +58,10 @@ const preprocessingInput = z.strictObject({
   archives: z.record(z.string().min(1).max(archiveLimits.nameCharacters), z.string().max(maxEncodedArchiveBytes)).optional(),
   includeBehavior: z.enum(includeBehaviors).optional(),
   variables: z.record(z.string().min(1).max(8000), z.json()).optional(),
+  configurations: z.array(z.strictObject({
+    id: z.string().min(1).max(configurationLimits.nameCharacters),
+    source: z.string().max(configurationLimits.fragmentCharacters),
+  })).max(configurationLimits.fragments).optional(),
   runtime: z.strictObject({
     now: z.number().int().min(-8_640_000_000_000_000).max(8_640_000_000_000_000).optional(),
     seed: z.number().int().min(1).max(2_147_483_647).optional(),
@@ -102,7 +107,15 @@ function archiveBundleDiagnostic(error: ArchiveError, hint = error.hint): Diagno
 }
 
 function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceCollection = false) {
-  if (typeof input !== 'string' || (!preprocess && !usesPreprocessor(input))) return undefined;
+  if (typeof input !== 'string') {
+    if (preprocess?.configurations?.length) throw new DiagramError([{
+      severity: 'error', code: 'schema', path: 'preprocess.configurations',
+      message: 'Configuration fragments require text input.',
+      hint: 'Supply UML/flowchart text, or put presentation directly in the JSON model.',
+    }]);
+    return undefined;
+  }
+  if (!preprocess && !usesPreprocessor(input)) return undefined;
   let include;
   try {
     if (preprocess?.modules) include = createMemoryIncludeResolver(preprocess.modules);
@@ -115,7 +128,7 @@ function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceColl
   }
   return validateAutomaticText(input, {
     sourceName: preprocess?.sourceName, includeBehavior: preprocess?.includeBehavior, variables: preprocess?.variables, include,
-    runtime: preprocess?.runtime,
+    runtime: preprocess?.runtime, configurations: preprocess?.configurations,
     library: preprocess?.archives && suppliedArchives(preprocess.archives),
   }, forceCollection);
 }
@@ -418,7 +431,7 @@ export function createDiagramServer(): McpServer {
     { target: 'draft-2020-12', io: 'input' })));
 
   server.registerTool('inkstick_validate', {
-    description: 'Validate diagram JSON or supported compact text. Supply ZIP/JAR source libraries as padded Base64 in preprocess.archives. Returns diagnostics with source locations where available.',
+    description: 'Validate diagram JSON or supported compact text. Supply configuration snapshots in preprocess.configurations and ZIP/JAR libraries in preprocess.archives. Returns diagnostics with source locations where available.',
     inputSchema: z.strictObject({ diagram: z.unknown(), preprocess: preprocessingInput.optional() }),
     annotations,
   }, async ({ diagram, preprocess }) => {
@@ -435,7 +448,7 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_render', {
-    description: 'Render diagrams to SVG, PNG, editable Excalidraw scenes, offline Class catalogs or terminal cells. Export a drawing carrier in XMI or SCXML. Supply ZIP/JAR source libraries in preprocess.archives.',
+    description: 'Render diagrams to SVG, PNG, editable Excalidraw scenes, offline Class catalogs or terminal cells. Export a drawing carrier in XMI or SCXML. Supply configuration snapshots in preprocess.configurations and ZIP/JAR libraries in preprocess.archives.',
     inputSchema: z.strictObject({
       diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
       preprocess: preprocessingInput.optional(),
@@ -536,7 +549,7 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_check_freshness', {
-    description: 'Compare a supplied SVG or PNG render receipt against current diagram source and selected export settings.',
+    description: 'Compare a supplied SVG or PNG render receipt against current diagram source, configuration snapshots, and selected export settings.',
     inputSchema: z.strictObject({
       format: z.enum(['svg', 'png']),
       image: z.string().max(22_000_000),
@@ -552,7 +565,7 @@ export function createDiagramServer(): McpServer {
   }, async ({ diagram, preprocess, image, format, renderer, scale, document, page, pages }) => {
     try {
       const carried = mcpImage(image, format, 'freshness');
-      const prepared = prepareMcpText(diagram, preprocess);
+      const prepared = prepareMcpText(diagram, preprocess, document !== undefined);
       if (prepared && !prepared.ok) throw new DiagramError(prepared.diagnostics, prepared.logs);
       const collection = prepared?.collection ?? isDocumentSetInput(diagram);
       let checked = prepared;
