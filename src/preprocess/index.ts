@@ -10,7 +10,8 @@ import { displayValue } from './json-values.js';
 import { VariableScope } from './variables.js';
 import { webIncludeLimits } from './web.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeSource,
-  type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult, type SourceWork } from './types.js';
+  type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult,
+  type SourceResourceContext, type SourceWork } from './types.js';
 
 export { includeBehaviors } from './types.js';
 export type {
@@ -157,12 +158,16 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
     return imported;
   }
 
+  const resourceContext = (row: ReaderLine, trace: SourceLocation[]): SourceResourceContext => ({
+    file: row.location.file,
+    read: (target, required) => readResource(target, row, trace, required),
+  });
+
   function* interpolate(row: ReaderLine, start: number, trace: SourceLocation[]) {
     try {
       return yield* expandSourceLine(
         { raw: row.raw.slice(start), location: origin(row, start), origins: sliceSourceSpans(row.origins, start, row.raw.length) },
-        trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime,
-        (target, required) => readResource(target, row, trace, required),
+        trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime, resourceContext(row, trace),
       );
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
@@ -174,7 +179,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
     try {
       const defined = (name: string) => lookup(name) !== undefined;
       return yield* evaluateScalar(text, definedOnly ? name => Number(defined(name)) : lookup,
-        () => tick(row, trace), runtime, (target, required) => readResource(target, row, trace, required), defined);
+        () => tick(row, trace), runtime, resourceContext(row, trace), defined);
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
       return failure(error.message, origin(row, offset + error.offset), trace,
@@ -298,8 +303,8 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
           continue;
         }
         if (!statement) {
-          const output = yield* expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime,
-            (target, required) => readResource(target, row, trace, required));
+          const output = yield* expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace),
+            runtime, resourceContext(row, trace));
           for (const expanded of output) {
             outputSize += expanded.raw.length + 1;
             if (outputSize > limits.outputCharacters) {

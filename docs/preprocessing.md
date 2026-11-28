@@ -154,6 +154,21 @@ module text as described below. [PlantUML Preprocessing](https://plantuml.com/pr
 [Fetch §4.5](https://fetch.spec.whatwg.org/#http-redirect-fetch) ·
 [URL §§4.4 and 4.7](https://url.spec.whatwg.org/#urls)
 
+## Read the current source identity
+
+Use `%filename()` and `%dirpath()` to display the file name and directory
+of the source row being expanded. Included rows use the module's identity,
+including its final URL after redirects. Wrapper IDs and output names
+label document selection. Anonymous input gives both functions empty text.
+
+```sh
+node examples/preprocess-source-context.mjs
+```
+
+The CLI supplies the absolute name of a file input. SDK and MCP callers
+can supply `sourceName` and explicit module identities.
+[PlantUML Preprocessing, Builtin functions](https://plantuml.com/preprocessing)
+
 ## Check a supplied resource
 
 Use `%file_exists(path)` in an expression or inline caption. It returns

@@ -1,10 +1,11 @@
+import { basename, dirname } from 'node:path';
 import { JsonReadError } from '../json-reader.js';
 import { ExpressionFailure } from './expression-failure.js';
 import { sourceInteger as integer } from './integers.js';
 import { boundedSourceJson, displayValue, JsonInteger, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 import { scalarBuiltins } from './scalar-builtins.js';
-import type { ReadSourceResource, SourceWork } from './types.js';
+import type { SourceResourceContext, SourceWork } from './types.js';
 
 export { ExpressionFailure } from './expression-failure.js';
 
@@ -32,7 +33,7 @@ export function truth(value: SourceValue): boolean {
 
 const sourceFunctions: Readonly<Record<string, number>> = {
   '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%str2json': 1, '%boolval': 1, '%get_variable_value': 1,
-  '%file_exists': 1, '%load_json': 1,
+  '%file_exists': 1, '%load_json': 1, '%filename': 0, '%dirpath': 0,
 };
 
 export const sourceFunctionNames = [...Object.keys(sourceFunctions), ...scalarBuiltins.keys()];
@@ -82,7 +83,7 @@ type Lookup = (name: string) => SourceValue | undefined;
 
 function* evaluateSourceExpression(
   source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime,
-  readResource: ReadSourceResource, defined: (name: string) => boolean, inline: boolean,
+  context: SourceResourceContext, defined: (name: string) => boolean, inline: boolean,
 ): SourceWork<{ value: SourceValue; end: number }> {
   let cursor = 0, operators = 0;
   const space = () => { while (cursor < source.length && /\s/.test(source[cursor]!)) cursor++; };
@@ -231,17 +232,25 @@ function* evaluateSourceExpression(
         if (args.length !== sourceFunctions[name])
           throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
         const value = args[0] && (yield* evaluate(args[0]));
+        // PlantUML Preprocessing, “Builtin functions”, %filename and
+        // %dirpath. The physical module ID survives wrapper selection and
+        // redirects. Split that identity without consulting the process.
+        // https://plantuml.com/preprocessing
+        if (name === '%filename' || name === '%dirpath') {
+          if (!context.file) return '';
+          return name === '%filename' ? basename(context.file) : dirname(context.file);
+        }
         // PlantUML Preprocessing, “Builtin functions”, %file_exists.
         // Query the supplied resource capability once in expression order.
         // This also permits HTTP using the explicit SDK or CLI resolver.
         // https://plantuml.com/preprocessing
-        if (name === '%file_exists') return Number(Boolean(yield* readResource(displayValue(value!))));
+        if (name === '%file_exists') return Number(Boolean(yield* context.read(displayValue(value!))));
         // PlantUML Preprocessing JSON, “Loading data”. The resolver
         // supplies text, and the same ordered JSON reader keeps number
         // tokens and duplicate entries intact through the expression.
         // https://plantuml.com/preprocessing-json
         if (name === '%load_json') {
-          const resource = (yield* readResource(displayValue(value!), true))!;
+          const resource = (yield* context.read(displayValue(value!), true))!;
           try {
             return boundedSourceJson(parseSourceJson(resource.source), at);
           } catch (error) {
@@ -322,14 +331,14 @@ function* evaluateSourceExpression(
  * https://plantuml.com/preprocessing */
 export function* evaluateScalar(
   source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime,
-  readResource: ReadSourceResource,
+  context: SourceResourceContext,
   defined = (name: string) => lookup(name) !== undefined,
 ): SourceWork<SourceValue> {
-  return (yield* evaluateSourceExpression(source, lookup, step, runtime, readResource, defined, false)).value;
+  return (yield* evaluateSourceExpression(source, lookup, step, runtime, context, defined, false)).value;
 }
 
 export function evaluateSourceReference(
-  source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime, readResource: ReadSourceResource,
+  source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime, context: SourceResourceContext,
 ) {
-  return evaluateSourceExpression(source, lookup, step, runtime, readResource, name => lookup(name) !== undefined, true);
+  return evaluateSourceExpression(source, lookup, step, runtime, context, name => lookup(name) !== undefined, true);
 }

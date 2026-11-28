@@ -11,6 +11,10 @@ export type AsyncIncludeResolver = (request: IncludeRequest) =>
   IncludeSource | undefined | PromiseLike<IncludeSource | undefined>;
 export type SourceWork<T> = Generator<IncludeRequest, T, IncludeSource | undefined>;
 export type ReadSourceResource = (target: string, required?: boolean) => SourceWork<IncludeSource | undefined>;
+export interface SourceResourceContext {
+  file?: string;
+  read: ReadSourceResource;
+}
 
 export interface PreprocessLimits {
   steps: number;

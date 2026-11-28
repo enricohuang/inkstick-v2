@@ -3,13 +3,13 @@ import { displayValue, JsonInteger, JsonString, type SourceValue } from './json-
 import { evaluateSourceReference, ExpressionFailure, isSourceFunction } from './scalar-expression.js';
 import type { PreprocessRuntime } from './runtime.js';
 import type { ReaderLine } from './source.js';
-import type { ExpandedLine, ReadSourceResource, SourceWork } from './types.js';
+import type { ExpandedLine, SourceResourceContext, SourceWork } from './types.js';
 
 /** A substituted value occupies the source position of its token, even
  * when it adds UTF-16 columns or crosses several output lines. */
 export function* expandSourceLine(
   row: ReaderLine, trace: SourceLocation[], lookup: (name: string) => SourceValue | undefined, maximum: number, step: () => void,
-  runtime: PreprocessRuntime, readResource: ReadSourceResource,
+  runtime: PreprocessRuntime, context: SourceResourceContext,
 ): SourceWork<ExpandedLine[]> {
   const spans: SourceSpan[] = [], chunks: string[] = [];
   let length = 0;
@@ -41,7 +41,7 @@ export function* expandSourceLine(
     if (value === undefined && !call) continue;
     if (call || value !== null && typeof value === 'object' && !(value instanceof JsonString || value instanceof JsonInteger)) {
       try {
-        const reference = yield* evaluateSourceReference(row.raw.slice(offset), lookup, step, runtime, readResource);
+        const reference = yield* evaluateSourceReference(row.raw.slice(offset), lookup, step, runtime, context);
         value = reference.value;
         names.lastIndex = offset + reference.end;
       } catch (error) {
