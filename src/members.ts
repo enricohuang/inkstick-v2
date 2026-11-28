@@ -1,4 +1,4 @@
-import type { Member, Visibility } from './model.js';
+import type { DiagramNode, Member, Visibility } from './model.js';
 
 export const visibilitySymbols: Readonly<Record<Visibility, string>> = {
   public: '+', private: '-', protected: '#', package: '~',
@@ -22,4 +22,12 @@ export function memberLine(member: Member, operation = false): MemberText {
   if (member.multiplicity) label += ` [${member.multiplicity}]`;
   if (member.value !== undefined) label += ` = ${member.value}`;
   return format(label);
+}
+
+/** Opaque body rows retain structured display flags and stable addresses
+ * without acquiring the UML semantics of a Property or Operation. */
+export function displayedBodyMember(node: DiagramNode, index: number): Member {
+  const name = node.body[index]!;
+  const presentation = node.bodyPresentations?.[index];
+  return presentation ? { name, display: name, ...presentation } : name;
 }

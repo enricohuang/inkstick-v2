@@ -1,5 +1,5 @@
 import { hasRichBlock } from '../rich-blocks.js';
-import { memberLine, visibilitySymbols, type MemberText } from '../members.js';
+import { displayedBodyMember, memberLine, visibilitySymbols, type MemberText } from '../members.js';
 import type { DiagramNode, GraphDiagram, Member, Visibility } from '../model.js';
 import { LINE_HEIGHT, measureCaptionRows, type CaptionRow, type TextMetrics } from './text.js';
 
@@ -30,11 +30,7 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
       ...(icon && index === 0 && { icon }),
     }));
   };
-  const body = () => node.body.flatMap((name, index) => {
-    const presentation = node.bodyPresentations?.[index];
-    const member = presentation ? { name, display: name, ...presentation } : name;
-    return measure(member, `body.${index}`, false);
-  });
+  const body = () => node.body.flatMap((_, index) => measure(displayedBodyMember(node, index), `body.${index}`, false));
   if (node.kind === 'state') {
     const behavior = body();
     const constraints = node.constraints.flatMap((value, index) => measure(`{${value}}`, `constraints.${index}`, false));

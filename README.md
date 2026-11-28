@@ -217,6 +217,11 @@ Export the measured scene as an editable `.excalidraw` file with
 `renderExcalidraw` or `inkstick render input.ink -o output.excalidraw`.
 [Editable scene walkthrough](docs/excalidraw-scenes.md)
 
+## Offline Class catalogs
+
+Use `exportHtml` to generate a linked classifier index, local fonts,
+and an optional diagram overview. [Catalog walkthrough](docs/html-catalogs.md)
+
 ## Local MCP server
 
 The built `dist/mcp-cli.js` starts the stdio server. The package provides it

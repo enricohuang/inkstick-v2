@@ -48,6 +48,9 @@ The SVG scene can also be converted into editable Excalidraw objects, with
 localized artwork for paints the editor cannot represent directly.
 [Editable scene walkthrough](excalidraw-scenes.md)
 
+Class diagrams also produce offline HTML classifier documentation with
+canonical member and relationship data. [Class catalogs](html-catalogs.md)
+
 The stdio MCP server exposes notation discovery, diagram schema, validation,
 and SVG/PNG rendering for the registered diagram families. It also exposes
 State SCXML and drawing XMI. Drawing XMI covers Class, Object, Sequence,
