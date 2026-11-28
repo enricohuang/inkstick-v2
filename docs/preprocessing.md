@@ -80,3 +80,21 @@ resolvers.
 ```sh
 node examples/preprocess-document-set.mjs
 ```
+
+## Local files and CLI
+
+File-based CLI authoring resolves local modules relative to the including
+file. Repeat `--include-path DIR` to add search directories. They are
+searched in the given order after the including file's directory.
+`--include-behavior` chooses the include reader policy explicitly.
+
+```sh
+node dist/cli.js preprocess examples/include-workflow/dispatch.ink
+node dist/cli.js compile examples/include-workflow/dispatch.ink
+node dist/cli.js render examples/include-workflow/dispatch.ink --metadata -o output/dispatch.svg
+```
+
+To use this local capability in the SDK, supply
+`createFileIncludeResolver({ paths, baseDirectory })` as the `include`
+callback. It returns canonical file identities so aliases share the
+include-once check.

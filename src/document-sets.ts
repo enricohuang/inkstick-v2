@@ -152,7 +152,7 @@ export async function compileDocumentSetAsync(source: string, options: AsyncPrep
   return step.value;
 }
 
-function validatePacket(input: unknown, compiled?: DocumentSetCompilation): DocumentSetValidation {
+export function validateCompiledPacket(input: unknown, compiled?: DocumentSetCompilation): DocumentSetValidation {
   if (compiled?.ok === false) return { ok: false, diagnostics: compiled.diagnostics };
   const value = compiled?.input ?? (input instanceof DocumentSetBuilder ? input.build() : input);
   const set = isDocumentSetInput(value);
@@ -230,11 +230,11 @@ function validatePacket(input: unknown, compiled?: DocumentSetCompilation): Docu
 }
 
 export function validateDocumentSet(input: unknown, options: DocumentSetTextOptions = {}): DocumentSetValidation {
-  return validatePacket(input, typeof input === 'string' ? compileDocumentSet(input, options) : undefined);
+  return validateCompiledPacket(input, typeof input === 'string' ? compileDocumentSet(input, options) : undefined);
 }
 
 export async function validateDocumentSetAsync(input: unknown, options: AsyncPreprocessOptions = {}): Promise<DocumentSetValidation> {
-  return validatePacket(input, typeof input === 'string' ? await compileDocumentSetAsync(input, options) : undefined);
+  return validateCompiledPacket(input, typeof input === 'string' ? await compileDocumentSetAsync(input, options) : undefined);
 }
 
 export function parseDocumentSet(input: unknown, options: DocumentSetTextOptions = {}): DocumentSet {

@@ -27,6 +27,11 @@ export function transferAuthoring(input: unknown, output: object): void {
   if (context) contexts.set(output, context);
 }
 
+export function forgetAuthoringDocument(model: object): void {
+  const context = contexts.get(model);
+  if (context?.document) contexts.set(model, { ...context, document: undefined });
+}
+
 export function authoringMetadata(model: object): Pick<DiagramMetadata, 'source' | 'expandedSource' | 'document'> {
   const context = contexts.get(model);
   return context ? {

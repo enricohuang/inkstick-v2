@@ -34,9 +34,16 @@ import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, ty
 
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
 
+import { createFileIncludeResolver } from './preprocess/files.js';
+import { preprocessText, includeBehaviors, type PreprocessOptions } from './preprocess/index.js';
+import { usesPreprocessor } from './text-preprocessing.js';
+import { validateAutomaticText } from './text-auto.js';
+
 const usage = `Inkstick — declarative UML diagrams
 
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
+  inkstick preprocess <file.ink|file.puml|-> [-o expanded.ink] [--json]
+    Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
   inkstick extract <file.svg|file.png> [-o source.ink] [--expanded|--model|--json]
   inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
   inkstick decode <TOKEN|-> [-o source.ink] [--json]
@@ -179,6 +186,8 @@ async function main(): Promise<void> {
       json: { type: 'boolean' },
       output: { type: 'string', short: 'o' },
       encoding: { type: 'string' },
+      'include-path': { type: 'string', multiple: true },
+      'include-behavior': { type: 'string' },
       format: { type: 'string' },
       metadata: { type: 'boolean' },
       'no-metadata': { type: 'boolean' },
@@ -327,6 +336,26 @@ async function main(): Promise<void> {
       await writeOutput(values.json ? JSON.stringify({ ok: true, source }) + '\n' : source,
         values.output, values.overwrite);
     }
+    return;
+  }
+  const localPreprocess = values['include-path'] !== undefined || values['include-behavior'] !== undefined;
+  if (localPreprocess && !['preprocess', 'compile', 'validate', 'render'].includes(command))
+    throw new Error('Include options apply to preprocess, compile, validate and render.');
+  const sourceOptions = (file: string): PreprocessOptions => ({
+    sourceName: file === '-' ? undefined : resolve(file),
+    includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
+    include: createFileIncludeResolver({ paths: values['include-path'] }),
+  });
+  if (command === 'preprocess') {
+    const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior'];
+    if (!input || positionals.length !== 2 ||
+        Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
+      throw new Error('preprocess requires one text input file or "-" for stdin.');
+    const checked = preprocessText(await readSourceText(input), sourceOptions(input));
+    if (!checked.ok) throw new DiagramError(checked.diagnostics);
+    const { source, diagnostics, logs } = checked.value;
+    await writeOutput(values.json ? JSON.stringify({ ok: true, source, diagnostics, logs }, null, 2) + '\n' : source,
+      values.output, values.overwrite);
     return;
   }
   if (command === 'versions') {
@@ -605,9 +634,14 @@ async function main(): Promise<void> {
   if (command !== 'render' && selected)
     throw new Error('Document selection and artifact options apply to render.');
   const source = await readSource(input);
-  const authoredCollection = values['document-set'] || selected || isDocumentSetInput(source);
-  const initial = command === 'render' && (format === 'png' || format === 'svg') && !authoredCollection ? validate(source) : undefined;
-  const collection = authoredCollection || (initial?.ok && hasAutomaticVisualPages(initial.diagram, format));
+  if (localPreprocess && typeof source !== 'string') throw new Error('Include options require text input.');
+  const requestedCollection = Boolean(values['document-set'] || selected || isDocumentSetInput(source));
+  const automatic = typeof source === 'string' && (localPreprocess || usesPreprocessor(source))
+    ? validateAutomaticText(source, sourceOptions(input), requestedCollection) : undefined;
+  const authoredCollection = requestedCollection || automatic?.collection === true;
+  const initial = automatic ?? (command === 'render' && (format === 'png' || format === 'svg') && !authoredCollection
+    ? validate(source) : undefined);
+  const collection = authoredCollection || (command === 'render' && initial?.ok && hasAutomaticVisualPages(initial.diagram, format));
   if (values.json && command !== 'validate' && !scxml && !xmi && !collection)
     throw new Error('The --json option applies to validate and semantic render diagnostics.');
   if (!scxml && values['scxml-profile'] !== undefined) throw new Error('--scxml-profile applies to SCXML.');
@@ -617,7 +651,7 @@ async function main(): Promise<void> {
   const dialect = z.enum(xmiDialects).default('star').parse(values['xmi-dialect']);
 
   if (collection) {
-    const checked = validateDocumentSet(source, { sourceName: input === '-' ? '<stdin>' : input });
+    const checked = automatic ?? validateDocumentSet(source, { sourceName: input === '-' ? '<stdin>' : input });
     if (command === 'validate') {
       if (values.json) process.stdout.write(JSON.stringify({ ok: checked.ok, diagnostics: checked.diagnostics }, null, 2) + '\n');
       else if (checked.ok) process.stdout.write('Valid document set\n');
@@ -679,7 +713,7 @@ async function main(): Promise<void> {
     return;
   }
   if (command === 'validate') {
-    const { ok, diagnostics } = validate(source);
+    const { ok, diagnostics } = initial ?? validate(source);
     if (values.json) process.stdout.write(JSON.stringify({ ok, diagnostics }, null, 2) + '\n');
     else if (ok) process.stdout.write('Valid diagram\n');
     else for (const diagnostic of diagnostics) process.stderr.write(formatDiagnostic(diagnostic) + '\n');
@@ -689,13 +723,15 @@ async function main(): Promise<void> {
   const atSource = (diagnostic: Parameters<typeof formatDiagnostic>[0]) => ({
     ...diagnostic,
     ...(diagnostic.location && {
-      location: { ...diagnostic.location, file: input === '-' ? '<stdin>' : input },
+      location: { ...diagnostic.location, file: diagnostic.location.file ?? (input === '-' ? '<stdin>' : input) },
     }),
   });
   if (scxml || xmi) {
     let result: ReturnType<typeof exportScxml> | ReturnType<typeof exportXmi>;
     try {
-      result = xmi ? exportXmi(source, { dialect, metadata }) : exportScxml(source, {
+      if (automatic && !automatic.ok) throw new DiagramError(automatic.diagnostics);
+      const model = automatic?.diagram ?? source;
+      result = xmi ? exportXmi(model, { dialect, metadata }) : exportScxml(model, {
         profile: z.enum(scxmlProfiles).default('diagram').parse(values['scxml-profile']), metadata,
       });
     } catch (error) {
@@ -704,8 +740,8 @@ async function main(): Promise<void> {
     }
     const output = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.' + format);
     await writeOutput(result.xml, output, values.overwrite);
-    if (result.diagnostics.length) {
-      const diagnostics = result.diagnostics.map(atSource);
+    if (result.diagnostics.length || automatic?.diagnostics.length) {
+      const diagnostics = [...(automatic?.diagnostics ?? []), ...result.diagnostics].map(atSource);
       process.stderr.write((values.json ? JSON.stringify({ diagnostics })
         : diagnostics.map(formatDiagnostic).join('\n')) + '\n');
     }

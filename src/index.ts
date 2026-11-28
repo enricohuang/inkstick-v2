@@ -31,6 +31,7 @@ export {
   type PreprocessedSource, type PreprocessLog, type PreprocessOptions, type PreprocessResult,
 } from './preprocess/index.js';
 export { createMemoryIncludeResolver } from './preprocess/memory.js';
+export { createFileIncludeResolver } from './preprocess/files.js';
 export { notation } from './registry.js';
 export {
   getUmlMetamodelCatalog, semanticUmlReleases, implementedMetamodelReleases, MetamodelCatalogError,
