@@ -1,6 +1,7 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from '../diagnostics.js';
 import { sourceLines } from '../text-source.js';
-import { logicalLines, SourceReadError, type ReaderLine } from './source.js';
+import { logicalLines, physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
+import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeRequest, type IncludeSource,
   type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult } from './types.js';
 
@@ -66,14 +67,19 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
     source: lines.map(line => line.raw).join('\n'), lines, sources, logs: [], diagnostics: diagnostics.map(locate),
   });
 
-  function* visit(text: string, file: string | undefined, trace: SourceLocation[]): Work<void> {
+  function warn(code: string, message: string, hint: string, location: SourceLocation, trace: SourceLocation[]): void {
+    diagnostics.push({ severity: 'warning', path: '$', code, message, hint, location,
+      ...(trace.length && { expansionTrace: trace }) });
+  }
+
+  function* visit(rows: PhysicalLine[], trace: SourceLocation[]): Work<void> {
     try {
-      for (const row of logicalLines(text, file, trace.length > 0)) {
+      for (const row of logicalLines(rows)) {
         const token = firstToken(row);
         if (++steps > limits.steps)
           failure('Preprocessing steps exceed the work budget.', token, trace, 'text-unsupported');
         const trimmed = row.raw.trim();
-        const statement = /^!(include|includeurl|include_once|include_many)(?:\s+(.*)|$)/.exec(trimmed);
+        const statement = /^!(include|includeurl|include_once|include_many|includesub)(?:\s+(.*)|$)/.exec(trimmed);
         if (!statement) {
           outputSize += row.raw.length + 1;
           if (outputSize > limits.outputCharacters)
@@ -89,14 +95,16 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
         const mode = statement[1]!, argument = statement[2];
         if (!argument)
           return failure(`Missing or malformed argument for !${mode}.`, token, trace);
-        const target = targetName(argument, pinned);
-        if (target === undefined) return failure('Unclosed include path.', token, trace);
+        const name = targetName(argument, pinned);
+        if (name === undefined) return failure('Unclosed include path.', token, trace);
+        const part = /^(.*)!([^!]*)$/.exec(name);
+        const target = part?.[1] ?? name, selector = part?.[2];
         if (!options.include)
           return failure('This source requires an include resolver.', token, trace, 'text-unsupported',
             'Pass an include callback to the SDK, supply a source catalog, import a library, or use a local input file with the CLI.');
         let imported: IncludeSource | undefined;
         try {
-          imported = yield { target, from: file, location: row.location };
+          imported = yield { target, from: row.location.file, location: row.location };
         } catch (error) {
           if (error instanceof AsyncResolverRequired)
             return failure(error.message, token, trace, 'text-unsupported',
@@ -111,29 +119,44 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
           return failure('Include resolver returned an invalid source.', token, trace);
         if (source.length > limits.inputCharacters)
           return failure('Included source exceeds its character budget.', token, trace, 'text-unsupported');
-        if (mode === 'include_once' && seen.has(id)) {
+        const identity = id + '!' + (selector ?? '');
+        if (mode === 'include_once' && seen.has(identity)) {
           if (!pinned) return failure(`Include ${id} was already included.`, token, trace, 'text-syntax',
             'Use !include_many for repetition, or guard module definitions with !if %not(%variable_exists("$module_loaded")).');
-          diagnostics.push({
-            severity: 'warning', path: '$', code: 'text-include-compatibility', location: token,
-            message: 'The pinned release repeats this !include_once import.',
-            hint: 'Use documented include behavior for duplicate rejection, !include_many for explicit repetition, or a module header guard.',
-            ...(trace.length && { expansionTrace: trace }),
-          });
+          warn('text-include-compatibility', 'The pinned release repeats this !include_once import.',
+            'Use documented include behavior for duplicate rejection, !include_many for explicit repetition, or a module header guard.',
+            token, trace);
         }
         if (trace.length >= limits.callDepth)
           return failure(`Include/call depth exceeded at ${id}; possible include cycle.`, token, trace, 'text-unsupported',
             'Use module header guards or remove unconditional recursion.');
-        seen.add(id);
+        seen.add(identity);
         sources[id] = source;
         inputSize += source.length;
         if (inputSize > limits.inputCharacters)
           return failure('Included sources exceed their character budget.', token, trace, 'text-unsupported');
-        yield* visit(source, id, [...trace, token]);
+        const includeTrace = [...trace, token];
+        let selected: ReturnType<typeof selectIncludedSource>;
+        try {
+          selected = selectIncludedSource(physicalLines(source, id, true), selector, mode === 'includesub', pinned, /^https?:\/\//i.test(id));
+        } catch (error) {
+          if (error instanceof SourceReadError)
+            return failure(error.message, error.location, includeTrace, 'text-syntax', error.hint);
+          if (!(error instanceof IncludeSelectionError)) throw error;
+          return failure(error.message, token, trace, 'text-syntax',
+            'Check the module wrapper IDs or zero-based block number; !includesub requires an existing case-sensitive !startsub NAME section.');
+        }
+        if (selected.ignoredSelector) warn('text-include-compatibility',
+          'The pinned release ignores this diagram selector and imports the first body (or the entire fragment).',
+          'Use documented include behavior for named/zero-based selection; !includesub remains an explicit section selector in both behaviors.',
+          token, trace);
+        if (selected.unclosed) warn('text-include-unclosed', 'This imported source envelope ends at EOF without a closer.',
+          'Add a matching end marker in the included file. EOF imports are accepted by the pinned release.', selected.unclosed, includeTrace);
+        yield* visit(selected.rows, includeTrace);
       }
     } catch (error) {
       if (error instanceof SourceReadError) failure(error.message, error.location, trace, 'text-syntax',
-        error.message.includes('block comment') ? "Close the physical block comment with '/ before continuing source." : syntaxHint);
+        error.hint ?? (error.message.includes('block comment') ? "Close the physical block comment with '/ before continuing source." : syntaxHint));
       throw error;
     }
   }
@@ -146,7 +169,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
         failure(`Preprocessing limit ${key} must be an integer from 1 to ${maximum[key]}.`, root, []);
     if (inputSize > limits.inputCharacters)
       failure('Source exceeds its input character budget.', root, [], 'text-unsupported');
-    yield* visit(source, options.sourceName, []);
+    yield* visit(physicalLines(source, options.sourceName), []);
     return { ok: true, value: snapshot() };
   } catch (error) {
     if (!(error instanceof PreprocessFailure)) throw error;

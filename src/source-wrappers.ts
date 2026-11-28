@@ -29,7 +29,7 @@ interface OpenEnvelope {
   outputNameColumn?: number;
 }
 
-function sourceMarker(line: string): { text: string; column: number; prefix?: string } {
+export function sourceMarker(line: string): { text: string; column: number; prefix?: string } {
   const leading = line.length - line.trimStart().length;
   const comment = /^(\/{2,}|\/\*+|\*+|<!--|'|%|#)\s*/.exec(line.slice(leading));
   const offset = leading + (comment?.[0].length ?? 0);
@@ -96,12 +96,20 @@ function openEnvelope(header: Marker, line: number): OpenEnvelope {
   };
 }
 
-function maskPrefix(line: string, prefix: string | undefined): string {
+export function maskPrefix(line: string, prefix: string | undefined): string {
   if (!prefix) return line;
   const leading = line.length - line.trimStart().length;
   return line.startsWith(prefix, leading)
     ? ' '.repeat(leading + prefix.length) + line.slice(leading + prefix.length)
     : line;
+}
+
+/** Included files share root wrapper spelling while selecting their bodies separately. */
+export function sourceEnvelopeHeader(line: string): (Marker & { sourceId?: string; outputName?: string }) | undefined {
+  const header = marker(sourceMarker(line));
+  if (!header || header.command === 'end') return header;
+  const { sourceId, outputName } = openEnvelope(header, 1);
+  return { ...header, ...(sourceId !== undefined && { sourceId }), ...(outputName !== undefined && { outputName }) };
 }
 
 export function extractSourceEnvelopes(source: string, sourceName?: string) {

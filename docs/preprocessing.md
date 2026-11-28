@@ -23,3 +23,25 @@ Input, output, recursion depth and work budgets bound an expansion.
 The failure result contains a diagnostic at the original source location
 and the completed part of the expansion when available.
 [PlantUML Preprocessing, Including files](https://plantuml.com/preprocessing)
+
+## Select source in a module
+
+Add `!NAME` to an include target to select a wrapper ID or output name.
+A numeric selector counts wrappers from zero. An import without a selector
+uses the first wrapped body or the whole unwrapped fragment. The document's
+own source and file name stay with the caller. An unclosed included envelope
+ends at EOF and reports a warning with its original position.
+
+Use `!includesub FILE!PART` to collect every matching `!startsub PART`
+section in that file. The name is case-sensitive. Selected source retains
+its physical row and column even when wrapper comments or embedded
+`@pause` and `@append` controls are removed.
+
+```sh
+node examples/preprocess-include.mjs named
+```
+
+The pinned policy uses the first wrapped body of a local include and emits
+a warning when it ignores a selector. Explicit subpart selectors remain
+active. [PlantUML Sources, Include with identifier](https://plantuml.com/sources) ·
+[PlantUML Preprocessing, Including files](https://plantuml.com/preprocessing)

@@ -1,30 +1,37 @@
 import type { SourceLocation, SourceSpan } from '../diagnostics.js';
 import { sourceLines } from '../text-source.js';
 
-export interface ReaderLine {
+export interface PhysicalLine {
   raw: string;
   location: SourceLocation;
+}
+
+export interface ReaderLine extends PhysicalLine {
   origins: SourceSpan[];
 }
 
 export class SourceReadError extends Error {
-  constructor(message: string, readonly location: SourceLocation) {
+  constructor(message: string, readonly location: SourceLocation, readonly hint?: string) {
     super(message);
   }
+}
+
+export function physicalLines(source: string, file?: string, included = false): PhysicalLine[] {
+  const rows = sourceLines(source);
+  if (included && rows.at(-1) === '') rows.pop();
+  return rows.map((raw, index) => ({ raw, location: { line: index + 1, column: 1, ...(file && { file }) } }));
 }
 
 /** PlantUML Preprocessing, “Use the preprocessor” and source continuation.
  * Keep physical coordinates for each text span when joining continued rows.
  * https://plantuml.com/preprocessing */
-export function* logicalLines(source: string, file: string | undefined, included: boolean): Generator<ReaderLine> {
-  const rows = sourceLines(source);
-  if (included && rows.at(-1) === '') rows.pop();
+export function* logicalLines(rows: readonly PhysicalLine[]): Generator<ReaderLine> {
   let blockStart: SourceLocation | undefined;
   const locationAt = (line: number, column: number): SourceLocation => ({
-    line: line + 1, column, ...(file && { file }),
+    ...rows[line]!.location, column,
   });
   const read = (index: number): ReaderLine | undefined => {
-    const physical = rows[index]!;
+    const physical = rows[index]!.raw;
     let start = 0;
     const token = physical.trimStart();
     if (blockStart || token.startsWith("/'")) {
