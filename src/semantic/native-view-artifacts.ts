@@ -4,6 +4,8 @@ import { SemanticDataError } from './resources.js';
 import { prepareNativeActivityViewArtifacts } from './activity-view-artifacts.js';
 import { prepareNativeStateViewArtifacts } from './state-view-artifacts.js';
 import { prepareNativeSequenceViewArtifacts } from './sequence-view-artifacts.js';
+import { parseUmlWorkspaceJson } from './workspace.js';
+import { prepareNativeTimingViewArtifacts } from './timing-view-artifacts.js';
 import { prepareNativeClassViewArtifacts, type NativeViewArtifactOptions, type NativeViewArtifactSet } from './view-artifacts.js';
 
 export type NativeSemanticViewArtifactOptions = NativeViewArtifactOptions & {
@@ -38,7 +40,10 @@ export async function prepareNativeSemanticViewArtifacts(
     }]);
   }
   if (interaction !== undefined) {
-    return prepareNativeSequenceViewArtifacts(input, viewId, {
+    const workspace = parseUmlWorkspaceJson(input, { sourceName: options.sourceName });
+    const kind = workspace.views.find(view => view.id === viewId)?.kind;
+    const prepare = kind === 'timing' ? prepareNativeTimingViewArtifacts : prepareNativeSequenceViewArtifacts;
+    return prepare(workspace, viewId, {
       ...classOptions, interaction, maxInteractionSteps,
       ...(maxActivitySteps === undefined ? {} : { maxActivitySteps }),
       ...(maxStateSteps === undefined ? {} : { maxStateSteps }),

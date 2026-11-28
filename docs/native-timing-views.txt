@@ -47,3 +47,12 @@ NativeTimingWorkspaceRepository. Stage model changes and repairs to each
 view's exact sample data in the same transaction. The repository publishes
 the revision only after every selected Timing view passes under the
 shared work allowance.
+
+LOCAL ARTIFACTS
+
+    node examples/semantic/locker-timing-view.mjs --bundle
+
+Use renderNativeTimingView for a measured image and qualified projection.
+Use prepareNativeTimingViewArtifacts for the image plus canonical workspace,
+projection and manifest. The shared Interaction selector chooses the native
+projection by the selected view's kind.

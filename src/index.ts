@@ -355,3 +355,5 @@ export {
   type NativeTimingViewSelection, type NativeTimingViewSetOptions, type NativeTimingViewSetProjection,
   type NativeTimingWorkspaceOptions,
 } from './semantic/timing-workspace.js';
+export { renderNativeTimingView, type NativeTimingRenderOptions, type NativeTimingRenderResult } from './semantic/render-native-timing.js';
+export { prepareNativeTimingViewArtifacts, type NativeTimingArtifactOptions } from './semantic/timing-view-artifacts.js';

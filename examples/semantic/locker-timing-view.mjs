@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { projectNativeTimingView, renderSvg } from '@inkstick/core';
+import { prepareNativeTimingViewArtifacts, projectNativeTimingView, renderNativeTimingView } from '@inkstick/core';
 import { interaction, interactionRef, lockerTimingWorkspace } from './locker-timing-facts.mjs';
 
 export { interaction, interactionRef };
@@ -40,11 +40,14 @@ export function lockerTimingViewWorkspace() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const workspace = lockerTimingViewWorkspace();
-  const projection = projectNativeTimingView(workspace, 'pickup-timing', { interaction, seed: 37 });
+  const options = { interaction, seed: 37,
+    renderer: process.argv.includes('--excalidraw') ? 'excalidraw' : 'inkstick' };
   if (process.argv.includes('--svg')) {
-    const renderer = process.argv.includes('--excalidraw') ? 'excalidraw' : 'inkstick';
-    process.stdout.write(await renderSvg(projection.diagram, { renderer }));
+    process.stdout.write((await renderNativeTimingView(workspace, 'pickup-timing', options)).image.svg);
   } else {
-    console.log(JSON.stringify(process.argv.includes('--workspace') ? workspace : projection, null, 2));
+    const result = process.argv.includes('--workspace') ? workspace
+      : process.argv.includes('--bundle') ? await prepareNativeTimingViewArtifacts(workspace, 'pickup-timing', options)
+        : projectNativeTimingView(workspace, 'pickup-timing', options);
+    console.log(JSON.stringify(result, null, 2));
   }
 }
