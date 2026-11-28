@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "original": {
+    "family": "Xiaolai SC",
+    "copyright": ["LXGW 2020–2024", "Nozomi Seto 2014"],
+    "repository": "https://github.com/excalidraw/excalidraw",
+    "commit": "ed10ac7dca7e40f3f4a31269b4bfba980d0db41e",
+    "path": "scripts/woff2/assets/Xiaolai-Regular.ttf",
+    "sha256": "17e58fb25e7a421b64ebea1c50104fadf752d9045fb102501434bce577e22b3f"
+  },
+  "license": {
+    "identifier": "OFL-1.1",
+    "url": "https://raw.githubusercontent.com/lxgw/kose-font/a0763c485ac06990e4d855f85c1a40afbd4430e1/OFL.txt",
+    "file": "third_party/xiaolai/LICENSE",
+    "sha256": "0df7e09be4c2c850a48bd8beb9cd64b343aad49cd5d3f6cfb2ad2e3d28a56ca4"
+  },
+  "derivative": {
+    "family": "Inkstick CJK",
+    "generator": "scripts/vendor-cjk-font.py",
+    "fontToolsVersion": "4.62.1",
+    "manifest": "assets/fonts/cjk/manifest.json",
+    "manifestSha256": "dfa68866959194283bcfed2a730913f446a21bd57a8e522050a8ae649841cd52",
+    "subsets": 337,
+    "mappedCodepoints": 41577,
+    "fontBytes": 22898224
+  }
+}

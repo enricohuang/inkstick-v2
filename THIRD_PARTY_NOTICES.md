@@ -191,3 +191,18 @@ To regenerate the face, download the two pinned files as
 `IBMPlexMono-Regular.ttf` and `OFL.txt` into a local directory. Run
 `python3 scripts/vendor-mono-font.py /path/to/font-sources` with FontTools
 installed.
+
+## Xiaolai SC and Inkstick CJK
+
+Inkstick CJK is a set of renamed Xiaolai SC font subsets. The original
+font is by LXGW and includes work by Nozomi Seto. The font assets carry
+the source legal records and ship with their full
+[SIL Open Font License 1.1](third_party/xiaolai/LICENSE).
+
+The source snapshot is `scripts/woff2/assets/Xiaolai-Regular.ttf` at
+Excalidraw commit `ed10ac7dca7e40f3f4a31269b4bfba980d0db41e`. Glyphs,
+character advances and shaping records come from that font. The
+[asset guide](docs/cjk-font-assets.md) and [pinned provenance](third_party/xiaolai/provenance.json)
+record how to reproduce the complete set with FontTools 4.62.1.
+
+[Xiaolai upstream project](https://github.com/lxgw/kose-font) · [Pinned source file](https://github.com/excalidraw/excalidraw/blob/ed10ac7dca7e40f3f4a31269b4bfba980d0db41e/scripts/woff2/assets/Xiaolai-Regular.ttf)

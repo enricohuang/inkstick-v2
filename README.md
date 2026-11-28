@@ -377,6 +377,9 @@ The default renderer uses Kalam by Indian Type Foundry. See the full
 Monospaced inline spans use [Inkstick Mono](third_party/mono-font-provenance.json),
 an IBM Plex Mono derivative distributed with its [SIL license](assets/fonts/Mono-OFL.txt).
 
+The [Inkstick CJK font assets](docs/cjk-font-assets.md) derive from
+Xiaolai SC and include its [SIL license](third_party/xiaolai/LICENSE).
+
 The Excalidraw renderer uses attributed drawing and metric adaptations and an
 Excalifont derivative under its own [font license](assets/fonts/Excalifont-OFL.txt).
 Frame outlines in that style use selected Open Color shades.
