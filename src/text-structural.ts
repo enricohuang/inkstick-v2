@@ -355,7 +355,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
 
     const connection = structuralRelationship(value) ?? (portReader ? portRelationship.exec(value) : null);
-    if (!connection && portReader) {
+    const member = !connection && memberStatement.exec(value);
+    if (!connection && !member) {
       const url = readSourceUrlDirective(value, offset => ({ ...location, column: location.column + offset }));
       if (url && 'issue' in url) return fail(url.issue.message, url.issue.hint, url.issue);
       if (url) {
@@ -369,11 +370,19 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           }, lines));
           continue;
         }
-        if (!ids.has(id)) return fail('A URL directive needs an earlier element or port declaration or reference.',
+        const target = ids.get(id);
+        if (target === undefined) return fail('A URL directive needs an earlier element or port declaration or reference.',
           'Declare or reference this element before setting its URL.', { location: url.targetAt });
+        // PlantUML “Using Hyperlinks”, Hyperlinks in class diagrams:
+        // update the previously declared or referenced identity in
+        // source order, including the origin of its current link.
+        // https://plantuml.com/link
+        nodes[target]!.link = url.link;
+        sourceMap[`nodes.${target}.link`] = url.linkAt;
+        continue;
       }
     }
-    const uml = !connection && !memberStatement.test(value)
+    const uml = !connection && !member
       ? readUmlEditionDeclaration(value, location, lines, sourceMap, scope.length !== 0) : undefined;
     if (uml) {
       if ('diagnostic' in uml) return { ok: false, diagnostics: [uml.diagnostic] };
@@ -696,7 +705,6 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       continue;
     }
-    const member = !connection && memberStatement.exec(value);
     if (member) {
       const index = addNode(member[1]!, location);
       if (nodes[index]!.objectNotation === 'json') return fail('JSON panels do not accept source description or member rows.',

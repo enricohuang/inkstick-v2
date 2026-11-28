@@ -200,6 +200,13 @@ inside a linked frame. Run `npm run examples -- linked-class-view` to
 try Class and Package links together with a linked association.
 [Linked Class view](../examples/linked-class-view.json)
 
+In compact graph source, use `url of NAME is [[URL]]` after declaring
+or referencing the node. `url for` is equivalent. Use the declared alias
+when the display caption and identity differ. A later directive updates
+the link. Use `[[{Tooltip}]]` for a hover hint. Run
+`npm run examples -- class-url-directives`.
+[Class URL directives](../examples/class-url-directives.ink) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

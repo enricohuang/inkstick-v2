@@ -40,6 +40,8 @@ associations, generalization in either spelling direction, and the optional
 example lives in [class.ink](../examples/class.ink).
 Classifiers and Objects can carry [ordered stereotype labels](../examples/classifier-labels.ink)
 after their source name or alias.
+Compact [URL directives](../examples/class-url-directives.ink) link
+an earlier declaration or reference and record the updating source location.
 
 Sequence text supports participant declarations and aliases, implicit participants,
 and ordinary synchronous, asynchronous and reply arrows. See
