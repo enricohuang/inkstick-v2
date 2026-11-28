@@ -81,6 +81,20 @@ monospaced face. A larger face reserves more room before relationships
 are routed. An abstract Classifier or a static member keeps its UML
 emphasis when a rule supplies a different face. [OMG UML 2.5.1 §§9.2.4.1, 9.8.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+### Style Association qualifiers
+
+Set `sourceQualifierTextStyle` or `targetQualifierTextStyle` on an edge
+that has a qualifier at that end. A reusable `qualifier` rule selects the
+owning Classifier by ID or stereotype name. The edge's local end style
+applies after the rule. Both typed qualifier keys and display captions
+reserve their measured border box before the association is routed.
+[OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/registered-font-diagrams.mjs qualifier > output/dispatch-route.json
+node dist/cli.js render output/dispatch-route.json -o output/dispatch-route.svg
+```
+
 ### Export a captured font
 
 PDF embeds selectable subsets and attaches `inkstick-registered-font-notices.txt`.

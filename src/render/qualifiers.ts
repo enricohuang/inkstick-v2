@@ -1,7 +1,9 @@
 import type { ElkPort } from 'elkjs/lib/elk-api.js';
-import type { Direction, GraphDiagram, Port } from '../model.js';
+import type { Direction, GraphDiagram, Port, StyleRule } from '../model.js';
 import { memberLine } from '../members.js';
+import { withTextAppearance } from '../text-appearance.js';
 import type { DrawingSurface } from './canvas.js';
+import { drawClassifierCaption, matchingGraphTextRules, measureClassifierCaption, textFromRules, type ClassifierCaption } from './classifier-text.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { moveOrthogonalEnd } from './orthogonal-ends.js';
 import { classifierBody } from './templates.js';
@@ -14,6 +16,7 @@ interface MeasuredQualifier {
   readonly end: End;
   readonly owner: string;
   readonly lines: string[];
+  readonly styledRows?: ClassifierCaption[];
   readonly width: number;
   readonly height: number;
   readonly side: Port['side'];
@@ -27,18 +30,29 @@ const sides = { right: ['east', 'west'], left: ['west', 'east'], up: ['north', '
 const size = 15;
 export const qualifierId = (index: number, end: End) => `qualifier-${index}-${end}`;
 
-export function measureQualifiers(diagram: GraphDiagram, direction: Direction, text: TextMetrics): MeasuredQualifier[] {
+export function measureQualifiers(diagram: GraphDiagram, direction: Direction, text: TextMetrics, orderedRules: readonly StyleRule[]): MeasuredQualifier[] {
+  const qualifierRules = orderedRules.filter(({ selector }) => selector.target === 'qualifier');
+  const owners = new Map(diagram.nodes.map(node => [node.id, node]));
   return diagram.edges.flatMap((edge, edgeIndex) => (['from', 'to'] as const).flatMap((end, index) => {
-    const fields = end === 'from' ? edge.sourceQualifiers : edge.targetQualifiers;
-    const display = end === 'from' ? edge.sourceQualifierLabel : edge.targetQualifierLabel;
+    const role = end === 'from' ? 'source' : 'target';
+    const fields = edge[`${role}Qualifiers`];
+    const display = edge[`${role}QualifierLabel`];
     if (!fields && display === undefined) return [];
+    // The Classifier at this end supplies the selector subject (UML 2.5.1
+    // §11.5.4). The edge's local style changes only this caption.
+    const owner = edge[end];
+    const inherited = textFromRules(matchingGraphTextRules(qualifierRules, owners.get(owner)), ['qualifier']);
+    const selected = withTextAppearance(inherited, edge[`${role}QualifierTextStyle`] ?? {});
     const rows = display === undefined ? fields!.map(field => memberLine(field).text) : [display];
-    const lines = rows.flatMap(row => wrapMeasured(row, 200, text, size));
+    const styledRows = !text.terminal && Object.keys(selected).length
+      ? rows.flatMap(row => measureClassifierCaption(row, 200, text, { size, ...selected }, {})) : undefined;
+    const lines = styledRows?.map(row => row.text) ?? rows.flatMap(row => wrapMeasured(row, 200, text, size));
+    const widths = styledRows?.map(row => row.width ?? 0) ?? lines.map(line => text.measure(line, size));
+    const height = styledRows?.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0) ?? lines.length * LINE_HEIGHT;
     return [{
       id: qualifierId(edgeIndex, end),
-      edgeIndex, end, owner: edge[end], lines,
-      width: Math.max(48, ...lines.map(line => text.measure(line, size) + 24)),
-      height: lines.length * LINE_HEIGHT + 16,
+      edgeIndex, end, owner, lines, ...(styledRows && { styledRows }),
+      width: Math.max(48, ...widths.map(width => width + 24)), height: height + 16,
       side: sides[edge.layout?.direction ?? direction][index]!,
     }];
   }));
@@ -88,9 +102,15 @@ export function attachQualifiers(qualifiers: readonly PlacedQualifier[], edges: 
 }
 
 export function drawQualifier(canvas: DrawingSurface, qualifier: PlacedQualifier, edgeId: string): void {
-  const { id, end, owner, x, y, width, height, lines } = qualifier;
+  const { id, end, owner, x, y, width, height, lines, styledRows } = qualifier;
   canvas.group(`data-qualifier-edge="${escapeXml(edgeId)}" data-qualifier-owner="${escapeXml(owner)}" data-qualifier-end="${end}"`, () => {
     canvas.rectangle(x, y, width, height, id);
-    lines.forEach((line, index) => canvas.text(line, x + 12, y + 8 + index * LINE_HEIGHT, size, 'left'));
+    if (styledRows) {
+      let top = y + 8;
+      for (const row of styledRows) {
+        drawClassifierCaption(canvas, row, x + 12, x + width - 12, top, 'left');
+        top += row.height ?? LINE_HEIGHT;
+      }
+    } else lines.forEach((line, index) => canvas.text(line, x + 12, y + 8 + index * LINE_HEIGHT, size, 'left'));
   });
 }

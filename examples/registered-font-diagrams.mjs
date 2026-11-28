@@ -56,12 +56,23 @@ export async function registeredClassifierExample(captured = true) {
   }).class('Seal').connect('Card', 'Seal', 'association').build();
 }
 
+export async function registeredQualifierExample() {
+  return diagram('class', {
+    title: 'Find a delivery route', fonts: await reviewFonts(), direction: 'right',
+    styleRules: [{ selector: { target: 'qualifier', id: 'Depot' }, style: { text: { font: 'Editorial', size: 20 } } }],
+  }).class('Depot').class('Route').connect('Depot', 'Route', 'association', {
+    id: 'routes', label: 'matches', sourceQualifiers: [{ name: 'bay', type: 'BayCode' }],
+    targetQualifierLabel: 'dispatch window', targetQualifierTextStyle: { font: 'mono', alignment: 'center' },
+  }).build();
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const kind = process.argv[2] ?? 'class';
   const examples = new Map([
     ['class',registeredClassExample],['sequence',registeredSequenceExample],
     ['inline',registeredInlineExample],['document',registeredDocumentExample],
     ['classifier',registeredClassifierExample],['classifier-bundled',() => registeredClassifierExample(false)],
+    ['qualifier',registeredQualifierExample],
   ]);
   const renderModel = examples.get(kind);
   if (!renderModel) throw new Error('Use one of these examples: ' + [...examples.keys()].join(', ') + '.');

@@ -339,7 +339,12 @@ export function validateModel(input: unknown): ValidationResult {
     for (const end of ['source', 'target'] as const) {
       const label = edge[`${end}QualifierLabel`];
       const qualifiers = edge[`${end}Qualifiers`];
-      if (!qualifiers && label === undefined) continue;
+      if (!qualifiers && label === undefined) {
+        if (edge[`${end}QualifierTextStyle`]) {
+          add('qualifier-style-orphan', `${path}.${end}QualifierTextStyle`, 'Add a qualifier caption or typed declarations before styling this end.');
+        }
+        continue;
+      }
       const field = `${path}.${end}${qualifiers ? 'Qualifiers' : 'QualifierLabel'}`;
       const owner = end === 'source' ? source : target;
       const endpoint = end === 'source' ? edge.from : edge.to;

@@ -937,6 +937,12 @@
                 "minLength": 1,
                 "maxLength": 8000
               },
+              "sourceQualifierTextStyle": {
+                "$ref": "#/$defs/TextStyle"
+              },
+              "targetQualifierTextStyle": {
+                "$ref": "#/$defs/TextStyle"
+              },
               "sourceRole": {
                 "type": "string",
                 "maxLength": 8000
@@ -4848,7 +4854,8 @@
                     "node",
                     "node-header",
                     "node-member",
-                    "node-stereotype"
+                    "node-stereotype",
+                    "qualifier"
                   ]
                 },
                 "cascade": {

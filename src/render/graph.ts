@@ -99,7 +99,8 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
   const edgeDirection = diagram.edges[0]?.layout?.direction;
   const uniformDirection = diagram.edges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
   const direction = uniformDirection ?? diagram.direction ?? notation[diagram.type].direction;
-  const qualifierMetrics = measureQualifiers(diagram, direction, text);
+  const diagramRules = orderedDiagramRules(diagram);
+  const qualifierMetrics = measureQualifiers(diagram, direction, text, diagramRules);
   const qualifiersByOwner = new Map<string, typeof qualifierMetrics>();
   const qualifierIds = new Set(qualifierMetrics.map(q => q.id));
   for (const qualifier of qualifierMetrics) {
@@ -107,7 +108,6 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     if (own) own.push(qualifier);
     else qualifiersByOwner.set(qualifier.owner, [qualifier]);
   }
-  const diagramRules = orderedDiagramRules(diagram);
   const measurements = diagram.nodes.map(node => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
     const label = node.label ?? node.id;

@@ -10,23 +10,31 @@ const classifierTextParts = {
 } as const;
 type ClassifierTextPart = keyof typeof classifierTextParts;
 
+export function matchingGraphTextRules(
+  rules: readonly StyleRule[], node: Pick<DiagramNode, 'id' | 'stereotype' | 'stereotypes'> | undefined, kind?: DiagramNode['kind'],
+): StyleRule[] {
+  const names = node?.stereotypes?.map(value => typeof value === 'string' ? value : value.name) ?? [node?.stereotype];
+  return rules.filter(({ selector }) =>
+    (!('id' in selector) || selector.id === undefined || selector.id === node?.id)
+    && (!('kind' in selector) || selector.kind === undefined || selector.kind === kind)
+    && (!('stereotype' in selector) || selector.stereotype === undefined || names.includes(selector.stereotype)));
+}
+
+export function textFromRules(rules: readonly StyleRule[], targets: readonly StyleSelector['target'][], initial?: TextStyle): TextStyle | undefined {
+  return rules.reduce((text, rule) => 'text' in rule.style && rule.style.text && targets.includes(rule.selector.target)
+    ? withTextAppearance(text, rule.style.text) : text, initial);
+}
+
 /** The parent supplies defaults. Part rules override those defaults by
  * property, then the two inline layers win in increasing specificity.
  * Stereotype selectors use the model name, even when the caption is
  * displayed with a different label. See UML 2.5.1 §12.3.4, Profiles.
  * https://www.omg.org/spec/UML/2.5.1/PDF */
 export function classifierTextStyles(node: DiagramNode, diagramRules: readonly StyleRule[]): Record<ClassifierTextPart, TextStyle | undefined> {
-  const names = node.stereotypes?.map(value => typeof value === 'string' ? value : value.name) ?? [node.stereotype];
-  const matching = diagramRules.filter(({ selector }) =>
-    (!('id' in selector) || selector.id === undefined || selector.id === node.id)
-    && (!('kind' in selector) || selector.kind === undefined || selector.kind === node.kind)
-    && (!('stereotype' in selector) || selector.stereotype === undefined || names.includes(selector.stereotype)));
-  const layers = (matches: (target: StyleSelector['target']) => boolean, initial?: TextStyle) =>
-    matching.reduce((text, rule) => 'text' in rule.style && rule.style.text && matches(rule.selector.target)
-      ? withTextAppearance(text, rule.style.text) : text, initial);
-  const general = layers(target => target === 'element' || target === 'node');
+  const matching = matchingGraphTextRules(diagramRules, node, node.kind);
+  const general = textFromRules(matching, ['element', 'node']);
   const part = (target: ClassifierTextPart) => {
-    const style = withTextAppearance(withTextAppearance(layers(value => value === target, general), node.style?.text ?? {}),
+    const style = withTextAppearance(withTextAppearance(textFromRules(matching, [target], general), node.style?.text ?? {}),
       node[classifierTextParts[target]] ?? {});
     return Object.keys(style).length ? style : undefined;
   };

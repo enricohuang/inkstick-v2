@@ -373,6 +373,9 @@ For a qualified association, put ordered `sourceQualifiers` or
 and multiplicity. For display-only qualifier text, supply
 `sourceQualifierLabel` or `targetQualifierLabel`. The box attaches at the end
 that owns the qualifier. See [route lookup](../examples/association-qualifiers.json).
+Use `sourceQualifierTextStyle` or `targetQualifierTextStyle` to override a
+qualifier's typography. A `qualifier` rule can select the owning Classifier
+by ID or stereotype. [Runnable qualifier typography example](font-snapshots.md#style-association-qualifiers)
 
 ### Activity fork and join
 

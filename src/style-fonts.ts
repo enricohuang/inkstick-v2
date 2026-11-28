@@ -1,7 +1,8 @@
-import type { DiagramInput, NodeOptions, TextStyle } from './model.js';
+import type { DiagramInput, EdgeOptions, NodeOptions, TextStyle } from './model.js';
 
 type FontStyles = Pick<DiagramInput, 'titleStyle' | 'header' | 'footer' | 'caption' | 'legend' | 'notices' | 'styleRules'> & {
   nodes?: readonly NodeOptions[];
+  edges?: readonly EdgeOptions[];
 };
 
 /** Use the same font slots for source lowering and canonical validation. */
@@ -21,6 +22,11 @@ export function* styleFontSlots(diagram: FontStyles): Generator<{ style: TextSty
     if (node.style?.text) yield { style: node.style.text, path: `nodes.${index}.style.text.font` };
     for (const role of ['headerTextStyle', 'memberTextStyle', 'stereotypeTextStyle'] as const) {
       if (node[role]) yield { style: node[role], path: `nodes.${index}.${role}.font` };
+    }
+  }
+  for (const [index, edge] of (diagram.edges ?? []).entries()) {
+    for (const role of ['sourceQualifierTextStyle', 'targetQualifierTextStyle'] as const) {
+      if (edge[role]) yield { style: edge[role], path: `edges.${index}.${role}.font` };
     }
   }
 }

@@ -182,6 +182,8 @@ export const EdgeSchema = z.strictObject({
   targetQualifiers: z.array(QualifierSchema).min(1).optional(),
   sourceQualifierLabel: text.min(1).optional(),
   targetQualifierLabel: text.min(1).optional(),
+  sourceQualifierTextStyle: z.lazy(() => TextStyleSchema).optional(),
+  targetQualifierTextStyle: z.lazy(() => TextStyleSchema).optional(),
   sourceRole: text.optional(),
   targetRole: text.optional(),
   sourceMultiplicity: text.optional(),
@@ -278,8 +280,8 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
-const classifierTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, ...classifierTextTargets] as const;
+const graphTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype', 'qualifier'] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, ...graphTextTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -299,7 +301,7 @@ export const StyleRuleSchema = z.union([
     .meta(noKindSelector),
   z.strictObject({ selector: StyleSelectorSchema.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(classifierTextTargets) }),
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
 ]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
