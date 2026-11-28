@@ -514,21 +514,26 @@ function captionAnchor(center: number, width: number, alignment: TextAlignment):
 
 function participantHeader(canvas: DrawingSurface, line: Lifeline, y: number, key: string, text: TextMetrics): void {
   const actor = line.participant.kind === 'actor';
+  const area = { x: line.x - line.width / 2, y, width: line.width, height: line.headerHeight };
   // UML 2.5.1 §17.3.4.1 keeps message geometry on the lifeline center.
-  // The actor view extends its header before the measured lifeline begins.
-  if (actor) canvas.group('data-sequence-actor="true"', () => drawActor(canvas, line.x, y, key));
-  else canvas.rectangle(line.x - line.width / 2, y, line.width, line.headerHeight, key);
-  let captionTop = y + (actor ? actorGeometry.labelTop : 11);
-  const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
-  const alignment = line.participant.style?.text?.alignment ?? 'center';
-  const x = alignment === 'center' ? line.x : captionAnchor(line.x,
-    Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
-  canvas.withLinkSurface(actor ? undefined : defaultNodeBackground, () => {
-    for (const row of rows) {
-      canvas.text(row.text, x, captionTop, undefined, alignment, { structured: row.structured });
-      captionTop += row.height ?? LINE_HEIGHT;
-    }
-  });
+  // The participant's URL follows each painted head or footbox. The
+  // intervening lifeline remains independent of its caption and link.
+  // https://plantuml.com/link, Links in sequence diagram.
+  canvas.link(line.participant.link, () => {
+    if (actor) canvas.group('data-sequence-actor="true"', () => drawActor(canvas, line.x, y, key));
+    else canvas.rectangle(area.x, y, area.width, area.height, key);
+    let captionTop = y + (actor ? actorGeometry.labelTop : 11);
+    const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
+    const alignment = line.participant.style?.text?.alignment ?? 'center';
+    const x = alignment === 'center' ? line.x : captionAnchor(line.x,
+      Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
+    canvas.withLinkSurface(actor ? undefined : defaultNodeBackground, () => {
+      for (const row of rows) {
+        canvas.text(row.text, x, captionTop, undefined, alignment, { structured: row.structured });
+        captionTop += row.height ?? LINE_HEIGHT;
+      }
+    });
+  }, area);
 }
 
 function captionCenter(
@@ -630,7 +635,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
         canvas.text(caption.text, labelAnchor, top, messageFont, alignment, { structured: caption.structured });
         top += caption.height ?? LINE_HEIGHT;
       }
-    });
+    }, event.link);
   }
 }
 

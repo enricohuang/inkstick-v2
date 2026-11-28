@@ -425,6 +425,7 @@ type SequenceCaptionStyle = z.infer<typeof sequenceCaptionStyle>;
 export const ParticipantSchema = z.strictObject({
   id,
   label: text.optional(),
+  link: HyperlinkSchema.optional(),
   kind: z.enum(participantKinds).default('participant'),
   style: sequenceCaptionStyle.optional(),
 });
@@ -454,6 +455,7 @@ export const MessageSchema = z.strictObject({
   from: MessageEndpointSchema,
   to: MessageEndpointSchema,
   label: text.default(''),
+  link: HyperlinkSchema.optional(),
   kind: z.enum(['sync', 'async', 'reply', 'create', 'destroy']).default('sync'),
   lifecycle: z.enum(['create', 'destroy']).optional(),
   slant: z.number().int().nonnegative().max(2147483647).optional(),

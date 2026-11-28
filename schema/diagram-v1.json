@@ -1317,6 +1317,9 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "link": {
+                "$ref": "#/$defs/Hyperlink"
+              },
               "kind": {
                 "default": "participant",
                 "type": "string",
@@ -5649,6 +5652,9 @@
               "default": "",
               "type": "string",
               "maxLength": 8000
+            },
+            "link": {
+              "$ref": "#/$defs/Hyperlink"
             },
             "kind": {
               "default": "sync",

@@ -1,0 +1,35 @@
+{
+  "type": "sequence",
+  "title": "Register a return",
+  "textFormat": "creole",
+  "linkOptions": { "topUrl": "https://example.org/returns/", "target": "returns-guide", "underline": 0 },
+  "participants": [
+    {
+      "id": "Desk",
+      "kind": "actor",
+      "label": "Returns desk [[index FAQ]]",
+      "link": { "href": "desk", "tooltip": "Returns desk procedure" }
+    },
+    { "id": "Journal", "label": "Journal", "link": { "tooltip": "Open the journal from the operator console" } }
+  ],
+  "events": [
+    {
+      "type": "message",
+      "id": "record",
+      "from": "Desk",
+      "to": "Journal",
+      "label": "record [[form Return form]]",
+      "link": { "href": "record", "tooltip": "Record the article" }
+    },
+    {
+      "type": "message",
+      "id": "verify",
+      "from": "Journal",
+      "to": "Journal",
+      "label": "check fields",
+      "link": { "href": "#fields", "baseUrl": "" }
+    },
+    { "type": "message", "id": "receipt", "from": "Journal", "to": "Desk", "kind": "reply",
+      "label": "receipt", "link": { "tooltip": "Review the return receipt" } }
+  ]
+}

@@ -221,6 +221,12 @@ extension warning for that suffix. Run
 `npm run examples -- relationship-url-suffixes`.
 [Relationship URL suffixes](../examples/relationship-url-suffixes.ink) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+In a canonical Sequence view, use `link` on a participant to link its
+header and footbox. A message link covers the route and its caption.
+Use independent inline links for particular caption words. Run
+`npm run examples -- linked-sequence-view` for an example.
+[Linked Sequence view](../examples/linked-sequence-view.json) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

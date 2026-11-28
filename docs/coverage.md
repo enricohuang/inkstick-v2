@@ -46,6 +46,8 @@ an earlier declaration or reference and record the updating source location.
 the whole-element link on the declaration itself.
 [Relationship URL suffixes](../examples/relationship-url-suffixes.ink)
 attach navigation to the relationship while preserving caption links.
+[Canonical Sequence links](../examples/linked-sequence-view.json) cover
+participant headers and footboxes, message routes and captions.
 
 Sequence text supports participant declarations and aliases, implicit participants,
 and ordinary synchronous, asynchronous and reply arrows. See
