@@ -13,6 +13,7 @@ import {
 } from './native-authoring-members.js';
 
 import { authorNativeTemplateBinding } from './native-authoring-templates.js';
+import { authorNativeActivity } from './native-authoring-activity.js';
 import { authorNativeProfileApplication } from './native-authoring-profile-applications.js';
 import { authorNativeProfile } from './native-authoring-profiles.js';
 import { authorNativeAssociation } from './native-authoring-associations.js';
@@ -37,7 +38,7 @@ const realization = z.strictObject({
 });
 const future = new Set([
   'template',
-  'activity', 'state-machine', 'protocol-state-machine', 'any-receive-event', 'interaction', 'sequence', 'timing',
+  'state-machine', 'protocol-state-machine', 'any-receive-event', 'interaction', 'sequence', 'timing',
 ]);
 export function authorNativeStructuralDeclarations(
   c: NativeAuthoringContext,
@@ -96,6 +97,8 @@ export function authorNativeStructuralDeclarations(
       authorClassifierMembers(c, n, full, s, p);
     } else if (kind === 'association' || kind === 'association-class') {
       authorNativeAssociation(c, raw, owner, scope, p, kind);
+    } else if (kind === 'activity') {
+      authorNativeActivity(c, raw, owner, scope, p);
     } else if (kind === 'profile-application') {
       authorNativeProfileApplication(c, raw, scope, p);
     } else if (kind === 'profile') {

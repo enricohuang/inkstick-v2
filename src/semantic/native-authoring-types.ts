@@ -205,6 +205,60 @@ export interface NativeAuthoringProfileApplication extends Omit<NativeAuthoringN
   readonly isStrict?: boolean;
   readonly instances?: readonly NativeAuthoringStereotypeInstance[];
 }
+export interface NativeAuthoringPin extends Omit<NativeAuthoringTyped, 'default'> {
+  readonly isControl?: boolean;
+  readonly isControlType?: boolean;
+}
+export interface NativeAuthoringOpaqueValue {
+  readonly kind: 'Opaque';
+  readonly body: readonly string[];
+  readonly languages?: readonly string[];
+  readonly type?: NativeAuthoringReference;
+  readonly source?: NativeAuthoringSource;
+}
+export type NativeAuthoringActivityNode =
+  | (NativeAuthoringNamed & {
+      readonly kind:
+        | 'initial'
+        | 'activity-final'
+        | 'flow-final'
+        | 'decision'
+        | 'merge'
+        | 'fork'
+        | 'join';
+      readonly decisionInputFlow?: NativeAuthoringReference;
+    })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'central-buffer' | 'activity-parameter';
+      readonly type?: NativeAuthoringReference;
+      readonly isControlType?: boolean;
+      readonly parameter?: NativeAuthoringReference;
+    })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'opaque-action';
+      readonly body?: readonly string[];
+      readonly languages?: readonly string[];
+      readonly inputs?: readonly NativeAuthoringPin[];
+      readonly outputs?: readonly NativeAuthoringPin[];
+    });
+export interface NativeAuthoringActivity extends NativeAuthoringNamed {
+  readonly kind: 'activity';
+  readonly parameters?: readonly NativeAuthoringParameter[];
+  readonly nodes: readonly NativeAuthoringActivityNode[];
+  readonly flows: readonly (NativeAuthoringNamed & {
+    readonly kind: 'control-flow' | 'object-flow';
+    readonly sourceNode: NativeAuthoringReference;
+    readonly targetNode: NativeAuthoringReference;
+    readonly guard?:
+      | NativeAuthoringLiteral
+      | NativeAuthoringEnumerationDefault
+      | NativeAuthoringOpaqueValue;
+  })[];
+  readonly partitions?: readonly (NativeAuthoringNamed & {
+    readonly nodes?: readonly NativeAuthoringReference[];
+    readonly edges?: readonly NativeAuthoringReference[];
+  })[];
+}
 export type NativeAuthoringDeclaration =
   | NativeAuthoringPackage
   | NativeAuthoringClassifier
@@ -214,7 +268,8 @@ export type NativeAuthoringDeclaration =
   | NativeAuthoringRealization
   | NativeAuthoringTemplateBinding
   | NativeAuthoringProfile
-  | NativeAuthoringProfileApplication;
+  | NativeAuthoringProfileApplication
+  | NativeAuthoringActivity;
 
 export interface NativeAuthoringEndSelector {
   readonly end: NativeAuthoringReference;
@@ -222,7 +277,7 @@ export interface NativeAuthoringEndSelector {
 }
 export interface NativeAuthoringView {
   readonly id: string;
-  readonly kind: 'class';
+  readonly kind: 'class' | 'activity';
   readonly title?: string;
   readonly occurrences: readonly {
     readonly alias: string;

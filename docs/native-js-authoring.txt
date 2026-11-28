@@ -87,3 +87,17 @@ The selected Association role places the caption on the relation path.
 Tag values can refer to a qualified element such as an EnumerationLiteral.
 Use completeProfileApplications to check required Extensions across the
 whole application scope. See UML 2.5.1 §§12.3.3.3, 12.3.3.6 and 12.4.9.6.
+
+ACTIVITIES
+
+    node examples/semantic/parcel-activity-authoring.mjs
+    node examples/semantic/parcel-activity-authoring.mjs --svg > intake.svg
+
+Give an Activity explicit nodes, flows and optional partitions. Use the
+qualified alias of a Pin when an ObjectFlow connects two OpaqueActions.
+Set isUnique to false for each Pin. Use literal or Opaque data for passive
+guard captions. Activity view occurrences select actual nodes, Pins,
+flows and partitions. Pass the Activity identity to the projection or
+renderer to choose the native owner.
+
+See UML 2.5.1 §§15.2.3.2–4, 16.2.3.2–4 and 16.14.33.6.
