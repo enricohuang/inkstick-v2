@@ -5,7 +5,7 @@ interface LabelledLink {
   label: string;
   end: number;
   empty?: boolean;
-  literal?: boolean;
+  literal?: { offset: number; message: string; hint: string };
 }
 
 export class HyperlinkError extends Error {
@@ -62,22 +62,29 @@ function unquotedTooltip(body: string): { open: number; close: number } | undefi
 export function parseInlineLink(source: string, start: number): LabelledLink | undefined {
   const close = source.indexOf(']]', start + 2);
   if (close < 0) return;
-  const end = close + 2, body = source.slice(start + 2, close).trim();
-  const literal = { link: {}, label: '', end, literal: true };
+  const end = close + 2;
+  const raw = source.slice(start + 2, close);
+  const body = raw.trim();
+  const literal = (offset: number, message: string, hint: string): LabelledLink => ({
+    link: {}, label: '', end,
+    literal: { offset: start + 2 + raw.search(/\S/) + offset, message, hint },
+  });
   let href = '', tooltip: string | undefined, label = '';
 
   if (body.startsWith('"')) {
     const quote = body.indexOf('"', 1);
-    if (quote < 0) return literal;
+    if (quote < 0) return literal(0, 'Unclosed quoted link target.', 'Close the URL with a double quote before ]].');
     href = body.slice(1, quote);
     let next = quote + 1;
     if (body[next] === '{') {
       const brace = body.indexOf('}', next + 1);
-      if (brace < 0 || body.slice(next + 1, brace).includes('{')) return literal;
+      if (brace < 0 || body.slice(next + 1, brace).includes('{'))
+        return literal(next, 'Invalid quoted-target tooltip.', 'Close a single tooltip with }. Place it immediately after the quoted URL.');
       tooltip = body.slice(next + 1, brace);
       next = brace + 1;
     }
-    if (next < body.length && !/\s/.test(body[next]!)) return literal;
+    if (next < body.length && !/\s/.test(body[next]!))
+      return literal(next, 'Unexpected text after a quoted link target.', 'Separate the display label from the URL or tooltip with a space.');
     label = body.slice(next).trimStart();
   } else {
     // A complete {tooltip} must touch a URL token and end at a label

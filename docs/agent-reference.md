@@ -179,6 +179,12 @@ explicit `baseUrl` is prepended literally. Run
 `npm run examples -- linked-ports` to see both drawing styles.
 [Linked ports](../examples/linked-ports.json) · [SVG 2, Outgoing links](https://www.w3.org/TR/SVG2/linking.html#Links)
 
+In compact source, a `[[URL]]` suffix on a port declaration or
+`url for ALIAS is [[URL]]` emits a compatibility warning. Put a link
+inside the quoted caption when it needs a clickable destination.
+Run `npm run examples -- port-source-urls` to try both forms.
+[Source port URLs](../examples/port-source-urls.ink) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

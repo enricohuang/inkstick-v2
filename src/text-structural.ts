@@ -21,6 +21,7 @@ import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { readClassifierLabels } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifiedClassArrow, qualifierCaptionPattern } from './text-qualified-association.js';
 import { isPortDeclaration, portSourceIdentity, portSourceName, readPortDeclaration } from './text-ports.js';
+import { readSourceUrlDirective } from './text-hyperlinks.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
@@ -354,6 +355,24 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
 
     const connection = structuralRelationship(value) ?? (portReader ? portRelationship.exec(value) : null);
+    if (!connection && portReader) {
+      const url = readSourceUrlDirective(value, offset => ({ ...location, column: location.column + offset }));
+      if (url && 'issue' in url) return fail(url.issue.message, url.issue.hint, url.issue);
+      if (url) {
+        const identity = portSourceIdentity(url.target);
+        const id = sourceNames.get(identity) ?? identity;
+        if (portNames.has(id)) {
+          diagnostics.push(withSourceContext({
+            severity: 'warning', code: 'text-notation-noop', path: '$', location: url.linkAt,
+            message: 'Port URL directives have no native hyperlink effect.',
+            hint: 'Use canonical port.link to create a clickable boundary port.',
+          }, lines));
+          continue;
+        }
+        if (!ids.has(id)) return fail('A URL directive needs an earlier element or port declaration or reference.',
+          'Declare or reference this element before setting its URL.', { location: url.targetAt });
+      }
+    }
     const uml = !connection && !memberStatement.test(value)
       ? readUmlEditionDeclaration(value, location, lines, sourceMap, scope.length !== 0) : undefined;
     if (uml) {
@@ -467,6 +486,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         for (const [property, at] of Object.entries(port.paint.origins)) sourceMap[`${path}.style.${property}`] = at;
         for (const warning of port.paint.warnings) diagnostics.push(withSourceContext(warning, lines));
       }
+      // PlantUML 1.2026.8 accepts the URL on a Deployment port without
+      // a link on the square or caption. Report it after the ordinary
+      // metadata and paint warnings, at the original opening bracket.
+      // https://plantuml.com/deployment-diagram#port-port-portin-portout
+      // https://plantuml.com/link
+      if (port.metadata.hyperlinkAt) diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-port-paint-noop', path: '$', location: port.metadata.hyperlinkAt,
+        message: 'Port declaration URLs have no native hyperlink effect.',
+        hint: 'Use canonical port.link to create a clickable boundary port.',
+      }, lines));
       continue;
     }
 

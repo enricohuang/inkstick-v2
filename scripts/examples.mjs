@@ -104,6 +104,7 @@ const examples = new Map([
   ['inline-painted-ports', 'inline-painted-ports.ink'],
   ['port-metadata', 'port-metadata.ink'],
   ['port-stereotype-styles', 'port-stereotype-styles.ink'],
+  ['port-source-urls', 'port-source-urls.ink'],
   ['deployment-owned-ports', 'deployment-owned-ports.ink'],
   ['composite-ports', 'composite-ports.json'],
   ['painted-ports', 'painted-ports.json'],

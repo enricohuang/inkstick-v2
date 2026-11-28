@@ -1,0 +1,80 @@
+import type { SourceLocation } from './diagnostics.js';
+import { HyperlinkError, parseInlineLink, type Hyperlink } from './hyperlinks.js';
+
+export type SourceColumn = (offset: number) => SourceLocation;
+
+export function hyperlinkIssue(at: SourceColumn, offset: number, message: string, hint: string, code = 'text-syntax') {
+  return { issue: { location: at(offset), message, hint, code } };
+}
+
+/** PlantUML “Using Hyperlinks”, Format definition, describes one URL and
+ * tooltip form for display text, declaration suffixes and URL commands.
+ * A whole element clause requires a destination or tooltip. A display
+ * span can retain empty or malformed markup as literal text instead.
+ * https://plantuml.com/link */
+export function readSourceHyperlink(value: string, start: number, at: SourceColumn) {
+  const fail = (offset: number, message: string, hint: string, code?: string) =>
+    hyperlinkIssue(at, offset, message, hint, code);
+  if (value.startsWith('[[[', start))
+    return fail(start, 'Too many opening hyperlink brackets.', 'Open an element hyperlink with two brackets.');
+  try {
+    const parsed = parseInlineLink(value, start);
+    if (!parsed) return fail(start, 'Unclosed hyperlink.', 'Close the hyperlink with ]].');
+    if (parsed.literal) {
+      const { offset, message, hint } = parsed.literal;
+      return fail(offset, message, hint);
+    }
+    if (parsed.link.href === undefined && parsed.link.tooltip === undefined)
+      return fail(start, 'An element link needs a URL or tooltip.', 'Use [[URL]] or [[{Tooltip}]]; empty links are supported only in display text.');
+    return { link: parsed.link, end: parsed.end };
+  } catch (error) {
+    if (!(error instanceof HyperlinkError)) throw error;
+    return fail(error.offset, error.message, error.hint, 'text-unsupported');
+  }
+}
+
+const urlCommand = /^url(?=\s|$)/;
+const urlTarget = /^url\s+(?:of|for)\s+/;
+const quotedTarget = /^"(?:[^"\\]|\\.)*"/;
+
+interface SourceUrlDirective {
+  target: string;
+  targetAt: SourceLocation;
+  link: Hyperlink;
+  linkAt: SourceLocation;
+}
+
+/** PlantUML “Using Hyperlinks”, Hyperlinks in class diagrams, also
+ * describes the separate url of / url for forms. Resolve the authored
+ * target in the reader's source-order identity table after parsing the
+ * complete clause.
+ * https://plantuml.com/link */
+export function readSourceUrlDirective(value: string, at: SourceColumn):
+  SourceUrlDirective | ReturnType<typeof hyperlinkIssue> | undefined {
+  if (!urlCommand.test(value)) return;
+  const fail = (offset: number, message: string, hint: string, code?: string) =>
+    hyperlinkIssue(at, offset, message, hint, code);
+  const syntax = 'Write url of NAME is [[URL]] or url for NAME is [[URL]].';
+  const opening = urlTarget.exec(value)?.[0];
+  if (!opening) return fail(0, 'Malformed URL directive.', syntax);
+  const start = opening.length;
+  const rest = value.slice(start);
+  const token = (rest[0] === '"' ? quotedTarget : /^\S+/).exec(rest)?.[0];
+  if (!token) return fail(start, 'Unclosed quoted name.', 'Close the element name with a double quote.');
+  if (token === '""') return fail(start, 'Element names cannot be empty.', 'Supply an element identity.');
+  if (token.startsWith('[') || token.startsWith('(')) {
+    const endpoint = token === '()' ? value.length - value.slice(start + token.length).trimStart().length : start;
+    return fail(endpoint, 'Whole-endpoint URL directives need an element identity.', 'Use the element name or its declared alias.', 'text-unsupported');
+  }
+  const clause = rest.slice(token.length).trimStart();
+  const beforeIs = value.length - clause.length;
+  const keyword = /^is\s+/.exec(clause)?.[0];
+  if (!keyword) return fail(beforeIs, 'Expected is before the hyperlink.', syntax);
+  const linkStart = beforeIs + keyword.length;
+  if (!value.startsWith('[[', linkStart)) return fail(linkStart, 'Expected [[URL]] after is.', syntax);
+  const parsed = readSourceHyperlink(value, linkStart, at);
+  if ('issue' in parsed) return parsed;
+  const tail = value.slice(parsed.end).trimStart();
+  if (tail) return fail(value.length - tail.length, `Unexpected text "${tail}".`, 'End the URL directive after the hyperlink.');
+  return { target: token, targetAt: at(start), link: parsed.link, linkAt: at(linkStart) };
+}

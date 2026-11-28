@@ -19,7 +19,7 @@ export function portSourceIdentity(token: string): string {
   return token.startsWith('"') ? token.slice(1, -1).replace(/\\(["\\])/g, '$1') : token;
 }
 
-const nameToken = /^(?:"(?:[^"\\]|\\.)*"|[^\s"#$<]+)/;
+const nameToken = /^(?:"(?:[^"\\]|\\.)*"|(?:(?!\[\[)[^\s"#$<])+)/;
 const nodeId = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
 export function readPortDeclaration(value: string, location: SourceLocation) {
@@ -53,10 +53,7 @@ export function readPortDeclaration(value: string, location: SourceLocation) {
   const tail = value.slice(metadata.end).trimStart();
   const paint = tail.startsWith('#') ? readInlinePortPaint(tail, at(value.length - tail.length)) : undefined;
   if (paint && 'issue' in paint) return paint;
-  if (tail && !paint) return tail.startsWith('[[')
-    ? issue(value.length - tail.length, 'Port presentation modifiers are outside this source subset.',
-      'Supply a name, alias and optional quoted caption.', 'text-unsupported')
-    : issue(value.length - tail.length, `Unexpected text "${tail}".`, nameHint);
+  if (tail && !paint) return issue(value.length - tail.length, `Unexpected text "${tail}".`, nameHint);
   const identity = portSourceIdentity(name.token);
   const labelSource = labelToken ?? (nodeId.test(identity) ? undefined : name);
   const label = labelSource && {
