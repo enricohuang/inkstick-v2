@@ -49,6 +49,14 @@ function cssPortScope(names: readonly string[]): { explicit: boolean; family?: r
   if (familyNames.length > 1 || names.some(name => !Object.hasOwn(diagramScopes, name) && !['root', 'element', 'port'].includes(name))) return;
   return { explicit: names.includes('port'), family: familyNames[0] ? diagramScopes[familyNames[0]] : undefined };
 }
+
+function sourceHex(value: string, optionalHash = false): string | undefined {
+  if (!optionalHash && !value.startsWith('#')) return;
+  const digits = value.replace(/^#/, '');
+  if (!/^(?:[0-9a-f]|[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(digits)) return;
+  if (digits.length === 1) return '#' + digits.repeat(6);
+  return '#' + (digits.length === 3 ? Array.from(digits, digit => digit.repeat(2)).join('') : digits);
+}
 // Family detection and structural page splitting ignore stylesheet syntax.
 export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
   let stylesheet = false;
@@ -105,7 +113,7 @@ export class TextPageStyles {
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
-    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; portCaptions?: boolean } = {}) {
+    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean } = {}) {
     this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
   }
 
@@ -455,15 +463,16 @@ export class TextPageStyles {
     const role = names.at(-1)!;
     const field = key.toLowerCase();
     const portScope = cssPortScope(names);
-    if (portScope && (this.options.portCaptions || portScope.explicit)) {
+    if (portScope && (this.options.ownedPorts || portScope.explicit)) {
       const origin = { ...location, column: declarationColumn };
+      if (portScope.explicit && this.readPortPaint(key, value, origin, valueLocation, portScope.family)) return;
       if (portScope.explicit && (field === 'maximumwidth' || field === 'horizontalalignment')) {
         const effect = field === 'maximumwidth' ? 'wrapping' : 'alignment';
         this.warning(`This ${effect} declaration has no native effect on the selected text parts.`, origin);
         return;
       }
       if (fontProperty(field)) {
-        if (this.options.portCaptions || portScope.explicit && field === 'fontname') {
+        if (this.options.ownedPorts || portScope.explicit && field === 'fontname') {
           const parsed = this.readTypography(field, value, origin, false);
           if (!parsed) return;
           this.recordPortText(parsed.text, origin, valueLocation, portScope.family);
@@ -476,6 +485,10 @@ export class TextPageStyles {
         }
         if (portScope.explicit || field !== 'fontname') return;
       }
+    }
+    if (role === 'portin' || role === 'portout') {
+      this.warning(`Style selector ${scopes.join(' ')} has no implemented effect.`, { ...location, column: declarationColumn });
+      return;
     }
     // The compact CSS FontName declaration starts immediately after its
     // delimiter. Retain its span even when the name token is indented.
@@ -653,6 +666,66 @@ export class TextPageStyles {
       this.map[`${path}.style.text`] = location;
       for (const field of Object.keys(text)) this.map[`${path}.style.text.${field}`] = valueLocation;
     }
+  }
+
+  /** PlantUML Style “Available properties” and Colors “Color gradient”.
+   * The port role applies independent paint to all three port declarations.
+   * The native outline width and dash stay fixed by the port glyph.
+   * https://plantuml.com/style-evolution
+   * https://plantuml.com/color */
+  private readPortPaint(key: string, value: string, origin: SourceLocation, valueLocation: SourceLocation,
+    families: readonly DiagramType[] | undefined): boolean {
+    const field = key.toLowerCase();
+    if (field === 'linethickness' || field === 'linestyle') {
+      this.warning(`Port ${key} has no native effect.`, origin);
+      return true;
+    }
+    if (field === 'shadowing' || field === 'roundcorner') {
+      const effect = field === 'shadowing' ? 'shadow' : 'corner';
+      this.warning(`Style port ${key} has no native ${effect} effect.`, origin);
+      return true;
+    }
+    if (field !== 'backgroundcolor' && field !== 'linecolor') return false;
+    if (field === 'linecolor' && /^#?\?/.test(value)) {
+      this.error = {
+        ...this.syntax('Conditional stroke colors are admitted by pinned native syntax but fail during rendering.', origin),
+        code: 'text-unsupported',
+      };
+      return true;
+    }
+    const parsed = this.parseFramePaint(field, value, origin);
+    if (!parsed || !this.options.ownedPorts) return true;
+    const paint = { ...parsed.style };
+    const gradient = paint.strokeGradient ?? (typeof paint.background === 'object' ? paint.background : undefined);
+    if (gradient && parsed.stopOffsets) {
+      const [from, to] = parsed.stopOffsets;
+      const stops = {
+        ...gradient,
+        from: sourceHex(value.slice(from, to - 1), true) ?? gradient.from,
+        to: sourceHex(value.slice(to), true) ?? gradient.to,
+      };
+      if (paint.strokeGradient) {
+        paint.strokeGradient = stops;
+        paint.color = sourceHex(stops.from) ?? colorHex(stops.from)!;
+      } else paint.background = stops;
+    } else {
+      if (paint.color) paint.color = sourceHex(value) ?? paint.color;
+      if (typeof paint.background === 'string') paint.background = sourceHex(value) ?? paint.background;
+    }
+    for (const diagram of families ?? [undefined]) {
+      const style = { ...paint };
+      if (style.color && !style.strokeGradient && this.rules.some(rule => rule.selector.target === 'port'
+        && (!rule.selector.diagram || !diagram || rule.selector.diagram === diagram)
+        && 'strokeGradient' in rule.style && rule.style.strokeGradient)) style.strokeGradient = null;
+      const selector = { target: 'port' as const, cascade: 'source-order' as const, ...(diagram && { diagram }) };
+      const path = this.recordRule({ selector, style }, origin);
+      for (const key of Object.keys(style)) this.map[`${path}.style.${key}`] = origin;
+      const field = style.strokeGradient ? 'strokeGradient' : 'background';
+      parsed.stopOffsets?.forEach((offset, index) => {
+        this.map[`${path}.style.${field}.${index ? 'to' : 'from'}`] = { ...valueLocation, column: valueLocation.column + offset };
+      });
+    }
+    return true;
   }
 
   private textRuleScopes(role: AnnotationRole | 'root', family: readonly DiagramType[] | undefined): readonly DiagramType[] | undefined {

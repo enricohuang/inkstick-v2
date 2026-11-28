@@ -146,6 +146,12 @@ style its caption. Use `componentDiagram { port { … } }` for Component
 and Deployment scope. Applicable defaults and port-specific declarations
 apply in source order. [PlantUML Style, Properties that can be styled](https://plantuml.com/style-evolution)
 
+Set `BackgroundColor` and `LineColor` in the `port` selector to paint
+all three kinds of port squares. The [source paint example](../examples/compact-painted-ports.ink)
+uses a two-stop fill and a separate outline. Canonical JSON also supports
+custom outline width and dash patterns. Run `npm run examples -- compact-painted-ports`.
+[PlantUML Colors, Color gradient](https://plantuml.com/color)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

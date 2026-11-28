@@ -162,7 +162,8 @@ Compact [Component](../examples/component-owned-ports.ink) and
 [Deployment](../examples/deployment-owned-ports.ink) source accept
 owned `port`, `portin` and `portout` declarations and alias-based connections.
 Source CSS `port` selects the caption size, color and slant with optional
-diagram scope.
+diagram scope and [paints the square](../examples/compact-painted-ports.ink)
+through `BackgroundColor` and `LineColor`.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
 

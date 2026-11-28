@@ -190,7 +190,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const sizing = new TextExportSizing(lines, sourceMap);
   const portReader = (type === 'component' || type === 'deployment')
     && outsidePageStyleBlocks(lines).some(line => isPortDeclaration(line.trim()));
-  const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings, portCaptions: portReader });
+  const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings, ownedPorts: portReader });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
   const descriptionReader = ['component', 'deployment', 'use-case', 'package'].includes(type);
