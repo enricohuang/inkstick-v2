@@ -282,3 +282,12 @@ receiver can be `{kind: "lost", side: "right"}`. Use `kind: "boundary"`
 to show a view connection. Set `short: true` to place an external end
 near its known participant.
 [Canonical Sequence example](../examples/sequence-message-ends.json)
+
+### Sequence frames
+
+Put each CombinedFragment operand in a separate `operands` entry with its
+own `events` and optional passive guard string. Use `reference` with an
+`over` list for a named interaction-use box. Branch-local lifetimes stay
+with their operand. Use `mainframe: {label: "Interaction name"}` to enclose
+the view in an Interaction frame.
+[Parcel handoff Sequence](../examples/sequence-operands.json)

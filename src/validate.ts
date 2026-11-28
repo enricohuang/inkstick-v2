@@ -1,6 +1,7 @@
 import { messageLifecycle } from './sequence-messages.js';
+import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
-import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type TimingDiagram } from './model.js';
+import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram } from './model.js';
 import { containerKinds, notation, umlPortOwners } from './registry.js';
 import { timingWindow } from './timing.js';
 import { supportedUmlVersions } from './uml.js';
@@ -308,10 +309,13 @@ export function parseModel(input: unknown): Diagram {
 
 function validateSequence(diagram: SequenceDiagram): ValidationResult {
   const diagnostics: Diagnostic[] = [];
-  const add = (code: string, path: string, message: string, hint?: string) => {
-    diagnostics.push({ severity: 'error', code, path, message, ...(hint && { hint }) });
+  const add = (code: string, path: string, message: string, hint?: string, severity: Diagnostic['severity'] = 'error') => {
+    diagnostics.push({ severity, code, path, message, ...(hint && { hint }) });
   };
-  if (!diagram.participants.length && !diagram.emptyView &&
+  if (diagram.emptyView && (diagram.participants.length || diagram.events.length || diagram.numbering))
+    add('empty-view-content', 'emptyView', 'An empty sequence view cannot contain participants, events, boxes or numbering.',
+      'Remove emptyView when adding interaction content.');
+  if (!diagram.participants.length && !diagram.emptyView && !diagram.mainframe &&
       !(diagram.events.length === 0 && !diagram.numbering && (diagram.title || diagram.description))) {
     add('sequence-empty-view', 'participants', 'A sequence needs visible participants or a mainframe-only view.',
       'Declare a participant, write a message to infer its participants, or supply a mainframe heading.');
@@ -321,21 +325,11 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
     if (ids.has(participant.id)) add('duplicate-id', `participants.${index}.id`, `Duplicate participant "${participant.id}".`);
     ids.add(participant.id);
   }
-  const messages = new Set<string>();
-  const lifetimes = new Map<string, 'unborn' | 'live' | 'dead'>();
-  for (const event of diagram.events) {
-    if (typeof event.to === 'string' && messageLifecycle(event) === 'create') lifetimes.set(event.to, 'unborn');
-  }
-  const requireLive = (id: string, path: string) => {
-    if (lifetimes.get(id) === 'unborn') add('uncreated-lifeline', path,
-      `Lifeline "${id}" is used before its create message.`,
-      'Move its create message before this occurrence, or keep the occurrence in an alternative that creates it.');
-    if (lifetimes.get(id) === 'dead') add('destroyed-lifeline', path,
-      `Lifeline "${id}" has already been destroyed.`,
-      'Move this occurrence before destruction, or use a distinct participant ID for a different instance.');
+  const check = (id: string, path: string) => {
+    if (!ids.has(id)) add('unknown-participant', path, `Unknown participant "${id}".`);
   };
-  for (const [index, event] of diagram.events.entries()) {
-    const path = `events.${index}`;
+  const messages = new Set<string>();
+  const validateMessage = (event: Extract<SequenceEvent, { type: 'message' }>, path: string) => {
     if (event.id !== undefined) {
       if (messages.has(event.id)) add('duplicate-id', `${path}.id`, `Duplicate message style ID "${event.id}".`,
         'Give each message a distinct style ID; reuse styleClasses for a shared paint.');
@@ -354,34 +348,48 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
     for (const field of ['from', 'to'] as const) {
       const endpoint = event[field];
       const endpointPath = `${path}.${field}`;
-      if (typeof endpoint !== 'string') {
-        if ((endpoint.kind === 'found' && field === 'to') || (endpoint.kind === 'lost' && field === 'from')) {
-          add('message-endpoint-role', endpointPath + '.kind', 'A found end is a sender; a lost end is a receiver.',
-            'Keep the known occurrence on its participant and the unknown occurrence at the matching message end.');
-        }
-      } else if (!ids.has(endpoint)) {
-        add('unknown-participant', endpointPath, `Unknown participant "${endpoint}".`);
-      } else if (field === 'from' || lifetime !== 'create') {
-        requireLive(endpoint, endpointPath);
+      if (typeof endpoint === 'string') check(endpoint, endpointPath);
+      else if ((endpoint.kind === 'found' && field === 'to') || (endpoint.kind === 'lost' && field === 'from')) {
+        add('message-endpoint-role', endpointPath + '.kind', 'A found end is a sender; a lost end is a receiver.',
+          'Keep the known occurrence on its participant and the unknown occurrence at the matching message end.');
       }
     }
-    if (!lifetime) continue;
-    const receiver = event.to;
-    if (typeof receiver !== 'string') {
+    if (lifetime && typeof event.to !== 'string') {
       add('message-lifecycle-endpoint', lifetimePath, 'Creation and destruction require a participant receiver.',
         'External endpoints do not have a participant lifetime.');
-    } else if (ids.has(receiver)) {
-      if (lifetime === 'destroy') lifetimes.set(receiver, 'dead');
-      else if (lifetimes.get(receiver) === 'unborn') lifetimes.set(receiver, 'live');
-      else {
-        const dead = lifetimes.get(receiver) === 'dead';
-        add(dead ? 'destroyed-lifeline' : 'duplicate-create', lifetimePath,
-          dead ? `A destroyed lifeline "${receiver}" cannot be recreated.` : `Lifeline "${receiver}" is created more than once.`,
-          'Use separate IDs for separate instances; alternatives can each create the same previously unborn lifeline.');
+    }
+  };
+  const walk = (events: readonly SequenceEvent[], path: string, depth: number): void => {
+    if (depth > 20) {
+      add('fragment-depth', path, 'Use at most 20 nested fragments.');
+      return;
+    }
+    for (const [index, event] of events.entries()) {
+      const eventPath = `${path}.${index}`;
+      if (event.type === 'message') validateMessage(event, eventPath);
+      if (event.type === 'destroy') check(event.participant, eventPath + '.participant');
+      if (event.type === 'reference') {
+        event.over.forEach((id, participant) => check(id, `${eventPath}.over.${participant}`));
+        if (new Set(event.over).size !== event.over.length)
+          add('sequence-annotation-participants', `${eventPath}.over`, 'An annotation cannot repeat participants.');
+      }
+      if (event.type === 'fragment') {
+        // UML 2.5.1 §17.12.3.7, CombinedFragment::opt_loop_break_neg.
+        if (['opt', 'loop', 'break', 'neg'].includes(event.operator) && event.operands.length !== 1 && !event.viewOnly)
+          add('fragment-operands', eventPath, `${event.operator} requires exactly one operand.`);
+        if (event.viewOnly) add('fragment-view-only', eventPath + '.viewOnly',
+          'This frame retains visual regions without asserting a UML CombinedFragment or InteractionOperand structure.',
+          'Use one semantic operand, or nested alt for formal alternatives; view-only regions remain passive during UML interchange.', 'warning');
+        event.operands.forEach((operand, branch) => walk(operand.events, `${eventPath}.operands.${branch}.events`, depth + 1));
       }
     }
-  }
-  return { ok: diagnostics.length === 0, diagram, diagnostics };
+  };
+  walk(diagram.events, 'events', 0);
+  if (diagram.lifetimePolicy === 'display') add('sequence-lifetime-view', 'lifetimePolicy',
+    'Birth and death markers describe a displayed participant axis; a valid single-instance UML lifetime is not asserted.',
+    'Omit lifetimePolicy and use separate participant IDs for strict instance validation. Lifetime markers remain passive during UML interchange.', 'warning');
+  diagnostics.push(...resolveSequenceLifetimes(diagram).diagnostics);
+  return { ok: !diagnostics.some(item => item.severity === 'error'), diagram, diagnostics };
 }
 
 function hasGeneralizationCycle(diagram: GraphDiagram): boolean {

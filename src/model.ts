@@ -238,14 +238,49 @@ export const MessageSchema = z.strictObject({
   notation: SequenceArrowSchema.optional(),
 });
 export type Message = z.infer<typeof MessageSchema>;
-export const SequenceEventSchema = MessageSchema;
-export type SequenceEvent = Message;
-export type SequenceEventInput = z.input<typeof SequenceEventSchema>;
+export const fragmentOperators = [
+  'alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'assert', 'strict', 'seq', 'ignore', 'consider',
+] as const;
+export const SequenceMainframeSchema = z.strictObject({ label: text.min(1) });
+export const MainframeSchema = SequenceMainframeSchema;
+export type SequenceMainframe = z.infer<typeof SequenceMainframeSchema>;
+export type Mainframe = SequenceMainframe;
+
+const sequenceReference = z.strictObject({ type: z.literal('reference'), over: z.array(id).min(1), label: text });
+const sequenceDestroy = z.strictObject({ type: z.literal('destroy'), participant: id });
+
+export interface SequenceOperand<Event = SequenceEvent> {
+  guard?: string;
+  events: Event[];
+}
+interface SequenceFragment<Event> {
+  type: 'fragment';
+  operator: (typeof fragmentOperators)[number];
+  label?: string;
+  viewOnly?: true;
+  operands: SequenceOperand<Event>[];
+}
+
+export type SequenceEvent = Message | z.infer<typeof sequenceReference> | z.infer<typeof sequenceDestroy> | SequenceFragment<SequenceEvent>;
+export type SequenceEventInput = z.input<typeof MessageSchema> | z.input<typeof sequenceReference> | z.input<typeof sequenceDestroy> | SequenceFragment<SequenceEventInput>;
+export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> = z.lazy(() => z.discriminatedUnion('type', [
+  MessageSchema,
+  sequenceReference,
+  sequenceDestroy,
+  z.strictObject({
+    type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
+    viewOnly: z.literal(true).optional(), operands: z.array(z.strictObject({
+      guard: text.optional(), events: z.array(SequenceEventSchema),
+    })).min(1),
+  }),
+]));
 export const SequenceSchema = z.strictObject({
   ...common,
   type: z.literal('sequence'),
   participants: z.array(ParticipantSchema),
   events: z.array(SequenceEventSchema),
+  mainframe: SequenceMainframeSchema.optional(),
+  lifetimePolicy: z.literal('display').optional(),
   emptyView: z.literal(true).optional(),
   numbering: z.boolean().default(false),
 });

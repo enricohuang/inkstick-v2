@@ -1,10 +1,18 @@
-import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram } from '../model.js';
+import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent } from '../model.js';
+import { lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { messageLifecycle } from '../sequence-messages.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type Point } from './canvas.js';
 import { documentLayout, paintDocument } from './document.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
+import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
+
+type Fragment = Extract<SequenceEvent, { type: 'fragment' }>;
+interface Destruction {
+  participant: string;
+  y: number;
+}
 
 interface Lifeline {
   participant: Participant;
@@ -16,6 +24,8 @@ interface Lifeline {
   start: number;
   end: number;
   destroyedAt?: number;
+  headers?: number[];
+  segments?: { start: number; end: number }[];
 }
 
 interface MessageRow {
@@ -32,6 +42,10 @@ export interface SequenceLayout {
   lifelines: Lifeline[];
   rows: MessageRow[];
   footboxY?: number;
+  mainframe?: SequenceFrame;
+  frames?: SequenceFrame[];
+  references?: SequenceReference[];
+  destructions?: Destruction[];
 }
 
 const messageFont = 15;
@@ -50,8 +64,21 @@ export function layoutSequence(diagram: SequenceDiagram, options: RenderOptions 
   return placeSequence(diagram, getRenderingBackend(options.renderer).text);
 }
 
+function* messagesIn(events: readonly SequenceEvent[]): Generator<Message> {
+  for (const event of events) {
+    if (event.type === 'message') yield event;
+    if (event.type === 'fragment')
+      for (const operand of event.operands) yield* messagesIn(operand.events);
+  }
+}
+
 function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLayout {
   if (diagram.participants.length === 0) {
+    if (diagram.mainframe) {
+      const frame = measureFrame('sd', diagram.mainframe.label, 12, 12, 360, text);
+      frame.height = frame.headerHeight + 50;
+      return { width: 384, height: frame.height + 24, lifelines: [], rows: [], mainframe: frame };
+    }
     const size = diagram.title || diagram.description ? 0 : 16;
     return { width: size, height: size, lifelines: [], rows: [] };
   }
@@ -66,7 +93,7 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
   const gaps = lifelines.slice(1).map((line, index) => (lifelines[index]!.width + line.width) / 2 + margin);
   const loops = new Map<number, number>();
 
-  const measured = diagram.events.map((event, index) => {
+  const measured = Array.from(messagesIn(diagram.events), (event, index) => {
     const ordinal = index + 1;
     const label = diagram.numbering ? `${ordinal}.${event.label ? ' ' + event.label : ''}` : event.label;
     const lines = wrapMeasured(label, 290, text, messageFont);
@@ -118,29 +145,180 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
   for (const line of lifelines) line.x += leftSpace;
   const width = Math.ceil(previousWidth + leftSpace + rightSpace);
 
+  const frame = diagram.mainframe ? measureFrame('sd', diagram.mainframe.label, 12, 12, width - 24, text) : undefined;
+  const headerOffset = frame ? frame.headerHeight + 16 : 0;
+  for (const line of lifelines) {
+    line.headerY += headerOffset;
+    line.start += headerOffset;
+  }
+  const defaultHeaderY = 32 + headerOffset;
   const maximumHeaderHeight = Math.max(...lifelines.map(line => line.headerHeight));
-  let y = 32 + maximumHeaderHeight + 70;
-  const rows = measured.map(row => {
-    const { labelWidth: _labelWidth, ...content } = row;
-    const self = typeof row.event.from === 'string' && row.event.from === row.event.to;
-    const placed = { ...content, y: y + Math.max(0, row.lines.length - 1) * LINE_HEIGHT };
-    const receiver = typeof row.event.to === 'string' ? lifelines[indices.get(row.event.to)!] : undefined;
-    const lifecycle = messageLifecycle(row.event);
-    const receiveY = placed.y + (self ? 28 : 0);
-    y = receiveY + 72;
-    if (receiver && lifecycle === 'create') {
-      receiver.headerY = receiveY - receiver.headerHeight / 2;
-      receiver.start = receiver.headerY + receiver.headerHeight;
-      y = Math.max(y, receiver.start + 36);
+  const rows: MessageRow[] = [];
+  const frames: SequenceFrame[] = [];
+  const references: SequenceReference[] = [];
+  const destructions: Destruction[] = [];
+  const placement = new Map<Fragment, SequenceFrame>();
+  const births = new Map<SequenceEvent, number>();
+  const deaths = new Map<SequenceEvent, Destruction>();
+  let rowIndex = 0;
+  let y = defaultHeaderY + maximumHeaderHeight + 70;
+  const destroy = (event: SequenceEvent, receiver: Lifeline, receiveY: number) => {
+    receiver.destroyedAt = receiveY;
+    const marker = { participant: receiver.participant.id, y: receiveY };
+    destructions.push(marker);
+    deaths.set(event, marker);
+  };
+  const place = (events: readonly SequenceEvent[], depth: number) => {
+    for (const event of events) {
+      switch (event.type) {
+        case 'message': {
+          const { labelWidth: _labelWidth, ...content } = measured[rowIndex++]!;
+          const self = typeof event.from === 'string' && event.from === event.to;
+          const placed = { ...content, y: y + Math.max(0, content.lines.length - 1) * LINE_HEIGHT };
+          const receiver = typeof event.to === 'string' ? lifelines[indices.get(event.to)!] : undefined;
+          const lifecycle = messageLifecycle(event);
+          const receiveY = placed.y + (self ? 28 : 0);
+          y = receiveY + 72;
+          if (receiver && lifecycle === 'create') {
+            receiver.headerY = receiveY - receiver.headerHeight / 2;
+            receiver.start = receiver.headerY + receiver.headerHeight;
+            births.set(event, receiver.headerY);
+            y = Math.max(y, receiver.start + 36);
+          }
+          if (receiver && lifecycle === 'destroy') destroy(event, receiver, receiveY);
+          rows.push(placed);
+          break;
+        }
+        case 'destroy':
+          destroy(event, lifelines[indices.get(event.participant)!]!, y);
+          y += 44;
+          break;
+        case 'reference': {
+          const axes = event.over.map(id => lifelines[indices.get(id)!]!.x);
+          const left = Math.min(...axes);
+          const right = Math.max(...axes);
+          const horizontalMargin = Math.min(64, Math.min(left - 16, width - right - 16));
+          const span = right - left + horizontalMargin * 2;
+          const lines = wrapMeasured(event.label, span - 28, text, messageFont);
+          const height = lines.length * LINE_HEIGHT + 42;
+          references.push({ x: left - horizontalMargin, y: y - 18, width: span, height, lines, tabWidth: 36 });
+          y += height + 38;
+          break;
+        }
+        case 'fragment': {
+          const x = Math.min(20 + depth * 8, Math.max(20, (width - 150) / 2));
+          const nested = measureFrame(event.operator, event.label ?? '', x, y - 36, width - x * 2, text);
+          frames.push(nested);
+          placement.set(event, nested);
+          y = nested.y + nested.headerHeight + 10;
+          for (const operand of event.operands) {
+            const lines = operand.guard === undefined ? []
+              : wrapMeasured('[' + operand.guard + ']', nested.width - 28, text, messageFont);
+            const band = { y, lines, start: y, end: y };
+            nested.guards.push(band);
+            y += lines.length * LINE_HEIGHT + 48;
+            place(operand.events, depth + 1);
+            band.end = y - 18;
+          }
+          nested.height = y - nested.y - 12;
+          y += 48;
+          break;
+        }
+      }
     }
-    if (receiver && lifecycle === 'destroy') receiver.destroyedAt = receiveY;
-    return placed;
-  });
+  };
+  place(diagram.events, 0);
   const footboxY = y + 12;
   for (const line of lifelines) line.end = line.destroyedAt ?? footboxY;
+  if (births.size || deaths.size) {
+    placeLifetimeBands(diagram, lifelines, placement, births, deaths, defaultHeaderY, footboxY);
+  }
+  const height = Math.ceil(footboxY + maximumHeaderHeight + 42);
+  if (frame) frame.height = height - 24;
   return {
-    width, height: Math.ceil(footboxY + maximumHeaderHeight + 42), lifelines, rows, footboxY,
+    width, height, lifelines, rows, footboxY,
+    ...(frame ? { mainframe: frame } : {}),
+    ...(frames.length ? { frames } : {}),
+    ...(references.length ? { references } : {}),
+    ...(destructions.length ? { destructions } : {}),
   };
+}
+
+function placeLifetimeBands(
+  diagram: SequenceDiagram,
+  lifelines: Lifeline[],
+  frames: ReadonlyMap<Fragment, SequenceFrame>,
+  births: ReadonlyMap<SequenceEvent, number>,
+  deaths: ReadonlyMap<SequenceEvent, Destruction>,
+  defaultHeaderY: number,
+  bottom: number,
+): void {
+  const analysis = resolveSequenceLifetimes(diagram);
+  const selected = new Map(lifelines.filter(line => analysis.branched.has(line.participant.id))
+    .map(line => [line.participant.id, line]));
+  if (!selected.size) return;
+  const open = new Map<string, number>();
+  for (const [id, line] of selected) {
+    line.segments = [];
+    line.headers = [];
+    if ((analysis.initial.get(id) ?? 0) & lifetime.live) {
+      line.headers.push(defaultHeaderY);
+      open.set(id, defaultHeaderY + line.headerHeight);
+    }
+  }
+  const close = (id: string, end: number) => {
+    const start = open.get(id);
+    if (start !== undefined && end > start) {
+      const ranges = selected.get(id)!.segments!;
+      const previous = ranges.at(-1);
+      if (previous?.end === start) previous.end = end;
+      else ranges.push({ start, end });
+    }
+    open.delete(id);
+  };
+  const closeAll = (end: number) => {
+    for (const id of open.keys()) close(id, end);
+  };
+  const restore = (state: ReadonlyMap<string, number> | undefined, y: number) => {
+    for (const id of selected.keys()) if ((state?.get(id) ?? 0) & lifetime.live) open.set(id, y);
+  };
+  const drawInDisplayOrder = diagram.lifetimePolicy === 'display';
+  const walk = (events: readonly SequenceEvent[]) => {
+    for (const event of events) {
+      if (event.type === 'fragment') {
+        const frame = frames.get(event)!;
+        if (!drawInDisplayOrder) closeAll(frame.y);
+        event.operands.forEach((operand, index) => {
+          const band = frame.guards[index]!;
+          // Alternative operand bands admit the states at their own entry,
+          // while display-order lifetimes follow the written rows.
+          if (!drawInDisplayOrder) restore(analysis.before.get(operand), band.start);
+          walk(operand.events);
+          if (!drawInDisplayOrder) closeAll(band.end);
+        });
+        if (!drawInDisplayOrder) restore(analysis.after.get(event), frame.y + frame.height);
+      } else {
+        const birth = births.get(event);
+        if (birth !== undefined && event.type === 'message' && typeof event.to === 'string') {
+          const line = selected.get(event.to);
+          if (line) {
+            close(event.to, birth);
+            line.headers!.push(birth);
+            open.set(event.to, birth + line.headerHeight);
+          }
+        }
+        const death = deaths.get(event);
+        if (death && selected.has(death.participant)) close(death.participant, death.y);
+      }
+    }
+  };
+  walk(diagram.events);
+  closeAll(bottom);
+  for (const line of selected.values()) {
+    line.headerY = line.headers![0] ?? defaultHeaderY;
+    line.start = line.segments![0]?.start ?? line.headerY + line.headerHeight;
+    line.end = line.segments!.at(-1)?.end ?? line.start;
+  }
 }
 
 function participantHeader(canvas: Canvas, line: Lifeline, y: number, key: string): void {
@@ -230,25 +408,54 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
   const canvas = new Canvas(backend, diagram.seed);
   paintDocument(canvas, diagram, document);
   canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
+    if (layout.mainframe) drawSequenceFrame(canvas, layout.mainframe, -1, true);
+    layout.frames?.forEach((frame, index) => drawSequenceFrame(canvas, frame, index));
+    const captionBoxes = (layout.frames ?? []).flatMap(frame => frameCaptionBoxes(frame, backend.text));
     for (const line of layout.lifelines) {
-      canvas.line([{ x: line.x, y: line.start }, { x: line.x, y: line.end }], `${line.participant.id}:lifeline`, true);
+      const ranges = line.segments ?? [{ start: line.start, end: line.end }];
+      const obstructions = captionBoxes.filter(box => box.x <= line.x && box.x + box.width >= line.x)
+        .sort((a, b) => a.y - b.y);
+      let index = 0;
+      const paint = (start: number, end: number) => {
+        if (end <= start) return;
+        const key = index ? `${line.participant.id}:lifeline:${index}` : `${line.participant.id}:lifeline`;
+        canvas.line([{ x: line.x, y: start }, { x: line.x, y: end }], key, true);
+        index++;
+      };
+      for (const range of ranges) {
+        let start = range.start;
+        for (const box of obstructions) {
+          if (box.y >= range.end) break;
+          if (box.y + box.height <= start) continue;
+          paint(start, box.y);
+          start = Math.max(start, box.y + box.height);
+        }
+        paint(start, range.end);
+      }
     }
+    layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, index));
     drawRows(canvas, layout, backend.text);
     for (const line of layout.lifelines) {
       const id = escapeXml(line.participant.id);
-      canvas.group(`data-participant="${id}"`, () => participantHeader(canvas, line, line.headerY, `${id}:header`));
-      // UML 2.5.1 §17.4.4.2 puts the destruction cross at the last
-      // position on the affected Lifeline.
-      if (line.destroyedAt !== undefined) {
-        const { x, destroyedAt: y } = line;
-        canvas.group(`data-sequence-destruction="${id}"`, () => {
-          canvas.line([{ x: x - 8, y: y - 8 }, { x: x + 8, y: y + 8 }], `${id}:destroy:one`);
-          canvas.line([{ x: x - 8, y: y + 8 }, { x: x + 8, y: y - 8 }], `${id}:destroy:two`);
-        });
-      } else if (layout.footboxY !== undefined) {
+      const headers = line.headers ?? [line.headerY];
+      headers.forEach((y, index) => canvas.group(`data-participant="${id}"`, () =>
+        participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`)));
+      if (layout.footboxY !== undefined && line.end === layout.footboxY) {
         const y = layout.footboxY;
         canvas.group(`data-footbox="${id}"`, () => participantHeader(canvas, line, y, `${id}:footbox`));
       }
+    }
+    if (layout.destructions?.length) {
+      const byId = new Map(layout.lifelines.map(line => [line.participant.id, line.x]));
+      layout.destructions.forEach(({ participant, y }, index) => {
+        // UML 2.5.1 §17.4.4.2 ends each affected lifetime with a cross.
+        const x = byId.get(participant)!;
+        const key = `${participant}:destroy:${index}`;
+        canvas.group(`data-sequence-destruction="${escapeXml(participant)}"`, () => {
+          canvas.line([{ x: x - 8, y: y - 8 }, { x: x + 8, y: y + 8 }], key + ':one');
+          canvas.line([{ x: x - 8, y: y + 8 }, { x: x + 8, y: y - 8 }], key + ':two');
+        });
+      });
     }
   });
   const { width, height } = document;

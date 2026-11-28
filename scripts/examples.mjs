@@ -30,6 +30,7 @@ const examples = new Map([
   ['sequence', 'sequence.ink'],
   ['sequence-actor', 'sequence-actor.ink'],
   ['sequence-message-ends', 'sequence-message-ends.json'],
+  ['sequence-operands', 'sequence-operands.json'],
   ['state', 'state.json'],
   ['state-pseudostates', 'state-pseudostates.json'],
   ['state-regions', 'state-regions.json'],

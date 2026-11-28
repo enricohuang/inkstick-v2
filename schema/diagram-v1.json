@@ -1024,132 +1024,26 @@
         "events": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
-              },
-              "type": {
-                "type": "string",
-                "const": "message"
-              },
-              "from": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "boundary",
-                          "found",
-                          "lost"
-                        ]
-                      },
-                      "side": {
-                        "type": "string",
-                        "enum": [
-                          "left",
-                          "right"
-                        ]
-                      },
-                      "short": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "side"
-                    ],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "to": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "boundary",
-                          "found",
-                          "lost"
-                        ]
-                      },
-                      "side": {
-                        "type": "string",
-                        "enum": [
-                          "left",
-                          "right"
-                        ]
-                      },
-                      "short": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "side"
-                    ],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "label": {
-                "default": "",
-                "type": "string",
-                "maxLength": 8000
-              },
-              "kind": {
-                "default": "sync",
-                "type": "string",
-                "enum": [
-                  "sync",
-                  "async",
-                  "reply",
-                  "create",
-                  "destroy"
-                ]
-              },
-              "lifecycle": {
-                "type": "string",
-                "enum": [
-                  "create",
-                  "destroy"
-                ]
-              },
-              "notation": {
-                "type": "object",
-                "properties": {
-                  "line": {
-                    "type": "string",
-                    "enum": [
-                      "solid",
-                      "dashed"
-                    ]
-                  }
-                },
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "type",
-              "from",
-              "to"
-            ],
-            "additionalProperties": false
+            "$ref": "#/$defs/__schema0"
           }
+        },
+        "mainframe": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            }
+          },
+          "required": [
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        "lifetimePolicy": {
+          "type": "string",
+          "const": "display"
         },
         "emptyView": {
           "type": "boolean",
@@ -1443,6 +1337,247 @@
       "additionalProperties": false
     }
   ],
+  "$defs": {
+    "__schema0": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+            },
+            "type": {
+              "type": "string",
+              "const": "message"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "boundary",
+                        "found",
+                        "lost"
+                      ]
+                    },
+                    "side": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "right"
+                      ]
+                    },
+                    "short": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "side"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "to": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "boundary",
+                        "found",
+                        "lost"
+                      ]
+                    },
+                    "side": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "right"
+                      ]
+                    },
+                    "short": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "side"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "label": {
+              "default": "",
+              "type": "string",
+              "maxLength": 8000
+            },
+            "kind": {
+              "default": "sync",
+              "type": "string",
+              "enum": [
+                "sync",
+                "async",
+                "reply",
+                "create",
+                "destroy"
+              ]
+            },
+            "lifecycle": {
+              "type": "string",
+              "enum": [
+                "create",
+                "destroy"
+              ]
+            },
+            "notation": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "string",
+                  "enum": [
+                    "solid",
+                    "dashed"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "from",
+            "to"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "reference"
+            },
+            "over": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+              }
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 8000
+            }
+          },
+          "required": [
+            "type",
+            "over",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "destroy"
+            },
+            "participant": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+            }
+          },
+          "required": [
+            "type",
+            "participant"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "fragment"
+            },
+            "operator": {
+              "type": "string",
+              "enum": [
+                "alt",
+                "opt",
+                "loop",
+                "par",
+                "break",
+                "critical",
+                "neg",
+                "assert",
+                "strict",
+                "seq",
+                "ignore",
+                "consider"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 8000
+            },
+            "viewOnly": {
+              "type": "boolean",
+              "const": true
+            },
+            "operands": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "guard": {
+                    "type": "string",
+                    "maxLength": 8000
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    }
+                  }
+                },
+                "required": [
+                  "events"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "type",
+            "operator",
+            "operands"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
   "$id": "https://inkstick.local/schema/diagram-v1.json",
   "title": "Inkstick diagram v1"
 }

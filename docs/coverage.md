@@ -133,3 +133,9 @@ or lost receiver appears as a filled dot. A boundary endpoint supplies an
 explicit view connection. These ends share the known participant's row
 without adding lifelines.
 [Parcel pickup and audit](../examples/sequence-message-ends.json)
+
+Sequence supports ordered operand frames and passive InteractionUse references.
+Use `mainframe` for the Interaction heading and `fragment` for an operator
+with one or more ordered operands and optional guards. Reference boxes span
+their selected lifelines.
+[Parcel handoff Sequence](../examples/sequence-operands.json)

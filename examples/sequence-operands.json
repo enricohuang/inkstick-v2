@@ -1,0 +1,31 @@
+{
+  "type": "sequence",
+  "title": "Parcel handoff",
+  "mainframe": { "label": "Authorize locker pickup" },
+  "seed": 37,
+  "participants": [
+    { "id": "Visitor", "label": "Visitor", "kind": "actor" },
+    { "id": "Locker", "label": "Locker controller" },
+    { "id": "Operator", "label": "Service desk" }
+  ],
+  "events": [
+    { "type": "message", "from": "Visitor", "to": "Locker", "label": "present code" },
+    {
+      "type": "fragment", "operator": "alt", "label": "Code check",
+      "operands": [
+        { "guard": "code matches", "events": [
+          { "type": "message", "from": "Locker", "to": "Visitor", "label": "open compartment", "kind": "reply" }
+        ] },
+        { "guard": "else", "events": [
+          { "type": "fragment", "operator": "loop", "label": "Retry verification", "operands": [
+            { "guard": "attempts < 3", "events": [
+              { "type": "message", "from": "Locker", "to": "Visitor", "label": "request code again" }
+            ] }
+          ] },
+          { "type": "reference", "over": ["Locker", "Operator"], "label": "Escalate pickup verification" }
+        ] }
+      ]
+    },
+    { "type": "message", "from": "Locker", "to": "Visitor", "label": "record outcome", "kind": "reply" }
+  ]
+}

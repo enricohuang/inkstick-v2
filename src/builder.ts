@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
-  type GraphType, type MessageEndpoint, type NodeKind, type NodeOptions, type ParticipantSchema,
+  type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type ParticipantSchema,
   type SequenceDiagram, type SequenceInput, type TimingDiagram, type TimingInput, type TimingPoint,
 } from './model.js';
 import { defaultRelation } from './registry.js';
@@ -187,6 +187,37 @@ export class SequenceBuilder {
 
   message(from: MessageEndpoint, to: MessageEndpoint, label: string, options: MessageOptions = {}): this {
     this.data.events.push(MessageSchema.parse({ type: 'message', from, to, label, ...options }));
+    return this;
+  }
+
+  destroy(participant: string): this {
+    this.data.events.push({ type: 'destroy', participant });
+    return this;
+  }
+
+  reference(over: string | string[], label: string): this {
+    this.data.events.push({ type: 'reference', over: typeof over === 'string' ? [over] : over, label });
+    return this;
+  }
+
+  mainframe(label: string): this {
+    this.data.mainframe = { label };
+    return this;
+  }
+
+  fragment(
+    operator: Extract<SequenceEvent, { type: 'fragment' }>['operator'],
+    operands: { guard?: string; build: (builder: SequenceBuilder) => void }[],
+    options?: string | { label?: string; viewOnly?: true },
+  ): this {
+    this.data.events.push({
+      type: 'fragment', operator, ...(typeof options === 'string' ? { label: options } : options),
+      operands: operands.map(({ guard, build }) => {
+        const body = new SequenceBuilder();
+        build(body);
+        return { ...(guard === undefined ? {} : { guard }), events: body.data.events };
+      }),
+    });
     return this;
   }
 
