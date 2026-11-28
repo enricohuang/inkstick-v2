@@ -222,3 +222,15 @@ npm run examples -- document-sizes-source
 ```
 
 [Compact font size example](../examples/document-sizes-source.ink)
+
+Compact `Padding` and `Margin` apply to annotation roles. Write one to
+four nonnegative integers in top, right, bottom, and left order. Double
+quotes may surround the shorthand. Use `0` to clear an earlier value.
+The source reader reports a fallback for decimals or units, and the
+canonical fields still accept fractional logical distances.
+
+```sh
+npm run examples -- document-spacing-source
+```
+
+[Compact spacing example](../examples/document-spacing-source.ink)

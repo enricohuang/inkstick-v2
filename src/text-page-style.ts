@@ -177,6 +177,8 @@ export class TextPageStyles {
       const property = key.toLowerCase();
       if (property === 'fontcolor' || property === 'fontstyle' || property === 'fontsize')
         this.assignAnnotationTypography(role, property, value, location, valueLocation, family);
+      else if (property === 'padding' || property === 'margin')
+        this.assignAnnotationSpacing(role, property, value, location, valueLocation, family);
       else this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
       return;
     }
@@ -287,6 +289,29 @@ export class TextPageStyles {
     this.rules.push(rule);
     this.map[path] = location;
     return path;
+  }
+
+  /** PlantUML “Use styles with CSS” accepts Padding and Margin on
+   * metadata. Apply the shared clockwise CSS 2.1 §8.3 side expansion
+   * before constructing canonical annotation fields.
+   * https://plantuml.com/style-evolution
+   * https://www.w3.org/TR/CSS2/box.html#margin-properties */
+  private assignAnnotationSpacing(target: AnnotationRole, property: 'padding' | 'margin', raw: string,
+    location: SourceLocation, valueLocation: SourceLocation, family?: readonly DiagramType[]): void {
+    const token = /^"[^"]*"$/.test(raw) ? raw.slice(1, -1).trim() : raw;
+    const spacing = marginValue(token);
+    if (spacing === undefined) this.warning(`This ${property} value selects the native zero fallback.`, location);
+    else if (!BoxSpacingSchema.safeParse(spacing).success) {
+      this.error = withSourceContext({ severity: 'error', code: 'text-unsupported', path: '$', location,
+        message: 'This box-spacing value exceeds the supported numeric range.',
+        hint: 'Use one to four integer distances no larger than 2147483647.' }, this.lines);
+      return;
+    }
+    for (const diagram of family ?? [undefined]) {
+      const style = property === 'padding' ? { padding: spacing ?? 0 } : { margin: spacing ?? 0 };
+      const path = this.recordRule({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style }, location);
+      this.map[`${path}.style.${property}`] = valueLocation;
+    }
   }
 
   private assignBackground(value: string, literalHex: boolean, location: SourceLocation, valueLocation: SourceLocation,
