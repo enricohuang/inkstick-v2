@@ -26,6 +26,7 @@ import {
 } from './semantic/semantic-xmi-artifacts.js';
 import { exportXmi, xmiDialects } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
+import { hasAutomaticVisualPages } from './render/document-exports.js';
 import { encodeSvgExport, exportFormats } from './render/export-format.js';
 
 const usage = `Inkstick — declarative UML diagrams
@@ -534,7 +535,9 @@ async function main(): Promise<void> {
   if (command !== 'render' && selected)
     throw new Error('Document selection and artifact options apply to render.');
   const source = await readSource(input);
-  const collection = values['document-set'] || selected || isDocumentSetInput(source);
+  const authoredCollection = values['document-set'] || selected || isDocumentSetInput(source);
+  const initial = command === 'render' && format === 'png' && !authoredCollection ? validate(source) : undefined;
+  const collection = authoredCollection || (initial?.ok && hasAutomaticVisualPages(initial.diagram, format));
   if (values.json && command !== 'validate' && !scxml && !xmi && !collection)
     throw new Error('The --json option applies to validate and semantic render diagnostics.');
   if (!scxml && values['scxml-profile'] !== undefined) throw new Error('--scxml-profile applies to SCXML.');
@@ -637,7 +640,7 @@ async function main(): Promise<void> {
     }
     return;
   }
-  const { ok, diagram: model, diagnostics } = validate(source);
+  const { ok, diagram: model, diagnostics } = initial ?? validate(source);
   const located = diagnostics.map(atSource);
   if (!ok || !model) throw new DiagramError(located);
   for (const diagnostic of located) process.stderr.write(formatDiagnostic(diagnostic) + '\n');

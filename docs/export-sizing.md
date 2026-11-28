@@ -47,3 +47,9 @@ with `page`. Each result also carries its tile's local number.
 ```sh
 node dist/cli.js render examples/grid-pages.ink --format png --pages all --output-dir output/dispatch
 ```
+
+PNG export uses the declared grid automatically. SVG defaults to the
+whole scene. Pass `--pages all` to write SVG tiles or `--pages whole`
+to keep a PNG whole. Pass `--page NUMBER` for one tile. MCP
+`inkstick_render` uses the corresponding `pages` and `page` arguments
+and returns the physical viewport with each selected tile.

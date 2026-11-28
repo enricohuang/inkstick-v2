@@ -10,6 +10,7 @@ import {
   implementedMetamodelReleases, implementedStructuralSemanticReleases, maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
   getUmlBackend, supportedUmlVersions, umlProfiles, validate, validateDocumentSet, isDocumentSetInput, DocumentSetSchema, type Diagnostic,
 } from './index.js';
+import { hasAutomaticVisualPages } from './render/document-exports.js';
 import { renderMcpDocumentSet } from './mcp-document-exports.js';
 import { exportXmi, xmiDialects, structuralXmiFamilies } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
@@ -139,6 +140,10 @@ export function createDiagramServer(): McpServer {
         format: 'document-set', version: 1, schemaTool: 'inkstick_schema',
         input: ['JSON', 'named text envelopes'], selection: ['document', 'page'],
         maximumExports: 64, maximumRasterPixels: 64000000,
+        visualPages: {
+          grid: 'exportOptions.pages', automaticFormat: 'png', selection: ['page', 'pages'],
+          reference: 'docs/export-sizing.md',
+        },
         reference: 'docs/document-sets.md',
       },
       graphNotation: umlVersion ? selectedGraph : notation,
@@ -255,11 +260,10 @@ export function createDiagramServer(): McpServer {
     annotations,
   }, async ({ diagram, format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions }) => {
     try {
-      if (isDocumentSetInput(diagram) || document !== undefined || page !== undefined || pages !== 'auto') {
-        return await renderMcpDocumentSet(diagram, {
-          format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions,
-        });
-      }
+      const authoredCollection = isDocumentSetInput(diagram) || document !== undefined;
+      const collectionOptions = { format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions };
+      if (authoredCollection || page !== undefined || pages !== 'auto')
+        return await renderMcpDocumentSet(diagram, collectionOptions, authoredCollection);
       if (format === 'scxml' || format === 'xmi') {
         const { xml, model, diagnostics, ...summary } = format === 'xmi'
           ? exportXmi(diagram, { dialect: xmiDialect, metadata })
@@ -284,6 +288,8 @@ export function createDiagramServer(): McpServer {
       }
       const result = validate(diagram);
       if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics);
+      if (hasAutomaticVisualPages(result.diagram, format))
+        return await renderMcpDocumentSet(diagram, collectionOptions, false);
       const image = await render(result.diagram, { renderer });
       const encoded = encodeSvgExport(image.svg, format, scale);
       const id = createHash('sha256').update(image.svg).digest('hex').slice(0, 16);

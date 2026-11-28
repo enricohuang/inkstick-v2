@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 import { parseDocumentSet, type DocumentSetTextOptions } from '../document-sets.js';
-import type { DocumentEntry, DocumentSet, SourcePage } from '../model.js';
+import type { Diagram, DocumentEntry, DocumentSet, SourcePage } from '../model.js';
 import { render, renderPageFromResult, type RenderResult } from '../render.js';
 import type { PageRenderResult } from './export-pages.js';
 import type { RenderOptions } from './backend.js';
@@ -59,6 +59,12 @@ function sourceStem(name: string): string {
 }
 
 const suffix = (number: number) => number === 0 ? '' : '_' + String(number).padStart(3, '0');
+
+/** PNG defaults to a physical grid when the authored scene requests one. */
+export function hasAutomaticVisualPages(diagram: Diagram | undefined, format: string): boolean {
+  const grid = diagram?.exportOptions?.pages;
+  return format === 'png' && grid !== undefined && (grid.columns > 1 || grid.rows > 1);
+}
 
 /** Name and select outputs from canonical documents before rendering any image. */
 export class DocumentExportPlan {

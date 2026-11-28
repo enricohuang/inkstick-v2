@@ -18,7 +18,7 @@ interface CollectionRenderOptions extends DocumentExportOptions {
 const maxExports = 64;
 const maxRasterPixels = 64_000_000;
 
-export async function renderMcpDocumentSet(diagram: unknown, options: CollectionRenderOptions) {
+export async function renderMcpDocumentSet(diagram: unknown, options: CollectionRenderOptions, authoredCollection = true) {
   const { format, renderer = 'inkstick', scale, metadata, scxmlProfile, xmiDialect } = options;
   const checked = validateDocumentSet(diagram);
   if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics);
@@ -35,7 +35,7 @@ export async function renderMcpDocumentSet(diagram: unknown, options: Collection
     if (bytes > 16_000_000) throw new RangeError('MCP ' + kind + ' batches are limited to 16 million UTF-8 bytes.');
     const diagnostics = [...checked.diagnostics, ...selected.flatMap(row => row.diagnostics)];
     const result = {
-      format, ...settings, model, diagnostics,
+      format, ...settings, model: authoredCollection ? model : selected[0]!.model, diagnostics,
       outputCount: selected.length, totalOutputCount: selected[0]!.artifact.count,
       outputs: selected.map(({ xml: _xml, model: _model, diagnostics: _diagnostics, ...output }) => output),
     };
@@ -70,7 +70,11 @@ export async function renderMcpDocumentSet(diagram: unknown, options: Collection
   });
   const diagnostics = [...checked.diagnostics, ...encoded.flatMap(row => row.diagnostics)];
   const result = {
-    format, renderer, scale: format === 'png' ? scale : 1, model, diagnostics,
+    format, renderer, scale: format === 'png' ? scale : 1,
+    model: authoredCollection ? model : model.documents[0]!.diagram, diagnostics,
+    ...(!authoredCollection && {
+      width: encoded[0]!.width, height: encoded[0]!.height, pageCount: encoded[0]!.artifact.count,
+    }),
     outputCount: encoded.length, totalOutputCount: encoded[0]!.artifact.count,
     outputs: encoded.map(({ data: _data, diagnostics: _diagnostics, ...output }) => output),
   };
