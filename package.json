@@ -30,6 +30,7 @@
     "build": "node scripts/prune-build.mjs && tsc && node scripts/schema.mjs && node scripts/check-semantic-catalog.mjs && node scripts/build-fingerprint.mjs",
     "test": "node --test test/*.test.mjs",
     "examples": "node scripts/examples.mjs",
+    "check:svg-browser": "node scripts/check-svg-browser.mjs",
     "verify": "npm run build && npm test && npm run examples",
     "pack:built": "node scripts/build-fingerprint.mjs --check && npm pack --ignore-scripts"
   },

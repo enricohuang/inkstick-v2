@@ -18,5 +18,9 @@ created later retain their measured positions in the interaction. The
 floating row uses the same headings, glyphs, and fonts as the static
 scene. PNG and print show the original interaction.
 
+From a checkout, run `npm run check:svg-browser` after building to
+check both renderers in local Chrome. Set `INKSTICK_BROWSER` to the
+executable name or path to use Chromium.
+
 [PlantUML Interactive SVG, On Sequence diagrams](https://plantuml.com/svg#interactive-svg)
 [SVG 2 §8, Coordinate Systems, Transformations and Units](https://www.w3.org/TR/SVG2/coords.html)
