@@ -56,7 +56,7 @@ export function validateModel(input: unknown): ValidationResult {
   if (diagram.type === 'sequence') {
     const result = validateSequence(diagram, backend);
     return diagnostics.length
-      ? { ...result, ok: false, diagnostics: [...diagnostics, ...result.diagnostics] }
+      ? { ...result, ok: result.ok && !diagnostics.some(row => row.severity === 'error'), diagnostics: [...diagnostics, ...result.diagnostics] }
       : result;
   }
   const add = (code: string, path: string, message: string, hint?: string) => {
@@ -64,7 +64,7 @@ export function validateModel(input: unknown): ValidationResult {
   };
   if (diagram.type === 'timing') {
     validateTiming(diagram, add);
-    return { ok: diagnostics.length === 0, diagram, diagnostics };
+    return { ok: !diagnostics.some(row => row.severity === 'error'), diagram, diagnostics };
   }
   diagnostics.push(...stateMachineDiagnostics(diagram, backend.rules.stateMachine));
   diagnostics.push(...activityDiagnostics(diagram, backend.rules.activity));
@@ -360,7 +360,7 @@ export function validateModel(input: unknown): ValidationResult {
     add('empty-diagram', 'nodes', 'Add at least one node.', 'Use emptyView: true only for an intentional empty graph body.');
   }
   diagnostics.push(...implementationDiagnostics(diagram, nodes, backend.rules.implementation));
-  return { ok: diagnostics.length === 0, diagram, diagnostics };
+  return { ok: !diagnostics.some(row => row.severity === 'error'), diagram, diagnostics };
 }
 
 export function parseModel(input: unknown): Diagram {

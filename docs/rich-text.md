@@ -87,3 +87,7 @@ indentation to set their level and retain branch continuity.
 ```sh
 node examples/rich-tables.mjs
 ```
+
+The source reader selects Creole when a caption contains one of these block
+forms. Tables allow up to 64 columns and lists allow 128 marker levels.
+Unknown table paint names report a warning at the paint token and use white.

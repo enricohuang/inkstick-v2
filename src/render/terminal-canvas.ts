@@ -1,5 +1,6 @@
 import type { TextFormat } from '../model.js';
-import { richPlainText } from '../rich-text.js';
+import { parseRichDocument } from '../rich-blocks.js';
+import type { RichRun } from '../rich-text.js';
 import type { DrawingSurface, Marker, Point } from './canvas.js';
 import type { TextMetrics } from './text.js';
 import { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalCaption, terminalGraphemes, terminalWidth } from './terminal-width.js';
@@ -14,8 +15,22 @@ const cellHeight = 16;
 const north = 1, east = 2, south = 4, west = 8;
 const upright = north | south, across = east | west;
 const joints = [' ', '│', '─', '└', '│', '│', '┌', '├', '─', '┘', '─', '┴', '┐', '┤', '┬', '┼'];
+function structuredCaption(value: string): string {
+  const content = (runs: RichRun[]) => runs.map(run => run.text).join('');
+  return parseRichDocument(value).blocks.flatMap(block => {
+    switch (block.kind) {
+      case 'code': return block.lines;
+      case 'table': return block.rows.map(row => row.cells.map(cell => content(cell.runs)).join(' | '));
+      case 'list': return block.items.map(item =>
+        '  '.repeat(item.level) + (item.number === undefined ? '* ' : item.number + '. ') + content(item.runs));
+      case 'tree': return block.items.map(item => '  '.repeat(item.level) + '|_ ' + content(item.runs));
+      default: return [content(block.runs)];
+    }
+  }).join('\n');
+}
+
 const terminalLines = (value: string, format: TextFormat) =>
-  terminalCaption(format === 'creole' ? richPlainText(value) : value).split(/\r\n|\r|\n/);
+  terminalCaption(format === 'creole' ? structuredCaption(value) : value).split(/\r\n|\r|\n/);
 
 function makeTerminalMetrics(format: TextFormat): TextMetrics {
   return {
