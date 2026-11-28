@@ -1,5 +1,6 @@
 import { locateDisplayDiagnostic } from './display-text.js';
-import { preprocessText, preprocessTextAsync, type AsyncPreprocessOptions, type PreprocessedSource, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
+import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessedSource, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
+import { LibrarySession } from './preprocess/library-session.js';
 import { expandedLocation, locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
 import { rememberAuthoring, type FamilySource } from './authoring-context.js';
 import { splitStructuralPages } from './text-source-pages.js';
@@ -60,7 +61,7 @@ function* compilePacket(
   const expandedDocuments: PreprocessedSource[] = [];
   const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
-  const explicit = options.include || options.includeBehavior || options.limits || options.variables || options.runtime !== undefined ? options : undefined;
+  const explicit = options.include || options.library || options.includeBehavior || options.limits || options.variables || options.runtime !== undefined ? options : undefined;
 
   let index = 0;
   for (const [envelopeIndex, document] of documents.entries()) {
@@ -157,16 +158,20 @@ function* compilePacket(
 }
 
 export function compileDocumentSet(source: string, options: DocumentSetTextOptions = {}): DocumentSetCompilation {
+  // Search paths belong to the full source packet. Preprocess each
+  // envelope anew so variables and include-once markers stay local to it.
+  const libraries = new LibrarySession();
   const packet = compilePacket(source, options);
   let step = packet.next();
-  while (!step.done) step = packet.next(preprocessText(step.value, options));
+  while (!step.done) step = packet.next(preprocessInSession(step.value, options, libraries));
   return step.value;
 }
 
 export async function compileDocumentSetAsync(source: string, options: AsyncPreprocessOptions = {}): Promise<DocumentSetCompilation> {
+  const libraries = new LibrarySession();
   const packet = compilePacket(source, options);
   let step = packet.next();
-  while (!step.done) step = packet.next(await preprocessTextAsync(step.value, options));
+  while (!step.done) step = packet.next(await preprocessInSessionAsync(step.value, options, libraries));
   return step.value;
 }
 

@@ -124,3 +124,21 @@ Importing more than 64 archives or 64,000,000 supplied bytes in one source
 execution reports a resource-limit diagnostic.
 
 [PlantUML Preprocessing, Building custom library](https://plantuml.com/preprocessing)
+
+## Share libraries across a document set
+
+A source packet shares imported library search paths across its envelopes
+in source order. Each envelope has an independent variable scope, seeded
+runtime and include-once set. A named library imported by the first diagram
+can supply a member to the second. A lookup can use only the libraries
+imported by its position in the packet.
+
+```sh
+node examples/archive-packet.mjs
+```
+
+Use `compileDocumentSet` or `parseDocumentSet` with a synchronous library
+resolver, or their async counterparts with an HTTP resolver. The packet
+example loads a ZIP once, and the output keeps separate `intake` and
+`review` documents. Reusing a library resolver for another compilation gives
+that source packet a fresh search order.

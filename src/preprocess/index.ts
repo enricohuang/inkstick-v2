@@ -103,7 +103,7 @@ function assertionParts(input: string): { expression: string; detail?: string; d
  * Includes expand in source order and carry the caller path separately.
  * The generator keeps sync and async resolvers on the same expansion path.
  * https://plantuml.com/preprocessing */
-function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<PreprocessResult> {
+function* expand(source: string, options: AsyncPreprocessOptions, libraries: LibrarySession): SourceWork<PreprocessResult> {
   const root: SourceLocation = { line: 1, column: 1, ...(options.sourceName && { file: options.sourceName }) };
   if (source.length > 200_000) return { ok: false, diagnostics: [withSourceContext({
     severity: 'error', path: '$', code: 'text-syntax', message: 'Text source exceeds 200000 characters.',
@@ -119,7 +119,6 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
   let variables: VariableScope;
   let runtime: PreprocessRuntime;
   const seen = new Set<string>();
-  const libraries = new LibrarySession();
   const pinned = options.includeBehavior === 'plantuml-1.2026.8';
   let inputSize = source.length, outputSize = 0, logSize = 0, steps = 0;
   const locate = (diagnostic: Diagnostic) => withSourceContext(diagnostic,
@@ -459,7 +458,11 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
 }
 
 export function preprocessText(source: string, options: PreprocessOptions = {}): PreprocessResult {
-  const work = expand(source, options);
+  return preprocessInSession(source, options, new LibrarySession());
+}
+
+export function preprocessInSession(source: string, options: PreprocessOptions, libraries: LibrarySession): PreprocessResult {
+  const work = expand(source, options, libraries);
   let step = work.next();
   while (!step.done) {
     let resource: SourceResource | undefined;
@@ -479,8 +482,14 @@ export function preprocessText(source: string, options: PreprocessOptions = {}):
   return step.value;
 }
 
-export async function preprocessTextAsync(source: string, options: AsyncPreprocessOptions = {}): Promise<PreprocessResult> {
-  const work = expand(source, options);
+export function preprocessTextAsync(source: string, options: AsyncPreprocessOptions = {}): Promise<PreprocessResult> {
+  return preprocessInSessionAsync(source, options, new LibrarySession());
+}
+
+export async function preprocessInSessionAsync(
+  source: string, options: AsyncPreprocessOptions, libraries: LibrarySession,
+): Promise<PreprocessResult> {
+  const work = expand(source, options, libraries);
   let step = work.next();
   while (!step.done) {
     let resource: SourceResource | undefined;
