@@ -28,7 +28,7 @@ import {
 import { exportXmi, xmiDialects } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
-import { encodeSvgExport, exportFormats, isSvgExportFormat, isTextExportFormat } from './render/export-format.js';
+import { encodeSvgExport, exportExtension, exportFormats, isSvgExportFormat, isTextExportFormat } from './render/export-format.js';
 import { iterateTextDocumentExports, renderText } from './render/text-export.js';
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
 import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding } from './source-codecs.js';
@@ -73,7 +73,7 @@ const usage = `Inkstick — declarative UML diagrams
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
-  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
+  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|eps|eps:text|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
@@ -827,7 +827,7 @@ async function main(): Promise<void> {
     await writeOutput(JSON.stringify(model, null, 2) + '\n', values.output, values.overwrite);
     return;
   }
-  const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + `.${format}`;
+  const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + `.${exportExtension(format)}`;
   const output = values.output ?? defaultOutput;
   if (isTextExportFormat(format)) {
     const result = await renderText(model, { format });

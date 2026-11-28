@@ -7,7 +7,7 @@ import { exportScxmlDocuments, exportXmiDocuments } from './export/documents.js'
 import type { XmiDialect } from './export/xmi.js';
 import type { ScxmlProfile } from './export/scxml.js';
 import { planDocumentExports, renderDocuments, type DocumentExportOptions } from './render/document-exports.js';
-import { encodeSvgExport, isTextExportFormat, type ExportFormat } from './render/export-format.js';
+import { encodeSvgExport, exportExtension, isEpsExportFormat, isTextExportFormat, type ExportFormat } from './render/export-format.js';
 import { iterateTextDocumentExports, type TextDocumentRenderResult } from './render/text-export.js';
 
 interface CollectionRenderOptions extends DocumentExportOptions {
@@ -20,7 +20,7 @@ interface CollectionRenderOptions extends DocumentExportOptions {
 
 const maxExports = 64;
 const maxRasterPixels = 64_000_000;
-export const maxMcpMapBytes = 64_000_000;
+export const maxMcpVisualBytes = 64_000_000;
 
 export async function renderMcpDocumentSet(
   diagram: unknown, options: CollectionRenderOptions, authoredCollection = true, sourceDiagnostics: readonly Diagnostic[] = [],
@@ -96,7 +96,7 @@ export async function renderMcpDocumentSet(
         ...selected.map(row => {
           const id = createHash('sha256').update(row.text).digest('hex').slice(0, 16);
           return { type: 'resource' as const, resource: {
-            uri: `inkstick://render/${id}/output-${row.artifact.number}.${format}`,
+            uri: `inkstick://render/${id}/output-${row.artifact.number}.${exportExtension(format)}`,
             mimeType: row.mimeType, text: row.text,
           } };
         }),
@@ -106,15 +106,15 @@ export async function renderMcpDocumentSet(
 
   const selected = await renderDocuments(model, { ...options, renderer, maxExports });
   let rasterPixels = 0;
-  let mapBytes = 0;
+  let visualBytes = 0;
   const encoded = selected.map(row => {
     const output = encodeSvgExport(row.svg, format, scale);
     if (format === 'png') {
       rasterPixels += output.width * output.height;
       if (rasterPixels > maxRasterPixels) throw new RangeError('MCP document images exceed 64 million total raster pixels.');
     }
-    if (format === 'map' && (mapBytes += Buffer.byteLength(output.data)) > maxMcpMapBytes)
-      throw new RangeError('MCP image map batches are limited to 64 million bytes. Select fewer pages/documents.');
+    if ((format === 'map' || isEpsExportFormat(format)) && (visualBytes += Buffer.byteLength(output.data)) > maxMcpVisualBytes)
+      throw new RangeError('MCP map and EPS batches are limited to 64 million bytes. Select fewer pages/documents.');
     return {
       ...output, artifact: row.artifact, sourceDocument: row.sourceDocument,
       renderer: row.renderer, document: row.document, diagnostics: row.diagnostics, ...('export' in row && row.export && { export: row.export }),
@@ -130,14 +130,16 @@ export async function renderMcpDocumentSet(
     ...(!authoredCollection && {
       width: encoded[0]!.width, height: encoded[0]!.height, pageCount: encoded[0]!.artifact.count,
       ...(encoded[0]!.pageExports && { pageExports: encoded[0]!.pageExports }),
-      ...(format === 'map' && {
-        imageMap: encoded[0]!.imageMap, pages: descriptions,
+      ...(format === 'map' || isEpsExportFormat(format) ? {
+        ...(encoded[0]!.imageMap && { imageMap: encoded[0]!.imageMap }),
+        ...(encoded[0]!.outputUnits && { outputUnits: encoded[0]!.outputUnits }),
+        pages: descriptions,
         ...('page' in encoded[0]! && { page: encoded[0]!.page }),
-      }),
+      } : {}),
     }),
     outputCount: encoded.length, totalOutputCount: encoded[0]!.artifact.count,
     outputs: descriptions,
-    ...(format === 'map' && authoredCollection && { documentCount: model.documents.length }),
+    ...((format === 'map' || isEpsExportFormat(format)) && authoredCollection && { documentCount: model.documents.length }),
   };
   return {
     structuredContent: { ...result, ...receipts },
@@ -149,7 +151,7 @@ export async function renderMcpDocumentSet(
         if (format === 'png') return { type: 'image' as const, mimeType: row.mimeType, data: bytes.toString('base64') };
         const id = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
         return { type: 'resource' as const, resource: {
-          uri: `inkstick://render/${id}/output-${row.artifact.number}.${format}`,
+          uri: `inkstick://render/${id}/output-${row.artifact.number}.${exportExtension(format)}`,
           mimeType: row.mimeType, blob: bytes.toString('base64'),
         } };
       }),

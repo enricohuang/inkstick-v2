@@ -401,3 +401,10 @@ HTML map. Set the HTML image's `usemap` attribute to `#` followed by `name`,
 and render it at the returned pixel dimensions. Inline captions use `[[...]]`
 links and optional tooltips. `[left, top, right, bottom]` coordinates are
 relative to the upper-left image pixel. [Image map guide](image-maps.md)
+
+### EPS print output
+
+Use `renderEps` or `iterateEpsDocuments` with `text: "selectable"` to embed
+bundled Type 3 resources in each page. `inkstick_render` accepts either
+`format: "eps"` or `format: "eps:text"`. Both use physical PostScript
+points and `.eps` filenames. [EPS guide](eps-export.md)

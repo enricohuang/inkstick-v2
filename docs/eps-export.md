@@ -43,3 +43,23 @@ The default is 2.
 ```sh
 node examples/print-eps-composite.mjs > output/parcel-composite.eps
 ```
+
+## Document selection, CLI and MCP
+
+Use `renderEps(source, options)` for a bounded array or
+`iterateEpsDocuments(source, options)` to process one page at a time. Both
+return `.eps` filenames, source document identity, and a page size in
+PostScript points. The `document`, `page` and `pages` options use the same
+selection as PNG export.
+
+The format names `eps` and `eps:text` follow the documented outline and
+selectable EPS conventions. Both write `.eps` files. [PlantUML EPS Support](https://plantuml.com/eps)
+
+```sh
+node dist/cli.js render examples/class.ink -o output/parcel.eps
+node dist/cli.js render examples/sequence-page-breaks.ink --format eps:text --page 2 -o output/receipt.eps
+```
+
+Call `inkstick_render` with either format to receive an
+`application/postscript` resource and physical page dimensions. Use
+`exportOptions.dpi` and `exportOptions.scale` to change physical sizing.

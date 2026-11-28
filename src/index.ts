@@ -18,6 +18,7 @@ export type { DocumentLayout } from './render/document.js';
 export { layoutSequence, type SequenceLayout, type SequencePageBoundary, type SequencePageWindow } from './render/sequence.js';
 export { svgToPng } from './render/png.js';
 export { maxEpsPagePoints, svgEpsViewport, svgToEps, type EpsOptions, type EpsViewport } from './render/eps.js';
+export { iterateEpsDocuments, renderEps, type EpsRenderResult } from './render/eps-documents.js';
 export { imageMapMimeType, renderImageMap, renderMappedPng, svgToImageMap,
   type ImageMapArea, type ImageMapOptions, type ImageMapRenderResult, type ImageMapResult, type MappedPngResult,
 } from './render/image-map.js';
