@@ -70,9 +70,10 @@ export function clockNeedsEnvelope(track: TimingTrack, duration: number, startTi
   return pulse > 0 && pulse < period && clockCycleBounds(track, duration, startTime).periods > maxClockPeriods;
 }
 
-export function timingWindow(diagram: Pick<TimingDiagram, 'startTime' | 'duration'>): { from: number; to: number } {
+export interface TimingWindow { from: number; to: number; duration: number; }
+export function timingWindow(diagram: Pick<TimingDiagram, 'startTime' | 'duration'>): TimingWindow {
   const from = diagram.startTime ?? 0;
-  return { from, to: from + diagram.duration };
+  return { from, to: from + diagram.duration, duration: diagram.duration };
 }
 
 /** UML 2.5.1 §17.11.1.1 uses a linear time axis. PlantUML Timing,

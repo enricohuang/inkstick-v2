@@ -25,9 +25,9 @@ export function readTimingHighlight(
   if (!match) return refuse('Malformed timing highlight.');
   const path = 'highlights.' + index;
   const fromAt = shifted(at, match.indices![1]![0]), toAt = shifted(at, match.indices![2]![0]);
-  const from = coordinates.resolve(match[1]!);
+  const from = coordinates.resolve(match[1]!, fromAt);
   if (typeof from !== 'number') return { ...from, location: fromAt };
-  const to = coordinates.resolve(match[2]!);
+  const to = coordinates.resolve(match[2]!, toAt);
   if (typeof to !== 'number') return { ...to, location: toAt };
   const diagnostics: Diagnostic[] = [];
   const warn = (code: string, message: string, location = at) => {

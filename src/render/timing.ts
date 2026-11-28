@@ -2,6 +2,7 @@ import { resolvePageStyle } from './page-style.js';
 import type { FrameStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
   timingWindow, type TimingInterval } from '../timing.js';
+import { formatTimingTime } from '../timing-time.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
@@ -311,14 +312,16 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   });
   const fractions = diagram.duration === 0 ? [0] : [0, 0.25, 0.5, 0.75, 1];
   const formatter = new Intl.NumberFormat('en', { maximumSignificantDigits: 10, useGrouping: false, notation: 'compact' });
+  const tickStep = plottedScale?.units ?? (diagram.timeFormat ? defaultElapsedTick(diagram.duration) : undefined);
   const automatic: TimingTick[] = diagram.timeAxis === 'hidden' || diagram.timeAxis === 'manual' ? []
-    : plottedScale ? scaledTicks(startTime, endTime, diagram.duration, plottedScale.units)
+    : tickStep ? scaledTicks(startTime, endTime, diagram.duration, tickStep)
     : fractions.map(fraction => ({ at: fraction === 1 ? endTime : startTime + diagram.duration * fraction }));
   const authored: readonly TimingTick[] = diagram.timeAxis === 'manual' ? diagram.timeTicks ??
     [...new Set([startTime, ...diagram.tracks.flatMap(track => track.changes.map(change => change.at)), endTime])]
       .sort((a, b) => a - b).map(at => ({ at })) : automatic;
   const ticks: TimingTickLayout[] = diagram.timeAxis === 'hidden' ? [] : authored.map(({ at, label }) => ({
-    at, x: xAt(at), label: label ?? (plottedScale ? String(Number(at.toPrecision(10))) : formatter.format(at)),
+    at, x: xAt(at), label: label ?? (diagram.timeFormat || plottedScale
+      ? formatTimingTime(at, diagram.timeFormat) : formatter.format(at)),
   }));
   let height = y + (diagram.timeAxis === 'hidden' ? 16 : 62);
   let axisTitleY: number | undefined;
@@ -326,7 +329,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const terminalWidth = Math.max(0, ...ribbons.map(plan => plan?.terminal ? plan.terminal.width + 24 : 0));
   const width = Math.ceil(Math.max(xOrigin + plotWidth + Math.max(112, Math.min(200, endLabelWidth + 12), terminalWidth),
     ...highlightCaptions.map(label => label.x + label.width + 12)));
-  if (diagram.timeAxis === 'manual' || (plottedScale && diagram.timeAxis !== 'hidden')) {
+  if (diagram.timeAxis === 'manual' || ((plottedScale || diagram.timeFormat) && diagram.timeAxis !== 'hidden')) {
     // UML 2.5.1 §17.11.1.1 separates the time axis from the state
     // dimension. Each tick stays at its value while captions can stack.
     const boxes = ticks.map(tick => {
@@ -356,6 +359,12 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
 function scaledTicks(from: number, to: number, duration: number, units: number): TimingTick[] {
   const count = Math.min(2000, Math.floor(duration / units + 1e-8) + 1);
   return Array.from({ length: count }, (_, index) => ({ at: Math.min(to, from + index * units) }));
+}
+
+function defaultElapsedTick(duration: number): number {
+  if (duration === 0) return 1;
+  const magnitude = 10 ** Math.floor(Math.log10(duration / 8));
+  return [1, 2, 5, 10].map(step => step * magnitude).find(step => duration / step <= 10) ?? duration;
 }
 
 function valueY(state: TimingValue, stateY: Readonly<Record<string, number>>, center: number, analog?: AnalogPlacement): number {

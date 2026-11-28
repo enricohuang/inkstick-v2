@@ -312,6 +312,12 @@ the clock waveform. The default source pulse is half the period, including
 when the source spells `pulse 0`. Run `npm run examples -- timing-clock` for the
 [conveyor sampling cycles](../examples/timing-clock.ink).
 
+Use `@1:02:03` for elapsed hours, minutes and seconds. Offsets and other
+coordinates then use seconds. The ruler formats elapsed labels, and
+named manual ticks retain their authored names. In JSON set
+`timeFormat: { "kind": "clock" }`. Run `npm run examples -- timing-elapsed`
+for the [extraction cycle](../examples/timing-elapsed.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

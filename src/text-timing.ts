@@ -80,7 +80,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
   const pageStyles = new TextPageStyles(lines, map);
   const annotations = new TextDocumentAnnotations(lines, map);
   const mainframe = new TextMainframe(lines, map);
-  const coordinates = new TextTimingCoordinates();
+  const coordinates = new TextTimingCoordinates(warnings);
   let selected: string | undefined;
   let authoredDuration: number | undefined;
   let nextIndex = 0;
@@ -295,7 +295,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
     if (value.startsWith('@')) {
       const statement = cursorStatement.exec(value);
       if (!statement) return fail('Expected @TIME or @TIME as :anchor.', 'Add a timestamp and put a colon before an anchor name.');
-      const time = coordinates.resolve(statement[1]!);
+      const time = coordinates.resolve(statement[1]!, at);
       if (typeof time !== 'number') return fail(time.message, time.hint, time.code);
       const diagnostic = coordinates.move(time, at, statement[2]);
       if (diagnostic) warnings.push(diagnostic);
@@ -308,7 +308,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       let name = head;
       if (isTimingCoordinate(head)) {
         if (!selected) return fail('A participant-oriented value needs a selected track.', 'Select a track with @TRACK before TIME is VALUE.');
-        const time = coordinates.resolve(head);
+        const time = coordinates.resolve(head, at);
         if (typeof time !== 'number') return fail(time.message, time.hint, time.code);
         coordinates.move(time, at);
         name = selected;
@@ -395,6 +395,10 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
     map.startTime = window.at!;
   }
   input.duration = window.duration;
+  if (coordinates.timeFormat) {
+    input.timeFormat = { kind: coordinates.timeFormat };
+    input.unit ??= 's';
+  }
   if (input.timeAxis === 'manual') {
     input.timeTicks = coordinates.ticks(window).map(({ tick, at }, index) => {
       const slot = 'timeTicks.' + index;

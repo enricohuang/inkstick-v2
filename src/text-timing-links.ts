@@ -9,7 +9,7 @@ type Link = { from: TimingPoint; to: TimingPoint; label: string };
 type Refusal = { message: string; hint: string; code: string; index: number };
 type SourceEnd = { name: string; index: number; expression?: string; coordinateIndex?: number; end: number };
 
-const constraint = new RegExp('^(?:(' + timingTrackReference + '))?@(\\S+?)\\s*<->\\s*@(\\S+?)\\s*:\\s*(.*)$', 'du');
+const constraint = new RegExp('^(?:(' + timingTrackReference + '))?@(\\S+?)\\s*<->\\s*@(.+)$', 'du');
 const leftAlias = /^[\p{L}_](?:[\p{L}\p{N}_.]|-(?!-*>))*/u;
 const rightAlias = new RegExp('^' + timingTrackReference, 'u');
 const arrowRun = /^(?:<[-]+|[-]+>+)/;
@@ -30,15 +30,22 @@ export function readTimingLink(
     const name = duration[1] ?? selected;
     if (!name) return reject('A timing constraint needs a track.', constraintHint);
     if (!hasTrack(name)) return unknown(name, 0);
-    const from = coordinates.resolve(duration[2]!);
+    const tail = duration[3]!;
+    const expression = timingCoordinatePrefix(tail) ?? /^[^:\s]+/.exec(tail)?.[0];
+    if (!expression) return reject('Expected a timing endpoint coordinate.', constraintHint, duration.indices![3]![0]);
+    const separator = afterSpace(tail, expression.length);
+    if (tail[separator] !== ':')
+      return reject('Expected : before a timing constraint label.', constraintHint, duration.indices![3]![0] + separator);
+    const from = coordinates.resolve(duration[2]!, at);
     if (typeof from !== 'number') return { ...from, index: 0 };
-    const to = coordinates.resolve(duration[3]!, from);
+    const to = coordinates.resolve(expression, at, from);
     if (typeof to !== 'number') return { ...to, index: 0 };
     coordinates.observe(from, at);
     coordinates.observe(to, at);
     const constraints = input.constraints ??= [];
     const key = 'constraints.' + constraints.length;
-    const caption = structuralDisplay(duration[4]!, shifted(at, duration.indices![4]![0]));
+    const labelIndex = afterSpace(tail, separator + 1);
+    const caption = structuralDisplay(tail.slice(labelIndex), shifted(at, duration.indices![3]![0] + labelIndex));
     constraints.push({ from: { track: name, at: from }, to: { track: name, at: to }, label: caption.text });
     map[key] = map[key + '.from'] = map[key + '.to'] = at;
     mapCaption(map, key, caption);
@@ -102,7 +109,7 @@ function scanEnd(value: string, index: number, alias: RegExp): SourceEnd | Refus
 
 function lowerEnd(endpoint: SourceEnd, at: SourceLocation, coordinates: TextTimingCoordinates): number | Refusal {
   const index = endpoint.coordinateIndex ?? endpoint.index;
-  const time = endpoint.expression ? coordinates.resolve(endpoint.expression) : coordinates.cursor ?? 0;
+  const time = endpoint.expression ? coordinates.resolve(endpoint.expression, shifted(at, index)) : coordinates.cursor ?? 0;
   if (typeof time !== 'number') return { ...time, index };
   coordinates.observe(time, shifted(at, index));
   return time;

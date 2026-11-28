@@ -223,6 +223,10 @@ Compact clocks show their cycle strokes and support `@CLOCK*INDEX` references.
 Phase offset places the waveform independently of the reference coordinate.
 [Conveyor sampling cycles](../examples/timing-clock.ink)
 
+Elapsed `@H:mm:ss` coordinates are normalized to seconds and retain their
+elapsed captions on the ruler. The same coordinates work on linked endpoints.
+[Extraction cycle](../examples/timing-elapsed.ink)
+
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer
 measures the captions and stacks intersecting labels when needed.

@@ -501,6 +501,8 @@ export const TimingNoteSchema = TimingPointSchema.extend({
 export type TimingNote = z.infer<typeof TimingNoteSchema>;
 export const TimingTickSchema = z.strictObject({ at: z.number(), label: text.optional() });
 export type TimingTick = z.infer<typeof TimingTickSchema>;
+export const TimingTimeFormatSchema = z.strictObject({ kind: z.literal('clock') }).meta({ id: 'TimingTimeFormat' });
+export type TimingTimeFormat = z.infer<typeof TimingTimeFormatSchema>;
 export const TimingHighlightSchema = z.strictObject({
   from: z.number(), to: z.number(), label: text.default(''),
   style: FrameStyleSchema.extend({ hidden: z.boolean().optional() }).optional(),
@@ -514,6 +516,7 @@ export const TimingSchema = z.strictObject({
   unit: text.default('ms'),
   timeAxis: z.enum(['visible', 'hidden', 'manual']).optional(),
   timeTicks: z.array(TimingTickSchema).optional(),
+  timeFormat: TimingTimeFormatSchema.optional(),
   scale: z.strictObject({ units: z.number().positive(), pixels: z.number().positive().max(2000) }).optional(),
   compact: z.boolean().optional(),
   tracks: z.array(TimingTrackSchema).min(1),

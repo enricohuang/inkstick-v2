@@ -7,9 +7,11 @@ export const timingAnchor = /[\p{L}\p{N}_.]+/u.source;
 export const timingTrackReference = /[\p{L}_][\p{L}\p{N}_.-]*/u.source;
 export const timingTrackName = '(?:' + timingTrackReference + '|\\d+(?:\\.\\d+)?)';
 const anchored = new RegExp('^:(' + timingAnchor + ')([+-]' + decimal + ')?$', 'u');
+const elapsed = /^(\d+):(\d+):(\d+)$/;
+const elapsedToken = /\d+:\d+:\d+(?:\.\d+)?/.source;
 const clockCycle = new RegExp('^(' + timingTrackName + ')\\*(\\d+)$', 'u');
 const cycleToken = timingTrackName + '\\*[+-]?' + decimal + '(?:[+-]\\d+)?';
-const coordinatePrefix = new RegExp('^(?:' + cycleToken + '|:' + timingAnchor + '(?:[+-]' + decimal + ')?|[+-]?' + decimal + ')', 'u');
+const coordinatePrefix = new RegExp('^(?:' + elapsedToken + '|' + cycleToken + '|:' + timingAnchor + '(?:[+-]' + decimal + ')?|[+-]?' + decimal + ')', 'u');
 
 export function isTimingCoordinate(value: string): boolean {
   return timingCoordinatePrefix(value) === value;
@@ -28,6 +30,7 @@ type RulerTick = { tick: TimingTick; at: SourceLocation };
  * https://plantuml.com/timing-diagram */
 export class TextTimingCoordinates {
   cursor?: number;
+  timeFormat?: 'clock';
   readonly #anchors = new Map<string, number>();
   readonly #ticks = new Map<number, RulerTick>();
   readonly #authoredTicks = new Map<number, SourceLocation>();
@@ -35,11 +38,23 @@ export class TextTimingCoordinates {
   #earliest?: { value: number; at: SourceLocation };
   #latest = -Infinity;
 
-  resolve(token: string, base = this.cursor ?? 0): number | CoordinateError {
+  constructor(private readonly diagnostics: Diagnostic[]) {}
+
+  resolve(token: string, at: SourceLocation, base = this.cursor ?? 0): number | CoordinateError {
     const reference = anchored.exec(token);
     const cycle = clockCycle.exec(token);
+    const clock = elapsed.exec(token);
     let time: number;
-    if (reference) {
+    if (clock) {
+      const hours = Number(clock[1]), minutes = Number(clock[2]), seconds = Number(clock[3]);
+      time = hours * 3600 + minutes * 60 + seconds;
+      this.timeFormat = 'clock';
+      if (minutes > 59 || seconds > 59) this.diagnostics.push({
+        severity: 'warning', code: 'timing-clock-normalized', path: '$', location: at,
+        message: 'Clock coordinate "' + token + '" normalized to ' + time + ' elapsed seconds.',
+        hint: 'Use minute and second values between 0 and 59 to avoid rollover.',
+      });
+    } else if (reference) {
       const anchor = this.#anchors.get(reference[1]!);
       if (anchor === undefined) return { code: 'text-syntax', message: 'Unknown timing anchor ":' + reference[1] + '".',
         hint: 'Declare the anchor earlier with @TIME as :name.' };
@@ -99,7 +114,7 @@ export class TextTimingCoordinates {
       }
     }
     const earliest = first?.value ?? 0;
-    const start = duration !== undefined && earliest >= 0 ? 0 : earliest;
+    const start = duration !== undefined && earliest >= 0 && this.timeFormat === undefined ? 0 : earliest;
     return { start, duration: duration ?? (first ? last - earliest : 0), at: first?.at };
   }
 
