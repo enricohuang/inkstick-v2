@@ -2,6 +2,7 @@ import { sliceSourceSpans, sourceSpanLocation, withSourceContext, type Diagnosti
 import { sourceLines } from '../text-source.js';
 import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 import { scanCallArguments } from './call-arguments.js';
+import { configurationLimits, configuredRows, snapshotConfigurations } from './configurations.js';
 import { definitionKey, definitionRows, type SourceDefinition } from './definitions.js';
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { expandSourceLine } from './expansion.js';
@@ -63,6 +64,10 @@ export const preprocessingCapabilities = {
     reference: 'docs/preprocessing.md#use-http-modules-in-the-sdk',
   },
   limits: { defaults, maximum },
+  configurations: {
+    sdk: 'configurations: {id, source}[]', limits: configurationLimits,
+    resourceBase: 'root diagram', reference: 'docs/source-configurations.md',
+  },
   definitions: {
     directive: '!includedef NAME', sdk: 'SourceDefinition[]', scope: 'isolated caller values and callables',
     reference: 'docs/source-definition-receipts.md',
@@ -147,6 +152,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
   let activeCallable: CallableDefinition | undefined;
   let runtime: PreprocessRuntime;
   let seen = new Set<string>();
+  const configurationFiles = new Set<string>();
   const pinned = options.includeBehavior === 'plantuml-1.2026.8';
   let inputSize = source.length, outputSize = 0, logSize = 0, steps = 0;
   const locate = (diagnostic: Diagnostic) => withSourceContext(diagnostic,
@@ -171,6 +177,12 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
         'Reduce loops/recursion or pass an explicit larger bounded steps limit.');
   };
   const lookup = (name: string) => variables.get(name);
+  // PlantUML Command line, “Configuration file”. Resolver search starts
+  // beside the root diagram. Diagnostic locations still belong to the
+  // physical configuration file, and ordinary includes keep their base.
+  // https://plantuml.com/command-line
+  const resourceBase = (file: string | undefined) =>
+    file !== undefined && configurationFiles.has(file) ? options.sourceName : file;
   function resolverFailure(error: unknown, target: string, token: SourceLocation, trace: SourceLocation[]): never {
     if (error instanceof AsyncResolverRequired)
       return failure(error.message, token, trace, 'text-unsupported',
@@ -188,7 +200,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     if (!options.include && !libraries.hasLibraries)
       return failure('This source requires an include resolver.', token, trace, 'text-unsupported',
         'Pass an include callback to the SDK, supply a source catalog, import a library, or use a local input file with the CLI.');
-    const request = { target, from: row.location.file, location: row.location };
+    const request = { target, from: resourceBase(row.location.file), location: row.location };
     let imported: IncludeSource | undefined;
     try {
       // Inside an archive, its sibling members precede the explicit resolver.
@@ -227,7 +239,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
 
     let library: SourceLibrary | undefined;
     try {
-      library = (yield { kind: 'library', target, from: row.location.file, location: row.location }) as SourceLibrary | undefined;
+      library = (yield { kind: 'library', target, from: resourceBase(row.location.file), location: row.location }) as SourceLibrary | undefined;
     } catch (error) {
       return resolverFailure(error, target, token, trace);
     }
@@ -330,7 +342,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
   }
 
   const resourceContext = (row: ReaderLine, trace: SourceLocation[], start = 0): SourceResourceContext => ({
-    file: row.location.file,
+    file: resourceBase(row.location.file),
     read: (target, required) => readResource(target, row, trace, required),
     hasFunction: name => functions.has(name),
     setGlobal: (name, value) => variables.set(name, value, 'global'),
@@ -796,8 +808,31 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       if (!(error instanceof ExpressionFailure)) throw error;
       failure(error.message, root, [], error.limit ? 'text-unsupported' : 'text-syntax', error.hint);
     }
+    let configurations: readonly IncludeSource[];
+    try {
+      configurations = snapshotConfigurations(options.configurations, source, options.sourceName, limits.inputCharacters);
+    } catch (error) {
+      if (!(error instanceof SourceReadError)) throw error;
+      const context = error.location.file && Array.isArray(options.configurations)
+        && options.configurations.find(row => row?.id === error.location.file);
+      const excerpt = context && typeof context.source === 'string' ? context.source : source;
+      const diagnostic = withSourceContext({ severity: 'error', path: '$', code: error.limited ? 'text-unsupported' : 'text-syntax',
+        message: error.message, location: error.location, hint: error.hint,
+      }, sourceLines(excerpt));
+      return { ok: false, diagnostics: [diagnostic] };
+    }
+    for (const { id, source: text } of configurations) {
+      configurationFiles.add(id);
+      sources[id] = text;
+      inputSize += text.length;
+      if (inputSize > limits.inputCharacters) {
+        const raw = sourceLines(text)[0]!;
+        const location = { line: 1, column: raw.length - raw.trimStart().length + 1, file: id };
+        return failure('Configurations and source exceed their input character budget.', location, [], 'text-unsupported');
+      }
+    }
     registerDefinitions();
-    yield* visit(physicalLines(source, options.sourceName), []);
+    yield* visit(configuredRows(physicalLines(source, options.sourceName), configurations), []);
     return { ok: true, value: snapshot() };
   } catch (error) {
     if (!(error instanceof PreprocessFailure)) throw error;

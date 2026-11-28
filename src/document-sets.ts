@@ -63,7 +63,7 @@ function* compilePacket(
   const expandedDocuments: PreprocessedSource[] = [];
   const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
-  const explicit = options.include || options.library || options.definitions || options.includeBehavior || options.limits || options.variables || options.runtime !== undefined ? options : undefined;
+  const explicit = options.include || options.library || options.definitions || options.configurations || options.includeBehavior || options.limits || options.variables || options.runtime !== undefined ? options : undefined;
   const definitions = new Map<string, SourceDefinition>();
   for (const definition of options.definitions ?? []) {
     const key = definitionKey(definition.id);

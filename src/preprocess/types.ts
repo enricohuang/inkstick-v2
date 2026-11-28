@@ -71,6 +71,8 @@ export interface PreprocessOptions {
   include?: IncludeResolver;
   library?: LibraryResolver;
   definitions?: readonly SourceDefinition[];
+  /** Ordered configuration fragments for each independent source program. */
+  configurations?: readonly IncludeSource[];
   includeBehavior?: IncludeBehavior;
   limits?: Partial<PreprocessLimits>;
   runtime?: PreprocessRuntimeOptions;

@@ -377,3 +377,6 @@ node dist/cli.js render examples/preprocess-values.ink '-D$slots=3' --verbose -o
 The CLI writes ordinary logs to standard error, keeping standard output
 available for source, JSON or image bytes. Use `--verbose` to print memory
 dumps. A failed assertion retains earlier logs.
+
+[Source configuration fragments](source-configurations.md) add ordered SDK defaults,
+callables, and resources to an authored diagram.
