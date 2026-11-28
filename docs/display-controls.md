@@ -73,3 +73,19 @@ shows different box positions and row alignments on the same sheet.
 ```sh
 npm run examples -- document-caption-alignment
 ```
+
+## Sequence caption alignment
+
+Participant and actor captions and message labels also accept inline
+`%left_align()` and `%right_align()`. The last control sets
+`style.text.alignment` in the canonical model. Each caption aligns
+within its measured text area. Lifeline positions, arrow direction
+and message endpoints remain independent of the text alignment.
+[PlantUML Newline migration](https://plantuml.com/newline) · [PlantUML Sequence](https://plantuml.com/sequence-diagram)
+
+The [handoff queue](../examples/sequence-caption-alignment.ink) aligns
+short continuation lines in both directions.
+
+```sh
+npm run examples -- sequence-caption-alignment
+```

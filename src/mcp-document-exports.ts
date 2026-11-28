@@ -1,6 +1,7 @@
 import { visualArtifactBytes, visualAssetResources } from './mcp-visual-assets.js';
 import { sourceLogContent } from './mcp-source-logs.js';
 import type { Diagnostic, SourceLog } from './diagnostics.js';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import { createHash } from 'node:crypto';
 import { validateDocumentSet } from './document-sets.js';
 import { DiagramError } from './diagnostics.js';
@@ -31,7 +32,7 @@ export const maxMcpVisualBytes = 64_000_000;
 export async function renderMcpDocumentSet(
   diagram: unknown, options: CollectionRenderOptions, authoredCollection = true, sourceDiagnostics: readonly Diagnostic[] = [],
   logs: SourceLog[] = [],
-) {
+): Promise<CallToolResult> {
   const { format, renderer = 'inkstick', scale, metadata, scxmlProfile, xmiDialect } = options;
   const receipts = logs.length ? { logs } : {};
   const checked = validateDocumentSet(diagram);

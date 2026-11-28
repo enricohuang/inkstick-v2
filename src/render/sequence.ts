@@ -1,5 +1,5 @@
 import { resolvePageStyle } from './page-style.js';
-import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent } from '../model.js';
+import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, TextAlignment } from '../model.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
@@ -501,7 +501,13 @@ function placeLifetimeBands(
   }
 }
 
-function participantHeader(canvas: DrawingSurface, line: Lifeline, y: number, key: string): void {
+function captionAnchor(center: number, width: number, alignment: TextAlignment): number {
+  if (alignment === 'left') return center - width / 2;
+  if (alignment === 'right') return center + width / 2;
+  return center;
+}
+
+function participantHeader(canvas: DrawingSurface, line: Lifeline, y: number, key: string, text: TextMetrics): void {
   const actor = line.participant.kind === 'actor';
   // UML 2.5.1 §17.3.4.1 keeps message geometry on the lifeline center.
   // The actor view extends its header before the measured lifeline begins.
@@ -509,8 +515,11 @@ function participantHeader(canvas: DrawingSurface, line: Lifeline, y: number, ke
   else canvas.rectangle(line.x - line.width / 2, y, line.width, line.headerHeight, key);
   let captionTop = y + (actor ? actorGeometry.labelTop : 11);
   const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
+  const alignment = line.participant.style?.text?.alignment ?? 'center';
+  const x = alignment === 'center' ? line.x : captionAnchor(line.x,
+    Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
   for (const row of rows) {
-    canvas.text(row.text, line.x, captionTop, undefined, 'center', { structured: row.structured });
+    canvas.text(row.text, x, captionTop, undefined, alignment, { structured: row.structured });
     captionTop += row.height ?? LINE_HEIGHT;
   }
 }
@@ -593,6 +602,11 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const marker = lost ? 'none' : event.kind === 'sync' ? 'triangle-filled' : 'open';
     const labelX = self ? (fromX + loopX) / 2
       : captionCenter(fromX, toX, y - labelHeight, y, labelWidth, layout.lifelines);
+    // PlantUML “Newline” aligns rows within the measured caption. Keep
+    // this anchor inside that area so it preserves the route and its clearance.
+    // https://plantuml.com/newline
+    const alignment = event.style?.text?.alignment ?? 'center';
+    const labelAnchor = captionAnchor(labelX, labelWidth, alignment);
     const receive = event.receiveAt ? ` data-receive-at="${escapeXml(event.receiveAt)}"` : '';
     const lifetime = change ? ` data-lifecycle="${change}"` : '';
     canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${receive}${lifetime}`, () => {
@@ -606,7 +620,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
       }
       let top = y - labelHeight;
       for (const caption of captions) {
-        canvas.text(caption.text, labelX, top, messageFont, 'center', { structured: caption.structured });
+        canvas.text(caption.text, labelAnchor, top, messageFont, alignment, { structured: caption.structured });
         top += caption.height ?? LINE_HEIGHT;
       }
     });
@@ -670,10 +684,10 @@ export function paintSequence(
       const id = escapeXml(line.participant.id);
       const headers = line.headers ?? [line.headerY];
       headers.forEach((y, index) => canvas.group(`data-participant="${id}"`, () =>
-        participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`)));
+        participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`, text)));
       if (layout.footboxY !== undefined && line.end === layout.footboxY) {
         const y = layout.footboxY;
-        canvas.group(`data-footbox="${id}"`, () => participantHeader(canvas, line, y, `${id}:footbox`));
+        canvas.group(`data-footbox="${id}"`, () => participantHeader(canvas, line, y, `${id}:footbox`, text));
       }
     }
     if (layout.destructions?.length) {

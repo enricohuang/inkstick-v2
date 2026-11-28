@@ -184,7 +184,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         ...location, column: location.column + aliased.indices![2]![0] - 1,
       }, true);
       const created = add(id, location, quoted.text, aliased[1]!.toLowerCase() as Participant['kind']);
-      if (created !== undefined) mapInlineDisplay(sourceMap, `participants.${created}.label`, quoted);
+      if (created === undefined) continue;
+      const path = `participants.${created}`;
+      mapInlineDisplay(sourceMap, path + '.label', quoted);
+      if (quoted.alignment) {
+        nodes[created]!.style = { text: { alignment: quoted.alignment.value } };
+        sourceMap[path + '.style.text.alignment'] = quoted.alignment.location;
+      }
       continue;
     }
     const named = declaration.exec(line);
@@ -309,14 +315,17 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const messageLabel = labelColumns && readInlineDisplay(label!, {
         ...location, column: location.column + labelColumns[0],
       });
+      const alignment = messageLabel?.alignment;
       const key = append({
         type: 'message', from: reverse ? right : left, to: reverse ? left : right,
         label: messageLabel?.text ?? '', kind: async ? 'async' : dashed ? 'reply' : 'sync',
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
+        ...(alignment && { style: { text: { alignment: alignment.value } } }),
       }, location);
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
       if (messageLabel) mapInlineDisplay(sourceMap, `${key}.label`, messageLabel);
+      if (alignment) sourceMap[`${key}.style.text.alignment`] = alignment.location;
       continue;
     }
 

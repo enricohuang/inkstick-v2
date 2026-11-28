@@ -110,6 +110,7 @@ const examples = new Map([
   ['sequence-display-rows', 'sequence-display-rows.ink'],
   ['sequence-tabular-caption', 'sequence-tabular-caption.ink'],
   ['document-caption-alignment', 'document-caption-alignment.ink'],
+  ['sequence-caption-alignment', 'sequence-caption-alignment.ink'],
   ['timing-gaps', 'timing-gaps.json'],
   ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],

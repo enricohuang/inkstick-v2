@@ -358,10 +358,14 @@ export type GraphInput = z.input<typeof GraphSchema>;
 export type DiagramOptions = Omit<GraphInput, 'type' | 'nodes' | 'edges'>;
 
 export const participantKinds = ['participant', 'actor'] as const;
+const sequenceCaptionStyle = z.strictObject({
+  text: TextStyleSchema.pick({ alignment: true }).optional(),
+});
 export const ParticipantSchema = z.strictObject({
   id,
   label: text.optional(),
   kind: z.enum(participantKinds).default('participant'),
+  style: sequenceCaptionStyle.optional(),
 });
 export type Participant = z.infer<typeof ParticipantSchema>;
 
@@ -397,6 +401,7 @@ export const MessageSchema = z.strictObject({
   // occurrences. A named later row displays that separation without a clock.
   receiveAt: SequenceAnchorNameSchema.optional(),
   notation: SequenceArrowSchema.optional(),
+  style: sequenceCaptionStyle.optional(),
 });
 export type Message = z.infer<typeof MessageSchema>;
 export const fragmentOperators = [

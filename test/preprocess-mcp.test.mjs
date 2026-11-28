@@ -167,6 +167,16 @@ test('MCP preserves document box and row alignments for display captions', async
   assert.match(svg, /text-anchor="end"[^>]*>Map<\/text>/);
 });
 
+test('MCP keeps message caption alignment and directional endpoints independent', async () => {
+  const diagram = 'participant A\nparticipant B\nA <-- B: Review%right_align()Done';
+  const response = await call('render', { diagram, format: 'svg' });
+  assert.equal(response.isError, undefined);
+  const [message] = response.structuredContent.model.events;
+  assert.deepEqual([message.from, message.to, message.style.text.alignment], ['B', 'A', 'right']);
+  const svg = Buffer.from(response.content[1].resource.blob, 'base64').toString();
+  assert.match(svg, /text-anchor="end"[^>]*>Done<\/text>/);
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});
