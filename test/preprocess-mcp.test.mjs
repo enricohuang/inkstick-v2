@@ -137,6 +137,14 @@ test('MCP expands physical breaks and retains escaped function spelling', async 
   assert.deepEqual(extractDiagramMetadata(svg).model, parseText(diagram));
 });
 
+test('MCP keeps display-only rows within a single message', async () => {
+  const diagram = 'A -> B: More%n()detail %backslash()n';
+  const response = await call('render', { diagram, format: 'svg' });
+  assert.equal(response.isError, undefined);
+  assert.deepEqual(response.structuredContent.model, parseText(diagram));
+  assert.deepEqual(response.structuredContent.model.events.map(event => event.label), ['More\ndetail \\n']);
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});

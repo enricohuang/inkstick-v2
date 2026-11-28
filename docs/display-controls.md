@@ -19,3 +19,20 @@ two messages expands to two actual diagram statements.
 node dist/cli.js preprocess examples/preprocess-escaped-lines.ink
 npm run examples -- preprocess-escaped-lines
 ```
+
+## Display rows in Sequence captions
+
+`%n()` and `%newline()` insert a display row while the surrounding
+message, participant caption or guard stays in the same diagram statement.
+`%backslash()` writes a literal backslash. For example, an authored
+`%backslash()n` displays the two characters `\n`. The preprocessor
+retains the individual scalar values for expressions. The diagram reader
+converts them into canonical caption text where it reads the caption.
+[PlantUML Newline migration](https://plantuml.com/newline) · [PlantUML Sequence](https://plantuml.com/sequence-diagram)
+
+The [dock confirmation](../examples/sequence-display-rows.ink) uses
+display rows in a participant, message, interaction guard and reference.
+
+```sh
+npm run examples -- sequence-display-rows
+```

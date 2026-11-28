@@ -49,7 +49,7 @@ export function readReferenceHeader(line: string): ReferenceHeader | ReferenceFa
   if (line[column] === ':') {
     column++;
     skipSpace();
-    return { participants, caption: { text: line.slice(column).replace(/\\n/g, '\n'), column } };
+    return { participants, caption: { text: line.slice(column), column } };
   }
   if (column < line.length) return {
     column, message: `Unexpected text ${JSON.stringify(line.slice(column))}.`,

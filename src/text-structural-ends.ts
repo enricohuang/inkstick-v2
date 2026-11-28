@@ -1,6 +1,9 @@
 import type { SourceLocation } from './diagnostics.js';
 import type { DiagramEdge } from './model.js';
+import { mapInlineDisplay as mapStructuralDisplay, readInlineDisplay as structuralDisplay, type InlineDisplay as StructuralDisplay } from './text-display.js';
 import type { SourceMap } from './text-source.js';
+
+export { mapStructuralDisplay, structuralDisplay, type StructuralDisplay };
 
 const quoted = String.raw`"(?:[^"\\]|\\.)*"`;
 const primary = new RegExp('^' + quoted);
@@ -16,49 +19,11 @@ export function endCaptionPattern(side: 'left' | 'right'): string {
   return quoted + '(?:\\s*/(?:\\s*(?:' + quoted + '|' + bare + '))?)?';
 }
 
-export interface StructuralDisplay {
-  text: string;
-  location: SourceLocation;
-  rows: SourceLocation[];
-  columns: number[][];
-}
-
 export type StructuralEndCaption = { location: SourceLocation } & (
   { text: string; rows?: SourceLocation[] } | { primary: StructuralDisplay; secondary: StructuralDisplay }
 );
 
 type Refusal = { error: { message: string; hint: string; location: SourceLocation } };
-
-const escapes: Record<string, string> = { '\\': '\\', 'n': '\n', 'l': '\n', 'r': '\r', 't': '\t' };
-
-export function structuralDisplay(token: string, at: SourceLocation, quotedPart = false): StructuralDisplay {
-  const raw = quotedPart ? token.slice(1, -1) : token;
-  const location = { ...at, column: at.column + Number(quotedPart) };
-  let text = '';
-  const columns: number[][] = [[]];
-  let carriage = false;
-  for (let index = 0; index < raw.length; index++) {
-    let column = location.column + index;
-    let value = raw[index]!;
-    if (value === '\\') {
-      const next = raw[index + 1];
-      if (next === '"' && quotedPart) {
-        value = next;
-        index++;
-        column++;
-      } else if (next !== undefined && Object.hasOwn(escapes, next)) {
-        value = escapes[next]!;
-        index++;
-      }
-    }
-    text += value;
-    if (value === '\r' || value === '\n') {
-      if (!(carriage && value === '\n')) columns.push([]);
-    } else columns.at(-1)!.push(column);
-    carriage = value === '\r';
-  }
-  return { text, location, columns, rows: columns.map(row => ({ ...location, column: row[0] ?? location.column })) };
-}
 
 export function readStructuralEndCaption(token: string, location: SourceLocation): StructuralEndCaption | Refusal {
   const first = primary.exec(token)![0];
@@ -101,9 +66,4 @@ export function assignStructuralEndCaption(edge: DiagramEdge, end: 'source' | 't
   for (const part of ['primary', 'secondary'] as const) {
     mapStructuralDisplay(map, `${origin}.${part}`, caption[part]);
   }
-}
-
-export function mapStructuralDisplay(map: SourceMap, path: string, display: { location: SourceLocation; rows?: SourceLocation[] }): void {
-  map[path] = display.location;
-  display.rows?.forEach((location, index) => { map[`${path}.$display.${index}`] = location; });
 }

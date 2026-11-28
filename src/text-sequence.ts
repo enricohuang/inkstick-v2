@@ -1,4 +1,5 @@
 import { TextPageStyles } from './text-page-style.js';
+import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { closingReference, outsideReferenceBodies, participantIdentifier, readReferenceHeader } from './text-sequence-reference.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
@@ -158,9 +159,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const page = !match && /^newpage(?=$|[\s:])(?:\s*:)?\s*(.*)$/id.exec(line);
     if (page) {
       if (!ignoreNewpages) {
-        const label = page[1]!.replace(/\\n/g, '\n');
-        const path = append({ type: 'page-break', ...(label && { title: label }) }, location);
-        if (label) sourceMap[path + '.title'] = { ...location, column: location.column + page.indices![1]![0] };
+        const display = readInlineDisplay(page[1]!, { ...location, column: location.column + page.indices![1]![0] });
+        const path = append({ type: 'page-break', ...(display.text && { title: display.text }) }, location);
+        if (display.text) mapInlineDisplay(sourceMap, path + '.title', display);
       }
       continue;
     }
@@ -169,8 +170,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const aliased = alias.exec(line);
     if (aliased) {
       const id = aliased[3]!;
-      add(id, location, aliased[2]!.replace(/\\(["\\])/g, '$1'), aliased[1]!.toLowerCase() as Participant['kind']);
-      sourceMap[`participants.${ids.get(id)!}.label`] = { ...location, column: location.column + aliased.indices![2]![0] };
+      const quoted = readInlineDisplay('"' + aliased[2]! + '"', {
+        ...location, column: location.column + aliased.indices![2]![0] - 1,
+      }, true);
+      add(id, location, quoted.text, aliased[1]!.toLowerCase() as Participant['kind']);
+      mapInlineDisplay(sourceMap, `participants.${ids.get(id)!}.label`, quoted);
       continue;
     }
     const named = declaration.exec(line);
@@ -186,7 +190,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           location: { ...location, column: location.column + reference.column },
         });
         const over = reference.participants.map(participant => participantId(participant.name));
-        let label = reference.caption?.text;
+        const display = reference.caption && readInlineDisplay(reference.caption.text, {
+          ...location, column: location.column + reference.caption.column,
+        });
+        let label = display?.text;
         const start = index + 1;
         if (label === undefined) {
           let closing = start;
@@ -206,8 +213,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           if (caption) sourceMap[`participants.${ids.get(id)!}.label`] = { ...at, column: at.column + 1 };
           sourceMap[`${path}.over.${position}`] = at;
         }
-        if (reference.caption) {
-          sourceMap[path + '.label'] = { ...location, column: location.column + reference.caption.column };
+        if (display) {
+          mapInlineDisplay(sourceMap, path + '.label', display);
         } else {
           for (let row = start; row < index; row++) {
             const raw = lines[row]!;
@@ -223,11 +230,14 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         if (frames.length >= 20) return fail('Combined fragments may nest at most 20 levels.',
           'Close a combined fragment before opening another.');
         const operator = open[1]!.toLowerCase() as Fragment['operator'];
-        const guard = open[2]?.replace(/\\n/g, '\n');
+        const caption = open[2] && readInlineDisplay(open[2], {
+          ...location, column: location.column + open.indices![2]![0],
+        });
+        const guard = caption ? caption.text : undefined;
         const event: Fragment = { type: 'fragment', operator, operands: [{ events: [], ...(guard && { guard }) }] };
         const path = append(event, location);
         sourceMap[path + '.operands.0'] = location;
-        if (guard) sourceMap[path + '.operands.0.guard'] = { ...location, column: location.column + open.indices![2]![0] };
+        if (caption && guard) mapInlineDisplay(sourceMap, path + '.operands.0.guard', caption);
         frames.push({ event, path, location });
         continue;
       }
@@ -236,10 +246,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const frame = frames.at(-1);
         if (!frame) return fail('else requires an open combined fragment.', 'Place else inside a combined fragment.');
         const path = `${frame.path}.operands.${frame.event.operands.length}`;
-        const guard = operand[1]?.replace(/\\n/g, '\n');
+        const caption = operand[1] && readInlineDisplay(operand[1], {
+          ...location, column: location.column + operand.indices![1]![0],
+        });
+        const guard = caption ? caption.text : undefined;
         frame.event.operands.push({ events: [], ...(guard && { guard }) });
         sourceMap[path] = location;
-        if (guard) sourceMap[path + '.guard'] = { ...location, column: location.column + operand.indices![1]![0] };
+        if (caption && guard) mapInlineDisplay(sourceMap, path + '.guard', caption);
         const edition = umlVersion && isSupportedUmlVersion(umlVersion) ? umlVersion : defaultUmlVersion;
         if (getUmlBackend(edition).rules.singleOperandFragments.includes(frame.event.operator)) {
           // UML 2.5.1 §17.12.3.7 limits these operators to one semantic
@@ -283,14 +296,17 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const reverse = arrow!.startsWith('<');
       const async = arrow!.includes('<<') || arrow!.includes('>>');
       const dashed = arrow!.includes('--');
+      const messageLabel = labelColumns && readInlineDisplay(label!, {
+        ...location, column: location.column + labelColumns[0],
+      });
       const key = append({
         type: 'message', from: reverse ? right : left, to: reverse ? left : right,
-        label: label ?? '', kind: async ? 'async' : dashed ? 'reply' : 'sync',
+        label: messageLabel?.text ?? '', kind: async ? 'async' : dashed ? 'reply' : 'sync',
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
       }, location);
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
-      if (labelColumns) sourceMap[`${key}.label`] = { ...location, column: location.column + labelColumns[0] };
+      if (messageLabel) mapInlineDisplay(sourceMap, `${key}.label`, messageLabel);
       continue;
     }
 

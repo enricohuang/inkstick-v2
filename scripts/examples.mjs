@@ -107,6 +107,7 @@ const examples = new Map([
   ['preprocess-string-labels', 'preprocess-string-labels.ink'],
   ['preprocess-device-code', 'preprocess-device-code.ink'],
   ['preprocess-escaped-lines', 'preprocess-escaped-lines.ink'],
+  ['sequence-display-rows', 'sequence-display-rows.ink'],
   ['timing-gaps', 'timing-gaps.json'],
   ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],

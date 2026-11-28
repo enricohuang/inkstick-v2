@@ -1,4 +1,5 @@
 import { ExpressionFailure } from './expression-failure.js';
+import { sourceDisplayControls } from '../text-display.js';
 import { integerOrZero, parseSourceInteger } from './integers.js';
 import { displayValue, type SourceValue } from './json-values.js';
 
@@ -57,6 +58,9 @@ export const scalarBuiltins: ReadonlyMap<string, ScalarBuiltin> = new Map<string
   ['%dollar', { argumentCount: 0, apply: () => '$' }],
   ['%percent', { argumentCount: 0, apply: () => '%' }],
   ['%breakline', { argumentCount: 0, apply: () => '\n' }],
+  ['%n', { argumentCount: 0, apply: () => sourceDisplayControls.newline }],
+  ['%newline', { argumentCount: 0, apply: () => sourceDisplayControls.newline }],
+  ['%backslash', { argumentCount: 0, apply: () => sourceDisplayControls.backslash }],
   ['%string', { argumentCount: 1, apply: ([value]) => displayValue(value!) }],
   ['%strlen', { argumentCount: 1, apply: ([value]) => displayValue(value!).length }],
   ['%upper', { argumentCount: 1, apply: ([value]) => displayValue(value!).toUpperCase() }],
