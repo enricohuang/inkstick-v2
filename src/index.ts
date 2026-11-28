@@ -312,3 +312,8 @@ export {
   projectNativeStateView, type NativeStateViewOptions, type NativeStateViewProjection,
   type NativeStateNodeBinding, type NativeStateTransitionBinding, type NativeStateBehaviorBinding,
 } from './semantic/project-state.js';
+
+export {
+  projectNativeStateViews, NativeStateWorkspaceRepository, type NativeStateViewSelection,
+  type NativeStateViewSetOptions, type NativeStateViewSetProjection, type NativeStateWorkspaceOptions,
+} from './semantic/state-workspace.js';

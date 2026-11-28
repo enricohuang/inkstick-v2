@@ -89,6 +89,15 @@ export function projectNativeStateView(
 ): NativeStateViewProjection {
   return projectStateView(workspace, viewId, options);
 }
+/** Trusted bindings and one counter are supplied by atomic selected-view publication. */
+export function projectBoundNativeStateView(
+  bound: import('./workspace.js').SemanticWorkspaceBindings,
+  viewId: string,
+  options: NativeStateViewOptions,
+  work: import('./state-view-context.js').NativeStateViewWork,
+): NativeStateViewProjection {
+  return projectStateView(bound.document, viewId, options, { bound, work });
+}
 function projectStateView(
   workspace: UmlModelWorkspace,
   viewId: string,
