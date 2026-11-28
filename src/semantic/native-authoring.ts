@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { semanticResourceUriSchema, SemanticDataError } from './resources.js';
-import { SemanticWorkspaceBindings, type UmlModelWorkspace } from './workspace.js';
+import { SemanticWorkspaceBindings, type UmlAssociationEndSelector, type UmlModelWorkspace } from './workspace.js';
 import { immutableData } from './immutable.js';
 import { NativeAuthoringContext, authoringAliasSchema, authoringId, authoringReferenceSchema } from './native-authoring-context.js';
 import { authorNativeResources } from './native-authoring-resources.js';
@@ -10,6 +10,9 @@ import type {
 
 export type * from './native-authoring-types.js';
 
+const selectorSchema = z.strictObject({
+  end: authoringReferenceSchema, occurrence: authoringAliasSchema,
+});
 const viewSchema = z.strictObject({
   id: authoringAliasSchema,
   kind: z.literal('class'),
@@ -19,6 +22,8 @@ const viewSchema = z.strictObject({
     element: authoringReferenceSchema,
     parent: authoringAliasSchema.optional(),
     hidden: z.boolean().optional(),
+    associationEnds: z.tuple([selectorSchema, selectorSchema]).optional(),
+    associationEndBindings: z.array(selectorSchema).min(3).max(256).optional(),
   })).max(10000),
 });
 const resourceSchema = z.strictObject({
@@ -69,10 +74,33 @@ export function buildNativeUmlWorkspace(
         if (occurrence.parent !== undefined && !aliases.has(occurrence.parent))
           c.fail('invalid-model', 'native-authoring-occurrence-parent', location + '/parent',
             'The parent needs an actual occurrence alias in this view.');
+        if (occurrence.associationEnds && occurrence.associationEndBindings)
+          c.fail('malformed-transport', 'native-authoring-selector-conflict', location,
+            'Choose exactly one binary or nary end-selector field.');
+        // A native end has an element identity. The selected glyph has
+        // its own view occurrence ID and can be duplicated in another view.
+        const selectors = (rows: readonly z.infer<typeof selectorSchema>[], field: string) =>
+          rows.map((row, index) => {
+            c.spend();
+            const path = location + '/' + field + '/' + index;
+            if (!aliases.has(row.occurrence))
+              c.fail('invalid-model', 'native-authoring-selector-occurrence', path + '/occurrence',
+                'Select an actual occurrence alias in this view.');
+            return {
+              end: c.resolve(row.end, [], path + '/end', 'Property').element,
+              occurrence: authoringId([view.id, row.occurrence], 'v'),
+            };
+          });
         return {
           id: authoringId([view.id, occurrence.alias], 'v'),
           element: c.resolve(occurrence.element, [], location + '/element').element,
           ...(occurrence.hidden === undefined ? {} : { hidden: occurrence.hidden }),
+          ...(occurrence.associationEnds ? {
+            associationEnds: selectors(occurrence.associationEnds, 'associationEnds') as [UmlAssociationEndSelector, UmlAssociationEndSelector],
+          } : {}),
+          ...(occurrence.associationEndBindings ? {
+            associationEndBindings: selectors(occurrence.associationEndBindings, 'associationEndBindings'),
+          } : {}),
           ...(occurrence.parent === undefined ? {} : { parent: authoringId([view.id, occurrence.parent], 'v') }),
         };
       }),

@@ -19,3 +19,19 @@ own list or editing a caption preserves its qualified identity.
 The UML 2.5.1 reference for Classifier Generalization is §9.2.3.2.
 Literal multiplicity roles follow §7.5.3.2 and the normative UML XMI.
 https://www.omg.org/spec/UML/2.5.1/PDF
+
+ASSOCIATION ENDS
+
+    node examples/semantic/locker-association-authoring.mjs
+    node examples/semantic/locker-association-authoring.mjs --svg > handoff.svg
+
+Declare each Association member end as an actual Property with a Type.
+Use owner to place an end in a Classifier, and qualifiers to declare the
+end's ordered qualifiers. An AssociationClass also has ordinary
+classifier members. The authoring subset accepts two ends on an
+AssociationClass and two or more on an ordinary Association.
+
+Use associationEnds for binary occurrence selections and
+associationEndBindings for n-ary occurrence selections. They keep a
+qualified native end and its chosen view occurrence as separate fields.
+See UML 2.5.1 §§11.5.3.1 and 11.5.3.2.

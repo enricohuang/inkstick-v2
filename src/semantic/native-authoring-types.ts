@@ -77,6 +77,22 @@ export interface NativeAuthoringPackage extends NativeAuthoringNamed {
   readonly visibility?: NativeAuthoringAttribute['visibility'];
   readonly declarations?: readonly NativeAuthoringDeclaration[];
 }
+export interface NativeAuthoringAssociationEnd extends NativeAuthoringAttribute {
+  readonly type: NativeAuthoringReference;
+  readonly owner?: NativeAuthoringReference;
+  readonly qualifiers?: readonly NativeAuthoringAttribute[];
+  readonly navigable?: boolean;
+  readonly aggregation?: 'none' | 'shared' | 'composite';
+}
+export interface NativeAuthoringAssociation extends NativeAuthoringNamed {
+  readonly kind: 'association';
+  readonly ends: readonly NativeAuthoringAssociationEnd[];
+}
+export interface NativeAuthoringAssociationClass
+  extends Omit<NativeAuthoringClassifier, 'kind'> {
+  readonly kind: 'association-class';
+  readonly ends: readonly NativeAuthoringAssociationEnd[];
+}
 export interface NativeAuthoringGeneralization extends NativeAuthoringNamed {
   readonly kind: 'generalization';
   readonly specific: NativeAuthoringReference;
@@ -90,9 +106,15 @@ export interface NativeAuthoringRealization extends NativeAuthoringNamed {
 export type NativeAuthoringDeclaration =
   | NativeAuthoringPackage
   | NativeAuthoringClassifier
+  | NativeAuthoringAssociation
+  | NativeAuthoringAssociationClass
   | NativeAuthoringGeneralization
   | NativeAuthoringRealization;
 
+export interface NativeAuthoringEndSelector {
+  readonly end: NativeAuthoringReference;
+  readonly occurrence: string;
+}
 export interface NativeAuthoringView {
   readonly id: string;
   readonly kind: 'class';
@@ -102,6 +124,8 @@ export interface NativeAuthoringView {
     readonly element: NativeAuthoringReference;
     readonly parent?: string;
     readonly hidden?: boolean;
+    readonly associationEnds?: readonly [NativeAuthoringEndSelector, NativeAuthoringEndSelector];
+    readonly associationEndBindings?: readonly NativeAuthoringEndSelector[];
   }[];
 }
 export interface NativeUmlWorkspaceDeclaration {
