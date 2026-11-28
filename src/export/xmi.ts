@@ -1,0 +1,67 @@
+import { GraphBuilder, SequenceBuilder, TimingBuilder } from '../builder.js';
+import { validate, validateSource } from '../compile.js';
+import { DiagramError, type Diagnostic } from '../diagnostics.js';
+import type { GraphDiagram } from '../model.js';
+import { XmlWriter } from './xml.js';
+import { serializeClassXmi } from './xmi-class.js';
+import type { XmiContext } from './xmi-context.js';
+import {
+  maxXmiBytes, maxXmiDepth, xmiDialects, type ClassXmiResult, type ObjectXmiResult, type XmiOptions, type XmiResult,
+} from './xmi-types.js';
+
+export * from './xmi-types.js';
+
+export function exportXmi(input: GraphDiagram & { type: 'class' }, options?: XmiOptions): ClassXmiResult;
+export function exportXmi(input: GraphDiagram & { type: 'object' }, options?: XmiOptions): ObjectXmiResult;
+export function exportXmi(input: unknown, options?: XmiOptions): XmiResult;
+/** Project the validated drawing model to its selected XMI carrier. */
+export function exportXmi(input: unknown, options: XmiOptions = {}): XmiResult {
+  const dialect = options.dialect ?? 'star';
+  if (!xmiDialects.includes(dialect)) throw new RangeError('XMI dialect must be standard, star, argo or script.');
+  if (options.metadata !== undefined && typeof options.metadata !== 'boolean')
+    throw new RangeError('XMI metadata must be a boolean.');
+
+  const source = typeof input === 'string' ? validateSource(input) : undefined;
+  const checked = source?.result ?? validate(input instanceof GraphBuilder ||
+    input instanceof SequenceBuilder || input instanceof TimingBuilder ? input.build() : input);
+  if (!checked.ok || !checked.diagram) throw new DiagramError(checked.diagnostics);
+
+  const model = checked.diagram;
+  const warnings: Diagnostic[] = [];
+  const withWarnings = (extra: Diagnostic[]) => [
+    ...checked.diagnostics, ...(source ? source.locate(extra) : extra),
+  ];
+  const diagnose: XmiContext['diagnose'] = (code, path, message, hint, severity = 'warning') => {
+    const diagnostic = { severity, code, path, message, hint };
+    if (severity === 'error') throw new DiagramError(withWarnings([diagnostic]));
+    warnings.push(diagnostic);
+  };
+  if (model.type !== 'class' && model.type !== 'object') {
+    diagnose('xmi-family', 'type', 'Drawing XMI exports are available for Class and Object diagrams.',
+      'Select a Class or Object document, or use a visual export for this family.', 'error');
+  }
+  if (model.type === 'class' && model.edges.some(edge => edge.implementationBinding))
+    diagnose('xmi-implementation-family', 'type', 'Explicit implementation bindings require the structural XMI serializer.',
+      'Use a Component or Deployment model to retain the resolved associations.', 'error');
+
+  const writer = new XmlWriter({
+    format: 'XMI', maxBytes: maxXmiBytes, maxDepth: maxXmiDepth,
+    invalid: path => {
+      diagnose('xmi-xml-character', path, 'This value contains a character forbidden by XML 1.0.',
+        'Remove the control or unpaired surrogate before exporting XML.', 'error');
+      throw new Error('Unreachable XML character failure.');
+    },
+  });
+  const context: XmiContext<GraphDiagram> = {
+    model: model as GraphDiagram, dialect, options, writer, diagnose,
+    ...(typeof input === 'string' && { source: input }),
+    plain: value => value,
+    attrs: (values, path) => writer.attributes(values, path),
+    emit: (depth, line) => writer.emit(depth, line),
+  };
+  const result = serializeClassXmi(context);
+  return {
+    ...result, xml: writer.toString(), format: 'xmi', mimeType: 'application/vnd.xmi+xml',
+    dialect, diagnostics: withWarnings(warnings),
+  };
+}

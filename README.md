@@ -260,6 +260,17 @@ Verification builds the package, runs the tests, and writes SVG and PNG
 examples to `output/gallery/`. The local packaging command checks the build
 inputs and entry points before producing an npm-format archive.
 
+## Drawing XMI
+
+Export a Class or Object drawing to a selected XMI carrier.
+
+```sh
+node examples/drawing-xmi.mjs argo > catalogue.xmi
+```
+
+The [drawing XMI guide](docs/drawing-xmi.md) lists the dialects and the
+canonical data retained in each export.
+
 ## Attribution
 
 Inkstick follows the OMG UML metamodel and uses its normative machine-readable

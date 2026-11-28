@@ -397,3 +397,4 @@ export {
 export {
   exportScxmlDocuments, iterateScxmlDocuments, type ScxmlDocumentOptions, type ScxmlDocumentResult,
 } from './export/documents.js';
+export * from './export/xmi.js';
