@@ -8,16 +8,25 @@ export interface FileIncludeOptions {
   decode?: (bytes: Uint8Array, id: string) => string;
 }
 
-/** Explicit local-file capability. The source reader only sees supplied text. */
-export function createFileIncludeResolver({ paths = [], baseDirectory = process.cwd(), decode }: FileIncludeOptions = {}): IncludeResolver {
+/** Resolve filesystem capabilities from the physical caller, then its configured search path. */
+export function fileSourceCandidates({ paths = [], baseDirectory = process.cwd() }: FileIncludeOptions) {
   const base = resolve(baseDirectory);
   const search = paths.map(path => resolve(base, path));
   const url = /^[a-z][a-z\d+.-]*:\/\//i;
-  return ({ from, target }) => {
-    if (url.test(target) || (from && url.test(from)) || target.startsWith('<')) return undefined;
-    const candidates = isAbsolute(target) ? [target] :
+  return (target: string, from?: string): string[] => {
+    if (url.test(target) || (from && url.test(from))) return [];
+    return isAbsolute(target) ? [target] :
       [resolve(from ? dirname(from) : base, target), ...search.map(path => resolve(path, target))];
-    for (const candidate of candidates) {
+  };
+}
+
+/** Explicit local-file capability. The source reader only sees supplied text. */
+export function createFileIncludeResolver(options: FileIncludeOptions = {}): IncludeResolver {
+  const { decode } = options;
+  const candidates = fileSourceCandidates(options);
+  return ({ from, target }) => {
+    if (target.startsWith('<')) return undefined;
+    for (const candidate of candidates(target, from)) {
       try {
         const id = realpathSync(candidate);
         if (statSync(id).size > 4_000_000) throw new Error('Included file exceeds 4000000 bytes.');

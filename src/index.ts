@@ -71,6 +71,9 @@ export { ArchiveError, archiveLimits, ZipArchiveReader } from './archive.js';
 export {
   createArchiveLibrary, type ArchiveLibraryOptions, type SourceLibrary, type LibraryImage,
 } from './preprocess/archive-library.js';
+export {
+  createFileLibraryResolver, createMemoryLibraryResolver, type LibraryResolver, type AsyncLibraryResolver,
+} from './preprocess/library-resolvers.js';
 export { notation } from './registry.js';
 export {
   getUmlMetamodelCatalog, semanticUmlReleases, implementedMetamodelReleases, MetamodelCatalogError,

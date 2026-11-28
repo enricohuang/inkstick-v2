@@ -27,7 +27,7 @@ export interface ArchiveLibraryOptions {
   decode?: (bytes: Uint8Array, id: string) => string;
 }
 
-const archiveScheme = 'archive:///';
+export const archiveScheme = 'archive:///';
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /** Snapshot a ZIP/JAR in memory and index it on first member lookup. */

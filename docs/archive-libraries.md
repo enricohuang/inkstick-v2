@@ -49,3 +49,28 @@ throw `ArchiveError`, with `unsupported` tracking format and resource limits.
 The ZIP reader uses the layout and checks in the public
 [PKWARE ZIP APPNOTE 6.3.10, §§4.3.7, 4.3.9, 4.3.12–4.3.16, 4.5.3, and 4.6.9](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT)
 and [RFC 1951 §3](https://www.rfc-editor.org/rfc/rfc1951.html#section-3).
+
+## Look up libraries by name
+
+Use `createMemoryLibraryResolver({ name: bytes })` for a supplied bundle.
+It snapshots each entry and accepts up to 64 libraries and 64,000,000 bytes
+total. Bundle names use portable POSIX paths or normalized HTTP(S) URLs.
+For example, a diagram from `https://example.org/revisions/diagram.ink` can
+resolve a bundled `./dispatch.zip` beside it with the same URL base rules as
+an ordinary include. Duplicate normalized names are rejected.
+
+Use `createFileLibraryResolver({ baseDirectory, paths, decode })` when the
+caller chooses filesystem access. A relative lookup checks the including
+file's directory, or `baseDirectory` for an anonymous source, then each
+configured directory in order. A filesystem resolver returns a stable
+snapshot for each real path and shares it with symlink aliases. Web and
+archive member origins stay in their own namespace.
+
+Both callbacks accept a request with `target`, `location` and optional
+`from`. A matching library exposes the same `include` callback as
+`createArchiveLibrary`. Run the same example with either resolver.
+
+```sh
+node examples/archive-resolvers.mjs
+node examples/archive-resolvers.mjs file
+```
