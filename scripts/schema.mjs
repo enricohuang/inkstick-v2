@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
 import {
-  DiagramSchema, nativeInterfaceViewOptionsSchema, nativeOperationViewOptionsSchema,
+  DiagramSchema, DocumentSetSchema, nativeInterfaceViewOptionsSchema, nativeOperationViewOptionsSchema,
   nativeProfileEditRequestSchema, nativeStructuralTypeOptionsSchema,
   nativeAssociationViewOptionsSchema, associationEndsSchema, naryAssociationEndBindingsSchema,
   nativeMemberViewOptionsSchema, nativeTemplateViewOptionsSchema, nativeMemberValueOptionsSchema,
@@ -13,6 +13,15 @@ schema.$id = 'https://inkstick.local/schema/diagram-v1.json';
 schema.title = 'Inkstick diagram v1';
 await mkdir(directory, { recursive: true });
 await writeFile(new URL('diagram-v1.json', directory), JSON.stringify(schema, null, 2) + '\n');
+
+const documents = z.toJSONSchema(DocumentSetSchema, { target: 'draft-2020-12', io: 'input' });
+documents.$id = 'https://inkstick.local/schema/document-set-v1.json';
+documents.title = 'Inkstick document set v1';
+// Share the published diagram schema while SDK discovery stays self-contained.
+documents.$defs.DocumentEntry.properties.diagram = { $ref: 'diagram-v1.json' };
+const { DocumentSet, DocumentEntry, SourcePage } = documents.$defs;
+documents.$defs = { DocumentSet, DocumentEntry, SourcePage };
+await writeFile(new URL('document-set-v1.json', directory), JSON.stringify(documents, null, 2) + '\n');
 
 const profileEdit = z.toJSONSchema(nativeProfileEditRequestSchema, { target: 'draft-2020-12', io: 'input' });
 profileEdit.$id = 'https://inkstick.local/schema/profile-edit-v1.json';

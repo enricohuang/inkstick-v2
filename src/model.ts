@@ -353,3 +353,31 @@ export type TimingInput = z.input<typeof TimingSchema>;
 export const DiagramSchema = z.discriminatedUnion('type', [GraphSchema, SequenceSchema, TimingSchema]);
 export type Diagram = z.infer<typeof DiagramSchema>;
 export type DiagramInput = z.input<typeof DiagramSchema>;
+
+/** A source page identifies one logical part of an authored document. */
+export const SourcePageSchema = z.strictObject({
+  group: id,
+  number: z.number().int().positive().max(1000),
+  count: z.number().int().positive().max(1000),
+}).meta({ id: 'SourcePage' });
+export type SourcePage = z.infer<typeof SourcePageSchema>;
+
+/** Each document preserves its own UML version and scoped diagram identities. */
+export const DocumentEntrySchema = z.strictObject({
+  id,
+  sourceId: text.optional(),
+  outputName: text.optional(),
+  sourcePage: SourcePageSchema.optional(),
+  diagram: DiagramSchema,
+}).meta({ id: 'DocumentEntry' });
+export type DocumentEntry = z.infer<typeof DocumentEntrySchema>;
+export type DocumentEntryInput = z.input<typeof DocumentEntrySchema>;
+
+export const DocumentSetSchema = z.strictObject({
+  version: z.literal(1).default(1),
+  type: z.literal('document-set'),
+  name: text.optional(),
+  documents: z.array(DocumentEntrySchema).min(1).max(1000),
+}).meta({ id: 'DocumentSet' });
+export type DocumentSet = z.infer<typeof DocumentSetSchema>;
+export type DocumentSetInput = z.input<typeof DocumentSetSchema>;

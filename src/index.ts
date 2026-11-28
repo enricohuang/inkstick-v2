@@ -384,3 +384,7 @@ export {
   exportScxml, scxmlProfiles, scxmlNamespace, inkstickScxmlNamespace, maxScxmlBytes, maxScxmlDepth,
   type ScxmlOptions, type ScxmlProfile, type ScxmlResult,
 } from './export/scxml.js';
+export {
+  DocumentSetBuilder, documentSet, isDocumentSetInput, parseDocumentSet, validateDocumentSet,
+  type DocumentSetValidation,
+} from './document-sets.js';
