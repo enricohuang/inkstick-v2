@@ -63,3 +63,16 @@ node dist/cli.js render examples/sequence-page-breaks.ink --format eps:text --pa
 Call `inkstick_render` with either format to receive an
 `application/postscript` resource and physical page dimensions. Use
 `exportOptions.dpi` and `exportOptions.scale` to change physical sizing.
+
+## Vector gradient fills and strokes
+
+Opaque axial and radial gradients use native PostScript shadings clipped
+to the authored outline. Local gradient templates can share stops. Repeat,
+reflect, and translucent gradient regions use the same bounded compositing
+as other SVG effects.
+
+```sh
+node examples/print-eps-gradients.mjs > output/parcel-gradient.eps
+```
+
+[SVG 2 §14.2](https://www.w3.org/TR/SVG2/pservers.html#Gradients) · [PostScript Language Reference, 3rd ed., §4.9.3](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf)

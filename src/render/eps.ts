@@ -1,5 +1,4 @@
 import type { Element } from '@xmldom/xmldom';
-import { colorHex } from '../colors.js';
 import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { svgBundledFontNotices, svgBundledFonts, svgFontFamily } from './svg-fonts.js';
 import { pathBounds, readSvgPath, rectangle, svgShape, unionBoxes, type Segment } from './svg-path.js';
@@ -9,6 +8,7 @@ import {
 } from './svg-scene.js';
 import { svgPhysicalViewport } from './svg-viewport.js';
 import { EpsFonts } from './eps-fonts.js';
+import { EpsGradients, epsColor, type EpsGradient } from './eps-gradients.js';
 import { epsRasterPatches, readEmbeddedEpsSvgs } from './eps-raster.js';
 import { postscriptNumber as number, postscriptOperands as operands, postscriptPath as pathCode } from './postscript.js';
 
@@ -47,20 +47,10 @@ const groups = new Set(['svg', 'symbol', 'a', 'g']);
 
 const concat = (matrix: Matrix) => `[${operands(matrix)}] concat`;
 
-function rgb(value: string, current = 'black'): number[] | undefined {
-  if (value === 'currentColor') value = current;
-  if (value === 'none' || value === 'transparent') return;
-  const hex = colorHex(value);
-  if (hex) {
-    if (hex.length === 9 && hex.slice(7).toLowerCase() !== 'ff') throw unsupportedComposition();
-    return [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16) / 255);
-  }
-  if (value.startsWith('url(')) throw unsupportedComposition();
-  const components = /^rgb\(\s*([^()]+)\s*\)$/.exec(value)?.[1]?.split(/[\s,]+/)
-    .map(component => component.endsWith('%') ? Number(component.slice(0, -1)) / 100 : Number(component) / 255);
-  if (components?.length === 3 && components.every(component => Number.isFinite(component) && component >= 0 && component <= 1))
-    return components;
-  throw new Error(`EPS paints need a static SVG color: ${value}`);
+function rgb(value: string, current?: string): number[] | undefined {
+  const color = epsColor(value, current);
+  if (color.alpha > 0 && color.alpha < 1) throw unsupportedComposition();
+  return color.alpha > 0 ? color.rgb : undefined;
 }
 
 function unsupportedComposition(): Error {
@@ -71,15 +61,15 @@ function partialPaint(value: string | undefined, current: string | undefined): b
   if (value === 'currentColor') value = current;
   if (!value) return false;
   if (/^(?:url|rgba)\(/.test(value)) return true;
-  const hex = colorHex(value);
-  return hex?.length === 9 && hex.slice(7).toLowerCase() !== 'ff';
+  const { alpha } = epsColor(value, current);
+  return alpha > 0 && alpha < 1;
 }
 
-function needsComposite(style: SvgStyle): boolean {
+function needsComposite(style: SvgStyle, hasGeometry: boolean, fill: EpsGradient | undefined, stroke: EpsGradient | undefined): boolean {
   return ['opacity', 'fill-opacity', 'stroke-opacity'].some(key => {
     const value = svgLength(style[key], 1);
     return value > 0 && value < 1;
-  }) || partialPaint(style.fill, style.color) || partialPaint(style.stroke, style.color) ||
+  }) || (hasGeometry && ((!fill && partialPaint(style.fill, style.color)) || (!stroke && partialPaint(style.stroke, style.color)))) ||
     ['filter', 'mask'].some(key => style[key] !== undefined && style[key] !== 'none');
 }
 
@@ -93,6 +83,7 @@ class EpsWriter {
   readonly patches: Box[] = [];
   private readonly ids = new Map<string, Element>();
   private readonly active = new Set<Element>();
+  private readonly gradients = new EpsGradients(this.ids);
   constructor(
     private readonly root: Element,
     private readonly fontSubsets: EpsFonts | undefined,
@@ -179,17 +170,20 @@ class EpsWriter {
     for (const patch of writer.patches) this.patches.push(patch);
   }
 
-  private paint(style: SvgStyle, outline: string): void {
+  private paint(style: SvgStyle, outline: string, fillGradient?: EpsGradient, strokeGradient?: EpsGradient): void {
     const fillOpacity = svgLength(style['fill-opacity'], 1), strokeOpacity = svgLength(style['stroke-opacity'], 1);
     if ([fillOpacity, strokeOpacity].some(value => value > 0 && value < 1)) throw unsupportedComposition();
-    const fill = fillOpacity === 0 ? undefined : rgb(style.fill ?? 'black', style.color);
-    const stroke = strokeOpacity === 0 ? undefined : rgb(style.stroke ?? 'none', style.color);
+    const fill = fillOpacity === 0 ? undefined : fillGradient ? fillGradient.solid : rgb(style.fill ?? 'black', style.color);
+    const stroke = strokeOpacity === 0 ? undefined : strokeGradient ? strokeGradient.solid : rgb(style.stroke ?? 'none', style.color);
+    const fillShade = fillOpacity === 0 ? undefined : fillGradient?.shading;
+    const strokeShade = strokeOpacity === 0 ? undefined : strokeGradient?.shading;
     const width = svgLength(style['stroke-width'], 1);
-    if (!fill && (!stroke || width <= 0)) return;
+    if (!fill && !fillShade && ((!stroke && !strokeShade) || width <= 0)) return;
     let fillCode: string | undefined;
     let strokeCode: string | undefined;
     if (fill) fillCode = `${operands(fill)} setrgbcolor ${style['fill-rule'] === 'evenodd' ? 'eofill' : 'fill'}`;
-    if (stroke && width > 0) {
+    if (fillShade) fillCode = `${style['fill-rule'] === 'evenodd' ? 'eoclip' : 'clip'} newpath ${concat(fillGradient!.matrix!)} ${fillShade}`;
+    if ((stroke || strokeShade) && width > 0) {
       const cap = style['stroke-linecap'] === 'round' ? 1 : style['stroke-linecap'] === 'square' ? 2 : 0;
       const join = style['stroke-linejoin'] === 'round' ? 1 : style['stroke-linejoin'] === 'bevel' ? 2 : 0;
       const miter = Math.max(1, svgLength(style['stroke-miterlimit'], 4));
@@ -197,8 +191,10 @@ class EpsWriter {
       const dash = pattern && pattern !== 'none' ? svgNumbers(pattern) : [];
       if (dash.some(length => length < 0)) throw new Error('EPS stroke dashes must be nonnegative.');
       const spacing = dash.some(length => length > 0) ? operands(dash) : '';
-      strokeCode = `${operands(stroke)} setrgbcolor ${number(width)} setlinewidth ${cap} setlinecap ${join} setlinejoin ` +
-        `${number(miter)} setmiterlimit [${spacing}] ${number(svgLength(style['stroke-dashoffset'], 0))} setdash stroke`;
+      const pen = `${number(width)} setlinewidth ${cap} setlinecap ${join} setlinejoin ` +
+        `${number(miter)} setmiterlimit [${spacing}] ${number(svgLength(style['stroke-dashoffset'], 0))} setdash`;
+      strokeCode = strokeShade ? `${pen} strokepath clip newpath ${concat(strokeGradient!.matrix!)} ${strokeShade}`
+        : `${operands(stroke!)} setrgbcolor ${pen} stroke`;
     }
     const order = style['paint-order']?.trimStart().startsWith('stroke') ? [strokeCode, fillCode] : [fillCode, strokeCode];
     this.output.push(outline);
@@ -280,7 +276,11 @@ class EpsWriter {
       const clipNeedsComposite = this.clip(path, ctx);
       const reference = this.embeddedSvgs.get(element);
       const simpleSvg = reference && !['style', 'tspan', 'filter', 'mask'].some(tag => reference.getElementsByTagName(tag).length);
-      const localComposite = clipNeedsComposite || needsComposite(style) || (name === 'image' && !simpleSvg);
+      const geometric = path && name !== 'image';
+      const fill = geometric && this.gradients.read(style.fill, path, ctx) || undefined;
+      const stroke = geometric && this.gradients.read(style.stroke, path, ctx) || undefined;
+      const localComposite = clipNeedsComposite || needsComposite(style, Boolean(geometric) || name === 'text', fill, stroke) ||
+        (name === 'image' && !simpleSvg);
       ctx.composite = ctx.composite || localComposite;
       let bounds: Box | undefined;
       if (name === 'use') {
@@ -301,12 +301,12 @@ class EpsWriter {
         if (path?.length) bounds = pathBounds(path, ctx.world);
       } else if (path?.length) {
         bounds = pathBounds(path, ctx.world);
-        if (!ctx.composite) this.paint(style, pathCode(path));
+        if (!ctx.composite) this.paint(style, pathCode(path), fill, stroke);
       } else if (!path && !['rect', 'circle', 'ellipse', 'image'].includes(name)) throw new Error(`Unsupported EPS SVG element ${name}.`);
-      const stroke = style.stroke && style.stroke !== 'none' ? svgLength(style['stroke-width'], 1) : 0;
-      if (bounds && stroke > 0 && !groups.has(name)) {
+      const penWidth = style.stroke && style.stroke !== 'none' ? svgLength(style['stroke-width'], 1) : 0;
+      if (bounds && penWidth > 0 && !groups.has(name)) {
         const [a, b, c, d] = ctx.world;
-        const width = stroke * Math.max(Math.hypot(a, b), Math.hypot(c, d));
+        const width = penWidth * Math.max(Math.hypot(a, b), Math.hypot(c, d));
         bounds = expand(bounds, width * Math.max(1, svgLength(style['stroke-miterlimit'], 4)) / 2);
       }
       if (bounds && style.filter && style.filter !== 'none') bounds = this.filterBounds(style.filter, bounds, ctx);
