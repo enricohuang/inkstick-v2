@@ -99,6 +99,15 @@ To use this local capability in the SDK, supply
 callback. It returns canonical file identities so aliases share the
 include-once check.
 
+The CLI resolves HTTP(S) includes alongside local files. A remote module's
+relative includes use its final URL. `--include-path` adds local search
+directories. The following loopback example serves both modules itself and
+invokes the CLI with the redirected include.
+
+```sh
+node examples/preprocess-web-include.mjs output/web-module-cli.svg --cli
+```
+
 Use the [preprocessing runtime functions](runtime-functions.md) for
 reproducible calendar captions, seeded selection, supplied variables
 and frontend versions.

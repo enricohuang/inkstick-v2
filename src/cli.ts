@@ -38,9 +38,10 @@ import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, ty
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
 
 import { createFileIncludeResolver } from './preprocess/files.js';
-import { preprocessText, includeBehaviors, type PreprocessOptions } from './preprocess/index.js';
+import { createWebIncludeResolver } from './preprocess/web.js';
+import { preprocessTextAsync, includeBehaviors, type AsyncPreprocessOptions } from './preprocess/index.js';
 import { usesPreprocessor } from './text-preprocessing.js';
-import { validateAutomaticText } from './text-auto.js';
+import { validateAutomaticTextAsync } from './text-auto.js';
 import { renderFreshFiles } from './cli-source-freshness.js';
 
 const usage = `Inkstick — declarative UML diagrams
@@ -380,32 +381,38 @@ async function main(): Promise<void> {
   if (localPreprocess && !['preprocess', 'compile', 'validate', 'render'].includes(command))
     throw new Error(runtimeFlag ? '--' + runtimeFlag + ' applies to preprocess, compile, validate and render.'
       : 'Include options apply to preprocess, compile, validate and render.');
-  const sourceOptions = (file: string): PreprocessOptions => ({
-    sourceName: file === '-' ? undefined : resolve(file),
-    includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
-    include: createFileIncludeResolver({ paths: values['include-path'] }),
-    ...(runtimeFlag && { runtime: {
-      timeZone: values['time-zone'], locale: values.locale,
-      now: values.now === undefined ? undefined : Number(values.now),
-      seed: values['random-seed'] === undefined ? undefined : Number(values['random-seed']),
-      version: values['runtime-version'],
-      environment: values.env && Object.fromEntries(values.env.map(entry => {
-        const separator = entry.indexOf('=');
-        if (separator < 1) throw new Error('--env requires NAME=VALUE.');
-        return [entry.slice(0, separator), entry.slice(separator + 1)];
-      })),
-    } }),
-    ...(values.define && { variables: Object.fromEntries(values.define.map(definition => {
-      const equals = definition.indexOf('=');
-      return equals === -1 ? [definition, ''] : [definition.slice(0, equals), definition.slice(equals + 1)];
-    })) }),
-  });
+  const sourceOptions = (file: string): AsyncPreprocessOptions => {
+    const local = createFileIncludeResolver({ paths: values['include-path'] });
+    const web = createWebIncludeResolver();
+    return {
+      sourceName: file === '-' ? undefined : resolve(file),
+      includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
+      // The file resolver leaves URL-owned relative paths to the web
+      // resolver. Render and export reuse the compiled source snapshot.
+      include: request => local(request) ?? web(request),
+      ...(runtimeFlag && { runtime: {
+        timeZone: values['time-zone'], locale: values.locale,
+        now: values.now === undefined ? undefined : Number(values.now),
+        seed: values['random-seed'] === undefined ? undefined : Number(values['random-seed']),
+        version: values['runtime-version'],
+        environment: values.env && Object.fromEntries(values.env.map(entry => {
+          const separator = entry.indexOf('=');
+          if (separator < 1) throw new Error('--env requires NAME=VALUE.');
+          return [entry.slice(0, separator), entry.slice(separator + 1)];
+        })),
+      } }),
+      ...(values.define && { variables: Object.fromEntries(values.define.map(definition => {
+        const equals = definition.indexOf('=');
+        return equals === -1 ? [definition, ''] : [definition.slice(0, equals), definition.slice(equals + 1)];
+      })) }),
+    };
+  };
   if (command === 'preprocess') {
     const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior', 'define', 'verbose', ...runtimeFlags];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
-    const checked = preprocessText(await readSourceText(input), sourceOptions(input));
+    const checked = await preprocessTextAsync(await readSourceText(input), sourceOptions(input));
     writeSourceLogs(checked.ok ? checked.value.logs : checked.logs, values.verbose ?? false, true);
     if (!checked.ok) throw new DiagramError(checked.diagnostics, checked.logs);
     const { source, diagnostics, logs } = checked.value;
@@ -702,7 +709,7 @@ async function main(): Promise<void> {
     values['output-dir'] !== undefined || isDocumentSetInput(source));
   const requestedCollection = requestedPacket || selected;
   const automatic = typeof source === 'string' && (localPreprocess || usesPreprocessor(source))
-    ? validateAutomaticText(source, sourceOptions(input), requestedPacket) : undefined;
+    ? await validateAutomaticTextAsync(source, sourceOptions(input), requestedPacket) : undefined;
   writeSourceLogs(automatic?.logs, values.verbose ?? false);
   const authoredCollection = requestedCollection || automatic?.collection === true;
   const initial = automatic ?? (command === 'render' && (isSvgExportFormat(format) || terminal) && !authoredCollection

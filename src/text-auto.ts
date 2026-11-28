@@ -1,7 +1,8 @@
 import { forgetAuthoringDocument } from './authoring-context.js';
-import { compileDocumentSet, isDocumentSetInput, validateCompiledPacket, type DocumentSetValidation } from './document-sets.js';
+import { compileDocumentSet, compileDocumentSetAsync, isDocumentSetInput, validateCompiledPacket,
+  type DocumentSetCompilation, type DocumentSetValidation } from './document-sets.js';
 import type { Diagram } from './model.js';
-import type { PreprocessOptions } from './preprocess/types.js';
+import type { AsyncPreprocessOptions, PreprocessOptions } from './preprocess/types.js';
 
 interface AutomaticText extends DocumentSetValidation {
   collection: boolean;
@@ -11,7 +12,16 @@ interface AutomaticText extends DocumentSetValidation {
 /** A module can produce pages even when the raw text has no page directive.
  * Compile once before choosing the command's model shape or image options. */
 export function validateAutomaticText(source: string, options: PreprocessOptions, forceCollection = false): AutomaticText {
-  const compiled = compileDocumentSet(source, options);
+  return finishAutomaticText(source, compileDocumentSet(source, options), forceCollection);
+}
+
+export async function validateAutomaticTextAsync(
+  source: string, options: AsyncPreprocessOptions, forceCollection = false,
+): Promise<AutomaticText> {
+  return finishAutomaticText(source, await compileDocumentSetAsync(source, options), forceCollection);
+}
+
+function finishAutomaticText(source: string, compiled: DocumentSetCompilation, forceCollection: boolean): AutomaticText {
   const independent = compiled.ok ? compiled.input.documents.length > 1 :
     Object.keys(compiled.sourceMap).some(path => path.startsWith('documents.1.'));
   const collection = forceCollection || independent || isDocumentSetInput(source);
