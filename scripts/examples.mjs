@@ -34,6 +34,7 @@ const examples = new Map([
   ['document-table-contrast', 'document-table-contrast.json'],
   ['document-style-rules', 'document-style-rules.json'],
   ['document-frames-source', 'document-frames-source.ink'],
+  ['document-foreground-source', 'document-foreground-source.ink'],
   ['document-notices', 'document-notices.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],

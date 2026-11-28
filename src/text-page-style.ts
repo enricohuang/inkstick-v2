@@ -1,5 +1,6 @@
 import { backgroundValue } from './text-colors.js';
 import { annotationFramePaint, annotationRole, type AnnotationRole } from './text-annotation-paint.js';
+import { annotationFontColor } from './text-foreground-paint.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type PageStyle, type StyleRule } from './model.js';
@@ -169,7 +170,8 @@ export class TextPageStyles {
         this.warning(`Style ${scopes.join(' ')} ${key} has no metadata effect in this scope.`, location);
         return;
       }
-      this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
+      if (key.toLowerCase() === 'fontcolor') this.assignAnnotationFontColor(role, value, location, valueLocation, family);
+      else this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
       return;
     }
     if (role === 'document' && key.toLowerCase() === 'margin') {
@@ -215,15 +217,36 @@ export class TextPageStyles {
       if (style.color !== undefined && style.strokeGradient === undefined && this.rules.some(rule =>
         rule.selector.target === target && (!rule.selector.diagram || !diagram || rule.selector.diagram === diagram)
         && 'strokeGradient' in rule.style && rule.style.strokeGradient)) style.strokeGradient = null;
-      const path = `styleRules.${this.rules.length}`;
-      this.rules.push({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style });
-      this.map[path] = location;
+      const path = this.recordRule({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style }, location);
       for (const field of Object.keys(style)) this.map[`${path}.style.${field}`] = valueLocation;
       const paint = style.strokeGradient ? 'strokeGradient' : 'background';
       parsed.stopOffsets?.forEach((offset, index) => {
         this.map[`${path}.style.${paint}.${index ? 'to' : 'from'}`] = { ...valueLocation, column: valueLocation.column + offset };
       });
     }
+  }
+
+  private assignAnnotationFontColor(target: AnnotationRole, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, family?: readonly DiagramType[]): void {
+    const parsed = annotationFontColor(value);
+    if ('error' in parsed) {
+      this.error = this.syntax(parsed.error, location, 'Use a literal color or #?LIGHT:DARK with two valid colors.');
+      return;
+    }
+    if (parsed.warning) this.warning(parsed.warning, location);
+    for (const diagram of family ?? [undefined]) {
+      const path = this.recordRule({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) },
+        style: { text: { color: parsed.color } } }, location);
+      this.map[`${path}.style.text`] = valueLocation;
+      this.map[`${path}.style.text.color`] = valueLocation;
+    }
+  }
+
+  private recordRule(rule: StyleRule, location: SourceLocation): string {
+    const path = `styleRules.${this.rules.length}`;
+    this.rules.push(rule);
+    this.map[path] = location;
+    return path;
   }
 
   private assignBackground(value: string, literalHex: boolean, location: SourceLocation, valueLocation: SourceLocation,

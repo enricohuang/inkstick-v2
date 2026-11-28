@@ -188,3 +188,14 @@ npm run examples -- document-frames-source
 ```
 
 [Compact frame example](../examples/document-frames-source.ink)
+
+`FontColor` in the same compact role selects the lettering. Write a
+literal color or use `#?LIGHT:DARK` to select a branch against the
+annotation’s surface. A foreground gradient supplies its first color.
+The [compact foreground example](../examples/document-foreground-source.ink)
+uses the same two branches over light and dark frames.
+[PlantUML Colors, Automatic Font Color](https://plantuml.com/color)
+
+```sh
+npm run examples -- document-foreground-source
+```
