@@ -152,6 +152,12 @@ uses a two-stop fill and a separate outline. Canonical JSON also supports
 custom outline width and dash patterns. Run `npm run examples -- compact-painted-ports`.
 [PlantUML Colors, Color gradient](https://plantuml.com/color)
 
+Use `#COLOR` or `#back:COLOR;line:COLOR` on a port declaration to
+override the corresponding CSS paint fields. Use one leading `#` for
+the entire paint expression. Reopening the port with the same keyword
+replaces its inline paint. Run `npm run examples -- inline-painted-ports`.
+[Inline painted ports](../examples/inline-painted-ports.ink)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

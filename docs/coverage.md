@@ -164,6 +164,8 @@ owned `port`, `portin` and `portout` declarations and alias-based connections.
 Source CSS `port` selects the caption size, color and slant with optional
 diagram scope and [paints the square](../examples/compact-painted-ports.ink)
 through `BackgroundColor` and `LineColor`.
+The [inline paint example](../examples/inline-painted-ports.ink) overrides
+the square fill or outline on the declaration itself.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
 

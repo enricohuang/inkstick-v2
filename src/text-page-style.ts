@@ -50,13 +50,6 @@ function cssPortScope(names: readonly string[]): { explicit: boolean; family?: r
   return { explicit: names.includes('port'), family: familyNames[0] ? diagramScopes[familyNames[0]] : undefined };
 }
 
-function sourceHex(value: string, optionalHash = false): string | undefined {
-  if (!optionalHash && !value.startsWith('#')) return;
-  const digits = value.replace(/^#/, '');
-  if (!/^(?:[0-9a-f]|[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(digits)) return;
-  if (digits.length === 1) return '#' + digits.repeat(6);
-  return '#' + (digits.length === 3 ? Array.from(digits, digit => digit.repeat(2)).join('') : digits);
-}
 // Family detection and structural page splitting ignore stylesheet syntax.
 export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
   let stylesheet = false;
@@ -695,25 +688,8 @@ export class TextPageStyles {
     }
     const parsed = this.parseFramePaint(field, value, origin);
     if (!parsed || !this.options.ownedPorts) return true;
-    const paint = { ...parsed.style };
-    const gradient = paint.strokeGradient ?? (typeof paint.background === 'object' ? paint.background : undefined);
-    if (gradient && parsed.stopOffsets) {
-      const [from, to] = parsed.stopOffsets;
-      const stops = {
-        ...gradient,
-        from: sourceHex(value.slice(from, to - 1), true) ?? gradient.from,
-        to: sourceHex(value.slice(to), true) ?? gradient.to,
-      };
-      if (paint.strokeGradient) {
-        paint.strokeGradient = stops;
-        paint.color = sourceHex(stops.from) ?? colorHex(stops.from)!;
-      } else paint.background = stops;
-    } else {
-      if (paint.color) paint.color = sourceHex(value) ?? paint.color;
-      if (typeof paint.background === 'string') paint.background = sourceHex(value) ?? paint.background;
-    }
     for (const diagram of families ?? [undefined]) {
-      const style = { ...paint };
+      const style = { ...parsed.style };
       if (style.color && !style.strokeGradient && this.rules.some(rule => rule.selector.target === 'port'
         && (!rule.selector.diagram || !diagram || rule.selector.diagram === diagram)
         && 'strokeGradient' in rule.style && rule.style.strokeGradient)) style.strokeGradient = null;

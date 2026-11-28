@@ -427,17 +427,24 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const slot = prior?.index ?? canonicalOwner.ports.length;
       let id = canonicalOwner.ports[slot]?.id ?? port.id;
       while (!id || (!prior && canonicalOwner.ports.some(current => current.id === id))) id = `_text_port_${nextPortId++}`;
-      canonicalOwner.ports[slot] = { id, side: port.side, ...(port.label && { label: port.label.display.text }) };
+      canonicalOwner.ports[slot] = {
+        id, side: port.side, ...(port.label && { label: port.label.display.text }),
+        ...(port.paint?.style && { style: port.paint.style }),
+      };
       portNames.set(reference, { owner: canonicalOwner, declarationOwner: owner, index: slot, keyword: port.keyword, identity: port.identity, at: port.nameAt });
       const path = `nodes.${ids.get(canonicalOwner.id)!}.ports.${slot}`;
       if (prior) for (const key of Object.keys(sourceMap)) {
-        if (key === `${path}.label` || key.startsWith(`${path}.label.`)) delete sourceMap[key];
+        if (key === `${path}.label` || key.startsWith(`${path}.label.`) || key.startsWith(`${path}.style.`)) delete sourceMap[key];
       }
       sourceMap[path] = sourceMap[`${path}.side`] = location;
       sourceMap[`${path}.id`] = port.nameAt;
       if (port.label) {
         mapInlineDisplay(sourceMap, `${path}.label`, port.label.display);
         sourceMap[`${path}.label`] = port.label.at;
+      }
+      if (port.paint) {
+        for (const [property, at] of Object.entries(port.paint.origins)) sourceMap[`${path}.style.${property}`] = at;
+        for (const warning of port.paint.warnings) diagnostics.push(withSourceContext(warning, lines));
       }
       continue;
     }

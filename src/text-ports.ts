@@ -1,6 +1,7 @@
 import type { SourceLocation } from './diagnostics.js';
 import type { Port } from './model.js';
 import { readInlineDisplay } from './text-display.js';
+import { readInlinePortPaint } from './text-port-paints.js';
 
 const command = /^(portin|portout|port)(?=\s|$)/;
 const barePortName = /^[\p{L}\p{N}_.]+$/u;
@@ -17,7 +18,7 @@ export function portSourceIdentity(token: string): string {
   return token.startsWith('"') ? token.slice(1, -1).replace(/\\(["\\])/g, '$1') : token;
 }
 
-const nameToken = /^(?:"(?:[^"\\]|\\.)*"|[^\s"]+)/;
+const nameToken = /^(?:"(?:[^"\\]|\\.)*"|[^\s"#]+)/;
 const nodeId = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
 export function readPortDeclaration(value: string, location: SourceLocation) {
@@ -47,7 +48,9 @@ export function readPortDeclaration(value: string, location: SourceLocation) {
   }
   if (!name.quoted && !barePortName.test(name.token)) return issue(name.offset, 'Invalid port source name.', nameHint);
   const tail = value.slice(second?.end ?? first.end).trimStart();
-  if (tail) return /^(?:#|\$|<|\[\[)/.test(tail)
+  const paint = tail.startsWith('#') ? readInlinePortPaint(tail, at(value.length - tail.length)) : undefined;
+  if (paint && 'issue' in paint) return paint;
+  if (tail && !paint) return /^(?:\$|<|\[\[)/.test(tail)
     ? issue(value.length - tail.length, 'Port presentation modifiers are outside this source subset.',
       'Supply a name, alias and optional quoted caption.', 'text-unsupported')
     : issue(value.length - tail.length, 'Unexpected text after the port name.', nameHint);
@@ -57,5 +60,5 @@ export function readPortDeclaration(value: string, location: SourceLocation) {
     display: readInlineDisplay(labelSource.token, at(labelSource.offset), labelSource.quoted), at: at(labelSource.offset),
   };
   const side: Port['side'] = keyword === 'portin' ? 'west' : 'east';
-  return { identity, keyword, nameAt: at(name.offset), side, id: nodeId.test(identity) ? identity : undefined, label };
+  return { identity, keyword, nameAt: at(name.offset), side, id: nodeId.test(identity) ? identity : undefined, label, paint };
 }
