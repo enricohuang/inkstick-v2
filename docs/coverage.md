@@ -180,3 +180,7 @@ inside operands retain their positions.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.
+
+Compact [Sequence boundaries](../examples/sequence-boundaries.ink) support
+omitted ends, `[` and `]` edge markers and short `?` endpoints in both arrow
+directions. They lower to canonical external ends without extra Lifelines.

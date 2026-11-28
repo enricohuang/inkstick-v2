@@ -164,6 +164,14 @@ or JSON to standalone SVG.
 node dist/cli.js render examples/sequence.ink -o output/sequence.svg
 ```
 
+Render compact examples of [nested branches](examples/sequence-branches.ink),
+[a paged reference frame](examples/sequence-references.ink), and
+[messages across the drawing edge](examples/sequence-boundaries.ink).
+
+```sh
+npm run examples -- sequence-branches sequence-references sequence-boundaries
+```
+
 The [coverage table](docs/coverage.md) lists the available renderer and
 authoring paths.
 

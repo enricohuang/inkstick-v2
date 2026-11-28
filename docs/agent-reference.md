@@ -387,3 +387,9 @@ Use `ref over A, B: Label` for a passive reference spanning those
 Lifelines. For several display lines, put the caption below the opener
 and terminate it with `end ref`. Quote a Lifeline name with spaces.
 [Sequence references](../examples/sequence-references.ink) · [PlantUML Reference](https://plantuml.com/sequence-diagram)
+
+Omit an endpoint in `Desk ->` or `-> Desk` to connect to the drawing edge.
+Write `[` on the left or `]` on the right to mark that side explicitly.
+A `?` endpoint draws a short connection. The arrowhead still identifies
+which end receives the message.
+[Sequence boundaries](../examples/sequence-boundaries.ink) · [PlantUML incoming and outgoing messages](https://plantuml.com/sequence-diagram)

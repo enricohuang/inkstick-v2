@@ -3,7 +3,7 @@ import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, type DocumentText, type Participant, type SequenceEventInput } from './model.js';
+import { fragmentOperators, type DocumentText, type MessageEndpoint, type Participant, type SequenceEventInput } from './model.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 
@@ -11,7 +11,7 @@ const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
 const declaration = new RegExp(`^(participant|actor)\\s+(${identifier})$`, 'i');
 const alias = new RegExp(`^(participant|actor)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'id');
-const signal = new RegExp(`^(${identifier}?)\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${identifier})(?:\\s*:\\s*(.*))?$`, 'd');
+const signal = new RegExp(`^(${identifier}|[\\[?])?\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${identifier}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'd');
 
 type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
 interface SourceFrame { event: Fragment; path: string; location: SourceLocation }
@@ -35,8 +35,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     if (actor) reservedIds.add(actor);
     const send = signal.exec(line);
     if (send) {
-      reservedIds.add(send[1]!);
-      reservedIds.add(send[3]!);
+      for (const token of [send[1], send[3]])
+        if (token && validIdentifier.test(token)) reservedIds.add(token);
     }
     const header = readReferenceHeader(line);
     if (header && 'participants' in header)
@@ -108,7 +108,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       continue;
     }
     if (envelope === 'closed') return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
-    const uml = !signal.test(line) ? readUmlEditionDeclaration(line, location, lines, sourceMap) : undefined;
+    const match = signal.exec(line);
+    const uml = !match ? readUmlEditionDeclaration(line, location, lines, sourceMap) : undefined;
     if (uml) {
       if ('diagnostic' in uml) return { ok: false, diagnostics: [uml.diagnostic] };
       umlVersion = uml.edition;
@@ -117,7 +118,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
 
 
     if (sizing.read(line, location)) continue;
-    const margin = !signal.test(line) ? readDocumentMargin(line, location, sourceMap) : undefined;
+    const margin = !match ? readDocumentMargin(line, location, sourceMap) : undefined;
     if (margin) { margins[margin.kind] = margin.block; continue; }
 
     // PlantUML Sequence, “With newpage” and “Ignore newpage”.
@@ -127,7 +128,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       ignoreNewpages = true;
       continue;
     }
-    const page = !signal.test(line) && /^newpage(?=$|[\s:])(?:\s*:)?\s*(.*)$/id.exec(line);
+    const page = !match && /^newpage(?=$|[\s:])(?:\s*:)?\s*(.*)$/id.exec(line);
     if (page) {
       if (!ignoreNewpages) {
         const label = page[1]!.replace(/\\n/g, '\n');
@@ -136,7 +137,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       continue;
     }
-    const heading = !signal.test(line) && /^title\s+(.+)$/id.exec(line);
+    const heading = !match && /^title\s+(.+)$/id.exec(line);
     if (heading) {
       title = heading[1]!.replace(/\\n/g, '\n');
       sourceMap.title = { ...location, column: location.column + heading.indices![1]![0] };
@@ -158,7 +159,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       continue;
     }
 
-    if (!signal.test(line)) {
+    if (!match) {
       const reference = readReferenceHeader(line);
       if (reference) {
         if ('message' in reference) return fail(reference.message, reference.hint, {
@@ -235,27 +236,36 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
     }
 
-    const match = signal.exec(line);
     if (match) {
-      const left = match[1]!;
-      const arrow = match[2]!;
-      const right = match[3]!;
-      const label = match[4] ?? '';
-      const [leftColumns, , rightColumns, labelColumns] = match.indices!.slice(1);
-      const leftLocation = { ...location, column: location.column + leftColumns![0] };
-      const rightLocation = { ...location, column: location.column + rightColumns![0] };
-      add(left, leftLocation);
-      add(right, rightLocation);
+      const [leftToken, arrow, rightToken, label] = match.slice(1);
+      const [leftColumns, arrowColumns, rightColumns, labelColumns] = match.indices!.slice(1);
+      const atColumn = (offset: number) => ({ ...location, column: location.column + offset });
+      const leftLocation = atColumn(leftColumns?.[0] ?? arrowColumns![0]);
+      const rightLocation = atColumn(rightColumns?.[0] ?? arrowColumns![1]);
+      // PlantUML Sequence “Incoming and outgoing messages” and “Short
+      // arrows”, https://plantuml.com/sequence-diagram. A side describes the
+      // drawing edge. UML 2.5.1 §§17.4.3 and 17.4.4.1 leave the other end
+      // outside the shown Interaction, so it must not create a Lifeline.
+      const endpoint = (token: string | undefined, side: 'left' | 'right'): MessageEndpoint =>
+        token && validIdentifier.test(token) ? token : { kind: 'boundary', side, ...(token === '?' && { short: true }) };
+      const left = endpoint(leftToken, 'left');
+      const right = endpoint(rightToken, 'right');
+      if (typeof left !== 'string' && typeof right !== 'string') {
+        return fail('A sequence message needs at least one participant endpoint.',
+          'Replace one boundary marker with a participant ID or a quoted participant name.', { location: rightLocation });
+      }
+      if (typeof left === 'string') add(left, leftLocation);
+      if (typeof right === 'string') add(right, rightLocation);
 
       // Independently follow PlantUML Sequence “Basic Examples” and “Change
       // arrow style”. Reverse spelling changes which token is the sender.
       // First appearance still determines the order of inferred lifelines.
-      const reverse = arrow.startsWith('<');
-      const async = arrow.includes('<<') || arrow.includes('>>');
-      const dashed = arrow.includes('--');
+      const reverse = arrow!.startsWith('<');
+      const async = arrow!.includes('<<') || arrow!.includes('>>');
+      const dashed = arrow!.includes('--');
       const key = append({
         type: 'message', from: reverse ? right : left, to: reverse ? left : right,
-        label, kind: async ? 'async' : dashed ? 'reply' : 'sync',
+        label: label ?? '', kind: async ? 'async' : dashed ? 'reply' : 'sync',
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
       }, location);
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;

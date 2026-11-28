@@ -36,6 +36,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let interfaceOnly = false;
   let body = false;
   let classArrow = false;
+  let sequenceContext: boolean | undefined;
   for (const raw of lines) {
     const value = raw.trim();
     if (body) {
@@ -72,6 +73,13 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     const link = /[\[(:]/.test(value) ? relationship.exec(value) : null;
     if (link?.[1] === '[*]' || link?.[3] === '[*]') return 'state';
     if (link && [link[1]!, link[3]!].some(end => useCaseEndpointKind(end) !== undefined)) useCase = true;
+    // A bracketed arrow can be a literal Component caption. With explicit
+    // Sequence context it instead remains available for the message reader
+    // to report a missing participant. See PlantUML Component “Components”
+    // (https://plantuml.com/component-diagram) and Sequence “Incoming and
+    // outgoing messages” (https://plantuml.com/sequence-diagram).
+    if (/^\[(?:-{1,2}>{1,2}|<{1,2}-{1,2})\]$/.test(value) && (sequenceContext ??= lines.some(line =>
+      /^\s*(?:participant|alt|opt|loop|par|break|critical|ref\s+over)(?:\s|$)/i.test(line)))) continue;
     if (keyword === 'component' || componentDeclaration.test(value) || link?.[1]?.startsWith('[') || link?.[3]?.startsWith('[')) {
       component = true;
       continue;
