@@ -370,7 +370,7 @@ export {
   prepareNativeStaticValidationArtifacts, getNativeStaticValidationCapabilities,
   type NativeStaticValidationManifest, type NativeStaticValidationArtifacts,
 } from './semantic/static-validation-artifacts.js';
-export { buildNativeUmlWorkspace } from './semantic/native-authoring.js';
+export { buildNativeUmlWorkspace, getNativeUmlAuthoringCapabilities } from './semantic/native-authoring.js';
 export type * from './semantic/native-authoring-types.js';
 export { reconcileNativeUmlWorkspace } from './semantic/native-authoring-reconcile.js';
 export {
@@ -378,3 +378,4 @@ export {
   type NativeUmlTextOptions, type NativeUmlTextReconciliationOptions,
 } from './semantic/native-text.js';
 export { authorNativeUmlRequest, type NativeUmlAuthoringRequest } from './semantic/native-authoring-request.js';
+export { getNativeUmlTextCapabilities } from './semantic/native-text-capabilities.js';

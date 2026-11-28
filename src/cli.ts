@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import {
   DiagramError, DiagramSchema, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
-  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
+  authorNativeUmlRequest, getNativeUmlAuthoringCapabilities, getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
   prepareNativeSemanticViewArtifacts, prepareNativeStaticValidationArtifacts, render, rendererNames, validate,
   type NativeStaticValidationOptions,
 } from './index.js';
@@ -29,13 +29,14 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick schema [-o schema.json]
   inkstick semantic-xmi-export <model-or-diagrams.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-xmi-import <bundle.json|-> [-o import.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
+  inkstick semantic-author <request.json|-> [-o result.json] [--json]
   inkstick semantic-profile-edit <request.json|-> [-o result.json] [--json]
   inkstick semantic-inspect <native.json|-> [--json] [--diagram-rules]
     Query options with --json: --template-transfers JSON, --classifier-compositions JSON, --package-merge-traits JSON, --package-merge-expansions JSON, --value-queries JSON, --redefinition-checks
       --activity-checks, --control-node-checks, --pin-checks, --loop-checks, --conditional-checks, --node-queries JSON, --fuml-evaluations JSON, --fuml-execution JSON
     Work limits: --max-reference-facts COUNT, --max-classifier-steps COUNT, --max-template-transfer-steps COUNT, --max-template-bindings COUNT
   inkstick semantic-inspect <workspace.json|-> --static-validation JSON_OPTIONS --json [--output-dir NEW_DIR]
-  inkstick semantic-capabilities [--class-views|--activity-views|--state-views|--sequence-views|--timing-views|--static-validation-capabilities|--structural-umldi-capabilities] [--json]
+  inkstick semantic-capabilities [--class-views|--activity-views|--state-views|--sequence-views|--timing-views|--static-validation-capabilities|--structural-umldi-capabilities|--authoring] [--json]
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
     Activity render options: --activity JSON --max-activity-steps COUNT
     State render options: --state-machine JSON --region-layout stacked|side-by-side --max-state-steps COUNT
@@ -118,7 +119,7 @@ const inspectQueryFlags = ['template-transfers', 'classifier-compositions', 'pac
 const inspectFlags = [
   ...inspectQueryFlags, 'diagram-rules', 'max-template-transfer-steps', 'max-template-bindings',
 ] as const;
-const discoveryFlags = ['class-views', 'activity-views', 'state-views', 'sequence-views', 'timing-views', 'static-validation-capabilities', 'structural-umldi-capabilities'] as const;
+const discoveryFlags = ['authoring', 'class-views', 'activity-views', 'state-views', 'sequence-views', 'timing-views', 'static-validation-capabilities', 'structural-umldi-capabilities'] as const;
 const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
 
 async function main(): Promise<void> {
@@ -194,6 +195,7 @@ async function main(): Promise<void> {
       'max-association-steps': { type: 'string' },
       'max-interface-steps': { type: 'string' },
       'max-structural-steps': { type: 'string' },
+      authoring: { type: 'boolean' },
       'class-views': { type: 'boolean' },
       'activity-views': { type: 'boolean' },
       'state-views': { type: 'boolean' },
@@ -230,15 +232,29 @@ async function main(): Promise<void> {
     const sequenceViews = getNativeSequenceViewCapabilities();
     const timingViews = getNativeTimingViewCapabilities();
     const staticValidation = getNativeStaticValidationCapabilities();
-    const capabilities = values['class-views'] ? classViews
+    const authoring = getNativeUmlAuthoringCapabilities();
+    const capabilities = values.authoring ? authoring
+      : values['class-views'] ? classViews
       : values['activity-views'] ? activityViews
       : values['state-views'] ? stateViews
       : values['sequence-views'] ? sequenceViews
       : values['timing-views'] ? timingViews
       : values['static-validation-capabilities'] ? staticValidation
       : values['structural-umldi-capabilities'] ? structuralUmlDi
-      : { classViews, activityViews, stateViews, sequenceViews, timingViews, staticValidation, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
+      : { authoring, classViews, activityViews, stateViews, sequenceViews, timingViews, staticValidation, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
     process.stdout.write(JSON.stringify(capabilities, null, 2) + '\n');
+    return;
+  }
+  if (values.authoring) throw new Error('--authoring applies only to semantic-capabilities.');
+  if (command === 'semantic-author') {
+    const allowed = ['output', 'json'];
+    if (!input || positionals.length !== 2 ||
+      Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key))) {
+      throw new Error('semantic-author requires one passive request JSON file or stdin and accepts optional -o and --json.');
+    }
+    const sourceName = input === '-' ? '<stdin>' : resolve(input);
+    const result = authorNativeUmlRequest(await readSourceText(input, true), { sourceName });
+    await writeOutput(JSON.stringify(result, null, 2) + '\n', values.output, false);
     return;
   }
   if (command === 'semantic-render') {

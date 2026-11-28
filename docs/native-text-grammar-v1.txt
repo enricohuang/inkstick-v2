@@ -64,3 +64,7 @@ occurrences have distinct identities, so a message alias change needs
 separate decisions for all three. Supply explicit removals when a
 declaration leaves the source. A failed reconciliation preserves the
 previous snapshot.
+
+Use operation compile-text or reconcile-text in a passive authoring
+request for CLI and MCP. See native-js-authoring.txt for runnable
+commands and local package instructions.

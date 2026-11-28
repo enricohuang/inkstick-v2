@@ -1,3 +1,5 @@
+import { getNativeUmlAuthoringCapabilities } from './semantic/native-authoring.js';
+import { registerNativeAuthoringTool } from './semantic/native-authoring-tool.js';
 import { createHash } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -91,6 +93,7 @@ export function createDiagramServer(): McpServer {
   }, async ({ umlVersion }) => jsonResult({
     version: 1,
     nativeSemantics: {
+      authoring: getNativeUmlAuthoringCapabilities(),
       classViews: getNativeClassViewCapabilities(),
       activityViews: getNativeActivityViewCapabilities(),
       stateViews: getNativeStateViewCapabilities(),
@@ -133,6 +136,7 @@ export function createDiagramServer(): McpServer {
     exports: { formats: exportFormats },
   }));
 
+  registerNativeAuthoringTool(server, annotations);
   registerNativeInspectionTool(server, annotations);
   registerNativeViewRenderTool(server, annotations);
 

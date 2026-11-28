@@ -178,3 +178,16 @@ Operations compile-text and reconcile-text take text and explicit mode
 options. Reconciliation supplies the previous result as existing.
 The same authoring allowance includes passive request admission, text
 scanning when selected, and native workspace construction.
+
+LOCAL CLI AND MCP
+
+    node examples/semantic/parcel-authoring-request.mjs --request > authoring.json
+    node dist/cli.js semantic-author authoring.json --json -o authored.json
+    node dist/cli.js semantic-capabilities --authoring --json
+
+Use the installed inkstick command in place of node dist/cli.js in a
+package consumer. The stdio tool inkstick_semantic_author accepts the
+same passive request under its request field and returns the canonical
+workspace with native aliases, origins and work. Read the authoring
+entry of inkstick_notations to discover the concrete operations and
+supported native limits. A refused request leaves the output file intact.
