@@ -1,5 +1,5 @@
 import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent } from '../model.js';
-import { lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
+import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { messageLifecycle } from '../sequence-messages.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type Point } from './canvas.js';
@@ -31,16 +31,30 @@ interface Lifeline {
 interface MessageRow {
   event: Message;
   y: number;
+  receiveY?: number;
   lines: string[];
   number?: number;
   numberLabel?: string;
+}
+interface PointRow {
+  event: Extract<SequenceEvent, { type: 'space' }>;
+  y: number;
+  lines: [];
+}
+interface ExecutionSpan {
+  participant: string;
+  execution?: string;
+  start: number;
+  end: number;
+  depth: number;
 }
 
 export interface SequenceLayout {
   width: number;
   height: number;
   lifelines: Lifeline[];
-  rows: MessageRow[];
+  rows: (MessageRow | PointRow)[];
+  executions?: ExecutionSpan[];
   footboxY?: number;
   mainframe?: SequenceFrame;
   frames?: SequenceFrame[];
@@ -153,7 +167,10 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
   }
   const defaultHeaderY = 32 + headerOffset;
   const maximumHeaderHeight = Math.max(...lifelines.map(line => line.headerHeight));
-  const rows: MessageRow[] = [];
+  const rows: SequenceLayout['rows'] = [];
+  const executions: ExecutionSpan[] = [];
+  const active = new Map<string, ExecutionSpan[]>();
+  const pendingReceives = new Map<string, MessageRow[]>();
   const frames: SequenceFrame[] = [];
   const references: SequenceReference[] = [];
   const destructions: Destruction[] = [];
@@ -162,11 +179,30 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
   const deaths = new Map<SequenceEvent, Destruction>();
   let rowIndex = 0;
   let y = defaultHeaderY + maximumHeaderHeight + 70;
+  let lastOccurrenceY = defaultHeaderY + maximumHeaderHeight;
+  const finishExecutions = (id: string, at: number) => {
+    for (const span of active.get(id) ?? []) span.end = Math.max(span.start, at);
+    active.delete(id);
+  };
   const destroy = (event: SequenceEvent, receiver: Lifeline, receiveY: number) => {
     receiver.destroyedAt = receiveY;
+    finishExecutions(receiver.participant.id, receiveY);
     const marker = { participant: receiver.participant.id, y: receiveY };
     destructions.push(marker);
     deaths.set(event, marker);
+  };
+  const receive = (row: MessageRow, receiveY: number) => {
+    const { event } = row;
+    const receiver = typeof event.to === 'string' ? lifelines[indices.get(event.to)!] : undefined;
+    if (!receiver) return;
+    const lifecycle = messageLifecycle(event);
+    if (lifecycle === 'create') {
+      receiver.headerY = receiveY - receiver.headerHeight / 2;
+      receiver.start = receiver.headerY + receiver.headerHeight;
+      births.set(event, receiver.headerY);
+      y = Math.max(y, receiver.start + 36);
+    }
+    if (lifecycle === 'destroy') destroy(event, receiver, receiveY);
   };
   const place = (events: readonly SequenceEvent[], depth: number) => {
     for (const event of events) {
@@ -174,25 +210,69 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
         case 'message': {
           const { labelWidth: _labelWidth, ...content } = measured[rowIndex++]!;
           const self = typeof event.from === 'string' && event.from === event.to;
-          const placed = { ...content, y: y + Math.max(0, content.lines.length - 1) * LINE_HEIGHT };
-          const receiver = typeof event.to === 'string' ? lifelines[indices.get(event.to)!] : undefined;
-          const lifecycle = messageLifecycle(event);
-          const receiveY = placed.y + (self ? 28 : 0);
-          y = receiveY + 72;
-          if (receiver && lifecycle === 'create') {
-            receiver.headerY = receiveY - receiver.headerHeight / 2;
-            receiver.start = receiver.headerY + receiver.headerHeight;
-            births.set(event, receiver.headerY);
-            y = Math.max(y, receiver.start + 36);
+          const placed: MessageRow = { ...content, y: y + Math.max(0, content.lines.length - 1) * LINE_HEIGHT };
+          const receiveY = placed.y + (self ? 28 : event.slant ?? 0);
+          lastOccurrenceY = event.receiveAt ? placed.y : receiveY;
+          y = lastOccurrenceY + 72;
+          if (event.receiveAt) {
+            const pending = pendingReceives.get(event.receiveAt) ?? [];
+            pending.push(placed);
+            pendingReceives.set(event.receiveAt, pending);
+          } else {
+            if (!self && event.slant) placed.receiveY = receiveY;
+            receive(placed, receiveY);
           }
-          if (receiver && lifecycle === 'destroy') destroy(event, receiver, receiveY);
           rows.push(placed);
           break;
         }
-        case 'destroy':
-          destroy(event, lifelines[indices.get(event.participant)!]!, y);
-          y += 44;
+        case 'space':
+          y += event.height;
+          if (event.point !== undefined) {
+            const at = y;
+            lastOccurrenceY = at;
+            rows.push({ event, y: at, lines: [] });
+            for (const row of pendingReceives.get(event.point) ?? []) {
+              row.receiveY = at;
+              receive(row, at);
+            }
+            pendingReceives.delete(event.point);
+            y = Math.max(y, at + LINE_HEIGHT + 16);
+          }
           break;
+        case 'activate': {
+          const id = event.participant;
+          const open = active.get(id) ?? [];
+          const occupied = new Set(open.map(span => span.depth));
+          let depth = 0;
+          while (occupied.has(depth)) depth++;
+          const span: ExecutionSpan = {
+            participant: id,
+            ...(event.execution === undefined ? {} : { execution: event.execution }),
+            start: Math.max(lastOccurrenceY, lifelines[indices.get(id)!]!.start),
+            end: Infinity,
+            depth,
+          };
+          open.push(span);
+          active.set(id, open);
+          executions.push(span);
+          break;
+        }
+        case 'deactivate': {
+          const open = active.get(event.participant) ?? [];
+          const index = event.execution === undefined ? open.length - 1 : open.findIndex(span => span.execution === event.execution);
+          if (index >= 0) {
+            const [span] = open.splice(index, 1);
+            span!.end = Math.max(span!.start, lastOccurrenceY);
+          }
+          break;
+        }
+        case 'destroy': {
+          const receiver = lifelines[indices.get(event.participant)!]!;
+          const at = Math.max(lastOccurrenceY, receiver.start + 6);
+          destroy(event, receiver, at);
+          y = Math.max(y, at + 36);
+          break;
+        }
         case 'reference': {
           const axes = event.over.map(id => lifelines[indices.get(id)!]!.x);
           const left = Math.min(...axes);
@@ -211,16 +291,32 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
           frames.push(nested);
           placement.set(event, nested);
           y = nested.y + nested.headerHeight + 10;
+          const isolate = diagram.executionOrder !== 'display' && fragmentLifetimeMode(event.operator) !== 'ordered';
+          const entry = isolate ? new Map(Array.from(active, ([id, spans]) => [id, [...spans]] as const)) : undefined;
+          const restore = () => {
+            if (!entry) return;
+            active.clear();
+            for (const [id, spans] of entry) active.set(id, [...spans]);
+          };
           for (const operand of event.operands) {
+            restore();
+            const executionOffset = executions.length;
             const lines = operand.guard === undefined ? []
               : wrapMeasured('[' + operand.guard + ']', nested.width - 28, text, messageFont);
             const band = { y, lines, start: y, end: y };
             nested.guards.push(band);
             y += lines.length * LINE_HEIGHT + 48;
+            lastOccurrenceY = band.start + lines.length * LINE_HEIGHT + 16;
             place(operand.events, depth + 1);
             band.end = y - 18;
+            if (isolate) {
+              for (const span of executions.slice(executionOffset))
+                if (!Number.isFinite(span.end)) span.end = Math.max(span.start, band.end);
+            }
           }
+          restore();
           nested.height = y - nested.y - 12;
+          lastOccurrenceY = y;
           y += 48;
           break;
         }
@@ -233,12 +329,21 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
   if (births.size || deaths.size) {
     placeLifetimeBands(diagram, lifelines, placement, births, deaths, defaultHeaderY, footboxY);
   }
+  const visibleExecutions = executions.flatMap(span => {
+    const line = lifelines[indices.get(span.participant)!]!;
+    return (line.segments ?? [{ start: line.start, end: line.end }]).flatMap(range => {
+      const start = Math.max(span.start, range.start);
+      const end = Math.min(span.end, range.end);
+      return end < start || (end === start && span.start !== span.end) ? [] : [{ ...span, start, end }];
+    });
+  });
   const height = Math.ceil(footboxY + maximumHeaderHeight + 42);
   if (frame) frame.height = height - 24;
   return {
     width, height, lifelines, rows, footboxY,
     ...(frame ? { mainframe: frame } : {}),
     ...(frames.length ? { frames } : {}),
+    ...(visibleExecutions.length ? { executions: visibleExecutions } : {}),
     ...(references.length ? { references } : {}),
     ...(destructions.length ? { destructions } : {}),
   };
@@ -357,7 +462,15 @@ function captionCenter(
 
 function drawRows(canvas: Canvas, layout: SequenceLayout, text: TextMetrics): void {
   const byId = new Map(layout.lifelines.map(line => [line.participant.id, line]));
-  for (const [index, { event, y, lines }] of layout.rows.entries()) {
+  const spansByParticipant = new Map<string, ExecutionSpan[]>();
+  for (const span of layout.executions ?? []) {
+    const spans = spansByParticipant.get(span.participant);
+    if (spans) spans.push(span);
+    else spansByParticipant.set(span.participant, [span]);
+  }
+  for (const [index, row] of layout.rows.entries()) {
+    const { event, y, lines } = row;
+    if (event.type !== 'message') continue;
     const source = typeof event.from === 'string' ? byId.get(event.from) : undefined;
     const target = typeof event.to === 'string' ? byId.get(event.to) : undefined;
     const self = source !== undefined && source === target;
@@ -368,17 +481,28 @@ function drawRows(canvas: Canvas, layout: SequenceLayout, text: TextMetrics): vo
       if (end.short) return outward(end, other!, labelWidth, change === 'create');
       return end.side === 'left' ? border : layout.width - border;
     };
-    const fromX = position(event.from, target);
-    const targetX = position(event.to, source);
-    const loopX = fromX + Math.max(80, labelWidth + 35);
+    const fromAxis = position(event.from, target);
+    const targetAxis = position(event.to, source);
+    const receiveY = ('receiveY' in row ? row.receiveY : undefined) ?? y + (self ? 28 : 0);
+    const rightward = fromAxis < targetAxis || self;
+    const face = (line: Lifeline, at: number, right: boolean) => {
+      const spans = spansByParticipant.get(line.participant.id) ?? [];
+      for (let index = spans.length - 1; index >= 0; index--) {
+        const span = spans[index]!;
+        if (span.start <= at && span.end >= at) return line.x + span.depth * 5 + (right ? 6 : -6);
+      }
+      return line.x;
+    };
+    const fromX = source ? face(source, y, rightward) : fromAxis;
     // UML 2.5.1 §17.3.4 places a created instance's head at the receive
     // occurrence. The creation arrow meets its head from its actual sender.
     const toX = change === 'create' && target
-      ? targetX + (fromX < targetX ? -1 : 1) * headerReach(target)
-      : targetX;
+      ? targetAxis + (rightward ? -1 : 1) * headerReach(target)
+      : target ? face(target, receiveY, !rightward || self) : targetAxis;
+    const loopX = fromX + Math.max(80, labelWidth + 35);
     const points: Point[] = self
-      ? [{ x: fromX, y }, { x: loopX, y }, { x: loopX, y: y + 28 }, { x: toX, y: y + 28 }]
-      : [{ x: fromX, y }, { x: toX, y }];
+      ? [{ x: fromX, y }, { x: loopX, y }, { x: loopX, y: receiveY }, { x: toX, y: receiveY }]
+      : [{ x: fromX, y }, { x: toX, y: receiveY }];
     const found = typeof event.from !== 'string' && event.from.kind === 'found';
     const lost = typeof event.to !== 'string' && event.to.kind === 'lost';
 
@@ -387,7 +511,9 @@ function drawRows(canvas: Canvas, layout: SequenceLayout, text: TextMetrics): vo
     const marker = lost ? 'none' : event.kind === 'sync' ? 'triangle-filled' : 'open';
     const labelX = self ? (fromX + loopX) / 2
       : captionCenter(fromX, toX, y - lines.length * LINE_HEIGHT, y, labelWidth, layout.lifelines);
-    canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"`, () => {
+    const receive = event.receiveAt ? ` data-receive-at="${escapeXml(event.receiveAt)}"` : '';
+    const lifetime = change ? ` data-lifecycle="${change}"` : '';
+    canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${receive}${lifetime}`, () => {
       const dashed = event.notation?.line !== undefined ? event.notation.line === 'dashed'
         : event.kind === 'reply' || event.kind === 'create';
       canvas.arrow(points, marker, `message-${index}`, dashed);
@@ -433,6 +559,14 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
         paint(start, range.end);
       }
     }
+    layout.executions?.forEach((span, index) => {
+      const line = layout.lifelines.find(item => item.participant.id === span.participant)!;
+      const key = span.execution ? ` data-execution-key="${escapeXml(span.execution)}"` : '';
+      // UML 2.5.1 §17.2.4.4 draws the Execution along its Lifeline.
+      canvas.group(`data-execution="${escapeXml(span.participant)}"${key}`, () =>
+        canvas.rectangle(line.x - 6 + span.depth * 5, span.start, 12,
+          Math.max(6, span.end - span.start), 'sequence-execution-' + index));
+    });
     layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, index));
     drawRows(canvas, layout, backend.text);
     for (const line of layout.lifelines) {

@@ -139,3 +139,8 @@ Use `mainframe` for the Interaction heading and `fragment` for an operator
 with one or more ordered operands and optional guards. Reference boxes span
 their selected lifelines.
 [Parcel handoff Sequence](../examples/sequence-operands.json)
+
+Sequence can display different send and receive rows through a named spacing
+point. An Execution interval can identify its start and finish with a shared
+key. Both features preserve authored occurrence order and use measured rows.
+[Delayed confirmation](../examples/sequence-receive-rows.json)

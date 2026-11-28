@@ -291,3 +291,12 @@ own `events` and optional passive guard string. Use `reference` with an
 with their operand. Use `mainframe: {label: "Interaction name"}` to enclose
 the view in an Interaction frame.
 [Parcel handoff Sequence](../examples/sequence-operands.json)
+
+### Sequence receive rows and executions
+
+Set `receiveAt` on a message and give a later `space` event in the same
+operand the matching `point`. Other sends can appear between those rows.
+Put `activate` or `deactivate` immediately after the point that marks its
+boundary. Pair them with the same `execution` key on one participant when
+spans overlap. A point is view order without a physical timestamp.
+[Delayed confirmation JSON](../examples/sequence-receive-rows.json)

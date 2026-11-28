@@ -97,6 +97,8 @@ export function resolveSequenceLifetimes(diagram: SequenceDiagram): SequenceLife
       } else if (event.type === 'destroy') {
         alive(state, event.participant, `${p}.participant`);
         if (state.has(event.participant)) state.set(event.participant, lifetime.dead | (state.get(event.participant)! & lifetime.unborn));
+      } else if (event.type === 'activate' || event.type === 'deactivate') {
+        alive(state, event.participant, `${p}.participant`);
       } else if (event.type === 'fragment') {
         const mode = display ? 'ordered' : event.viewOnly ? 'view' : fragmentLifetimeMode(event.operator);
         const entry = new Map(state);

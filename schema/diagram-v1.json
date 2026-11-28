@@ -1045,6 +1045,10 @@
           "type": "string",
           "const": "display"
         },
+        "executionOrder": {
+          "type": "string",
+          "const": "display"
+        },
         "emptyView": {
           "type": "boolean",
           "const": true
@@ -1446,6 +1450,23 @@
                 "destroy"
               ]
             },
+            "slant": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "anchor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000,
+              "pattern": "^[\\p{L}\\p{N}_]+$"
+            },
+            "receiveAt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000,
+              "pattern": "^[\\p{L}\\p{N}_]+$"
+            },
             "notation": {
               "type": "object",
               "properties": {
@@ -1509,6 +1530,75 @@
           "required": [
             "type",
             "participant"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "activate"
+            },
+            "participant": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+            },
+            "execution": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+            }
+          },
+          "required": [
+            "type",
+            "participant"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "deactivate"
+            },
+            "participant": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+            },
+            "execution": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+            }
+          },
+          "required": [
+            "type",
+            "participant"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "space"
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "point": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000,
+              "pattern": "^[\\p{L}\\p{N}_]+$"
+            }
+          },
+          "required": [
+            "type",
+            "height"
           ],
           "additionalProperties": false
         },

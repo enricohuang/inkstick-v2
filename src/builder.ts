@@ -190,6 +190,21 @@ export class SequenceBuilder {
     return this;
   }
 
+  activate(participant: string, _style?: undefined, execution?: string): this {
+    this.data.events.push({ type: 'activate', participant, ...(execution === undefined ? {} : { execution }) });
+    return this;
+  }
+
+  deactivate(participant: string, execution?: string): this {
+    this.data.events.push({ type: 'deactivate', participant, ...(execution === undefined ? {} : { execution }) });
+    return this;
+  }
+
+  space(height = 40, options: { point?: string } = {}): this {
+    this.data.events.push({ type: 'space', height, ...options });
+    return this;
+  }
+
   destroy(participant: string): this {
     this.data.events.push({ type: 'destroy', participant });
     return this;

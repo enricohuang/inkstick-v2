@@ -1,5 +1,6 @@
 import { messageLifecycle } from './sequence-messages.js';
-import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
+import { sequenceControlDiagnostics } from './sequence-controls.js';
+import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram } from './model.js';
 import { containerKinds, notation, umlPortOwners } from './registry.js';
@@ -329,6 +330,9 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
     if (!ids.has(id)) add('unknown-participant', path, `Unknown participant "${id}".`);
   };
   const messages = new Set<string>();
+  const active = new Map<string, number>();
+  const lifetimes = resolveSequenceLifetimes(diagram);
+  diagnostics.push(...sequenceControlDiagnostics(diagram));
   const validateMessage = (event: Extract<SequenceEvent, { type: 'message' }>, path: string) => {
     if (event.id !== undefined) {
       if (messages.has(event.id)) add('duplicate-id', `${path}.id`, `Duplicate message style ID "${event.id}".`,
@@ -358,6 +362,12 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
       add('message-lifecycle-endpoint', lifetimePath, 'Creation and destruction require a participant receiver.',
         'External endpoints do not have a participant lifetime.');
     }
+    if (lifetime === 'destroy' && typeof event.to === 'string') active.delete(event.to);
+    if (event.slant && typeof event.from === 'string' && event.from === event.to) {
+      add('sequence-self-slant', path + '.slant',
+        'A self-message retains its ordinary loop; the native source slant is ignored.',
+        'Use a message between different participants to display a receiving-end shift.', 'warning');
+    }
   };
   const walk = (events: readonly SequenceEvent[], path: string, depth: number): void => {
     if (depth > 20) {
@@ -367,7 +377,22 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
     for (const [index, event] of events.entries()) {
       const eventPath = `${path}.${index}`;
       if (event.type === 'message') validateMessage(event, eventPath);
-      if (event.type === 'destroy') check(event.participant, eventPath + '.participant');
+      if (event.type === 'destroy') {
+        check(event.participant, eventPath + '.participant');
+        active.delete(event.participant);
+      }
+      if (event.type === 'activate' || event.type === 'deactivate') {
+        check(event.participant, eventPath + '.participant');
+        const count = active.get(event.participant) ?? 0;
+        if (event.type === 'deactivate' && !count) {
+          const display = diagram.executionOrder === 'display';
+          add('activation-underflow', eventPath, `No active execution for "${event.participant}".`,
+            display ? 'This display-order close has no visible execution; add activate before it for an explicit span.'
+              : 'Activate this participant before deactivating it,or remove the unmatched deactivate event.',
+            display ? 'warning' : 'error');
+        }
+        active.set(event.participant, Math.max(0, count + (event.type === 'activate' ? 1 : -1)));
+      }
       if (event.type === 'reference') {
         event.over.forEach((id, participant) => check(id, `${eventPath}.over.${participant}`));
         if (new Set(event.over).size !== event.over.length)
@@ -380,7 +405,21 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
         if (event.viewOnly) add('fragment-view-only', eventPath + '.viewOnly',
           'This frame retains visual regions without asserting a UML CombinedFragment or InteractionOperand structure.',
           'Use one semantic operand, or nested alt for formal alternatives; view-only regions remain passive during UML interchange.', 'warning');
-        event.operands.forEach((operand, branch) => walk(operand.events, `${eventPath}.operands.${branch}.events`, depth + 1));
+        const isolate = diagram.executionOrder !== 'display' && fragmentLifetimeMode(event.operator) !== 'ordered';
+        const entry = isolate ? new Map(active) : undefined;
+        const restore = () => {
+          if (!entry) return;
+          active.clear();
+          for (const [participant, count] of entry) active.set(participant, count);
+        };
+        event.operands.forEach((operand, branch) => {
+          restore();
+          walk(operand.events, `${eventPath}.operands.${branch}.events`, depth + 1);
+        });
+        restore();
+        for (const participant of active.keys()) {
+          if (!((lifetimes.after.get(event)?.get(participant) ?? 0) & lifetime.live)) active.delete(participant);
+        }
       }
     }
   };
@@ -388,7 +427,11 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
   if (diagram.lifetimePolicy === 'display') add('sequence-lifetime-view', 'lifetimePolicy',
     'Birth and death markers describe a displayed participant axis; a valid single-instance UML lifetime is not asserted.',
     'Omit lifetimePolicy and use separate participant IDs for strict instance validation. Lifetime markers remain passive during UML interchange.', 'warning');
-  diagnostics.push(...resolveSequenceLifetimes(diagram).diagnostics);
+  diagnostics.push(...lifetimes.diagnostics);
+  for (const [participant, count] of active) {
+    if (count > 0) add('open-activation', 'events', `Execution on "${participant}" is still active at the end.`,
+      'It will close at the diagram bottom; add deactivate for an explicit end.', 'warning');
+  }
   return { ok: !diagnostics.some(item => item.severity === 'error'), diagram, diagnostics };
 }
 

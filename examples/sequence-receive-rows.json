@@ -1,0 +1,23 @@
+{
+  "type": "sequence",
+  "title": "Delayed locker confirmation",
+  "seed": 37,
+  "participants": [
+    { "id": "Reader", "label": "Code reader" },
+    { "id": "Controller", "label": "Locker controller" },
+    { "id": "Audit", "label": "Pickup audit" }
+  ],
+  "events": [
+    { "type": "space", "height": 0, "point": "controlStart" },
+    { "type": "activate", "participant": "Controller", "execution": "controlWindow" },
+    { "type": "message", "id": "check", "from": "Reader", "to": "Controller", "kind": "async", "label": "check code", "anchor": "request", "receiveAt": "codeArrives" },
+    { "type": "message", "id": "audit", "from": "Controller", "to": "Audit", "kind": "async", "label": "record attempt" },
+    { "type": "space", "height": 0, "point": "codeArrives" },
+    { "type": "activate", "participant": "Controller", "execution": "verification" },
+    { "type": "message", "id": "accepted", "from": "Controller", "to": "Reader", "kind": "reply", "label": "accepted", "anchor": "reply", "receiveAt": "replyArrives" },
+    { "type": "space", "height": 0, "point": "controlFinish" },
+    { "type": "deactivate", "participant": "Controller", "execution": "controlWindow" },
+    { "type": "space", "height": 0, "point": "replyArrives" },
+    { "type": "deactivate", "participant": "Controller", "execution": "verification" }
+  ]
+}

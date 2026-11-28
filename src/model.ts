@@ -225,6 +225,8 @@ export const SequenceArrowSchema = z.strictObject({
   line: z.enum(['solid', 'dashed']).optional(),
 });
 export type SequenceArrow = z.infer<typeof SequenceArrowSchema>;
+export const SequenceAnchorNameSchema = z.string().min(1).max(8000)
+  .regex(/^[\p{L}\p{N}_]+$/u, 'Use letters, digits or underscores for an anchor name.');
 export const MessageSchema = z.strictObject({
   id: id.optional(),
   type: z.literal('message'),
@@ -235,6 +237,11 @@ export const MessageSchema = z.strictObject({
   label: text.default(''),
   kind: z.enum(['sync', 'async', 'reply', 'create', 'destroy']).default('sync'),
   lifecycle: z.enum(['create', 'destroy']).optional(),
+  slant: z.number().int().nonnegative().max(2147483647).optional(),
+  anchor: SequenceAnchorNameSchema.optional(),
+  // UML 2.5.1 §§17.4.3 and 17.4.4.1 distinguish sending and receiving
+  // occurrences. A named later row displays that separation without a clock.
+  receiveAt: SequenceAnchorNameSchema.optional(),
   notation: SequenceArrowSchema.optional(),
 });
 export type Message = z.infer<typeof MessageSchema>;
@@ -248,6 +255,12 @@ export type Mainframe = SequenceMainframe;
 
 const sequenceReference = z.strictObject({ type: z.literal('reference'), over: z.array(id).min(1), label: text });
 const sequenceDestroy = z.strictObject({ type: z.literal('destroy'), participant: id });
+const sequenceActivate = z.strictObject({ type: z.literal('activate'), participant: id, execution: id.optional() });
+const sequenceDeactivate = z.strictObject({ type: z.literal('deactivate'), participant: id, execution: id.optional() });
+const sequenceSpace = z.strictObject({
+  type: z.literal('space'), height: z.number().int().min(0).max(10000), point: SequenceAnchorNameSchema.optional(),
+});
+type SequenceControl = z.infer<typeof sequenceActivate> | z.infer<typeof sequenceDeactivate> | z.infer<typeof sequenceSpace>;
 
 export interface SequenceOperand<Event = SequenceEvent> {
   guard?: string;
@@ -261,12 +274,15 @@ interface SequenceFragment<Event> {
   operands: SequenceOperand<Event>[];
 }
 
-export type SequenceEvent = Message | z.infer<typeof sequenceReference> | z.infer<typeof sequenceDestroy> | SequenceFragment<SequenceEvent>;
-export type SequenceEventInput = z.input<typeof MessageSchema> | z.input<typeof sequenceReference> | z.input<typeof sequenceDestroy> | SequenceFragment<SequenceEventInput>;
+export type SequenceEvent = Message | z.infer<typeof sequenceReference> | z.infer<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEvent>;
+export type SequenceEventInput = z.input<typeof MessageSchema> | z.input<typeof sequenceReference> | z.input<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEventInput>;
 export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> = z.lazy(() => z.discriminatedUnion('type', [
   MessageSchema,
   sequenceReference,
   sequenceDestroy,
+  sequenceActivate,
+  sequenceDeactivate,
+  sequenceSpace,
   z.strictObject({
     type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
     viewOnly: z.literal(true).optional(), operands: z.array(z.strictObject({
@@ -281,6 +297,7 @@ export const SequenceSchema = z.strictObject({
   events: z.array(SequenceEventSchema),
   mainframe: SequenceMainframeSchema.optional(),
   lifetimePolicy: z.literal('display').optional(),
+  executionOrder: z.literal('display').optional(),
   emptyView: z.literal(true).optional(),
   numbering: z.boolean().default(false),
 });
