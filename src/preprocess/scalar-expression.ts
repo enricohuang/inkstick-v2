@@ -2,7 +2,7 @@ import { JsonReadError } from '../json-reader.js';
 import { displayValue, JsonNumber, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 
 export class ExpressionFailure extends Error {
-  constructor(message: string, readonly offset: number, readonly limit = false) {
+  constructor(message: string, readonly offset: number, readonly limit = false, readonly hint?: string) {
     super(message);
   }
 }
@@ -28,7 +28,7 @@ export function truth(value: SourceValue): boolean {
 }
 
 const sourceFunctions: Readonly<Record<string, number>> = {
-  '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%str2json': 1,
+  '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%str2json': 1, '%boolval': 1, '%get_variable_value': 1,
 };
 
 export const isSourceFunction = (name: string): boolean => Object.hasOwn(sourceFunctions, name);
@@ -207,7 +207,7 @@ function evaluateSourceExpression(
         if (!isSourceFunction(name))
           throw new ExpressionFailure(`Unknown preprocessing function ${name}.`, at);
         if (args.length !== sourceFunctions[name])
-          throw new ExpressionFailure(`${name} expects ${sourceFunctions[name]} arguments.`, at);
+          throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
         const value = args[0] && evaluate(args[0]);
         if (name === '%str2json') {
           try {
@@ -216,6 +216,17 @@ function evaluateSourceExpression(
             if (!(error instanceof JsonReadError)) throw error;
             throw new ExpressionFailure(error.message, at, error.workLimit);
           }
+        }
+        if (name === '%boolval') {
+          const text = displayValue(value!).toLowerCase();
+          if (text === 'true' || text === '1') return 1;
+          if (text === 'false' || text === '0') return 0;
+          throw new ExpressionFailure('Cannot convert this value to a preprocessing boolean.', at, false,
+            'Use true, false, zero or one; %boolval is a conversion, while conditions use their separate truth policy.');
+        }
+        if (name === '%get_variable_value') {
+          const found = lookup(displayValue(value!));
+          return found === undefined ? '' : found;
         }
         if (name === '%variable_exists') return Number(defined(displayValue(value!)));
         if (name === '%not') return Number(!truth(value!));

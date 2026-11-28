@@ -41,6 +41,10 @@ export class VariableScope {
     this.#size = size;
   }
 
+  describe(): string[] {
+    return [...this.#values.keys()].sort().map(name => `global ${name} = ${displayValue(this.#values.get(name)!.value)}`);
+  }
+
   delete(name: string): void {
     this.#size -= this.#values.get(name)?.characters ?? 0;
     this.#values.delete(name);

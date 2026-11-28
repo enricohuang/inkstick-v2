@@ -44,7 +44,7 @@ export function expandSourceLine(
         names.lastIndex = offset + reference.end;
       } catch (error) {
         if (!(error instanceof ExpressionFailure)) throw error;
-        throw new ExpressionFailure(error.message, offset + error.offset, error.limit);
+        throw new ExpressionFailure(error.message, offset + error.offset, error.limit, error.hint);
       }
     }
     copy(copied, offset);

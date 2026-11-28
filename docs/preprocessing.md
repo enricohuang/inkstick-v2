@@ -167,3 +167,17 @@ node dist/cli.js compile examples/preprocess-json.ink
 
 [PlantUML Preprocessing JSON](https://plantuml.com/preprocessing-json) ·
 [RFC 8259 §§3–7](https://www.rfc-editor.org/rfc/rfc8259#section-3)
+
+## Check and inspect preprocessing
+
+Use `!assert CONDITION` or `!assert CONDITION : MESSAGE_EXPRESSION` to
+stop at a failed expectation. The message expression runs only when the
+condition fails. A failure preserves earlier log entries and completed
+source rows in the preprocessing result.
+
+`!dump_memory LABEL` records the current variables in sorted name order.
+The SDK labels this entry `memory-dump`. `%boolval` converts explicit
+`true`, `false`, `1` or `0` data, and `%get_variable_value` reads a
+name computed from an expression.
+
+[PlantUML Preprocessing, Logging, !assert and Dump memory](https://plantuml.com/preprocessing)

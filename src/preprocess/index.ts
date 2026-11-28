@@ -5,6 +5,7 @@ import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { expandSourceLine } from './expansion.js';
 import { evaluateScalar, ExpressionFailure, truth } from './scalar-expression.js';
 import { readProgram, type ProgramNode } from './program.js';
+import { displayValue } from './json-values.js';
 import { VariableScope } from './variables.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeRequest, type IncludeSource,
   type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult } from './types.js';
@@ -25,7 +26,8 @@ export const preprocessingCapabilities = {
   includes: ['include', 'includeurl', 'include_once', 'include_many', 'includesub'],
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
   control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
-  predicates: ['%true', '%false', '%not', '%variable_exists'],
+  predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
+  receipts: ['log', 'dump_memory', 'assert'],
   limits: { defaults, maximum },
   reference: 'docs/preprocessing.md',
 } as const;
@@ -54,6 +56,28 @@ function targetName(argument: string, pinned: boolean): string | undefined {
   if (pinned || !/^["']/.test(argument)) return argument;
   const closing = argument.indexOf(argument[0]!, 1);
   return closing < 0 ? undefined : argument.slice(1, closing) + argument.slice(closing + 1);
+}
+
+/** A message separator belongs outside quoted text and expression brackets. */
+function assertionParts(input: string): { expression: string; detail?: string; detailOffset?: number } {
+  let quote: string | undefined, depth = 0;
+  for (let index = 0; index < input.length; index++) {
+    const char = input[index]!;
+    if (quote) {
+      if (char === '\\') index++;
+      else if (char === quote) quote = undefined;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if ('([{'.includes(char)) {
+      depth++;
+    } else if (')]}'.includes(char)) {
+      depth--;
+    } else if (char === ':' && depth === 0) {
+      const tail = input.slice(index + 1), detail = tail.trim();
+      return { expression: input.slice(0, index).trim(), detail, detailOffset: index + 1 + tail.length - tail.trimStart().length };
+    }
+  }
+  return { expression: input };
 }
 
 /** PlantUML Preprocessing, “Including files”.
@@ -103,7 +127,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
       );
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
-      throw new ExpressionFailure(error.message, start + error.offset, error.limit);
+      throw new ExpressionFailure(error.message, start + error.offset, error.limit, error.hint);
     }
   }
 
@@ -114,12 +138,24 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
       return failure(error.message, origin(row, offset + error.offset), trace,
-        error.limit ? 'text-unsupported' : 'text-syntax');
+        error.limit ? 'text-unsupported' : 'text-syntax', error.hint);
     }
   }
 
   const expressionStart = (row: ReaderLine, expression: string) =>
     expression ? row.raw.lastIndexOf(expression) : row.raw.trimEnd().length;
+
+  function recordLog(text: string, token: SourceLocation, trace: SourceLocation[], kind?: 'memory-dump'): void {
+    const available = limits.outputCharacters - logSize;
+    if (text.length + 1 > available) {
+      const variableLines = kind && text.indexOf('\n');
+      const hint = typeof variableLines === 'number' && variableLines >= 0 && variableLines + 1 <= available
+        ? 'Reduce variable data or memory-dump frequency.' : syntaxHint;
+      failure('Preprocessing logs exceed their character budget.', token, trace, 'text-unsupported', hint);
+    }
+    logSize += text.length + 1;
+    logs.push({ text, location: token, ...(kind && { kind }) });
+  }
 
   function* visit(rows: PhysicalLine[], trace: SourceLocation[]): Work<void> {
     const { nodes, error } = readProgram(rows);
@@ -166,7 +202,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
             variables.set(node.name, value);
           } catch (error) {
             if (!(error instanceof ExpressionFailure)) throw error;
-            failure(error.message, token, trace, error.limit ? 'text-unsupported' : 'text-syntax');
+            failure(error.message, token, trace, error.limit ? 'text-unsupported' : 'text-syntax', error.hint);
           }
           yield* execute(node.body, trace);
         }
@@ -178,6 +214,12 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
       const definition = /^!define\s+(\$?[A-Za-z_]\w*)(?![\w(])(.*)$/d.exec(trimmed);
       const undefine = /^!undef\s+(\$?[A-Za-z_]\w*)$/.exec(trimmed);
       const log = /^!log(?![A-Za-z0-9_])\s*(.*)$/d.exec(trimmed);
+      const dump = /^!dump_memory(?![A-Za-z0-9_])\s*(.*)$/.exec(trimmed);
+      const assertion = /^!assert(?![A-Za-z0-9_])\s*(.*)$/d.exec(trimmed);
+      const exact = /^!(log|assert|dump_memory)(?![A-Za-z0-9_])/i.exec(trimmed)?.[1];
+      if (exact && exact !== exact.toLowerCase() && !(assignment && exact.toLowerCase() === 'dump_memory'))
+        failure('This preprocessing command requires lowercase spelling.', token, trace, 'text-syntax',
+          `Use !${exact.toLowerCase()} with valid arguments; quote a complete classifier name when it collides with a command.`);
       const statement = /^!(include|includeurl|include_once|include_many|includesub)(?:\s+(.*)|$)/d.exec(trimmed);
       let name: string | undefined;
       try {
@@ -197,10 +239,22 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
         }
         if (log) {
           const message = interpolate(row, start + log.indices![1]![0], trace).map(line => line.raw).join('\n');
-          logSize += message.length + 1;
-          if (logSize > limits.outputCharacters)
-            failure('Preprocessing logs exceed their character budget.', token, trace, 'text-unsupported');
-          logs.push({ text: message, location: token });
+          recordLog(message, token, trace);
+          continue;
+        }
+        if (dump) {
+          const label = dump[1] ? ' ' + dump[1] : '';
+          recordLog(['memory dump' + label, ...variables.describe()].join('\n'), token, trace, 'memory-dump');
+          continue;
+        }
+        if (assertion) {
+          const startArgument = start + assertion.indices![1]![0];
+          const { expression, detail, detailOffset } = assertionParts(assertion[1]!);
+          if (!truth(evaluate(row, expression, startArgument, trace))) {
+            const message = detail ? displayValue(evaluate(row, detail, startArgument + detailOffset!, trace))
+              : 'Preprocessing assertion failed.';
+            failure(message, token, trace, 'text-syntax', 'Correct the input or assertion condition.');
+          }
           continue;
         }
         if (!statement) {
@@ -219,7 +273,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
         name = targetName(argument, pinned);
       } catch (error) {
         if (!(error instanceof ExpressionFailure)) throw error;
-        failure(error.message, origin(row, error.offset), trace, error.limit ? 'text-unsupported' : 'text-syntax');
+        failure(error.message, origin(row, error.offset), trace, error.limit ? 'text-unsupported' : 'text-syntax', error.hint);
       }
       const mode = statement[1]!;
       if (name === undefined) return failure('Unclosed include path.', token, trace);
@@ -294,7 +348,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
       variables = new VariableScope(options.variables);
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
-      failure(error.message, root, [], error.limit ? 'text-unsupported' : 'text-syntax');
+      failure(error.message, root, [], error.limit ? 'text-unsupported' : 'text-syntax', error.hint);
     }
     yield* visit(physicalLines(source, options.sourceName), []);
     return { ok: true, value: snapshot() };
