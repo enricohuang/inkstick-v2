@@ -154,7 +154,7 @@ export const EdgeSchema = z.strictObject({
     kind: z.enum(['deployment', 'implementation', 'residence']),
     visibility: VisibilitySchema.optional(),
   }).optional(),
-  style: z.strictObject({ line: z.enum(['solid', 'dashed']).optional() }).optional(),
+  style: z.strictObject({ line: z.enum(['solid', 'dashed']).optional(), hidden: z.boolean().optional() }).optional(),
   linkNotation: z.enum(linkNotations).optional(),
   realizationType: z.enum(['generic', 'interface']).optional(),
   endNotation: AssociationEndNotationSchema.optional(),

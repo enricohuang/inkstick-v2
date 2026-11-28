@@ -2,9 +2,10 @@ import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
   type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type ParticipantSchema,
-  type SequenceDiagram, type SequenceInput, type TimingDiagram, type TimingInput, type TimingPoint,
+  type SequenceDiagram, type SequenceInput, type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
 import { defaultRelation } from './registry.js';
+import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { parseModel } from './validate.js';
 
 /** Collect authored model data and apply the same defaults and checks as JSON. */
@@ -155,13 +156,19 @@ export class GraphBuilder {
     return this.connect(artifact, element, 'dependency', { ...options, implementationBinding: { kind: 'implementation' } });
   }
 
+  reside(element: string, component: string, visibility: Visibility = 'public', options: EdgeOptions = {}): this {
+    return this.connect(element, component, 'dependency', {
+      ...options, implementationBinding: { kind: 'residence', visibility },
+    });
+  }
+
   emptyView(): this {
     this.data.emptyView = true;
     return this;
   }
 
   build(): GraphDiagram {
-    return parseModel(this.data) as GraphDiagram;
+    return parseModel(lowerLegacyImplementationPlacement(this.data).input) as GraphDiagram;
   }
 
   toJSON(): GraphDiagram {

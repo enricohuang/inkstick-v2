@@ -42,3 +42,26 @@ rules. These checks do not evaluate guard text.
 
 See UML 1.4 and 1.5 §§2.12–2.13 and UML 2.5.1 §14.5.11.8.
 [OMG UML 1.4](https://www.omg.org/spec/UML/1.4/PDF) · [OMG UML 1.5](https://www.omg.org/spec/UML/1.5/PDF) · [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Legacy deployment, implementation and residence
+
+```sh
+node examples/legacy-implementation.mjs
+node examples/legacy-implementation.mjs --svg > legacy-deployment.svg
+```
+
+Under UML 1.4 and 1.5, a Component deploys to a Node, an Artifact
+implements a Component, and a resident has a separate visibility role
+on its Component. Builder methods `deploy`, `implementArtifact` and
+`reside` author these bindings explicitly. Nesting in a legacy builder
+adds the applicable hidden relationship. The model preserves that
+relationship if you edit its visual parent. Editing canonical JSON
+`parent` alone changes placement.
+
+Under UML 2, an Artifact deploys to a Node and can manifest a
+PackageableElement. Use an explicit binding. UML 1.x residence
+visibility is separate from namespace visibility.
+
+See UML 1.4 and 1.5 §§2.5.2.2, 2.5.2.12, 2.5.2.18, 2.5.2.29 and
+§§3.97.2–3.98.2, and UML 2.5.1 §§19.2–19.3, 19.5.4 and 19.5.9.
+[OMG UML 1.4](https://www.omg.org/spec/UML/1.4/PDF) · [OMG UML 1.5](https://www.omg.org/spec/UML/1.5/PDF) · [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)

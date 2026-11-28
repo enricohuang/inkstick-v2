@@ -396,6 +396,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
     const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
     const glyphByEdge = new Map(layout.interfaceGlyphs?.map(glyph => [glyph.edgeIndex, glyph]));
     layout.edges.forEach(({ edge, points }, index) => {
+      if (edge.style?.hidden) return;
       const { source, target, dashed } = edgeViewNotation(edge, nodesById.get(edge.to));
       const adornments = associationTerminalDisplay(edge);
       const sourceMarker = adornments?.source ? associationMarker(adornments.source) : source;

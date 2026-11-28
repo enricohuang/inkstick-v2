@@ -1,6 +1,7 @@
 import { notation, type Notation } from './registry.js';
 import { legacyStateMachinePolicy, modernStateMachinePolicy, type StateMachinePolicy } from './state-machine-policy.js';
 import { legacyActivityPolicy, modernActivityPolicy, type ActivityPolicy } from './activity-policy.js';
+import { legacyImplementationPolicy, modernImplementationPolicy, type ImplementationPolicy } from './implementation-policy.js';
 import type { DiagramType, GraphType, NodeKind, RelationKind } from './model.js';
 
 export const supportedUmlVersions = ['1.4', '1.5', '2.4.1', '2.5', '2.5.1'] as const;
@@ -29,6 +30,7 @@ export interface UmlProfile<V extends string = SupportedUmlVersion> {
 export interface UmlSemanticRules {
   readonly stateMachine: StateMachinePolicy;
   readonly activity: ActivityPolicy;
+  readonly implementation: ImplementationPolicy;
   readonly associationMultiplicity: RegExp;
   readonly multiplicityMode: 'range-set' | 'interval';
   readonly zeroMultiplicity: boolean;
@@ -71,6 +73,7 @@ export const umlProfiles = {
 const uml2Rules: UmlSemanticRules = {
   stateMachine: modernStateMachinePolicy,
   activity: modernActivityPolicy,
+  implementation: modernImplementationPolicy,
   forbidsSynchronizationConditions: (source, target) => source === 'fork' || target === 'join',
   associationMultiplicity: /^(\*|\d+|\d+\.\.(\d+|\*))$/,
   multiplicityMode: 'interval', zeroMultiplicity: true, compositeUpper: 'at-most-one',
@@ -80,6 +83,7 @@ const legacyRules: UmlSemanticRules = {
   ...uml2Rules,
   stateMachine: legacyStateMachinePolicy,
   activity: legacyActivityPolicy,
+  implementation: legacyImplementationPolicy,
   associationMultiplicity: /^\s*(?:\*|\d+(?:\s*\.\.\s*(?:\d+|\*))?)(?:\s*,\s*(?:\*|\d+(?:\s*\.\.\s*(?:\d+|\*))?))*\s*$/,
   multiplicityMode: 'range-set', zeroMultiplicity: false, singleOperandFragments: [],
 };
@@ -88,13 +92,13 @@ const legacyNotation: Record<GraphType, Notation> = {
   component: {
     ...notation.component,
     nodes: ['component', 'artifact', 'package', 'interface', 'provided-interface', 'class', 'datatype',
-      'enumeration', 'object', 'association', 'association-class'],
+      'enumeration', 'object', 'association', 'association-class', 'group'],
     edges: notation.component.edges.filter(kind => !['assembly', 'connector', 'delegation'].includes(kind)),
   },
   deployment: {
     ...notation.deployment,
     nodes: [...notation.deployment.nodes.filter(kind => kind !== 'execution-environment'),
-      'class', 'interface', 'datatype', 'enumeration', 'object'],
+      'class', 'interface', 'datatype', 'enumeration', 'object', 'association', 'association-class', 'group'],
     edges: [...notation.deployment.edges, 'composition'],
   },
   package: { ...notation.package, edges: ['dependency', 'realization'] },

@@ -348,7 +348,7 @@ export function validateModel(input: unknown): ValidationResult {
   if (!diagram.nodes.length && !diagram.title && !diagram.description && !diagram.emptyView) {
     add('empty-diagram', 'nodes', 'Add at least one node.', 'Use emptyView: true only for an intentional empty graph body.');
   }
-  diagnostics.push(...implementationDiagnostics(diagram, nodes));
+  diagnostics.push(...implementationDiagnostics(diagram, nodes, backend.rules.implementation));
   return { ok: diagnostics.length === 0, diagram, diagnostics };
 }
 
