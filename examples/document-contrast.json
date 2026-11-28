@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "type": "class",
+  "pageStyle": { "background": "#edf5f7" },
+  "title": "Dispatch record",
+  "titleStyle": { "text": { "color": { "kind": "conditional-color", "light": "#092847", "dark": "#fff3b7" } } },
+  "legend": {
+    "text": "Each crate has one dispatch record.",
+    "frameStyle": { "background": "#193954", "color": "#5e8493", "width": 2 },
+    "style": { "text": { "color": { "kind": "conditional-color", "light": "#092847", "dark": "#fff3b7" } } }
+  },
+  "nodes": [{ "id": "Dispatch", "kind": "class" }, { "id": "Crate", "kind": "class" }],
+  "edges": [{ "kind": "association", "from": "Dispatch", "to": "Crate" }]
+}

@@ -6,11 +6,12 @@ import { svgBackgroundPaint } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { documentPattern } from './document-pattern.js';
-import type { BackgroundPaint, FrameStyle, TextFormat } from '../model.js';
+import type { BackgroundPaint, FrameStyle, TextColor, TextFormat, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { styledCaption } from './rich-layout.js';
 import { richSvg } from './rich-svg.js';
+import { resolveTextColor } from './text-color.js';
 
 export interface Point { x: number; y: number; }
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'open' | 'diamond' | 'diamond-filled';
@@ -26,6 +27,11 @@ function seedHash(key: string, initial: number): number {
 
 /** Geometry consumed by both the vector renderer and terminal cell surface. */
 export type DrawingSurface = Omit<Canvas, 'svg'>;
+export interface TextPaint {
+  color: TextColor;
+  background?: BackgroundPaint;
+  contrastBackground?: TextStyle['contrastBackground'];
+}
 
 export class Canvas {
   private readonly generator = rough.generator();
@@ -228,14 +234,16 @@ export class Canvas {
   text(
     value: string, x: number, top: number, size = FONT_SIZE,
     align: 'left' | 'center' | 'right' = 'center',
-    { textFormat, structured, typography, legacyTextColor, ...style }: {
+    { textFormat, structured, typography, textPaint, legacyTextColor, ...style }: {
       italic?: boolean; underline?: boolean; textFormat?: TextFormat; structured?: boolean; typography?: RichStyle;
-      legacyTextColor?: string;
+      textPaint?: TextPaint; legacyTextColor?: string;
     } = {},
   ): void {
     const metrics = textMetricsFor(this.backend.text, textFormat);
-    const defaults = typography && legacyTextColor && typography.color === undefined
-      ? { ...typography, color: documentPaletteStroke(legacyTextColor, this.backend.id) } : typography;
+    const color = textPaint ? resolveTextColor(textPaint.color, this.pageBackground ?? paper.background,
+      textPaint.contrastBackground === 'page' ? undefined : textPaint.background)
+      : legacyTextColor ? documentPaletteStroke(legacyTextColor, this.backend.id) : undefined;
+    const defaults = typography && color !== undefined ? { ...typography, color } : typography;
     const layout = defaults ? styledCaption(value, metrics, size, defaults, structured)
       : (structured ? metrics.richBlock?.(value, size, style) : undefined) ?? metrics.richLine?.(value, size, style);
     if (layout?.marked) {

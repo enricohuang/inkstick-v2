@@ -232,11 +232,17 @@ export type FrameStyle = z.infer<typeof FrameStyleSchema>;
 
 export const TextAlignmentSchema = z.enum(['left', 'center', 'right']);
 export type TextAlignment = z.infer<typeof TextAlignmentSchema>;
+export const ConditionalTextColorSchema = z.strictObject({
+  kind: z.literal('conditional-color'), light: ColorSchema, dark: ColorSchema,
+}).meta({ id: 'ConditionalTextColor' });
+export const TextColorSchema = z.union([ColorSchema, ConditionalTextColorSchema]).meta({ id: 'TextColor' });
+export type TextColor = z.infer<typeof TextColorSchema>;
 const FontNameSchema = z.string().min(1).max(200)
   .refine(value => value.trim() === value && !/[\x00-\x1f\x7f<>]/.test(value),
     'Use a nonblank font family name without control characters or markup.').meta({ id: 'FontName' });
 export const TextStyleSchema = z.strictObject({
-  color: ColorSchema.optional(),
+  color: TextColorSchema.optional(),
+  contrastBackground: z.enum(['surface', 'page']).optional(),
   size: z.number().nonnegative().max(2147483647).optional(),
   bold: z.boolean().optional(),
   italic: z.boolean().optional(),

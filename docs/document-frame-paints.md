@@ -42,7 +42,7 @@ npm run examples -- document-frame-patterns
 ```
 
 Use `titleStyle.text` or a block’s `style.text` for lettering. It
-accepts a scalar color, size, bold and italic settings, a portable
+accepts a color, size, bold and italic settings, a portable
 font name, and text alignment within the measured box. Use `mono` or
 `Courier New` for the bundled monospaced face. A size of zero
 suppresses ordinary glyphs while keeping the measured document row.
@@ -55,3 +55,26 @@ npm run examples -- document-typography
 ```
 
 [Typography example](../examples/document-typography.json)
+
+A `conditional-color` selects `light` lettering on a light background
+and `dark` lettering on a dark background. Each branch is a literal
+color. The lettering uses its frame’s background when present. A fully
+transparent frame inherits the page. Set `contrastBackground` to
+`"page"` to always use the page. A scalar background with partial alpha
+is evaluated over white. Gradients always select the `dark` branch.
+Inline Creole colors can still override the default. [PlantUML Colors, Automatic Font Color](https://plantuml.com/color)
+
+```json
+{
+  "text": {
+    "color": { "kind": "conditional-color", "light": "#092847", "dark": "#fff3b7" }
+  }
+}
+```
+
+The [contrast example](../examples/document-contrast.json) uses the same
+conditional color for the title and legend over different backgrounds.
+
+```sh
+npm run examples -- document-contrast
+```

@@ -1,11 +1,10 @@
 import type { Diagram, DocumentText, FrameStyle, TextFormat } from '../model.js';
-import { colorHex } from '../colors.js';
 import { fontFamily, type RichStyle } from '../rich-text.js';
 import { pageInsets, resolvePageStyle } from './page-style.js';
 import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
 import { drawMainframe, measureMainframe, type MainframeLayout } from './mainframe.js';
 import { hasDocumentFrame } from './document-frame.js';
-import type { DrawingSurface } from './canvas.js';
+import type { DrawingSurface, TextPaint } from './canvas.js';
 import { styledCaption } from './rich-layout.js';
 import { FONT_SIZE, measureCaptionRows, textMetricsFor, wrapMeasured, type TextMetrics } from './text.js';
 
@@ -18,6 +17,7 @@ interface TextBlock {
   framed?: boolean;
   frameStyle?: FrameStyle;
   typography?: RichStyle;
+  textPaint?: TextPaint;
   legacyTextColor?: string;
   textFormat?: TextFormat;
   rowHeights?: number[];
@@ -43,7 +43,6 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   const fontSize = metrics.terminal && style ? 16 : style?.size ?? ordinarySize;
   const minimumRow = Math.max(26, Math.ceil(fontSize * 1.45));
   const typography: RichStyle | undefined = (style || legacyFrame.color) && !metrics.terminal ? {
-    color: style?.color && colorHex(style.color),
     font: style?.font && fontFamily(style.font, 0), bold: style?.bold, italic: style?.italic,
   } : undefined;
   const structured = typography && metrics.richBlock?.(block.text, fontSize, typography);
@@ -64,6 +63,9 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
     alignment: block.alignment, textAlignment: block.textAlignment ?? style?.alignment ?? (role === 'legend' ? 'left' : block.alignment),
     ...(Object.keys(frameStyle).length && { frameStyle }),
     ...(typography && { typography }),
+    ...(style?.color !== undefined && { textPaint: {
+      color: style.color, contrastBackground: style.contrastBackground, background: frameStyle.background,
+    } }),
     ...(legacyFrame.color && { legacyTextColor: legacyFrame.color }),
     ...(block.textFormat && { textFormat: block.textFormat }),
     ...(rows.some(row => row.structured) && { structured: true }),
@@ -197,7 +199,8 @@ export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document
       let y = block.y + (block.fontSize !== undefined ? padding : 8);
       block.lines.forEach((line, index) => {
         canvas.text(line, x, y, size, align, {
-          textFormat: block.textFormat, structured: block.structured, typography: block.typography, legacyTextColor: block.legacyTextColor,
+          textFormat: block.textFormat, structured: block.structured, typography: block.typography,
+          textPaint: block.textPaint, legacyTextColor: block.legacyTextColor,
         });
         y += block.rowHeights?.[index] ?? size + 9;
       });
