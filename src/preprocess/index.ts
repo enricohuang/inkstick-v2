@@ -8,6 +8,7 @@ import { readProgram, type ProgramNode } from './program.js';
 import { PreprocessRuntime, runtimeBuiltinNames } from './runtime.js';
 import { displayValue } from './json-values.js';
 import { VariableScope } from './variables.js';
+import { webIncludeLimits } from './web.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeRequest, type IncludeSource,
   type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult } from './types.js';
 
@@ -31,6 +32,11 @@ export const preprocessingCapabilities = {
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
   receipts: ['log', 'dump_memory', 'assert'],
+  async: {
+    apis: ['preprocessTextAsync', 'compileTextAsync', 'compileDocumentSetAsync'],
+    resolver: 'createWebIncludeResolver', scope: 'SDK', limits: webIncludeLimits,
+    reference: 'docs/preprocessing.md#use-http-modules-in-the-sdk',
+  },
   limits: { defaults, maximum },
   reference: 'docs/preprocessing.md',
 } as const;
@@ -293,6 +299,8 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
         if (error instanceof AsyncResolverRequired)
           return failure(error.message, token, trace, 'text-unsupported',
             'Use preprocessTextAsync, compileTextAsync or compileDocumentSetAsync with this resolver.');
+        if (error instanceof ExpressionFailure && error.limit)
+          return failure(error.message, token, trace, 'text-unsupported', error.hint);
         return failure(`Cannot read resource ${target}: ${error instanceof Error ? error.message : String(error)}`,
           token, trace, 'text-syntax', 'Check the resource path, archive integrity or resolver.');
       }

@@ -109,6 +109,42 @@ search and normalize captions before parsing diagrams.
 Use the [source escapes](display-controls.md) to write literal variable
 spellings and split authored rows into independent diagram statements.
 
+## Use HTTP modules in the SDK
+
+Use `createWebIncludeResolver()` as the `include` option to
+`preprocessTextAsync`, `compileTextAsync` or `compileDocumentSetAsync`.
+The resolver normalizes HTTP and HTTPS URLs. A redirected module's final
+URL gives nested includes their relative base and appears in diagnostics.
+Named wrapper selectors, index selectors and subparts also work on these
+modules. Once compiled, pass the canonical model to rendering.
+
+```sh
+node examples/preprocess-web-include.mjs output/web-module.svg
+```
+
+The example starts its own loopback server, follows a redirect and compiles
+a relative include. Use `createMemoryIncludeResolver` to snapshot a supplied
+bundle of URL-named files for deterministic source transport.
+
+`createWebIncludeResolver({ headers, timeoutMs, fetch })` accepts optional
+headers, a timeout in milliseconds and an injected Fetch implementation.
+It copies supplied headers and sends them until the first cross-origin
+redirect. Use headers for authentication and keep credentials out of URLs.
+
+| Setting | Behavior |
+| --- | --- |
+| Byte limit | 4,000,000 bytes, checked before and during streaming |
+| Redirect limit | Five HTTP(S) redirects |
+| Timeout | 15 seconds by default, configurable from 1 to 300,000 ms |
+| Cache | 256 normalized URL snapshots, with shared concurrent requests and least-recently-used eviction |
+| Failure | Missing resources produce a located diagnostic, and failed requests can be retried |
+| Encoding | UTF-8 with fatal decoding for invalid input |
+
+SDK callers opt in by supplying the resolver. MCP callers pass supplied
+module text as described below. [PlantUML Preprocessing](https://plantuml.com/preprocessing) ·
+[Fetch §4.5](https://fetch.spec.whatwg.org/#http-redirect-fetch) ·
+[URL §§4.4 and 4.7](https://url.spec.whatwg.org/#urls)
+
 ## Supply modules to MCP
 
 In `inkstick_validate` or `inkstick_render`, pass `preprocess: { sourceName,
