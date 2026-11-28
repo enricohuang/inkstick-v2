@@ -266,6 +266,10 @@ export const DocumentTextSchema = z.strictObject({
   textFormat: displayTextFormat.optional(),
 }).meta({ id: 'DocumentText' });
 export type DocumentText = z.infer<typeof DocumentTextSchema>;
+export const DocumentLegendSchema = DocumentTextSchema.extend({
+  position: z.enum(['top', 'bottom']).default('bottom'),
+}).meta({ id: 'DocumentLegend' });
+export type DocumentLegend = z.infer<typeof DocumentLegendSchema>;
 
 const common = {
   version: z.literal(1).default(1),
@@ -276,6 +280,8 @@ const common = {
   titleAlignment: textAlignment.default('center'),
   header: DocumentTextSchema.optional(),
   footer: DocumentTextSchema.optional(),
+  caption: DocumentTextSchema.optional(),
+  legend: DocumentLegendSchema.optional(),
   theme: z.literal('paper').default('paper'),
   seed: z.number().int().min(1).max(2147483647).default(23),
   exportOptions: ExportOptionsSchema.optional(),

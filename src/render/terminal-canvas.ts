@@ -171,6 +171,10 @@ export class TerminalCanvas implements DrawingSurface {
     this.rectangle(0, 0, width, height, 'document:page-border', dashed);
   }
 
+  legendFrame(x: number, y: number, width: number, height: number): void {
+    this.rectangle(x, y, width, height, 'document:legend');
+  }
+
   roundedRectangle(x: number, y: number, width: number, height: number, _radius: number, key: string): void {
     this.rectangle(x, y, width, height, key);
   }

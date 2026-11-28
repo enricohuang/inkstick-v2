@@ -1,4 +1,4 @@
-import type { SequenceDiagram, SequenceEvent, SequencePageBreak } from './model.js';
+import type { DocumentText, SequenceDiagram, SequenceEvent, SequencePageBreak } from './model.js';
 
 /** A page boundary follows event traversal order, including operand scopes. */
 export function sequencePageBreaks(events: readonly SequenceEvent[]): SequencePageBreak[] {
@@ -18,7 +18,7 @@ export function sequencePageBreaks(events: readonly SequenceEvent[]): SequencePa
 
 /** Page variables are evaluated only in selected presentation views. */
 export function sequenceHasPageTemplates(diagram: SequenceDiagram): boolean {
-  return [diagram.title, diagram.header?.text, diagram.footer?.text].some(text =>
+  return [diagram.title, diagram.header?.text, diagram.footer?.text, diagram.caption?.text, diagram.legend?.text].some(text =>
     text !== undefined && /%(?:page|lastpage)%/.test(text));
 }
 
@@ -26,9 +26,12 @@ export function sequencePageDiagram(
   diagram: SequenceDiagram, number: number, count: number, title?: string,
 ): SequenceDiagram {
   const interpolate = (text: string) => text.replaceAll('%page%', String(number)).replaceAll('%lastpage%', String(count));
+  const block = <T extends DocumentText>(value: T): T => ({ ...value, text: interpolate(value.text) });
   return {
     ...diagram, title: interpolate(number === 1 ? diagram.title : title ?? ''),
-    ...(diagram.header && { header: { ...diagram.header, text: interpolate(diagram.header.text) } }),
-    ...(diagram.footer && { footer: { ...diagram.footer, text: interpolate(diagram.footer.text) } }),
+    ...(diagram.header && { header: block(diagram.header) }),
+    ...(diagram.footer && { footer: block(diagram.footer) }),
+    ...(diagram.caption && { caption: block(diagram.caption) }),
+    ...(diagram.legend && { legend: block(diagram.legend) }),
   };
 }

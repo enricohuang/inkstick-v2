@@ -212,3 +212,6 @@ around measured document regions before physical export sizing.
 
 [Page borders](page-borders.md) add a seeded solid, dashed, or gradient
 outline around the full sheet in every canonical family.
+
+[Document captions and legends](document-captions.md) add measured
+annotations outside the drawing and repeat them across Sequence views.

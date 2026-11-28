@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Inventory handoff",
+  "legend": {
+    "text": "Solid lines show requests.\nDashed lines show replies.",
+    "position": "top",
+    "alignment": "right"
+  },
+  "caption": { "text": "Figure 1. The inventory handoff.", "alignment": "left" },
+  "participants": [{ "id": "Clerk" }, { "id": "Warehouse" }],
+  "events": [
+    { "type": "message", "from": "Clerk", "to": "Warehouse", "label": "Request current count" },
+    { "type": "message", "from": "Warehouse", "to": "Clerk", "label": "Confirm available units", "kind": "reply" }
+  ]
+}

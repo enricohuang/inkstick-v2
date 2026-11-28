@@ -53,6 +53,12 @@
         "footer": {
           "$ref": "#/$defs/DocumentText"
         },
+        "caption": {
+          "$ref": "#/$defs/DocumentText"
+        },
+        "legend": {
+          "$ref": "#/$defs/DocumentLegend"
+        },
         "theme": {
           "default": "paper",
           "type": "string",
@@ -1019,6 +1025,12 @@
         "footer": {
           "$ref": "#/$defs/DocumentText"
         },
+        "caption": {
+          "$ref": "#/$defs/DocumentText"
+        },
+        "legend": {
+          "$ref": "#/$defs/DocumentLegend"
+        },
         "theme": {
           "default": "paper",
           "type": "string",
@@ -1169,6 +1181,12 @@
         },
         "footer": {
           "$ref": "#/$defs/DocumentText"
+        },
+        "caption": {
+          "$ref": "#/$defs/DocumentText"
+        },
+        "legend": {
+          "$ref": "#/$defs/DocumentLegend"
         },
         "theme": {
           "default": "paper",
@@ -1571,6 +1589,51 @@
           "enum": [
             "plain",
             "creole"
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "DocumentLegend": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "alignment": {
+          "default": "center",
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "textAlignment": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "textFormat": {
+          "type": "string",
+          "enum": [
+            "plain",
+            "creole"
+          ]
+        },
+        "position": {
+          "default": "bottom",
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom"
           ]
         }
       },

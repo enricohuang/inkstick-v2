@@ -87,6 +87,13 @@ export class Canvas {
     this.group('data-page-border="true"', () => this.draw(outline));
   }
 
+  legendFrame(x: number, y: number, width: number, height: number): void {
+    const stroke = this.backend.id === 'excalidraw' ? '#343a40' : '#566478';
+    this.draw(this.generator.rectangle(x, y, width, height, this.options('document:legend', {
+      type: 'rectangle', width, height,
+    }, { stroke })));
+  }
+
   inkRectangle(x: number, y: number, width: number, height: number, radius: number): void {
     this.parts.push(`<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" fill="${this.backend.ink}"/>`);
   }
