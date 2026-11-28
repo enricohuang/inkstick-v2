@@ -1,4 +1,5 @@
 import { TextPageStyles } from './text-page-style.js';
+import type { TextPageBorderSettings } from './text-page-border.js';
 import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
@@ -100,10 +101,11 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : object ? 'object' : packages ? 'package' : classArrow || interfaceOnly ? 'class' : undefined;
 }
 
-export function compileStructural(lines: readonly string[], type: StructuralTextFamily, allowEmptyPage = false): TextCompilation {
+export function compileStructural(lines: readonly string[], type: StructuralTextFamily, allowEmptyPage = false,
+  borderSettings?: TextPageBorderSettings): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
-  const pageStyles = new TextPageStyles(lines, sourceMap);
+  const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings });
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const scope: { index: number; location: SourceLocation }[] = [];

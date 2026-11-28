@@ -6,6 +6,7 @@ import type { SourceMap } from './text-source.js';
 
 type BorderField = 'color' | 'width';
 interface BorderSetting { value: string; location: SourceLocation }
+export type TextPageBorderSettings = Partial<Record<BorderField, BorderSetting>>;
 const open = /^skinparam\s+diagram(<<[^<>]+>>)?\s*\{$/id;
 const flat = /^skinparam\s+diagram(bordercolor|borderthickness)(<<[^<>]+>>)?(?:\s+(.*))?$/id;
 const property = /^([a-z][a-z0-9-]*)(<<[^<>]+>>)?\s+(.+)$/id;
@@ -23,11 +24,10 @@ export const isPageBorderDirective = (line: string): boolean => flat.test(line);
  * a later usable color replace an earlier conditional stroke.
  * https://plantuml.com/skinparam */
 export class TextPageBorder {
-  private readonly settings: Partial<Record<BorderField, BorderSetting>> = {};
   error?: Diagnostic;
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
-    private readonly diagnostics: Diagnostic[]) {}
+    private readonly diagnostics: Diagnostic[], private readonly settings: TextPageBorderSettings = {}) {}
 
   read(statement: string, location: SourceLocation): boolean {
     const match = flat.exec(statement);

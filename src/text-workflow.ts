@@ -55,7 +55,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const edges: NonNullable<GraphInput['edges']> = [];
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
-  const pageStyles = new TextPageStyles(lines, sourceMap, true);
+  const pageStyles = new TextPageStyles(lines, sourceMap, { workflowMargin: true });
   let tails: Tail[] = [];
   const conditionals: Conditional[] = [];
   const diagnostics: Diagnostic[] = [];

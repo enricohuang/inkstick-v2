@@ -49,3 +49,12 @@ a nested color with a later global thickness.
 ```sh
 npm run examples -- page-border-source
 ```
+
+A structural `newpage` carries the latest color and width into the next
+sheet in the same source envelope. A new envelope starts with its own
+settings. Logical Sequence pages each draw the outline. Try the
+[two-sheet Class source](../examples/page-border-sheets.ink).
+
+```sh
+node dist/cli.js render examples/page-border-sheets.ink --format svg --output-dir output/review-sheets
+```

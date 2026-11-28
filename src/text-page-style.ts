@@ -1,5 +1,5 @@
 import { backgroundValue } from './text-colors.js';
-import { isPageBorderBlock, isPageBorderDirective, TextPageBorder } from './text-page-border.js';
+import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type PageStyle, type StyleRule } from './model.js';
 import type { SourceMap } from './text-source.js';
@@ -57,8 +57,8 @@ export class TextPageStyles {
   private readonly border: TextPageBorder;
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
-    private readonly workflowMargin = false) {
-    this.border = new TextPageBorder(lines, map, this.diagnostics);
+    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings } = {}) {
+    this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
   }
 
   read(statement: string, location: SourceLocation): boolean {
@@ -215,7 +215,7 @@ export class TextPageStyles {
     let spacing = margin ?? 0;
     // The compact Activity/Flowchart dialect uses half the authored
     // document distances. Canonical input remains in logical pixels.
-    if (this.workflowMargin) {
+    if (this.options.workflowMargin) {
       const { top, right, bottom, left } = typeof spacing === 'number'
         ? { top: spacing, right: spacing, bottom: spacing, left: spacing } : spacing;
       spacing = { top: top / 2, right: right / 2, bottom: bottom / 2, left: left / 2 };

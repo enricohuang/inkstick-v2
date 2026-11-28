@@ -3,6 +3,7 @@ import { preprocessText, preprocessTextAsync, type AsyncPreprocessOptions, type 
 import { expandedLocation, locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
 import { rememberAuthoring } from './authoring-context.js';
 import { splitStructuralPages } from './text-source-pages.js';
+import type { TextPageBorderSettings } from './text-page-border.js';
 import { z } from 'zod';
 import { compileText, compileTextBody, maxTextLength, sourceLines, sourceLocation, type SourceMap, type TextDiagramInput } from './text.js';
 import { scopedReaderText } from './text-source.js';
@@ -90,6 +91,10 @@ function* compilePacket(
       continue;
     }
     const pages = split?.pages ?? [{ source: reader, family: undefined, start: undefined }];
+    // Structural newpage carries the latest global border declarations
+    // within this envelope. Their reader coordinates still refer to the
+    // full source rows, including any masked and preprocessed lines.
+    const borderSettings: TextPageBorderSettings | undefined = split ? {} : undefined;
     for (const [pageIndex, page] of pages.entries()) {
       const id = 'document-' + (index + 1);
       const prefix = 'documents.' + index++;
@@ -97,7 +102,7 @@ function* compilePacket(
         ...document.start, ...(expanded ? expandedLocation(page.start, expanded)
           : { line: page.start.line + document.lineOffset, column: page.start.column }),
       } }) };
-      const compiled = compileTextBody(page.source, page.family);
+      const compiled = compileTextBody(page.source, page.family, borderSettings);
       const located = expanded ? locatePreprocessed(compiled, expanded, source, options.sourceName)
         : locateSourceEnvelope(compiled, planned, lines);
       const path = (value: string) => prefix + '.diagram' + (value === '$' ? '' : '.' + value);
