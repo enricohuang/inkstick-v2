@@ -354,3 +354,4 @@ explicit view occurrences. The result keeps a source origin for every
 authored record and preserves canonical JSON for the existing validators
 and renderers.
 [Locker declarations](../examples/semantic/locker-authoring.mjs)
+[Typed native authoring guide](native-js-authoring.txt)

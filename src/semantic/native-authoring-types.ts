@@ -182,6 +182,29 @@ export type NativeAuthoringProfileImport = Omit<NativeAuthoringNamed, 'name'> & 
   | { readonly kind: 'package-import' }
   | { readonly kind: 'element-import'; readonly as?: string }
 );
+export type NativeAuthoringTagValue =
+  | string
+  | boolean
+  | { readonly integer: string }
+  | { readonly real: string }
+  | { readonly unlimited: '*' }
+  | { readonly element: NativeAuthoringReference };
+export interface NativeAuthoringStereotypeInstance extends Omit<NativeAuthoringNamed, 'name'> {
+  readonly stereotype: NativeAuthoringReference;
+  readonly base: NativeAuthoringReference;
+  readonly baseProperties: readonly NativeAuthoringReference[];
+  readonly values?: readonly {
+    readonly property: NativeAuthoringReference;
+    readonly values: readonly NativeAuthoringTagValue[];
+  }[];
+}
+export interface NativeAuthoringProfileApplication extends Omit<NativeAuthoringNamed, 'name'> {
+  readonly kind: 'profile-application';
+  readonly package: NativeAuthoringReference;
+  readonly profile: NativeAuthoringReference;
+  readonly isStrict?: boolean;
+  readonly instances?: readonly NativeAuthoringStereotypeInstance[];
+}
 export type NativeAuthoringDeclaration =
   | NativeAuthoringPackage
   | NativeAuthoringClassifier
@@ -190,7 +213,8 @@ export type NativeAuthoringDeclaration =
   | NativeAuthoringGeneralization
   | NativeAuthoringRealization
   | NativeAuthoringTemplateBinding
-  | NativeAuthoringProfile;
+  | NativeAuthoringProfile
+  | NativeAuthoringProfileApplication;
 
 export interface NativeAuthoringEndSelector {
   readonly end: NativeAuthoringReference;
@@ -229,6 +253,7 @@ export interface NativeUmlResourcesDeclaration {
   readonly views?: readonly NativeAuthoringView[];
 }
 export interface NativeUmlAuthoringOptions {
+  readonly completeProfileApplications?: boolean;
   readonly maxAuthoringSteps?: number;
   readonly maxReferenceFacts?: number;
   readonly maxClassifierSteps?: number;
@@ -248,12 +273,20 @@ export interface NativeAuthoringOrigin {
   readonly role?: string;
   readonly source?: NativeAuthoringSource;
 }
+export interface NativeAuthoringStereotypeInstanceBinding {
+  readonly alias: string;
+  readonly instance: UmlModelIdentity;
+  readonly stereotype: UmlModelIdentity;
+  readonly path: string;
+  readonly source?: NativeAuthoringSource;
+}
 export interface NativeUmlAuthoringResult {
   readonly format: 'inkstick.native-authoring-result';
   readonly version: 1;
   readonly workspace: UmlModelWorkspace;
   readonly aliases: readonly NativeAuthoringBinding[];
   readonly origins: readonly NativeAuthoringOrigin[];
+  readonly stereotypeApplications?: readonly NativeAuthoringStereotypeInstanceBinding[];
   readonly work: { readonly maxAuthoringSteps: number; readonly usedAuthoringSteps: number };
   readonly fullModelValidation: false;
 }

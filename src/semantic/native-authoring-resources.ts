@@ -91,6 +91,7 @@ export function authorNativeResources(
     }
   for (const local of contexts.slice(1)) {
     c.origins.push(...local.origins);
+    c.profileApplications.push(...local.profileApplications);
     c.expandedProfiles ||= local.expandedProfiles;
   }
   return [

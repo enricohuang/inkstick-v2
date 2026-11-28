@@ -155,3 +155,7 @@ Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer
 measures the captions and stacks intersecting labels when needed.
 [Exact caption example](../examples/timing-exact-captions.json)
+
+Typed native declarations cover the structural subset described in the
+[native authoring guide](native-js-authoring.txt). They use qualified native
+roles for associations, template formals and Profile applications.

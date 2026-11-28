@@ -8,11 +8,13 @@ import {
   type UmlModelAtom,
   type UmlModelResource,
 } from './resources.js';
+import type { AuthoringProfileApplicationDraft } from './native-authoring-profile-applications.js';
 import type {
   NativeAuthoringBinding,
   NativeAuthoringOrigin,
   NativeAuthoringReference,
   NativeAuthoringSource,
+  NativeAuthoringStereotypeInstanceBinding,
   NativeUmlAuthoringOptions,
 } from './native-authoring-types.js';
 import type { UmlModelIdentity } from './ownership.js';
@@ -58,6 +60,8 @@ export class NativeAuthoringContext {
   readonly origins: NativeAuthoringOrigin[] = [];
   readonly libraries: UmlModelResource[] = [];
   readonly pending: (() => void)[] = [];
+  readonly profileApplications: AuthoringProfileApplicationDraft[] = [];
+  readonly stereotypeApplications: NativeAuthoringStereotypeInstanceBinding[] = [];
   readonly symbols = new Map<string, NativeAuthoringBinding[]>();
   readonly catalog = getUmlMetamodelCatalog('2.5.1');
   readonly max: number;

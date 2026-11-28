@@ -3,6 +3,8 @@ import { semanticResourceUriSchema, SemanticDataError } from './resources.js';
 import { SemanticWorkspaceBindings, type UmlAssociationEndSelector, type UmlModelWorkspace } from './workspace.js';
 import { immutableData } from './immutable.js';
 import { NativeAuthoringContext, authoringAliasSchema, authoringId, authoringReferenceSchema } from './native-authoring-context.js';
+import { finishNativeAuthoringProfiles } from './native-authoring-profile-applications.js';
+import { NativeProfileApplicationIndex } from './profile-applications.js';
 import { authorNativeResources } from './native-authoring-resources.js';
 import type {
   NativeUmlResourcesDeclaration, NativeUmlWorkspaceDeclaration, NativeUmlAuthoringOptions, NativeUmlAuthoringResult,
@@ -48,6 +50,9 @@ export function buildNativeUmlWorkspace(
   options: NativeUmlAuthoringOptions = {},
 ): NativeUmlAuthoringResult {
   const c = new NativeAuthoringContext(options);
+  if (options.completeProfileApplications !== undefined && typeof options.completeProfileApplications !== 'boolean')
+    c.fail('malformed-transport', 'native-authoring-options', '/options/completeProfileApplications',
+      'Use an explicit Boolean complete-profile publication policy.');
   c.passive(input);
   const spec = c.parse(z.union([specification, resourcesSpecification]), input, '');
   const resources = authorNativeResources(
@@ -115,11 +120,19 @@ export function buildNativeUmlWorkspace(
     views,
   };
   try {
+    workspace = { ...workspace, model: finishNativeAuthoringProfiles(c, workspace.model) };
     workspace = new SemanticWorkspaceBindings(workspace, {
       maxReferenceFacts: options.maxReferenceFacts,
       maxClassifierSteps: options.maxClassifierSteps,
       maxTemplateBindings: options.maxTemplateBindings,
     }).document;
+    if (options.completeProfileApplications === true)
+      new NativeProfileApplicationIndex(workspace.model, {
+        maxSteps: options.maxClassifierSteps,
+        maxReferenceFacts: options.maxReferenceFacts,
+        completeApplications: true,
+        consumeWork: () => c.spend(),
+      }).assertApplications();
   } catch (error) {
     if (!(error instanceof SemanticDataError)) throw error;
     throw new SemanticDataError(error.diagnostics.map(diagnostic => {
@@ -135,6 +148,7 @@ export function buildNativeUmlWorkspace(
   return immutableData({
     format: 'inkstick.native-authoring-result', version: 1, workspace,
     aliases: c.aliases, origins: c.origins,
+    ...(c.stereotypeApplications.length ? { stereotypeApplications: c.stereotypeApplications } : {}),
     work: { maxAuthoringSteps: c.max, usedAuthoringSteps: c.used }, fullModelValidation: false,
   });
 }

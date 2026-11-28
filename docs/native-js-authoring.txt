@@ -68,3 +68,22 @@ extends and optionally its lower bound. Use baseLower 0 for each candidate
 when a Stereotype extends more than one metaclass. The ExtensionEnd's
 required flag is a separate rule. See UML 2.5.1 §§12.3.3.4, 12.3.3.6–7
 and 12.4.9.6.
+
+PROFILE APPLICATIONS
+
+    node examples/semantic/locker-profile-application-authoring.mjs
+    node examples/semantic/locker-profile-application-authoring.mjs --svg > audited.svg
+
+Declare a Profile application with the aliases of its Package and Profile.
+Each instance supplies a Stereotype available to that Profile, a base
+element and an array containing its single active base Property alias.
+Profile imports can make Stereotypes defined in another resource
+available. The workspace records the defining Profile and its hash
+for each instance.
+
+An AssociationClass can satisfy both Class and Association candidates.
+In a Class view the selected Class role places the caption on the box.
+The selected Association role places the caption on the relation path.
+Tag values can refer to a qualified element such as an EnumerationLiteral.
+Use completeProfileApplications to check required Extensions across the
+whole application scope. See UML 2.5.1 §§12.3.3.3, 12.3.3.6 and 12.4.9.6.

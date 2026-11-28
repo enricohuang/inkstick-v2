@@ -221,6 +221,19 @@ node examples/semantic/standard-primitives.mjs
 node examples/semantic/shipping-label.mjs
 ```
 
+## Author a native workspace
+
+Use typed declarations to build classifiers, associations, templates and
+Profile applications over the same canonical UML workspace.
+
+```sh
+node examples/semantic/locker-authoring.mjs
+node examples/semantic/locker-profile-application-authoring.mjs --svg > audited.svg
+```
+
+The [typed native authoring guide](docs/native-js-authoring.txt) shows how
+qualified aliases resolve and how to select a Profile base role.
+
 ## Verify and package locally
 
 ```sh
