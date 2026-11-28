@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { validate } from './compile.js';
+import { compileText, maxTextLength, sourceLines, sourceLocation, type SourceMap, type TextDiagramInput } from './text.js';
+import { extractSourceEnvelopes } from './source-wrappers.js';
 import { validateModel } from './validate.js';
-import { DiagramError, type Diagnostic } from './diagnostics.js';
+import { DiagramError, withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import {
   DocumentEntrySchema, DocumentSetSchema, type DiagramInput, type DocumentEntry,
   type DocumentEntryInput, type DocumentSetInput, type DocumentSet,
@@ -10,6 +11,19 @@ import {
 const documentEnvelope = DocumentEntrySchema.extend({ diagram: z.unknown() });
 const setEnvelope = DocumentSetSchema.extend({ documents: z.array(documentEnvelope).min(1).max(1000) });
 
+export interface DocumentSetTextOptions {
+  readonly sourceName?: string;
+}
+export interface DocumentSetTextInput {
+  version: 1;
+  type: 'document-set';
+  documents: (Omit<DocumentEntryInput, 'diagram'> & { diagram: TextDiagramInput })[];
+}
+export type DocumentSetCompilation =
+  | { ok: true; input: DocumentSetTextInput; sourceMap: SourceMap; diagnostics: Diagnostic[];
+      source: string; sources: Record<string, string> }
+  | { ok: false; sourceMap: SourceMap; diagnostics: Diagnostic[] };
+
 export interface DocumentSetValidation {
   ok: boolean;
   documentSet?: DocumentSet;
@@ -17,13 +31,63 @@ export interface DocumentSetValidation {
 }
 
 export function isDocumentSetInput(input: unknown): boolean {
+  if (typeof input === 'string') {
+    if (input.length > maxTextLength) return false;
+    const { documents } = extractSourceEnvelopes(input);
+    return documents.length > 1 || documents.some(row => row.sourceId !== undefined || row.outputName !== undefined);
+  }
   return input instanceof DocumentSetBuilder || (
     input !== null && typeof input === 'object' && 'type' in input && input.type === 'document-set'
   );
 }
 
-export function validateDocumentSet(input: unknown): DocumentSetValidation {
-  const value = input instanceof DocumentSetBuilder ? input.build() : input;
+export function compileDocumentSet(source: string, options: DocumentSetTextOptions = {}): DocumentSetCompilation {
+  const sourceMap: SourceMap = {};
+  if (source.length > maxTextLength) return { ok: false, sourceMap, diagnostics: compileText(source).diagnostics };
+  const { documents, diagnostics } = extractSourceEnvelopes(source, options.sourceName);
+  if (diagnostics.some(row => row.severity === 'error')) return { ok: false, sourceMap, diagnostics };
+  const lines = sourceLines(source);
+  const entries: DocumentSetTextInput['documents'] = [];
+
+  for (const [index, document] of documents.entries()) {
+    const prefix = 'documents.' + index;
+    const compiled = compileText(document.source);
+    const position = (value: SourceLocation): SourceLocation => ({
+      ...value,
+      line: value.line + document.lineOffset,
+      ...(options.sourceName === undefined ? {} : { file: options.sourceName }),
+    });
+    const path = (value: string) => prefix + '.diagram' + (value === '$' ? '' : '.' + value);
+    for (const row of compiled.diagnostics) diagnostics.push(withSourceContext({
+      ...row,
+      path: path(row.path),
+      ...(row.location ? { location: position(row.location) } : {}),
+      ...(row.endLocation ? { endLocation: position(row.endLocation) } : {}),
+    }, lines));
+    sourceMap[prefix] = document.start;
+    sourceMap[prefix + '.id'] = document.start;
+    if (document.sourceIdLocation) sourceMap[prefix + '.sourceId'] = document.sourceIdLocation;
+    if (document.outputNameLocation) sourceMap[prefix + '.outputName'] = document.outputNameLocation;
+    if (!compiled.ok) continue;
+    for (const [location, physical] of Object.entries(compiled.sourceMap))
+      sourceMap[path(location)] = position(physical);
+    entries.push({
+      id: 'document-' + (index + 1), diagram: compiled.input,
+      ...(document.sourceId === undefined ? {} : { sourceId: document.sourceId }),
+      ...(document.outputName === undefined ? {} : { outputName: document.outputName }),
+    });
+  }
+  if (diagnostics.some(row => row.severity === 'error')) return { ok: false, sourceMap, diagnostics };
+  return {
+    ok: true, input: { version: 1, type: 'document-set', documents: entries },
+    source, sources: { [options.sourceName ?? '<input>']: source }, sourceMap, diagnostics,
+  };
+}
+
+export function validateDocumentSet(input: unknown, options: DocumentSetTextOptions = {}): DocumentSetValidation {
+  const compiled = typeof input === 'string' ? compileDocumentSet(input, options) : undefined;
+  if (compiled?.ok === false) return { ok: false, diagnostics: compiled.diagnostics };
+  const value = compiled?.input ?? (input instanceof DocumentSetBuilder ? input.build() : input);
   const set = isDocumentSetInput(value);
   const candidate = set
     ? value
@@ -39,7 +103,7 @@ export function validateDocumentSet(input: unknown): DocumentSetValidation {
   };
 
   const definitions = envelope.data.documents;
-  const diagnostics: Diagnostic[] = [];
+  const diagnostics: Diagnostic[] = [...(compiled?.diagnostics ?? [])];
   const seen = new Set<string>();
   const documents: DocumentEntry[] = [];
   const pageGroups = new Map<string, { entry: DocumentEntry; index: number }[]>();
@@ -52,7 +116,7 @@ export function validateDocumentSet(input: unknown): DocumentSetValidation {
       hint: 'Give each document a unique ID; UML element IDs remain local to their diagram.',
     });
     seen.add(definition.id);
-    const checked = !set && typeof value === 'string' ? validate(definition.diagram) : validateModel(definition.diagram);
+    const checked = validateModel(definition.diagram);
     for (const diagnostic of checked.diagnostics) diagnostics.push({
       ...diagnostic,
       path: at + '.diagram' + (diagnostic.path === '$' ? '' : '.' + diagnostic.path),
@@ -85,12 +149,16 @@ export function validateDocumentSet(input: unknown): DocumentSetValidation {
     }
   }
 
-  const ok = !diagnostics.some(row => row.severity === 'error');
-  return ok ? { ok, diagnostics, documentSet: { ...envelope.data, documents } } : { ok, diagnostics };
+  const lines = compiled ? sourceLines(compiled.source) : undefined;
+  const located = compiled && lines ? diagnostics.map(row => withSourceContext({
+    ...row, location: row.location ?? sourceLocation(compiled.sourceMap, row.path),
+  }, lines)) : diagnostics;
+  const ok = !located.some(row => row.severity === 'error');
+  return ok ? { ok, diagnostics: located, documentSet: { ...envelope.data, documents } } : { ok, diagnostics: located };
 }
 
-export function parseDocumentSet(input: unknown): DocumentSet {
-  const result = validateDocumentSet(input);
+export function parseDocumentSet(input: unknown, options: DocumentSetTextOptions = {}): DocumentSet {
+  const result = validateDocumentSet(input, options);
   if (!result.ok || !result.documentSet) throw new DiagramError(result.diagnostics);
   return result.documentSet;
 }

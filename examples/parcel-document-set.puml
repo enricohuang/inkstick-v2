@@ -1,0 +1,12 @@
+@startuml(id=types) "parcel-types"
+class "Parcel locker" as Locker
+class "Collection ticket" as Ticket
+Locker -- Ticket : issues
+@enduml
+
+@startuml(id=events) locker-flow.scxml
+[*] --> Locker
+state "Locked" as Locker
+state "Open" as Open
+Locker --> Open : scan.accepted
+@enduml

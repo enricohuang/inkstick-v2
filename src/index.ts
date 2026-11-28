@@ -385,6 +385,6 @@ export {
   type ScxmlOptions, type ScxmlProfile, type ScxmlResult,
 } from './export/scxml.js';
 export {
-  DocumentSetBuilder, documentSet, isDocumentSetInput, parseDocumentSet, validateDocumentSet,
-  type DocumentSetValidation,
+  DocumentSetBuilder, documentSet, compileDocumentSet, isDocumentSetInput, parseDocumentSet, validateDocumentSet,
+  type DocumentSetCompilation, type DocumentSetTextInput, type DocumentSetTextOptions, type DocumentSetValidation,
 } from './document-sets.js';

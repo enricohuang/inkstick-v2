@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { diagram, documentSet, parseDocumentSet } from '@inkstick/core';
 
@@ -18,5 +19,8 @@ export function parcelDocumentSet() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(JSON.stringify(parcelDocumentSet(), null, 2));
+  const set = process.argv.includes('--text')
+    ? parseDocumentSet(await readFile(new URL('parcel-document-set.puml', import.meta.url), 'utf8'))
+    : parcelDocumentSet();
+  console.log(JSON.stringify(set, null, 2));
 }
