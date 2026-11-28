@@ -38,3 +38,20 @@ metadata. They do not authenticate picture bytes.
 The independent implementation follows the incremental export workflow
 documented for PlantUML's `checkmetadata` command-line option.
 [PlantUML command-line documentation](https://plantuml.com/command-line)
+
+## Reuse local render outputs
+
+```sh
+node dist/cli.js render examples/sequence.ink --skip-fresh -o output/pickup.svg
+node dist/cli.js render examples/sequence.ink --skip-fresh -o output/pickup.svg
+node dist/cli.js render examples/sequence-page-collection.ink --skip-fresh --output-dir output/review
+```
+
+The CLI checks the current authoring input before it reads a prior image.
+A cache hit preserves the file and its timestamp. Stale, malformed and
+unstamped images are regenerated. Selected logical and physical pages use
+their own render receipts, and independently named documents can reuse
+unchanged output when a sibling changes. `--no-metadata` disables receipt
+reuse. Standard output always emits the requested image. The legacy
+`-checkmetadata` and `--checkmetadata` spellings select the same workflow.
+[PlantUML command-line documentation](https://plantuml.com/command-line)

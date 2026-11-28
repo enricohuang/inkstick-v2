@@ -38,6 +38,7 @@ import { createFileIncludeResolver } from './preprocess/files.js';
 import { preprocessText, includeBehaviors, type PreprocessOptions } from './preprocess/index.js';
 import { usesPreprocessor } from './text-preprocessing.js';
 import { validateAutomaticText } from './text-auto.js';
+import { renderFreshFiles } from './cli-source-freshness.js';
 
 const usage = `Inkstick — declarative UML diagrams
 
@@ -72,7 +73,7 @@ const usage = `Inkstick — declarative UML diagrams
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png|scxml|xmi] [--scale NUMBER] [--renderer inkstick|excalidraw]
-    Source metadata: --metadata or --no-metadata.
+    Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
     Document sets: --document-set, --document ID|NUMBER, --page NUMBER, --pages auto|all|whole,
@@ -188,8 +189,14 @@ const discoveryFlags = Object.keys(discovery) as (keyof typeof discovery)[];
 const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
 
 async function main(): Promise<void> {
+  const argv = process.argv.slice(2);
+  const positionalOnly = argv.indexOf('--');
+  // PlantUML command-line “checkmetadata” also uses a single-dash spelling.
+  // https://plantuml.com/command-line
+  const args = argv.map((token, index) => token === '-checkmetadata' &&
+    (positionalOnly === -1 || index < positionalOnly) ? '--checkmetadata' : token);
   const { values, positionals } = parseArgs({
-    allowPositionals: true,
+    args, allowPositionals: true,
     options: {
       help: { type: 'boolean', short: 'h' },
       json: { type: 'boolean' },
@@ -201,6 +208,8 @@ async function main(): Promise<void> {
       verbose: { type: 'boolean', short: 'v' },
       format: { type: 'string' },
       metadata: { type: 'boolean' },
+      'skip-fresh': { type: 'boolean' },
+      checkmetadata: { type: 'boolean' },
       'no-metadata': { type: 'boolean' },
       expanded: { type: 'boolean' },
       model: { type: 'boolean' },
@@ -647,13 +656,17 @@ async function main(): Promise<void> {
   const xmi = command === 'render' && format === 'xmi';
   const collectionFlags = [values.document, values.page, values.pages, values.collisions, values['output-dir']];
   const selected = collectionFlags.some(value => value !== undefined);
+  const freshness = Boolean(values['skip-fresh'] || values.checkmetadata);
+  if (freshness && command !== 'render') throw new Error('--skip-fresh applies to render.');
   if (command !== 'render' && selected)
     throw new Error('Document selection and artifact options apply to render.');
   const source = await readSource(input);
   if (localPreprocess && typeof source !== 'string') throw new Error('Include options require text input.');
-  const requestedCollection = Boolean(values['document-set'] || selected || isDocumentSetInput(source));
+  const requestedPacket = Boolean(values['document-set'] || values.document !== undefined ||
+    values['output-dir'] !== undefined || isDocumentSetInput(source));
+  const requestedCollection = requestedPacket || selected;
   const automatic = typeof source === 'string' && (localPreprocess || usesPreprocessor(source))
-    ? validateAutomaticText(source, sourceOptions(input), requestedCollection) : undefined;
+    ? validateAutomaticText(source, sourceOptions(input), requestedPacket) : undefined;
   writeSourceLogs(automatic?.logs, values.verbose ?? false);
   const authoredCollection = requestedCollection || automatic?.collection === true;
   const initial = automatic ?? (command === 'render' && (format === 'png' || format === 'svg') && !authoredCollection
@@ -666,6 +679,33 @@ async function main(): Promise<void> {
   if (metadata !== undefined && command !== 'render')
     throw new Error('--metadata and --no-metadata apply to render.');
   const dialect = z.enum(xmiDialects).default('star').parse(values['xmi-dialect']);
+
+  const exportSelection = (): Pick<DocumentExportOptions, 'collisions' | 'pages' | 'page' | 'document'> => ({
+    collisions: z.enum(['number', 'error', 'overwrite']).optional().parse(values.collisions),
+    pages: z.enum(['auto', 'all', 'whole']).optional().parse(values.pages),
+    page: values.page === undefined ? undefined : Number(values.page),
+    document: values.document === undefined || !/^\d+$/.test(values.document) ? values.document : Number(values.document),
+  });
+
+  if (freshness && metadata !== false && (format === 'svg' || format === 'png')) {
+    if (values.output && values['output-dir']) throw new Error('Choose -o PATH or --output-dir PATH.');
+    const packet = requestedPacket || automatic?.collection === true;
+    if (automatic && !automatic.ok) throw new DiagramError(automatic.diagnostics, automatic.logs);
+    const single = packet ? undefined : initial ?? validate(source);
+    if (single && (!single.ok || !single.diagram)) throw new DiagramError(single.diagnostics, single.logs);
+    const checked = packet ? automatic ?? validateDocumentSet(source, { sourceName: input === '-' ? '<stdin>' : input })
+      : validateDocumentSet(single!.diagram);
+    if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics, checked.logs);
+    for (const row of single?.diagnostics ?? checked.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
+    const path = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.' + format);
+    await renderFreshFiles(checked.documentSet, {
+      ...exportSelection(), format, renderer: values.renderer, path,
+      scale: values.scale === undefined ? 1 : Number(values.scale),
+      outputDirectory: values['output-dir'], collection: packet, explicitOutput: values.output !== undefined,
+    }, (bytes, path) => writeOutput(bytes, path, values.overwrite),
+    row => process.stderr.write(formatDiagnostic(row) + '\n'), message => process.stderr.write(message + '\n'));
+    return;
+  }
 
   if (collection) {
     const checked = automatic ?? validateDocumentSet(source, { sourceName: input === '-' ? '<stdin>' : input });
@@ -688,10 +728,7 @@ async function main(): Promise<void> {
       format: z.enum(exportFormats).parse(format), renderer: values.renderer, metadata,
       baseName: basename(name, extname(name)),
       overrideNames: values.output !== undefined,
-      collisions: z.enum(['number', 'error', 'overwrite']).optional().parse(values.collisions),
-      pages: z.enum(['auto', 'all', 'whole']).optional().parse(values.pages),
-      page: values.page === undefined ? undefined : Number(values.page),
-      document: values.document === undefined || !/^\d+$/.test(values.document) ? values.document : Number(values.document),
+      ...exportSelection(),
     };
     const plan = planDocumentExports(checked.documentSet, options);
     const descriptors = [...plan.descriptors()];
