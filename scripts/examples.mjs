@@ -14,6 +14,7 @@ const examples = new Map([
   ['page-margins', 'page-margins.json'],
   ['page-margins-style', 'page-margins.ink'],
   ['page-border', 'page-border.json'],
+  ['page-border-source', 'page-border.ink'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

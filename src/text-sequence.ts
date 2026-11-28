@@ -310,14 +310,16 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   }
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
+  const documentStyle = pageStyles.finish();
   const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, frames.reverse().map(({ event, path, location }) =>
     withSourceContext({
       severity: 'warning', code: 'sequence-implicit-fragment-end', path, location,
       message: `The ${event.operator} fragment closes implicitly at the diagram end.`,
       hint: 'Add an explicit end for each open visual block before appending more messages.',
     }, lines)));
+  if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...(pageStyles.rules.length && { styleRules: pageStyles.rules }), ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
+    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...documentStyle, ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
     sourceMap, diagnostics, sourceStyleFamily: 'sequence',
   };
 }

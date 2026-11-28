@@ -566,10 +566,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
   if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
   const exportOptions = sizing.finish();
+  const documentStyle = pageStyles.finish();
   diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
+  if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   const placement = lowerLegacyImplementationPlacement({
-    version: 1 as const, type, nodes: orderedNodes, edges, ...margins, ...(pageStyles.rules.length && { styleRules: pageStyles.rules }), ...(exportOptions && { exportOptions }),
+    version: 1 as const, type, nodes: orderedNodes, edges, ...margins, ...documentStyle, ...(exportOptions && { exportOptions }),
     ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });

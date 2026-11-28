@@ -29,3 +29,23 @@ Build and render the [gradient example](../examples/page-border.json).
 npm run build
 npm run examples -- page-border
 ```
+
+Compact sources can set `skinparam diagramBorderColor COLOR` and
+`skinparam diagramBorderThickness WIDTH`. A `skinparam diagram` block
+accepts `BorderColor` and `BorderThickness` on separate lines. Each field
+uses its last global declaration. The renderer accepts named and hex
+colors and the four two-stop gradient spellings. Unknown colors use a
+white fallback with a warning. Conditional stroke colors report an
+error when they are the final color declaration.
+[PlantUML skin parameters](https://plantuml.com/skinparam)
+[PlantUML gradient syntax](https://plantuml.com/color)
+
+Thickness accepts unsigned decimals such as `.5`, `3`, and `3.`.
+Unsupported spellings report a warning and use the default width when
+a color selects a border. Stereotype qualifiers leave the sheet outline
+unchanged. The [compact example](../examples/page-border.ink) combines
+a nested color with a later global thickness.
+
+```sh
+npm run examples -- page-border-source
+```
