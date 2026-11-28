@@ -1,4 +1,5 @@
 import { backgroundValue } from './text-colors.js';
+import { colorHex } from './colors.js';
 import { annotationFramePaint, annotationRole, annotationRoles, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
 import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
@@ -20,13 +21,14 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   timingdiagram: ['timing'],
 };
 const declaration = /^skinparam\s+(backgroundcolor|margin)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
-const svgDimension = /^skinparam(?:locked)?\s+svgdimensionstyle(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
+const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
-const skinBlockHead = /^skinparam\s+(?:(?:title|header|footer|caption|legend|svg(?:dimension(?:style)?)?)(?=\s|<|\{).*?)?\{/i;
-const skinBlock = /^skinparam\s+(?:(title|header|footer|caption|legend|svg(?:dimension(?:style)?)?)(?:<<([^<>]+)>>)?\s*)?\{$/i;
-const lockedSvgBlock = /^skinparamlocked\s+svg(?:dimension(?:style)?)?(?:<<[^<>]+>>)?\s*\{/i;
-const svgSubgroup = /^(svg(?:dimension(?:style)?)?|dimension(?:style)?|style)(?:<<([^<>]+)>>)?\s*\{$/i;
+const skinBlockHead = /^skinparam\s+(?:(?:title|header|footer|caption|legend|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?=\s|<|\{).*?)?\{/i;
+const skinBlock = /^skinparam\s+(?:(title|header|footer|caption|legend|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?:<<([^<>]+)>>)?\s*)?\{$/i;
+const lockedSvgBlock = /^skinparamlocked\s+(?:svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?:<<[^<>]+>>)?\s*\{/i;
+const svgSubgroup = /^(svg(?:dimension(?:style)?)?|dimension(?:style)?|style|path(?:hover(?:color)?)?|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$/i;
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 // Family detection and structural page splitting ignore stylesheet syntax.
@@ -57,7 +59,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 }
 
 export const isPageStyleDirective = (statement: string): boolean =>
-  declaration.test(statement) || svgDimension.test(statement) ||
+  declaration.test(statement) || svgSkin.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -90,10 +92,10 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
-    const dimension = svgDimension.exec(statement);
-    if (dimension) {
-      if (dimension[2]) this.assignSvgDimension(dimension[2],
-        { ...location, column: location.column + dimension.indices![2]![0] }, Boolean(dimension[1]));
+    const svg = svgSkin.exec(statement);
+    if (svg) {
+      if (svg[3]) this.assignSvgSkinProperty(svg[1]!.toLowerCase(), svg[3],
+        { ...location, column: location.column + svg.indices![3]![0] }, Boolean(svg[2]));
       else this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
       return true;
     }
@@ -118,19 +120,28 @@ export class TextPageStyles {
     return this.assignLegacyPageProperty(match[1]!.toLowerCase(), value, location, valueLocation, Boolean(match[2]));
   }
 
-  /** PlantUML SVG, “svgDimensionStyle”, selects responsive output on
-   * the literal false token. Qualifiers leave the global setting intact.
+  /** PlantUML SVG, “Specific Skin Parameters for SVG”. Dimension style
+   * uses a literal false token and invalid hover colors resolve to white.
+   * Qualifiers leave these global settings intact.
    * https://plantuml.com/svg */
-  private assignSvgDimension(value: string, location: SourceLocation, qualified: boolean): void {
+  private assignSvgSkinProperty(key: string, value: string, location: SourceLocation, qualified: boolean): boolean {
+    if (!svgSkinNames.includes(key)) return false;
     const path = 'exportOptions.svg';
-    if (!qualified) {
+    let message: string | undefined;
+    if (qualified) {
+      message = `Stereotype-qualified ${key} has no native SVG effect; use the global property.`;
+    } else if (key === 'svgdimensionstyle') {
       this.svg.dimensionStyle = value.toLowerCase() !== 'false';
       this.map[path + '.dimensionStyle'] = location;
-      if (/^(true|false)$/i.test(value)) return;
+      if (!/^(true|false)$/i.test(value)) message = 'svgDimensionStyle uses the native true fallback; use true or false explicitly.';
+    } else {
+      const color = colorHex(value);
+      this.svg.hoverColor = color ?? '#ffffff';
+      this.map[path + '.hoverColor'] = location;
+      if (!color) message = `Unknown pathHoverColor ${value.slice(0, 80)} uses the native white fallback; use a CSS color or hexadecimal value.`;
     }
-    const message = qualified ? 'Stereotype-qualified svgdimensionstyle has no native SVG effect; use the global property.'
-      : 'svgDimensionStyle uses the native true fallback; use true or false explicitly.';
-    this.diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-style-noop', path, message, location }, this.lines));
+    if (message) this.diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-style-noop', path, message, location }, this.lines));
+    return true;
   }
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
@@ -192,7 +203,7 @@ export class TextPageStyles {
   readBlock(start: number, location: SourceLocation): number | undefined {
     const opening = this.lines[start]!.trim();
     if (lockedSvgBlock.test(opening)) {
-      this.error = this.syntax('skinparamlocked accepts a single property, not a block.', location, 'Use skinparam svg { ... } for a multiline block.');
+      this.error = this.syntax('skinparamlocked accepts a single property, not a block.', location, 'Use an unlocked skinparam block for multiline properties.');
       return start;
     }
     if (skinBlockHead.test(opening)) return this.readLegacySkinBlock(start, opening, location);
@@ -267,7 +278,7 @@ export class TextPageStyles {
       const nested = !role && svgSubgroup.exec(entry);
       if (nested) {
         const prefix = group.prefix + nested[1]!.toLowerCase();
-        if (prefix !== group.prefix && 'svgdimensionstyle'.startsWith(prefix)) {
+        if (svgSkinNames.some(key => key.startsWith(prefix))) {
           groups.push({ prefix, stereotype: group.stereotype ?? nested[2] });
           continue;
         }
@@ -281,15 +292,11 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (role) {
         this.assignLegacyAnnotationProperty(role, key, value, origin, at, (match[2] ?? property[2])?.trim());
-      } else if (key === 'svgdimensionstyle') {
-        this.assignSvgDimension(value, at, Boolean(group.stereotype ?? property[2]));
-      } else if (group.prefix) {
-        this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, origin);
-      } else {
+      } else if (!this.assignSvgSkinProperty(key, value, at, Boolean(group.stereotype ?? property[2]))) {
         const flat = flatAnnotationProperty.exec(entry);
-        if (flat) this.readFlatAnnotationProperty(flat, entry.length, origin);
-        else if (!this.assignLegacyPageProperty(key, value, origin, at, Boolean(property[2])))
-          this.warning(`Unregistered skinparam ${property[1]} is accepted without an implemented effect.`, origin);
+        if (!group.prefix && flat) this.readFlatAnnotationProperty(flat, entry.length, origin);
+        else if (group.prefix || !this.assignLegacyPageProperty(key, value, origin, at, Boolean(property[2])))
+          this.warning(`Unregistered skinparam ${group.prefix ? key : property[1]} is accepted without an implemented effect.`, origin);
       }
       if (this.error) return index;
     }
@@ -307,7 +314,7 @@ export class TextPageStyles {
     // and lower after the ordinary text and frame declarations.
     for (const { width, location, valueLocation, family } of this.pendingWidths.splice(0))
       this.recordAnnotationText('legend', { wrapWidth: width }, location, valueLocation, family);
-    const exportOptions = this.svg.dimensionStyle === undefined ? sizing : { ...sizing, svg: { ...sizing?.svg, ...this.svg } };
+    const exportOptions = Object.keys(this.svg).length ? { ...sizing, svg: { ...sizing?.svg, ...this.svg } } : sizing;
     return {
       ...(this.rules.length && { styleRules: this.rules }),
       ...(border && { pageStyle: { border } }),

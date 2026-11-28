@@ -15,6 +15,7 @@ import { pageExportCount, registerPageSources, renderPageFromResult, type PageEx
 import { sizeExport, type ExportLayout } from './render/export-size.js';
 import { svgToPng } from './render/png.js';
 import { describeDiagramSvg } from './render/svg-accessibility.js';
+import { applySvgHoverPaint } from './render/svg-hover.js';
 
 export interface RenderResult {
   svg: string;
@@ -40,7 +41,8 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options);
   const sized = sizeExport(image, diagram.exportOptions);
-  const svg = describeDiagramSvg(sized.svg, diagram, renderer);
+  const hoverColor = diagram.exportOptions?.svg?.hoverColor;
+  const svg = describeDiagramSvg(applySvgHoverPaint(sized.svg, hoverColor), diagram, renderer);
   const pages = diagram.exportOptions?.pages;
   const result: RenderResult = {
     ...sized, svg: metadata ? withSvgMetadata(svg, metadata) : svg, renderer, diagnostics,
@@ -54,7 +56,7 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
       const { title, ...window } = layout.page!;
       const view = sequencePageDiagram(diagram, index + 1, count, title);
       const pageImage = sizeExport(renderSequenceLayout(view, layout, options), diagram.exportOptions);
-      const pageSvg = describeDiagramSvg(pageImage.svg, view, renderer);
+      const pageSvg = describeDiagramSvg(applySvgHoverPaint(pageImage.svg, hoverColor), view, renderer);
       return {
         image: {
           ...pageImage, svg: metadata ? withSvgMetadata(pageSvg, metadata) : pageSvg, renderer, diagnostics,
