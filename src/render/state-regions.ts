@@ -1,0 +1,217 @@
+import type { ElkNode } from 'elkjs/lib/elk-api.js';
+import type { Direction, GraphDiagram } from '../model.js';
+import type { Point } from './canvas.js';
+import { edgeLabel } from './edges.js';
+import type { GraphLayout, PlacedEdge, PlacedEdgeLabel, PlacedNode } from './graph.js';
+import { memberCompartmentHeight } from './members.js';
+import { expanded, overlaps, routeOrthogonal, simplifyRoute, type Rectangle } from './orthogonal-routing.js';
+import { LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import { fitWorkflowEnds } from './workflow.js';
+
+type Measure = Pick<PlacedNode, 'node' | 'width' | 'height' | 'headerHeight' | 'header' | 'compartments'>;
+type Scope = Rectangle & { measurement?: Measure; children: Scope[] };
+
+export interface RegionSeparator {
+  state: string;
+  before: string;
+  after: string;
+  orientation: 'horizontal' | 'vertical';
+  points: readonly [Point, Point];
+}
+
+export async function placeStateRegions(
+  diagram: GraphDiagram, measurements: readonly Measure[], direction: Direction, text: TextMetrics,
+  layout: (input: ElkNode) => Promise<ElkNode>,
+): Promise<GraphLayout> {
+  const byId = new Map(measurements.map(item => [item.node.id, item]));
+  const childrenOf = new Map<string | undefined, Measure[]>();
+  const edgeCaptions = diagram.edges.map(edge => {
+    const lines = wrapMeasured(edgeLabel(edge), 200, text, 15).filter(Boolean);
+    return lines.length ? {
+      text: lines.join('\n'),
+      width: Math.max(...lines.map(line => text.measure(line, 15))) + 12,
+      height: lines.length * LINE_HEIGHT,
+      layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
+    } : undefined;
+  });
+  for (const item of measurements) {
+    const siblings = childrenOf.get(item.node.parent) ?? [];
+    siblings.push(item);
+    childrenOf.set(item.node.parent, siblings);
+  }
+
+  const measure = async (item?: Measure): Promise<Scope> => {
+    const children = await Promise.all((childrenOf.get(item?.node.id) ?? []).map(child => measure(child)));
+    const box = { x: 0, y: 0, width: item?.width ?? 0, height: item?.height ?? 0, measurement: item, children };
+    const header = item ? item.headerHeight + item.compartments.reduce((total, rows) => total + memberCompartmentHeight(rows), 0) : 0;
+    if (!children.length) return box;
+    if (item?.node.regionLayout) {
+      // UML 2.5.1 §14.2.4.3 shows Regions as adjoining compartments.
+      // Size them from their contents and share the perpendicular extent.
+      const stacked = item.node.regionLayout === 'stacked';
+      const naturalWidth = stacked ? Math.max(...children.map(child => child.width))
+        : children.reduce((sum, child) => sum + child.width, 0);
+      box.width = Math.max(box.width, naturalWidth);
+      const extraWidth = (box.width - naturalWidth) / children.length;
+      box.height = Math.max(box.height, header + (stacked
+        ? children.reduce((sum, child) => sum + child.height, 0) : Math.max(...children.map(child => child.height))));
+      let advance = 0;
+      for (const child of children) {
+        child.x = stacked ? 0 : advance;
+        child.y = header + (stacked ? advance : 0);
+        if (stacked) child.width = box.width;
+        else {
+          child.width += extraWidth;
+          child.height = box.height - header;
+        }
+        advance += stacked ? child.height : child.width;
+      }
+      return box;
+    }
+    const scoped = new Map(children.map((child, index) => [child.measurement!.node.id, 'child-' + index]));
+    const lift = (id: string): string | undefined => {
+      let current = byId.get(id);
+      while (current) {
+        const found = scoped.get(current.node.id);
+        if (found !== undefined) return found;
+        current = current.node.parent === undefined ? undefined : byId.get(current.node.parent);
+      }
+      return undefined;
+    };
+    const positioned = await layout({
+      id: 'scope',
+      children: children.map(child => ({
+        id: scoped.get(child.measurement!.node.id)!,
+        width: child.width, height: child.height,
+      })),
+      edges: diagram.edges.flatMap((edge, index) => {
+        const source = lift(edge.from), target = lift(edge.to);
+        const caption = edgeCaptions[index];
+        return source && target && source !== target ? [{
+          id: 'transition-' + index, sources: [source], targets: [target],
+          ...(caption && { labels: [caption] }),
+        }] : [];
+      }),
+      layoutOptions: {
+        'elk.algorithm': 'layered', 'elk.direction': direction.toUpperCase(),
+        'elk.randomSeed': String(diagram.seed), 'elk.spacing.nodeNode': String(diagram.spacing),
+        'elk.layered.spacing.nodeNodeBetweenLayers': String(diagram.spacing + 36),
+        'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
+        'elk.padding': `[top=${item ? header + 28 : 40},left=40,bottom=32,right=40]`,
+      },
+    });
+    const positions = new Map((positioned.children ?? []).map(child => [child.id, child]));
+    for (const child of children) {
+      const position = positions.get(scoped.get(child.measurement!.node.id)!)!;
+      child.x = position.x ?? 0;
+      child.y = position.y ?? 0;
+    }
+    box.width = Math.max(box.width, positioned.width ?? 0);
+    box.height = Math.max(box.height, positioned.height ?? 0);
+    return box;
+  };
+
+  const root = await measure();
+  const placed = new Map<string, PlacedNode>();
+  const separators: RegionSeparator[] = [];
+  const visit = (box: Scope, origin: Point, depth: number, regionArea = false) => {
+    const { measurement } = box;
+    const x = origin.x + box.x, y = origin.y + box.y;
+    if (measurement) placed.set(measurement.node.id, {
+      ...measurement, x, y, width: box.width, height: box.height, depth, hasChildren: Boolean(box.children.length),
+      ports: [], ...(regionArea && { regionArea }),
+    });
+    const arrangement = measurement?.node.regionLayout;
+    if (arrangement) {
+      const stacked = arrangement === 'stacked';
+      box.children.slice(1).forEach((child, index) => separators.push({
+        state: measurement!.node.id, before: box.children[index]!.measurement!.node.id,
+        after: child.measurement!.node.id, orientation: stacked ? 'horizontal' : 'vertical',
+        points: stacked ? [{ x, y: y + child.y }, { x: x + box.width, y: y + child.y }]
+          : [{ x: x + child.x, y: y + child.y }, { x: x + child.x, y: y + box.height }],
+      }));
+    }
+    for (const child of box.children) visit(child, { x, y }, depth + 1, arrangement !== undefined);
+  };
+  visit(root, { x: 0, y: 0 }, -1);
+  const nodes = measurements.map(item => placed.get(item.node.id)!);
+  const edges = routeStateTransitions(diagram, nodes, placed, text, root);
+  fitWorkflowEnds(nodes, edges);
+  return { nodes, edges, separators, width: Math.ceil(root.width), height: Math.ceil(root.height) };
+}
+
+function routeStateTransitions(
+  diagram: GraphDiagram, nodes: readonly PlacedNode[], placed: ReadonlyMap<string, PlacedNode>,
+  text: TextMetrics, size: Rectangle,
+): PlacedEdge[] {
+  const captions: Rectangle[] = [];
+  const clearance = 8;
+  const center = (item: Rectangle) => ({ x: item.x + item.width / 2, y: item.y + item.height / 2 });
+  const endpoint = (node: PlacedNode, axis: 'x' | 'y', sign: number) => {
+    const tip = center(node);
+    tip[axis] += sign * (axis === 'x' ? node.width / 2 : node.height / 2);
+    const beyond = { ...tip, [axis]: tip[axis] + sign * (clearance + 4) };
+    return { tip, beyond };
+  };
+  const lineage = (origin: PlacedNode) => {
+    const seen = new Set<string>();
+    let current = origin.node.parent;
+    while (current !== undefined) {
+      seen.add(current);
+      current = placed.get(current)?.node.parent;
+    }
+    return seen;
+  };
+  return diagram.edges.map(edge => {
+    const source = placed.get(edge.from)!, target = placed.get(edge.to)!;
+    const from = center(source), to = center(target);
+    const same = edge.from === edge.to;
+    const axis = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y) ? 'x' : 'y';
+    const sign = to[axis] >= from[axis] ? 1 : -1;
+    const ancestors = new Set([...lineage(source), ...lineage(target)]);
+    const obstacles = nodes.filter(item => !item.regionArea && !ancestors.has(item.node.id));
+    const padded = obstacles.map(item => expanded(item, clearance));
+    const choices = same ? [['x', 1, 'y', -1], ['x', -1, 'y', 1]] as const : [
+      [axis, sign, axis, -sign],
+      [axis === 'x' ? 'y' : 'x', 1, axis === 'x' ? 'y' : 'x', -1],
+      [axis, -sign, axis, sign],
+    ] as const;
+    let points: Point[] | undefined;
+    for (const [startAxis, startSign, endAxis, endSign] of choices) {
+      const start = endpoint(source, startAxis, startSign), end = endpoint(target, endAxis, endSign);
+      const route = routeOrthogonal(start.beyond, end.beyond, padded);
+      if (route) {
+        points = simplifyRoute([start.tip, ...route, end.tip]);
+        break;
+      }
+    }
+    if (!points) throw new Error(`Layout could not route State transition from "${edge.from}" to "${edge.to}".`);
+    const lines = wrapMeasured(edgeLabel(edge), 200, text, 15).filter(Boolean);
+    const labels: PlacedEdgeLabel[] = [];
+    if (lines.length) {
+      const width = Math.max(...lines.map(line => text.measure(line, 15))) + 12;
+      const height = lines.length * LINE_HEIGHT;
+      const segments = points.slice(1).map((point, index) => ({ a: points![index]!, b: point }));
+      segments.sort((a, b) => length(b.a, b.b) - length(a.a, a.b));
+      const placements = segments.flatMap(({ a, b }) => [0.5, 0.25, 0.75].flatMap(fraction => {
+        const x = a.x + fraction * (b.x - a.x), y = a.y + fraction * (b.y - a.y);
+        return a.y === b.y ? [{ x: x - width / 2, y: y - height - 6 }, { x: x - width / 2, y: y + 6 }]
+          : [{ x: x + 6, y: y - height / 2 }, { x: x - width - 6, y: y - height / 2 }];
+      }));
+      const headers = nodes.filter(node => ancestors.has(node.node.id) || node.regionArea)
+        .map(node => ({ ...node, height: node.headerHeight }));
+      const occupied = [...padded, ...headers, ...captions];
+      const available = (position: Point) => position.x >= 0 && position.y >= 0 &&
+        !occupied.some(box => overlaps({ ...position, width, height }, box));
+      const chosen = placements.find(available) ?? { x: size.width + 15, y: 40 };
+      const label: PlacedEdgeLabel = { ...chosen, lines, width, height, position: 'center' };
+      captions.push(expanded(label, 6));
+      labels.push(label);
+      size.width = Math.max(size.width, label.x + width + 15);
+      size.height = Math.max(size.height, label.y + height + 15);
+    }
+    return { edge, points, labels };
+  });
+}
+
+const length = (a: Point, b: Point) => Math.abs(b.x - a.x) + Math.abs(b.y - a.y);

@@ -256,3 +256,11 @@ List lane IDs in `swimlanes` in their intended order. Use a root node with
 In the builder, call `swimlane(id, label)` and use `within(id, callback)`
 to add the members. Down and up diagrams use columns. Right and left
 diagrams use rows. See the [parcel handoff example](../examples/activity-swimlanes.json).
+
+### State regions
+
+Give a compound State or machine frame explicit `region` children. Set
+`regionLayout: "stacked"` or `regionLayout: "side-by-side"` on their parent.
+The order of Region nodes controls placement. Put each vertex under its
+Region using `parent`. Transition IDs still name the actual vertices.
+[Locker regions](../examples/state-regions.json)

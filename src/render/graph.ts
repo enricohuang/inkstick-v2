@@ -15,6 +15,7 @@ import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './port
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
+import { placeStateRegions, type RegionSeparator } from './state-regions.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
@@ -44,6 +45,7 @@ export interface PlacedNode {
   template?: TemplateMetrics;
   interfaceOpening?: Point;
   lane?: { readonly columns: boolean; readonly headerSize: number };
+  regionArea?: boolean;
   compactSymbol?: { readonly shape: 'diamond'; readonly centerY: number; readonly radius: number; readonly labelY?: number };
 }
 
@@ -70,6 +72,7 @@ export interface GraphLayout {
   interfaceGlyphs?: AssemblyGlyph[];
   associationClassLinks?: AssociationClassLink[];
   qualifiers?: PlacedQualifier[];
+  separators?: RegionSeparator[];
   ownershipDots?: PlacedOwnershipDot[];
 }
 
@@ -130,6 +133,11 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     ];
     if (node.kind === 'actor' || node.kind === 'usecase') return measureUseCase(node, header, text);
     if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text, direction);
+    if (node.kind === 'group' || node.kind === 'region') {
+      const width = Math.max(144, ...header.map(row => text.measure(row.text) + 40));
+      const height = header.length * LINE_HEIGHT + 22;
+      return { node, header, width, height, headerHeight: height, compartments: [] };
+    }
     const plainPart = node.kind === 'part' && ![node.attributes, node.operations, node.body, node.constraints].some(rows => rows.length);
     const deployment = isDeploymentNode(node);
     const compartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
@@ -157,6 +165,9 @@ async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<Gra
     );
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }) };
   });
+  if (diagram.type === 'state' && diagram.nodes.some(node => ['region', 'group'].includes(node.kind))) {
+    return placeStateRegions(diagram, measurements, direction, text, input => new Elk().layout(input));
+  }
   if (diagram.swimlanes) {
     // Uniform boxes reveal ELK's ranks without size-based offsets. The lane
     // pass applies the actual measured widths and heights to those ranks.
@@ -347,8 +358,12 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const canvas = new Canvas(backend, diagram.seed);
   paintDocument(canvas, diagram, document);
   canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
-    const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.hasChildren).sort((a, b) => a.depth - b.depth);
+    const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren).sort((a, b) => a.depth - b.depth);
     for (const node of frames) {
+      if (node.regionArea) {
+        node.header.forEach(({ text }, index) => canvas.text(text, node.x + node.width / 2, node.y + 12 + index * LINE_HEIGHT));
+        continue;
+      }
       if (node.lane) {
         drawSwimlane(canvas, node);
         continue;
@@ -373,6 +388,10 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
         node.header.forEach(({ text }, index) =>
           canvas.text(text, node.x + 20, node.y + 29 + index * LINE_HEIGHT, undefined, 'left'));
       });
+    }
+    for (const separator of layout.separators ?? []) {
+      canvas.group(`data-state-region-separator="${escapeXml(separator.state)}" data-orientation="${separator.orientation}"`, () =>
+        canvas.line([...separator.points], `${separator.state}:region:${separator.after}`, true));
     }
     const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
     const glyphByEdge = new Map(layout.interfaceGlyphs?.map(glyph => [glyph.edgeIndex, glyph]));
@@ -411,7 +430,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
         canvas.line(link.points, `association-class-${link.edgeIndex}`, true));
     }
     for (const node of layout.nodes) {
-      if (node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.hasChildren) continue;
+      if (node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren) continue;
       if (node.node.kind === 'association') {
         drawAssociationHub(canvas, node);
         continue;

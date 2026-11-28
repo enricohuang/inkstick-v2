@@ -120,6 +120,8 @@
                   "entry-point",
                   "exit-point",
                   "terminate",
+                  "group",
+                  "region",
                   "interaction",
                   "stereotype",
                   "metaclass"
@@ -178,6 +180,17 @@
               },
               "compactLabel": {
                 "type": "boolean"
+              },
+              "regionLayout": {
+                "type": "string",
+                "enum": [
+                  "stacked",
+                  "side-by-side"
+                ]
+              },
+              "descriptionShape": {
+                "type": "string",
+                "const": "frame"
               },
               "templateParameters": {
                 "minItems": 1,

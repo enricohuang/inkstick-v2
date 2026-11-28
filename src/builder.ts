@@ -89,6 +89,10 @@ export class GraphBuilder {
     return this.node('package', id, label, options);
   }
 
+  region(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('region', id, label, options);
+  }
+
   swimlane(id: string, label = id, options: NodeOptions = {}): this {
     this.node('swimlane', id, label, options);
     (this.data.swimlanes ??= []).push(id);

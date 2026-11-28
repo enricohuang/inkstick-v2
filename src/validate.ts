@@ -107,6 +107,19 @@ export function validateModel(input: unknown): ValidationResult {
     }
   }
 
+  const regionChildren = new Map<string, GraphDiagram['nodes']>();
+  for (const node of diagram.nodes) if (node.parent) {
+    const children = regionChildren.get(node.parent) ?? [];
+    children.push(node);
+    regionChildren.set(node.parent, children);
+  }
+  for (const [index, node] of diagram.nodes.entries()) {
+    if (node.regionLayout !== undefined && (diagram.type !== 'state' || !['state', 'group'].includes(node.kind) ||
+      !(regionChildren.get(node.id)?.length) || regionChildren.get(node.id)!.some(child => child.kind !== 'region'))) {
+      add('state-region-layout', `nodes.${index}.regionLayout`, 'An arranged state frame requires direct Region children.');
+    }
+  }
+
   const resolveEndpoint = (value: string, path: string) => {
     const [id, port] = value.split('.');
     const node = nodes.get(id!);

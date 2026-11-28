@@ -9,7 +9,7 @@ export interface Notation {
 const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency'] as const;
 const activityNodes = ['action', 'object-node', 'decision', 'merge', 'initial', 'final', 'flow-final', 'fork', 'join', 'object', 'swimlane'] as const;
 const activityFlows = ['control-flow', 'object-flow'] as const;
-export const containerKinds = new Set<NodeKind>(['swimlane', 'package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'system', 'state']);
+export const containerKinds = new Set<NodeKind>(['swimlane', 'group', 'region', 'package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'system', 'state']);
 export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
 
 export const notation: Record<GraphType, Notation> = {
@@ -42,7 +42,7 @@ export const notation: Record<GraphType, Notation> = {
   activity: { nodes: activityNodes, edges: activityFlows, direction: 'down' },
   'interaction-overview': { nodes: [...activityNodes, 'interaction'], edges: activityFlows, direction: 'down' },
   state: {
-    nodes: ['state', 'initial', 'final', 'fork', 'join', 'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate'], edges: ['transition'], direction: 'right',
+    nodes: ['state', 'initial', 'final', 'fork', 'join', 'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate', 'group', 'region'], edges: ['transition'], direction: 'right',
   },
 };
 

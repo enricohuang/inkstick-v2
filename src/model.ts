@@ -8,7 +8,7 @@ export const nodeKinds = [
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
   'process', 'terminator', 'decision', 'input-output',
   'action', 'object-node', 'initial', 'final', 'flow-final', 'fork', 'join', 'merge', 'swimlane', 'state',
-  'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate', 'interaction', 'stereotype', 'metaclass',
+  'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate', 'group', 'region', 'interaction', 'stereotype', 'metaclass',
 ] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation', 'include', 'extend',
@@ -87,6 +87,8 @@ export const NodeSchema = z.strictObject({
   interfaceNotation: z.literal('circle').optional(),
   classifierSymbol: z.literal('circle').optional(),
   compactLabel: z.boolean().optional(),
+  regionLayout: z.enum(['stacked', 'side-by-side']).optional(),
+  descriptionShape: z.literal('frame').optional(),
   templateParameters: z.array(text.regex(/\S/, 'A template parameter label cannot be blank.')).min(1).optional(),
   templateCaption: text.regex(/\S/, 'A template caption cannot be blank.').optional(),
   templateDisplay: z.enum(['box', 'inline']).optional(),

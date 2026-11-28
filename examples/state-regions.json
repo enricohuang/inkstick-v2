@@ -1,0 +1,20 @@
+{
+  "type": "state",
+  "title": "Parcel locker channels",
+  "direction": "right",
+  "seed": 37,
+  "nodes": [
+    { "id": "locker", "kind": "group", "label": "Locker", "container": true, "descriptionShape": "frame", "regionLayout": "stacked" },
+    { "id": "door", "kind": "region", "parent": "locker", "label": "Door" },
+    { "id": "indicator", "kind": "region", "parent": "locker", "label": "Indicator" },
+    { "id": "closed", "kind": "state", "parent": "door", "label": "Closed", "body": ["entry / check latch"] },
+    { "id": "unlocked", "kind": "state", "parent": "door", "label": "Unlocked" },
+    { "id": "quiet", "kind": "state", "parent": "indicator", "label": "Quiet" },
+    { "id": "flashing", "kind": "state", "parent": "indicator", "label": "Flashing" }
+  ],
+  "edges": [
+    { "from": "closed", "to": "unlocked", "kind": "transition", "trigger": "code accepted" },
+    { "from": "quiet", "to": "flashing", "kind": "transition", "trigger": "notify" },
+    { "from": "unlocked", "to": "flashing", "kind": "transition", "trigger": "report unlocked" }
+  ]
+}
