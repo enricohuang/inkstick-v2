@@ -6,13 +6,14 @@ import { svgBackgroundPaint } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { documentPattern } from './document-pattern.js';
-import type { BackgroundPaint, FrameStyle, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
+import type { BackgroundPaint, FrameStyle, Hyperlink, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { cjkFontNotice } from './cjk-fonts.js';
 import { styledCaption } from './rich-layout.js';
 import { richSvg } from './rich-svg.js';
 import { resolveTextColor } from './text-color.js';
+import { linkOwnedSvg } from './owned-svg-link.js';
 
 export interface Point { x: number; y: number; }
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'open' | 'diamond' | 'diamond-filled';
@@ -73,6 +74,14 @@ export class Canvas {
 
   translate(x: number, y: number, draw: () => void): void {
     this.group(`transform="translate(${x} ${y})"`, draw);
+  }
+
+  link(link: Hyperlink | undefined, draw: () => void, area: Point & { width: number; height: number }): void {
+    if (!link) { draw(); return; }
+    const start = this.parts.length;
+    this.parts.push(`<rect x="${area.x}" y="${area.y}" width="${area.width}" height="${area.height}" fill="transparent" pointer-events="all" data-link-hit-area="true"/>`);
+    draw();
+    this.parts.push(linkOwnedSvg(this.parts.splice(start).join(''), link));
   }
 
   rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false,

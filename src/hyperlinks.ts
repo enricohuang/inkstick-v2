@@ -1,7 +1,4 @@
-export interface Hyperlink {
-  href?: string;
-  tooltip?: string;
-}
+import { z } from 'zod';
 
 interface LabelledLink {
   link: Hyperlink;
@@ -21,6 +18,26 @@ export function supportedHyperlinkTarget(href: string): boolean {
   return (!href || !!target) && !/[\u0000-\u001f\u007f]/.test(href) &&
     (!hasScheme || /^(?:https?|mailto|ftp):/i.test(target) || /^latex:\/\/.+/i.test(target));
 }
+
+/** The base is a literal source snapshot. Absolute URLs retain the
+ * authored URI, and the empty base suppresses inherited concatenation.
+ * https://plantuml.com/link */
+export function resolveHyperlinkTarget({ href, baseUrl }: Hyperlink): string | undefined {
+  return href && baseUrl && !/^[a-z][\w+.-]*:/i.test(href) ? baseUrl + href : href;
+}
+
+export const HyperlinkSchema = z.strictObject({
+  href: z.string().min(1).max(8000).refine(supportedHyperlinkTarget,
+    'Use HTTP(S), mailto, FTP, latex://anchor, a fragment or a relative document link.').optional(),
+  tooltip: z.string().max(8000).optional(),
+  baseUrl: z.string().max(8000).refine(supportedHyperlinkTarget, 'Use a supported hyperlink base URL.').optional(),
+}).refine(link => link.href !== undefined || link.tooltip !== undefined, 'Supply a URL or tooltip.')
+  .refine(link => {
+    const href = resolveHyperlinkTarget(link);
+    return href === undefined || supportedHyperlinkTarget(href);
+  }, { path: ['href'], message: 'The base and relative target must compose a supported hyperlink.' })
+  .meta({ id: 'Hyperlink', anyOf: [{ required: ['href'] }, { required: ['tooltip'] }] });
+export type Hyperlink = z.infer<typeof HyperlinkSchema>;
 
 function unquotedTooltip(body: string): { open: number; close: number } | undefined {
   const first = body.indexOf('{');

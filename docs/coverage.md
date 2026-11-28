@@ -169,6 +169,8 @@ the square fill or outline on the declaration itself.
 [Port declarations](../examples/port-metadata.ink) also preserve tags
 and ordered stereotype metadata. [Nested CSS selectors](../examples/port-stereotype-styles.ink)
 paint ports and captions by stereotype.
+Canonical [port links](../examples/linked-ports.json) use measured square
+and caption hit areas in SVG, PDF and PNG image maps.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
 

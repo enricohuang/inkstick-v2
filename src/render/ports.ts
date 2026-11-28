@@ -101,7 +101,7 @@ export function placedPorts(
 
 export function drawPorts(canvas: DrawingSurface, owner: string, ports: readonly PlacedPort[], page?: BackgroundPaint): void {
   for (const port of ports) {
-    canvas.group(`data-port-owner="${escapeXml(owner)}" data-port="${escapeXml(port.id)}"`, () => {
+    canvas.group(`data-port-owner="${escapeXml(owner)}" data-port="${escapeXml(port.id)}"`, () => canvas.link(port.link, () => {
       const { text: _text, padding: _padding, margin: _margin, ...square } = port.style ?? {};
       const paint = Object.keys(square).length ? { fill: 'solid' as const, roughness: .2, ...square } : undefined;
       // UML 2.5.1 §11.3.4 anchors the connector to the square. Stroke
@@ -118,6 +118,6 @@ export function drawPorts(canvas: DrawingSurface, owner: string, ports: readonly
         else canvas.text(row.text, x, top, captionSize, 'left');
         top += row.height ?? captionLeading;
       }
-    });
+    }, port));
   }
 }

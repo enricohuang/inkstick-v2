@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { HyperlinkSchema } from './hyperlinks.js';
+export { HyperlinkSchema, type Hyperlink } from './hyperlinks.js';
 import { namedColorNames } from './colors.js';
 import { FontAliasesSchema, FontNameSchema, FontsSchema } from './fonts.js';
 import { JsonDataSchema } from './json-data.js';
@@ -73,6 +75,7 @@ export const PortSchema = z.strictObject({
     'Use a tag name without the source $ prefix.')).min(1).optional(),
   stereotype: text.optional(),
   stereotypes: z.lazy(() => z.array(StereotypeSchema).min(1).max(64)).optional(),
+  link: HyperlinkSchema.optional(),
   style: z.lazy(() => StyleSchema).optional(),
 });
 export type Port = z.infer<typeof PortSchema>;

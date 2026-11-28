@@ -172,6 +172,13 @@ same property, the first stereotype on the port takes precedence. Run
 `npm run examples -- port-stereotype-styles` to see the two styled ports.
 [Stereotype styles](../examples/port-stereotype-styles.ink) · [PlantUML custom style targets](https://plantuml.com/style-evolution)
 
+Put `link: { href, tooltip }` on a canonical port to make its square
+and caption clickable. A `tooltip` alone adds hover text. An inline
+caption link keeps its own destination. For a relative `href`, an
+explicit `baseUrl` is prepended literally. Run
+`npm run examples -- linked-ports` to see both drawing styles.
+[Linked ports](../examples/linked-ports.json) · [SVG 2, Outgoing links](https://www.w3.org/TR/SVG2/linking.html#Links)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

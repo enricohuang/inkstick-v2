@@ -1,0 +1,26 @@
+{
+  "type": "component",
+  "direction": "right",
+  "textFormat": "creole",
+  "nodes": [
+    {
+      "id": "Carrier",
+      "kind": "component",
+      "ports": [
+        {
+          "id": "dispatch",
+          "label": "Dispatch note [[https://example.org/checklist Checklist]]",
+          "link": { "href": "dispatch/outbound", "baseUrl": "https://example.org/", "tooltip": "Dispatch protocol" }
+        }
+      ]
+    },
+    {
+      "id": "Sorter",
+      "kind": "component",
+      "ports": [
+        { "id": "intake", "side": "west", "label": "Intake station", "link": { "tooltip": "Receive a scanned parcel" } }
+      ]
+    }
+  ],
+  "edges": [{ "from": "Carrier.dispatch", "to": "Sorter.intake", "kind": "connector" }]
+}

@@ -107,6 +107,7 @@ const examples = new Map([
   ['deployment-owned-ports', 'deployment-owned-ports.ink'],
   ['composite-ports', 'composite-ports.json'],
   ['painted-ports', 'painted-ports.json'],
+  ['linked-ports', 'linked-ports.json'],
   ['composite-structure', 'composite-structure.json'],
   ['deployment', 'deployment.json'],
   ['deployment-bindings', 'deployment-bindings.json'],
