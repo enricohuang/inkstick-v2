@@ -1,6 +1,6 @@
 import type { Element } from '@xmldom/xmldom';
 import { svgBundledFonts, svgFontFamily } from './svg-fonts.js';
-import { pathBounds, readSvgPath, rectangle, svgShape, type Segment } from './svg-path.js';
+import { pathBounds, readSvgPath, rectangle, svgShape, unionBoxes, type Segment } from './svg-path.js';
 import {
   apply, children, compose, identity, readStaticSvg, svgColorHex, svgLength, svgNumbers, svgResourceStyle, svgStyle, svgTransform, svgViewport, translate,
   type Box, type Matrix, type SvgStyle,
@@ -56,6 +56,8 @@ interface VectorSceneOptions {
   rasterScale: number;
   /** Keep source paths, scoped clips and nonuniform pens for a canvas reader. */
   nativeGeometry?: boolean;
+  /** The output stores image files by content hash. */
+  assetFiles?: boolean;
   pathFallbackReason?: (path: readonly Segment[], paint: VectorPaint, glyph: boolean) => string | undefined;
 }
 class InstanceFallback {
@@ -115,7 +117,7 @@ function vectorPaint({ style, matrix }: Scope, ids: ReadonlyMap<string, Element>
   const cap = style['stroke-linecap'], alpha = opacity(style['fill-opacity']);
   const value = style.fill ?? 'black';
   const resource = /^url\(\s*["']?#([^\s)'"]+)["']?\s*\)$/.exec(value)?.[1];
-  const fill = resource ? vectorGradient(ids.get(resource), matrix, alpha) : sceneColor(value, style.color, alpha);
+  const fill = resource ? (nativeGeometry ? undefined : vectorGradient(ids.get(resource), matrix, alpha)) : sceneColor(value, style.color, alpha);
   if (fill === undefined) return;
   const join = style['stroke-linejoin'];
   return { fill, stroke,
@@ -166,7 +168,8 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
   const root = readStaticSvg(svg);
   const operations: (VectorPath | VectorImage)[] = [];
   const ids = svgLocalResources(root);
-  for (const resource of readEmbeddedSvgs(root, 'Vector scene').values()) svgLocalResources(resource);
+  const embedded = readEmbeddedSvgs(root, 'Vector scene');
+  const embeddedIds = new Map(Array.from(embedded.values(), resource => [resource, svgLocalResources(resource)]));
   const fonts = svgBundledFonts();
   for (const element of Array.from(root.getElementsByTagName('*'))) {
     if (element.localName === 'style' && (element.textContent ?? '').replace(/@font-face\s*\{[^{}]*\}/g, '').trim())
@@ -178,12 +181,73 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
   }
   const page = { x: 0, y: 0, ...view };
   const { nativeGeometry } = options;
-  const raster = new VectorRaster(root, page, options.rasterScale);
+  const raster = new VectorRaster(root, page, options.rasterScale, options.assetFiles);
+  const budget = (depth: number) => {
+    if (++visits > 800_000 || depth > 128) throw new RangeError('Vector scene exceeds 800000 visits or 128 resource levels.');
+  };
   let glyphCount = 0, textGlyphCount = 0, pathCount = 0, glyphVisits = 0, visits = 0;
+
+  // Raster reader bounds can omit portions of stroked or clipped geometry.
+  // File-based assets keep a conservative source envelope as well as the
+  // measured reader extent so a localized crop cannot erase nearby ink.
+  function envelope(element: Element, scope: Scope, resources = ids, depth = 0): Box | undefined {
+    budget(depth);
+    const name = element.localName ?? '', { matrix, style, width, height } = scope;
+    if (style.display === 'none' || style.visibility === 'hidden' ||
+      ignored.has(name)) return;
+    const path = svgShape(element, scope);
+    if (path) {
+      const box = pathBounds(path, matrix);
+      if (!box || !style.stroke || style.stroke === 'none') return box;
+      const scale = Math.max(Math.hypot(matrix[0], matrix[1]), Math.hypot(matrix[2], matrix[3]));
+      const pad = svgLength(style['stroke-width'], 1) * scale * Math.max(1, svgLength(style['stroke-miterlimit'], 4)) / 2;
+      return { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad };
+    }
+    if (name === 'image') {
+      const x = svgLength(style.x, 0, width), y = svgLength(style.y, 0, height);
+      const w = svgLength(style.width, 0, width), h = svgLength(style.height, 0, height);
+      if (w <= 0 || h <= 0) return;
+      const base = pathBounds(rectangle(x, y, w, h), matrix);
+      const resource = embedded.get(element);
+      if (!resource) return base;
+      const viewport = svgViewport(resource, w, h);
+      const moved = compose(matrix, compose(translate(x, y), viewport.matrix));
+      return unionBoxes(base, envelope(resource, { ...scope, ...viewport, matrix: moved, style: svgStyle(resource, {}) },
+        embeddedIds.get(resource)!, depth + 1));
+    }
+    if (name === 'use') {
+      const href = element.getAttribute('href') ?? element.getAttribute('xlink:href') ?? '';
+      const target = resources.get(href.slice(1));
+      if (!target) return;
+      const offset = translate(svgLength(style.x, 0, width), svgLength(style.y, 0, height));
+      const referenceMatrix = svgTransform(target.getAttribute('transform') ?? '');
+      const childScope = { ...scope, matrix: compose(matrix, compose(offset, referenceMatrix)), style: svgStyle(target, style) };
+      return envelope(target, childScope, resources, depth + 1);
+    }
+    if (name === 'text' || name === 'tspan') {
+      const font = fonts.get(svgFontFamily(style['font-family'])), size = svgLength(style['font-size'], 16);
+      const text = element.textContent ?? '';
+      if (!font || !text || size <= 0) return;
+      const em = size / font.unitsPerEm;
+      const advance = font.layout(text).positions.reduce((total, position) => total + position.xAdvance, 0) * em;
+      const anchor = style['text-anchor'] === 'middle' ? advance / 2 : style['text-anchor'] === 'end' ? advance : 0;
+      const x = svgLength(style.x, 0, width) - anchor, y = svgLength(style.y, 0, height);
+      // A nested span can use different offsets and metrics. Leave extra
+      // clearance around its measured advance before cropping the reader.
+      return pathBounds(rectangle(x - size, y - 1.5 * size, advance + 2 * size, 2 * size), matrix);
+    }
+    let bounds = name === 'svg' ? pathBounds(rectangle(0, 0, width, height), matrix) : undefined;
+    for (const child of children(element)) {
+      const childMatrix = compose(matrix, svgTransform(child.getAttribute('transform') ?? ''));
+      bounds = unionBoxes(bounds, envelope(child, { ...scope, matrix: childMatrix, style: svgStyle(child, style) }, resources, depth + 1));
+    }
+    return bounds;
+  }
 
   function fallback(element: Element, scope: Scope, reason: string, extent?: Box): void {
     if (scope.rasterOwner) throw new InstanceFallback(scope.rasterOwner, reason);
-    const image = raster.image(element, reason, extent, reason.startsWith('mask, filter or blend'));
+    const measured = options.assetFiles ? unionBoxes(extent, envelope(element, scope)) : extent;
+    const image = raster.image(element, reason, measured, !options.assetFiles && reason.startsWith('mask, filter or blend'));
     if (image) operations.push(image);
   }
 
@@ -297,6 +361,15 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
   function visitUse(element: Element, scope: Scope, depth: number): void {
     const href = element.getAttribute('href') ?? element.getAttribute('xlink:href') ?? '';
     const target = ids.get(href.slice(1))!;
+    if (options.assetFiles && [target, ...Array.from(target.getElementsByTagName('*'))].some(item => {
+      const style = svgStyle(item, {});
+      return ['symbol', 'image', 'style', 'tspan'].includes(item.localName ?? '') ||
+        ['filter', 'mask', 'clip-path'].some(key => style[key] && style[key] !== 'none') ||
+        opacity(style.opacity) !== 1 || /url\(/.test((style.fill ?? '') + (style.stroke ?? ''));
+    })) {
+      fallback(element, scope, 'embedded artwork or complex resource instance');
+      return;
+    }
     const { style, width, height } = scope;
     const snapshot = { operations: operations.length, pathCount, glyphCount, textGlyphCount };
     // An appearance fallback inside a reused symbol must rasterize the
@@ -317,7 +390,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
   }
 
   function visit(element: Element, parent: Scope, depth = 0, referenced = false): void {
-    if (++visits > 800_000 || depth > 128) throw new RangeError('Vector scene exceeds 800000 visits or 128 resource levels.');
+    budget(depth);
     const name = element.localName ?? '';
     if (ignored.has(name) || (name === 'symbol' && !referenced) || element.hasAttribute('data-svg-floating-header') ||
       element.hasAttribute('data-svg-pin')) return;

@@ -12,6 +12,10 @@ export const latexMimeType = 'application/x-tex';
 export interface LatexOptions {
   /** Emit only a tikzpicture when false. */
   preamble?: boolean;
+  /** Directory relative to the host document's TeX compilation directory. */
+  assetPrefix?: string;
+  /** Density multiplier for embedded PNG appearance islands. */
+  rasterScale?: number;
 }
 export interface LatexAsset { path: string; data: Buffer; mimeType: 'image/png' }
 export interface LatexFallback { reason: string; bounds: Box; asset: string }
@@ -64,11 +68,13 @@ function pathCode(path: readonly Segment[], coordinates: (position: Point) => Po
 // matrix to the canvas carries the line weight, pen shape and dash phase
 // along with the points through nonuniform scale or a reflected viewBox.
 // https://tikz.dev/base-transformations#sec-108.4
-function canvas(matrix: Matrix, distanceUnit = 1): string {
-  const [a, b, c, d, x, y] = matrix;
-  const transform = '\\pgftransformcm' + [a, b, c, d].map(value => argument(n(value))).join('') +
+function matrixCode([a, b, c, d, x, y]: Matrix, distanceUnit: number): string {
+  return '\\pgftransformcm' + [a, b, c, d].map(value => argument(n(value))).join('') +
     argument(point([x * distanceUnit, y * distanceUnit]));
-  return '\\begin{pgflowlevelscope}' + argument(transform);
+}
+
+function canvas(matrix: Matrix, distanceUnit = 1): string {
+  return '\\begin{pgflowlevelscope}' + argument(matrixCode(matrix, distanceUnit));
 }
 
 function record(name: string, value: string): string {
@@ -100,10 +106,24 @@ function strokeParameters(paint: VectorPath['paint'], scale: number): string {
   ].join('\n');
 }
 
+const latexFallbackReason: Readonly<Record<string, string>> = {
+  'resource paint or anisotropic pen': 'gradient or patterned paint',
+  'group object-bounding clip': 'object bounding clip on a non-shape',
+  'compound clip': 'compound or referenced clip',
+  'complex clip': 'compound or referenced clip',
+  'nested text layout': 'nested text or resource paint',
+  'resource text paint': 'nested text or resource paint',
+};
+
 export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult {
+  const prefix = options.assetPrefix ?? 'inkstick-assets', rasterScale = options.rasterScale ?? 2;
+  if (prefix.length > 256 || !/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(prefix))
+    throw new RangeError('LaTeX assetPrefix needs relative ASCII directory segments using letters, digits, underscores or hyphens.');
+  if (!Number.isFinite(rasterScale) || rasterScale <= 0 || rasterScale > 8)
+    throw new RangeError('LaTeX rasterScale must be positive and at most eight.');
   if (options.preamble !== undefined && typeof options.preamble !== 'boolean') throw new TypeError('LaTeX preamble must be boolean.');
   const view = svgLatexViewport(svg);
-  const scene = svgVectorScene(svg, { width: view.svgWidth, height: view.svgHeight }, { rasterScale: 2, nativeGeometry: true });
+  const scene = svgVectorScene(svg, { width: view.svgWidth, height: view.svgHeight }, { rasterScale, nativeGeometry: true, assetFiles: true });
   const metadata = extractDiagramMetadata(svg);
   const { root } = scene;
   const title = root.getElementsByTagName('title')[0]?.textContent ?? 'Inkstick diagram';
@@ -112,7 +132,7 @@ export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult
   // or TeX control characters. The body uses only generated numeric operands.
   const header = '% Inkstick LaTeX/TikZ 1; units: big points (1/72 inch)\n' +
     record('Title', title) + record('Description', description) + record('Notices', svgBundledFontNotices()) +
-    (metadata ? record('Metadata', JSON.stringify(metadata)) : '') + record('Assets', '[]');
+    (metadata ? record('Metadata', JSON.stringify(metadata)) : '');
 
   // PlantUML “How to Use LaTeX Generation” defines standalone and nopreamble
   // output modes. https://plantuml.com/latex
@@ -120,8 +140,10 @@ export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult
   const preamble = standalone
     ? '\\documentclass[tikz,border=0bp]{standalone}\n\\usepackage{graphicx}\n\\usepackage{hyperref}\n\\begin{document}'
     : '% Requires \\usepackage{tikz}, \\usepackage{graphicx} and \\usepackage{hyperref}.';
-  const output = [header + preamble];
-  let outputBytes = Buffer.byteLength(output[0]!), pathCount = 0;
+  const assets = new Map<string, LatexAsset>();
+  const fallbacks: LatexFallback[] = [];
+  const output = [preamble];
+  let outputBytes = Buffer.byteLength(header + preamble), pathCount = 0;
   const add = (...values: string[]) => {
     for (const value of values) outputBytes += Buffer.byteLength(value) + 1;
     if (outputBytes > maxImageBytes) throw new RangeError('LaTeX output exceeds 128 million bytes. Export pages or omit source metadata.');
@@ -139,8 +161,20 @@ export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult
     '\\begin{pgfinterruptboundingbox}', '\\begin{pgfscope}', bounds, '\\pgfusepath{clip}',
     canvas([scale / unit, 0, 0, -scale / unit, 0, view.height]));
   for (const operation of scene.operations) {
-    if (operation.kind === 'image' || (operation.paint.fill && 'direction' in operation.paint.fill))
-      throw new Error('This LaTeX scene needs an appearance asset.');
+    if (operation.kind === 'image') {
+      const { bounds: box, data, sha256, reason } = operation;
+      if (!sha256) throw new Error('LaTeX appearance assets require a content hash.');
+      const asset = `${prefix}/${sha256}.png`;
+      if (!assets.has(asset)) assets.set(asset, { path: asset, data, mimeType: 'image/png' });
+      fallbacks.push({ reason: latexFallbackReason[reason] ?? reason, bounds: box, asset });
+      // PGF/TikZ Manual §110. A bitmap has its own bottom-up graphics
+      // placement. Cancel the scene reflection before including the asset.
+      // https://tikz.dev/base-images
+      add('\\begin{pgfscope}', matrixCode([1, 0, 0, -1, box.x, box.y + box.height], unit),
+        '\\pgflowlevelsynccm', `\\pgftext[left,bottom]{\\includegraphics[width=${dimension(box.width * unit)},height=${dimension(box.height * unit)}]{${asset}}}`,
+        '\\end{pgfscope}');
+      continue;
+    }
     const { paint, path } = operation;
     const fill = paint.fill && 'hex' in paint.fill ? paint.fill : null;
     const ink = pathCode(path, local);
@@ -161,6 +195,9 @@ export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult
   }
   add('\\end{pgflowlevelscope}', '\\end{pgfscope}', '\\end{pgfinterruptboundingbox}', '\\end{tikzpicture}');
   if (standalone) add('\\end{document}');
-  return { tex: output.join('\n') + '\n', assets: [], fallbacks: [], width: view.width, height: view.height,
+  const assetRecord = record('Assets', JSON.stringify([...assets.keys()]));
+  if (outputBytes + Buffer.byteLength(assetRecord) > maxImageBytes)
+    throw new RangeError('LaTeX output exceeds 128 million bytes. Export pages or omit source metadata.');
+  return { tex: header + assetRecord + output.join('\n') + '\n', assets: [...assets.values()], fallbacks, width: view.width, height: view.height,
     units: view.units, pathCount, glyphCount: scene.textGlyphCount, linkCount: 0 };
 }

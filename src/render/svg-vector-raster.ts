@@ -1,4 +1,5 @@
 import { Resvg } from '@resvg/resvg-js';
+import { createHash } from 'node:crypto';
 import { XMLSerializer, type Element } from '@xmldom/xmldom';
 import { fileURLToPath } from 'node:url';
 import { intersectBoxes, unionBoxes } from './svg-path.js';
@@ -11,6 +12,7 @@ export interface VectorImage {
   data: Buffer;
   bounds: Box;
   reason: string;
+  sha256?: string;
 }
 
 const serializer = new XMLSerializer();
@@ -41,9 +43,10 @@ function cleanClone(source: Element): Element {
  * so the surrounding native paths retain their original paint order. */
 export class VectorRaster {
   private mediaBytes = 0;
+  private readonly unique = new Map<string, Buffer>();
   private readonly resourceGroups: Element[];
 
-  constructor(private readonly root: Element, private readonly page: Box, private readonly scale: number) {
+  constructor(private readonly root: Element, private readonly page: Box, private readonly scale: number, private readonly deduplicate = false) {
     if (!Number.isFinite(scale) || scale <= 0 || scale > 8)
       throw new RangeError('Vector scene rasterScale must be greater than zero and at most eight.');
     this.resourceGroups = Array.from(root.getElementsByTagName('*')).filter(element =>
@@ -70,8 +73,12 @@ export class VectorRaster {
     Object.assign(measured, bounds);
     raster.cropByBBox(measured);
     const data = Buffer.from(raster.render().asPng());
+    const sha256 = this.deduplicate ? createHash('sha256').update(data).digest('hex') : undefined;
+    const shared = sha256 && this.unique.get(sha256);
+    if (shared) return { kind: 'image', data: shared, bounds, reason, sha256 };
     if ((this.mediaBytes += data.length) > 64_000_000) throw new RangeError('Vector media exceeds 64 million bytes. Export pages.');
-    return { kind: 'image', data, bounds, reason };
+    if (sha256) this.unique.set(sha256, data);
+    return { kind: 'image', data, bounds, reason, sha256 };
   }
 
   private isolate(element: Element): Element {

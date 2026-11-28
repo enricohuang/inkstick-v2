@@ -34,6 +34,24 @@ and compile it like the Class example. The pen transforms with its path,
 including its caps, dash phase, and joins.
 [PGF/TikZ Manual, §108.4 Canvas Transformations](https://tikz.dev/base-transformations#sec-108.4)
 
+The [transparent artwork example](../examples/print-tex-media.mjs)
+generates a TeX file and its PNG asset. Compile from the generated
+directory so TeX can resolve the relative asset paths.
+
+```sh
+node examples/print-tex-media.mjs output/tex-media
+(cd output/tex-media && pdflatex -no-shell-escape traffic.tex)
+```
+
+Gradients, patterns, embedded artwork and effects can use bounded PNG
+assets. The SDK returns each file in `assets` and each placement in
+`fallbacks` with its reason and SVG pixel bounds. Write the returned
+asset paths next to the TeX output. Filenames use the SHA-256 digest of
+the image bytes. Use `assetPrefix` for a relative directory from the
+TeX compilation root and `rasterScale` to select the image density.
+The density defaults to two and must be positive and at most eight.
+[PGF/TikZ Manual, §110 Declaring and Using Images](https://tikz.dev/base-images) · [LaTeX graphicx package](https://ctan.org/pkg/graphicx)
+
 The supported output modes follow the public PlantUML LaTeX syntax reference.
 Geometry follows the standard PGF path and paint interfaces.
 [PlantUML LaTeX support](https://plantuml.com/latex) · [PGF/TikZ Manual, §§102 and 104](https://tikz.dev/base-paths)
