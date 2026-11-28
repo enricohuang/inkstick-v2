@@ -9,7 +9,7 @@ import {
   prepareNativeSemanticViewArtifacts, prepareNativeStaticValidationArtifacts, render, rendererNames, validate,
   getEclipseUml2XmiCapabilities, getNativeXmiIdentityCapabilities, umlDiagramXmiProfileCapabilities,
   DocumentSetSchema, exportScxmlDocuments, isDocumentSetInput, iterateDocumentExports,
-  planDocumentExports, validateDocumentSet,
+  planDocumentExports, validateDocumentSet, defaultUmlVersion, supportedUmlVersions, umlProfiles,
   type DocumentExportOptions, type NativeStaticValidationOptions,
 } from './index.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
@@ -30,6 +30,7 @@ import { encodeSvgExport, exportFormats } from './render/export-format.js';
 const usage = `Inkstick — declarative UML diagrams
 
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
+  inkstick versions [--json]
   inkstick schema [--document-set] [-o schema.json]
   inkstick semantic-xmi-export <model-or-diagrams.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-xmi-import <bundle.json|-> [-o import.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
@@ -252,6 +253,15 @@ async function main(): Promise<void> {
   const [command, input] = positionals;
   if (values.help || command === undefined || command === 'help') {
     process.stdout.write(usage);
+    return;
+  }
+  if (command === 'versions') {
+    if (positionals.length !== 1 ||
+        Object.entries(values).some(([key, value]) => value !== false && key !== 'json'))
+      throw new Error('Use inkstick versions [--json].');
+    const versions = { defaultUmlVersion, supportedUmlVersions, profiles: umlProfiles };
+    process.stdout.write(values.json ? JSON.stringify(versions, null, 2) + '\n'
+      : `UML ${supportedUmlVersions.join(', ')} (notation subsets; default ${defaultUmlVersion})\n`);
     return;
   }
   if (command === 'semantic-capabilities') {

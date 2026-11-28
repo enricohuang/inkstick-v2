@@ -1,3 +1,5 @@
+import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
+import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
@@ -102,6 +104,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const stateDeclarations = new Set<number>();
   let nextSourceId = 1;
   let hasHeader = false;
+  let umlVersion: string | undefined;
+  let mixingDirective: SourceLocation | undefined;
   let body: { index: number; location: SourceLocation } | undefined;
   const defaultKind: NodeKind = type === 'deployment' ? 'device' : type === 'use-case' ? 'usecase' : type;
 
@@ -238,6 +242,20 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
+    const uml = !relationship.test(value) && !memberStatement.test(value)
+      ? readUmlEditionDeclaration(value, location, lines, sourceMap, scope.length !== 0) : undefined;
+    if (uml) {
+      if ('diagnostic' in uml) return { ok: false, diagnostics: [uml.diagnostic] };
+      umlVersion = uml.edition;
+      continue;
+    }
+    // PlantUML Deployment, “Mixing Deployment ... within a Class or Object
+    // diagram” (https://plantuml.com/deployment-diagram) defines both spellings.
+    if ((type === 'component' || type === 'deployment') && /^allow_?mixing$/i.test(value)) {
+      if (scope.length) return fail('Allow mixing at diagram scope.', 'Move allowmixing outside the element block.');
+      mixingDirective = location;
+      continue;
+    }
     const style = readComponentStyle(lines, index);
     if (style) {
       if ('error' in style) return { ok: false, diagnostics: [style.error] };
@@ -488,8 +506,34 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edge.kind = 'link';
     }
   }
+  if (type === 'deployment' || type === 'component') {
+    const legacy = umlVersion === '1.4' || umlVersion === '1.5';
+    if (legacy) {
+      const containsClassifier = nodes.some(node => ['class', 'object', 'datatype', 'enumeration', 'association-class'].includes(node.kind));
+      const foreign = nodes.findIndex(node => ['device', 'component', 'artifact'].includes(node.kind));
+      if (containsClassifier && foreign !== -1 && !mixingDirective) return { ok: false, diagnostics: [withSourceContext({
+        severity: 'error', code: 'text-syntax', path: '$', location: sourceMap[`nodes.${foreign}`],
+        message: 'Mixed classifiers/objects and description/state elements require allowmixing.',
+        hint: 'Add allowmixing or allow_mixing before the first description/state declaration.',
+      }, lines)] };
+      if (type === 'component') for (const edge of edges) {
+        if (edge.kind === 'connector') edge.kind = 'association';
+      }
+    } else if (mixingDirective) return { ok: false, diagnostics: [withSourceContext({
+      severity: 'error', code: 'text-unsupported', path: '$', location: mixingDirective,
+      message: 'Compact mixed notation is available in legacy Component and Deployment diagrams.',
+      hint: 'Select UML 1.4 or 1.5, or author the modern diagram using one supported notation family.',
+    }, lines)] };
+  }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   const orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
   if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
-  return { ok: true, input: { version: 1, type, nodes: orderedNodes, edges }, sourceMap, diagnostics, sourceStyleFamily: type };
+  const placement = lowerLegacyImplementationPlacement({
+    version: 1 as const, type, nodes: orderedNodes, edges, ...(umlVersion !== undefined && { umlVersion }),
+  });
+  for (const { edge, node } of placement.appended) {
+    const location = sourceMap[`nodes.${node}`];
+    if (location) sourceMap[`edges.${edge}`] = location;
+  }
+  return { ok: true, input: placement.input, sourceMap, diagnostics, sourceStyleFamily: type };
 }

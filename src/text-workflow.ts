@@ -1,3 +1,4 @@
+import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { Direction, GraphInput, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
@@ -35,7 +36,7 @@ function branchTail(id: string, fallback: 'true' | 'false', location: SourceLoca
 export function workflowFamily(lines: readonly string[]): WorkflowFamily | undefined {
   for (const raw of lines) {
     const value = raw.trim();
-    if (!value || value.startsWith("'") || /^@startuml$/i.test(value) || titleLine.test(value) || directions.has(value.toLowerCase())) continue;
+    if (!value || value.startsWith("'") || /^@startuml$/i.test(value) || isUmlEditionDeclaration(value) || titleLine.test(value) || directions.has(value.toLowerCase())) continue;
     const explicit = workflowHeader.exec(value)?.[1]?.toLowerCase();
     if (explicit === 'flowchart' || explicit === 'activity') return explicit;
     // A leading colon followed by an actor delimiter can start a Use Case
@@ -55,6 +56,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const diagnostics: Diagnostic[] = [];
   let caption: { text: string; location: SourceLocation } | undefined;
   let title: string | undefined;
+  let umlVersion: string | undefined;
   let direction: Direction | undefined;
   let envelope: 'none' | 'open' | 'closed' = 'none';
 
@@ -104,6 +106,13 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       continue;
     }
     if (envelope === 'closed') return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
+    const uml = readUmlEditionDeclaration(value, location, lines, sourceMap, conditionals.length !== 0);
+    if (uml) {
+      if ('diagnostic' in uml) return { ok: false, diagnostics: [uml.diagnostic] };
+      umlVersion = uml.edition;
+      continue;
+    }
+
     const header = workflowHeader.exec(value);
     if (header && header[1]?.toLowerCase() === type && !sourceMap.type) {
       sourceMap.type = { ...location, column: location.column + header.indices![1]![0] };
@@ -194,7 +203,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }, lines));
   }
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...(title !== undefined && { title }), ...(direction && { direction }) },
+    ok: true, input: { version: 1, type, nodes, edges, ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }

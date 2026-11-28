@@ -129,7 +129,7 @@ export function implementationDiagnostics(
   return diagnostics;
 }
 
-type Placement = Pick<GraphInput, 'nodes' | 'edges' | 'type' | 'umlVersion'>;
+type Placement = Pick<GraphInput, 'nodes' | 'edges' | 'type'> & { umlVersion?: string };
 
 /** UML 1.4/1.5 §§3.97.2 and 3.98.2 allow nesting to display explicit
  * implementation roles. Lower builder and text nesting once. JSON parent

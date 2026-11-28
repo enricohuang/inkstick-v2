@@ -1,3 +1,4 @@
+import { diagramTypes } from './diagram-families.js';
 import { notation, type Notation } from './registry.js';
 import { legacyStateMachinePolicy, modernStateMachinePolicy, type StateMachinePolicy } from './state-machine-policy.js';
 import { legacyActivityPolicy, modernActivityPolicy, type ActivityPolicy } from './activity-policy.js';
@@ -55,13 +56,12 @@ const modernCapabilities = {
   ...legacyCapabilities, rangeSetMultiplicity: false, combinedFragments: true, ports: true, incompleteMessages: true,
 } as const;
 const legacyDiagrams = ['class', 'object', 'component', 'package', 'deployment', 'use-case', 'activity', 'state', 'sequence', 'flowchart'] as const;
-const modernDiagrams: readonly DiagramType[] = [...Object.keys(notation) as GraphType[], 'sequence', 'timing'];
 
 function profile<V extends SupportedUmlVersion>(version: V, legacy = false): UmlProfile<V> {
   return {
     version, specification: 'https://www.omg.org/spec/UML/' + version, scope: 'notation-subset',
     notation: legacy ? 'uml-1' : 'uml-2', modelInterchange: false, diagramInterchange: false, execution: false,
-    diagramTypes: legacy ? legacyDiagrams : modernDiagrams, capabilities: legacy ? legacyCapabilities : modernCapabilities,
+    diagramTypes: legacy ? legacyDiagrams : diagramTypes, capabilities: legacy ? legacyCapabilities : modernCapabilities,
   };
 }
 

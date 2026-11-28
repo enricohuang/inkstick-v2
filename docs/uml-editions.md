@@ -65,3 +65,20 @@ visibility is separate from namespace visibility.
 See UML 1.4 and 1.5 §§2.5.2.2, 2.5.2.12, 2.5.2.18, 2.5.2.29 and
 §§3.97.2–3.98.2, and UML 2.5.1 §§19.2–19.3, 19.5.4 and 19.5.9.
 [OMG UML 1.4](https://www.omg.org/spec/UML/1.4/PDF) · [OMG UML 1.5](https://www.omg.org/spec/UML/1.5/PDF) · [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Select an edition in compact text
+
+Set `uml 1.5`, `uml 2.4.1`, or another supported exact edition on
+its own line outside diagram blocks. Each named source document may
+choose its own edition. Use `allowmixing` or `allow_mixing` when a
+legacy Deployment or Component text diagram includes Class residents.
+[PlantUML Deployment guide](https://plantuml.com/deployment-diagram)
+
+Use `node dist/cli.js versions --json` for the
+available editions. MCP clients can pass `umlVersion` to
+`inkstick_notations` for the selected vocabulary and policy.
+
+```sh
+node dist/cli.js compile examples/deployment-legacy.ink
+npm run examples -- deployment-legacy
+```

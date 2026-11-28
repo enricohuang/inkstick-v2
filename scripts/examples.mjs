@@ -20,6 +20,7 @@ const examples = new Map([
   ['composite-structure', 'composite-structure.json'],
   ['deployment', 'deployment.json'],
   ['deployment-bindings', 'deployment-bindings.json'],
+  ['deployment-legacy', 'deployment-legacy.ink'],
   ['deployment-text', 'deployment.ink'],
   ['flowchart', 'flowchart.json'],
   ['flowchart-text', 'flowchart.ink'],

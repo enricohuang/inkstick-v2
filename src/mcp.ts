@@ -8,7 +8,7 @@ import {
   defaultUmlVersion, DiagramError, DiagramSchema, diagramTypes,
   getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities,
   implementedMetamodelReleases, implementedStructuralSemanticReleases, maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
-  supportedUmlVersions, validate, validateDocumentSet, isDocumentSetInput, DocumentSetSchema, type Diagnostic,
+  getUmlBackend, supportedUmlVersions, umlProfiles, validate, validateDocumentSet, isDocumentSetInput, DocumentSetSchema, type Diagnostic,
 } from './index.js';
 import { renderMcpDocumentSet } from './mcp-document-exports.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
@@ -91,67 +91,80 @@ export function createDiagramServer(): McpServer {
   const server = new McpServer({ name: 'inkstick', version: '0.1.0' });
   server.registerTool('inkstick_notations', {
     description: 'List diagram types, notation, renderers and export formats.',
-    inputSchema: z.strictObject({ umlVersion: z.enum(supportedUmlVersions).default(defaultUmlVersion) }),
+    inputSchema: z.strictObject({ umlVersion: z.enum(supportedUmlVersions).optional() }),
     annotations,
-  }, async ({ umlVersion }) => jsonResult({
-    version: 1,
-    nativeSemantics: {
-      authoring: getNativeUmlAuthoringCapabilities(),
-      profiles: getNativeProfileCapabilities(),
-      classViews: getNativeClassViewCapabilities(),
-      activityViews: getNativeActivityViewCapabilities(),
-      stateViews: getNativeStateViewCapabilities(),
-      sequenceViews: getNativeSequenceViewCapabilities(),
-      timingViews: getNativeTimingViewCapabilities(),
-      staticValidation: getNativeStaticValidationCapabilities(),
-      classViewTool: 'inkstick_semantic_render',
-      inspectTool: 'inkstick_semantic_inspect',
-      sourceInspection: {
-        profile: uml22SourceCatalogProfile, inputFormat: 'inkstick.uml-source-query',
-        metadataOnly: true, assemblyLevels: ['L0', 'L1', 'L2', 'L3', 'LM'], runtimeAssembledModelAdmission: false,
+  }, async ({ umlVersion }) => {
+    const selected = getUmlBackend(umlVersion ?? defaultUmlVersion);
+    const selectedGraph = Object.fromEntries(Object.entries(selected.notation)
+      .filter(([type]) => selected.profile.diagramTypes.includes(type as typeof diagramTypes[number])));
+    const vocabulary = Object.values(selectedGraph);
+    return jsonResult({
+      version: 1,
+      nativeSemantics: {
+        authoring: getNativeUmlAuthoringCapabilities(),
+        profiles: getNativeProfileCapabilities(),
+        classViews: getNativeClassViewCapabilities(),
+        activityViews: getNativeActivityViewCapabilities(),
+        stateViews: getNativeStateViewCapabilities(),
+        sequenceViews: getNativeSequenceViewCapabilities(),
+        timingViews: getNativeTimingViewCapabilities(),
+        staticValidation: getNativeStaticValidationCapabilities(),
+        classViewTool: 'inkstick_semantic_render',
+        inspectTool: 'inkstick_semantic_inspect',
+        sourceInspection: {
+          profile: uml22SourceCatalogProfile, inputFormat: 'inkstick.uml-source-query',
+          metadataOnly: true, assemblyLevels: ['L0', 'L1', 'L2', 'L3', 'LM'], runtimeAssembledModelAdmission: false,
+        },
+        implementedMetadataReleases: implementedMetamodelReleases,
+        implementedSemanticFacetReleases: implementedStructuralSemanticReleases,
+        modelInterchange: {
+          vendorAdapters: [getEclipseUml2XmiCapabilities()],
+          profile: nativeXmiProfile, profiles: nativeXmiProfileInfos, capabilities: nativeXmiCapabilities,
+          identities: getNativeXmiIdentityCapabilities(),
+          importTool: 'inkstick_semantic_xmi_import', exportTool: 'inkstick_semantic_xmi_export',
+          reference: 'docs/semantic-resources.md',
+        },
+        diagramInterchange: {
+          structuralBridge: getNativeStructuralUmlDiCapabilities(),
+          profile: umlDiagramXmiProfile,
+          offlineSchemas: { option: 'includeSchemas', reference: 'docs/metamodel.md', fullSchemaProductionConformance: false },
+          capabilities: umlDiagramXmiCapabilities, profileMode: umlDiagramXmiProfileCapabilities,
+          importTool: 'inkstick_semantic_xmi_import', exportTool: 'inkstick_semantic_xmi_export',
+          reference: 'docs/metamodel.md',
+        },
       },
-      implementedMetadataReleases: implementedMetamodelReleases,
-      implementedSemanticFacetReleases: implementedStructuralSemanticReleases,
-      modelInterchange: {
-        vendorAdapters: [getEclipseUml2XmiCapabilities()],
-        profile: nativeXmiProfile, profiles: nativeXmiProfileInfos, capabilities: nativeXmiCapabilities,
-        identities: getNativeXmiIdentityCapabilities(),
-        importTool: 'inkstick_semantic_xmi_import', exportTool: 'inkstick_semantic_xmi_export',
-        reference: 'docs/semantic-resources.md',
+      types: umlVersion ? selected.profile.diagramTypes : diagramTypes,
+      documentSets: {
+        format: 'document-set', version: 1, schemaTool: 'inkstick_schema',
+        input: ['JSON', 'named text envelopes'], selection: ['document', 'page'],
+        maximumExports: 64, maximumRasterPixels: 64000000,
+        reference: 'docs/document-sets.md',
       },
-      diagramInterchange: {
-        structuralBridge: getNativeStructuralUmlDiCapabilities(),
-        profile: umlDiagramXmiProfile,
-        offlineSchemas: { option: 'includeSchemas', reference: 'docs/metamodel.md', fullSchemaProductionConformance: false },
-        capabilities: umlDiagramXmiCapabilities, profileMode: umlDiagramXmiProfileCapabilities,
-        importTool: 'inkstick_semantic_xmi_import', exportTool: 'inkstick_semantic_xmi_export',
-        reference: 'docs/metamodel.md',
+      graphNotation: umlVersion ? selectedGraph : notation,
+      nodeKinds: umlVersion ? nodeKinds.filter(kind => kind === 'group' || vocabulary.some(family => family.nodes.includes(kind))) : nodeKinds,
+      relationKinds: umlVersion ? relationKinds.filter(kind => vocabulary.some(family => family.edges.includes(kind))) : relationKinds,
+      uml: {
+        default: defaultUmlVersion, selected: selected.profile.version, supported: supportedUmlVersions,
+        defaultVersion: defaultUmlVersion, supportedVersions: supportedUmlVersions, profiles: umlProfiles,
+        stateMachinePolicy: { ...selected.rules.stateMachine, reference: 'docs/uml-editions.md' },
+        activityPolicy: { ...selected.rules.activity, reference: 'docs/uml-editions.md' },
+        implementationPolicy: { ...selected.rules.implementation, reference: 'docs/uml-editions.md' },
       },
-    },
-    types: diagramTypes,
-    documentSets: {
-      format: 'document-set', version: 1, schemaTool: 'inkstick_schema',
-      input: ['JSON', 'named text envelopes'], selection: ['document', 'page'],
-      maximumExports: 64, maximumRasterPixels: 64000000,
-      reference: 'docs/document-sets.md',
-    },
-    graphNotation: notation,
-    nodeKinds,
-    relationKinds,
-    uml: { default: defaultUmlVersion, selected: umlVersion, supported: supportedUmlVersions },
-    renderers: {
-      default: 'inkstick', supported: rendererNames,
-      selection: 'renderer argument to inkstick_render; independent of theme and UML version',
-    },
-    exports: {
-      formats: exportFormats,
-      scxml: {
-        profiles: scxmlProfiles, families: ['state'], reference: 'docs/statechart-export.md',
-        coordinates: false,
-        execution: 'Passive diagram export or event-only statechart mapping',
+      ...(umlVersion && { selectedUmlVersion: umlVersion, capabilities: selected.profile.capabilities }),
+      renderers: {
+        default: 'inkstick', supported: rendererNames,
+        selection: 'renderer argument to inkstick_render; independent of theme and UML version',
       },
-    },
-  }));
+      exports: {
+        formats: exportFormats,
+        scxml: {
+          profiles: scxmlProfiles, families: ['state'], reference: 'docs/statechart-export.md',
+          coordinates: false,
+          execution: 'Passive diagram export or event-only statechart mapping',
+        },
+      },
+    });
+  });
 
   registerNativeAuthoringTool(server, annotations);
   registerNativeInspectionTool(server, annotations);

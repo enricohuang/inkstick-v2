@@ -1,3 +1,4 @@
+import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { Message, Participant } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
@@ -12,6 +13,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const events: Message[] = [];
   const ids = new Map<string, number>();
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
+  let umlVersion: string | undefined;
   let envelope: 'none' | 'open' | 'closed' = 'none';
 
   const add = (id: string, location: SourceLocation, label?: string, kind?: Participant['kind']) => {
@@ -45,6 +47,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       continue;
     }
     if (envelope === 'closed') return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
+    const uml = !signal.test(line) ? readUmlEditionDeclaration(line, location, lines, sourceMap) : undefined;
+    if (uml) {
+      if ('diagnostic' in uml) return { ok: false, diagnostics: [uml.diagnostic] };
+      umlVersion = uml.edition;
+      continue;
+    }
+
 
     // PlantUML Sequence “Declaring participant” uses the actor silhouette
     // while the ID and every message endpoint still identify a lifeline.
@@ -114,7 +123,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }, lines)] };
   }
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events },
+    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...(umlVersion !== undefined && { umlVersion }) },
     sourceMap, diagnostics: [], sourceStyleFamily: 'sequence',
   };
 }

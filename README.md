@@ -126,6 +126,16 @@ between devices.
 npm run examples -- composite-ports deployment
 ```
 
+## UML editions
+
+List the [supported UML editions](docs/uml-editions.md) and compile a
+legacy deployment with resolved implementation bindings.
+
+```sh
+node dist/cli.js versions --json
+node dist/cli.js compile examples/deployment-legacy.ink
+```
+
 ## Use Case diagrams
 
 The [parcel locker example](examples/use-case.ink) places three use cases

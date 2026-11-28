@@ -2,7 +2,8 @@ import type { Diagnostic, SourceLocation } from './diagnostics.js';
 import type { GraphInput, GraphType, SequenceInput } from './model.js';
 
 export type SourceMap = Record<string, SourceLocation>;
-export type TextDiagramInput = GraphInput | SequenceInput;
+type AuthoredEdition<Input> = Omit<Input, 'umlVersion'> & { umlVersion?: string };
+export type TextDiagramInput = AuthoredEdition<GraphInput> | AuthoredEdition<SequenceInput>;
 export type TextCompilation =
   | { ok: true; input: TextDiagramInput; sourceMap: SourceMap; diagnostics: Diagnostic[]; sourceStyleFamily: GraphType | 'sequence' }
   | { ok: false; diagnostics: Diagnostic[] };
