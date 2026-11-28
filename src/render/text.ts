@@ -20,7 +20,7 @@ export interface TextMetrics {
   authoredLines?(value: string, width: number, size: number, defaults?: RichStyle): string[];
   forFormat?(format: TextFormat): TextMetrics;
   richLine?(value: string, size: number, defaults?: RichStyle): RichLayout;
-  richBlock?(value: string, size: number, defaults?: RichStyle): RichLayout | undefined;
+  richBlock?(value: string, size: number, defaults?: RichStyle, wrapWidth?: number): RichLayout | undefined;
 }
 
 export function textMetricsFor(text: TextMetrics, format?: TextFormat): TextMetrics {

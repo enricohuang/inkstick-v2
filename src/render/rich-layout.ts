@@ -84,8 +84,8 @@ function compose(value: string, face: TextMetrics, size: number, defaults?: Rich
 /** A typography default can style literal text without changing its
  * display language. Use the same positioned runs for box measurement
  * and painting, including the bundled face chosen by an inline span. */
-export function styledCaption(value: string, face: TextMetrics, size: number, defaults: RichStyle, structured = false): RichLayout {
-  const block = structured ? face.richBlock?.(value, size, defaults) : undefined;
+export function styledCaption(value: string, face: TextMetrics, size: number, defaults: RichStyle, structured = false, wrapWidth?: number): RichLayout {
+  const block = structured ? face.richBlock?.(value, size, defaults, wrapWidth) : undefined;
   if (block) return { ...block, marked: true };
   const formatted = face.richLine?.(value, size, defaults);
   if (formatted) return { ...formatted, marked: true };
@@ -149,13 +149,13 @@ function grouped(units: RichRun[]): RichRun[] {
   return runs;
 }
 
-function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: number, defaults?: RichStyle): string[] {
+function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: number, defaults?: RichStyle): RichRun[][] {
   let line: RichRun[] = [];
   let word: RichRun[] = [];
   let separator: RichRun | undefined;
-  const results: string[] = [];
+  const results: RichRun[][] = [];
   const flush = () => {
-    results.push(serializeRow(grouped(line)));
+    results.push(grouped(line));
     line = [];
   };
   const fit = (groups: RichRun[]) => placeLine(grouped(groups), font, size, defaults).width <= width;
@@ -196,11 +196,15 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
   if (cached) return cached[format];
   const plain: TextMetrics = { ...base, forFormat: target => formattedTextMetrics(base, target) };
   const richLine = (value: string, size = FONT_SIZE, defaults?: RichStyle) => compose(value, base, size, defaults);
-  const richBlock = (value: string, size = FONT_SIZE, defaults?: RichStyle): RichLayout | undefined => {
+  const richBlock = (value: string, size = FONT_SIZE, defaults?: RichStyle, wrapWidth = 0): RichLayout | undefined => {
     if (!hasRichBlock(value)) return;
     const document = parseRichDocument(value);
-    const lines = placeRichBlocks(document, size, (runs, rowSize = size, rowDefaults = defaults) =>
-      placeLine(runs, base, rowSize, rowDefaults), newLines);
+    const shape = (runs: RichRun[], rowSize = size, rowDefaults = defaults) => placeLine(runs, base, rowSize, rowDefaults);
+    const lines = placeRichBlocks(document, size, shape, (runs, rowSize = size) => {
+      const rows = newLines(runs);
+      return (wrapWidth ? rows.flatMap(row => wrapLine(row, wrapWidth, base, rowSize, defaults)) : rows)
+        .map(row => shape(row, rowSize));
+    });
     const width = lines.reduce((max, row) => Math.max(max, row.width), 0);
     return { marked: document.marked, lines, width };
   };
@@ -212,7 +216,7 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
       if (!defaults && !parsed.marked) return wrapMeasured(value, width, base, size);
       const lines = newLines(parsed.runs);
       if (width === 0) return lines.map(serializeRow);
-      return lines.flatMap(line => wrapLine(line, width, base, size, defaults));
+      return lines.flatMap(line => wrapLine(line, width, base, size, defaults)).map(serializeRow);
     },
   };
   const variants = { plain, creole };

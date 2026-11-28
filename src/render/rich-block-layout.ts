@@ -70,16 +70,19 @@ function tabs(value: string): string {
 /** Project the public Creole blocks using the same shaped runs used for
  * ordinary captions. Table columns and tree stems depend on group geometry. */
 export function placeRichBlocks(
-  document: RichDocument, size: number, shape: Shape, split: (runs: RichRun[]) => RichRun[][],
+  document: RichDocument, size: number, shape: Shape, proseRows: (runs: RichRun[], size?: number) => RichLine[],
 ): RichLine[] {
   return document.blocks.flatMap(block => {
     switch (block.kind) {
       case 'paragraph':
-        return split(block.runs).map(runs => shape(runs));
+        return proseRows(block.runs);
       case 'heading': {
+        // PlantUML “Creole”, Headings. Select the heading scale and
+        // emphasis before wrapping so all continuation rows use it.
+        // https://plantuml.com/creole
         const headingSize = size + ([0,4,2,1][block.level] ?? 0);
         const rows = block.level <= 3 ? block.runs.map(run => ({ ...run, style: { bold: true, ...run.style } })) : block.runs;
-        return [{ ...shape(rows, headingSize), kind: 'heading' }];
+        return proseRows(rows, headingSize).map(row => ({ ...row, kind: 'heading' }));
       }
       case 'list':
         return rowWidth(block.items.map(item => ({

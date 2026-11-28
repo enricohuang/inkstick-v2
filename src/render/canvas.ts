@@ -234,9 +234,9 @@ export class Canvas {
   text(
     value: string, x: number, top: number, size = FONT_SIZE,
     align: 'left' | 'center' | 'right' = 'center',
-    { textFormat, structured, typography, textPaint, legacyTextColor, ...style }: {
+    { textFormat, structured, typography, textPaint, legacyTextColor, wrapWidth, ...style }: {
       italic?: boolean; underline?: boolean; textFormat?: TextFormat; structured?: boolean; typography?: RichStyle;
-      textPaint?: TextPaint; legacyTextColor?: string;
+      textPaint?: TextPaint; legacyTextColor?: string; wrapWidth?: number;
     } = {},
   ): void {
     const metrics = textMetricsFor(this.backend.text, textFormat);
@@ -244,7 +244,7 @@ export class Canvas {
       textPaint.contrastBackground === 'page' ? undefined : textPaint.background)
       : legacyTextColor ? documentPaletteStroke(legacyTextColor, this.backend.id) : undefined;
     const defaults = typography && color !== undefined ? { ...typography, color } : typography;
-    const layout = defaults ? styledCaption(value, metrics, size, defaults, structured)
+    const layout = defaults ? styledCaption(value, metrics, size, defaults, structured, wrapWidth)
       : (structured ? metrics.richBlock?.(value, size, style) : undefined) ?? metrics.richLine?.(value, size, style);
     if (layout?.marked) {
       this.parts.push(richSvg(layout, x, top, align, this.backend.ink, face => {

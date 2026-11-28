@@ -94,7 +94,8 @@ npm run examples -- document-spacing
 [Spacing example](../examples/document-spacing.json)
 
 Set `style.text.wrapWidth` to limit the measured width of an annotation’s
-plain or inline Creole prose. It uses the actual font, size, and emphasis.
+plain prose, Creole paragraphs, and Creole headings. It uses the actual
+font, size, and emphasis. Heading continuations keep their heading size.
 An explicit zero keeps authored rows and spacing. A positive width
 breaks long words at grapheme boundaries. Frame padding adds to the
 content width, and a single glyph can extend beyond a very narrow limit.

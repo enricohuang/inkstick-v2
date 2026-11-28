@@ -24,6 +24,7 @@ interface TextBlock {
   textFormat?: TextFormat;
   rowHeights?: number[];
   structured?: boolean;
+  wrapWidth?: number;
   x: number;
   y: number;
   width: number;
@@ -50,7 +51,7 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   const typography: RichStyle | undefined = (style || legacyFrame.color) && !metrics.terminal ? {
     font: style?.font && fontFamily(style.font, 0), bold: style?.bold, italic: style?.italic,
   } : undefined;
-  const structured = typography && metrics.richBlock?.(block.text, fontSize, typography);
+  const structured = typography && metrics.richBlock?.(block.text, fontSize, typography, style?.wrapWidth);
   const wrapped = typography && style?.wrapWidth !== undefined && !structured
     ? wrapStyledCaption(block.text, style.wrapWidth, metrics, fontSize, typography) : undefined;
   const rows = structured ? [{ text: block.text, width: structured.width,
@@ -84,6 +85,7 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
     ...(legacyFrame.color && { legacyTextColor: legacyFrame.color }),
     ...(block.textFormat && { textFormat: block.textFormat }),
     ...(rows.some(row => row.structured) && { structured: true }),
+    ...(structured && style?.wrapWidth !== undefined && { wrapWidth: style.wrapWidth }),
   };
 }
 
@@ -221,7 +223,7 @@ export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document
       block.lines.forEach((line, index) => {
         canvas.text(line, x, y, size, align, {
           textFormat: block.textFormat, structured: block.structured, typography: block.typography,
-          textPaint: block.textPaint, legacyTextColor: block.legacyTextColor,
+          textPaint: block.textPaint, legacyTextColor: block.legacyTextColor, wrapWidth: block.wrapWidth,
         });
         y += block.rowHeights?.[index] ?? size + 9;
       });
