@@ -132,7 +132,8 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
       ? undefined
       : keywords[node.kind];
     const stereotype = node.stereotype ? `«${node.stereotype}»` : undefined;
-    const markers = [...new Set([keyword, stereotype].filter(value => value !== undefined))];
+    const authoredClassifierLabel = classifierBlockKinds.has(node.kind) && !node.objectNotation && node.stereotype !== undefined;
+    const markers = [...new Set([authoredClassifierLabel ? undefined : keyword, stereotype].filter(value => value !== undefined))];
     const nameStyle = { underline: node.kind === 'object' && !node.objectNotation, italic: node.abstract };
     const heading = (text: string) => ({ text, ...nameStyle });
     const classifier = classifierBlockKinds.has(node.kind);
@@ -147,7 +148,7 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
           { underline: false, italic: stereotypeText.italic ?? true }, false))
         : explicitLabels
         ? explicitLabels.flatMap(value => wrapMeasured(value, 340, text).map(text => ({ text, underline: false })))
-        : markers.map(heading)),
+        : authoredClassifierLabel ? markers.map(text => ({ text, underline: false })) : markers.map(heading)),
       ...(nameText ? measureClassifierCaption(caption, 340, text, nameText, nameStyle) : classifier
         ? measureCaptionRows(caption, 340, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
         : wrapMeasured(caption, 340, text).map(heading)),

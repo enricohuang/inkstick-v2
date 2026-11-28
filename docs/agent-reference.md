@@ -13,6 +13,12 @@ For compact Class text, start with [the equivalent source](../examples/class.ink
 Use `class ID` for a declaration and `Specific --|> General` for a
 generalization. Assign a separate display label with `class "Display" as ID`.
 
+Add `<<Tracked>><<Custody record>>` after a classifier name or alias to
+display two stereotype labels in that order. One ordinary label uses `stereotype`
+in the model, and multiple labels use `stereotypes`. The node keeps its ID
+for every relationship. Run the [dispatch card example](../examples/classifier-labels.ink)
+with `npm run examples -- classifier-labels`. [PlantUML Class Diagram, Notes and stereotypes](https://plantuml.com/class-diagram)
+
 Use an explicit module bundle for shared compact source. MCP accepts
 `preprocess.modules` on validation and rendering. The CLI resolves local
 modules relative to the including file, with repeatable `--include-path`

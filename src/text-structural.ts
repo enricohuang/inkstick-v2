@@ -18,6 +18,7 @@ import { readUseCaseDeclaration, useCaseEndpoint, useCaseEndpointKind, useCaseRe
 import { orderStateNodes, stateTransition } from './text-state.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { mapInlineDisplay } from './text-display.js';
+import { readClassifierLabels } from './text-classifier-labels.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
@@ -29,8 +30,8 @@ const circleInterface = new RegExp(`^\\(\\)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+
 const deploymentDeclaration = new RegExp(`^(node|artifact)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))(?:\\s*<<([^<>]+)>>)?(?:\\s*\\{\\s*(.*))?$`, 'id');
 const elementNames = 'class|object|package|interface|enum|datatype|component|artifact|state';
 const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i');
-const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
-const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'id');
+const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})`, 'id');
+const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})`, 'id');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'd');
 const leftEndpoint = `(?:${identifier}?(?:::[\\w-]+?)?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
@@ -45,6 +46,28 @@ function structuralRelationship(value: string): RegExpExecArray | null {
   if (plain || !value.includes('"')) return plain;
   const captioned = captionedRelationship.exec(value);
   return captioned?.groups?.leftCaption || captioned?.groups?.rightCaption ? captioned : null;
+}
+
+function structuralDeclaration(value: string) {
+  const named = aliasedElement.exec(value);
+  const match = named ?? bareElement.exec(value);
+  if (!match) return;
+  const kind = match[2]!.toLowerCase();
+  const labels = ['class', 'object', 'interface', 'enum', 'datatype'].includes(kind)
+    ? readClassifierLabels(value, match[0].length, kind === 'object') : undefined;
+  if (labels?.issue) return { issue: labels.issue };
+  const end = labels?.end ?? match[0].length;
+  const suffix = value.slice(end).trimStart();
+  if (suffix && suffix[0] !== '{') {
+    if (labels?.groups.length) return { issue: { offset: value.length - suffix.length, message: 'Unexpected text after the stereotype group.' } };
+    return;
+  }
+  const nameSlot = named ? 4 : 3;
+  return {
+    kind, id: match[nameSlot]!, nameColumn: match.indices![nameSlot]![0],
+    abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
+    label: named?.[3]?.replace(/\\(["\\])/g, '$1'), labelColumn: named?.indices![3]?.[0], groups: labels?.groups ?? [],
+  };
 }
 
 export type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state'>;
@@ -100,7 +123,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     if (keyword === 'interface') {
       interfaceOnly = true;
-      const tail = aliasedElement.exec(value)?.[5] ?? bareElement.exec(value)?.[4];
+      const tail = structuralDeclaration(value)?.tail;
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
@@ -124,7 +147,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     if (declaration) {
       object = true;
-      const tail = aliasedElement.exec(value)?.[5] ?? bareElement.exec(value)?.[4];
+      const tail = structuralDeclaration(value)?.tail;
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
@@ -515,25 +538,43 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       continue;
     }
-    const named = aliasedElement.exec(value);
-    const declaration = named ?? bareElement.exec(value);
+    const declaration = structuralDeclaration(value);
+    if (declaration?.issue) return fail(declaration.issue.message, 'Write one or more <<label>> groups before the member body.', {
+      location: { ...location, column: location.column + declaration.issue.offset },
+      ...(declaration.issue.unsupported && { code: 'text-unsupported' }),
+    });
     if (declaration) {
-      const label = named?.[3]?.replace(/\\(["\\])/g, '$1');
-      const id = named ? declaration[4]! : declaration[3]!;
+      const { id, label, labelColumn, nameColumn, tail, groups } = declaration;
       const prior = ids.get(id);
       if (prior !== undefined && nodes[prior]!.objectNotation === 'json') {
-        const column = (declaration.indices?.[named ? 4 : 3]?.[0] ?? value.indexOf(id));
-        return redeclaration(id, 'json', { ...location, column: location.column + column });
+        return redeclaration(id, 'json', { ...location, column: location.column + nameColumn });
       }
-      const tail = named ? declaration[5] : declaration[4];
-      let kind = kindOf(declaration[2]!);
+      let kind = kindOf(declaration.kind);
       if (kind === 'interface' && type === 'component') {
         if (tail !== undefined) return fail('Component text interfaces do not support member compartments.',
           'Use a class interface view for contract members.', { code: 'text-unsupported' });
         kind = 'provided-interface';
       }
-      const index = declare(kind, id, declaration[1] !== undefined, tail, location, label);
-      if (named) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + named.indices![3]![0] };
+      const index = declare(kind, id, declaration.abstract, tail, location, label);
+      if (labelColumn !== undefined) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + labelColumn };
+      if (groups.length) {
+        const node = nodes[index]!;
+        const key = `nodes.${index}`;
+        delete sourceMap[`${key}.stereotype`];
+        node.stereotypes?.forEach((_, index) => delete sourceMap[`${key}.stereotypes.${index}`]);
+        delete node.stereotype;
+        delete node.stereotypes;
+        const first = groups[0]!;
+        if (groups.length === 1 && typeof first.label === 'string') {
+          node.stereotype = first.label;
+          sourceMap[`${key}.stereotype`] = { ...location, column: location.column + first.offset };
+        } else {
+          node.stereotypes = groups.map(group => group.label);
+          groups.forEach((group, index) => {
+            sourceMap[`${key}.stereotypes.${index}`] = { ...location, column: location.column + group.offset };
+          });
+        }
+      }
       continue;
     }
     const member = !connection && memberStatement.exec(value);

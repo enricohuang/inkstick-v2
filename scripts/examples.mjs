@@ -69,6 +69,7 @@ const examples = new Map([
   ['bundled-font-classifier', () => registeredClassifierExample(false)],
   ['registered-font-qualifier', registeredQualifierExample],
   ['class-template', 'class-template.json'],
+  ['classifier-labels', 'classifier-labels.ink'],
   ['class-catalog', 'class-catalog.ink'],
   ['relationship-ends', 'relationship-ends.ink'],
   ['relationship-paired-ends', 'relationship-paired-ends.ink'],
