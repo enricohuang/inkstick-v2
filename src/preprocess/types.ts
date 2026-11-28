@@ -19,7 +19,7 @@ export type SourceWork<T> = Generator<SourceRequest, T, SourceResource | undefin
 export type ReadSourceResource = (target: string, required?: boolean) => SourceWork<IncludeSource | undefined>;
 export interface SourceCallArgument {
   name?: string;
-  read: () => SourceWork<SourceValue>;
+  read: (unquoted: boolean) => SourceWork<SourceValue>;
 }
 export type BoundSourceFunction = () => SourceWork<SourceValue>;
 export interface SourceResourceContext {
@@ -27,6 +27,8 @@ export interface SourceResourceContext {
   read: ReadSourceResource;
   hasFunction: (name: string) => boolean;
   setGlobal: (name: string, value: SourceValue) => void;
+  hasUnquotedFunction: (name: string) => boolean;
+  expandArgument: (start: number, end: number) => SourceWork<string>;
   bindFunction: (name: string, args: readonly SourceCallArgument[], at: number) => BoundSourceFunction | string;
 }
 

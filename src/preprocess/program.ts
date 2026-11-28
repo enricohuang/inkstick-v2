@@ -1,5 +1,7 @@
 import { sliceSourceSpans, sourceSpanLocation } from '../diagnostics.js';
 import { logicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
+import { scanCallArguments } from './call-arguments.js';
+import { ExpressionFailure } from './expression-failure.js';
 
 interface Branch {
   row: ReaderLine;
@@ -19,6 +21,7 @@ export interface ReturnFunction {
   name: string;
   parameters: FunctionParameter[];
   final: boolean;
+  unquoted: boolean;
   body: ProgramNode[];
 }
 
@@ -36,7 +39,7 @@ export class ProgramReadError extends SourceReadError {
   }
 }
 
-const functionDeclaration = /^![ \t]*(?:(final)[ \t]+)?function(?=\s|$)/;
+const functionDeclaration = /^![ \t]*((?:(?:final|unquoted)[ \t]+)*)function(?=\s|$)/;
 const command = (row: ReaderLine | undefined) => {
   const text = row?.raw.trim() ?? '';
   if (text === '!end function') return 'endfunction';
@@ -76,64 +79,35 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
     index++;
   }
 
-  // Parameter splits obey the same nested quote/bracket boundaries as
-  // authored defaults. Keep each expression's start for later evaluation.
   function readParameters(text: string, row: ReaderLine, opening: number) {
-    const delimiters: string[] = [];
-    const matching = { '(': ')', '[': ']', '{': '}' } as const;
-    const parameters: FunctionParameter[] = [];
     const before = row.raw.length - row.raw.trimStart().length;
-    let quote: string | undefined;
-    let start = opening + 1;
-    let hasDefault = false;
-    const names = new Set<string>();
+    let authored: ReturnType<typeof scanCallArguments>;
+    try {
+      authored = scanCallArguments(text, opening);
+    } catch (error) {
+      if (!(error instanceof ExpressionFailure)) throw error;
+      throw new ProgramReadError(error.message, row, error.limit, before + error.offset);
+    }
 
-    const add = (end: number) => {
-      const slice = text.slice(start, end);
-      const first = start + slice.length - slice.trimStart().length;
-      const spelling = slice.trim();
-      if (!spelling) throw new ProgramReadError('Expected an argument.', row, false, before + first);
-      const item = /^(\$?[A-Za-z_]\w*)(?:\s*=\s*(.*))?$/ds.exec(spelling);
-      if (!item) throw new ProgramReadError('Expected a parameter name or NAME = DEFAULT.', row);
-      const name = item[1]!;
-      const expression = item[2];
+    const names = new Set<string>();
+    let optional = false;
+    const parameters: FunctionParameter[] = [];
+    for (const argument of authored.args) {
+      const { name = argument.text } = argument;
+      if (!/^\$?[A-Za-z_]\w*$/.test(name))
+        throw new ProgramReadError('Expected a parameter name or NAME = DEFAULT.', row);
       if (names.has(name)) throw new ProgramReadError('Duplicate parameter name.', row);
-      if (hasDefault && expression === undefined)
+      if (optional && argument.name === undefined)
         throw new ProgramReadError('Only trailing parameters may have defaults.', row);
-      if (parameters.length === 64) throw new ProgramReadError('Call exceeds 64 arguments.', row, true, before + first);
-      hasDefault ||= expression !== undefined;
       names.add(name);
-      parameters.push({ name, ...(expression !== undefined && {
-        default: { expression, offset: before + first + item.indices![2]![0] },
-      }) });
-    };
-    for (let at = start; at < text.length; at++) {
-      const char = text[at]!;
-      if (quote) {
-        if (char === '\\') at++;
-        else if (char === quote) quote = undefined;
-        continue;
-      }
-      if (char === "'" || char === '"') {
-        quote = char;
-        continue;
-      }
-      if (Object.hasOwn(matching, char)) {
-        delimiters.push(matching[char as keyof typeof matching]);
-        if (delimiters.length > 40)
-          throw new ProgramReadError('Argument nesting exceeds 40 levels.', row, true, before + at);
-      } else if (')]}'.includes(char)) {
-        if (char === ')' && !delimiters.length) {
-          if (parameters.length || text.slice(start, at).trim()) add(at);
-          return { parameters, end: at + 1 };
-        }
-        if (delimiters.pop() !== char) throw new ProgramReadError('Mismatched argument delimiter.', row, false, before + at);
-      } else if (char === ',' && !delimiters.length) {
-        add(at);
-        start = at + 1;
+      if (argument.name !== undefined) {
+        optional = true;
+        parameters.push({ name, default: { expression: argument.text, offset: before + argument.start } });
+      } else {
+        parameters.push({ name });
       }
     }
-    throw new ProgramReadError('Unclosed preprocessing call.', row, false, before + opening);
+    return { parameters, end: authored.end };
   }
 
   /** PlantUML Preprocessing, “Return function”. An inline !return
@@ -157,7 +131,9 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
       readInto(body, ['endfunction'], depth + 1);
       close(row, 'endfunction');
     }
-    return { kind: 'function', row, name: header[1]!, parameters, final: declaration[1] === 'final', body };
+    const flags = declaration[1]!.trim().split(/\s+/);
+    return { kind: 'function', row, name: header[1]!, parameters, final: flags.includes('final'),
+      unquoted: flags.includes('unquoted'), body };
   }
 
   function readInto(output: ProgramNode[], endings: readonly string[], depth: number): void {

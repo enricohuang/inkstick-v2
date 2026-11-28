@@ -5,6 +5,7 @@ import { sourceInteger as integer } from './integers.js';
 import { boundedSourceJson, displayValue, JsonInteger, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 import { scalarBuiltins } from './scalar-builtins.js';
+import { scanCallArguments, type AuthoredArgument } from './call-arguments.js';
 import type { SourceCallArgument, SourceResourceContext, SourceWork } from './types.js';
 
 export { ExpressionFailure } from './expression-failure.js';
@@ -16,6 +17,7 @@ type ScalarNode =
   | { kind: 'literal'; at: number; value: SourceValue; json?: boolean }
   | { kind: 'name'; at: number; value: string }
   | { kind: 'call'; at: number; name: string; args: ScalarArgument[] }
+  | { kind: 'authoredCall'; at: number; name: string; args: AuthoredArgument[]; depth: number }
   | { kind: 'access'; at: number; source: ScalarNode; key: ScalarNode; suffix: string }
   | { kind: 'unary'; at: number; operator: '+' | '-' | '!'; value: ScalarNode }
   | { kind: 'binary'; at: number; operator: Operator; left: ScalarNode; right: ScalarNode };
@@ -142,6 +144,11 @@ function* evaluateSourceExpression(
       cursor = endName;
       return { kind: 'name', at: start, value: name };
     }
+    if (context.hasUnquotedFunction(name)) {
+      const written = scanCallArguments(source, cursor);
+      cursor = written.end;
+      return { kind: 'authoredCall', at: start, name, args: written.args, depth };
+    }
     cursor++;
     space();
     const args: ScalarArgument[] = [];
@@ -222,12 +229,45 @@ function* evaluateSourceExpression(
     return yield* call();
   }
 
+  /** Only the selected unquoted signature permits display text. Try
+   * expression syntax first so numbers, variables and JSON stay typed.
+   * A path with an unbound first name keeps its authored punctuation.
+   * PlantUML Preprocessing, “Unquoted procedure or function”.
+   * https://plantuml.com/preprocessing */
+  function* authoredValue(arg: AuthoredArgument, unquoted: boolean, depth: number): SourceWork<SourceValue> {
+    const path = /^([A-Za-z_]\w*)(?:[.\/-][\w.\/-]+)+$/.exec(arg.text);
+    if (unquoted && path && lookup(path[1]!) === undefined)
+      return yield* context.expandArgument(arg.start, arg.start + arg.text.length);
+    const previous = cursor;
+    let parsed: ScalarNode | undefined;
+    try {
+      cursor = arg.start;
+      parsed = expression(0, depth + 1);
+      space();
+      if (cursor !== arg.end) throw new ExpressionFailure('Unexpected expression token.', cursor);
+    } catch (error) {
+      if (!(error instanceof ExpressionFailure) || !unquoted || error.limit) throw error;
+      parsed = undefined;
+    } finally {
+      cursor = previous;
+    }
+    return parsed ? yield* evaluate(parsed) : yield* context.expandArgument(arg.start, arg.start + arg.text.length);
+  }
+
   function* evaluate(node: ScalarNode): SourceWork<SourceValue> {
     step();
     switch (node.kind) {
       case 'name': {
         const value = lookup(node.value);
         return value === undefined ? node.value : value;
+      }
+      case 'authoredCall': {
+        const { name, at, args, depth } = node;
+        if (!context.hasFunction(name))
+          throw new ExpressionFailure(`Preprocessing function ${name} is not implemented or defined.`, at, true);
+        return yield* callUserFunction(name, args.map(argument => ({
+          name: argument.name, read: unquoted => authoredValue(argument, unquoted, depth),
+        })), at);
       }
       case 'call': {
         const { name, args, at } = node;

@@ -35,7 +35,7 @@ export const preprocessingCapabilities = {
   control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
   functions: {
     forms: ['!function ... !endfunction', 'inline !return'], arguments: ['positional', 'keyword', 'trailing defaults'],
-    scope: 'independent local frame', final: 'per signature arity', reference: 'docs/preprocess-functions.md',
+    scope: 'independent local frame', final: 'per signature arity', unquoted: true, reference: 'docs/preprocess-functions.md',
   },
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
@@ -247,7 +247,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
         if (argument) {
           variables = callingScope;
           activeFunction = callingFunction;
-          value = yield* argument.read();
+          value = yield* argument.read(definition.unquoted);
         } else {
           variables = frame;
           activeFunction = definition;
@@ -290,13 +290,26 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     read: (target, required) => readResource(target, row, trace, required),
     hasFunction: name => functions.has(name),
     setGlobal: (name, value) => variables.set(name, value, 'global'),
+    hasUnquotedFunction: name => functions.get(name)?.some(definition => definition.unquoted) ?? false,
+    *expandArgument(from, to) {
+      try {
+        const expanded = yield* interpolate(row, start + from, trace, start + to);
+        return expanded.map(line => line.raw).join('\n');
+      } catch (error) {
+        if (!(error instanceof ExpressionFailure)) throw error;
+        // Interpolation has moved the error to the full row. Locate it here
+        // before the enclosing expression applies its own origin offset.
+        return failure(error.message, origin(row, error.offset), trace,
+          error.limit ? 'text-unsupported' : 'text-syntax', error.hint);
+      }
+    },
     bindFunction: (name, args, at) => bindFunction(name, args, row, trace, start + at),
   });
 
-  function* interpolate(row: ReaderLine, start: number, trace: SourceLocation[]) {
+  function* interpolate(row: ReaderLine, start: number, trace: SourceLocation[], end = row.raw.length) {
     try {
       return yield* expandSourceLine(
-        { raw: row.raw.slice(start), location: origin(row, start), origins: sliceSourceSpans(row.origins, start, row.raw.length) },
+        { raw: row.raw.slice(start, end), location: origin(row, start), origins: sliceSourceSpans(row.origins, start, end) },
         trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime, resourceContext(row, trace, start),
       );
     } catch (error) {

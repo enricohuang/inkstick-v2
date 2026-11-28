@@ -91,3 +91,22 @@ node dist/cli.js compile examples/preprocess-indirect-functions.ink
 ```
 
 [PlantUML Preprocessing, Dynamic invocation and %set_variable_value](https://plantuml.com/preprocessing)
+
+## Pass unquoted text
+
+Add `unquoted` before `function` to allow arguments such as `Review desk`
+or `routes/dispatch.ink`. Quoted values, variable references and valid
+expressions keep their types. A path whose first name is unbound keeps
+its authored punctuation. Embedded variables and recognized calls expand
+within a multiword argument.
+
+The selected signature decides whether it can take unquoted text. A
+different overload can require ordinary expressions. Combine `unquoted`
+and `final` when both rules apply.
+
+```sh
+node dist/cli.js preprocess examples/preprocess-unquoted-functions.ink
+node dist/cli.js compile examples/preprocess-unquoted-functions.ink
+```
+
+[PlantUML Preprocessing, Unquoted procedure or function](https://plantuml.com/preprocessing)
