@@ -1,9 +1,10 @@
 import { sliceSourceSpans, sourceSpanLocation, withSourceContext, type Diagnostic, type SourceLocation } from '../diagnostics.js';
 import { sourceLines } from '../text-source.js';
-import { logicalLines, physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
+import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { expandSourceLine } from './expansion.js';
-import { evaluateScalar, ExpressionFailure } from './scalar-expression.js';
+import { evaluateScalar, ExpressionFailure, truth } from './scalar-expression.js';
+import { ProgramReadError, readProgram, type ProgramNode } from './program.js';
 import { VariableScope } from './variables.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeRequest, type IncludeSource,
   type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult } from './types.js';
@@ -23,6 +24,8 @@ export const preprocessingCapabilities = {
   includeBehaviors,
   includes: ['include', 'includeurl', 'include_once', 'include_many', 'includesub'],
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
+  control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while'],
+  predicates: ['%true', '%false', '%not', '%variable_exists'],
   limits: { defaults, maximum },
   reference: 'docs/preprocessing.md',
 } as const;
@@ -104,129 +107,164 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
     }
   }
 
-  function* visit(rows: PhysicalLine[], trace: SourceLocation[]): Work<void> {
+  function evaluate(row: ReaderLine, text: string, offset: number, trace: SourceLocation[], definedOnly = false) {
     try {
-      for (const row of logicalLines(rows)) {
-        const token = firstToken(row);
-        tick(row, trace);
-        const trimmed = row.raw.trim();
-        const start = row.raw.length - row.raw.trimStart().length;
-        const assignment = /^!\s*(?:(?:global|local)\s+)?(\$?[A-Za-z_]\w*)\s*(\?=|=)(?!=)\s*(.*)$/d.exec(trimmed);
-        const definition = /^!define\s+(\$?[A-Za-z_]\w*)(?![\w(])(.*)$/d.exec(trimmed);
-        const undefine = /^!undef\s+(\$?[A-Za-z_]\w*)$/.exec(trimmed);
-        const log = /^!log(?![A-Za-z0-9_])\s*(.*)$/d.exec(trimmed);
-        const statement = /^!(include|includeurl|include_once|include_many|includesub)(?:\s+(.*)|$)/d.exec(trimmed);
-        let name: string | undefined;
-        try {
-          if (assignment) {
-            const [, key, operator, value] = assignment;
-            if (operator === '?=' && lookup(key!) !== undefined) continue;
-            try {
-              variables.set(key!, evaluateScalar(value!, lookup, () => tick(row, trace)));
-            } catch (error) {
-              if (!(error instanceof ExpressionFailure)) throw error;
-              failure(error.message, origin(row, start + assignment.indices![3]![0] + error.offset), trace,
-                error.limit ? 'text-unsupported' : 'text-syntax');
-            }
-            continue;
-          }
-          if (definition) {
-            variables.set(definition[1]!, definition[2]!.trimStart());
-            continue;
-          }
-          if (undefine) {
-            variables.delete(undefine[1]!);
-            continue;
-          }
-          if (log) {
-            const message = interpolate(row, start + log.indices![1]![0], trace).map(line => line.raw).join('\n');
-            logSize += message.length + 1;
-            if (logSize > limits.outputCharacters)
-              failure('Preprocessing logs exceed their character budget.', token, trace, 'text-unsupported');
-            logs.push({ text: message, location: token });
-            continue;
-          }
-          if (!statement) {
-            for (const expanded of expandSourceLine(row, trace, lookup, limits.outputCharacters)) {
-              outputSize += expanded.raw.length + 1;
-              if (outputSize > limits.outputCharacters) {
-                const { expansionTrace: _trace, ...physical } = expanded.location;
-                failure('Expanded source exceeds its character budget.', physical, trace, 'text-unsupported');
-              }
-              lines.push(expanded);
-            }
-            continue;
-          }
-          if (!statement[2]) return failure(`Missing or malformed argument for !${statement[1]}.`, token, trace);
-          const argument = interpolate(row, start + statement.indices![2]![0], trace).map(line => line.raw).join('\n').trim();
-          name = targetName(argument, pinned);
-        } catch (error) {
-          if (!(error instanceof ExpressionFailure)) throw error;
-          failure(error.message, origin(row, error.offset), trace, error.limit ? 'text-unsupported' : 'text-syntax');
-        }
-        const mode = statement[1]!;
-        if (name === undefined) return failure('Unclosed include path.', token, trace);
-        const part = /^(.*)!([^!]*)$/.exec(name);
-        const target = part?.[1] ?? name, selector = part?.[2];
-        if (!options.include)
-          return failure('This source requires an include resolver.', token, trace, 'text-unsupported',
-            'Pass an include callback to the SDK, supply a source catalog, import a library, or use a local input file with the CLI.');
-        let imported: IncludeSource | undefined;
-        try {
-          imported = yield { target, from: row.location.file, location: row.location };
-        } catch (error) {
-          if (error instanceof AsyncResolverRequired)
-            return failure(error.message, token, trace, 'text-unsupported',
-              'Use preprocessTextAsync, compileTextAsync or compileDocumentSetAsync with this resolver.');
-          return failure(`Cannot read resource ${target}: ${error instanceof Error ? error.message : String(error)}`,
-            token, trace, 'text-syntax', 'Check the resource path, archive integrity or resolver.');
-        }
-        if (!imported) return failure(`Include ${target} was not found.`, token, trace, 'text-syntax',
-          'Provide the referenced module through a source catalog, include resolver or imported archive.');
-        const { id, source } = imported;
-        if (typeof id !== 'string' || !id || typeof source !== 'string')
-          return failure('Include resolver returned an invalid source.', token, trace);
-        if (source.length > limits.inputCharacters)
-          return failure('Included source exceeds its character budget.', token, trace, 'text-unsupported');
-        const identity = id + '!' + (selector ?? '');
-        if (mode === 'include_once' && seen.has(identity)) {
-          if (!pinned) return failure(`Include ${id} was already included.`, token, trace, 'text-syntax',
-            'Use !include_many for repetition, or guard module definitions with !if %not(%variable_exists("$module_loaded")).');
-          warn('text-include-compatibility', 'The pinned release repeats this !include_once import.',
-            'Use documented include behavior for duplicate rejection, !include_many for explicit repetition, or a module header guard.',
-            token, trace);
-        }
-        if (trace.length >= limits.callDepth)
-          return failure(`Include/call depth exceeded at ${id}; possible include cycle.`, token, trace, 'text-unsupported',
-            'Use module header guards or remove unconditional recursion.');
-        seen.add(identity);
-        sources[id] = source;
-        inputSize += source.length;
-        if (inputSize > limits.inputCharacters)
-          return failure('Included sources exceed their character budget.', token, trace, 'text-unsupported');
-        const includeTrace = [...trace, token];
-        let selected: ReturnType<typeof selectIncludedSource>;
-        try {
-          selected = selectIncludedSource(physicalLines(source, id, true), selector, mode === 'includesub', pinned, /^https?:\/\//i.test(id));
-        } catch (error) {
-          if (error instanceof SourceReadError)
-            return failure(error.message, error.location, includeTrace, 'text-syntax', error.hint);
-          if (!(error instanceof IncludeSelectionError)) throw error;
-          return failure(error.message, token, trace, 'text-syntax',
-            'Check the module wrapper IDs or zero-based block number; !includesub requires an existing case-sensitive !startsub NAME section.');
-        }
-        if (selected.ignoredSelector) warn('text-include-compatibility',
-          'The pinned release ignores this diagram selector and imports the first body (or the entire fragment).',
-          'Use documented include behavior for named/zero-based selection; !includesub remains an explicit section selector in both behaviors.',
-          token, trace);
-        if (selected.unclosed) warn('text-include-unclosed', 'This imported source envelope ends at EOF without a closer.',
-          'Add a matching end marker in the included file. EOF imports are accepted by the pinned release.', selected.unclosed, includeTrace);
-        yield* visit(selected.rows, includeTrace);
-      }
+      const defined = (name: string) => lookup(name) !== undefined;
+      return evaluateScalar(text, definedOnly ? name => Number(defined(name)) : lookup, () => tick(row, trace), defined);
     } catch (error) {
-      if (error instanceof SourceReadError) failure(error.message, error.location, trace, 'text-syntax',
-        error.hint ?? (error.message.includes('block comment') ? "Close the physical block comment with '/ before continuing source." : syntaxHint));
-      throw error;
+      if (!(error instanceof ExpressionFailure)) throw error;
+      return failure(error.message, origin(row, offset + error.offset), trace,
+        error.limit ? 'text-unsupported' : 'text-syntax');
+    }
+  }
+
+  const expressionStart = (row: ReaderLine, expression: string) =>
+    expression ? row.raw.lastIndexOf(expression) : row.raw.trimEnd().length;
+
+  function* visit(rows: PhysicalLine[], trace: SourceLocation[]): Work<void> {
+    const { nodes, error } = readProgram(rows);
+    yield* execute(nodes, trace);
+    if (error) {
+      const hint = error.hint ?? (error.message.includes('block comment')
+        ? "Close the physical block comment with '/ before continuing source." : syntaxHint);
+      failure(error.message, error.location, trace,
+        error instanceof ProgramReadError && error.limited ? 'text-unsupported' : 'text-syntax', hint);
+    }
+  }
+
+  function* execute(nodes: ProgramNode[], trace: SourceLocation[]): Work<void> {
+    for (const node of nodes) {
+      const { row } = node, token = firstToken(row);
+      tick(row, trace);
+      if (node.kind === 'conditional') {
+        if (node.implicit) warn('text-if-end', 'The diagram envelope closes this preprocessing conditional implicitly.',
+          'Add !endif before @enduml for an explicit balanced block.', token, trace);
+        for (const branch of node.branches) {
+          const { expression, mode, row: header } = branch;
+          const selected = !expression || (truth(evaluate(header, expression, expressionStart(header, expression), trace,
+            mode === 'ifdef' || mode === 'ifndef')) !== (mode === 'ifndef'));
+          if (selected) {
+            yield* execute(branch.body, trace);
+            break;
+          }
+        }
+        continue;
+      }
+      if (node.kind === 'while') {
+        const start = expressionStart(row, node.expression);
+        while (truth(evaluate(row, node.expression, start, trace))) {
+          tick(row, trace);
+          yield* execute(node.body, trace);
+        }
+        continue;
+      }
+      const trimmed = row.raw.trim();
+      const start = row.raw.length - row.raw.trimStart().length;
+      const assignment = /^!\s*(?:(?:global|local)\s+)?(\$?[A-Za-z_]\w*)\s*(\?=|=)(?!=)\s*(.*)$/d.exec(trimmed);
+      const definition = /^!define\s+(\$?[A-Za-z_]\w*)(?![\w(])(.*)$/d.exec(trimmed);
+      const undefine = /^!undef\s+(\$?[A-Za-z_]\w*)$/.exec(trimmed);
+      const log = /^!log(?![A-Za-z0-9_])\s*(.*)$/d.exec(trimmed);
+      const statement = /^!(include|includeurl|include_once|include_many|includesub)(?:\s+(.*)|$)/d.exec(trimmed);
+      let name: string | undefined;
+      try {
+        if (assignment) {
+          const [, key, operator, value] = assignment;
+          if (operator === '?=' && lookup(key!) !== undefined) continue;
+          variables.set(key!, evaluate(row, value!, start + assignment.indices![3]![0], trace));
+          continue;
+        }
+        if (definition) {
+          variables.set(definition[1]!, definition[2]!.trimStart());
+          continue;
+        }
+        if (undefine) {
+          variables.delete(undefine[1]!);
+          continue;
+        }
+        if (log) {
+          const message = interpolate(row, start + log.indices![1]![0], trace).map(line => line.raw).join('\n');
+          logSize += message.length + 1;
+          if (logSize > limits.outputCharacters)
+            failure('Preprocessing logs exceed their character budget.', token, trace, 'text-unsupported');
+          logs.push({ text: message, location: token });
+          continue;
+        }
+        if (!statement) {
+          for (const expanded of expandSourceLine(row, trace, lookup, limits.outputCharacters)) {
+            outputSize += expanded.raw.length + 1;
+            if (outputSize > limits.outputCharacters) {
+              const { expansionTrace: _trace, ...physical } = expanded.location;
+              failure('Expanded source exceeds its character budget.', physical, trace, 'text-unsupported');
+            }
+            lines.push(expanded);
+          }
+          continue;
+        }
+        if (!statement[2]) return failure(`Missing or malformed argument for !${statement[1]}.`, token, trace);
+        const argument = interpolate(row, start + statement.indices![2]![0], trace).map(line => line.raw).join('\n').trim();
+        name = targetName(argument, pinned);
+      } catch (error) {
+        if (!(error instanceof ExpressionFailure)) throw error;
+        failure(error.message, origin(row, error.offset), trace, error.limit ? 'text-unsupported' : 'text-syntax');
+      }
+      const mode = statement[1]!;
+      if (name === undefined) return failure('Unclosed include path.', token, trace);
+      const part = /^(.*)!([^!]*)$/.exec(name);
+      const target = part?.[1] ?? name, selector = part?.[2];
+      if (!options.include)
+        return failure('This source requires an include resolver.', token, trace, 'text-unsupported',
+          'Pass an include callback to the SDK, supply a source catalog, import a library, or use a local input file with the CLI.');
+      let imported: IncludeSource | undefined;
+      try {
+        imported = yield { target, from: row.location.file, location: row.location };
+      } catch (error) {
+        if (error instanceof AsyncResolverRequired)
+          return failure(error.message, token, trace, 'text-unsupported',
+            'Use preprocessTextAsync, compileTextAsync or compileDocumentSetAsync with this resolver.');
+        return failure(`Cannot read resource ${target}: ${error instanceof Error ? error.message : String(error)}`,
+          token, trace, 'text-syntax', 'Check the resource path, archive integrity or resolver.');
+      }
+      if (!imported) return failure(`Include ${target} was not found.`, token, trace, 'text-syntax',
+        'Provide the referenced module through a source catalog, include resolver or imported archive.');
+      const { id, source } = imported;
+      if (typeof id !== 'string' || !id || typeof source !== 'string')
+        return failure('Include resolver returned an invalid source.', token, trace);
+      if (source.length > limits.inputCharacters)
+        return failure('Included source exceeds its character budget.', token, trace, 'text-unsupported');
+      const identity = id + '!' + (selector ?? '');
+      if (mode === 'include_once' && seen.has(identity)) {
+        if (!pinned) return failure(`Include ${id} was already included.`, token, trace, 'text-syntax',
+          'Use !include_many for repetition, or guard module definitions with !if %not(%variable_exists("$module_loaded")).');
+        warn('text-include-compatibility', 'The pinned release repeats this !include_once import.',
+          'Use documented include behavior for duplicate rejection, !include_many for explicit repetition, or a module header guard.',
+          token, trace);
+      }
+      if (trace.length >= limits.callDepth)
+        return failure(`Include/call depth exceeded at ${id}; possible include cycle.`, token, trace, 'text-unsupported',
+          'Use module header guards or remove unconditional recursion.');
+      seen.add(identity);
+      sources[id] = source;
+      inputSize += source.length;
+      if (inputSize > limits.inputCharacters)
+        return failure('Included sources exceed their character budget.', token, trace, 'text-unsupported');
+      const includeTrace = [...trace, token];
+      let selected: ReturnType<typeof selectIncludedSource>;
+      try {
+        selected = selectIncludedSource(physicalLines(source, id, true), selector, mode === 'includesub', pinned, /^https?:\/\//i.test(id));
+      } catch (error) {
+        if (error instanceof SourceReadError)
+          return failure(error.message, error.location, includeTrace, 'text-syntax', error.hint);
+        if (!(error instanceof IncludeSelectionError)) throw error;
+        return failure(error.message, token, trace, 'text-syntax',
+          'Check the module wrapper IDs or zero-based block number; !includesub requires an existing case-sensitive !startsub NAME section.');
+      }
+      if (selected.ignoredSelector) warn('text-include-compatibility',
+        'The pinned release ignores this diagram selector and imports the first body (or the entire fragment).',
+        'Use documented include behavior for named/zero-based selection; !includesub remains an explicit section selector in both behaviors.',
+        token, trace);
+      if (selected.unclosed) warn('text-include-unclosed', 'This imported source envelope ends at EOF without a closer.',
+        'Add a matching end marker in the included file. EOF imports are accepted by the pinned release.', selected.unclosed, includeTrace);
+      yield* visit(selected.rows, includeTrace);
     }
   }
 

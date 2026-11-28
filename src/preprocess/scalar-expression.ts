@@ -11,6 +11,7 @@ type Operator = '||' | '&&' | '==' | '!=' | '<' | '<=' | '>' | '>=' | '+' | '-' 
 type ScalarNode =
   | { kind: 'literal'; at: number; value: string | number }
   | { kind: 'name'; at: number; value: string }
+  | { kind: 'call'; at: number; name: string; args: ScalarNode[] }
   | { kind: 'unary'; at: number; operator: '+' | '-' | '!'; value: ScalarNode }
   | { kind: 'binary'; at: number; operator: Operator; left: ScalarNode; right: ScalarNode };
 
@@ -27,6 +28,10 @@ export function truth(value: PreprocessValue): boolean {
   return typeof value === 'number' ? value !== 0
     : typeof value === 'string' ? value.length !== 0 : value !== null && value !== false;
 }
+
+const predicates: Readonly<Record<string, number>> = {
+  '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1,
+};
 
 function integer(value: number, offset: number): number {
   if (!Number.isInteger(value) || value < -2_147_483_648 || value > 2_147_483_647)
@@ -66,6 +71,7 @@ function binary(op: Operator, left: PreprocessValue, right: PreprocessValue, off
  * https://plantuml.com/preprocessing */
 export function evaluateScalar(
   source: string, lookup: (name: string) => PreprocessValue | undefined, step: () => void,
+  defined: (name: string) => boolean = name => lookup(name) !== undefined,
 ): PreprocessValue {
   let cursor = 0, operators = 0;
   const space = () => { while (cursor < source.length && /\s/.test(source[cursor]!)) cursor++; };
@@ -106,7 +112,26 @@ export function evaluateScalar(
     const name = /^[\$%]?[A-Za-z_]\w*/.exec(source.slice(cursor))?.[0];
     if (!name) throw new ExpressionFailure('Expected a value, variable or function call.', start);
     cursor += name.length;
-    return { kind: 'name', at: start, value: name };
+    const endName = cursor;
+    space();
+    if (source[cursor] !== '(') {
+      cursor = endName;
+      return { kind: 'name', at: start, value: name };
+    }
+    cursor++;
+    space();
+    const args: ScalarNode[] = [];
+    if (source[cursor] !== ')') {
+      for (;;) {
+        if (args.length >= 64) throw new ExpressionFailure('Call exceeds 64 arguments.', cursor, true);
+        args.push(expression(0, depth + 1));
+        space();
+        if (source[cursor] !== ',') break;
+        cursor++;
+      }
+    }
+    if (source[cursor++] !== ')') throw new ExpressionFailure('Expected ).', cursor - 1);
+    return { kind: 'call', at: start, name, args };
   };
 
   function expression(minimum: number, depth: number): ScalarNode {
@@ -130,6 +155,17 @@ export function evaluateScalar(
       case 'name': {
         const value = lookup(node.value);
         return value === undefined ? node.value : value;
+      }
+      case 'call': {
+        const { name, args, at } = node;
+        if (!Object.hasOwn(predicates, name))
+          throw new ExpressionFailure(`Unknown preprocessing function ${name}.`, at);
+        if (args.length !== predicates[name])
+          throw new ExpressionFailure(`${name} expects ${predicates[name]} arguments.`, at);
+        const value = args[0] && evaluate(args[0]);
+        if (name === '%variable_exists') return Number(defined(displayValue(value!)));
+        if (name === '%not') return Number(!truth(value!));
+        return Number(name === '%true');
       }
       case 'literal':
         return typeof node.value === 'number' ? integer(node.value, node.at) : node.value;

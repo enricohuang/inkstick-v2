@@ -129,3 +129,21 @@ node dist/cli.js compile examples/preprocess-values.ink
 ```
 
 [PlantUML Preprocessing, Variable definition and Logging](https://plantuml.com/preprocessing)
+
+## Conditions and while loops
+
+Use `!if`, `!elseif`, `!else` and `!endif` to select a source branch.
+`!ifdef` and `!ifndef` can test names. Conditions can also use
+`%true()`, `%false()`, `%not(expression)` and `%variable_exists("name")`.
+An inactive branch leaves its source and include directives unevaluated.
+
+Use `!while CONDITION` and `!endwhile` to emit repeated source rows.
+Iterations share the current variable scope, and each evaluation and
+emitted statement counts toward the preprocessing budgets. Use explicit
+block closers. An open conditional at an envelope end produces a warning.
+
+```sh
+node dist/cli.js compile examples/preprocess-conditions.ink
+```
+
+[PlantUML Preprocessing, Conditions and While loop](https://plantuml.com/preprocessing)
