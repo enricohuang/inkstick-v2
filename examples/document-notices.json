@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Cold storage release",
+  "notices": [
+    { "text": "CHECK: read the rack label before transfer", "alignment": "left", "textFormat": "plain" },
+    { "text": "**Release conditions** apply to every sample.", "alignment": "left", "textFormat": "creole" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "notice" }, "style": { "padding": 9, "text": { "color": "navy" } } },
+    { "selector": { "target": "notice", "id": "notice-0" }, "style": { "text": { "font": "mono", "size": 14 } } },
+    { "selector": { "target": "notice-frame", "id": "notice-0" }, "style": { "background": "#fff5d9", "color": "#886830" } }
+  ],
+  "nodes": [{ "id": "Sample", "kind": "class" }, { "id": "Release", "kind": "class" }],
+  "edges": [{ "kind": "association", "from": "Sample", "to": "Release" }]
+}

@@ -10,7 +10,8 @@ import { styledCaption, wrapStyledCaption } from './rich-layout.js';
 import { FONT_SIZE, measureCaptionRows, textMetricsFor, wrapMeasured, type TextMetrics } from './text.js';
 
 interface TextBlock {
-  role: 'title' | 'description' | 'header' | 'footer' | 'caption' | 'legend';
+  role: 'title' | 'description' | 'header' | 'footer' | 'caption' | 'legend' | 'notice';
+  index?: number;
   alignment?: DocumentText['alignment'];
   textAlignment?: DocumentText['textAlignment'];
   padding?: number;
@@ -46,8 +47,8 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   if (!block) return;
   const metrics = textMetricsFor(text, block.textFormat);
   const { text: style, padding: authoredPadding, margin: authoredMargin, ...legacyFrame } = block.style ?? {};
-  const ordinarySize = role === 'title' ? 28 : role === 'header' || role === 'footer' ? 14 : 16;
-  const fontSize = metrics.terminal && style ? 16 : style?.size ?? ordinarySize;
+  const ordinarySize = role === 'title' ? 28 : role === 'header' || role === 'footer' || role === 'notice' ? 14 : 16;
+  const fontSize = metrics.terminal && (style || role === 'notice') ? 16 : style?.size ?? ordinarySize;
   const minimumRow = Math.max(26, Math.ceil(fontSize * 1.45));
   const typography: RichStyle | undefined = (style || legacyFrame.color) && !metrics.terminal ? {
     font: style?.font && fontFamily(style.font, 0), bold: style?.bold, italic: style?.italic,
@@ -123,7 +124,12 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const footerBox = intoBox('footer', footer);
   const caption = measureDocumentBox('caption', resolveDocumentText(rules, 'caption', diagram.caption), text);
   const legend = measureDocumentBox('legend', resolveDocumentText(rules, 'legend', diagram.legend), text);
-  const measured = [headerBox, titleBox, footerBox, caption, legend].filter(block => block !== undefined);
+  // An index can select a notice's presentation. It is independent of
+  // graph identities and stays stable across the selected Sequence views.
+  const notices = (diagram.notices ?? []).map((notice, index) => ({
+    ...measureDocumentBox('notice', resolveDocumentText(rules, 'notice', notice, `notice-${index}`), text)!, index,
+  }));
+  const measured = [headerBox, titleBox, footerBox, caption, legend, ...notices].filter(block => block !== undefined);
   const outer = measured.length ? 32 : 0;
   const gap = measured.length ? 16 : 0;
   const headers: (Pick<DocumentText, 'text' | 'textFormat'> | undefined)[] = [
@@ -172,6 +178,7 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
     headerBox ? positionBox(headerBox) : margin('header', header),
     titleBox ? positionBox(titleBox) : measure('title', diagram.title, 24),
     measure('description', diagram.description, FONT_SIZE),
+    ...notices.map(positionBox),
     topLegend ? positionBox(legend) : undefined,
   ].filter(block => block !== undefined);
   const below = [
@@ -232,7 +239,8 @@ export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document
         y += block.rowHeights?.[index] ?? size + 9;
       });
     };
-    if (block.framed || block.fontSize !== undefined) canvas.group(`data-document-block="${block.role}"`, draw);
+    const index = block.index === undefined ? '' : ` data-document-notice="${block.index}"`;
+    if (block.framed || block.fontSize !== undefined) canvas.group(`data-document-block="${block.role}"${index}`, draw);
     else draw();
   }
 }

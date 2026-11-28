@@ -68,3 +68,16 @@ npm run examples -- document-cover
 
 [Document frame paints](document-frame-paints.md) set fills and strokes
 independently of the annotation text.
+
+The optional `notices` array accepts up to 64 ordered text boxes.
+They appear after the heading and before the drawing. Each notice can
+choose plain or Creole text, horizontal alignment, and a frame. Select their
+shared defaults with `notice` and `notice-frame`, or one notice with
+an ID such as `notice-0` for the first entry. Selected Sequence pages
+expand `%page%` and `%lastpage%` in notices.
+
+```sh
+npm run examples -- document-notices
+```
+
+[Notice example](../examples/document-notices.json)

@@ -105,6 +105,13 @@
         "legend": {
           "$ref": "#/$defs/DocumentLegend"
         },
+        "notices": {
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DocumentText"
+          }
+        },
         "mainframe": {
           "$ref": "#/$defs/Mainframe"
         },
@@ -1126,6 +1133,13 @@
         "legend": {
           "$ref": "#/$defs/DocumentLegend"
         },
+        "notices": {
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DocumentText"
+          }
+        },
         "mainframe": {
           "$ref": "#/$defs/Mainframe"
         },
@@ -1317,6 +1331,13 @@
         },
         "legend": {
           "$ref": "#/$defs/DocumentLegend"
+        },
+        "notices": {
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DocumentText"
+          }
         },
         "mainframe": {
           "$ref": "#/$defs/Mainframe"
@@ -4122,7 +4143,8 @@
                     "header",
                     "footer",
                     "caption",
-                    "legend"
+                    "legend",
+                    "notice"
                   ]
                 },
                 "cascade": {
@@ -4151,6 +4173,10 @@
                     "sequence",
                     "timing"
                   ]
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
                 }
               },
               "required": [
@@ -4181,7 +4207,8 @@
                     "header-frame",
                     "footer-frame",
                     "caption-frame",
-                    "legend-frame"
+                    "legend-frame",
+                    "notice-frame"
                   ]
                 },
                 "cascade": {
@@ -4210,6 +4237,10 @@
                     "sequence",
                     "timing"
                   ]
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
                 }
               },
               "required": [

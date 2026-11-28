@@ -1,6 +1,6 @@
 import type { DocumentText, FrameStyle, Style, StyleRule } from '../model.js';
 
-type Annotation = 'title' | 'header' | 'footer' | 'caption' | 'legend';
+type Annotation = 'title' | 'header' | 'footer' | 'caption' | 'legend' | 'notice';
 
 function mergeStyles(styles: readonly (Style | undefined)[]): Style | undefined {
   const result: Style = {};
@@ -25,10 +25,11 @@ function framePaint(style?: Style): FrameStyle {
  * style and the explicit inline style. It supplies no text defaults.
  * PlantUML “Style (or CSS like style)”, Current Working Model.
  * https://plantuml.com/style-evolution */
-export function resolveDocumentText<T extends DocumentText>(rules: readonly StyleRule[], target: Annotation, block: T | undefined): T | undefined {
+export function resolveDocumentText<T extends DocumentText>(rules: readonly StyleRule[], target: Annotation, block: T | undefined, id?: string): T | undefined {
   if (!block || !rules.length) return block;
-  const style = mergeStyles([...rules.filter(rule => rule.selector.target === target).map(rule => rule.style), block.style]);
-  const frame = mergeStyles(rules.filter(rule => rule.selector.target === `${target}-frame`).map(rule => rule.style));
+  const matching = rules.filter(({ selector }) => !('id' in selector) || selector.id === undefined || selector.id === id);
+  const style = mergeStyles([...matching.filter(rule => rule.selector.target === target).map(rule => rule.style), block.style]);
+  const frame = mergeStyles(matching.filter(rule => rule.selector.target === `${target}-frame`).map(rule => rule.style));
   const frameStyle = frame || block.frameStyle
     ? { ...framePaint(style), ...frame, ...framePaint(block.style), ...framePaint(block.frameStyle) } : undefined;
   return { ...block, style, frameStyle };

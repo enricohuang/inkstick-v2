@@ -32,6 +32,7 @@ const examples = new Map([
   ['document-table-wrapping', 'document-table-wrapping.json'],
   ['document-table-contrast', 'document-table-contrast.json'],
   ['document-style-rules', 'document-style-rules.json'],
+  ['document-notices', 'document-notices.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

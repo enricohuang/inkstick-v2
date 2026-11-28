@@ -215,6 +215,7 @@ outline around the full sheet in every canonical family.
 
 [Document captions and legends](document-captions.md) add measured
 annotations outside the drawing and repeat them across Sequence views.
+Ordered notices can appear after headings with individual rules and formats.
 Their [canonical styles](document-frame-paints.md) support frame patterns,
 conditional text colors, box insets and measured wrapping of prose,
 headings, lists, trees, fenced code, rule labels and table cells.

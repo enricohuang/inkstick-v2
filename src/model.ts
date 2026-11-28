@@ -262,7 +262,7 @@ const PagePaintSchema = z.strictObject({
 export const PageStyleSchema = PagePaintSchema.extend({ border: PageBorderSchema.optional() }).meta({ id: 'PageStyle' });
 export type PageStyle = z.infer<typeof PageStyleSchema>;
 
-const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend'] as const;
+const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
 export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
@@ -270,12 +270,13 @@ export const StyleSelectorSchema = z.strictObject({
   cascade: z.enum(['specificity', 'source-order']).optional(),
   diagram: z.enum(diagramTypes).optional(),
   kind: z.string().min(1).max(80).optional(),
+  id: id.optional(),
 });
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
 export const StyleRuleSchema = z.union([
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('page') }), style: PagePaintSchema })
+  z.strictObject({ selector: StyleSelectorSchema.omit({ id: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.'),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('page-border') }), style: PageBorderSchema })
+  z.strictObject({ selector: StyleSelectorSchema.omit({ id: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page-border rules support stroke paints and optional diagram scope.'),
   z.strictObject({ selector: StyleSelectorSchema.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
@@ -327,6 +328,7 @@ const common = {
   footer: DocumentTextSchema.optional(),
   caption: DocumentTextSchema.optional(),
   legend: DocumentLegendSchema.optional(),
+  notices: z.array(DocumentTextSchema).max(64).optional(),
   mainframe: MainframeSchema.optional(),
   theme: z.literal('paper').default('paper'),
   seed: z.number().int().min(1).max(2147483647).default(23),

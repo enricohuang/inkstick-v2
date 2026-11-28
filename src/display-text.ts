@@ -63,7 +63,7 @@ export function selectsCreole(input: unknown): boolean {
 }
 
 export function richDisplayDiagnostics(diagram: Diagram): Diagnostic[] {
-  if (diagram.textFormat === 'plain' && ![diagram.header, diagram.footer, diagram.caption, diagram.legend]
+  if (diagram.textFormat === 'plain' && ![diagram.header, diagram.footer, diagram.caption, diagram.legend, ...(diagram.notices ?? [])]
     .some(block => block?.textFormat === 'creole')) return [];
   const result: Diagnostic[] = [];
   for (const { text, path, format } of captions(diagram)) {

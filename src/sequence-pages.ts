@@ -18,7 +18,8 @@ export function sequencePageBreaks(events: readonly SequenceEvent[]): SequencePa
 
 /** Page variables are evaluated only in selected presentation views. */
 export function sequenceHasPageTemplates(diagram: SequenceDiagram): boolean {
-  return [diagram.title, diagram.header?.text, diagram.footer?.text, diagram.caption?.text, diagram.legend?.text].some(text =>
+  return [diagram.title, diagram.header?.text, diagram.footer?.text, diagram.caption?.text, diagram.legend?.text,
+    ...(diagram.notices ?? []).map(notice => notice.text)].some(text =>
     text !== undefined && /%(?:page|lastpage)%/.test(text));
 }
 
@@ -33,5 +34,6 @@ export function sequencePageDiagram(
     ...(diagram.footer && { footer: block(diagram.footer) }),
     ...(diagram.caption && { caption: block(diagram.caption) }),
     ...(diagram.legend && { legend: block(diagram.legend) }),
+    ...(diagram.notices && { notices: diagram.notices.map(block) }),
   };
 }

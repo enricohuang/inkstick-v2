@@ -1,10 +1,10 @@
-import type { BoxSpacing, Diagram, Insets, PageBorder, PageStyle, StyleRule } from '../model.js';
+import type { BoxSpacing, Diagram, Insets, PageBorder, PageStyle, StyleRule, StyleSelector } from '../model.js';
 
-const specificity = (mode?: 'specificity' | 'source-order') => mode === 'source-order' ? 0 : 1;
+const specificity = (selector: StyleSelector) => (selector.id ? 1000 : 0) + (selector.cascade === 'source-order' ? 0 : 1);
 
 export function orderedDiagramRules(diagram: Pick<Diagram, 'type' | 'styleRules'>): StyleRule[] {
   const rules = (diagram.styleRules ?? []).filter(rule => !rule.selector.diagram || rule.selector.diagram === diagram.type);
-  return rules.sort((a, b) => specificity(a.selector.cascade) - specificity(b.selector.cascade));
+  return rules.sort((a, b) => specificity(a.selector) - specificity(b.selector));
 }
 
 /** The page selector matches the exact diagram family where qualified.
