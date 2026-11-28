@@ -425,16 +425,29 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         'Use a distinct alias for each element and port.', { location: port.nameAt });
       const canonicalOwner = prior?.owner ?? owner;
       const slot = prior?.index ?? canonicalOwner.ports.length;
-      let id = canonicalOwner.ports[slot]?.id ?? port.id;
+      const previous = canonicalOwner.ports[slot];
+      let id = previous?.id ?? port.id;
       while (!id || (!prior && canonicalOwner.ports.some(current => current.id === id))) id = `_text_port_${nextPortId++}`;
+      const tags = [...new Set([...(previous?.tags ?? []), ...port.metadata.tags.keys()])];
+      const marks = port.metadata.stereotypes;
+      let single = previous?.stereotype;
+      let ordered = previous?.stereotypes;
+      if (marks) {
+        const first = marks.length === 1 ? marks[0]!.value : undefined;
+        single = typeof first === 'string' ? first : undefined;
+        ordered = single === undefined && marks.length > 0 ? marks.map(mark => mark.value) : undefined;
+      }
       canonicalOwner.ports[slot] = {
         id, side: port.side, ...(port.label && { label: port.label.display.text }),
         ...(port.paint?.style && { style: port.paint.style }),
+        ...(tags.length && { tags }), ...(single !== undefined && { stereotype: single }),
+        ...(ordered && { stereotypes: ordered }),
       };
       portNames.set(reference, { owner: canonicalOwner, declarationOwner: owner, index: slot, keyword: port.keyword, identity: port.identity, at: port.nameAt });
       const path = `nodes.${ids.get(canonicalOwner.id)!}.ports.${slot}`;
       if (prior) for (const key of Object.keys(sourceMap)) {
-        if (key === `${path}.label` || key.startsWith(`${path}.label.`) || key.startsWith(`${path}.style.`)) delete sourceMap[key];
+        if (key === `${path}.label` || key.startsWith(`${path}.label.`) || key.startsWith(`${path}.style.`)
+          || marks && (key === `${path}.stereotype` || key.startsWith(`${path}.stereotypes.`))) delete sourceMap[key];
       }
       sourceMap[path] = sourceMap[`${path}.side`] = location;
       sourceMap[`${path}.id`] = port.nameAt;
@@ -442,6 +455,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         mapInlineDisplay(sourceMap, `${path}.label`, port.label.display);
         sourceMap[`${path}.label`] = port.label.at;
       }
+      tags.forEach((tag, index) => {
+        const at = port.metadata.tags.get(tag);
+        if (at) sourceMap[`${path}.tags.${index}`] = at;
+      });
+      marks?.forEach(({ location }, index) => {
+        sourceMap[single === undefined ? `${path}.stereotypes.${index}` : `${path}.stereotype`] = location;
+      });
+      for (const warning of port.metadata.warnings) diagnostics.push(withSourceContext(warning, lines));
       if (port.paint) {
         for (const [property, at] of Object.entries(port.paint.origins)) sourceMap[`${path}.style.${property}`] = at;
         for (const warning of port.paint.warnings) diagnostics.push(withSourceContext(warning, lines));

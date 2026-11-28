@@ -2,6 +2,7 @@ import type { SourceLocation } from './diagnostics.js';
 import type { Port } from './model.js';
 import { readInlineDisplay } from './text-display.js';
 import { readInlinePortPaint } from './text-port-paints.js';
+import { readPortMetadata } from './text-port-metadata.js';
 
 const command = /^(portin|portout|port)(?=\s|$)/;
 const barePortName = /^[\p{L}\p{N}_.]+$/u;
@@ -18,7 +19,7 @@ export function portSourceIdentity(token: string): string {
   return token.startsWith('"') ? token.slice(1, -1).replace(/\\(["\\])/g, '$1') : token;
 }
 
-const nameToken = /^(?:"(?:[^"\\]|\\.)*"|[^\s"#]+)/;
+const nameToken = /^(?:"(?:[^"\\]|\\.)*"|[^\s"#$<]+)/;
 const nodeId = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
 export function readPortDeclaration(value: string, location: SourceLocation) {
@@ -47,18 +48,20 @@ export function readPortDeclaration(value: string, location: SourceLocation) {
       'Provide a nonempty display name or an unquoted alias.');
   }
   if (!name.quoted && !barePortName.test(name.token)) return issue(name.offset, 'Invalid port source name.', nameHint);
-  const tail = value.slice(second?.end ?? first.end).trimStart();
+  const metadata = readPortMetadata(value, second?.end ?? first.end, at);
+  if ('issue' in metadata) return metadata;
+  const tail = value.slice(metadata.end).trimStart();
   const paint = tail.startsWith('#') ? readInlinePortPaint(tail, at(value.length - tail.length)) : undefined;
   if (paint && 'issue' in paint) return paint;
-  if (tail && !paint) return /^(?:\$|<|\[\[)/.test(tail)
+  if (tail && !paint) return tail.startsWith('[[')
     ? issue(value.length - tail.length, 'Port presentation modifiers are outside this source subset.',
       'Supply a name, alias and optional quoted caption.', 'text-unsupported')
-    : issue(value.length - tail.length, 'Unexpected text after the port name.', nameHint);
+    : issue(value.length - tail.length, `Unexpected text "${tail}".`, nameHint);
   const identity = portSourceIdentity(name.token);
   const labelSource = labelToken ?? (nodeId.test(identity) ? undefined : name);
   const label = labelSource && {
     display: readInlineDisplay(labelSource.token, at(labelSource.offset), labelSource.quoted), at: at(labelSource.offset),
   };
   const side: Port['side'] = keyword === 'portin' ? 'west' : 'east';
-  return { identity, keyword, nameAt: at(name.offset), side, id: nodeId.test(identity) ? identity : undefined, label, paint };
+  return { identity, keyword, nameAt: at(name.offset), side, id: nodeId.test(identity) ? identity : undefined, label, paint, metadata };
 }

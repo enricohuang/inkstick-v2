@@ -69,6 +69,10 @@ const nodeStyle = z.strictObject({
 
 export const PortSchema = z.strictObject({
   id, label: text.optional(), side: z.enum(['north', 'east', 'south', 'west']).default('east'),
+  tags: z.array(z.string().min(1).max(128).regex(/^[\p{L}\p{N}_][\p{L}\p{N}_.:-]*$/u,
+    'Use a tag name without the source $ prefix.')).min(1).optional(),
+  stereotype: text.optional(),
+  stereotypes: z.lazy(() => z.array(StereotypeSchema).min(1).max(64)).optional(),
   style: z.lazy(() => StyleSchema).optional(),
 });
 export type Port = z.infer<typeof PortSchema>;

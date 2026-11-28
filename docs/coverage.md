@@ -166,6 +166,8 @@ diagram scope and [paints the square](../examples/compact-painted-ports.ink)
 through `BackgroundColor` and `LineColor`.
 The [inline paint example](../examples/inline-painted-ports.ink) overrides
 the square fill or outline on the declaration itself.
+[Port declarations](../examples/port-metadata.ink) also preserve tags
+and ordered stereotype metadata.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
 

@@ -158,6 +158,14 @@ the entire paint expression. Reopening the port with the same keyword
 replaces its inline paint. Run `npm run examples -- inline-painted-ports`.
 [Inline painted ports](../examples/inline-painted-ports.ink)
 
+Add `$inbound` tags and `<<Routing>>` stereotype names after the port
+name or alias and before inline paint. Tags accumulate when an alias is
+reopened. An explicit stereotype group replaces the previous groups.
+JSON and builder port rules can select a stereotype using
+`{ "target": "port", "stereotype": "Routing" }`. The port caption still
+comes from the name or display label. Run `npm run examples -- port-metadata`.
+[Port metadata](../examples/port-metadata.ink) · [PlantUML tagged elements](https://plantuml.com/class-diagram)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

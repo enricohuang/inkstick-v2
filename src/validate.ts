@@ -185,6 +185,9 @@ export function validateModel(input: unknown): ValidationResult {
     for (const [portIndex, port] of node.ports.entries()) {
       if (portIds.has(port.id)) add('duplicate-port', `nodes.${index}.ports.${portIndex}.id`, `Duplicate port "${port.id}".`);
       portIds.add(port.id);
+      if (port.stereotype !== undefined && port.stereotypes !== undefined)
+        add('stereotype-conflict', `nodes.${index}.ports.${portIndex}.stereotypes`,
+          'A port cannot specify both single and ordered stereotype labels.', 'Use stereotype for one label or stereotypes for ordered labels.');
     }
     if (node.ports.length && !umlPortOwners.has(node.kind)) {
       add('invalid-port-owner', `nodes.${index}.ports`, 'Ports require a class, component, part, or deployment node.',
