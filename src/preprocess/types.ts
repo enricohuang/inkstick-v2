@@ -18,7 +18,10 @@ export interface PreprocessLimits {
 }
 
 export type PreprocessValue = string | number | boolean | null | PreprocessValue[] | { [key: string]: PreprocessValue };
-export interface PreprocessRuntimeOptions extends CalendarOptions {}
+export interface PreprocessRuntimeOptions extends CalendarOptions {
+  /** Epoch milliseconds sampled once per expansion when omitted. */
+  now?: number;
+}
 
 export interface PreprocessOptions {
   sourceName?: string;

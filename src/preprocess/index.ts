@@ -1,11 +1,11 @@
 import { sliceSourceSpans, sourceSpanLocation, withSourceContext, type Diagnostic, type SourceLocation } from '../diagnostics.js';
-import { checkCalendarOptions } from '../calendar.js';
 import { sourceLines } from '../text-source.js';
 import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { expandSourceLine } from './expansion.js';
 import { evaluateScalar, ExpressionFailure, truth } from './scalar-expression.js';
 import { readProgram, type ProgramNode } from './program.js';
+import { PreprocessRuntime, runtimeBuiltinNames } from './runtime.js';
 import { displayValue } from './json-values.js';
 import { VariableScope } from './variables.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeRequest, type IncludeSource,
@@ -29,6 +29,7 @@ export const preprocessingCapabilities = {
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
   control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
+  builtins: [...runtimeBuiltinNames],
   receipts: ['log', 'dump_memory', 'assert'],
   limits: { defaults, maximum },
   reference: 'docs/preprocessing.md',
@@ -100,6 +101,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
   const diagnostics: Diagnostic[] = [];
   const logs: PreprocessedSource['logs'] = [];
   let variables: VariableScope;
+  let runtime: PreprocessRuntime;
   const seen = new Set<string>();
   const pinned = options.includeBehavior === 'plantuml-1.2026.8';
   let inputSize = source.length, outputSize = 0, logSize = 0, steps = 0;
@@ -125,7 +127,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
     try {
       return expandSourceLine(
         { raw: row.raw.slice(start), location: origin(row, start), origins: sliceSourceSpans(row.origins, start, row.raw.length) },
-        trace, lookup, limits.outputCharacters, () => tick(row, trace),
+        trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime,
       );
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
@@ -136,7 +138,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
   function evaluate(row: ReaderLine, text: string, offset: number, trace: SourceLocation[], definedOnly = false) {
     try {
       const defined = (name: string) => lookup(name) !== undefined;
-      return evaluateScalar(text, definedOnly ? name => Number(defined(name)) : lookup, () => tick(row, trace), defined);
+      return evaluateScalar(text, definedOnly ? name => Number(defined(name)) : lookup, () => tick(row, trace), runtime, defined);
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
       return failure(error.message, origin(row, offset + error.offset), trace,
@@ -260,7 +262,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
           continue;
         }
         if (!statement) {
-          for (const expanded of expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace))) {
+          for (const expanded of expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime)) {
             outputSize += expanded.raw.length + 1;
             if (outputSize > limits.outputCharacters) {
               const { expansionTrace: _trace, ...physical } = expanded.location;
@@ -339,14 +341,6 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
   }
 
   try {
-    if (options.runtime !== undefined) {
-      try {
-        checkCalendarOptions(options.runtime);
-      } catch (error) {
-        if (!(error instanceof RangeError)) throw error;
-        failure(error.message, root, []);
-      }
-    }
     if (options.includeBehavior !== undefined && !includeBehaviors.includes(options.includeBehavior))
       failure('Invalid includeBehavior; choose documented or plantuml-1.2026.8.', root, []);
     for (const key of Object.keys(maximum) as (keyof PreprocessLimits)[])
@@ -355,6 +349,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
     if (inputSize > limits.inputCharacters)
       failure('Source exceeds its input character budget.', root, [], 'text-unsupported');
     try {
+      runtime = new PreprocessRuntime(options.runtime);
       variables = new VariableScope(options.variables);
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;

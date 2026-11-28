@@ -1,9 +1,14 @@
 import { sourceSpanLocation, withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
+import { runtimeBuiltinNames } from './preprocess/runtime.js';
 import type { AsyncPreprocessOptions, PreprocessedSource, PreprocessResult } from './preprocess/types.js';
 import { sourceLines, type SourceMap, type TextCompilation } from './text-source.js';
 
+const runtimeCall = new RegExp('(?:' + runtimeBuiltinNames.join('|') + ')\\(');
+
 export function usesPreprocessor(source: string, options?: AsyncPreprocessOptions): boolean {
-  return options !== undefined || /^[ \t]*!(?:log|assert|dump_memory)(?!\w)/im.test(source) || /^[ \t]*!(?:(?:include(?:url|_once|_many)?|includesub|define|undef|log|if|ifdef|ifndef|elseif|else|endif|while|endwhile|foreach|endfor)(?=\s|$)|[ \t]*(?:(?:global|local)[ \t]+)?\$?[A-Za-z_]\w*[ \t]*\??=(?!=))/m.test(source);
+  return options !== undefined || runtimeCall.test(source) ||
+    /^[ \t]*!(?:log|assert|dump_memory)(?!\w)/im.test(source) ||
+    /^[ \t]*!(?:(?:include(?:url|_once|_many)?|includesub|define|undef|log|if|ifdef|ifndef|elseif|else|endif|while|endwhile|foreach|endfor)(?=\s|$)|[ \t]*(?:(?:global|local)[ \t]+)?\$?[A-Za-z_]\w*[ \t]*\??=(?!=))/m.test(source);
 }
 
 export function readerSource(text: string, options?: AsyncPreprocessOptions): string {

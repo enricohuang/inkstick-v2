@@ -51,7 +51,10 @@ const preprocessingInput = z.strictObject({
   modules: z.record(z.string().min(1).max(8000), z.string().max(maxTextLength)).optional(),
   includeBehavior: z.enum(includeBehaviors).optional(),
   variables: z.record(z.string().min(1).max(8000), z.json()).optional(),
-  runtime: z.strictObject({ locale: z.string().max(256).optional(), timeZone: z.string().max(256).optional() }).optional(),
+  runtime: z.strictObject({
+    now: z.number().int().min(-8_640_000_000_000_000).max(8_640_000_000_000_000).optional(),
+    locale: z.string().max(256).optional(), timeZone: z.string().max(256).optional(),
+  }).optional(),
 });
 type McpPreprocessing = z.infer<typeof preprocessingInput>;
 

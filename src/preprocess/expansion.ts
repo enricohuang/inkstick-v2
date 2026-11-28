@@ -1,6 +1,7 @@
 import { sliceSourceSpans, sourceSpanLocation, type SourceLocation, type SourceSpan } from '../diagnostics.js';
 import { displayValue, type SourceValue } from './json-values.js';
 import { evaluateSourceReference, ExpressionFailure, isSourceFunction } from './scalar-expression.js';
+import type { PreprocessRuntime } from './runtime.js';
 import type { ReaderLine } from './source.js';
 import type { ExpandedLine } from './types.js';
 
@@ -8,6 +9,7 @@ import type { ExpandedLine } from './types.js';
  * when it adds UTF-16 columns or crosses several output lines. */
 export function expandSourceLine(
   row: ReaderLine, trace: SourceLocation[], lookup: (name: string) => SourceValue | undefined, maximum: number, step: () => void,
+  runtime: PreprocessRuntime,
 ): ExpandedLine[] {
   const spans: SourceSpan[] = [], chunks: string[] = [];
   let length = 0;
@@ -39,7 +41,7 @@ export function expandSourceLine(
     if (value === undefined && !call) continue;
     if (call || value !== null && typeof value === 'object') {
       try {
-        const reference = evaluateSourceReference(row.raw.slice(offset), lookup, step);
+        const reference = evaluateSourceReference(row.raw.slice(offset), lookup, step, runtime);
         value = reference.value;
         names.lastIndex = offset + reference.end;
       } catch (error) {

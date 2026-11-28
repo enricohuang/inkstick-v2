@@ -80,6 +80,15 @@ test('live MCP preserves an explicit Timing display zone through its supplied mo
   assert.match(svg, /Sun 20:00 -0400/);
 });
 
+test('MCP expands clock calls with the same injected locale and instant as the SDK', async () => {
+  const diagram = 'A -> B: %now() %date("EEEE HH:mm:ss.SSS")';
+  const runtime = { now: 1710064800123, locale: 'de-DE', timeZone: 'America/New_York' };
+  const response = await call('render', { diagram, format: 'svg', preprocess: { runtime } });
+  assert.equal(response.isError, undefined);
+  assert.deepEqual(response.structuredContent.model, parseText(diagram, { runtime }));
+  assert.equal(response.structuredContent.model.events[0].label, '1710064800 Sonntag 06:00:00.123');
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});

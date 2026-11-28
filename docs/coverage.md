@@ -232,6 +232,11 @@ from either its default pattern or an explicit authored pattern. Set an
 IANA zone to display the instants in local time.
 [Pump seal observation week](../examples/timing-calendar.ink) · [Overnight inspection](../examples/timing-display-zone.json)
 
+The preprocessor shares the calendar pattern implementation and lets
+authors choose its locale, zone and clock. Its expansion yields ordinary
+text consumed by the selected diagram family.
+[Preprocessing clock and calendar](runtime-functions.md)
+
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer
 measures the captions and stacks intersecting labels when needed.

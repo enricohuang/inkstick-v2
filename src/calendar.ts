@@ -91,10 +91,10 @@ const englishZoneAbbreviations: Record<string, string> = {
   'Asia/Shanghai': 'CST', 'Asia/Hong_Kong': 'HKT', 'Asia/Singapore': 'SGT', 'Asia/Seoul': 'KST',
 };
 
-function englishZoneName(date: Date, zone: string, width: 'short' | 'long'): string {
+function zoneName(date: Date, locale: string, zone: string, width: 'short' | 'long'): string {
   const format = { timeZoneName: width };
-  const name = field(date, 'en-US', zone, format, 'timeZoneName');
-  if (width === 'long' || zone === 'GMT' || !name.startsWith('GMT')) return name;
+  const name = field(date, locale, zone, format, 'timeZoneName');
+  if (width === 'long' || zone === 'GMT' || !name.startsWith('GMT') || !/^en(?:-|$)/i.test(locale)) return name;
   const regional = field(date, 'en-GB', zone, format, 'timeZoneName');
   return englishZoneAbbreviations[zone] ?? (regional.startsWith('GMT') ? name : regional);
 }
@@ -116,12 +116,28 @@ function civilFields(date: Date, timeZone: string) {
   };
 }
 
-const utcSunday = (at: number): number => at - new Date(at * 1000).getUTCDay() * secondsPerDay;
 const digits = (value: number, width: number) => String(value).padStart(width, '0');
 
-export function formatEnglishCalendarDate(at: number, pattern: string, timeZone = 'UTC'): string {
+interface WeekInfo { firstDay: number; minimalDays: number }
+
+// ECMA-402 §15.3.22 supplies locale week rules. Preserve the earlier
+// property spelling found in runtimes that predate the method.
+// https://tc39.es/ecma402/#sec-Intl.Locale.prototype.getWeekInfo
+function weekStart(locale: Intl.Locale) {
+  const calendar = locale as Intl.Locale & { getWeekInfo?: () => WeekInfo; weekInfo?: WeekInfo };
+  const { firstDay = 7, minimalDays = 1 } = calendar.getWeekInfo?.() ?? calendar.weekInfo ?? {};
+  return (at: number): number => {
+    const weekday = new Date(at * 1000).getUTCDay();
+    const skipped = (weekday - firstDay + 7) % 7;
+    return at + ((7 - skipped < minimalDays ? 7 : 0) - skipped) * secondsPerDay;
+  };
+}
+
+export function formatCalendarDate(at: number, pattern: string, options: CalendarOptions = {}): string {
+  const { locale = 'en-US', timeZone = 'UTC' } = options;
   const date = new Date(at * 1000);
   if (!Number.isFinite(date.getTime())) throw new RangeError('Date coordinate exceeds the supported UTC calendar.');
+  const regional = new Intl.Locale(locale);
   const { year, month, day, hour, minute, second } = civilFields(date, timeZone);
   const yearStart = utcCalendarSeconds(year, 1, 1);
   const today = utcCalendarSeconds(year, month, day);
@@ -131,15 +147,20 @@ export function formatEnglishCalendarDate(at: number, pattern: string, timeZone 
   const offset = Math.round((today + hour * 3600 + minute * 60 + second - Math.floor(date.getTime() / 1000)) / 60);
   const zoneHours = (offset < 0 ? '-' : '+') + digits(Math.floor(Math.abs(offset) / 60), 2);
   const zoneMinutes = digits(Math.abs(offset) % 60, 2);
-  // English/US weeks start on Sunday and admit the first partial week.
-  // Late December can therefore belong to the following week-based year.
-  const weekYear = today >= utcSunday(utcCalendarSeconds(year + 1, 1, 1)) ? year + 1 : year;
-  const yearOfEra = year > 0 ? year : 1 - year;
+  // The date at either end of a civil year can belong to another week
+  // year. Keep Java's y/Y fields distinct when the locale counts weeks.
+  const firstWeek = weekStart(regional);
+  let weekYear = year;
+  if (today >= firstWeek(utcCalendarSeconds(year + 1, 1, 1))) weekYear++;
+  if (today < firstWeek(yearStart)) weekYear--;
+  const asciiLocale = new Intl.Locale(regional, { numberingSystem: 'latn' }).toString();
+  const localeYear = Number(field(date, asciiLocale, timeZone, { year: 'numeric' }, 'year') || NaN);
+  const yearOfEra = Number.isFinite(localeYear) ? localeYear : year > 0 ? year : 1 - year;
   const values: Record<string, number> = {
     y: yearOfEra, Y: yearOfEra + weekYear - year, u: weekday || 7, d: day,
     D: (today - yearStart) / secondsPerDay + 1,
-    w: Math.floor((today - utcSunday(utcCalendarSeconds(weekYear, 1, 1))) / (secondsPerDay * 7)) + 1,
-    W: Math.floor((today - utcSunday(utcCalendarSeconds(year, month, 1))) / (secondsPerDay * 7)) + 1,
+    w: Math.floor((today - firstWeek(utcCalendarSeconds(weekYear, 1, 1))) / (secondsPerDay * 7)) + 1,
+    W: Math.floor((today - firstWeek(utcCalendarSeconds(year, month, 1))) / (secondsPerDay * 7)) + 1,
     F: Math.floor((day - 1) / 7) + 1,
     H: hour, k: hour || 24, K: hour % 12, h: hour % 12 || 12,
     m: minute, s: second, S: date.getUTCMilliseconds(),
@@ -148,13 +169,20 @@ export function formatEnglishCalendarDate(at: number, pattern: string, timeZone 
     if ('literal' in part) return part.literal;
     const { token, count } = part;
     switch (token) {
-      case 'G': return year > 0 ? 'AD' : 'BC';
+      case 'G': return field(date, locale, timeZone, { era: 'short' }, 'era');
       case 'M':
-      case 'L': return count < 3 ? digits(month, count)
-        : formatter('en-US', timeZone, { month: count === 3 ? 'short' : 'long' }).format(date);
-      case 'E': return formatter('en-US', timeZone, { weekday: count < 4 ? 'short' : 'long' }).format(date);
-      case 'a': return hour < 12 ? 'AM' : 'PM';
-      case 'z': return englishZoneName(date, timeZone, count < 4 ? 'short' : 'long');
+      case 'L': {
+        if (count < 3) return digits(month, count);
+        const width = count === 3 ? 'short' : 'long';
+        // Java M uses the month name in date context, while L is the
+        // standalone name. ICU's day field requests that date context.
+        if (token === 'L' || ['ja', 'zh', 'ko'].includes(regional.language))
+          return formatter(locale, timeZone, { month: width }).format(date);
+        return field(date, locale, timeZone, { month: width, day: 'numeric' }, 'month');
+      }
+      case 'E': return field(date, locale, timeZone, { weekday: count < 4 ? 'short' : 'long' }, 'weekday');
+      case 'a': return field(date, locale, timeZone, { hour: 'numeric', hourCycle: 'h12' }, 'dayPeriod');
+      case 'z': return zoneName(date, locale, timeZone, count < 4 ? 'short' : 'long');
       case 'Z': return zoneHours + zoneMinutes;
       case 'X': return offset === 0 ? 'Z' : zoneHours + (count === 1 ? '' : (count === 2 ? '' : ':') + zoneMinutes);
       case 'y':

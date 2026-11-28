@@ -1,5 +1,5 @@
 import type { TimingTimeFormat } from './model.js';
-import { formatEnglishCalendarDate, type CalendarOptions } from './calendar.js';
+import { formatCalendarDate, type CalendarOptions } from './calendar.js';
 
 export { calendarDatePattern as timingDatePattern, utcCalendarSeconds as normalizeTimingDate } from './calendar.js';
 
@@ -20,5 +20,5 @@ export function formatTimingTime(at: number, format?: TimingTimeFormat): string 
 }
 
 export function formatTimingDate(at: number, pattern = 'MM/dd', options: Pick<CalendarOptions, 'timeZone'> = {}): string {
-  return formatEnglishCalendarDate(at, pattern, options.timeZone);
+  return formatCalendarDate(at, pattern, { timeZone: options.timeZone, locale: 'en-US' });
 }

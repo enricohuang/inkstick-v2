@@ -1,11 +1,9 @@
 import { JsonReadError } from '../json-reader.js';
+import { ExpressionFailure } from './expression-failure.js';
 import { displayValue, JsonNumber, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
+import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 
-export class ExpressionFailure extends Error {
-  constructor(message: string, readonly offset: number, readonly limit = false, readonly hint?: string) {
-    super(message);
-  }
-}
+export { ExpressionFailure } from './expression-failure.js';
 
 type Operator = '||' | '&&' | '==' | '!=' | '<' | '<=' | '>' | '>=' | '+' | '-' | '*' | '/' | '%';
 
@@ -31,7 +29,7 @@ const sourceFunctions: Readonly<Record<string, number>> = {
   '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%str2json': 1, '%boolval': 1, '%get_variable_value': 1,
 };
 
-export const isSourceFunction = (name: string): boolean => Object.hasOwn(sourceFunctions, name);
+export const isSourceFunction = (name: string): boolean => isRuntimeFunction(name) || Object.hasOwn(sourceFunctions, name);
 
 function integer(value: number, offset: number): number {
   if (!Number.isInteger(value) || value < -2_147_483_648 || value > 2_147_483_647)
@@ -75,7 +73,8 @@ function binary(op: Operator, left: SourceValue, right: SourceValue, offset: num
 type Lookup = (name: string) => SourceValue | undefined;
 
 function evaluateSourceExpression(
-  source: string, lookup: Lookup, step: () => void, defined: (name: string) => boolean, inline: boolean,
+  source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime,
+  defined: (name: string) => boolean, inline: boolean,
 ): { value: SourceValue; end: number } {
   let cursor = 0, operators = 0;
   const space = () => { while (cursor < source.length && /\s/.test(source[cursor]!)) cursor++; };
@@ -204,6 +203,7 @@ function evaluateSourceExpression(
       }
       case 'call': {
         const { name, args, at } = node;
+        if (isRuntimeFunction(name)) return runtime.evaluate(name, args.map(evaluate), at);
         if (!isSourceFunction(name))
           throw new ExpressionFailure(`Unknown preprocessing function ${name}.`, at);
         if (args.length !== sourceFunctions[name])
@@ -274,11 +274,12 @@ function evaluateSourceExpression(
  * Preserve signed 32-bit integers separately from authored display strings.
  * https://plantuml.com/preprocessing */
 export function evaluateScalar(
-  source: string, lookup: Lookup, step: () => void, defined = (name: string) => lookup(name) !== undefined,
+  source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime,
+  defined = (name: string) => lookup(name) !== undefined,
 ): SourceValue {
-  return evaluateSourceExpression(source, lookup, step, defined, false).value;
+  return evaluateSourceExpression(source, lookup, step, runtime, defined, false).value;
 }
 
-export function evaluateSourceReference(source: string, lookup: Lookup, step: () => void) {
-  return evaluateSourceExpression(source, lookup, step, name => lookup(name) !== undefined, true);
+export function evaluateSourceReference(source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime) {
+  return evaluateSourceExpression(source, lookup, step, runtime, name => lookup(name) !== undefined, true);
 }
