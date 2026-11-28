@@ -13,6 +13,7 @@ import { SemanticDataError } from './resources.js';
 import { nativeStructuralTypeOptionsSchema } from './structural-types.js';
 import { nativeStructuralUmlDiOptionsSchema } from './structural-umldi.js';
 import { NativeValidationWorkLimitError } from './validation-work.js';
+import { nativeInteractionIdentitySchema } from './native-interaction-context.js';
 import { nativeStateIdentitySchema } from './state-workspace.js';
 import { activityIdentitySchema } from './project-activity.js';
 import { prepareNativeSemanticViewArtifacts } from './native-view-artifacts.js';
@@ -22,13 +23,15 @@ export function registerNativeViewRenderTool(
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean },
 ): void {
   server.registerTool('inkstick_semantic_render', {
-    description: 'Render a native Class, Activity or StateMachine workspace view and return a hashed SVG or PNG bundle with workspace and projection. Select umlDi for measured diagram records and their native bindings.',
+    description: 'Render a native Class, Activity, StateMachine or Sequence workspace view and return a hashed SVG or PNG bundle with workspace and projection. Select umlDi for measured diagram records and their native bindings.',
     annotations,
     inputSchema: z.strictObject({
       workspace: z.unknown(),
       view: z.string().min(1),
       activity: activityIdentitySchema.optional(),
       stateMachine: nativeStateIdentitySchema.optional(),
+      interaction: nativeInteractionIdentitySchema.optional(),
+      maxInteractionSteps: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
       regionLayout: z.enum(['stacked', 'side-by-side']).optional(),
       maxStateSteps: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
       maxActivitySteps: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),

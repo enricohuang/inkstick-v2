@@ -5,9 +5,10 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import {
   DiagramError, DiagramSchema, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
-  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeStateViewCapabilities, getNativeStructuralUmlDiCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
+  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStructuralUmlDiCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
   prepareNativeSemanticViewArtifacts, render, rendererNames, validate,
 } from './index.js';
+import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
 import { parseNativeStateIdentity } from './semantic/state-workspace.js';
 import { parseNativeActivityIdentity } from './semantic/project-activity.js';
 import { publishNativeArtifactBundle } from './cli-native-output.js';
@@ -32,10 +33,11 @@ const usage = `Inkstick — declarative UML diagrams
     Query options with --json: --template-transfers JSON, --classifier-compositions JSON, --package-merge-traits JSON, --package-merge-expansions JSON, --value-queries JSON, --redefinition-checks
       --activity-checks, --control-node-checks, --pin-checks, --loop-checks, --conditional-checks, --node-queries JSON, --fuml-evaluations JSON, --fuml-execution JSON
     Work limits: --max-reference-facts COUNT, --max-classifier-steps COUNT, --max-template-transfer-steps COUNT, --max-template-bindings COUNT
-  inkstick semantic-capabilities [--class-views|--activity-views|--state-views|--structural-umldi-capabilities] [--json]
+  inkstick semantic-capabilities [--class-views|--activity-views|--state-views|--sequence-views|--structural-umldi-capabilities] [--json]
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
     Activity render options: --activity JSON --max-activity-steps COUNT
     State render options: --state-machine JSON --region-layout stacked|side-by-side --max-state-steps COUNT
+    Sequence render options: --interaction JSON --max-interaction-steps COUNT
     Class render options: --show-operations, --show-associations, --show-nary-associations, --show-association-classes, --show-association-qualifiers, --show-association-end-modifiers, --show-ownership-dots, --show-interfaces, --show-structural-types, --hide-attributes, --profile-display JSON
     Member render options: --show-inherited-members, --show-member-modifiers, --max-member-steps COUNT
     Template render options: --show-templates, --max-template-view-steps COUNT
@@ -103,7 +105,7 @@ const xmiSharedFlags = [
 const xmiExportFlags = ['profile', 'loss-mode', 'extensions', 'extension-decision'];
 const xmiImportFlags = ['expanded-profiles', 'xmi-identities'];
 const nativeViewFlags = [
-  'view', 'activity', 'max-activity-steps', 'state-machine', 'region-layout', 'max-state-steps', 'direction', 'seed', 'theme', 'umldi', 'profile-display', 'show-operations', 'show-associations',
+  'view', 'activity', 'max-activity-steps', 'state-machine', 'region-layout', 'max-state-steps', 'interaction', 'max-interaction-steps', 'direction', 'seed', 'theme', 'umldi', 'profile-display', 'show-operations', 'show-associations',
   'show-interfaces', 'show-structural-types', 'show-nary-associations', 'show-association-classes', 'show-association-qualifiers', 'show-association-end-modifiers', 'show-ownership-dots', 'hide-attributes', 'max-operation-steps', 'max-association-steps',
   'max-interface-steps', 'max-structural-steps',
   'show-inherited-members', 'show-member-modifiers', 'max-member-steps',
@@ -114,7 +116,7 @@ const inspectQueryFlags = ['template-transfers', 'classifier-compositions', 'pac
 const inspectFlags = [
   ...inspectQueryFlags, 'diagram-rules', 'max-template-transfer-steps', 'max-template-bindings',
 ] as const;
-const discoveryFlags = ['class-views', 'activity-views', 'state-views', 'structural-umldi-capabilities'] as const;
+const discoveryFlags = ['class-views', 'activity-views', 'state-views', 'sequence-views', 'structural-umldi-capabilities'] as const;
 const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
 
 async function main(): Promise<void> {
@@ -193,6 +195,9 @@ async function main(): Promise<void> {
       'class-views': { type: 'boolean' },
       'activity-views': { type: 'boolean' },
       'state-views': { type: 'boolean' },
+      'sequence-views': { type: 'boolean' },
+      'interaction': { type: 'string' },
+      'max-interaction-steps': { type: 'string' },
       'state-machine': { type: 'string' },
       'region-layout': { type: 'string' },
       'max-state-steps': { type: 'string' },
@@ -217,11 +222,13 @@ async function main(): Promise<void> {
     const structuralUmlDi = getNativeStructuralUmlDiCapabilities();
     const activityViews = getNativeActivityViewCapabilities();
     const stateViews = getNativeStateViewCapabilities();
+    const sequenceViews = getNativeSequenceViewCapabilities();
     const capabilities = values['class-views'] ? classViews
       : values['activity-views'] ? activityViews
       : values['state-views'] ? stateViews
+      : values['sequence-views'] ? sequenceViews
       : values['structural-umldi-capabilities'] ? structuralUmlDi
-      : { classViews, activityViews, stateViews, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
+      : { classViews, activityViews, stateViews, sequenceViews, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
     process.stdout.write(JSON.stringify(capabilities, null, 2) + '\n');
     return;
   }
@@ -248,10 +255,13 @@ async function main(): Promise<void> {
     const stateMachine = values['state-machine'] === undefined ? undefined
       : parseNativeStateIdentity(readSemanticJson(values['state-machine'], { sourceName: '--state-machine' }));
     const regionLayout = z.enum(['stacked', 'side-by-side']).optional().parse(values['region-layout']);
+    const interaction = values.interaction === undefined ? undefined
+      : parseNativeSequenceIdentity(readSemanticJson(values.interaction, { sourceName: '--interaction' }));
     const bundle = await prepareNativeSemanticViewArtifacts(workspace, values.view, {
       sourceName, renderer, direction, format, theme, umlDi, profileDisplay,
       activity, maxActivitySteps: nativeNumber(values['max-activity-steps']),
       stateMachine, regionLayout, maxStateSteps: nativeNumber(values['max-state-steps']),
+      interaction, maxInteractionSteps: nativeNumber(values['max-interaction-steps']),
       seed: nativeNumber(values.seed), maxReferenceFacts: nativeNumber(values['max-reference-facts']),
       showOperations: values['show-operations'], maxOperationSteps: nativeNumber(values['max-operation-steps']),
       showAssociations: values['show-associations'], maxAssociationSteps: nativeNumber(values['max-association-steps']),
@@ -273,7 +283,7 @@ async function main(): Promise<void> {
       status: 'partial', nativeConformance: 'unverified', fullModelValidation: false,
       directory, manifest: bundle.manifest,
     };
-    const family = stateMachine ? 'StateMachine' : activity ? 'Activity' : 'Class';
+    const family = interaction ? 'Sequence' : stateMachine ? 'StateMachine' : activity ? 'Activity' : 'Class';
     process.stdout.write(values.json ? JSON.stringify(report, null, 2) + '\n' : `Native ${family} view bundle: ${directory}\n`);
     return;
   }

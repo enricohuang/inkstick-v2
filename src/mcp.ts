@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
   defaultUmlVersion, DiagramError, DiagramSchema, diagramTypes,
-  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeStateViewCapabilities, getNativeStructuralUmlDiCapabilities,
+  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStructuralUmlDiCapabilities,
   implementedMetamodelReleases, implementedStructuralSemanticReleases, maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
   supportedUmlVersions, validate, type Diagnostic,
 } from './index.js';
@@ -94,6 +94,7 @@ export function createDiagramServer(): McpServer {
       classViews: getNativeClassViewCapabilities(),
       activityViews: getNativeActivityViewCapabilities(),
       stateViews: getNativeStateViewCapabilities(),
+      sequenceViews: getNativeSequenceViewCapabilities(),
       classViewTool: 'inkstick_semantic_render',
       inspectTool: 'inkstick_semantic_inspect',
       sourceInspection: {

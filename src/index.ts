@@ -333,7 +333,7 @@ export {
 } from './semantic/project-sequence.js';
 export type { NativeSequenceScopeOrder, NativeSequenceScopeFact } from './semantic/sequence-view-order.js';
 export {
-  projectNativeSequenceViews, NativeSequenceWorkspaceRepository,
+  projectNativeSequenceViews, NativeSequenceWorkspaceRepository, getNativeSequenceViewCapabilities,
   type NativeSequenceViewSelection, type NativeSequenceViewSetOptions, type NativeSequenceViewSetProjection,
   type NativeSequenceWorkspaceOptions,
 } from './semantic/sequence-workspace.js';

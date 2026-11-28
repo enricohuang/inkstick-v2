@@ -36,3 +36,15 @@ Use renderNativeSequenceView for an image and qualified projection or
 prepareNativeSequenceViewArtifacts for the complete local bundle. Supply
 the Interaction identity and choose SVG or PNG. The manifest records the
 image and workspace/projection sidecar hashes.
+
+Run the equivalent CLI and discovery requests from a checkout.
+
+    node examples/semantic/locker-sequence-view.mjs --workspace > pickup.workspace.json
+    node dist/cli.js semantic-render pickup.workspace.json --view pickup \
+      --interaction '{"resource":"urn:example:locker-interaction","ref":"Pickup"}' \
+      --renderer excalidraw --format png --output-dir pickup-view --json
+    node dist/cli.js semantic-capabilities --sequence-views --json
+
+The MCP tool inkstick_semantic_render accepts interaction, view, workspace
+and renderer options. inkstick_notations reports nativeSemantics.sequenceViews.
+Optional maxInteractionSteps bounds the shared native facts and projection.

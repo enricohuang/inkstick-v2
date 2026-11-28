@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { immutableData } from './immutable.js';
 import { SemanticDataError } from './resources.js';
+import { nativeMessageSorts } from './native-interaction.js';
 import { nativeInteractionIdentitySchema } from './native-interaction-context.js';
 import {
   SemanticWorkspaceBindings,
@@ -201,4 +202,42 @@ export class NativeSequenceWorkspaceRepository {
       (candidate, revision) => this.#install(candidate, revision),
     );
   }
+}
+
+export function getNativeSequenceViewCapabilities() {
+  return immutableData({
+    version: 1,
+    nativeVersion: '2.5.1',
+    viewKind: 'sequence',
+    messageSorts: nativeMessageSorts,
+    messageEnds: ['complete', 'found', 'lost', 'self'],
+    combinedFragmentOperators: ['alt', 'opt', 'loop', 'par'],
+    executionSpecifications: 'static keyed start/finish boundaries',
+    interactionUse: 'passive refersTo caption',
+    interactionViewVersion: 1,
+    explicitViewLinearizations: true,
+    authoredLinearizationIsNativeOrder: false,
+    passiveCaptions: true,
+    atomicWorkspaceSdk: 'NativeSequenceWorkspaceRepository',
+    projectSdk: 'projectNativeSequenceView',
+    projectViewsSdk: 'projectNativeSequenceViews',
+    artifactSdk: 'prepareNativeSequenceViewArtifacts',
+    cli: 'semantic-render --interaction QUALIFIED_JSON',
+    capabilityCli: 'semantic-capabilities --sequence-views',
+    mcp: 'inkstick_semantic_render.interaction',
+    limits: {
+      defaultMaxInteractionSteps: 100000,
+      maximumViewSelections: 64,
+      sharedAcrossSelectedViews: true,
+      maximumCaptionCharacters: 8000,
+    },
+    gates: false,
+    calledInteractionExpansion: false,
+    traceExecution: false,
+    fullMessageValidation: false,
+    fullInteractionValidation: false,
+    fullModelValidation: false,
+    fullUmlConformance: false,
+    reference: 'docs/native-sequence-views.txt',
+  } as const);
 }
