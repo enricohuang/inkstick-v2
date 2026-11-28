@@ -18,7 +18,16 @@ npm run examples -- export-sizing
 
 Both renderers measure the original scene with their bundled font.
 Physical sizing changes the SVG viewport and preserves measured paths,
-labels and seed behavior. DPI applies after the zoom or fit.
+labels and seed behavior. DPI applies after the zoom or fit. A PNG with
+explicit DPI carries a `pHYs` chunk in pixels per metre. The raster scale
+multiplies both the pixel dimensions and the stored DPI so that physical
+print dimensions stay the same for a given authored view.
+
+```sh
+node dist/cli.js render examples/export-sizing.ink --format png --scale 2 -o output/parcel-print.png
+```
+
+[PNG Third Edition §11.3.4.3](https://www.w3.org/TR/png-3/#11pHYs)
 
 ## Physical page grids
 
