@@ -388,3 +388,11 @@ export {
   DocumentSetBuilder, documentSet, compileDocumentSet, isDocumentSetInput, parseDocumentSet, validateDocumentSet,
   type DocumentSetCompilation, type DocumentSetTextInput, type DocumentSetTextOptions, type DocumentSetValidation,
 } from './document-sets.js';
+export {
+  DocumentExportPlan, planDocumentExports, iterateDocumentExports, renderDocuments,
+  type DocumentExportOptions, type DocumentRenderResult, type DocumentExportDescriptor,
+  type DocumentArtifact, type SourceDocumentIdentity,
+} from './render/document-exports.js';
+export {
+  exportScxmlDocuments, iterateScxmlDocuments, type ScxmlDocumentOptions, type ScxmlDocumentResult,
+} from './export/documents.js';

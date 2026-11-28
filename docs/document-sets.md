@@ -34,3 +34,23 @@ diagram's physical lines and columns in the source map.
 See the public PlantUML guide sections *How and where diagrams can be
 written*, *File naming* and *Include with identifier* for these spellings.
 [Embedded diagrams into source code](https://plantuml.com/sources)
+
+## Select and name artifacts
+
+```sh
+node examples/parcel-document-exports.mjs
+node examples/parcel-document-exports.mjs --svg > parcel-types.svg
+node examples/parcel-document-exports.mjs --scxml > locker-lifecycle.scxml
+```
+
+Use `planDocumentExports` to obtain output names and document metadata
+before rendering. The `document` option selects a one-based input
+ordinal, a canonical document ID or an unambiguous source ID. A source ID
+can select all pages of one logical group. The `page` option selects a
+one-based artifact within that selection.
+
+Output names come from explicit wrapper names or the configured base
+name. Choose `collisions: 'number'` to number repeated names, `'error'`
+to refuse collisions, or `'overwrite'` to reuse them. Stream images with
+`iterateDocumentExports` or collect a bounded array with `renderDocuments`.
+Use `iterateScxmlDocuments` or `exportScxmlDocuments` for State XML.
