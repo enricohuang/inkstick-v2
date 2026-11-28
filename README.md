@@ -284,6 +284,9 @@ canonical data retained in each export.
 Use the [export sizing guide](docs/export-sizing.md) to fit a measured scene
 to a target viewport or split it into a page grid.
 
+The [image-map example](docs/image-maps.md) pairs a PNG with HTML hit areas
+for diagram captions and tooltips.
+
 ## Attribution
 
 Inkstick follows the OMG UML metamodel and uses its normative machine-readable
@@ -297,6 +300,10 @@ and the [metamodel artifact inventory](docs/metamodel.md).
 The edition-selected PackageMerge scalar rules also reference the
 UML 2.2 Infrastructure Specification, §11.9.3 (formal/09-02-04).
 [OMG UML 2.2 Infrastructure](https://www.omg.org/spec/UML/2.2/Infrastructure/PDF)
+
+Image-map hit areas use SVG viewport, path and link geometry and the HTML
+image-map processing model.
+[W3C SVG 2](https://www.w3.org/TR/SVG2/) · [WHATWG HTML image maps](https://html.spec.whatwg.org/multipage/image-maps.html)
 
 Literal color names come from the standard sRGB color table.
 [CSS Color Level 4 §6.1](https://www.w3.org/TR/css-color-4/#named-colors)

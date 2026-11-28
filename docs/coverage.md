@@ -184,3 +184,6 @@ retain their Lifeline selectors, caption text and nested source position.
 Compact [Sequence boundaries](../examples/sequence-boundaries.ink) support
 omitted ends, `[` and `]` edge markers and short `?` endpoints in both arrow
 directions. They lower to canonical external ends without extra Lifelines.
+
+[Image maps](image-maps.md) expose measured inline links and passive tooltips
+as rectangular HTML areas. The SDK can return the matching PNG and map.

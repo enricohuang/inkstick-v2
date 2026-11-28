@@ -393,3 +393,11 @@ Write `[` on the left or `]` on the right to mark that side explicitly.
 A `?` endpoint draws a short connection. The arrowhead still identifies
 which end receives the message.
 [Sequence boundaries](../examples/sequence-boundaries.ink) · [PlantUML incoming and outgoing messages](https://plantuml.com/sequence-diagram)
+
+### PNG image maps
+
+Use `renderMappedPng(input, { name, scale })` to get the PNG and matching
+HTML map. Set the HTML image's `usemap` attribute to `#` followed by `name`,
+and render it at the returned pixel dimensions. Inline captions use `[[...]]`
+links and optional tooltips. `[left, top, right, bottom]` coordinates are
+relative to the upper-left image pixel. [Image map guide](image-maps.md)

@@ -51,7 +51,7 @@ export function richSvg(
       // SVG 2 §16.2 uses a local <a> with the href attribute. The
       // measured link span owns its decoration and optional title.
       output.push(style.href ? `<a href="${escapeXml(style.href)}">${body}</a>`
-        : tooltip ? `<g>${body}</g>` : body);
+        : tooltip ? `<g data-inline-tooltip="true">${body}</g>` : body);
     }
     if (line.kind) output.push('</g>');
     y += line.height;
