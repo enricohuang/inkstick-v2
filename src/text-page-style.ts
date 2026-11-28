@@ -1,9 +1,10 @@
 import { backgroundValue } from './text-colors.js';
 import { annotationFramePaint, annotationRole, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
+import { annotationFontStyle } from './text-annotation-typography.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type PageStyle, type StyleRule } from './model.js';
+import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type PageStyle, type StyleRule, type TextStyle } from './model.js';
 import type { SourceMap } from './text-source.js';
 
 const styleOpen = /^<style>/i;
@@ -170,7 +171,8 @@ export class TextPageStyles {
         this.warning(`Style ${scopes.join(' ')} ${key} has no metadata effect in this scope.`, location);
         return;
       }
-      if (key.toLowerCase() === 'fontcolor') this.assignAnnotationFontColor(role, value, location, valueLocation, family);
+      const property = key.toLowerCase();
+      if (property === 'fontcolor' || property === 'fontstyle') this.assignAnnotationTypography(role, property, value, location, valueLocation, family);
       else this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
       return;
     }
@@ -226,19 +228,27 @@ export class TextPageStyles {
     }
   }
 
-  private assignAnnotationFontColor(target: AnnotationRole, value: string, location: SourceLocation,
+  private assignAnnotationTypography(target: AnnotationRole, property: 'fontcolor' | 'fontstyle', value: string, location: SourceLocation,
     valueLocation: SourceLocation, family?: readonly DiagramType[]): void {
-    const parsed = annotationFontColor(value);
-    if ('error' in parsed) {
-      this.error = this.syntax(parsed.error, location, 'Use a literal color or #?LIGHT:DARK with two valid colors.');
-      return;
+    let text: TextStyle;
+    if (property === 'fontcolor') {
+      const parsed = annotationFontColor(value);
+      if ('error' in parsed) {
+        this.error = this.syntax(parsed.error, location, 'Use a literal color or #?LIGHT:DARK with two valid colors.');
+        return;
+      }
+      if (parsed.warning) this.warning(parsed.warning, location);
+      text = { color: parsed.color };
+    } else {
+      const parsed = annotationFontStyle(value);
+      if (parsed.warning) this.warning(parsed.warning, location);
+      text = parsed.text;
     }
-    if (parsed.warning) this.warning(parsed.warning, location);
     for (const diagram of family ?? [undefined]) {
       const path = this.recordRule({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) },
-        style: { text: { color: parsed.color } } }, location);
+        style: { text } }, location);
       this.map[`${path}.style.text`] = valueLocation;
-      this.map[`${path}.style.text.color`] = valueLocation;
+      for (const field of Object.keys(text)) this.map[`${path}.style.text.${field}`] = valueLocation;
     }
   }
 

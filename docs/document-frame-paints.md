@@ -199,3 +199,14 @@ uses the same two branches over light and dark frames.
 ```sh
 npm run examples -- document-foreground-source
 ```
+
+Compact `FontStyle` accepts `bold`, `italic`, `plain`, `normal`, and an
+integer weight. A weight outside 100 through 900 is clamped when it
+fits a signed 32-bit integer. Unrecognized values use plain text and
+report a located warning. [PlantUML stylesheet properties](https://plantuml.com/style-evolution)
+
+```sh
+npm run examples -- document-weights-source
+```
+
+[Compact font weight example](../examples/document-weights-source.ink)
