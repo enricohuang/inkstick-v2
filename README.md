@@ -286,7 +286,8 @@ to a target viewport or split it into a page grid.
 
 The [image-map example](docs/image-maps.md) pairs a PNG with HTML hit areas
 for diagram captions and tooltips. The [EPS example](docs/eps-export.md)
-exports vector paths and bundled glyph outlines at print size.
+exports vector paths and bundled glyph outlines at print size. The [PDF example](docs/pdf-export.md)
+combines measured vector views with embedded fonts.
 
 ## Attribution
 
@@ -309,6 +310,10 @@ image-map processing model.
 EPS transport follows Adobe's single-page file format and PostScript path
 and graphics-state rules.
 [Adobe EPSF 3.0, Tech Note 5002](https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf) · [Adobe PostScript Language Reference, 3rd ed.](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf)
+
+PDF export uses PDFKit and SVG-to-PDFKit for the document and the vector
+scene. See the dependency pins and licenses in the third-party notices.
+[PDFKit](https://github.com/foliojs/pdfkit) · [SVG-to-PDFKit](https://github.com/alafr/SVG-to-PDFKit)
 
 Literal color names come from the standard sRGB color table.
 [CSS Color Level 4 §6.1](https://www.w3.org/TR/css-color-4/#named-colors)

@@ -6,7 +6,7 @@ import {
   children, compose, identity, readStaticSvg, svgLength, svgNumbers, svgResourceStyle, svgStyle, svgTransform, svgViewport, translate,
   type Box, type Matrix, type SvgStyle,
 } from './svg-scene.js';
-import { svgPhysicalViewport } from './svg-viewport.js';
+import { svgPrintViewport } from './svg-print-viewport.js';
 import { EpsFonts } from './eps-fonts.js';
 import { EpsGradients, epsColor, localPaintId, type EpsGradient } from './eps-gradients.js';
 import { epsRasterPatches, readEmbeddedEpsSvgs } from './eps-raster.js';
@@ -25,13 +25,7 @@ export interface EpsOptions { text?: 'outlines' | 'selectable'; rasterScale?: nu
 
 /** Apply authored pixel density to the measured dimensions before rounding DSC bounds. */
 export function svgEpsViewport(svg: string): EpsViewport {
-  const { width: svgWidth, height: svgHeight } = svgPhysicalViewport(svg);
-  const dpi = Number(svg.match(/<svg\b[^>]*\sdata-export-dpi="([^"]+)"/)?.[1] ?? 96);
-  const width = svgWidth * 72 / dpi, height = svgHeight * 72 / dpi;
-  if (![dpi, width, height].every(value => Number.isFinite(value) && value > 0) ||
-    width > maxEpsPagePoints || height > maxEpsPagePoints)
-    throw new RangeError('EPS pages need positive finite dimensions up to 14400 points per side. Use page tiles or reduce the model export scale.');
-  return { width, height, svgWidth, svgHeight, dpi, units: 'PostScript points (1/72 inch)' };
+  return { ...svgPrintViewport(svg, 'EPS', maxEpsPagePoints), units: 'PostScript points (1/72 inch)' };
 }
 
 interface Context {

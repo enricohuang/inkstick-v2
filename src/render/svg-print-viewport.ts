@@ -1,0 +1,10 @@
+import { svgPhysicalViewport } from './svg-viewport.js';
+
+export function svgPrintViewport(svg: string, format: 'EPS' | 'PDF', maximum: number) {
+  const { width: svgWidth, height: svgHeight } = svgPhysicalViewport(svg);
+  const dpi = Number(svg.match(/<svg\b[^>]*\sdata-export-dpi="([^"]+)"/)?.[1] ?? 96);
+  const width = svgWidth * 72 / dpi, height = svgHeight * 72 / dpi;
+  if (![dpi, width, height].every(value => Number.isFinite(value) && value > 0) || width > maximum || height > maximum)
+    throw new RangeError(`${format} pages need positive finite dimensions up to ${maximum} points per side. Use page tiles or reduce the model export scale.`);
+  return { width, height, dpi, svgWidth, svgHeight };
+}

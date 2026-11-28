@@ -41,6 +41,14 @@ and participant declarations described in the public
 The unmodified [resvg-js](https://github.com/thx/resvg-js) package supplies SVG
 rasterization. The lockfile pins it and its platform-specific binary packages.
 
+## PDF export
+
+[PDFKit](https://github.com/foliojs/pdfkit) 0.20.2 supplies the PDF writer.
+[SVG-to-PDFKit](https://github.com/alafr/SVG-to-PDFKit) 0.1.8 transfers
+SVG geometry to its vector and text operators. Both are MIT-licensed npm
+dependencies with exact versions and archive integrity in the lockfile.
+[PDFKit license](third_party/pdfkit/LICENSE) · [SVG-to-PDFKit license](third_party/svg-to-pdfkit/LICENSE)
+
 ## Excalidraw drawing and Excalifont
 
 Excalidraw drawing adaptation copyright © 2020 Excalidraw, available under the

@@ -193,3 +193,7 @@ vector paths, projected clips and licensed bundled glyph outlines. The
 selectable mode embeds bounded Type 3 subsets of those same fonts. Local
 compositing preserves translucent areas and embedded resources. Opaque
 axial and radial gradients and user-space tiling remain native print paint.
+
+[PDF export](pdf-export.md) combines ordered SVG views in physical PDF
+points with bundled fonts, passive hyperlinks, bounded local resources, and
+font and source attachments.
