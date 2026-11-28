@@ -28,7 +28,7 @@ import {
 import { exportXmi, xmiDialects } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
-import { encodeSvgExport, exportFormats, isTextExportFormat } from './render/export-format.js';
+import { encodeSvgExport, exportFormats, isSvgExportFormat, isTextExportFormat } from './render/export-format.js';
 import { iterateTextDocumentExports, renderText } from './render/text-export.js';
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
 import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding } from './source-codecs.js';
@@ -73,7 +73,7 @@ const usage = `Inkstick — declarative UML diagrams
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
-  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
+  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
@@ -671,7 +671,7 @@ async function main(): Promise<void> {
     ? validateAutomaticText(source, sourceOptions(input), requestedPacket) : undefined;
   writeSourceLogs(automatic?.logs, values.verbose ?? false);
   const authoredCollection = requestedCollection || automatic?.collection === true;
-  const initial = automatic ?? (command === 'render' && (format === 'png' || format === 'svg' || terminal) && !authoredCollection
+  const initial = automatic ?? (command === 'render' && (isSvgExportFormat(format) || terminal) && !authoredCollection
     ? validate(source) : undefined);
   const collection = authoredCollection || (command === 'render' && initial?.ok && hasAutomaticVisualPages(initial.diagram, format));
   if (values.json && command !== 'validate' && !scxml && !xmi && !collection)
@@ -776,7 +776,7 @@ async function main(): Promise<void> {
     } else {
       const scale = values.scale === undefined ? 1 : Number(values.scale);
       for await (const result of iterateDocumentExports(checked.documentSet, options)) {
-        const data = encodeSvgExport(result.svg, options.format === 'png' ? 'png' : 'svg', scale);
+        const data = encodeSvgExport(result.svg, options.format ?? 'svg', scale);
         await writeOutput(data.data, destinations.get(result.artifact.number), values.overwrite);
         for (const row of result.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
       }
@@ -837,7 +837,7 @@ async function main(): Promise<void> {
     if (output) process.stderr.write(`Rendered ${result.columns} × ${result.rows} cells → ${output}\n`);
     return;
   }
-  if (format !== 'svg' && format !== 'png')
+  if (!isSvgExportFormat(format))
     throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
   const image = await render(model, { renderer: values.renderer, metadata });
   const scale = values.scale === undefined ? 1 : Number(values.scale);

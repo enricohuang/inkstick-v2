@@ -29,3 +29,20 @@ for a previously rendered, measured SVG. Use the same scale for the PNG and
 map. For a cropped page, pass its SVG to `svgToImageMap` so its hit areas
 share that page's viewport. Area precedence follows the HTML image-map
 processing model. [WHATWG HTML §§4.8.12–4.8.14](https://html.spec.whatwg.org/multipage/image-maps.html)
+
+## CLI and MCP
+
+Select `--format map` or use a `.map` output path. Map exports use the
+same page selection, naming and pixel scale as PNG. For multiple outputs,
+use `--output-dir`, or select a single `--document` or `--page`.
+
+```sh
+node dist/cli.js render examples/sequence-pickup-map.ink --scale 2 -o output/pickup.map
+node dist/cli.js render examples/sequence-pickup-map.ink --scale 2 -o output/pickup.png
+```
+
+`inkstick_render` accepts `format: "map"`, `scale`, `renderer`, `document`
+and `page`. The HTML resource uses the `text/html` media type. The
+`imageMap` summary contains the pixel dimensions and rectangular areas
+for the selected artifact. Each document or page in a batch carries its
+own summary.

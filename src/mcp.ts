@@ -11,7 +11,7 @@ import {
   getUmlBackend, supportedUmlVersions, umlProfiles, validate, validateDocumentSet, isDocumentSetInput, DocumentSetSchema, type Diagnostic, type SourceLog,
 } from './index.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
-import { renderMcpDocumentSet } from './mcp-document-exports.js';
+import { maxMcpMapBytes, renderMcpDocumentSet } from './mcp-document-exports.js';
 import { exportXmi, xmiDialects, structuralXmiFamilies } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { encodeSvgExport, exportFormats, isTextExportFormat } from './render/export-format.js';
@@ -432,11 +432,14 @@ export function createDiagramServer(): McpServer {
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, false, sourceDiagnostics, logs);
       const image = await render(result.diagram, { renderer, metadata });
       const encoded = encodeSvgExport(image.svg, format, scale);
+      if (format === 'map' && Buffer.byteLength(encoded.data) > maxMcpMapBytes)
+        throw new RangeError('MCP image maps are limited to 64 million bytes. Select a smaller page.');
       const id = createHash('sha256').update(image.svg).digest('hex').slice(0, 16);
       const data = {
         width: encoded.width, height: encoded.height, format, renderer,
-        scale: format === 'png' ? scale : 1, diagnostics: [...result.diagnostics, ...image.diagnostics],
+        scale: format === 'png' || format === 'map' ? scale : 1, diagnostics: [...result.diagnostics, ...image.diagnostics],
         model: result.diagram, document: image.document, ...(image.export && { export: image.export }),
+        ...(encoded.imageMap && { imageMap: encoded.imageMap }),
         documentUnits: 'Logical SVG units before model export sizing and PNG raster scale',
       };
       const { width, height, diagnostics } = data;
@@ -444,7 +447,7 @@ export function createDiagramServer(): McpServer {
       const blob = Buffer.from(encoded.data).toString('base64');
       const artifact = format === 'png'
         ? { type: 'image' as const, mimeType: encoded.mimeType, data: blob }
-        : { type: 'resource' as const, resource: { uri: `inkstick://render/${id}/diagram.svg`, mimeType: encoded.mimeType, blob } };
+        : { type: 'resource' as const, resource: { uri: `inkstick://render/${id}/diagram.${format}`, mimeType: encoded.mimeType, blob } };
       return { content: [...sourceLogContent(logs), summary, artifact], structuredContent: { ...data, ...receipts } };
     } catch (error) {
       const diagnostics: Diagnostic[] = error instanceof DiagramError ? error.diagnostics : [{

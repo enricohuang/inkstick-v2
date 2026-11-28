@@ -6,7 +6,7 @@ import { sequenceHasPageTemplates, sequencePageBreaks } from '../sequence-pages.
 import { render, renderPageFromResult, type RenderResult } from '../render.js';
 import type { PageRenderResult } from './export-pages.js';
 import type { RenderOptions } from './backend.js';
-import { exportFormats, isTextExportFormat, type ExportFormat } from './export-format.js';
+import { exportFormats, isSvgExportFormat, isTextExportFormat, type ExportFormat } from './export-format.js';
 
 export interface SourceDocumentIdentity {
   id: string;
@@ -62,12 +62,12 @@ function sourceStem(name: string): string {
 
 const suffix = (number: number) => number === 0 ? '' : '_' + String(number).padStart(3, '0');
 
-/** Sequence page breaks request image views. PNG also defaults to the grid. */
+/** Sequence page breaks request image views. Map and PNG share the same grid. */
 export function hasAutomaticVisualPages(diagram: Diagram | undefined, format: string): boolean {
-  if (!diagram || (format !== 'svg' && format !== 'png' && !isTextExportFormat(format))) return false;
+  if (!diagram || (!isSvgExportFormat(format) && !isTextExportFormat(format))) return false;
   if (diagram.type === 'sequence' && (sequencePageBreaks(diagram.events).length || sequenceHasPageTemplates(diagram))) return true;
   const grid = diagram.exportOptions?.pages;
-  return format === 'png' && grid !== undefined && (grid.columns > 1 || grid.rows > 1);
+  return (format === 'png' || format === 'map') && grid !== undefined && (grid.columns > 1 || grid.rows > 1);
 }
 
 /** Name and select outputs from canonical documents before rendering any image. */

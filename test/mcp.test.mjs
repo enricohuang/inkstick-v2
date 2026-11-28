@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { parseDiagram, renderPng, renderSvg, validate } from '@inkstick/core';
+import { exportFormats, parseDiagram, renderPng, renderSvg, validate } from '@inkstick/core';
 
 const source = await readFile(new URL('../examples/sequence.ink', import.meta.url), 'utf8');
 const executable = fileURLToPath(new URL('../dist/mcp-cli.js', import.meta.url));
@@ -24,7 +24,7 @@ test('the live MCP server exposes the diagram notation and input schema', async 
   assert.deepEqual(notations.nativeSemantics.implementedMetadataReleases, ['2.3', '2.4', '2.5', '2.5.1']);
   assert.deepEqual(notations.nativeSemantics.implementedSemanticFacetReleases, ['2.5', '2.5.1']);
   assert.deepEqual(notations.types, ['class', 'object', 'component', 'composite-structure', 'package', 'deployment', 'use-case', 'profile', 'activity', 'state', 'communication', 'interaction-overview', 'flowchart', 'sequence', 'timing']);
-  assert.deepEqual(notations.exports.formats, ['svg', 'png', 'scxml', 'xmi', 'atxt', 'utxt']);
+  assert.deepEqual(notations.exports.formats, exportFormats);
   const schema = (await call('schema')).structuredContent;
   const alternatives = schema.oneOf ?? schema.anyOf;
   assert.ok(alternatives.some(option => option.properties.type.const === 'sequence'));
