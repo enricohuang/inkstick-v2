@@ -68,3 +68,14 @@ The CLI recognizes a canonical set or named text envelopes. Use
 `--document-set` to promote a single diagram when compiling or validating.
 Select an artifact with `--document` or `--page`. For several artifacts,
 use `--output-dir` or provide an output basename with `-o`.
+
+## MCP selection
+
+The stdio tool `inkstick_schema` accepts `kind: "document-set"`.
+`inkstick_validate` checks collection inputs and preserves scoped
+diagnostics. Call `inkstick_render` with a set or named text, a format, and
+optional `document`, `page`, `pages` and `collisions` controls.
+
+An output includes its `sourceDocument` and `artifact`. SVG and SCXML
+arrive as resources, while PNG arrives as an image. A request yields up
+to 64 artifacts with a total raster limit of 64 million pixels.

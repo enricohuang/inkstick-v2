@@ -8,8 +8,9 @@ import {
   defaultUmlVersion, DiagramError, DiagramSchema, diagramTypes,
   getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities,
   implementedMetamodelReleases, implementedStructuralSemanticReleases, maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
-  supportedUmlVersions, validate, type Diagnostic,
+  supportedUmlVersions, validate, validateDocumentSet, isDocumentSetInput, DocumentSetSchema, type Diagnostic,
 } from './index.js';
+import { renderMcpDocumentSet } from './mcp-document-exports.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { encodeSvgExport, exportFormats } from './render/export-format.js';
 import {
@@ -128,6 +129,12 @@ export function createDiagramServer(): McpServer {
       },
     },
     types: diagramTypes,
+    documentSets: {
+      format: 'document-set', version: 1, schemaTool: 'inkstick_schema',
+      input: ['JSON', 'named text envelopes'], selection: ['document', 'page'],
+      maximumExports: 64, maximumRasterPixels: 64000000,
+      reference: 'docs/document-sets.md',
+    },
     graphNotation: notation,
     nodeKinds,
     relationKinds,
@@ -197,33 +204,43 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_schema', {
-    description: 'Get the versioned JSON Schema for an Inkstick diagram.',
-    inputSchema: z.strictObject({ kind: z.literal('diagram').default('diagram') }),
+    description: 'Get the versioned JSON Schema for an Inkstick diagram or document set.',
+    inputSchema: z.strictObject({ kind: z.enum(['diagram', 'document-set']).default('diagram') }),
     annotations,
-  }, async () => jsonResult(z.toJSONSchema(DiagramSchema, { target: 'draft-2020-12', io: 'input' })));
+  }, async ({ kind }) => jsonResult(z.toJSONSchema(kind === 'document-set' ? DocumentSetSchema : DiagramSchema,
+    { target: 'draft-2020-12', io: 'input' })));
 
   server.registerTool('inkstick_validate', {
     description: 'Validate diagram JSON or supported compact text. Returns diagnostics with source locations where available.',
     inputSchema: z.strictObject({ diagram: z.unknown() }),
     annotations,
   }, async ({ diagram }) => {
-    const { ok, diagnostics } = validate(diagram);
+    const { ok, diagnostics } = isDocumentSetInput(diagram) ? validateDocumentSet(diagram) : validate(diagram);
     return jsonResult({ ok, diagnostics });
   });
 
   server.registerTool('inkstick_render', {
     description: 'Render diagram JSON or compact text to SVG or PNG, or export State diagrams as SCXML.',
     inputSchema: z.strictObject({
-      diagram: z.union([DiagramSchema, z.string().max(maxTextLength)]),
+      diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
       format: z.enum(exportFormats).default('png'),
       renderer: z.enum(rendererNames).default('inkstick'),
       scale: z.number().positive().max(8).default(1),
       metadata: z.boolean().optional(),
       scxmlProfile: z.enum(scxmlProfiles).default('diagram'),
+      document: z.union([z.string().min(1), z.number().int().positive()]).optional(),
+      page: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+      pages: z.enum(['auto', 'all', 'whole']).default('auto'),
+      collisions: z.enum(['number', 'error', 'overwrite']).default('number'),
     }),
     annotations,
-  }, async ({ diagram, format, renderer, scale, metadata, scxmlProfile }) => {
+  }, async ({ diagram, format, renderer, scale, metadata, scxmlProfile, document, page, pages, collisions }) => {
     try {
+      if (isDocumentSetInput(diagram) || document !== undefined || page !== undefined || pages !== 'auto') {
+        return await renderMcpDocumentSet(diagram, {
+          format, renderer, scale, metadata, scxmlProfile, document, page, pages, collisions,
+        });
+      }
       if (format === 'scxml') {
         const { xml, model, diagnostics, ...summary } = exportScxml(diagram, { profile: scxmlProfile, metadata });
         const id = createHash('sha256').update(xml).digest('hex').slice(0, 16);
