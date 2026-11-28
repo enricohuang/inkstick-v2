@@ -35,7 +35,7 @@ export const preprocessingCapabilities = {
   control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
   functions: {
     forms: ['!function ... !endfunction', 'inline !return'], arguments: ['positional', 'keyword', 'trailing defaults'],
-    scope: 'independent local frame', reference: 'docs/preprocess-functions.md',
+    scope: 'independent local frame', final: 'per signature arity', reference: 'docs/preprocess-functions.md',
   },
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
@@ -351,6 +351,11 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
           return failure('Callable registry exceeds 1000 names.', token, trace, 'text-unsupported');
         const signatures = functions.get(node.name) ?? [];
         const previous = signatures.findIndex(signature => signature.parameters.length === node.parameters.length);
+        // PlantUML MIT 1.2026.8, observed with -preproc. Final protects
+        // this arity while overloads with other parameter counts remain available.
+        // https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
+        if (signatures[previous]?.final)
+          return failure(`Final function ${node.name} cannot be redefined.`, token, trace);
         if (previous === -1) {
           signatures.push(node);
           // Broad signatures with defaults follow exact shorter overloads.

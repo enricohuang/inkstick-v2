@@ -53,3 +53,22 @@ node dist/cli.js compile examples/preprocess-signatures.ink
 ```
 
 [PlantUML Preprocessing, Default argument value and Keyword arguments](https://plantuml.com/preprocessing)
+
+## Protect a signature and check for a callable
+
+Mark a declaration with `!final function` to prevent subsequent
+replacement of the same parameter count. Other overloads remain available.
+`!undef NAME` removes the callable and all its signatures.
+
+Use `%function_exists(NAME)` to check whether a user function or supported
+builtin is available before calling it. Names include their original
+`$` or `%` prefix. `%variable_exists(NAME)` checks the variable scope
+independently.
+
+```sh
+node dist/cli.js compile examples/preprocess-final-functions.ink
+```
+
+The per-arity rule was checked with PlantUML MIT 1.2026.8 using
+`-preproc`. [PlantUML 1.2026.8 release](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8) ·
+[PlantUML Preprocessing, %function_exists](https://plantuml.com/preprocessing)

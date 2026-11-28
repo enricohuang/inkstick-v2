@@ -18,6 +18,7 @@ export interface ReturnFunction {
   row: ReaderLine;
   name: string;
   parameters: FunctionParameter[];
+  final: boolean;
   body: ProgramNode[];
 }
 
@@ -35,9 +36,11 @@ export class ProgramReadError extends SourceReadError {
   }
 }
 
+const functionDeclaration = /^![ \t]*(?:(final)[ \t]+)?function(?=\s|$)/;
 const command = (row: ReaderLine | undefined) => {
   const text = row?.raw.trim() ?? '';
   if (text === '!end function') return 'endfunction';
+  if (functionDeclaration.test(text)) return 'function';
   return /^!([A-Za-z][\w]*)(?=\s|$)/.exec(text)?.[1] ?? '';
 };
 const initialCondition = new Set(['if', 'ifdef', 'ifndef']);
@@ -137,9 +140,10 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
    * is a body row at its authored columns, just like a block body.
    * https://plantuml.com/preprocessing */
   function readFunction(text: string, row: ReaderLine, depth: number): ReturnFunction {
-    const header = /^!function\s+(\$?[A-Za-z_]\w*)\s*/.exec(text);
+    const declaration = functionDeclaration.exec(text)!;
+    const header = /^\s+(\$?[A-Za-z_]\w*)\s*/.exec(text.slice(declaration[0].length));
     if (!header) throw new ProgramReadError('Expected a callable name and parameter list.', row);
-    const opening = header[0].length;
+    const opening = declaration[0].length + header[0].length;
     if (text[opening] !== '(') throw new ProgramReadError('Expected a callable parameter list.', row);
     const { parameters, end } = readParameters(text, row, opening);
     const tail = text.slice(end).trim();
@@ -153,7 +157,7 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
       readInto(body, ['endfunction'], depth + 1);
       close(row, 'endfunction');
     }
-    return { kind: 'function', row, name: header[1]!, parameters, body };
+    return { kind: 'function', row, name: header[1]!, parameters, final: declaration[1] === 'final', body };
   }
 
   function readInto(output: ProgramNode[], endings: readonly string[], depth: number): void {

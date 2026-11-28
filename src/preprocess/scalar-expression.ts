@@ -33,7 +33,7 @@ export function truth(value: SourceValue): boolean {
 }
 
 const sourceFunctions: Readonly<Record<string, number>> = {
-  '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%str2json': 1, '%boolval': 1, '%get_variable_value': 1,
+  '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%function_exists': 1, '%str2json': 1, '%boolval': 1, '%get_variable_value': 1,
   '%file_exists': 1, '%load_json': 1, '%filename': 0, '%dirpath': 0,
 };
 
@@ -292,6 +292,13 @@ function* evaluateSourceExpression(
           return found === undefined ? '' : found;
         }
         if (name === '%variable_exists') return Number(defined(displayValue(value!)));
+        // PlantUML Preprocessing, “Builtin functions”, %function_exists.
+        // A defined variable does not make its spelling a callable name.
+        // https://plantuml.com/preprocessing
+        if (name === '%function_exists') {
+          const callable = displayValue(value!);
+          return Number(context.hasFunction(callable) || isSourceFunction(callable));
+        }
         if (name === '%not') return Number(!truth(value!));
         return Number(name === '%true');
       }
