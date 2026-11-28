@@ -93,3 +93,34 @@ with a 16,000,000-byte archive limit. It caches 256 request URLs and up to 64
 library snapshots. Concurrent requests for the same URL share one fetch.
 Missing responses return `undefined`, and failed requests can be retried.
 Supplied headers are copied and dropped on the first cross-origin redirect.
+
+## Import a library within a diagram
+
+Pass a `library` resolver to `preprocessText`, `compileText` or
+`parseText`. Use their async entry points for an HTTP resolver. In source,
+`!import PATH` adds a library to the module search order and later
+`!include` rows expand individual members in caller scope.
+
+```sh
+node examples/archive-import.mjs
+```
+
+The example supplies bytes explicitly and expands a variable in an archive
+path. Directives execute in source order. Imports inside an inactive
+conditional produce no lookup. Registering a library emits no source and
+doesn't read its individual members. Repeated imports with the same ID add
+one search entry.
+
+An explicit root include resolver has priority over the archives in import
+order. While expanding an archive member, lookups check the containing
+archive first, then the explicit resolver and the ordinary import order.
+Named wrapper and subpart selection work inside archives. The
+`plantuml-1.2026.8` policy preserves literal quotes in an import path and
+honors the documented archive selectors.
+
+`%file_exists(path)` and `%load_json(path)` use the same search rules. An
+invalid archive reports a diagnostic where the member was requested.
+Importing more than 64 archives or 64,000,000 supplied bytes in one source
+execution reports a resource-limit diagnostic.
+
+[PlantUML Preprocessing, Building custom library](https://plantuml.com/preprocessing)

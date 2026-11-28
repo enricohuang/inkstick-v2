@@ -9,9 +9,13 @@ import { PreprocessRuntime, runtimeBuiltinNames } from './runtime.js';
 import { displayValue } from './json-values.js';
 import { VariableScope } from './variables.js';
 import { webIncludeLimits } from './web.js';
+import { ArchiveError, archiveLimits } from '../archive.js';
+import type { SourceLibrary } from './archive-library.js';
+import { LibrarySession } from './library-session.js';
+import { maxLibraries, maxLibraryBytes } from './library-resolvers.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeSource,
   type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult,
-  type SourceResourceContext, type SourceWork } from './types.js';
+  type SourceResource, type SourceResourceContext, type SourceWork } from './types.js';
 
 export { includeBehaviors } from './types.js';
 export type {
@@ -32,6 +36,12 @@ export const preprocessingCapabilities = {
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
   receipts: ['log', 'dump_memory', 'assert'],
+  libraries: {
+    directive: '!import PATH_OR_URL', formats: ['ZIP', 'JAR'], methods: ['stored', 'Deflate'],
+    resolvers: ['createArchiveLibrary', 'createMemoryLibraryResolver', 'createFileLibraryResolver', 'createWebLibraryResolver'],
+    limits: { libraries: maxLibraries, totalBytes: maxLibraryBytes, ...archiveLimits },
+    reference: 'docs/archive-libraries.md',
+  },
   async: {
     apis: ['preprocessTextAsync', 'compileTextAsync', 'compileDocumentSetAsync'],
     resolver: 'createWebIncludeResolver', scope: 'SDK', limits: webIncludeLimits,
@@ -109,6 +119,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
   let variables: VariableScope;
   let runtime: PreprocessRuntime;
   const seen = new Set<string>();
+  const libraries = new LibrarySession();
   const pinned = options.includeBehavior === 'plantuml-1.2026.8';
   let inputSize = source.length, outputSize = 0, logSize = 0, steps = 0;
   const locate = (diagnostic: Diagnostic) => withSourceContext(diagnostic,
@@ -129,22 +140,33 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
         'Reduce loops/recursion or pass an explicit larger bounded steps limit.');
   };
   const lookup = (name: string) => variables.get(name);
+  function resolverFailure(error: unknown, target: string, token: SourceLocation, trace: SourceLocation[]): never {
+    if (error instanceof AsyncResolverRequired)
+      return failure(error.message, token, trace, 'text-unsupported',
+        'Use preprocessTextAsync, compileTextAsync or compileDocumentSetAsync with this resolver.');
+    if (error instanceof ArchiveError)
+      return failure(error.message, token, trace, error.unsupported ? 'text-unsupported' : 'text-syntax', error.hint);
+    if (error instanceof ExpressionFailure && error.limit)
+      return failure(error.message, token, trace, 'text-unsupported', error.hint);
+    return failure(`Cannot read resource ${target}: ${error instanceof Error ? error.message : String(error)}`,
+      token, trace, 'text-syntax', 'Check the resource path, archive integrity or resolver.');
+  }
+
   function* readResource(target: string, row: ReaderLine, trace: SourceLocation[], required = false): SourceWork<IncludeSource | undefined> {
     const token = firstToken(row);
-    if (!options.include)
+    if (!options.include && !libraries.hasLibraries)
       return failure('This source requires an include resolver.', token, trace, 'text-unsupported',
         'Pass an include callback to the SDK, supply a source catalog, import a library, or use a local input file with the CLI.');
+    const request = { target, from: row.location.file, location: row.location };
     let imported: IncludeSource | undefined;
     try {
-      imported = yield { target, from: row.location.file, location: row.location };
+      // Inside an archive, its sibling members precede the explicit resolver.
+      // At the root, the explicit resolver precedes the imported library list.
+      imported = libraries.ownedMember(request);
+      if (!imported && options.include) imported = (yield request) as IncludeSource | undefined;
+      if (!imported) imported = libraries.importedMember(request);
     } catch (error) {
-      if (error instanceof AsyncResolverRequired)
-        return failure(error.message, token, trace, 'text-unsupported',
-          'Use preprocessTextAsync, compileTextAsync or compileDocumentSetAsync with this resolver.');
-      if (error instanceof ExpressionFailure && error.limit)
-        return failure(error.message, token, trace, 'text-unsupported', error.hint);
-      return failure(`Cannot read resource ${target}: ${error instanceof Error ? error.message : String(error)}`,
-        token, trace, 'text-syntax', 'Check the resource path, archive integrity or resolver.');
+      return resolverFailure(error, target, token, trace);
     }
     if (!imported) {
       if (required) return failure(`Include ${target} was not found.`, token, trace, 'text-syntax',
@@ -156,6 +178,39 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
     if (imported.source.length > limits.inputCharacters)
       return failure('Included source exceeds its character budget.', token, trace, 'text-unsupported');
     return imported;
+  }
+
+  /** PlantUML Preprocessing, “Building custom library”. Import adds an
+   * ordered search capability. The normal include interpreter reads members
+   * only when a later source row names them. https://plantuml.com/preprocessing */
+  function* importLibrary(argument: string, row: ReaderLine, trace: SourceLocation[]): SourceWork<void> {
+    const token = firstToken(row);
+    let target = argument;
+    if (!pinned && /^["']/.test(target)) {
+      const end = target.indexOf(target[0]!, 1);
+      if (end < 0) return failure('Unclosed archive path.', token, trace);
+      if (target.slice(end + 1).trim()) return failure('Unexpected text after the archive path.', token, trace);
+      target = target.slice(1, end);
+    }
+    if (!target) return failure('Missing archive path after !import.', token, trace);
+
+    let library: SourceLibrary | undefined;
+    try {
+      library = (yield { kind: 'library', target, from: row.location.file, location: row.location }) as SourceLibrary | undefined;
+    } catch (error) {
+      return resolverFailure(error, target, token, trace);
+    }
+    if (!library) return failure(`Imported archive ${target} was not found.`, token, trace, 'text-syntax',
+      'Supply an existing ZIP/JAR through the library resolver.');
+    const { id, bytes, include } = library;
+    if (typeof id !== 'string' || !id || id.length > archiveLimits.nameCharacters || id.includes('\0') ||
+        typeof include !== 'function' || (bytes !== undefined && (!Number.isSafeInteger(bytes) || bytes < 0)))
+      return failure('Library resolver returned an invalid library.', token, trace);
+    try {
+      libraries.add(library);
+    } catch (error) {
+      return resolverFailure(error, target, token, trace);
+    }
   }
 
   const resourceContext = (row: ReaderLine, trace: SourceLocation[]): SourceResourceContext => ({
@@ -265,7 +320,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
       if (exact && exact !== exact.toLowerCase() && !(assignment && exact.toLowerCase() === 'dump_memory'))
         failure('This preprocessing command requires lowercase spelling.', token, trace, 'text-syntax',
           `Use !${exact.toLowerCase()} with valid arguments; quote a complete classifier name when it collides with a command.`);
-      const statement = /^!(include|includeurl|include_once|include_many|includesub)(?:\s+(.*)|$)/d.exec(trimmed);
+      const statement = /^!(include|includeurl|include_once|include_many|includesub|import)(?:\s+(.*)|$)/d.exec(trimmed);
       let name: string | undefined;
       try {
         if (assignment) {
@@ -325,7 +380,14 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
           continue;
         }
         if (!statement[2]) return failure(`Missing or malformed argument for !${statement[1]}.`, token, trace);
+        if (statement[1] === 'import' && !options.library)
+          return failure('This source requires a library resolver.', token, trace, 'text-unsupported',
+            'Set the SDK library option with createFileLibraryResolver(), createMemoryLibraryResolver(archives) or createWebLibraryResolver().');
         const argument = (yield* interpolate(row, start + statement.indices![2]![0], trace)).map(line => line.raw).join('\n').trim();
+        if (statement[1] === 'import') {
+          yield* importLibrary(argument, row, trace);
+          continue;
+        }
         name = targetName(argument, pinned);
       } catch (error) {
         if (!(error instanceof ExpressionFailure)) throw error;
@@ -355,7 +417,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
       const includeTrace = [...trace, token];
       let selected: ReturnType<typeof selectIncludedSource>;
       try {
-        selected = selectIncludedSource(physicalLines(source, id, true), selector, mode === 'includesub', pinned, /^https?:\/\//i.test(id));
+        selected = selectIncludedSource(physicalLines(source, id, true), selector, mode === 'includesub', pinned, /^https?:\/\//i.test(id) || libraries.owns(id));
       } catch (error) {
         if (error instanceof SourceReadError)
           return failure(error.message, error.location, includeTrace, 'text-syntax', error.hint);
@@ -400,18 +462,19 @@ export function preprocessText(source: string, options: PreprocessOptions = {}):
   const work = expand(source, options);
   let step = work.next();
   while (!step.done) {
-    let module: IncludeSource | undefined;
+    let resource: SourceResource | undefined;
     try {
-      module = options.include?.(step.value);
-      if (module && typeof (module as unknown as PromiseLike<unknown>).then === 'function') {
-        void Promise.resolve(module).catch(() => {});
+      const request = step.value;
+      resource = 'kind' in request ? options.library?.(request) : options.include?.(request);
+      if (resource && typeof (resource as unknown as PromiseLike<unknown>).then === 'function') {
+        void Promise.resolve(resource).catch(() => {});
         throw new AsyncResolverRequired('This resource resolver is asynchronous.');
       }
     } catch (error) {
       step = work.throw(error);
       continue;
     }
-    step = work.next(module);
+    step = work.next(resource);
   }
   return step.value;
 }
@@ -420,14 +483,15 @@ export async function preprocessTextAsync(source: string, options: AsyncPreproce
   const work = expand(source, options);
   let step = work.next();
   while (!step.done) {
-    let module: IncludeSource | undefined;
+    let resource: SourceResource | undefined;
     try {
-      module = await options.include?.(step.value);
+      const request = step.value;
+      resource = await ('kind' in request ? options.library?.(request) : options.include?.(request));
     } catch (error) {
       step = work.throw(error);
       continue;
     }
-    step = work.next(module);
+    step = work.next(resource);
   }
   return step.value;
 }

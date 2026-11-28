@@ -1,5 +1,7 @@
 import type { Diagnostic, SourceLocation, SourceSpan, SourceLog } from '../diagnostics.js';
 import type { CalendarOptions } from '../calendar.js';
+import type { SourceLibrary } from './archive-library.js';
+import type { AsyncLibraryResolver, LibraryResolver } from './library-resolvers.js';
 
 export const includeBehaviors = ['documented', 'plantuml-1.2026.8'] as const;
 export type IncludeBehavior = typeof includeBehaviors[number];
@@ -9,7 +11,10 @@ export interface IncludeSource { id: string; source: string }
 export type IncludeResolver = (request: IncludeRequest) => IncludeSource | undefined;
 export type AsyncIncludeResolver = (request: IncludeRequest) =>
   IncludeSource | undefined | PromiseLike<IncludeSource | undefined>;
-export type SourceWork<T> = Generator<IncludeRequest, T, IncludeSource | undefined>;
+export interface LibraryRequest extends IncludeRequest { kind: 'library' }
+export type SourceRequest = IncludeRequest | LibraryRequest;
+export type SourceResource = IncludeSource | SourceLibrary;
+export type SourceWork<T> = Generator<SourceRequest, T, SourceResource | undefined>;
 export type ReadSourceResource = (target: string, required?: boolean) => SourceWork<IncludeSource | undefined>;
 export interface SourceResourceContext {
   file?: string;
@@ -39,11 +44,15 @@ export interface PreprocessOptions {
   sourceName?: string;
   variables?: Readonly<Record<string, PreprocessValue>>;
   include?: IncludeResolver;
+  library?: LibraryResolver;
   includeBehavior?: IncludeBehavior;
   limits?: Partial<PreprocessLimits>;
   runtime?: PreprocessRuntimeOptions;
 }
-export type AsyncPreprocessOptions = Omit<PreprocessOptions, 'include'> & { include?: AsyncIncludeResolver };
+export type AsyncPreprocessOptions = Omit<PreprocessOptions, 'include' | 'library'> & {
+  include?: AsyncIncludeResolver;
+  library?: AsyncLibraryResolver;
+};
 
 export interface ExpandedLine {
   raw: string;
