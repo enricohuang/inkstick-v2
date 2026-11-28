@@ -327,3 +327,9 @@ export {
   type NativeInteractionLifeline, type NativeInteractionFragment, type NativeInteractionScope,
   type NativeInteractionMessage, type NativeInteractionOrderFact,
 } from './semantic/native-interaction.js';
+export {
+  projectNativeSequenceView, nativeSequencePresentationId,
+  type NativeSequenceViewOptions, type NativeSequenceViewProjection, type NativeSequenceBinding,
+  type NativeSequenceMessageBinding, type NativeSequenceExecutionBinding,
+} from './semantic/project-sequence.js';
+export type { NativeSequenceScopeOrder, NativeSequenceScopeFact } from './semantic/sequence-view-order.js';

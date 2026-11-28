@@ -300,3 +300,12 @@ Put `activate` or `deactivate` immediately after the point that marks its
 boundary. Pair them with the same `execution` key on one participant when
 spans overlap. A point is view order without a physical timestamp.
 [Delayed confirmation JSON](../examples/sequence-receive-rows.json)
+
+### Native Sequence projection
+
+For a native workspace, pass an explicit Interaction to
+`projectNativeSequenceView`. Put horizontal placement in
+`interactionView.lifelineOrder` and valid scope permutations in
+`interactionView.linearizations`. The projection keeps the original
+native flow and emits canonical Sequence JSON plus qualified bindings.
+[Native locker view](../examples/semantic/locker-sequence-view.mjs)
