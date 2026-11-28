@@ -92,6 +92,8 @@ export interface PreprocessedSource {
   sources: Record<string, string>;
   logs: PreprocessLog[];
   diagnostics: Diagnostic[];
+  svgOptionDirectives?: ExpandedLine[];
+  handwrittenOptionDirectives?: ExpandedLine[];
 }
 export type PreprocessResult = { ok: true; value: PreprocessedSource } |
   { ok: false; diagnostics: Diagnostic[]; partial?: PreprocessedSource; logs?: PreprocessLog[] };

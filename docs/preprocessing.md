@@ -80,6 +80,11 @@ Use [the ZIP and JAR library SDK](archive-libraries.md) to compile an
 explicitly supplied archive in memory. Archive-relative includes share
 the normal source reader and retain their member identities.
 
+## Inspect prepared definition source
+
+A [definition receipt](source-definition-receipts.md) displays an
+`@startdef` header and keeps its preprocessing output and diagnostics.
+
 ## Independent document scopes
 
 A source packet can include the same module in different envelopes.

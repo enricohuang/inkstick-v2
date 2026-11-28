@@ -10,6 +10,7 @@ interface SourceEnvelope {
   outputName?: string;
   sourceIdLocation?: SourceLocation;
   outputNameLocation?: SourceLocation;
+  definitionHeader?: string;
 }
 interface Marker {
   command: 'start' | 'end';
@@ -28,6 +29,7 @@ interface OpenEnvelope {
   outputName?: string;
   sourceIdColumn?: number;
   outputNameColumn?: number;
+  definitionHeader?: string;
 }
 
 export function sourceMarker(line: string): { text: string; column: number; prefix?: string } {
@@ -56,10 +58,10 @@ function marker(line: ReturnType<typeof sourceMarker>): Marker | undefined {
   };
 }
 
-function openEnvelope(header: Marker, line: number): OpenEnvelope {
+function openEnvelope(header: Marker, line: number, definitionHeader?: string): OpenEnvelope {
   let tail = header.tail;
   let column = header.tailColumn;
-  const id = /^\(id=([^)]*)\)/.exec(tail);
+  const id = (header.family.toLowerCase() === 'def' ? /^\(id=([^)]*)\)/i : /^\(id=([^)]*)\)/).exec(tail);
   if (id) {
     tail = tail.slice(id[0].length);
     column += id[0].length;
@@ -70,6 +72,13 @@ function openEnvelope(header: Marker, line: number): OpenEnvelope {
   } else if (/^\(\s/.test(tail)) {
     tail = tail.slice(1);
     column++;
+  }
+  // A whitespace-bearing definition ID also exposes the remainder
+  // of the header as its native output name.
+  if (id && definitionHeader && /^@startdef\(id=.*\)$/i.test(definitionHeader) && /\s/.test(id[1]!)) {
+    const split = definitionHeader.search(/\s/);
+    tail = definitionHeader.slice(split + 1);
+    column = header.column + split + 1;
   }
   const braced = tail.startsWith('{');
   if (braced) {
@@ -92,6 +101,7 @@ function openEnvelope(header: Marker, line: number): OpenEnvelope {
   if (/[<>]/.test(outputName)) outputName = '';
   return {
     marker: header, line, rows: [' '.repeat(header.column - 1) + '@startuml'], paused: false,
+    ...(definitionHeader !== undefined && { definitionHeader }),
     ...(id ? { sourceId: id[1]!, sourceIdColumn: header.tailColumn + 4 } : {}),
     ...(outputName ? { outputName, outputNameColumn: column } : {}),
   };
@@ -140,11 +150,12 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
       wrapped = true;
       if (open) discard(open);
       open = undefined;
-      if (!/^uml/i.test(header.family)) {
+      const definitionHeader = /^def/i.test(header.family) ? control.text.trimEnd() : undefined;
+      if (!/^uml/i.test(header.family) && definitionHeader === undefined) {
         report('error', 'text-unsupported', 'The @start' + header.family + ' catalog is outside UML/flowchart source support.',
           location(line, header.column), 'Use @startuml for UML/flowcharts; the non-UML catalog is excluded.');
       } else {
-        open = openEnvelope(header, line);
+        open = openEnvelope(header, line, definitionHeader);
       }
     } else if (header?.command === 'end') {
       if (!open) continue;
@@ -154,6 +165,7 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
         scope: lines.slice(open.line - 1, index + 1).join('\n'),
         start: location(open.line, open.marker.column),
         lineOffset: open.line - 1,
+        ...(open.definitionHeader !== undefined && { definitionHeader: open.definitionHeader }),
         ...(open.sourceId !== undefined ? {
           sourceId: open.sourceId, sourceIdLocation: location(open.line, open.sourceIdColumn!),
         } : {}),
@@ -176,6 +188,8 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
           const column = control.column + directive.indices![2]![0];
           row = ' '.repeat(column - 1) + directive[2];
         }
+      } else if (directive && open.definitionHeader !== undefined) {
+        row = maskPrefix(text, open.marker.prefix);
       } else if (directive) {
         report('error', 'text-syntax', 'This transport command requires an active @pause.',
           location(line, control.column), 'Add @pause before embedded host code; use @append for a UML line or @unpause to resume the UML body.');

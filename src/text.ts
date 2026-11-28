@@ -1,3 +1,4 @@
+import { definitionReceipt } from './text-definition-receipt.js';
 import { rememberAuthoring } from './authoring-context.js';
 import { selectsCreole } from './display-text.js';
 import { preprocessText, preprocessTextAsync, type AsyncPreprocessOptions, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
@@ -50,8 +51,14 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
   if (outcome?.ok === false) return {
     ok: false, diagnostics: [...transport.diagnostics, ...outcome.diagnostics],
     ...(outcome.logs?.length && { logs: outcome.logs }),
+    ...(document.definitionHeader !== undefined && outcome.partial && { preprocessed: outcome.partial }),
   };
   const expanded = outcome?.value;
+  if (document.definitionHeader !== undefined && expanded) {
+    const receipt = definitionReceipt(document.definitionHeader, document.start, expanded);
+    rememberAuthoring(receipt.compilation.input, source, receipt.reader, 0, sourceLines(receipt.reader).length, undefined, document.scope);
+    return { ...receipt.compilation, diagnostics: [...transport.diagnostics, ...receipt.compilation.diagnostics] };
+  }
   const reader = expanded ? readerSource(expanded.source, options) : document.source;
   const split = splitStructuralPages(reader);
   if (split) {
@@ -86,8 +93,8 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
 export function compileText(source: string, options?: PreprocessOptions): TextCompilation {
   const ready = readSingleText(source, options?.sourceName);
   if (!ready.ok) return ready;
-  const { source: reader, lineOffset } = ready.transport.documents[0]!;
-  const expanded = usesPreprocessor(reader, options)
+  const { source: reader, lineOffset, definitionHeader } = ready.transport.documents[0]!;
+  const expanded = definitionHeader !== undefined || usesPreprocessor(reader, options)
     ? preprocessText(scopedReaderText(reader, lineOffset, ready.lines.length), options) : undefined;
   return lowerText(source, ready, expanded, options);
 }
@@ -95,8 +102,8 @@ export function compileText(source: string, options?: PreprocessOptions): TextCo
 export async function compileTextAsync(source: string, options?: AsyncPreprocessOptions): Promise<TextCompilation> {
   const ready = readSingleText(source, options?.sourceName);
   if (!ready.ok) return ready;
-  const { source: reader, lineOffset } = ready.transport.documents[0]!;
-  const expanded = usesPreprocessor(reader, options)
+  const { source: reader, lineOffset, definitionHeader } = ready.transport.documents[0]!;
+  const expanded = definitionHeader !== undefined || usesPreprocessor(reader, options)
     ? await preprocessTextAsync(scopedReaderText(reader, lineOffset, ready.lines.length), options) : undefined;
   return lowerText(source, ready, expanded, options);
 }

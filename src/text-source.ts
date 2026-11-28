@@ -7,7 +7,7 @@ type AuthoredEdition<Input> = Input extends DiagramInput ? Omit<Input, 'umlVersi
 export type TextDiagramInput = AuthoredEdition<DiagramInput>;
 export type TextCompilation =
   | { ok: true; input: TextDiagramInput; sourceMap: SourceMap; diagnostics: Diagnostic[]; preprocessed?: PreprocessedSource; sourceStyleFamily: DiagramType }
-  | { ok: false; diagnostics: Diagnostic[]; logs?: SourceLog[] };
+  | { ok: false; diagnostics: Diagnostic[]; logs?: SourceLog[]; preprocessed?: PreprocessedSource };
 
 export function sourceLines(source: string): string[] {
   return source.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);

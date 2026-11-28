@@ -1,3 +1,4 @@
+import { definitionReceipt } from './text-definition-receipt.js';
 import { locateDisplayDiagnostic } from './display-text.js';
 import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessedSource, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { LibrarySession } from './preprocess/library-session.js';
@@ -41,7 +42,7 @@ export function isDocumentSetInput(input: unknown): boolean {
   if (typeof input === 'string') {
     if (input.length > maxTextLength) return false;
     const { documents } = extractSourceEnvelopes(input);
-    return documents.length > 1 || documents.some(row => row.sourceId !== undefined || row.outputName !== undefined || splitStructuralPages(row.source) !== undefined);
+    return documents.length > 1 || documents.some(row => row.definitionHeader !== undefined || row.sourceId !== undefined || row.outputName !== undefined || splitStructuralPages(row.source) !== undefined);
   }
   return input instanceof DocumentSetBuilder || (
     input !== null && typeof input === 'object' && 'type' in input && input.type === 'document-set'
@@ -65,24 +66,33 @@ function* compilePacket(
 
   let index = 0;
   for (const [envelopeIndex, document] of documents.entries()) {
-    const outcome = usesPreprocessor(document.source, explicit)
+    const outcome = document.definitionHeader !== undefined || usesPreprocessor(document.source, explicit)
       ? rootPreprocessed(yield scopedReaderText(document.source, document.lineOffset, lines.length), source, options.sourceName)
       : undefined;
     if (outcome?.ok === false) {
       logs.push(...(outcome.logs ?? []));
       diagnostics.push(...outcome.diagnostics.map(row => ({ ...row, path: `documents.${index}.diagram` })));
+      if (document.definitionHeader !== undefined) {
+        const prefix = 'documents.' + index;
+        sourceMap[prefix] = document.start;
+        sourceMap[prefix + '.id'] = document.start;
+        if (document.sourceIdLocation) sourceMap[prefix + '.sourceId'] = document.sourceIdLocation;
+        if (document.outputNameLocation) sourceMap[prefix + '.outputName'] = document.outputNameLocation;
+      }
       index++;
       continue;
     }
-    const expanded = outcome?.value;
+    const definition = document.definitionHeader !== undefined && outcome?.value
+      ? definitionReceipt(document.definitionHeader, document.start, outcome.value) : undefined;
+    const expanded = definition?.expanded ?? outcome?.value;
     if (expanded) {
       expandedDocuments.push(expanded);
       logs.push(...expanded.logs);
       for (const [name, text] of Object.entries(expanded.sources)) sources.set(name, text);
-      diagnostics.push(...expanded.diagnostics.map(row => ({ ...row, path: `documents.${index}.diagram` })));
+      if (!definition) diagnostics.push(...expanded.diagnostics.map(row => ({ ...row, path: `documents.${index}.diagram` })));
     }
-    const reader = expanded ? readerSource(expanded.source, options) : document.source;
-    const split = splitStructuralPages(reader);
+    const reader = definition?.reader ?? (expanded ? readerSource(expanded.source, options) : document.source);
+    const split = definition ? undefined : splitStructuralPages(reader);
     if (split && 'error' in split) {
       const rejected = { ok: false as const, diagnostics: [split.error] };
       const located = expanded ? locatePreprocessed(rejected, expanded, source, options.sourceName)
@@ -103,9 +113,9 @@ function* compilePacket(
         ...document.start, ...(expanded ? expandedLocation(page.start, expanded)
           : { line: page.start.line + document.lineOffset, column: page.start.column }),
       } }) };
-      const compiled = compileTextBody(page.source, page.family, borderSettings, options.runtime?.timeZone);
-      const located = expanded ? locatePreprocessed(compiled, expanded, source, options.sourceName)
-        : locateSourceEnvelope(compiled, planned, lines);
+      const compiled = definition?.compilation ?? compileTextBody(page.source, page.family, borderSettings, options.runtime?.timeZone);
+      const located = definition?.compilation ?? (expanded ? locatePreprocessed(compiled, expanded, source, options.sourceName)
+        : locateSourceEnvelope(compiled, planned, lines));
       const path = (value: string) => prefix + '.diagram' + (value === '$' ? '' : '.' + value);
       for (const row of located.diagnostics) diagnostics.push({ ...row, path: path(row.path) });
       sourceMap[prefix] = planned.start;
