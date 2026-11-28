@@ -306,7 +306,7 @@ export class Canvas {
     const notices = [...this.usedFaces.keys()].some(name=>name.startsWith('Inkstick CJK '))
       ? `<metadata data-inkstick-cjk-license="true">${escapeXml(cjkFontNotice())}</metadata>\n` : '';
     const registered = this.fontNotices.size
-      ? `<metadata data-inkstick-font-licenses="true">${escapeXml([...this.fontNotices].join('\n\n'))}</metadata>\n` : '';
+      ? `<metadata data-inkstick-font-license="true">${escapeXml([...this.fontNotices].join('\n\n'))}</metadata>\n` : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
       `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}${extra}</style>\n` +
       notices + registered + definitions + `<rect width="100%" height="100%" fill="${surface}"/>\n${this.parts.join('\n')}\n</svg>\n`;

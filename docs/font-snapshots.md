@@ -40,6 +40,8 @@ node examples/registered-font-diagrams.mjs class > output/editorial-class.json
 node dist/cli.js render output/editorial-class.json -o output/editorial-class.svg
 node examples/registered-font-diagrams.mjs sequence > output/editorial-sequence.json
 node dist/cli.js render output/editorial-sequence.json -o output/editorial-sequence.png
+node dist/cli.js render output/editorial-sequence.json -o output/editorial-sequence.pdf
+node dist/cli.js render output/editorial-class.json --format eps:text -o output/editorial-class.eps
 ```
 
 Each bundled example gives the same captured glyphs to both drawing
@@ -47,6 +49,11 @@ styles. Add `--renderer excalidraw` for the second style. Family names
 match case-insensitively. Each export assigns a deterministic name to
 the selected face from its bytes and style descriptors. This keeps
 unrelated drawings with the same authored font name independent.
+
+PDF embeds selectable subsets and attaches `inkstick-registered-font-notices.txt`.
+EPS paints the captured outlines. The `eps:text` format encodes the
+same outlines as selectable Type 3 glyphs. EPS keeps font notices in
+the UTF-8 comments alongside the physical page information.
 
 [OpenType 1.9.1 font file format](https://learn.microsoft.com/en-us/typography/opentype/spec/otff)
 

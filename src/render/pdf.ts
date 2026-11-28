@@ -11,6 +11,7 @@ import { PdfTextLayers } from './pdf-text.js';
 import { svgPrintViewport } from './svg-print-viewport.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
 import { cjkFont } from './cjk-fonts.js';
+import { mergeRegisteredSvgFonts, type EmbeddedFace } from './font-resources.js';
 
 export const maxPdfPagePoints = 14_400;
 export interface PdfViewport {
@@ -76,6 +77,8 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
   void finished.catch(() => {});
   const recorded = new Set<string>();
   const registeredCjk = new Set<string>();
+  const registered = new Map<string, EmbeddedFace>();
+  const fontNotices = new Set<string>();
   let pages = 0;
   try {
     for await (const svg of svgs) {
@@ -83,6 +86,13 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
       if (++pages > maximum) throw new RangeError(`PDF exceeds maxPages ${maximum}. Select fewer pages/documents or increase maxPages.`);
       const viewport = svgPdfViewport(svg);
       const scene = pdfScene(svg, viewport, textLayers);
+      const added = [...scene.fonts].filter(([name]) => !registered.has(name));
+      mergeRegisteredSvgFonts(registered, scene.fonts);
+      // ISO 32000-1:2008 §§9.7.6 and 9.9. PDFKit creates composite
+      // fonts and subsets the exact OpenType bytes used for layout.
+      // https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf
+      for (const [name, face] of added) document.registerFont(name, face.bytes);
+      for (const notice of scene.fontNotices) fontNotices.add(notice);
       if (pages === 1) {
         document.info.Title = scene.title ?? 'Inkstick diagram';
         if (scene.description) document.info.Subject = scene.description;
@@ -93,7 +103,7 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
         fontCallback: (family, bold, italic, flags) => {
           const face = svgFontFamily(family);
           const actual = textLayers.actualFamily(face);
-          if (!bundled.has(actual) && !registeredCjk.has(actual)) {
+          if (!bundled.has(actual) && !registeredCjk.has(actual) && !registered.has(actual)) {
             const resource = cjkFont(actual);
             if (!resource) throw new Error(`PDF font "${face}" is unavailable. Use a bundled font or an in-document font snapshot.`);
             document.registerFont(actual, resource.bytes);
@@ -126,6 +136,10 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
       }
     }
     if (!pages) throw new RangeError('PDF export needs at least one SVG page.');
+    if (fontNotices.size) document.file(Buffer.from([...fontNotices].join('\n\n')), {
+      name: 'inkstick-registered-font-notices.txt', type: 'text/plain',
+      description: 'Supplied registered-font provenance and license notices', creationDate: epoch, modifiedDate: epoch,
+    });
     document.file(Buffer.from(svgBundledFontNotices(registeredCjk.size > 0)), { name: 'inkstick-font-licenses.txt', type: 'text/plain',
       description: 'Bundled font copyright and SIL Open Font License notices', creationDate: epoch, modifiedDate: epoch });
     document.end();

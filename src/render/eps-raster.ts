@@ -7,6 +7,7 @@ import { intersectBoxes, unionBoxes } from './svg-path.js';
 import { type Box } from './svg-scene.js';
 import { materializeSvgDimensions } from './svg-viewport.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
+import { withRegisteredFontFiles, type EmbeddedFace } from './font-resources.js';
 
 function merged(boxes: readonly Box[], viewport: Box): Box[] {
   const result: Box[] = [];
@@ -32,16 +33,17 @@ function merged(boxes: readonly Box[], viewport: Box): Box[] {
  * intersecting earlier and later ink, then place them over the native paths.
  * Paper is opaque white and SVG pixel rows begin at the upper left.
  * https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf */
-export function epsRasterPatches(svg: string, view: { width: number; height: number }, boxes: readonly Box[], scale: number): string[] {
+export function epsRasterPatches(svg: string, view: { width: number; height: number }, boxes: readonly Box[], scale: number,
+  registered: ReadonlyMap<string, EmbeddedFace>): string[] {
   const regions = merged(boxes, { x: 0, y: 0, ...view });
   if (!regions.length) return [];
   if (Math.ceil(view.width * scale) * Math.ceil(view.height * scale) > 64_000_000)
     throw new RangeError('EPS compositing exceeds 64 million raster pixels. Use page tiles or reduce rasterScale.');
-  const image = new Resvg(materializeSvgDimensions(svg), {
+  const image = withRegisteredFontFiles(registered, files => new Resvg(materializeSvgDimensions(svg), {
     fitTo: { mode: 'zoom', value: scale },
     font: { loadSystemFonts: false, defaultFontFamily: 'Kalam',
-      fontFiles: [...[fontPath,excalifontPath,monoFontPath].map(file=>fileURLToPath(file)), ...cjkFontPaths(svg)] },
-  }).render();
+      fontFiles: [...[fontPath,excalifontPath,monoFontPath].map(file=>fileURLToPath(file)), ...cjkFontPaths(svg), ...files] },
+  }).render());
   const pixels = image.pixels;
   return regions.flatMap(box => {
     const x = Math.max(0, Math.floor(box.x * scale)), y = Math.max(0, Math.floor(box.y * scale));

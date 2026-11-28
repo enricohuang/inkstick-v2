@@ -5,12 +5,14 @@ import type { Element } from '@xmldom/xmldom';
 import type { Font } from 'fontkit';
 import { decodeFontSnapshot, FontAssetError } from '../fonts.js';
 import { exportedFontName } from '../font-export.js';
-import { readStaticSvg } from './svg-scene.js';
+import { readStaticSvg, svgResourceStyle } from './svg-scene.js';
+import { svgFontFamily } from './svg-fonts.js';
 
-interface EmbeddedFace {
+export interface EmbeddedFace {
   bytes: Buffer;
   font: Font;
   kind: 'ttf' | 'otf';
+  notices: readonly string[];
 }
 
 const declaration = /^font-family:'(InkstickFont[0-9a-f]{24})';src:url\(data:font\/(ttf|otf);base64,([a-zA-Z0-9+/=]+)\) format\('(truetype|opentype)'\)(?:;font-weight:400;font-style:normal)?$/;
@@ -29,7 +31,7 @@ export function registeredSvgFonts(root: Element): Map<string, EmbeddedFace> {
       const match = declaration.exec(body);
       if (!match) throw new FontAssetError('Invalid embedded font declaration.');
       const family = match[1]!, extension = match[2], data = match[3]!, format = match[4];
-      const { font, tables } = decodeFontSnapshot(data);
+      const { font, tables, notices } = decodeFontSnapshot(data);
       const kind = tables.has('CFF ') ? 'otf' : 'ttf';
       if (extension !== kind || format !== (kind === 'otf' ? 'opentype' : 'truetype') ||
           font.familyName !== family || font.postscriptName !== family) {
@@ -43,23 +45,41 @@ export function registeredSvgFonts(root: Element): Map<string, EmbeddedFace> {
       }
       total += bytes.length;
       if (total > 64_000_000) throw new FontAssetError('Embedded SVG fonts exceed 64000000 decoded bytes.', true);
-      faces.set(family, { bytes, font, kind });
+      faces.set(family, { bytes, font, kind, notices });
     }
   }
-  for (const text of Array.from(root.getElementsByTagName('text'))) {
-    const family = text.getAttribute('font-family')?.split(',')[0]?.trim().replace(/^["']|["']$/g, '');
-    if (family && exportedFontName.test(family) && !faces.has(family)) {
+  for (const text of [...Array.from(root.getElementsByTagName('text')), ...Array.from(root.getElementsByTagName('tspan'))]) {
+    const family = svgFontFamily(svgResourceStyle(text)['font-family']);
+    if (exportedFontName.test(family) && !faces.has(family)) {
       throw new FontAssetError('SVG text needs embedded bytes for font ' + family + '.');
     }
   }
   return faces;
 }
 
+export function registeredSvgFontNotices(root: Element, faces: ReadonlyMap<string, EmbeddedFace>): string[] {
+  const supplied = Array.from(root.getElementsByTagName('metadata'))
+    .filter(node => node.getAttribute('data-inkstick-font-license') === 'true' ||
+      node.getAttribute('data-inkstick-font-licenses') === 'true')
+    .map(node => node.textContent ?? '').filter(Boolean);
+  const embedded = Array.from(faces.values()).flatMap(face => face.notices)
+    .filter(notice => !supplied.some(text => text.includes(notice)));
+  return [...new Set([...supplied, ...embedded])];
+}
+
+export function mergeRegisteredSvgFonts(target: Map<string, EmbeddedFace>, entries: ReadonlyMap<string, EmbeddedFace>): void {
+  for (const [name, face] of entries) {
+    const existing = target.get(name);
+    if (existing && !existing.bytes.equals(face.bytes)) throw new FontAssetError('Conflicting snapshots for SVG font ' + name + '.');
+    if (!existing) target.set(name, face);
+  }
+}
+
 /** The raster engine accepts font file paths. Give each render its own
  * directory and remove it even when rasterization or font loading fails. */
-export function withRegisteredFontFiles<T>(svg: string, render: (files: string[]) => T): T {
-  if (!/InkstickFont[0-9a-f]{24}/.test(svg)) return render([]);
-  const faces = registeredSvgFonts(readStaticSvg(svg));
+export function withRegisteredFontFiles<T>(input: string | ReadonlyMap<string, EmbeddedFace>, render: (files: string[]) => T): T {
+  if (typeof input === 'string' && !/InkstickFont[0-9a-f]{24}/.test(input)) return render([]);
+  const faces = typeof input === 'string' ? registeredSvgFonts(readStaticSvg(input)) : input;
   if (!faces.size) return render([]);
   const directory = mkdtempSync(join(tmpdir(), 'inkstick-fonts-'));
   try {

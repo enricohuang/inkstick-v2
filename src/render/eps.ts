@@ -13,6 +13,7 @@ import { EpsGradients, epsColor, localPaintId, type EpsGradient } from './eps-gr
 import { epsRasterPatches } from './eps-raster.js';
 import { readEmbeddedSvgs } from './svg-embedded.js';
 import { postscriptNumber as number, postscriptOperands as operands, postscriptPath as pathCode } from './postscript.js';
+import { mergeRegisteredSvgFonts, registeredSvgFontNotices, registeredSvgFonts, type EmbeddedFace } from './font-resources.js';
 
 export interface EpsViewport {
   width: number;
@@ -88,6 +89,7 @@ class EpsWriter {
     private readonly root: Element,
     private readonly fontSubsets: EpsFonts | undefined,
     private readonly embeddedSvgs: ReadonlyMap<Element, Element>,
+    private readonly fonts: ReadonlyMap<string, EmbeddedFace>,
     private readonly budget = { visits: 0 },
   ) {
     for (const element of [root, ...Array.from(root.getElementsByTagName('*'))]) {
@@ -164,7 +166,7 @@ class EpsWriter {
     if (preserve) source.setAttribute('preserveAspectRatio', preserve);
     const movement = translate(x, y);
     this.output.push(pathCode(rectangle(x, y, width, height)), 'clip newpath', concat(movement));
-    const writer = new EpsWriter(source, this.fontSubsets, this.embeddedSvgs, this.budget);
+    const writer = new EpsWriter(source, this.fontSubsets, this.embeddedSvgs, this.fonts, this.budget);
     writer.write(source, { width, height, style: {}, world: compose(ctx.world, movement) }, depth + 1);
     for (const line of writer.output) this.output.push(line);
     for (const patch of writer.patches) this.patches.push(patch);
@@ -260,7 +262,7 @@ class EpsWriter {
     const size = svgLength(style['font-size'], 16);
     if (!value || size <= 0) return;
     const family = svgFontFamily(style['font-family']);
-    const font = svgBundledFont(family);
+    const font = this.fonts.get(family)?.font ?? svgBundledFont(family);
     if (!font) throw new Error(`EPS text needs a bundled or registered snapshot font: ${family}`);
     const scale = size / font.unitsPerEm;
     const run = font.layout(value);
@@ -326,7 +328,8 @@ class EpsWriter {
       const path = svgShape(element, ctx);
       const clipNeedsComposite = this.clip(path, ctx);
       const reference = this.embeddedSvgs.get(element);
-      const simpleSvg = reference && !['style', 'tspan', 'filter', 'mask'].some(tag => reference.getElementsByTagName(tag).length);
+      const simpleSvg = reference && !['tspan', 'filter', 'mask'].some(tag => reference.getElementsByTagName(tag).length) &&
+        hasMeasuredImageStyles(reference);
       const geometric = path && name !== 'image';
       const fill = geometric && svgLength(style['fill-opacity'], 1) > 0
         ? this.readPaint(style.fill, path, ctx, depth) : undefined;
@@ -378,6 +381,17 @@ function commentRecord(name: string, value: string): string {
   return [`% Inkstick-${name}-UTF8-Hex: ${bytes.length} bytes`, ...rows.map(row => '% ' + row)].join('\n');
 }
 
+/** SVG 2 §12.3. A nested image with captured font declarations still
+ * has explicit measured geometry. Keep its text and fonts together at
+ * the nested viewport instead of asking a raster image to find a face.
+ * https://www.w3.org/TR/SVG2/embedded.html#ImageElement */
+function hasMeasuredImageStyles(image: Element): boolean {
+  const sheets = Array.from(image.getElementsByTagName('style'), style => style.textContent ?? '');
+  if (!sheets.length) return true;
+  return sheets.some(css => /@font-face\{font-family:'InkstickFont[0-9a-f]{24}'/.test(css)) &&
+    sheets.every(css => !css.replace(/@font-face\s*\{[^{}]*\}/g, '').trim());
+}
+
 /** Adobe EPSF 3.0, Tech Note 5002 §§2.1 and 2.6. A single encapsulated
  * page has declared bounds and restores the including page's graphics state.
  * https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf */
@@ -390,10 +404,21 @@ export function svgToEps(svg: string, options: EpsOptions = {}): string {
   const fonts = mode === 'selectable' ? new EpsFonts() : undefined;
   const viewport = svgEpsViewport(svg);
   const root = readStaticSvg(svg);
-  const writer = new EpsWriter(root, fonts, readEmbeddedSvgs(root, 'EPS'));
+  const artwork = readEmbeddedSvgs(root, 'EPS');
+  const registered = new Map<string, EmbeddedFace>();
+  const notices = new Set([svgBundledFontNotices(cjkFontPaths(svg).length > 0)]);
+  for (const source of [root, ...artwork.values()]) {
+    const selected = registeredSvgFonts(source);
+    mergeRegisteredSvgFonts(registered, selected);
+    for (const notice of registeredSvgFontNotices(source, selected)) notices.add(notice);
+  }
+  // PostScript Language Reference, 3rd ed., §§5.4 and 5.7. Outlines
+  // and Type 3 character programs read the same shaped font snapshot.
+  // https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
+  const writer = new EpsWriter(root, fonts, artwork, registered);
   const { width, height, svgWidth, svgHeight, dpi } = viewport;
   writer.write(root, { width: svgWidth, height: svgHeight, style: {}, world: identity });
-  const patches = epsRasterPatches(svg, { width: svgWidth, height: svgHeight }, writer.patches, rasterScale);
+  const patches = epsRasterPatches(svg, { width: svgWidth, height: svgHeight }, writer.patches, rasterScale, registered);
   const title = children(root).find(item => item.localName === 'title')?.textContent ?? 'Inkstick diagram';
   const description = children(root).find(item => item.localName === 'desc')?.textContent ?? '';
   const metadata = /inkstick-source|<\?plantuml-src|<!--\s*SRC=\[/.test(svg) ? extractDiagramMetadata(svg) : undefined;
@@ -403,7 +428,7 @@ export function svgToEps(svg: string, options: EpsOptions = {}): string {
     `%%HiResBoundingBox: 0 0 ${number(width)} ${number(height)}`, '%%Creator: Inkstick',
     '%%LanguageLevel: 3', '%%Pages: 1', '%%DocumentData: Clean7Bit', '%%EndComments',
     commentRecord('Title', title), commentRecord('Description', description),
-    commentRecord('Notices', svgBundledFontNotices(cjkFontPaths(svg).length > 0)),
+    commentRecord('Notices', [...notices].join('\n\n')),
     ...(metadata ? [commentRecord('Metadata', JSON.stringify(metadata))] : []),
     `% Inkstick-Text: ${mode}`, `% Inkstick-Compositing-Islands: ${patches.length}`,
     '%%BeginProlog', '/inkstickSave save def', '12 dict begin', ...(fonts?.definitions() ?? []), '%%EndProlog',

@@ -5,6 +5,7 @@ import type { PdfViewport } from './pdf.js';
 import { preparePdfImages } from './pdf-media.js';
 import { pdfPaintAttribute } from './pdf-paints.js';
 import type { PdfTextLayers } from './pdf-text.js';
+import { registeredSvgFontNotices, registeredSvgFonts } from './font-resources.js';
 
 const usesFontRules = /@font-face\s*\{[^{}]*\}/g;
 const serializer = new XMLSerializer();
@@ -14,6 +15,8 @@ const serializer = new XMLSerializer();
  * https://github.com/alafr/SVG-to-PDFKit#supported-features */
 export function pdfScene(svg: string, viewport: PdfViewport, textLayers: PdfTextLayers) {
   const root = readStaticSvg(svg);
+  const fonts = registeredSvgFonts(root);
+  const fontNotices = registeredSvgFontNotices(root, fonts);
   preparePdfImages(root);
   textLayers.validate(root);
   const direct = children(root);
@@ -56,7 +59,7 @@ export function pdfScene(svg: string, viewport: PdfViewport, textLayers: PdfText
     throw new Error('PDF needs a finite SVG viewBox with positive dimensions.');
   if (width / geometry[2]! < 0.000001 || height / geometry[3]! < 0.000001)
     throw new RangeError('PDF scale falls below coordinate precision. Increase the model export scale.');
-  return { svg: serializer.serializeToString(root), title, description };
+  return { svg: serializer.serializeToString(root), title, description, fonts, fontNotices };
 }
 
 function scaleShell(element: Element, scale: number): void {
