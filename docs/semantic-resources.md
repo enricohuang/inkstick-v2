@@ -1139,3 +1139,22 @@ node examples/semantic/parcel-values.mjs --model > parcel-values.json
 node dist/cli.js semantic-inspect parcel-values.json --json \
   --fuml-evaluations "$(node examples/semantic/parcel-values.mjs --request)"
 ```
+
+### Store, copy, and query fUML execution parameters
+
+```sh
+node examples/semantic/parcel-parameters.mjs
+```
+
+`NativeFumlExecutionParameters` retains an immutable snapshot of parameter
+values for its native model. Pass qualified Parameter identities to
+`setParameterValue`, `getParameterValue`, and `copyParameterValue`, or run
+a bounded batch with `apply`. Setting replaces the values of the matching
+Parameter. A copy retains the native Type identities and creates detached
+Value records. A missing lookup returns `null`. Setting an empty array
+creates an existing ParameterValue with zero values.
+
+Output filtering selects `inout`, `out`, and `return` and uses the native
+default `in` for omitted directions. The report preserves each operation's
+result and source trace. A failed command leaves the committed state
+available. See §§8.8.2.7 and 8.8.2.13. [OMG fUML 1.4](https://www.omg.org/spec/FUML/1.4/PDF)

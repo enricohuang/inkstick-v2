@@ -286,3 +286,9 @@ export {
   type FumlValueEvaluation, type FumlInstanceEvaluation, type FumlValueTraceEvent,
   type FumlReferenceValue, type FumlRuntimeIdentity,
 } from './execution/fuml-values.js';
+
+export {
+  NativeFumlExecutionParameters, fumlParameterSources,
+  type FumlParameterValue, type FumlParameterCommand, type FumlParameterSnapshot,
+  type FumlParameterOperations, type FumlParameterOutcome, type FumlParameterTraceEvent,
+} from './execution/fuml-parameters.js';
