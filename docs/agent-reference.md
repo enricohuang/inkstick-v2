@@ -318,6 +318,12 @@ named manual ticks retain their authored names. In JSON set
 `timeFormat: { "kind": "clock" }`. Run `npm run examples -- timing-elapsed`
 for the [extraction cycle](../examples/timing-elapsed.ink).
 
+Use `@2024/02/29` for a UTC calendar day and `use date format "EEE yyyy-MM-dd"`
+to select ruler captions. The default calendar display is `MM/dd`.
+Relative offsets use seconds. Named manual ticks retain their labels.
+Run `npm run examples -- timing-calendar` for the
+[pump seal observation week](../examples/timing-calendar.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

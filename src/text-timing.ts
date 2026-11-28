@@ -15,6 +15,7 @@ import { addTimingNote, readTimingNote, splitTimingStateCaption } from './text-t
 import { readTimingIntervalPaint, splitTimingValuePaint } from './text-timing-paints.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { timingValueStates } from './timing.js';
+import { timingDatePattern } from './timing-time.js';
 
 const modeWords = 'robust|concise|rectangle|binary|analog|clock';
 const signalHead = new RegExp('^(?:compact\\s+)?(?:' + modeWords + ')(?:\\s+(?![\\s<.>:\\[-]).*|$)', 'i');
@@ -40,6 +41,7 @@ const normalizedId = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const nonnegativeDecimal = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
 const analogDecimal = new RegExp('^' + signedDecimal + '$');
 const timingScale = /^scale\s+(\d+(?:\.\d+)?)\s+as\s+(\d+(?:\.\d+)?)\s+pixels$/i;
+const dateFormat = new RegExp('^use\\s+date\\s+format\\s+(' + displayToken + ')$', 'i');
 
 export function timingFamily(lines: readonly string[], statement = signalHead): boolean {
   let members = false;
@@ -83,6 +85,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
   const coordinates = new TextTimingCoordinates(warnings);
   let selected: string | undefined;
   let authoredDuration: number | undefined;
+  let calendarPattern: string | undefined;
   let nextIndex = 0;
 
   for (const [index, raw] of lines.entries()) {
@@ -142,6 +145,17 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       // https://plantuml.com/timing-diagram#setting-scale
       input.scale = { units: Number(scale[1]), pixels: Number(scale[2]) };
       map.scale = at;
+      continue;
+    }
+    const format = dateFormat.exec(value);
+    if (format) {
+      calendarPattern = format[1]!.slice(1, -1).replace(/\\(["\\])/g, '$1');
+      try {
+        timingDatePattern(calendarPattern);
+      } catch (error) {
+        return fail((error as Error).message, 'Use documented date-format letters. Quote literal words with single quotes.');
+      }
+      map.timeFormat = at;
       continue;
     }
     const field = /^(duration|unit)\s+(.*)$/d.exec(value);
@@ -396,7 +410,8 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
   }
   input.duration = window.duration;
   if (coordinates.timeFormat) {
-    input.timeFormat = { kind: coordinates.timeFormat };
+    input.timeFormat = { kind: coordinates.timeFormat,
+      ...(coordinates.timeFormat === 'date' && calendarPattern !== undefined && { pattern: calendarPattern }) };
     input.unit ??= 's';
   }
   if (input.timeAxis === 'manual') {

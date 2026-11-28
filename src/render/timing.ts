@@ -312,7 +312,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   });
   const fractions = diagram.duration === 0 ? [0] : [0, 0.25, 0.5, 0.75, 1];
   const formatter = new Intl.NumberFormat('en', { maximumSignificantDigits: 10, useGrouping: false, notation: 'compact' });
-  const tickStep = plottedScale?.units ?? (diagram.timeFormat ? defaultElapsedTick(diagram.duration) : undefined);
+  const tickStep = plottedScale?.units ?? (diagram.timeFormat ? defaultTimeTick(diagram.duration, diagram.timeFormat.kind) : undefined);
   const automatic: TimingTick[] = diagram.timeAxis === 'hidden' || diagram.timeAxis === 'manual' ? []
     : tickStep ? scaledTicks(startTime, endTime, diagram.duration, tickStep)
     : fractions.map(fraction => ({ at: fraction === 1 ? endTime : startTime + diagram.duration * fraction }));
@@ -361,9 +361,13 @@ function scaledTicks(from: number, to: number, duration: number, units: number):
   return Array.from({ length: count }, (_, index) => ({ at: Math.min(to, from + index * units) }));
 }
 
-function defaultElapsedTick(duration: number): number {
+function defaultTimeTick(duration: number, kind: 'date' | 'clock'): number {
   if (duration === 0) return 1;
   const magnitude = 10 ** Math.floor(Math.log10(duration / 8));
+  if (kind === 'date') {
+    const step = [1, 2, 7, 30, 90, 365].map(days => days * 86400).find(seconds => duration / seconds <= 10);
+    if (step) return step;
+  }
   return [1, 2, 5, 10].map(step => step * magnitude).find(step => duration / step <= 10) ?? duration;
 }
 

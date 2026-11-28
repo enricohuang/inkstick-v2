@@ -501,7 +501,9 @@ export const TimingNoteSchema = TimingPointSchema.extend({
 export type TimingNote = z.infer<typeof TimingNoteSchema>;
 export const TimingTickSchema = z.strictObject({ at: z.number(), label: text.optional() });
 export type TimingTick = z.infer<typeof TimingTickSchema>;
-export const TimingTimeFormatSchema = z.strictObject({ kind: z.literal('clock') }).meta({ id: 'TimingTimeFormat' });
+export const TimingTimeFormatSchema = z.strictObject({
+  kind: z.enum(['clock', 'date']), pattern: text.optional(),
+}).meta({ id: 'TimingTimeFormat' });
 export type TimingTimeFormat = z.infer<typeof TimingTimeFormatSchema>;
 export const TimingHighlightSchema = z.strictObject({
   from: z.number(), to: z.number(), label: text.default(''),

@@ -10,6 +10,7 @@ import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { containerKinds, umlPortOwners } from './registry.js';
 import { analogRange, clockCycleBounds, timingValueStates, timingWindow } from './timing.js';
+import { timingDatePattern } from './timing-time.js';
 import { parseMultiplicity } from './multiplicity.js';
 import { getUmlBackend, isSupportedUmlVersion, supportedUmlVersions, type UmlBackend } from './uml.js';
 import { activityDiagnostics } from './activity-policy.js';
@@ -544,6 +545,18 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
   }
   if (diagram.duration > 0 && !Number.isFinite(20000 / diagram.duration)) {
     add('timing-budget', 'duration', 'Time range is too small to render reliably.');
+  }
+  const format = diagram.timeFormat;
+  if (format?.kind === 'date') {
+    if (![from, to].every(at => Number.isFinite(new Date(at * 1000).getTime())))
+      add('time-format', 'timeFormat', 'Date window exceeds the supported UTC calendar.');
+    try {
+      timingDatePattern(format.pattern ?? 'MM/dd');
+    } catch (error) {
+      add('time-format', 'timeFormat.pattern', (error as Error).message);
+    }
+  } else if (format?.pattern !== undefined) {
+    add('time-format', 'timeFormat.pattern', 'Custom patterns apply to date formatting; elapsed clock formatting uses H:mm:ss.');
   }
   if (diagram.scale) {
     const steps = diagram.duration / diagram.scale.units;

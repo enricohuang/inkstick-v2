@@ -4837,7 +4837,14 @@
       "properties": {
         "kind": {
           "type": "string",
-          "const": "clock"
+          "enum": [
+            "clock",
+            "date"
+          ]
+        },
+        "pattern": {
+          "type": "string",
+          "maxLength": 8000
         }
       },
       "required": [

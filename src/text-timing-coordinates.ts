@@ -1,5 +1,6 @@
 import type { Diagnostic, SourceLocation } from './diagnostics.js';
 import type { TimingTick } from './model.js';
+import { normalizeTimingDate } from './timing-time.js';
 
 const decimal = /(?:\d+(?:\.\d+)?|\.\d+)/.source;
 const number = new RegExp('^[+-]?' + decimal + '$');
@@ -9,9 +10,12 @@ export const timingTrackName = '(?:' + timingTrackReference + '|\\d+(?:\\.\\d+)?
 const anchored = new RegExp('^:(' + timingAnchor + ')([+-]' + decimal + ')?$', 'u');
 const elapsed = /^(\d+):(\d+):(\d+)$/;
 const elapsedToken = /\d+:\d+:\d+(?:\.\d+)?/.source;
+const civilDay = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/;
+const dateToken = /\d{4}\/\d{1,2}\/\d{1,2}/.source;
 const clockCycle = new RegExp('^(' + timingTrackName + ')\\*(\\d+)$', 'u');
 const cycleToken = timingTrackName + '\\*[+-]?' + decimal + '(?:[+-]\\d+)?';
-const coordinatePrefix = new RegExp('^(?:' + elapsedToken + '|' + cycleToken + '|:' + timingAnchor + '(?:[+-]' + decimal + ')?|[+-]?' + decimal + ')', 'u');
+const coordinatePrefix = new RegExp('^(?:' + dateToken + '|' + elapsedToken + '|' + cycleToken + '|:' +
+  timingAnchor + '(?:[+-]' + decimal + ')?|[+-]?' + decimal + ')', 'u');
 
 export function isTimingCoordinate(value: string): boolean {
   return timingCoordinatePrefix(value) === value;
@@ -30,7 +34,7 @@ type RulerTick = { tick: TimingTick; at: SourceLocation };
  * https://plantuml.com/timing-diagram */
 export class TextTimingCoordinates {
   cursor?: number;
-  timeFormat?: 'clock';
+  timeFormat?: 'clock' | 'date';
   readonly #anchors = new Map<string, number>();
   readonly #ticks = new Map<number, RulerTick>();
   readonly #authoredTicks = new Map<number, SourceLocation>();
@@ -44,11 +48,24 @@ export class TextTimingCoordinates {
     const reference = anchored.exec(token);
     const cycle = clockCycle.exec(token);
     const clock = elapsed.exec(token);
+    const date = civilDay.exec(token);
     let time: number;
-    if (clock) {
+    if (date) {
+      const year = Number(date[1]), month = Number(date[2]), day = Number(date[3]);
+      // PlantUML Timing, “Using Time and Date”. Lower civil days to
+      // UTC midnight and record a warning when calendar fields roll over.
+      // https://plantuml.com/timing-diagram#using-time-and-date
+      time = normalizeTimingDate(year, month, day);
+      this.timeFormat = 'date';
+      const observed = new Date(time * 1000);
+      if (observed.getUTCFullYear() !== year || observed.getUTCMonth() + 1 !== month || observed.getUTCDate() !== day)
+        this.diagnostics.push({ severity: 'warning', code: 'timing-date-normalized', path: '$', location: at,
+          message: 'Calendar coordinate "' + token + '" normalized to ' + observed.toISOString().slice(0, 10) + '.',
+          hint: 'Use an actual calendar day to avoid rollover.' });
+    } else if (clock) {
       const hours = Number(clock[1]), minutes = Number(clock[2]), seconds = Number(clock[3]);
       time = hours * 3600 + minutes * 60 + seconds;
-      this.timeFormat = 'clock';
+      this.timeFormat ??= 'clock';
       if (minutes > 59 || seconds > 59) this.diagnostics.push({
         severity: 'warning', code: 'timing-clock-normalized', path: '$', location: at,
         message: 'Clock coordinate "' + token + '" normalized to ' + time + ' elapsed seconds.',

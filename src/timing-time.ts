@@ -1,4 +1,7 @@
 import type { TimingTimeFormat } from './model.js';
+import { formatUtcCalendarDate } from './calendar.js';
+
+export { calendarDatePattern as timingDatePattern, utcCalendarSeconds as normalizeTimingDate } from './calendar.js';
 
 export function timingX(projection: { xOrigin: number; scale: number; startTime: number; plotStartTime?: number }, at: number): number {
   return projection.xOrigin + (at - (projection.plotStartTime ?? projection.startTime)) * projection.scale;
@@ -9,8 +12,13 @@ export function timingX(projection: { xOrigin: number; scale: number; startTime:
  * https://plantuml.com/timing-diagram#using-time-and-date */
 export function formatTimingTime(at: number, format?: TimingTimeFormat): string {
   if (!format) return String(Number(at.toPrecision(10)));
+  if (format.kind === 'date') return formatTimingDate(at, format.pattern);
   const seconds = Math.floor(Math.abs(at));
   const pad = (number: number) => String(number).padStart(2, '0');
   return (at < 0 ? '-' : '') + Math.floor(seconds / 3600) + ':' +
     pad(Math.floor(seconds / 60) % 60) + ':' + pad(seconds % 60);
+}
+
+export function formatTimingDate(at: number, pattern = 'MM/dd'): string {
+  return formatUtcCalendarDate(at, pattern);
 }

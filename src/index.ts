@@ -95,7 +95,7 @@ export {
   type ClockCyclePoint, type ClockCycleView,
   timingValueAt, timingIntervals, timingValueLabel, timingStateLabel, timingWindow, type TimingInterval, type TimingWindow,
 } from './timing.js';
-export { formatTimingTime, timingX } from './timing-time.js';
+export { formatTimingDate, formatTimingTime, normalizeTimingDate, timingDatePattern, timingX } from './timing-time.js';
 export {
   nativePrimitiveTypeNames, nativePrimitiveTypesLibrary, NativePrimitiveTypeIndex,
   type NativePrimitiveTypeName, type NativePrimitiveKind, type NativePrimitiveTypesLibrary, type NativePrimitiveDomainBinding,
