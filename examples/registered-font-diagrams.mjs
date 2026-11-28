@@ -86,6 +86,11 @@ export async function registeredRelationshipExample() {
   }).build();
 }
 
+export async function registeredRelationshipSourceExample() {
+  const source = await readFile(new URL('./registered-font-relationship.ink', import.meta.url), 'utf8');
+  return parseText(source, { fonts: await reviewFonts() });
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const kind = process.argv[2] ?? 'class';
   const examples = new Map([
@@ -95,6 +100,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     ['qualifier',registeredQualifierExample],['classifier-source',registeredClassifierSourceExample],
     ['classifier-style',registeredClassifierStyleExample],
     ['relationship',registeredRelationshipExample],
+    ['relationship-source',registeredRelationshipSourceExample],
   ]);
   const renderModel = examples.get(kind);
   if (!renderModel) throw new Error('Use one of these examples: ' + [...examples.keys()].join(', ') + '.');

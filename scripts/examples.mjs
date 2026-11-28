@@ -2,7 +2,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { render, rendererNames, svgToPng } from '@inkstick/core';
 import {
   registeredClassExample, registeredClassifierExample, registeredClassifierSourceExample, registeredClassifierStyleExample,
-  registeredDocumentExample, registeredInlineExample, registeredQualifierExample, registeredRelationshipExample, registeredSequenceExample,
+  registeredDocumentExample, registeredInlineExample, registeredQualifierExample, registeredRelationshipExample,
+  registeredRelationshipSourceExample, registeredSequenceExample,
 } from '../examples/registered-font-diagrams.mjs';
 
 const examples = new Map([
@@ -72,6 +73,8 @@ const examples = new Map([
   ['bundled-font-classifier', () => registeredClassifierExample(false)],
   ['registered-font-qualifier', registeredQualifierExample],
   ['registered-font-relationship', registeredRelationshipExample],
+  ['registered-font-relationship-source', registeredRelationshipSourceExample],
+  ['registered-font-relationship-fallback', 'registered-font-relationship.ink'],
   ['registered-font-classifier-source', registeredClassifierSourceExample],
   ['registered-font-classifier-fallback', 'registered-font-classifier.ink'],
   ['registered-font-classifier-style', registeredClassifierStyleExample],

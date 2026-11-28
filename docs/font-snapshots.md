@@ -138,6 +138,20 @@ node examples/registered-font-diagrams.mjs relationship > output/release-handoff
 node dist/cli.js render output/release-handoff.json -o output/release-handoff.pdf
 ```
 
+In compact graph source, `skinparam ArrowFontName` or `FontName` inside
+a `skinparam arrow` block selects relationship captions. Use `arrow`
+inside `<style>` for the same role, with an optional diagram scope.
+State transitions also accept `stateArrowFontName`. Use the multiline
+`skinparam component` and `skinparam usecase` blocks to scope
+`ArrowFontName` to those drawing families. Standard defaults and
+arrow font declarations apply in source order.
+[PlantUML Skinparam, Font color, name and size and Examples](https://plantuml.com/skinparam)
+
+```sh
+node dist/cli.js render examples/registered-font-relationship.ink \
+  --font Editorial=assets/fonts/InkstickMono-Regular.ttf -o output/release-source.svg
+```
+
 ### Export a captured font
 
 PDF embeds selectable subsets and attaches `inkstick-registered-font-notices.txt`.

@@ -24,7 +24,9 @@ function styleWarning(lines: readonly string[], location: SourceLocation, messag
   return withSourceContext({ severity: 'warning', code: 'text-style-noop', path: '$', location, message, ...(hint && { hint }) }, lines);
 }
 
-export function readComponentStyle(lines: readonly string[], index: number): StyleStatement | undefined {
+export function readComponentStyle(lines: readonly string[], index: number,
+  readProperty?: (statement: string, location: SourceLocation, stereotype?: string) => boolean,
+): StyleStatement | undefined {
   const raw = lines[index]!;
   const value = raw.trim();
   const setting = flat.exec(value);
@@ -53,6 +55,7 @@ export function readComponentStyle(lines: readonly string[], index: number): Sty
     return { lastLine: index, rules, warnings };
   }
   if (!opening) return error(position(raw, index), 'A skinparam property needs a value; blocks need separate closing lines.', skinparamHint);
+  const stereotype = opening[1]?.match(/<<([^<>]+)>>/)?.[1];
 
   for (let row = index + 1; row < lines.length; row++) {
     const statement = lines[row]!.trim();
@@ -60,6 +63,7 @@ export function readComponentStyle(lines: readonly string[], index: number): Sty
     if (statement === '}') return { lastLine: row, rules, warnings };
     const match = property.exec(statement);
     const at = position(lines[row]!, row);
+    if (!match && readProperty?.(statement, at, stereotype)) continue;
     if (!match) return error(at, 'Malformed skinparam block property or stereotype qualifier.', 'Write one Property<<name>> value per line with a closing >>, without a colon.');
     add(match, at, Boolean(opening[1] || match[1]));
   }

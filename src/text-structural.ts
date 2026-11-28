@@ -381,8 +381,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (mainframe.error) return { ok: false, diagnostics: [mainframe.error] };
       continue;
     }
-    const style = readComponentStyle(lines, index);
+    const style = readComponentStyle(lines, index, (statement, at, stereotype) => pageStyles.readComponentArrowFont(statement, at, stereotype));
     if (style) {
+      if (pageStyles.error) return { ok: false, diagnostics: [...pageStyles.diagnostics, pageStyles.error] };
       if ('error' in style) return { ok: false, diagnostics: [style.error] };
       componentStyles.push(...style.rules);
       diagnostics.push(...style.warnings);

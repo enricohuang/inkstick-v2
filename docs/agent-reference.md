@@ -65,6 +65,8 @@ the relationship's `label`.
 
 Use `style.text` on a graph edge to style its central and end captions.
 An `edge` rule can select by kind or edge ID across a diagram.
+In compact graph source, use `skinparam ArrowFontName` or an `arrow`
+selector in `<style>` with `FontName`.
 [Runnable relationship typography example](font-snapshots.md#style-a-relationship-caption)
 
 Use `type: "object"` with `kind: "object"` nodes for Object diagrams.
