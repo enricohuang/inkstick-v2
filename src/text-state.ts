@@ -1,5 +1,5 @@
 import type { DiagramEdge, DiagramNode } from './model.js';
-import type { SourceMap } from './text-source.js';
+import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 
 const transition = /^([^[/]*?)(?:\s*\[([^\]]*)\])?(?:\s*\/\s*(.*))?$/;
 
@@ -18,14 +18,6 @@ export function orderStateNodes(nodes: readonly DiagramNode[], declarations: Rea
   // Explicit State declarations precede inferred vertices in the compiled
   // model. Keep the inferred vertices and their generated IDs in source order.
   const order = [...declarations, ...Array.from(nodes.keys()).filter(index => !declarations.has(index))];
-  const indexes = new Map(order.map((origin, index) => [origin, index]));
-  const locations: SourceMap = {};
-  for (const [path, location] of Object.entries(sourceMap)) {
-    const match = /^nodes\.(\d+)(.*)$/.exec(path);
-    if (!match) continue;
-    delete sourceMap[path];
-    locations[`nodes.${indexes.get(Number(match[1]))}${match[2]}`] = location;
-  }
-  Object.assign(sourceMap, locations);
+  reorderIndexedLocations(sourceMap, 'nodes', order);
   return order.map(index => nodes[index]!);
 }

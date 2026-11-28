@@ -8,7 +8,7 @@ import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { fragmentOperators, type MessageEndpoint, type Participant, type SequenceEventInput } from './model.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
-import type { SourceMap, TextCompilation } from './text-source.js';
+import { reorderIndexedLocations, type SourceMap, type TextCompilation } from './text-source.js';
 
 const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
@@ -31,6 +31,7 @@ const closeFrame = /^end(?:\s+(.*))?$/i;
 
 export function compileSequence(lines: readonly string[]): TextCompilation {
   const nodes: Participant[] = [];
+  const participantOrder = new Set<number>();
   const events: SequenceEventInput[] = [];
   const frames: SourceFrame[] = [];
   const ids = new Map<string, number>();
@@ -87,13 +88,22 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const add = (id: string, location: SourceLocation, label?: string, kind?: Participant['kind']) => {
     const index = ids.get(id);
     if (index !== undefined) {
-      if (label !== undefined) nodes[index]!.label = label;
-      if (kind !== undefined) nodes[index]!.kind = kind;
+      // PlantUML Sequence, “Declaring participant”. An explicit later
+      // declaration moves the existing lifeline. Its first caption,
+      // kind and source origin still belong to that identity.
+      // https://plantuml.com/sequence-diagram
+      if (kind !== undefined) {
+        participantOrder.delete(index);
+        participantOrder.add(index);
+      }
       return;
     }
-    sourceMap[`participants.${nodes.length}`] = location;
-    ids.set(id, nodes.length);
+    const created = nodes.length;
+    sourceMap[`participants.${created}`] = location;
+    ids.set(id, created);
+    participantOrder.add(created);
     nodes.push({ id, ...(label !== undefined && { label }), kind: kind ?? 'participant' });
+    return created;
   };
 
   for (let index = 0; index < lines.length; index++) {
@@ -173,8 +183,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const quoted = readInlineDisplay('"' + aliased[2]! + '"', {
         ...location, column: location.column + aliased.indices![2]![0] - 1,
       }, true);
-      add(id, location, quoted.text, aliased[1]!.toLowerCase() as Participant['kind']);
-      mapInlineDisplay(sourceMap, `participants.${ids.get(id)!}.label`, quoted);
+      const created = add(id, location, quoted.text, aliased[1]!.toLowerCase() as Participant['kind']);
+      if (created !== undefined) mapInlineDisplay(sourceMap, `participants.${created}.label`, quoted);
       continue;
     }
     const named = declaration.exec(line);
@@ -342,8 +352,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       hint: 'Add an explicit end for each open visual block before appending more messages.',
     }, lines)));
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
+  const order = [...participantOrder];
+  reorderIndexedLocations(sourceMap, 'participants', order);
+  const participants = order.map(index => nodes[index]!);
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
+    ok: true, input: { version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
     sourceMap, diagnostics, sourceStyleFamily: 'sequence',
   };
 }

@@ -44,6 +44,23 @@ test('compact dashed arrows keep both arrow dashes and authored hyphens in parti
   assert.equal(model.events[3].notation.line, 'dashed');
 });
 
+test('explicit redeclaration reorders lifelines and keeps their first captions and origins', () => {
+  const result = compileText('actor "First name" as A\nparticipant B\nparticipant "Later name" as A\nA -> B: Work');
+  assert.deepEqual(result.input.participants, [
+    { id: 'B', kind: 'participant' }, { id: 'A', label: 'First name', kind: 'actor' },
+  ]);
+  assert.deepEqual(result.sourceMap['participants.1'], { line: 1, column: 1 });
+  assert.deepEqual(result.sourceMap['participants.1.label'], { line: 1, column: 8 });
+  assert.deepEqual([result.input.events[0].from, result.input.events[0].to], ['A', 'B']);
+});
+
+test('ordinary repeated message references keep order when a later declaration moves an inferred lifeline', () => {
+  const result = compileText('A -> B: Start\nC -> A: Continue\nactor "Late name" as A\nC -> B: Finish');
+  assert.deepEqual(result.input.participants.map(participant => [participant.id, participant.kind, participant.label]),
+    [['B', 'participant', undefined], ['C', 'participant', undefined], ['A', 'participant', undefined]]);
+  assert.deepEqual(result.sourceMap['participants.2'], { line: 1, column: 1 });
+});
+
 test('a failed participant declaration reports the expected name location', () => {
   const r = compileText('  participant ');
   assert.equal(r.ok, false);
