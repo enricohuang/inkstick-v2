@@ -16,7 +16,7 @@ export interface SourceDocumentIdentity {
   outputName?: string;
   sourcePage?: SourcePage;
 }
-export interface DocumentExportOptions extends RenderOptions, DocumentSetTextOptions {
+export interface DocumentExportOptions extends RenderOptions, Pick<DocumentSetTextOptions, 'sourceName'> {
   format?: ExportFormat;
   pages?: 'auto' | 'all' | 'whole';
   document?: number | string;
@@ -226,7 +226,8 @@ export class DocumentExportPlan {
 }
 
 export function planDocumentExports(input: unknown, options: DocumentExportOptions = {}): DocumentExportPlan {
-  return new DocumentExportPlan(parseDocumentSet(input, options), options);
+  const sourceName = options.sourceName ?? options.preprocess?.sourceName;
+  return new DocumentExportPlan(parseDocumentSet(input, { ...options.preprocess, sourceName }), options);
 }
 
 async function* renderPlan(plan: DocumentExportPlan): AsyncGenerator<DocumentRenderResult> {

@@ -66,3 +66,17 @@ const svg = await renderSvg('!include locker.ink\nclass Ticket\nLocker -- Ticket
 Compiler diagnostics identify the original module and include chain. A
 metadata-enabled render preserves the original root source and the
 expanded source consumed during that render.
+
+## Independent document scopes
+
+A source packet can include the same module in different envelopes.
+Each document has its own include-once set and budgets. Imported
+structural page controls apply before the export plan selects pages.
+Use `compileDocumentSet(source, { include })` for the canonical packet
+or `renderDocuments(source, { preprocess: { include } })` for images.
+`compileDocumentSetAsync` and `parseDocumentSetAsync` accept promise-based
+resolvers.
+
+```sh
+node examples/preprocess-document-set.mjs
+```
