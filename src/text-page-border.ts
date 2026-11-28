@@ -8,7 +8,7 @@ type BorderField = 'color' | 'width';
 interface BorderSetting { value: string; location: SourceLocation }
 export type TextPageBorderSettings = Partial<Record<BorderField, BorderSetting>>;
 const open = /^skinparam\s+diagram(<<[^<>]+>>)?\s*\{$/id;
-const flat = /^skinparam\s+diagram(bordercolor|borderthickness)(<<[^<>]+>>)?(?:\s+(.*))?$/id;
+const flat = /^skinparam\s+(diagram(?:bordercolor|borderthickness))(<<[^<>]+>>)?(?:\s+(.*))?$/id;
 const property = /^([a-z][a-z0-9-]*)(<<[^<>]+>>)?\s+(.+)$/id;
 const parameterHead = /^skinparam\s+diagram(?=\s|<).*\{/i;
 const properties = { bordercolor: 'color', borderthickness: 'width' } as const;
@@ -33,9 +33,17 @@ export class TextPageBorder {
     const match = flat.exec(statement);
     if (!match) return false;
     if (!match[3]) this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
-    else this.record(borderField(match[1]!)!, match[3], {
+    else this.readGlobalProperty(match[1]!.toLowerCase(), match[3], {
       ...location, column: location.column + match.indices![3]![0],
     }, Boolean(match[2]));
+    return true;
+  }
+
+  readGlobalProperty(key: string, value: string, location: SourceLocation, qualified: boolean): boolean {
+    if (!key.startsWith('diagram')) return false;
+    const field = borderField(key.slice('diagram'.length));
+    if (!field) return false;
+    this.record(field, value, location, qualified);
     return true;
   }
 

@@ -92,6 +92,39 @@ test('Malformed blocks report syntax while ordinary comment and unregistered pro
   assert.equal(accepted.diagnostics[0].location.line, 3);
 });
 
+test('Unnamed skinparam blocks retain the final border field across declaration forms', () => {
+  const result = read(
+    'skinparam diagramBorderColor #?black:white\n' +
+    'skinparam {\n  DiagramBorderColor DarkGreen\n  DiagramBorderThickness .5\n}\n' +
+    'skinparam diagram {\n BorderThickness 0\n}',
+  );
+  assert.ok(result.ok);
+  assert.deepEqual(result.input.pageStyle.border, { color: '#006400', width: 0 });
+  assert.deepEqual(result.sourceMap['pageStyle.border.color'], { line: 3, column: 22 });
+  assert.deepEqual(result.sourceMap['pageStyle.border.width'], { line: 7, column: 18 });
+  assert.deepEqual(result.diagnostics, []);
+});
+
+test('A final grouped conditional border failure keeps its physical include location', () => {
+  const result = compileText('!include sheet.ink\nclass Order', {
+    include: ({ target }) => ({ id: target, source: 'skinparam {\n  DiagramBorderColor #?black:white\n}' }),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.diagnostics.at(-1).code, 'text-unsupported');
+  assert.deepEqual(result.diagnostics.at(-1).location, {
+    file: 'sheet.ink', line: 2, column: 22, expansionTrace: [{ line: 1, column: 1 }],
+  });
+});
+
+test('Qualified and invalid grouped borders preserve the independent width', () => {
+  const result = read('skinparam {\n  DiagramBorderColor MissingColor\n  DiagramBorderColor<<Tag>> Blue\n  DiagramBorderThickness 3\n}');
+  assert.ok(result.ok);
+  assert.deepEqual(result.input.pageStyle.border, { color: '#ffffff', width: 3 });
+  assert.deepEqual(result.diagnostics.map(d => [d.code, d.location.line]), [
+    ['text-style-noop', 3], ['text-style-noop', 2],
+  ]);
+});
+
 test('Stylesheet strokes remain independent and border settings preserve the selected compact reader', async () => {
   const settings = '<style>\ndocument { LineColor red; LineThickness 5; LineStyle 8-4; }\n</style>';
   assert.equal(parseDiagram(source(settings)).pageStyle, undefined);

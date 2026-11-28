@@ -294,3 +294,15 @@ npm run examples -- document-legacy-block
 ```
 
 [Legacy block example](../examples/document-legacy-block.ink)
+
+An unnamed `skinparam` block can set `BackgroundColor`,
+`DiagramBorderColor`, and `DiagramBorderThickness` for the entire
+sheet. Set a separate `TitleBackgroundColor` for the title box.
+A later border field replaces the earlier value for that field.
+[PlantUML Skinparam](https://plantuml.com/skinparam)
+
+```sh
+npm run examples -- document-legacy-sheet
+```
+
+[Legacy sheet example](../examples/document-legacy-sheet.ink)

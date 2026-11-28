@@ -89,6 +89,36 @@ test('Malformed gradient stops point to the authored token, including in source 
   }
 });
 
+test('Unnamed skinparam blocks keep the page paint and title fill distinct', () => {
+  const result = compileText('skinparam {\n  BackgroundColor #red|white\n  TitleBackgroundColor Gold\n}\ntitle Depot\nclass Lot');
+  assert.ok(result.ok);
+  assert.deepEqual(result.input.styleRules, [
+    rule(gradient('red', 'white', 'horizontal')),
+    { selector: { target: 'title-frame', cascade: 'source-order' }, style: { background: 'gold' } },
+  ]);
+  assert.deepEqual(result.sourceMap['styleRules.0.style.background.to'], { line: 2, column: 24 });
+});
+
+test('A qualified legacy background validates without affecting the sheet', () => {
+  const result = compileText('skinparam {\n  BackgroundColor<<Ready>> Red\n  Margin 19\n}\nclass Depot');
+  assert.ok(result.ok);
+  assert.equal(result.input.styleRules, undefined);
+  assert.deepEqual(result.diagnostics.map(d => [d.code, d.location.line]), [['text-style-noop', 3]]);
+  const invalid = compileText('skinparam BackgroundColor<<Ready>> nosuchcolor\nclass Depot');
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.diagnostics.at(-1).code, 'text-syntax');
+});
+
+test('The grouped sheet example renders a gradient, perimeter and caption through both backends', async () => {
+  const source = await readFile(new URL('../examples/document-legacy-sheet.ink', import.meta.url), 'utf8');
+  for (const renderer of ['inkstick', 'excalidraw']) {
+    const result = await render(source, { renderer });
+    assert.match(result.svg, /stop-color="#d8ece0"/);
+    assert.match(result.svg, /data-page-border="true"/);
+    assert.match(result.svg, /Dispatch sheet/);
+  }
+});
+
 test('The runnable compact example emits its measured page paint in both render styles', async () => {
   const source = await readFile(new URL('../examples/page-background.ink', import.meta.url), 'utf8');
   const model = parseDiagram(source);

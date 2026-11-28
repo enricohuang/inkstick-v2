@@ -19,7 +19,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam\s+(backgroundcolor|margin)(?:\s+(.*))?$/id;
+const declaration = /^skinparam\s+(backgroundcolor|margin)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationPaint = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const annotationBlockHead = /^skinparam\s+(?:(?:title|header|footer|caption|legend)(?=\s|<|\{).*?)?\{/i;
@@ -90,16 +90,29 @@ export class TextPageStyles {
       this.error = this.border.error;
       return consumed;
     }
-    const value = match[2];
-    const valueColumn = value ? match.indices![2]![0] : statement.length;
+    const value = match[3];
+    const valueColumn = value ? match.indices![3]![0] : statement.length;
     const valueLocation = { ...location, column: location.column + valueColumn };
     if (!value) {
       this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', valueLocation);
       return true;
     }
-    if (match[1]!.toLowerCase() === 'margin')
+    return this.assignLegacyPageProperty(match[1]!.toLowerCase(), value, location, valueLocation, Boolean(match[2]));
+  }
+
+  private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, qualified: boolean): boolean {
+    if (key === 'margin') {
       this.warning('Skinparam margin has no native box-spacing effect in this scope.', valueLocation);
-    else this.assignBackground(value, true, location, valueLocation);
+    } else if (key === 'backgroundcolor') {
+      // A qualified background still validates its token. The sheet has no
+      // stereotype to match, so only unqualified paint enters its cascade.
+      const parsed = this.parseBackground(value, true, valueLocation);
+      if (parsed && !qualified)
+        this.recordBackground(parsed.paint, parsed.stopOffsets, location, valueLocation);
+    } else {
+      return this.border.readGlobalProperty(key, value, valueLocation, qualified);
+    }
     return true;
   }
 
@@ -205,13 +218,15 @@ export class TextPageStyles {
         this.error = this.syntax('Malformed skinparam block property or stereotype qualifier.', origin);
         return index;
       }
+      const key = property[1]!.toLowerCase(), value = property[3]!;
+      const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (role) {
-        const at = { ...origin, column: origin.column + property.indices![3]![0] };
-        this.assignLegacyFrame(role, property[1]!.toLowerCase(), property[3]!, origin, at, (match[2] ?? property[2])?.trim());
+        this.assignLegacyFrame(role, key, value, origin, at, (match[2] ?? property[2])?.trim());
       } else {
         const flat = flatAnnotationPaint.exec(entry);
         if (flat) this.readFlatAnnotationPaint(flat, entry.length, origin);
-        else this.warning(`Unregistered skinparam ${property[1]} is accepted without an implemented effect.`, origin);
+        else if (!this.assignLegacyPageProperty(key, value, origin, at, Boolean(property[2])))
+          this.warning(`Unregistered skinparam ${property[1]} is accepted without an implemented effect.`, origin);
       }
       if (this.error) return index;
     }
@@ -453,13 +468,17 @@ export class TextPageStyles {
 
   private assignBackground(value: string, literalHex: boolean, location: SourceLocation, valueLocation: SourceLocation,
     family?: readonly DiagramType[]): void {
+    const parsed = this.parseBackground(value, literalHex, valueLocation);
+    if (parsed) this.recordBackground(parsed.paint, parsed.stopOffsets, location, valueLocation, family);
+  }
+
+  private parseBackground(value: string, literalHex: boolean, valueLocation: SourceLocation) {
     const parsed = backgroundValue(value, literalHex);
     if ('message' in parsed) {
       this.error = this.syntax(parsed.message, { ...valueLocation, column: valueLocation.column + parsed.offset });
       return;
     }
-
-    this.recordBackground(parsed.paint, parsed.stopOffsets, location, valueLocation, family);
+    return parsed;
   }
 
   private recordBackground(background: BackgroundPaint, stopOffsets: [number, number] | undefined, location: SourceLocation,
