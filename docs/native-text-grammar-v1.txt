@@ -51,3 +51,16 @@ Sequence syntax guide at https://plantuml.com/sequence-diagram.
 Message and occurrence identities follow UML 2.5.1 §§17.2.3.2–3 and
 17.12.18. The mapping of each compact arrow to a MessageSort is part
 of this native dialect.
+
+RECOMPILE A SOURCE SNAPSHOT
+
+    node examples/semantic/parcel-text-reconciliation.mjs
+    node examples/semantic/parcel-text-reconciliation.mjs --svg > revised-intake.svg
+
+Pass the previous compiler result to reconcileNativeUmlText. Retain the
+same resource and dialect options. An explicit rename may map one new
+alias to one previous alias. A Message and its send and receive
+occurrences have distinct identities, so a message alias change needs
+separate decisions for all three. Supply explicit removals when a
+declaration leaves the source. A failed reconciliation preserves the
+previous snapshot.

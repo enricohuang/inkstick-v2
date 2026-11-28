@@ -2,13 +2,15 @@ import { z } from 'zod';
 import { parseNativeSequenceText } from './native-text-sequence.js';
 import { NativeAuthoringContext } from './native-authoring-context.js';
 import { NativeTextContext } from './native-text-context.js';
-import {
-  parseNativeStructuralText,
-} from './native-text-structural.js';
+import { parseNativeStructuralText } from './native-text-structural.js';
+import { reconcileNativeUmlWorkspace } from './native-authoring-reconcile.js';
 import { buildNativeUmlWorkspace } from './native-authoring.js';
 import { semanticResourceUriSchema } from './resources.js';
 import { immutableData } from './immutable.js';
 import type {
+  NativeAuthoringReconciliationBase,
+  NativeUmlReconciliationOptions,
+  NativeUmlReconciliationResult,
   NativeUmlAuthoringOptions,
   NativeUmlAuthoringResult,
 } from './native-authoring-types.js';
@@ -20,6 +22,11 @@ export interface NativeUmlTextOptions extends NativeUmlAuthoringOptions {
   readonly viewId?: string;
   readonly name?: string;
 }
+export type NativeUmlTextReconciliationOptions = NativeUmlTextOptions &
+  Pick<
+    NativeUmlReconciliationOptions,
+    'bindings' | 'instanceBindings' | 'remove' | 'removeInstances' | 'removeViews'
+  >;
 const count = z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional();
 const optionsSchema = z.strictObject({
   umlVersion: z.literal('2.5.1'),
@@ -35,7 +42,18 @@ const optionsSchema = z.strictObject({
   maxTemplateBindings: count,
   completeProfileApplications: z.boolean().optional(),
 });
-function prepareNativeText(text: string, options: NativeUmlTextOptions) {
+const reconciliationOptionsSchema = optionsSchema.extend({
+  bindings: z.unknown().optional(),
+  instanceBindings: z.unknown().optional(),
+  remove: z.unknown().optional(),
+  removeInstances: z.unknown().optional(),
+  removeViews: z.unknown().optional(),
+});
+function prepareNativeText(
+  text: string,
+  options: NativeUmlTextOptions | NativeUmlTextReconciliationOptions,
+  reconcile = false,
+) {
   const plain =
     !!options &&
     typeof options === 'object' &&
@@ -62,7 +80,9 @@ function prepareNativeText(text: string, options: NativeUmlTextOptions) {
       '/options',
     );
   } else c.passive(options, '/options');
-  const o = c.parse(optionsSchema, options, '/options');
+  const o = reconcile
+    ? c.parse(reconciliationOptionsSchema, options, '/options')
+    : c.parse(optionsSchema, options, '/options');
   if (typeof text !== 'string')
     c.fail(
       'malformed-transport',
@@ -111,6 +131,38 @@ export function compileNativeUmlText(
 ): NativeUmlAuthoringResult {
   const { c, o, specification, remaining } = prepareNativeText(text, options);
   const result = buildNativeUmlWorkspace(specification, textNativeSettings(o, remaining));
+  c.spend(result.work.usedAuthoringSteps);
+  return immutableData({
+    ...result,
+    work: { maxAuthoringSteps: c.max, usedAuthoringSteps: c.used },
+  });
+}
+
+/**
+ * The scanner produces the same typed declarations for initial builds and
+ * revisions. Reuse native reconciliation so Message, MessageEnd, and
+ * view identities all follow the same explicit decisions.
+ */
+export function reconcileNativeUmlText(
+  text: string,
+  existing: NativeAuthoringReconciliationBase,
+  options: NativeUmlTextReconciliationOptions,
+): NativeUmlReconciliationResult {
+  const { c, o, specification, remaining } = prepareNativeText(text, options, true),
+    decisions = o as NativeUmlTextReconciliationOptions;
+  const settings = {
+    ...textNativeSettings(o, remaining),
+    ...Object.fromEntries(
+      Object.entries({
+        bindings: decisions.bindings,
+        instanceBindings: decisions.instanceBindings,
+        remove: decisions.remove,
+        removeInstances: decisions.removeInstances,
+        removeViews: decisions.removeViews,
+      }).filter(([, value]) => value !== undefined),
+    ),
+  };
+  const result = reconcileNativeUmlWorkspace(specification, existing, settings);
   c.spend(result.work.usedAuthoringSteps);
   return immutableData({
     ...result,
