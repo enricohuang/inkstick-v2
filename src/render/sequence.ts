@@ -3,7 +3,7 @@ import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, Se
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
-import { getRenderingBackend, type RenderOptions } from './backend.js';
+import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
@@ -109,7 +109,7 @@ function outward(end: ExternalMessageEndpoint, other: Lifeline, labelWidth: numb
 }
 
 export function layoutSequence(diagram: SequenceDiagram, options: RenderOptions = {}): SequenceLayout {
-  return placeSequence(diagram, getRenderingBackend(options.renderer, diagram.textFormat).text);
+  return placeSequence(diagram, getDiagramRenderingBackend(diagram, options).text);
 }
 
 function* messagesIn(events: readonly SequenceEvent[]): Generator<Message> {
@@ -637,7 +637,7 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
 }
 
 export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceLayout, options: RenderOptions = {}) {
-  const backend = getRenderingBackend(options.renderer, diagram.textFormat);
+  const backend = getDiagramRenderingBackend(diagram, options);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background);
   paintSequence(diagram, layout, document, canvas, backend.text);

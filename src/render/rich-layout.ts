@@ -5,6 +5,7 @@ import { escapeRichLiteral, parseRichText, type RichRun, type RichStyle } from '
 import { fontStrokeWidth, withTextAppearance } from '../text-appearance.js';
 import { FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, type TextMetrics } from './text.js';
 import { positionTabRuns } from './text-tabs.js';
+import type { WidthCell } from '../text-widths.js';
 
 interface PlacedRun extends RichRun {
   x: number;
@@ -13,6 +14,7 @@ interface PlacedRun extends RichRun {
   baseline: number;
   face: TextMetrics;
   stroke: number;
+  glyphScale?: number;
   contrastSurface?: string;
 }
 
@@ -32,6 +34,7 @@ export interface RichLine {
 export interface RichLayout {
   width: number;
   marked: boolean;
+  widthOnly?: boolean;
   lines: RichLine[];
 }
 
@@ -63,16 +66,31 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     const fontSize = (style.size ?? size) * (style.script ? .8 : 1);
     const shift = style.script === 'sup' ? -size * .4 : style.script === 'sub' ? size * .2 : 0;
     const stroke = fontStrokeWidth(style, fontSize);
-    const measure = (text: string) => face.measure(text, fontSize) + stroke + (style.italic ? .22 * fontSize : 0);
+    const measure = (text: string) => face.measure(text, fontSize) + (text ? stroke + (style.italic ? .22 * fontSize : 0) : 0);
+    const match = base.widthSamples;
+    const advance = match ? (text: string) => match(text).reduce((total, cell) => total + measure(cell.sample ?? cell.text), 0) : measure;
     const append = (text: string, left: number, width: number) => {
-      placed.push({ ...run, text, style, width, x: left, size: fontSize, baseline: shift, face, stroke });
+      const parts = match?.(text);
+      const entry = { ...run, style, size:fontSize, baseline:shift, face, stroke };
+      if (!parts?.some(cell => cell.sample !== undefined)) {
+        placed.push({ ...entry, text, width, x:left });
+        return;
+      }
+      for (const cell of parts) {
+        const reserved = measure(cell.sample ?? cell.text);
+        const natural = cell.sample === undefined ? 0 : measure(cell.text);
+        const glyphScale = cell.sample === undefined ? undefined : natural > 0 ? reserved / natural : 1;
+        placed.push({ ...entry, text:cell.text, width:reserved, x:left, glyphScale });
+        left += reserved;
+      }
     };
     if (run.text.includes('\t')) {
-      const positioned = positionTabRuns(run.text, measure, face.measure(' ', fontSize), x);
+      const space = base.widthSamples?.(' ')[0]?.sample ?? ' ';
+      const positioned = positionTabRuns(run.text, advance, face.measure(space, fontSize), x);
       for (const segment of positioned.runs) append(segment.text, segment.left, segment.width);
       x = positioned.end;
     } else {
-      const width = measure(run.text);
+      const width = advance(run.text);
       append(run.text, x, width);
       x += width;
     }
@@ -92,7 +110,9 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
 function compose(value: string, face: TextMetrics, size: number, defaults?: RichStyle): RichLayout {
   const parsed = parseRichText(value);
   const lines = newLines(parsed.runs).map(line => placeLine(line, face, size, defaults));
-  return { marked: parsed.marked || value.includes('\t'), width: lines.reduce((max, row) => Math.max(max, row.width), 0), lines };
+  const marked = parsed.marked || value.includes('\t');
+  const widthOnly = !marked && lines.some(line => line.runs.some(run => run.glyphScale !== undefined));
+  return { marked:marked || widthOnly, ...(widthOnly && {widthOnly}), width:Math.max(0,...lines.map(row=>row.width)), lines };
 }
 
 /** A typography default can style literal text without changing its
@@ -163,6 +183,13 @@ function grouped(units: RichRun[]): RichRun[] {
   return runs;
 }
 
+function* wrapUnits(value: string, face: TextMetrics): Generator<WidthCell> {
+  for (const part of face.widthSamples?.(value) ?? [{text:value}]) {
+    if (part.sample !== undefined) yield part;
+    else for (const {segment} of graphemes.segment(part.text)) yield {text:segment};
+  }
+}
+
 function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: number, defaults?: RichStyle): RichRun[][] {
   let line: RichRun[] = [];
   let word: RichRun[] = [];
@@ -195,8 +222,9 @@ function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: num
     separator = undefined;
   };
   for (const run of source) {
-    for (const { segment } of graphemes.segment(run.text)) {
-      if (segment === '\t') {
+    for (const { text:segment, sample } of wrapUnits(run.text,font)) {
+      if (sample !== undefined) word.push({text:segment,style:run.style});
+      else if (segment === '\t') {
         emitWord();
         const tab = { text: segment, style: run.style };
         if (line.length && !fit([...line, tab])) flush();
@@ -217,6 +245,20 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
   const cached = styledMetrics.get(base);
   if (cached) return cached[format];
   const plain: TextMetrics = { ...base, forFormat: target => formattedTextMetrics(base, target) };
+  if (base.widthSamples) {
+    plain.richLine = (value, size = FONT_SIZE, defaults) => {
+      const lines = newLines([{text:value,style:{}}]).map(line => placeLine(line,base,size,defaults));
+      const cells = lines.some(line => line.runs.some(run => run.glyphScale !== undefined));
+      return {marked:cells, ...(cells && {widthOnly:true}), width:Math.max(0,...lines.map(row=>row.width)), lines};
+    };
+    plain.measure = (value,size = FONT_SIZE) => plain.richLine!(value,size).width;
+    plain.authoredLines = (value,width,size,defaults) => {
+      const paragraphs = value.split(/\r\n|\r|\n/);
+      if (width === 0) return paragraphs;
+      return paragraphs.flatMap(text => wrapLine([{text,style:{}}],width,base,size,defaults)
+        .map(line => line.map(run => run.text).join('')));
+    };
+  }
   const richLine = (value: string, size = FONT_SIZE, defaults?: RichStyle) => compose(value, base, size, defaults);
   const richBlock = (value: string, size = FONT_SIZE, defaults?: RichStyle, wrapWidth = 0): RichLayout | undefined => {
     if (!hasRichBlock(value)) return;
@@ -235,7 +277,7 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
     measure(value, size) { return richLine(value, size).width; },
     authoredLines(value, width, size, defaults) {
       const parsed = parseRichText(value);
-      if (!defaults && !parsed.marked) return wrapMeasured(value, width, base, size);
+      if (!defaults && !parsed.marked) return wrapMeasured(value, width, plain, size);
       const lines = newLines(parsed.runs);
       if (width === 0) return lines.map(serializeRow);
       return lines.flatMap(line => wrapLine(line, width, base, size, defaults)).map(serializeRow);

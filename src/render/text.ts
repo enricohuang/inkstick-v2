@@ -3,6 +3,7 @@ import { create, type Font } from 'fontkit';
 import { getVerticalOffset } from './vendor/excalidraw.js';
 import type { TextFormat } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
+import type { WidthMatcher } from '../text-widths.js';
 import type { RichLayout } from './rich-layout.js';
 import { positionTabRuns } from './text-tabs.js';
 
@@ -16,6 +17,7 @@ export interface TextMetrics {
   readonly family: string;
   readonly embeddedFont: string;
   readonly terminal?: boolean;
+  readonly widthSamples?: WidthMatcher;
   measure(value: string, size?: number): number;
   baseline(size: number): number;
   authoredLines?(value: string, width: number, size: number, defaults?: RichStyle): string[];
@@ -102,7 +104,8 @@ export function measureCaptionRows(
   const withLayout = (caption: string, layout: RichLayout | undefined, structured = false): CaptionRow => {
     if (!layout?.marked) return { text: caption };
     const height = layout.lines.reduce((sum, row) => sum + row.height, 0);
-    return { text: caption, width: layout.width, height: Math.max(LINE_HEIGHT, height), ...(structured && { structured }) };
+    return { text: caption, width: layout.width, ...(!layout.widthOnly && { height: Math.max(LINE_HEIGHT, height) }),
+      ...(structured && { structured }) };
   };
   const block = allowBlocks ? text.richBlock?.(value, size, style) : undefined;
   if (block) return [withLayout(value, block, true)];

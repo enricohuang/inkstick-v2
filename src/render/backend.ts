@@ -1,9 +1,10 @@
-import type { TextFormat } from '../model.js';
+import type { Diagram, TextFormat, TextWidths } from '../model.js';
 import type { PreprocessOptions } from '../preprocess/types.js';
 import type { Options } from 'roughjs/bin/core.js';
 import { excalidrawTextMetrics, inkstickTextMetrics, type TextMetrics } from './text.js';
 import { generateRoughOptions } from './vendor/excalidraw.js';
 import { formattedTextMetrics } from './rich-layout.js';
+import { textWidthMatcher } from '../text-widths.js';
 
 export const rendererNames = ['inkstick', 'excalidraw'] as const;
 export type RendererName = typeof rendererNames[number];
@@ -29,8 +30,13 @@ export interface RenderingBackend {
   roughOptions(input: Options, geometry: PrimitiveGeometry): Options;
 }
 
-export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain'): RenderingBackend {
-  const formatText = (text: TextMetrics) => formattedTextMetrics(text, format);
+export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOptions): RenderingBackend {
+  return getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths);
+}
+
+export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain', widths?: Readonly<TextWidths>): RenderingBackend {
+  const match = widths && Object.keys(widths).length ? textWidthMatcher(widths) : undefined;
+  const formatText = (text: TextMetrics) => formattedTextMetrics(match ? {...text,widthSamples:match} : text, format);
   if (name === 'excalidraw') {
     return {
       id: name,

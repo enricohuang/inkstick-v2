@@ -45,7 +45,11 @@ export function richSvg(
       const color = style.color ?? (style.href ? paint.link ?? '#0000ff' : paint.text?.(run.contrastSurface) ?? ink);
       const background = style.background
         ? `<rect x="${px}" y="${py - size}" width="${width}" height="${size * 1.22}" fill="${style.background}" />` : '';
-      const transform = `translate(${px} ${py})${style.italic ? ' skewX(-12)' : ''}`;
+      // CSS Transforms Level 1 §§7.3 and 9.1. Match the measured cell
+      // horizontally while retaining the selected glyph and its baseline.
+      // https://www.w3.org/TR/css-transforms-1/#svg-transform-functions
+      const scale = run.glyphScale === undefined || run.glyphScale === 1 ? '' : ` scale(${run.glyphScale} 1)`;
+      const transform = `translate(${px} ${py})${style.italic ? ' skewX(-12)' : ''}${scale}`;
       const stroke = run.stroke ? ` stroke="${color}" stroke-width="${run.stroke}" stroke-linejoin="round"` : '';
       const caption = `<text data-rich-run="true" font-family="${escapeXml(run.face.family)}" font-size="${size}" transform="${transform}" fill="${color}" xml:space="preserve"${stroke}>${escapeXml(run.text)}</text>`;
       const lineAt = (offset: number, paint: string) =>

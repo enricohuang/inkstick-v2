@@ -4,7 +4,7 @@ import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
 import { notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
-import { getRenderingBackend, type RenderOptions } from './backend.js';
+import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
@@ -86,7 +86,7 @@ export interface GraphLayout {
 }
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
-  return placeGraph(diagram, getRenderingBackend(options.renderer, diagram.textFormat).text);
+  return placeGraph(diagram, getDiagramRenderingBackend(diagram, options).text);
 }
 
 export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<GraphLayout> {
@@ -370,7 +370,7 @@ function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
 }
 
 export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}) {
-  const backend = getRenderingBackend(options.renderer, diagram.textFormat);
+  const backend = getDiagramRenderingBackend(diagram, options);
   const layout = await placeGraph(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background);

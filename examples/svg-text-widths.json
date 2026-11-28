@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Inspection codes",
+  "exportOptions": {
+    "svg": {"textWidths": {"M": "I", "Ω": "XX", "AB": "IV"}}
+  },
+  "nodes": [
+    {"id": "Dial", "kind": "class", "label": "Dial ΩΩ", "attributes": ["code: MMM", "series: AB"]},
+    {"id": "Receipt", "kind": "class", "label": "Receipt"}
+  ],
+  "edges": [{"from": "Dial", "to": "Receipt", "kind": "association", "label": "record Ω"}]
+}

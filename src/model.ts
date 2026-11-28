@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { namedColorNames } from './colors.js';
 import { JsonDataSchema } from './json-data.js';
+import { TextWidthsSchema } from './text-widths.js';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 import { graphTypes, diagramTypes } from './diagram-families.js';
 export { graphTypes, diagramTypes } from './diagram-families.js';
+export { TextWidthsSchema, type TextWidths } from './text-widths.js';
 
 export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'association-class', 'component', 'artifact',
@@ -305,6 +307,7 @@ export type ExportPages = z.infer<typeof ExportPagesSchema>;
 export const SvgExportOptionsSchema = z.strictObject({
   title: text.optional(), description: text.optional(), dimensionStyle: z.boolean().optional(),
   hoverColor: ColorSchema.optional(), interactive: z.boolean().optional(),
+  textWidths: TextWidthsSchema.optional(),
 }).meta({ id: 'SvgExportOptions' });
 export type SvgExportOptions = z.infer<typeof SvgExportOptionsSchema>;
 export const ExportOptionsSchema = z.strictObject({

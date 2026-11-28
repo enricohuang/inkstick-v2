@@ -3,7 +3,7 @@ import type { FrameStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, Ti
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
   timingWindow, type TimingInterval } from '../timing.js';
 import { formatTimingTime } from '../timing-time.js';
-import { getRenderingBackend, type RenderOptions } from './backend.js';
+import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
@@ -102,7 +102,7 @@ export interface TimingLayout {
 }
 
 export function layoutTiming(diagram: TimingDiagram, options: RenderOptions = {}): TimingLayout {
-  return measureTiming(diagram, getRenderingBackend(options.renderer, diagram.textFormat).text);
+  return measureTiming(diagram, getDiagramRenderingBackend(diagram, options).text);
 }
 
 export function measureTiming(diagram: TimingDiagram, text: TextMetrics): TimingLayout {
@@ -445,7 +445,7 @@ function trackTraces(
 }
 
 export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}) {
-  const backend = getRenderingBackend(options.renderer, diagram.textFormat);
+  const backend = getDiagramRenderingBackend(diagram, options);
   const layout = measureTiming(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background);

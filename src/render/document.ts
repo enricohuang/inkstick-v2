@@ -156,7 +156,7 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
     const minimum = size + 9;
     const rows = lines.map(line => {
       const styled = structured ?? metrics.richLine?.(line, size);
-      const measured = styled?.marked ? styled.lines.reduce((total, row) => total + row.height, 0) : 0;
+      const measured = styled?.marked && !styled.widthOnly ? styled.lines.reduce((total, row) => total + row.height, 0) : 0;
       return Math.max(minimum, measured);
     });
     const height = rows.reduce((sum, row) => sum + row, 16);

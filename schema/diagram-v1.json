@@ -4223,9 +4223,25 @@
         },
         "interactive": {
           "type": "boolean"
+        },
+        "textWidths": {
+          "$ref": "#/$defs/TextWidths"
         }
       },
       "additionalProperties": false
+    },
+    "TextWidths": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "maxProperties": 512
     },
     "PageStyle": {
       "type": "object",
