@@ -298,3 +298,11 @@ export {
   type FumlActivityExecutionValue, type FumlExtensionalObject,
 } from './execution/fuml-locus.js';
 export { fumlInvocationSources } from './execution/fuml-invocation-sources.js';
+
+export {
+  NativeFumlActivityExecutor, fumlActivationSources, type FumlBehaviorExecution, type FumlExecutionContext,
+  type FumlActivityExecution, type FumlActivityInput, type FumlExecutionTraceEvent,
+} from './execution/fuml-activities.js';
+export type { FumlActivityActivationGroup, FumlActivityToken } from './execution/fuml-activity-types.js';
+export { fumlActivitySources } from './execution/fuml-activity-sources.js';
+export { fumlRoutingSources } from './execution/fuml-routing-sources.js';

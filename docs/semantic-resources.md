@@ -1186,3 +1186,33 @@ node examples/semantic/parcel-locus.mjs --model > parcel-locus-model.json
 node dist/cli.js semantic-inspect parcel-locus-model.json --json \
   --fuml-evaluations "$(node examples/semantic/parcel-locus.mjs --request)"
 ```
+
+### Execute selected native Activity flows with fUML
+
+```sh
+node examples/semantic/parcel-execution.mjs
+```
+
+`NativeFumlActivityExecutor.executeBehavior` takes a qualified Activity and
+one binding for each input or inout Parameter. Each binding identifies
+native ValueSpecifications. The example sends the exact tracking number
+through an ObjectFlow fork to two output Parameters. A separate ControlFlow
+runs from an InitialNode to a FlowFinalNode.
+
+Direct ActivityParameterNode, InitialNode, MergeNode, ForkNode, FlowFinalNode
+and ActivityFinalNode activations are available. Results preserve token
+holders, offers, source trace, and chosen native ordering. A ForkedToken
+retains its base token and offer count across withdrawals. Supply complete
+native node or edge permutations to select a different permitted order.
+See fUML 1.4 §§8.9.2.1–8.9.2.6 and §§8.9.2.12–8.9.2.17.
+[OMG fUML 1.4](https://www.omg.org/spec/FUML/1.4/PDF)
+
+With flows, set `edgeTakePolicy: "pdf-1.4-noarg"`. The PDF operation in
+§8.9.2.1 drains the offers. The XMI body references an undeclared
+`maxCount`. The trace identifies the chosen PDF method and records
+the disagreement.
+
+The invocation returns the output values, the state before destruction,
+and the retained locus after the temporary execution is removed.
+`activate` instead accepts a native InstanceValue and returns its selected
+activation snapshot. Run the example with `--activate` to see that result.
