@@ -1,10 +1,11 @@
 import { sliceSourceSpans, sourceSpanLocation, withSourceContext, type Diagnostic, type SourceLocation } from '../diagnostics.js';
 import { sourceLines } from '../text-source.js';
 import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
+import { scanCallArguments } from './call-arguments.js';
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { expandSourceLine } from './expansion.js';
 import { evaluateScalar, ExpressionFailure, sourceFunctionNames, truth } from './scalar-expression.js';
-import { readProgram, type ProgramNode, type ReturnFunction } from './program.js';
+import { readProgram, type ProgramNode, type CallableDefinition } from './program.js';
 import { PreprocessRuntime, runtimeBuiltinNames } from './runtime.js';
 import { displayValue, type SourceValue } from './json-values.js';
 import { VariableScope } from './variables.js';
@@ -15,7 +16,7 @@ import { LibrarySession } from './library-session.js';
 import { maxLibraries, maxLibraryBytes } from './library-resolvers.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeSource,
   type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult,
-  type SourceCallArgument, type SourceResource, type SourceResourceContext, type SourceWork } from './types.js';
+  type ExpandedLine, type SourceCallArgument, type SourceResource, type SourceResourceContext, type SourceWork } from './types.js';
 
 export { includeBehaviors } from './types.js';
 export type {
@@ -37,6 +38,7 @@ export const preprocessingCapabilities = {
     forms: ['!function ... !endfunction', 'inline !return'], arguments: ['positional', 'keyword', 'trailing defaults'],
     scope: 'independent local frame', final: 'per signature arity', unquoted: true, reference: 'docs/preprocess-functions.md',
   },
+  procedures: { form: '!procedure ... !endprocedure', invocation: 'standalone source row', reference: 'docs/preprocess-procedures.md' },
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
   receipts: ['log', 'dump_memory', 'assert'],
@@ -66,6 +68,7 @@ class AsyncResolverRequired extends Error {}
 class FunctionReturn {
   constructor(readonly value: SourceValue) {}
 }
+type CallResult = { kind: 'value'; value: SourceValue } | { kind: 'rows'; output: ExpandedLine[] };
 
 const firstToken = ({ raw, location }: ReaderLine): SourceLocation => ({
   ...location, column: location.column + raw.length - raw.trimStart().length,
@@ -125,8 +128,8 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
   const diagnostics: Diagnostic[] = [];
   const logs: PreprocessedSource['logs'] = [];
   let variables: VariableScope;
-  const functions = new Map<string, ReturnFunction[]>();
-  let activeFunction: ReturnFunction | undefined;
+  const functions = new Map<string, CallableDefinition[]>();
+  let activeCallable: CallableDefinition | undefined;
   let runtime: PreprocessRuntime;
   const seen = new Set<string>();
   const pinned = options.includeBehavior === 'plantuml-1.2026.8';
@@ -227,8 +230,8 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
    * the active frame and return to its exact caller after completion.
    * https://plantuml.com/preprocessing */
   function* invoke(
-    definition: ReturnFunction, bound: readonly (SourceCallArgument | undefined)[], row: ReaderLine, trace: SourceLocation[], at: number,
-  ): SourceWork<SourceValue> {
+    definition: CallableDefinition, bound: readonly (SourceCallArgument | undefined)[], row: ReaderLine, trace: SourceLocation[], at: number,
+  ): SourceWork<CallResult> {
     tick(row, trace);
     const caller = origin(row, at);
     if (trace.length >= limits.callDepth)
@@ -236,7 +239,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
         'Remove recursive call cycles or reduce call depth.');
     const callTrace = [...trace, caller];
     const callingScope = variables;
-    const callingFunction = activeFunction;
+    const callingCallable = activeCallable;
     const frame = callingScope.frame();
     try {
       // Bind in declaration order. An explicit argument reads the caller's
@@ -246,30 +249,32 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
         let value: SourceValue;
         if (argument) {
           variables = callingScope;
-          activeFunction = callingFunction;
+          activeCallable = callingCallable;
           value = yield* argument.read(definition.unquoted);
         } else {
           variables = frame;
-          activeFunction = definition;
+          activeCallable = definition;
           const { expression, offset } = parameter.default!;
           value = yield* evaluate(definition.row, expression, offset, callTrace);
         }
         frame.set(parameter.name, value, 'local');
       }
       variables = frame;
-      activeFunction = definition;
-      yield* execute(definition.body, callTrace);
+      activeCallable = definition;
+      const output: ExpandedLine[] = [];
+      yield* execute(definition.body, callTrace, output);
+      if (definition.kind === 'procedure') return { kind: 'rows', output };
     } catch (error) {
-      if (error instanceof FunctionReturn) return error.value;
+      if (error instanceof FunctionReturn) return { kind: 'value', value: error.value };
       throw error;
     } finally {
       variables = callingScope;
-      activeFunction = callingFunction;
+      activeCallable = callingCallable;
     }
     return failure(`Function ${definition.name} reached its end without !return.`, firstToken(definition.row), callTrace);
   }
 
-  function bindFunction(name: string, args: readonly SourceCallArgument[], row: ReaderLine, trace: SourceLocation[], at: number) {
+  function bindCallable(name: string, args: readonly SourceCallArgument[]) {
     const positional = args.filter(argument => argument.name === undefined);
     const keywords = new Map(args.flatMap(argument => argument.name === undefined ? [] : [[argument.name, argument] as const]));
     const definition = functions.get(name)?.find(candidate =>
@@ -282,7 +287,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     const duplicate = definition.parameters.slice(0, positional.length).find(parameter => keywords.has(parameter.name));
     if (duplicate) return `Argument ${duplicate.name} is supplied twice.`;
     const bound = definition.parameters.map((parameter, index) => positional[index] ?? keywords.get(parameter.name));
-    return () => invoke(definition, bound, row, trace, at);
+    return { definition, bound };
   }
 
   const resourceContext = (row: ReaderLine, trace: SourceLocation[], start = 0): SourceResourceContext => ({
@@ -303,7 +308,20 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
           error.limit ? 'text-unsupported' : 'text-syntax', error.hint);
       }
     },
-    bindFunction: (name, args, at) => bindFunction(name, args, row, trace, start + at),
+    bindFunction(name, args, at, indirect) {
+      const match = bindCallable(name, args);
+      if (typeof match === 'string') return { message: match };
+      if (match.definition.kind !== 'function') {
+        return indirect
+          ? { message: '%call_user_func requires a return function.', hint: 'Use %invoke_procedure for source-emitting procedures.' }
+          : { message: 'Text-emitting procedures and macros cannot be expression values.',
+              hint: 'Invoke them in source text; use !function with !return for an expression value.' };
+      }
+      return function* () {
+        const result = yield* invoke(match.definition, match.bound, row, trace, start + at);
+        return (result as Extract<CallResult, { kind: 'value' }>).value;
+      };
+    },
   });
 
   function* interpolate(row: ReaderLine, start: number, trace: SourceLocation[], end = row.raw.length) {
@@ -345,9 +363,68 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     logs.push({ ...(kind && { kind }), text, location: token });
   }
 
-  function* visit(rows: PhysicalLine[], trace: SourceLocation[]): SourceWork<void> {
+  function emitRows(expanded: readonly ExpandedLine[], output: ExpandedLine[]): void {
+    for (const line of expanded) {
+      outputSize += line.raw.length + 1;
+      if (outputSize > limits.outputCharacters) {
+        const { expansionTrace: _trace, ...physical } = line.location;
+        failure('Expanded source exceeds its character budget.', physical, line.trace, 'text-unsupported');
+      }
+      output.push(line);
+    }
+  }
+
+  /** PlantUML Preprocessing, “Void procedure”. A whole-row call emits
+   * rows from the definition. Run the shared expression reader for the
+   * arguments so the procedure itself is evaluated once.
+   * https://plantuml.com/preprocessing */
+  function* standaloneCall(row: ReaderLine, start: number, trace: SourceLocation[], output: ExpandedLine[]): SourceWork<boolean> {
+    const prefix = /^(\$?[A-Za-z_]\w*)\(/.exec(row.raw.slice(start));
+    const name = prefix?.[1];
+    if (!name || !functions.get(name)?.some(definition => definition.kind === 'procedure')) return false;
+    const written = scanCallArguments(row.raw, start + prefix[0].length - 1);
+    if (row.raw.slice(written.end).trim()) return false;
+
+    const context = resourceContext(row, trace, start);
+    const bindExpression = context.bindFunction;
+    let generated: ExpandedLine[] | undefined;
+    context.bindFunction = (target, args, at, indirect) => {
+      if (target !== name || at !== 0 || indirect) return bindExpression(target, args, at, indirect);
+      const match = bindCallable(target, args);
+      if (typeof match === 'string') return { message: match };
+      return function* () {
+        const result = yield* invoke(match.definition, match.bound, row, trace, start);
+        if (result.kind === 'value') return result.value;
+        generated = result.output;
+        return '';
+      };
+    };
+
+    const returning = activeCallable?.kind === 'function';
+    let value: SourceValue;
+    try {
+      value = yield* evaluateScalar(row.raw.slice(start).trimEnd(), lookup, () => tick(row, trace), runtime, context);
+    } catch (error) {
+      if (!(error instanceof ExpressionFailure)) throw error;
+      throw new ExpressionFailure(error.message, start + error.offset, error.limit, error.hint);
+    }
+    if (generated) {
+      if (returning && generated.length)
+        return failure('Return functions cannot emit diagram text.', origin(row, start), trace, 'text-syntax',
+          'Use a procedure for generated source; return an expression from !function.');
+      emitRows(generated, output);
+    } else if (displayValue(value).length) {
+      const raw = displayValue(value);
+      const location = origin(row, start);
+      emitRows([{ raw, location, trace, columns: Array.from({ length: raw.length }, () => location.column),
+        origins: [{ offset: 0, length: raw.length, location, fixed: true }] }], output);
+    }
+    return true;
+  }
+
+  function* visit(rows: PhysicalLine[], trace: SourceLocation[], output = lines): SourceWork<void> {
     const { nodes, error } = readProgram(rows);
-    yield* execute(nodes, trace);
+    yield* execute(nodes, trace, output);
     if (error) {
       const hint = error.hint ?? (error.message.includes('block comment')
         ? "Close the physical block comment with '/ before continuing source." : syntaxHint);
@@ -356,11 +433,11 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     }
   }
 
-  function* execute(nodes: ProgramNode[], trace: SourceLocation[]): SourceWork<void> {
+  function* execute(nodes: ProgramNode[], trace: SourceLocation[], output: ExpandedLine[]): SourceWork<void> {
     for (const node of nodes) {
       const { row } = node, token = firstToken(row);
       tick(row, trace);
-      if (node.kind === 'function') {
+      if (node.kind === 'function' || node.kind === 'procedure') {
         if (!functions.has(node.name) && functions.size >= 1000)
           return failure('Callable registry exceeds 1000 names.', token, trace, 'text-unsupported');
         const signatures = functions.get(node.name) ?? [];
@@ -388,7 +465,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
           const selected = !expression || (truth(yield* evaluate(header, expression, expressionStart(header, expression), trace,
             mode === 'ifdef' || mode === 'ifndef')) !== (mode === 'ifndef'));
           if (selected) {
-            yield* execute(branch.body, trace);
+            yield* execute(branch.body, trace, output);
             break;
           }
         }
@@ -398,7 +475,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
         const start = expressionStart(row, node.expression);
         while (truth(yield* evaluate(row, node.expression, start, trace))) {
           tick(row, trace);
-          yield* execute(node.body, trace);
+          yield* execute(node.body, trace, output);
         }
         continue;
       }
@@ -412,7 +489,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
             if (!(error instanceof ExpressionFailure)) throw error;
             failure(error.message, token, trace, error.limit ? 'text-unsupported' : 'text-syntax', error.hint);
           }
-          yield* execute(node.body, trace);
+          yield* execute(node.body, trace, output);
         }
         continue;
       }
@@ -447,7 +524,8 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
         }
         if (trimmed === '!endsub') continue;
         if (/^!return(?![A-Za-z0-9_])/.test(trimmed)) {
-          if (!activeFunction) return failure('!return is only valid in a return function.', token, trace);
+          if (activeCallable?.kind !== 'function')
+            return failure('!return is only valid in a return function.', token, activeCallable ? [] : trace);
           const expression = trimmed.slice(7).trim();
           throw new FunctionReturn(yield* evaluate(row, expression, expressionStart(row, expression), trace));
         }
@@ -481,21 +559,15 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
           continue;
         }
         if (!statement) {
-          if (activeFunction) {
+          if (yield* standaloneCall(row, start, trace, output)) continue;
+          if (activeCallable?.kind === 'function') {
             if (trimmed && !trimmed.startsWith('//'))
               return failure('Return functions cannot emit diagram text.', token, []);
             continue;
           }
-          const output = yield* expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace),
+          const expanded = yield* expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace),
             runtime, resourceContext(row, trace));
-          for (const expanded of output) {
-            outputSize += expanded.raw.length + 1;
-            if (outputSize > limits.outputCharacters) {
-              const { expansionTrace: _trace, ...physical } = expanded.location;
-              failure('Expanded source exceeds its character budget.', physical, trace, 'text-unsupported');
-            }
-            lines.push(expanded);
-          }
+          emitRows(expanded, output);
           continue;
         }
         if (!statement[2]) return failure(`Missing or malformed argument for !${statement[1]}.`, token, trace);
@@ -550,7 +622,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
         token, trace);
       if (selected.unclosed) warn('text-include-unclosed', 'This imported source envelope ends at EOF without a closer.',
         'Add a matching end marker in the included file. EOF imports are accepted by the pinned release.', selected.unclosed, includeTrace);
-      yield* visit(selected.rows, includeTrace);
+      yield* visit(selected.rows, includeTrace, output);
     }
   }
 

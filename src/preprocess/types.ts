@@ -22,6 +22,7 @@ export interface SourceCallArgument {
   read: (unquoted: boolean) => SourceWork<SourceValue>;
 }
 export type BoundSourceFunction = () => SourceWork<SourceValue>;
+export interface SourceCallIssue { message: string; hint?: string }
 export interface SourceResourceContext {
   file?: string;
   read: ReadSourceResource;
@@ -29,7 +30,8 @@ export interface SourceResourceContext {
   setGlobal: (name: string, value: SourceValue) => void;
   hasUnquotedFunction: (name: string) => boolean;
   expandArgument: (start: number, end: number) => SourceWork<string>;
-  bindFunction: (name: string, args: readonly SourceCallArgument[], at: number) => BoundSourceFunction | string;
+  bindFunction: (name: string, args: readonly SourceCallArgument[], at: number, indirect?: boolean) =>
+    BoundSourceFunction | SourceCallIssue;
 }
 
 export interface PreprocessLimits {

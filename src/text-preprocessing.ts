@@ -8,7 +8,7 @@ const builtinCall = new RegExp('(?:' + [...sourceFunctionNames, ...runtimeBuilti
 
 export function usesPreprocessor(source: string, options?: AsyncPreprocessOptions): boolean {
   return options !== undefined || builtinCall.test(source) ||
-    /^[ \t]*![ \t]*(?:(?:final|unquoted)[ \t]+)*function(?=\s|$)/m.test(source) ||
+    /^[ \t]*![ \t]*(?:(?:final|unquoted)[ \t]+)*(?:function|procedure)(?=\s|$)/m.test(source) ||
     /^[ \t]*!(?:log|assert|dump_memory)(?!\w)/im.test(source) ||
     /^[ \t]*!(?:(?:include(?:url|_once|_many)?|includesub|import|return|define|undef|log|if|ifdef|ifndef|elseif|else|endif|while|endwhile|foreach|endfor)(?=\s|$)|[ \t]*(?:(?:global|local)[ \t]+)?\$?[A-Za-z_]\w*[ \t]*\??=(?!=))/m.test(source);
 }

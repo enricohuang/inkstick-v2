@@ -223,9 +223,9 @@ function* evaluateSourceExpression(
     return values;
   }
 
-  function* callUserFunction(name: string, args: readonly SourceCallArgument[], at: number): SourceWork<SourceValue> {
-    const call = context.bindFunction(name, args, at);
-    if (typeof call === 'string') throw new ExpressionFailure(call, at);
+  function* callUserFunction(name: string, args: readonly SourceCallArgument[], at: number, indirect = false): SourceWork<SourceValue> {
+    const call = context.bindFunction(name, args, at, indirect);
+    if (typeof call !== 'function') throw new ExpressionFailure(call.message, at, false, call.hint);
     return yield* call();
   }
 
@@ -289,7 +289,7 @@ function* evaluateSourceExpression(
         if (name === '%call_user_func') {
           const [target, ...values] = yield* evaluateArguments(args);
           return yield* callUserFunction(target === undefined ? '' : displayValue(target),
-            values.map(value => ({ read: function* () { return value; } })), at);
+            values.map(value => ({ read: function* () { return value; } })), at, true);
         }
         if (name === '%set_variable_value') {
           const values = yield* evaluateArguments(args);

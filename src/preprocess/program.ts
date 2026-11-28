@@ -15,8 +15,8 @@ export interface FunctionParameter {
   default?: { expression: string; offset: number };
 }
 
-export interface ReturnFunction {
-  kind: 'function';
+export interface CallableDefinition {
+  kind: 'function' | 'procedure';
   row: ReaderLine;
   name: string;
   parameters: FunctionParameter[];
@@ -27,7 +27,7 @@ export interface ReturnFunction {
 
 export type ProgramNode =
   | { kind: 'statement'; row: ReaderLine }
-  | ReturnFunction
+  | CallableDefinition
   | { kind: 'conditional'; row: ReaderLine; branches: Branch[]; implicit: boolean }
   | { kind: 'while'; row: ReaderLine; expression: string; body: ProgramNode[] }
   | { kind: 'foreach'; row: ReaderLine; name: string; expression: string; body: ProgramNode[] };
@@ -39,16 +39,18 @@ export class ProgramReadError extends SourceReadError {
   }
 }
 
-const functionDeclaration = /^![ \t]*((?:(?:final|unquoted)[ \t]+)*)function(?=\s|$)/;
+const callableDeclaration = /^![ \t]*((?:(?:final|unquoted)[ \t]+)*)(function|procedure)(?=\s|$)/;
 const command = (row: ReaderLine | undefined) => {
   const text = row?.raw.trim() ?? '';
   if (text === '!end function') return 'endfunction';
-  if (functionDeclaration.test(text)) return 'function';
+  if (text === '!end procedure') return 'endprocedure';
+  const callable = callableDeclaration.exec(text)?.[2];
+  if (callable) return callable;
   return /^!([A-Za-z][\w]*)(?=\s|$)/.exec(text)?.[1] ?? '';
 };
 const initialCondition = new Set(['if', 'ifdef', 'ifndef']);
 const branchesEnd = ['elseif', 'else', 'endif'];
-const strayClosers = new Set(['else', 'elseif', 'endif', 'endwhile', 'endfor', 'endfunction']);
+const strayClosers = new Set(['else', 'elseif', 'endif', 'endwhile', 'endfor', 'endfunction', 'endprocedure']);
 
 /** PlantUML Preprocessing, “Conditions” and “While loop”.
  * Close lexical blocks before running them. Earlier complete statements
@@ -74,7 +76,8 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
     if (!closer || command(closer) !== expected)
       throw new ProgramReadError(`Unclosed preprocessing block; expected !${expected}.`, row);
     const text = closer.raw.trim();
-    if (text !== '!' + expected && !(expected === 'endfunction' && text === '!end function'))
+    const separated = expected === 'endfunction' || expected === 'endprocedure';
+    if (text !== '!' + expected && !(separated && text === '!end ' + expected.slice(3)))
       throw new ProgramReadError('Block closer takes no arguments.', closer);
     index++;
   }
@@ -113,8 +116,9 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
   /** PlantUML Preprocessing, “Return function”. An inline !return
    * is a body row at its authored columns, just like a block body.
    * https://plantuml.com/preprocessing */
-  function readFunction(text: string, row: ReaderLine, depth: number): ReturnFunction {
-    const declaration = functionDeclaration.exec(text)!;
+  function readCallable(text: string, row: ReaderLine, depth: number): CallableDefinition {
+    const declaration = callableDeclaration.exec(text)!;
+    const kind = declaration[2] as CallableDefinition['kind'];
     const header = /^\s+(\$?[A-Za-z_]\w*)\s*/.exec(text.slice(declaration[0].length));
     if (!header) throw new ProgramReadError('Expected a callable name and parameter list.', row);
     const opening = declaration[0].length + header[0].length;
@@ -123,16 +127,17 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
     const tail = text.slice(end).trim();
     const body: ProgramNode[] = [];
     if (tail) {
-      if (!/^!return\s/.test(tail)) throw new ProgramReadError('Only a return function can use an inline !return.', row);
+      if (kind !== 'function' || !/^!return\s/.test(tail)) throw new ProgramReadError('Only a return function can use an inline !return.', row);
       const start = row.raw.lastIndexOf(tail);
       const location = sourceSpanLocation(row.origins, start) ?? row.location;
       body.push({ kind: 'statement', row: { raw: tail, location, origins: sliceSourceSpans(row.origins, start, start + tail.length) } });
     } else {
-      readInto(body, ['endfunction'], depth + 1);
-      close(row, 'endfunction');
+      const closer = 'end' + kind;
+      readInto(body, [closer], depth + 1);
+      close(row, closer);
     }
     const flags = declaration[1]!.trim().split(/\s+/);
-    return { kind: 'function', row, name: header[1]!, parameters, final: flags.includes('final'),
+    return { kind, row, name: header[1]!, parameters, final: flags.includes('final'),
       unquoted: flags.includes('unquoted'), body };
   }
 
@@ -171,8 +176,8 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
         readInto(body, ['endwhile'], depth + 1);
         close(row, 'endwhile');
         output.push({ kind: 'while', row, expression: text.slice(6).trim(), body });
-      } else if (name === 'function') {
-        output.push(readFunction(text, row, depth));
+      } else if (name === 'function' || name === 'procedure') {
+        output.push(readCallable(text, row, depth));
       } else if (name === 'foreach') {
         const body: ProgramNode[] = [];
         readInto(body, ['endfor'], depth + 1);
