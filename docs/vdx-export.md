@@ -25,6 +25,13 @@ derive from the measured SVG pixel size divided by its export DPI.
 `svgVdxViewport(svg)` reports both the original pixels and the physical
 drawing dimensions, with pages limited to 200 inches per side.
 
+The [warehouse paint example](../examples/visio-paints.mjs) uses native
+horizontal and vertical two-stop fills and draws a custom dashed pen at
+its authored phase. Run `node examples/visio-paints.mjs > warehouse.vdx`
+after building. Dashed strokes expand to editable path fragments. Cubic
+fills retain their original curves, including when the same shape has a
+dashed outline.
+
 The drawing uses the Visio 2003 core schema, with cubic curves expressed as
 NURBS geometry rows. Author and edit UML using Inkstick's canonical JSON.
 [Microsoft Visio 2003 SDK, Geom element](https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa197729%28v%3Doffice.11%29) · [Microsoft ShapeSheet NURBS function](https://learn.microsoft.com/en-us/office/client-developer/visio/nurbs-function)

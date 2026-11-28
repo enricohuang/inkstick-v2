@@ -7,6 +7,7 @@ import type { Box, Point } from './svg-scene.js';
 import type { Segment } from './svg-path.js';
 import { svgVectorScene, type SceneColor, type VectorPath } from './svg-vector-scene.js';
 import { escapeXml } from './text.js';
+import { dashVectorPath } from './vector-dashes.js';
 
 export const vdxNamespace = 'http://schemas.microsoft.com/visio/2003/core';
 export const vdxMimeType = 'application/vnd.visio';
@@ -89,9 +90,16 @@ function vectorShape(operation: VectorPath, view: VdxViewport, id: number, color
   const line = '<Line>' + distance('LineWeight', paint.width / view.dpi) + cell('LineColor', color(paint.stroke)) +
     cell('LinePattern', visibleStroke ? 1 : 0) + cell('LineCap', paint.cap === 'round' ? 0 : paint.cap === 'square' ? 2 : 1) +
     distance('LineColorTrans', 1 - (paint.stroke?.alpha ?? 1)) + '</Line>';
-  const fill = '<Fill>' + cell('FillForegnd', color(paint.fill)) + cell('FillBkgnd', color(paint.fill)) +
-    cell('FillPattern', paint.fill ? 1 : 0) + distance('FillForegndTrans', 1 - (paint.fill?.alpha ?? 1)) +
-    distance('FillBkgndTrans', 1 - (paint.fill?.alpha ?? 1)) + '</Fill>';
+  const gradient = paint.fill && 'direction' in paint.fill ? paint.fill : undefined;
+  const solid = paint.fill && 'hex' in paint.fill ? paint.fill : null;
+  const foreground = gradient?.to ?? solid, background = gradient?.from ?? solid;
+  // Visio 2003 SDK, FillPattern. The application palette indexes
+  // 27 and 30 are orthogonal fills with native foreground/background stops.
+  // https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa223209(v=office.11)
+  const fillPattern = gradient ? gradient.direction === 'horizontal' ? 27 : 30 : solid ? 1 : 0;
+  const fill = '<Fill>' + cell('FillForegnd', color(foreground)) + cell('FillBkgnd', color(background)) +
+    cell('FillPattern', fillPattern) + distance('FillForegndTrans', 1 - (foreground?.alpha ?? 1)) +
+    distance('FillBkgndTrans', 1 - (background?.alpha ?? 1)) + '</Fill>';
   return `<Shape ID="${id}" NameU="Inkstick.${id}" Type="Shape">` + shapeTransform(bounds, view) + line + fill +
     geometry(path, bounds, view.dpi, !!paint.fill, visibleStroke) + (label ? cell('Data1', label) : '') + '</Shape>';
 }
@@ -107,12 +115,22 @@ export function svgToVdx(svg: string): VdxResult {
     return index;
   };
   let shapeBytes = 0;
-  const shapes = scene.operations.map((operation, index) => {
-    const shape = vectorShape(operation, view, index + 1, color);
+  const shapes: string[] = [];
+  const add = (operation: VectorPath) => {
+    const shape = vectorShape(operation, view, shapes.length + 1, color);
     shapeBytes += Buffer.byteLength(shape);
     if (shapeBytes > maxImageBytes) throw new RangeError('VDX shape data exceeds 128 million bytes. Export pages.');
-    return shape;
-  });
+    shapes.push(shape);
+  };
+  for (const operation of scene.operations) {
+    const { paint, path } = operation;
+    if (!paint.stroke || !paint.dash.length) {
+      add(operation);
+      continue;
+    }
+    if (paint.fill) add({ ...operation, paint: { ...paint, stroke: null } });
+    add({ ...operation, path: dashVectorPath(path, paint.dash, paint.dashOffset), paint: { ...paint, fill: null } });
+  }
   const metadata = extractDiagramMetadata(svg);
   const record = metadata
     ? `<!-- Inkstick-Metadata-deflate-base64: ${deflateRawSync(Buffer.from(JSON.stringify(metadata))).toString('base64')} -->\n`
