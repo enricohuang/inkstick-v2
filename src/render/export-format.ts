@@ -1,10 +1,11 @@
 import { svgEpsViewport, svgToEps } from './eps.js';
+import { svgPdfViewport, svgToPdf } from './pdf.js';
 import { imageMapMimeType, svgToImageMap } from './image-map.js';
 import { svgToPng } from './png.js';
 import { svgPhysicalViewport } from './svg-viewport.js';
 import { textExportFormats, type TextExportFormat } from './terminal-canvas.js';
 
-const svgExportFormats = ['svg', 'png', 'map', 'eps', 'eps:text'] as const;
+const svgExportFormats = ['svg', 'png', 'map', 'pdf', 'eps', 'eps:text'] as const;
 type SvgExportFormat = typeof svgExportFormats[number];
 export const exportFormats = [...svgExportFormats, 'scxml', 'xmi', ...textExportFormats] as const;
 export type ExportFormat = typeof exportFormats[number];
@@ -16,6 +17,10 @@ export function isEpsExportFormat(format: string): format is 'eps' | 'eps:text' 
   return format === 'eps' || format === 'eps:text';
 }
 
+export function isPrintExportFormat(format: string): format is 'eps' | 'eps:text' | 'pdf' {
+  return format === 'pdf' || isEpsExportFormat(format);
+}
+
 export function isTextExportFormat(format: string | undefined): format is TextExportFormat {
   return format === 'atxt' || format === 'utxt';
 }
@@ -24,12 +29,16 @@ export function isSvgExportFormat(format: string): format is SvgExportFormat {
   return (svgExportFormats as readonly string[]).includes(format);
 }
 
-export function encodeSvgExport(svg: string, format: SvgExportFormat, scale = 1) {
+export async function encodeSvgExport(svg: string, format: SvgExportFormat, scale = 1) {
   if (format === 'svg') return { data: svg, mimeType: 'image/svg+xml', ...svgPhysicalViewport(svg) };
   if (format === 'map') {
     const { map, ...imageMap } = svgToImageMap(svg, { scale });
     const { width, height } = imageMap;
     return { data: map, mimeType: imageMapMimeType, imageMap, width, height };
+  }
+  if (format === 'pdf') {
+    const { width, height, units } = svgPdfViewport(svg);
+    return { data: await svgToPdf(svg), mimeType: 'application/pdf', width, height, outputUnits: units };
   }
   if (isEpsExportFormat(format)) {
     const { width, height, units } = svgEpsViewport(svg);

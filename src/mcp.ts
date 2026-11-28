@@ -14,7 +14,7 @@ import { hasAutomaticVisualPages } from './render/document-exports.js';
 import { maxMcpVisualBytes, renderMcpDocumentSet } from './mcp-document-exports.js';
 import { exportXmi, xmiDialects, structuralXmiFamilies } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
-import { encodeSvgExport, exportExtension, exportFormats, isEpsExportFormat, isTextExportFormat } from './render/export-format.js';
+import { encodeSvgExport, exportExtension, exportFormats, isPrintExportFormat, isTextExportFormat } from './render/export-format.js';
 import {
   prepareSemanticXmiExportArtifacts, prepareSemanticXmiImportArtifacts, semanticXmiProfiles,
   type SemanticXmiExportArtifacts, type SemanticXmiImportArtifacts,
@@ -245,6 +245,8 @@ export function createDiagramServer(): McpServer {
       },
       exports: {
         formats: exportFormats,
+        pdf: { reference: 'docs/pdf-export.md', vector: true, units: 'PDF points (1/72 inch)',
+          metadata: 'Passive JSON attachments', text: 'Selectable authored captions' },
         eps: { reference: 'docs/eps-export.md', textModes: ['outlines', 'selectable'], units: 'PostScript points (1/72 inch)' },
         text: {
           formats: textExportFormats, units: 'terminal cells', families: diagramTypes,
@@ -432,9 +434,9 @@ export function createDiagramServer(): McpServer {
       if (hasAutomaticVisualPages(result.diagram, format))
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, false, sourceDiagnostics, logs);
       const image = await render(result.diagram, { renderer, metadata });
-      const encoded = encodeSvgExport(image.svg, format, scale);
-      if ((format === 'map' || isEpsExportFormat(format)) && Buffer.byteLength(encoded.data) > maxMcpVisualBytes)
-        throw new RangeError('MCP map and EPS resources are limited to 64 million bytes. Select a smaller page.');
+      const encoded = await encodeSvgExport(image.svg, format, scale);
+      if ((format === 'map' || isPrintExportFormat(format)) && Buffer.byteLength(encoded.data) > maxMcpVisualBytes)
+        throw new RangeError('MCP map and print resources are limited to 64 million bytes. Select a smaller page.');
       const id = createHash('sha256').update(image.svg).digest('hex').slice(0, 16);
       const data = {
         width: encoded.width, height: encoded.height, format, renderer,

@@ -75,7 +75,7 @@ export async function renderFreshFiles(
     }
     let { svg } = page === undefined ? measured! : renderPageFromResult(measured!, page);
     if (collection) svg = withSvgMetadata(svg, { ...extractDiagramMetadata(svg)!, document: sourceDocument });
-    const encoded = encodeSvgExport(withRenderFingerprint(svg, fingerprint), format, scale);
+    const encoded = await encodeSvgExport(withRenderFingerprint(svg, fingerprint), format, scale);
     await write(encoded.data, target);
     if (target) report(`Rendered ${encoded.width} × ${encoded.height} → ${target}`);
   }

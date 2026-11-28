@@ -55,3 +55,20 @@ node examples/print-pdf-text.mjs > output/pickup-caption.pdf
 ```
 
 [ISO 32000-1:2008 §§8.4.3.6 and 14.9.4](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf)
+
+## Diagram inputs and document selection
+
+`renderPdf` makes a booklet from canonical input, a builder, compact text or
+an ordered document set. Use `document`, `page` or `pages` to select views,
+and `maxPages` to set the maximum output count. The views retain their
+original physical sizes.
+
+```sh
+node examples/print-pdf-pages.mjs > output/pickup-booklet.pdf
+node dist/cli.js render examples/sequence-page-breaks.ink --format pdf --page 2 -o output/receipt.pdf
+```
+
+CLI and `inkstick_render` use `pdf` for one file per exported view. A `.pdf`
+path also selects the format. With multiple CLI outputs, supply an output
+path or directory. MCP returns one `application/pdf` resource per view,
+with dimensions in PDF points and its source document and page information.

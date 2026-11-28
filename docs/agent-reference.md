@@ -408,3 +408,10 @@ Use `renderEps` or `iterateEpsDocuments` with `text: "selectable"` to embed
 bundled Type 3 resources in each page. `inkstick_render` accepts either
 `format: "eps"` or `format: "eps:text"`. Both use physical PostScript
 points and `.eps` filenames. [EPS guide](eps-export.md)
+
+### PDF print output
+
+Use `renderPdf` to compose selected diagram pages into one booklet.
+Request `format: "pdf"` from CLI or `inkstick_render` for one PDF resource
+per view. Set `metadata: true` to attach the selected canonical model and
+recoverable source. [PDF guide](pdf-export.md)
