@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { render, rendererNames, svgToPng } from '@inkstick/core';
+import { registeredClassExample, registeredSequenceExample } from '../examples/registered-font-diagrams.mjs';
 
 const examples = new Map([
   ['activity', 'activity.json'],
@@ -58,6 +59,8 @@ const examples = new Map([
   ['svg-text-widths-source', 'svg-text-widths.ink'],
   ['cjk-class', 'cjk-class.ink'],
   ['cjk-sequence', 'cjk-sequence.ink'],
+  ['registered-font-class', registeredClassExample],
+  ['registered-font-sequence', registeredSequenceExample],
   ['class-template', 'class-template.json'],
   ['class-catalog', 'class-catalog.ink'],
   ['relationship-ends', 'relationship-ends.ink'],
@@ -148,9 +151,9 @@ for (const name of selected) {
 const output = new URL('../output/gallery/', import.meta.url);
 await mkdir(output, { recursive: true });
 for (const name of selected) {
-  const filename = examples.get(name);
-  const source = await readFile(new URL(`../examples/${filename}`, import.meta.url), 'utf8');
-  const diagram = filename.endsWith('.json') ? JSON.parse(source) : source;
+  const example = examples.get(name);
+  const source = typeof example === 'function' ? await example() : await readFile(new URL(`../examples/${example}`, import.meta.url), 'utf8');
+  const diagram = typeof example === 'string' && example.endsWith('.json') ? JSON.parse(source) : source;
   for (const renderer of rendererNames) {
     const { svg } = await render(diagram, { renderer });
     const file = `${name}-${renderer}`;

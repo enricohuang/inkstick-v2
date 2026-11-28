@@ -18,6 +18,7 @@ type FontTables = ReadonlyMap<string, Buffer>;
 interface FontSnapshot {
   font: Font;
   tables: FontTables;
+  names: FontNameTable;
   notices: string[];
   bytes: number;
 }
@@ -62,12 +63,14 @@ function readTables(bytes: Buffer): FontTables {
 }
 
 const legalNames = new Set([0, 13, 14]);
+interface FontNameRecord { field: number; value: Buffer; platform?: number; name?: number }
+interface FontNameTable { header: Buffer; records: FontNameRecord[] }
 
 /** OpenType 1.9.1, Naming Table, versions 0 and 1 and Name IDs. The two
  * arrays share one string store. Check every record before retaining
  * embedded copyright, license and license-URL strings.
  * https://learn.microsoft.com/en-us/typography/opentype/spec/name */
-function readNotices(table: Buffer): string[] {
+function readNameTable(table: Buffer): FontNameTable {
   if (table.length < 6) throw new FontAssetError('Truncated font naming table.');
   const version = table.readUInt16BE(0);
   const count = table.readUInt16BE(2);
@@ -76,25 +79,31 @@ function readNotices(table: Buffer): string[] {
   if (version > 1 || end > strings || strings > table.length) {
     throw new FontAssetError('Malformed font naming table.');
   }
-  const read = (length: number, offset: number): Buffer => {
-    const start = strings + offset;
+  const read = (field: number): Buffer => {
+    const length = table.readUInt16BE(field);
+    const start = strings + table.readUInt16BE(field + 2);
     if (start + length > table.length) throw new FontAssetError('Font names exceed their string storage.');
     return table.subarray(start, start + length);
   };
+  const records: FontNameRecord[] = [];
+  for (let row = 6; row < end; row += 12) {
+    records.push({ field: row + 8, value: read(row + 8), platform: table.readUInt16BE(row), name: table.readUInt16BE(row + 6) });
+  }
+  let headerEnd = end;
   if (version === 1) {
     if (end + 2 > strings) throw new FontAssetError('Truncated font language tags.');
     const languageEnd = end + 2 + table.readUInt16BE(end) * 4;
     if (languageEnd > strings) throw new FontAssetError('Malformed font language tags.');
-    for (let row = end + 2; row < languageEnd; row += 4) {
-      read(table.readUInt16BE(row), table.readUInt16BE(row + 2));
-    }
+    for (let row = end + 2; row < languageEnd; row += 4) records.push({ field: row, value: read(row) });
+    headerEnd = languageEnd;
   }
+  return { header: table.subarray(0, headerEnd), records };
+}
+
+function readNotices({ records }: FontNameTable): string[] {
   const notices = new Set<string>();
-  for (let row = 6; row < end; row += 12) {
-    const platform = table.readUInt16BE(row);
-    const name = table.readUInt16BE(row + 6);
-    const value = read(table.readUInt16BE(row + 8), table.readUInt16BE(row + 10));
-    if (!legalNames.has(name) || value.length === 0) continue;
+  for (const { platform, name, value } of records) {
+    if (name === undefined || !legalNames.has(name) || value.length === 0) continue;
     const unicode = platform === 0 || platform === 3;
     const notice = unicode && value.length % 2 === 0
       ? Buffer.from(value).swap16().toString('utf16le')
@@ -119,7 +128,8 @@ export function decodeFontSnapshot(data: string): FontSnapshot {
     throw new FontAssetError('Font data must be canonical Base64.');
   }
   const tables = readTables(bytes);
-  const notices = readNotices(tables.get('name')!);
+  const names = readNameTable(tables.get('name')!);
+  const notices = readNotices(names);
   let font: Font;
   try {
     font = loadFont(bytes) as Font;
@@ -129,7 +139,7 @@ export function decodeFontSnapshot(data: string): FontSnapshot {
   } catch {
     throw new FontAssetError('The font snapshot cannot be decoded or measured.');
   }
-  const snapshot = { font, tables, notices, bytes: bytes.length };
+  const snapshot = { font, tables, names, notices, bytes: bytes.length };
   while (snapshots.size >= 32 || cachedBytes + snapshot.bytes > maxFontBytes) {
     const [oldest, entry] = snapshots.entries().next().value!;
     snapshots.delete(oldest);

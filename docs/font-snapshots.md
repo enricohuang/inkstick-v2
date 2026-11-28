@@ -28,6 +28,26 @@ from collections before capture.
 The snapshot APIs are `fontFace`, `fontFamily`, `FontFaceSchema`,
 `FontFamilySchema`, and `FontsSchema`.
 
+## Use a snapshot in a diagram
+
+Add the registry as `fonts` in diagram options or canonical JSON. Match
+its name in document `TextStyle.font` or in a Creole `<font:Name>` span.
+The run uses the chosen face's outlines and measured advances for both
+SVG and PNG. Only selected captured faces and their notices are embedded.
+
+```sh
+node examples/registered-font-diagrams.mjs class > output/editorial-class.json
+node dist/cli.js render output/editorial-class.json -o output/editorial-class.svg
+node examples/registered-font-diagrams.mjs sequence > output/editorial-sequence.json
+node dist/cli.js render output/editorial-sequence.json -o output/editorial-sequence.png
+```
+
+Each bundled example gives the same captured glyphs to both drawing
+styles. Add `--renderer excalidraw` for the second style. Family names
+match case-insensitively. Each export assigns a deterministic name to
+the selected face from its bytes and style descriptors. This keeps
+unrelated drawings with the same authored font name independent.
+
 [OpenType 1.9.1 font file format](https://learn.microsoft.com/en-us/typography/opentype/spec/otff)
 
 [OpenType 1.9.1 naming table and copyright records](https://learn.microsoft.com/en-us/typography/opentype/spec/name)

@@ -16,7 +16,7 @@ const captionLists = new Set(['attributes', 'operations', 'body', 'constraints',
 const semanticFields = new Set([
   'id', 'qualifiedName', 'parent', 'from', 'to', 'fromEntry', 'toEntry', 'of', 'edge', 'over', 'type',
   'theme', 'umlVersion', 'textFormat', 'layout', 'style', 'swimlane', 'partitionGroup', 'partitionGroups',
-  'description', 'implementationBinding', 'exportOptions',
+  'description', 'implementationBinding', 'exportOptions', 'fonts',
 ]);
 
 function* captions(value: unknown, path = '', key = '', format?: TextFormat): Generator<Caption> {

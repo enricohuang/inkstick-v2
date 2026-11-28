@@ -1,8 +1,8 @@
 import { hasRichBlock, parseRichDocument } from '../rich-blocks.js';
 import { placeRichBlocks } from './rich-block-layout.js';
 import type { TextFormat } from '../model.js';
-import { escapeRichLiteral, parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
-import { fontStrokeWidth, withTextAppearance } from '../text-appearance.js';
+import { escapeRichLiteral, fontFamily, parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
+import { fontStrokeWidth, requestedFontWeight, withTextAppearance } from '../text-appearance.js';
 import { cjkTextMetrics, FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, type TextMetrics } from './text.js';
 import { positionTabRuns } from './text-tabs.js';
 import type { WidthCell } from '../text-widths.js';
@@ -86,11 +86,15 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     // The surrounding document color follows text runs. An inline
     // hyperlink keeps its own default ink unless the span colors it.
     if (run.style.href && run.style.color === undefined) delete style.color;
-    const preferred = style.font === 'mono' ? monoTextMetrics() : base;
+    const preferred = base.resolveFont?.(style) ?? (style.font && fontFamily(style.font, 0) === 'mono' ? monoTextMetrics() : base);
     const fontSize = (style.size ?? size) * (style.script ? .8 : 1);
     const shift = style.script === 'sup' ? -size * .4 : style.script === 'sub' ? size * .2 : 0;
-    const stroke = fontStrokeWidth(style, fontSize);
-    const inkPad = stroke + (style.italic ? .22 * fontSize : 0);
+    // A captured face contributes its own ink before synthetic emphasis.
+    const registered = preferred.registered;
+    const paint = registered?.italic ? { ...style, italic: false } : style;
+    const remaining = registered ? { weight: 400 + Math.max(0, requestedFontWeight(style) - registered.weight) } : style;
+    const stroke = fontStrokeWidth(remaining, fontSize);
+    const inkPad = stroke + (paint.italic ? .22 * fontSize : 0);
     const measure = (text: string) => {
       const parts = fontSpans(text,preferred,base);
       return parts.reduce((sum,part)=>sum + part.face.measure(part.text,fontSize),text ? inkPad : 0);
@@ -107,7 +111,7 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
         let x = left;
         for (const part of parts) {
           const width = part.width * (glyphScale ?? 1);
-          placed.push({ ...run, ...part, style, width, x, size:fontSize, baseline:shift, stroke, glyphScale });
+          placed.push({ ...run, ...part, style:paint, width, x, size:fontSize, baseline:shift, stroke, glyphScale });
           baseline = Math.max(baseline, part.face.baseline(fontSize) - shift);
           x += width;
         }
@@ -144,7 +148,7 @@ function compose(value: string, face: TextMetrics, size: number, defaults?: Rich
 }
 
 function describeLines(lines: RichLine[], styleMarked: boolean): RichLayout {
-  const marked = styleMarked || lines.some(line=>line.runs.some(run=>run.face.family.startsWith('Inkstick CJK ')));
+  const marked = styleMarked || lines.some(line=>line.runs.some(run=>run.face.registered || run.face.family.startsWith('Inkstick CJK ')));
   const widthOnly = !marked && lines.some(line => line.runs.some(run => run.glyphScale !== undefined));
   return { marked:marked || widthOnly, ...(widthOnly && {widthOnly}), width:Math.max(0,...lines.map(row=>row.width)), lines };
 }
@@ -279,16 +283,16 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
   const cached = styledMetrics.get(base);
   if (cached) return cached[format];
   const plain: TextMetrics = { ...base, forFormat: target => formattedTextMetrics(base, target) };
-  if (base.widthSamples || base.cjkFallback) {
+  if (base.widthSamples || base.cjkFallback || base.resolveFont) {
     plain.richLine = (value, size = FONT_SIZE, defaults) => {
-      if (!base.widthSamples && (ascii.test(value) || base.hasGlyphs?.(value))) return;
+      if (!base.widthSamples && !defaults?.font && (ascii.test(value) || base.hasGlyphs?.(value))) return;
       const lines = newLines([{text:value,style:{}}]).map(line => placeLine(line,base,size,defaults));
       const layout = describeLines(lines,value.includes('\t'));
       return base.widthSamples || layout.marked ? layout : undefined;
     };
     plain.measure = (value,size = FONT_SIZE) => plain.richLine!(value,size)?.width ?? base.measure(value,size);
   }
-  if (base.widthSamples) {
+  if (base.widthSamples || base.resolveFont) {
     plain.authoredLines = (value,width,size,defaults) => {
       const paragraphs = value.split(/\r\n|\r|\n/);
       if (width === 0) return paragraphs;

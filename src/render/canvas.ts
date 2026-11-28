@@ -39,6 +39,7 @@ export class Canvas {
   private readonly parts: string[] = [];
   private readonly paintDefinitions = new Set<string>();
   private readonly usedFaces = new Map<string, TextMetrics>();
+  private readonly fontNotices = new Set<string>();
 
   constructor(
     private readonly backend: RenderingBackend, private readonly seed: number, private readonly pageBackground?: BackgroundPaint,
@@ -276,6 +277,7 @@ export class Canvas {
     if (layout?.marked) {
       this.parts.push(richSvg(layout, x, top, align, this.backend.ink, face => {
         if (face.family !== this.backend.text.family) this.usedFaces.set(face.family, face);
+        for (const notice of face.registered?.notices ?? []) this.fontNotices.add(notice);
       }, {
         text: textInk,
         link: typography ? documentPaletteStroke('blue', this.backend.id) : undefined,
@@ -296,12 +298,17 @@ export class Canvas {
     const { family, embeddedFont } = this.backend.text;
     const surface = this.paint(this.pageBackground ?? paper.background);
     const definitions = this.paintDefinitions.size ? `<defs>${[...this.paintDefinitions].join('')}</defs>\n` : '';
-    const extra = [...this.usedFaces.values()].map(face =>
-      `@font-face{font-family:'${face.family}';src:url(data:font/ttf;base64,${face.embeddedFont}) format('truetype')}`).join('');
+    const extra = [...this.usedFaces.values()].map(face => {
+      const kind = face.registered?.kind ?? 'ttf';
+      const format = kind === 'otf' ? 'opentype' : 'truetype';
+      return `@font-face{font-family:'${face.family}';src:url(data:font/${kind};base64,${face.embeddedFont}) format('${format}')}`;
+    }).join('');
     const notices = [...this.usedFaces.keys()].some(name=>name.startsWith('Inkstick CJK '))
       ? `<metadata data-inkstick-cjk-license="true">${escapeXml(cjkFontNotice())}</metadata>\n` : '';
+    const registered = this.fontNotices.size
+      ? `<metadata data-inkstick-font-licenses="true">${escapeXml([...this.fontNotices].join('\n\n'))}</metadata>\n` : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
       `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}${extra}</style>\n` +
-      notices + definitions + `<rect width="100%" height="100%" fill="${surface}"/>\n${this.parts.join('\n')}\n</svg>\n`;
+      notices + registered + definitions + `<rect width="100%" height="100%" fill="${surface}"/>\n${this.parts.join('\n')}\n</svg>\n`;
   }
 }

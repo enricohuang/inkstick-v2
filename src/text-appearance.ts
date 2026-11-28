@@ -18,6 +18,9 @@ export function withTextAppearance<T extends WeightStyle>(current: T | undefined
  * Include its width in layout so continuations reserve their exact ink.
  * https://www.w3.org/TR/css-fonts-4/#font-weight-prop */
 export function fontStrokeWidth(style: WeightStyle, size: number): number {
-  const weight = style.bold === undefined ? style.weight ?? 400 : style.bold ? 700 : 400;
-  return Math.max(0, (weight - 400) / 300) * size * .045;
+  return Math.max(0, (requestedFontWeight(style) - 400) / 300) * size * .045;
+}
+
+export function requestedFontWeight(style: WeightStyle): number {
+  return style.bold === undefined ? style.weight ?? 400 : style.bold ? 700 : 400;
 }

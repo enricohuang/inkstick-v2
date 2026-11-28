@@ -5,6 +5,8 @@ import { excalidrawTextMetrics, inkstickTextMetrics, type TextMetrics } from './
 import { generateRoughOptions } from './vendor/excalidraw.js';
 import { formattedTextMetrics } from './rich-layout.js';
 import { textWidthMatcher } from '../text-widths.js';
+import type { Fonts } from '../fonts.js';
+import { registeredFontResolver } from './registered-fonts.js';
 
 export const rendererNames = ['inkstick', 'excalidraw'] as const;
 export type RendererName = typeof rendererNames[number];
@@ -31,14 +33,15 @@ export interface RenderingBackend {
 }
 
 export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOptions): RenderingBackend {
-  return getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths, true);
+  return getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths, true, diagram.fonts);
 }
 
 export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain',
-  widths?: Readonly<TextWidths>, cjkFallback = false): RenderingBackend {
+  widths?: Readonly<TextWidths>, cjkFallback = false, fonts?: Readonly<Fonts>): RenderingBackend {
   const match = widths && Object.keys(widths).length ? textWidthMatcher(widths) : undefined;
-  const formatText = (text: TextMetrics) => formattedTextMetrics(match || cjkFallback
-    ? {...text,widthSamples:match,cjkFallback} : text, format);
+  const resolveFont = fonts && Object.keys(fonts).length ? registeredFontResolver(fonts) : undefined;
+  const formatText = (text: TextMetrics) => formattedTextMetrics(match || cjkFallback || resolveFont
+    ? {...text,widthSamples:match,cjkFallback,resolveFont} : text, format);
   if (name === 'excalidraw') {
     return {
       id: name,

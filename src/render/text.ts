@@ -20,6 +20,8 @@ export interface TextMetrics {
   readonly terminal?: boolean;
   readonly widthSamples?: WidthMatcher;
   readonly cjkFallback?: boolean;
+  readonly registered?: { weight: number; italic: boolean; kind: 'ttf' | 'otf'; notices: readonly string[] };
+  resolveFont?(style: RichStyle): TextMetrics | undefined;
   hasGlyphs?(value: string): boolean;
   lineHeight?(size: number): number;
   measure(value: string, size?: number): number;
@@ -116,7 +118,7 @@ export function measureCaptionRows(
   return wrapMeasured(value, width, text, size).map(caption => withLayout(caption, text.richLine?.(caption, size, style)));
 }
 
-function fontMetrics(font: Font, bytes: Buffer, family: string, baseline: (size: number) => number): TextMetrics {
+export function fontMetrics(font: Font, bytes: Buffer, family: string, baseline: (size: number) => number): TextMetrics {
   const measure = (value: string, size: number) => {
     const run = font.layout(xmlVisibleText(value));
     const advance = run.positions.reduce((width, position) => width + position.xAdvance, 0);

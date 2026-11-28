@@ -126,6 +126,9 @@
           "minimum": 1,
           "maximum": 2147483647
         },
+        "fonts": {
+          "$ref": "#/$defs/Fonts"
+        },
         "exportOptions": {
           "$ref": "#/$defs/ExportOptions"
         },
@@ -1184,6 +1187,9 @@
           "minimum": 1,
           "maximum": 2147483647
         },
+        "fonts": {
+          "$ref": "#/$defs/Fonts"
+        },
         "exportOptions": {
           "$ref": "#/$defs/ExportOptions"
         },
@@ -1402,6 +1408,9 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 2147483647
+        },
+        "fonts": {
+          "$ref": "#/$defs/Fonts"
         },
         "exportOptions": {
           "$ref": "#/$defs/ExportOptions"
@@ -3637,6 +3646,64 @@
       },
       "required": [
         "label"
+      ],
+      "additionalProperties": false
+    },
+    "Fonts": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/FontName"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/FontFamily"
+      }
+    },
+    "FontFamily": {
+      "type": "object",
+      "properties": {
+        "faces": {
+          "minItems": 1,
+          "maxItems": 18,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FontFace"
+          }
+        },
+        "license": {
+          "type": "string",
+          "maxLength": 64000
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 8000
+        }
+      },
+      "required": [
+        "faces"
+      ],
+      "additionalProperties": false
+    },
+    "FontFace": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 21333336
+        },
+        "weight": {
+          "default": 400,
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 900
+        },
+        "italic": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "data"
       ],
       "additionalProperties": false
     },

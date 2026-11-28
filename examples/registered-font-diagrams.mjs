@@ -1,0 +1,37 @@
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { diagram, fontFamily } from '@inkstick/core';
+
+async function reviewFonts() {
+  const font = new URL('../assets/fonts/InkstickMono-Regular.ttf', import.meta.url);
+  const license = new URL('../assets/fonts/Mono-OFL.txt', import.meta.url);
+  return {
+    Editorial: fontFamily([await readFile(font)], { license: await readFile(license,'utf8') }),
+  };
+}
+
+export async function registeredClassExample() {
+  return diagram('class', {
+    fonts: await reviewFonts(),
+    textFormat: 'creole',
+    title: 'Inspection register',
+    titleStyle: { text: { font: 'Editorial' } },
+  }).class('Register', 'Inspection register', { attributes: ['id: String', '<font:Editorial>batch: R107</font>'] })
+    .class('Receipt').connect('Register','Receipt','association').build();
+}
+
+export async function registeredSequenceExample() {
+  return diagram('sequence', {
+    fonts: await reviewFonts(), textFormat: 'creole', title: 'Check a batch',
+  }).participant('Desk','Dispatch desk').participant('Register','Inspection register')
+    .message('Desk','Register','Check <font:Editorial>R107</font>')
+    .message('Register','Desk','Recorded',{kind:'reply'}).build();
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const kind = process.argv[2] ?? 'class';
+  const examples = new Map([['class',registeredClassExample],['sequence',registeredSequenceExample]]);
+  const renderModel = examples.get(kind);
+  if (!renderModel) throw new Error('Use the class or sequence example.');
+  console.log(JSON.stringify(await renderModel(),null,2));
+}
