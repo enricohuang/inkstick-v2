@@ -246,3 +246,15 @@ npm run examples -- document-wrap-source
 ```
 
 [Compact wrapping example](../examples/document-wrap-source.ink)
+
+A global compact `root` can set the page background and the metadata
+strokes. `root { BackgroundColor Ivory }` clears earlier metadata
+fills so the sheet shows through. A subsequent role can restore its
+own fill. A family-qualified `root` can set that family’s page and
+legend paints. [PlantUML stylesheet properties](https://plantuml.com/style-evolution)
+
+```sh
+npm run examples -- document-root-paint
+```
+
+[Root paint example](../examples/document-root-paint.ink)

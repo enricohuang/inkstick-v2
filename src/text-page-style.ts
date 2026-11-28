@@ -4,7 +4,7 @@ import { annotationFontColor } from './text-foreground-paint.js';
 import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type PageStyle, type StyleRule, type TextStyle } from './model.js';
+import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type FrameStyle, type PageStyle, type StyleRule, type TextStyle } from './model.js';
 import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 
@@ -174,6 +174,10 @@ export class TextPageStyles {
     const key = property[1]!, value = property[2]!;
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
+    if (role === 'root' && (!parents.length || family)) {
+      this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
+      return;
+    }
     if (annotationRole(role)) {
       if (parents.length && (!family || role !== 'legend')) {
         this.warning(`Style ${scopes.join(' ')} ${key} has no metadata effect in this scope.`, location);
@@ -219,7 +223,7 @@ export class TextPageStyles {
     this.assignBackground(value, false, location, valueLocation, family);
   }
 
-  private assignAnnotationPaint(role: AnnotationRole, scopes: readonly string[], key: string, value: string,
+  private assignAnnotationPaint(role: AnnotationRole | 'root', scopes: readonly string[], key: string, value: string,
     location: SourceLocation, valueLocation: SourceLocation, family?: readonly DiagramType[]): void {
     const parsed = annotationFramePaint(key.toLowerCase(), value);
     if (!parsed) {
@@ -234,19 +238,34 @@ export class TextPageStyles {
       return;
     }
     if (parsed.warning) this.warning(parsed.warning, location);
-    const target = `${role}-frame` as const;
+    const roles = role === 'root' ? family ? ['legend'] as const : annotationRoles : [role];
     for (const diagram of family ?? [undefined]) {
-      const style = { ...parsed.style };
-      if (style.color !== undefined && style.strokeGradient === undefined && this.rules.some(rule =>
-        rule.selector.target === target && (!rule.selector.diagram || !diagram || rule.selector.diagram === diagram)
-        && 'strokeGradient' in rule.style && rule.style.strokeGradient)) style.strokeGradient = null;
-      const path = this.recordRule({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style }, location);
-      for (const field of Object.keys(style)) this.map[`${path}.style.${field}`] = valueLocation;
-      const paint = style.strokeGradient ? 'strokeGradient' : 'background';
-      parsed.stopOffsets?.forEach((offset, index) => {
-        this.map[`${path}.style.${paint}.${index ? 'to' : 'from'}`] = { ...valueLocation, column: valueLocation.column + offset };
-      });
+      const pageBackground = role === 'root' ? parsed.style.background : undefined;
+      if (pageBackground !== undefined) this.recordBackground(pageBackground, parsed.stopOffsets, location, valueLocation, [diagram]);
+      // A global root background selects the sheet and resets earlier
+      // metadata fills. A family root still supplies its own legend fill.
+      // PlantUML “Style (or CSS like style)”, Current Working Model.
+      // https://plantuml.com/style-evolution
+      const clearsFrames = pageBackground !== undefined && !family;
+      const style: FrameStyle = clearsFrames ? { background: 'transparent' } : parsed.style;
+      for (const target of roles) this.recordFrame(target, style, location, valueLocation, diagram,
+        clearsFrames ? undefined : parsed.stopOffsets);
     }
+  }
+
+  private recordFrame(role: AnnotationRole, paint: FrameStyle, location: SourceLocation, valueLocation: SourceLocation,
+    diagram?: DiagramType, stopOffsets?: [number, number]): void {
+    const style = { ...paint };
+    const target = `${role}-frame` as const;
+    if (style.color !== undefined && style.strokeGradient === undefined && this.rules.some(rule =>
+      rule.selector.target === target && (!rule.selector.diagram || !diagram || rule.selector.diagram === diagram)
+      && 'strokeGradient' in rule.style && rule.style.strokeGradient)) style.strokeGradient = null;
+    const path = this.recordRule({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style }, location);
+    for (const field of Object.keys(style)) this.map[`${path}.style.${field}`] = valueLocation;
+    const field = style.strokeGradient ? 'strokeGradient' : 'background';
+    stopOffsets?.forEach((offset, index) => {
+      this.map[`${path}.style.${field}.${index ? 'to' : 'from'}`] = { ...valueLocation, column: valueLocation.column + offset };
+    });
   }
 
   private assignAnnotationTypography(target: AnnotationRole, property: 'fontcolor' | 'fontstyle' | 'fontsize', value: string, location: SourceLocation,
@@ -343,11 +362,15 @@ export class TextPageStyles {
       return;
     }
 
-    for (const path of this.append({ background: parsed.paint }, 'background', location, valueLocation, family)) {
-      if (parsed.stopOffsets) {
-        this.map[path + '.from'] = { ...valueLocation, column: valueLocation.column + parsed.stopOffsets[0] };
-        this.map[path + '.to'] = { ...valueLocation, column: valueLocation.column + parsed.stopOffsets[1] };
-      }
+    this.recordBackground(parsed.paint, parsed.stopOffsets, location, valueLocation, family);
+  }
+
+  private recordBackground(background: BackgroundPaint, stopOffsets: [number, number] | undefined, location: SourceLocation,
+    valueLocation: SourceLocation, family?: readonly (DiagramType | undefined)[]): void {
+    for (const path of this.append({ background }, 'background', location, valueLocation, family)) {
+      stopOffsets?.forEach((offset, index) => {
+        this.map[`${path}.${index ? 'to' : 'from'}`] = { ...valueLocation, column: valueLocation.column + offset };
+      });
     }
   }
 
