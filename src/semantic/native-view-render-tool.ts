@@ -23,7 +23,7 @@ export function registerNativeViewRenderTool(
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean },
 ): void {
   server.registerTool('inkstick_semantic_render', {
-    description: 'Render a native Class, Activity, StateMachine or Sequence workspace view and return a hashed SVG or PNG bundle with workspace and projection. Select umlDi for measured diagram records and their native bindings.',
+    description: 'Render a native Class, Activity, StateMachine, Sequence or Timing workspace view and return a hashed SVG or PNG bundle with workspace and projection. Select umlDi for measured diagram records and their native bindings.',
     annotations,
     inputSchema: z.strictObject({
       workspace: z.unknown(),

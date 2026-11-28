@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import {
   DiagramError, DiagramSchema, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
-  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStructuralUmlDiCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
+  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
   prepareNativeSemanticViewArtifacts, render, rendererNames, validate,
 } from './index.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
@@ -33,11 +33,11 @@ const usage = `Inkstick — declarative UML diagrams
     Query options with --json: --template-transfers JSON, --classifier-compositions JSON, --package-merge-traits JSON, --package-merge-expansions JSON, --value-queries JSON, --redefinition-checks
       --activity-checks, --control-node-checks, --pin-checks, --loop-checks, --conditional-checks, --node-queries JSON, --fuml-evaluations JSON, --fuml-execution JSON
     Work limits: --max-reference-facts COUNT, --max-classifier-steps COUNT, --max-template-transfer-steps COUNT, --max-template-bindings COUNT
-  inkstick semantic-capabilities [--class-views|--activity-views|--state-views|--sequence-views|--structural-umldi-capabilities] [--json]
+  inkstick semantic-capabilities [--class-views|--activity-views|--state-views|--sequence-views|--timing-views|--structural-umldi-capabilities] [--json]
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
     Activity render options: --activity JSON --max-activity-steps COUNT
     State render options: --state-machine JSON --region-layout stacked|side-by-side --max-state-steps COUNT
-    Sequence render options: --interaction JSON --max-interaction-steps COUNT
+    Sequence and Timing render options: --interaction JSON --max-interaction-steps COUNT
     Class render options: --show-operations, --show-associations, --show-nary-associations, --show-association-classes, --show-association-qualifiers, --show-association-end-modifiers, --show-ownership-dots, --show-interfaces, --show-structural-types, --hide-attributes, --profile-display JSON
     Member render options: --show-inherited-members, --show-member-modifiers, --max-member-steps COUNT
     Template render options: --show-templates, --max-template-view-steps COUNT
@@ -116,7 +116,7 @@ const inspectQueryFlags = ['template-transfers', 'classifier-compositions', 'pac
 const inspectFlags = [
   ...inspectQueryFlags, 'diagram-rules', 'max-template-transfer-steps', 'max-template-bindings',
 ] as const;
-const discoveryFlags = ['class-views', 'activity-views', 'state-views', 'sequence-views', 'structural-umldi-capabilities'] as const;
+const discoveryFlags = ['class-views', 'activity-views', 'state-views', 'sequence-views', 'timing-views', 'structural-umldi-capabilities'] as const;
 const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
 
 async function main(): Promise<void> {
@@ -196,6 +196,7 @@ async function main(): Promise<void> {
       'activity-views': { type: 'boolean' },
       'state-views': { type: 'boolean' },
       'sequence-views': { type: 'boolean' },
+      'timing-views': { type: 'boolean' },
       'interaction': { type: 'string' },
       'max-interaction-steps': { type: 'string' },
       'state-machine': { type: 'string' },
@@ -223,12 +224,14 @@ async function main(): Promise<void> {
     const activityViews = getNativeActivityViewCapabilities();
     const stateViews = getNativeStateViewCapabilities();
     const sequenceViews = getNativeSequenceViewCapabilities();
+    const timingViews = getNativeTimingViewCapabilities();
     const capabilities = values['class-views'] ? classViews
       : values['activity-views'] ? activityViews
       : values['state-views'] ? stateViews
       : values['sequence-views'] ? sequenceViews
+      : values['timing-views'] ? timingViews
       : values['structural-umldi-capabilities'] ? structuralUmlDi
-      : { classViews, activityViews, stateViews, sequenceViews, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
+      : { classViews, activityViews, stateViews, sequenceViews, timingViews, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
     process.stdout.write(JSON.stringify(capabilities, null, 2) + '\n');
     return;
   }
@@ -283,8 +286,16 @@ async function main(): Promise<void> {
       status: 'partial', nativeConformance: 'unverified', fullModelValidation: false,
       directory, manifest: bundle.manifest,
     };
-    const family = interaction ? 'Sequence' : stateMachine ? 'StateMachine' : activity ? 'Activity' : 'Class';
-    process.stdout.write(values.json ? JSON.stringify(report, null, 2) + '\n' : `Native ${family} view bundle: ${directory}\n`);
+    if (values.json) {
+      process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+    } else {
+      let family = stateMachine ? 'StateMachine' : activity ? 'Activity' : 'Class';
+      if (interaction) {
+        const projection = bundle.files.find(file => file.fileName === 'projection.json')!;
+        family = JSON.parse(projection.content).diagram.type === 'timing' ? 'Timing' : 'Sequence';
+      }
+      process.stdout.write(`Native ${family} view bundle: ${directory}\n`);
+    }
     return;
   }
   if (nativeViewFlags.some(flag => flag in values) || discoveryFlags.some(flag => flag in values)) {

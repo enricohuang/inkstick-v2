@@ -56,3 +56,12 @@ Use renderNativeTimingView for a measured image and qualified projection.
 Use prepareNativeTimingViewArtifacts for the image plus canonical workspace,
 projection and manifest. The shared Interaction selector chooses the native
 projection by the selected view's kind.
+
+    node examples/semantic/locker-timing-view.mjs --workspace > timing.workspace.json
+    node dist/cli.js semantic-render timing.workspace.json --view pickup-timing \
+      --interaction '{"resource":"urn:example:locker-interaction","ref":"Pickup"}' \
+      --renderer excalidraw --format png --output-dir pickup-timing-view --json
+    node dist/cli.js semantic-capabilities --timing-views --json
+
+Call inkstick_semantic_render with workspace, view and interaction through
+the local MCP server. inkstick_notations returns nativeSemantics.timingViews.

@@ -195,3 +195,55 @@ export class NativeTimingWorkspaceRepository {
     );
   }
 }
+
+export function getNativeTimingViewCapabilities() {
+  return immutableData({
+    nativeVersion: '2.5.1',
+    viewKind: 'timing',
+    nativeBasis: ['Interaction', 'Lifeline', 'StateInvariant', 'Message'],
+    temporalKinds: [
+      'TimeObservation',
+      'DurationObservation',
+      'TimeExpression',
+      'Duration',
+      'TimeConstraint',
+      'DurationConstraint',
+    ],
+    literalKinds: ['LiteralInteger', 'LiteralReal', 'finite LiteralUnlimitedNatural'],
+    timingViewVersion: 1,
+    explicitSamples: true,
+    explicitSegments: true,
+    knownMessageAndExecutionBoundaries: true,
+    exactClosedLiteralBoundChecks: true,
+    numericPositionsAreNativeFacts: false,
+    symbolicExpressions: 'inspectable;numeric plotting inconclusive',
+    passiveCaptions: true,
+    atomicWorkspaceSdk: 'NativeTimingWorkspaceRepository',
+    projectSdk: 'projectNativeTimingView',
+    projectViewsSdk: 'projectNativeTimingViews',
+    artifactSdk: 'prepareNativeTimingViewArtifacts',
+    cli: 'semantic-render --interaction QUALIFIED_JSON (kind:timing)',
+    capabilityCli: 'semantic-capabilities --timing-views',
+    mcp: 'inkstick_semantic_render.interaction (kind:timing)',
+    limits: {
+      defaultMaxInteractionSteps: 100000,
+      maximumViewSelections: 64,
+      sharedAcrossSelectedViews: true,
+      maximumVisibleLifelines: 64,
+      maximumSamples: 256,
+      maximumSegments: 256,
+      maximumCaptionCharacters: 8000,
+      maximumCoefficientDigits: 256,
+      maximumExponentMagnitude: 1024,
+    },
+    inferredPersistentState: false,
+    unitConversion: false,
+    scheduler: false,
+    generalConstraintSolver: false,
+    traceExecution: false,
+    fullInteractionValidation: false,
+    fullModelValidation: false,
+    fullUmlConformance: false,
+    reference: 'docs/native-timing-views.txt',
+  } as const);
+}
