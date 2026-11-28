@@ -173,3 +173,7 @@ to ASCII or Unicode cells using shared drawing geometry.
 
 Canonical diagrams can opt in to [Creole inline display](rich-text.md).
 SVG and PNG use the shared measured runs for both rendering styles.
+
+Compact [Sequence branches](../examples/sequence-branches.ink) lower into
+canonical CombinedFragments and ordered operands. Explicit page breaks
+inside operands retain their positions.

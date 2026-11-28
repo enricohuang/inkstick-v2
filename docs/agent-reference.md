@@ -376,3 +376,9 @@ references and kinds. See [inline display syntax](rich-text.md).
 
 Compact source detects Creole markers on display captions. Resolve
 `text-syntax` and `text-unsupported` diagnostics at the marked token.
+
+Group Sequence messages with `alt`, `opt`, `loop`, `par`, `break` or
+`critical`. Add the first guard after the opener, use `else` for the next
+operand and close each nested fragment with `end`. Extra regions in an
+operator restricted to one operand are retained as a passive view and
+produce a warning. [Sequence branches](../examples/sequence-branches.ink) · [PlantUML Grouping message](https://plantuml.com/sequence-diagram)

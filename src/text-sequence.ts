@@ -2,7 +2,8 @@ import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DocumentText, Participant, SequenceEventInput } from './model.js';
+import { fragmentOperators, type DocumentText, type Participant, type SequenceEventInput } from './model.js';
+import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
@@ -10,12 +11,35 @@ const declaration = new RegExp(`^(participant|actor)\\s+(${identifier})$`, 'i');
 const alias = new RegExp(`^(participant|actor)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'id');
 const signal = new RegExp(`^(${identifier}?)\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${identifier})(?:\\s*:\\s*(.*))?$`, 'd');
 
+type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
+interface SourceFrame { event: Fragment; path: string; location: SourceLocation }
+
+// PlantUML Sequence “Grouping message”, https://plantuml.com/sequence-diagram.
+// Lower nested authored regions into the same ordered operands as canonical
+// CombinedFragment input (OMG UML 2.5.1 §§17.6.3 and 17.6.4).
+const openFrame = new RegExp(`^(${fragmentOperators.join('|')})(?:\\s+(.*))?$`, 'di');
+const nextOperand = /^else(?:\s+(.*))?$/di;
+const closeFrame = /^end(?:\s+(.*))?$/i;
+
 export function compileSequence(lines: readonly string[]): TextCompilation {
   const nodes: Participant[] = [];
   const events: SequenceEventInput[] = [];
+  const frames: SourceFrame[] = [];
   const ids = new Map<string, number>();
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap, true);
+
+  const append = (event: SequenceEventInput, location: SourceLocation): string => {
+    const frame = frames.at(-1);
+    const operand = frame ? frame.event.operands.length - 1 : 0;
+    const bucket = frame ? frame.event.operands[operand]!.events : events;
+    const parent = frame ? `${frame.path}.operands.${operand}.events` : 'events';
+    const path = parent + '.' + bucket.length;
+    bucket.push(event);
+    sourceMap[parent] ??= location;
+    sourceMap[path] = location;
+    return path;
+  };
   let umlVersion: string | undefined;
   let title: string | undefined;
   const margins: { header?: DocumentText; footer?: DocumentText } = {};
@@ -75,11 +99,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const page = !signal.test(line) && /^newpage(?=$|[\s:])(?:\s*:)?\s*(.*)$/id.exec(line);
     if (page) {
       if (!ignoreNewpages) {
-        const path = 'events.' + events.length;
         const label = page[1]!.replace(/\\n/g, '\n');
-        sourceMap[path] = location;
+        const path = append({ type: 'page-break', ...(label && { title: label }) }, location);
         if (label) sourceMap[path + '.title'] = { ...location, column: location.column + page.indices![1]![0] };
-        events.push({ type: 'page-break', ...(label && { title: label }) });
       }
       continue;
     }
@@ -105,6 +127,45 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       continue;
     }
 
+    if (!signal.test(line)) {
+      const open = openFrame.exec(line);
+      if (open) {
+        if (frames.length >= 20) return fail('Combined fragments may nest at most 20 levels.',
+          'Close a combined fragment before opening another.');
+        const operator = open[1]!.toLowerCase() as Fragment['operator'];
+        const guard = open[2]?.replace(/\\n/g, '\n');
+        const event: Fragment = { type: 'fragment', operator, operands: [{ events: [], ...(guard && { guard }) }] };
+        const path = append(event, location);
+        sourceMap[path + '.operands.0'] = location;
+        if (guard) sourceMap[path + '.operands.0.guard'] = { ...location, column: location.column + open.indices![2]![0] };
+        frames.push({ event, path, location });
+        continue;
+      }
+      const operand = nextOperand.exec(line);
+      if (operand) {
+        const frame = frames.at(-1);
+        if (!frame) return fail('else requires an open combined fragment.', 'Place else inside a combined fragment.');
+        const path = `${frame.path}.operands.${frame.event.operands.length}`;
+        const guard = operand[1]?.replace(/\\n/g, '\n');
+        frame.event.operands.push({ events: [], ...(guard && { guard }) });
+        sourceMap[path] = location;
+        if (guard) sourceMap[path + '.guard'] = { ...location, column: location.column + operand.indices![1]![0] };
+        const edition = umlVersion && isSupportedUmlVersion(umlVersion) ? umlVersion : defaultUmlVersion;
+        if (getUmlBackend(edition).rules.singleOperandFragments.includes(frame.event.operator)) {
+          // UML 2.5.1 §17.12.3.7 limits these operators to one semantic
+          // operand. Extra compact branches retain visual regions only.
+          frame.event.viewOnly = true;
+          sourceMap[frame.path + '.viewOnly'] ??= location;
+        }
+        continue;
+      }
+      const close = closeFrame.exec(line);
+      if (close && !/^(?:ref|note)$/i.test(close[1] ?? '')) {
+        if (!frames.pop()) return fail('end requires an open combined fragment.', 'Open a combined fragment before closing it.');
+        continue;
+      }
+    }
+
     const match = signal.exec(line);
     if (match) {
       const left = match[1]!;
@@ -123,14 +184,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const reverse = arrow.startsWith('<');
       const async = arrow.includes('<<') || arrow.includes('>>');
       const dashed = arrow.includes('--');
-      const key = `events.${events.length}`;
-      events.push({
+      const key = append({
         type: 'message', from: reverse ? right : left, to: reverse ? left : right,
         label, kind: async ? 'async' : dashed ? 'reply' : 'sync',
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
-      });
-      sourceMap.events ??= location;
-      sourceMap[key] = location;
+      }, location);
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
       if (labelColumns) sourceMap[`${key}.label`] = { ...location, column: location.column + labelColumns[0] };
@@ -161,8 +219,14 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   }
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
+  const diagnostics = sizing.diagnostics.concat(frames.reverse().map(({ event, path, location }) =>
+    withSourceContext({
+      severity: 'warning', code: 'sequence-implicit-fragment-end', path, location,
+      message: `The ${event.operator} fragment closes implicitly at the diagram end.`,
+      hint: 'Add an explicit end for each open visual block before appending more messages.',
+    }, lines)));
   return {
     ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
-    sourceMap, diagnostics: sizing.diagnostics, sourceStyleFamily: 'sequence',
+    sourceMap, diagnostics, sourceStyleFamily: 'sequence',
   };
 }
