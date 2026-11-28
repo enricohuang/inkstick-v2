@@ -10,6 +10,9 @@ export const parcelExecutionOptions = {
   locus: { identifier: 'intake' }, edgeTakePolicy: 'pdf-1.4-noarg', maxTraceEvents: 2048,
 };
 export const parcelInputs = [{ parameter: executionRef('provided'), values: [executionRef('trackingNumber')] }];
+export const parcelExecutionRequest = {
+  ...parcelExecutionOptions, behavior: executionRef('Receive'), inputs: parcelInputs,
+};
 
 export function parcelExecutionModel() {
   const model = parcelLiteralModel();
@@ -45,6 +48,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const model = parcelExecutionModel();
   if (process.argv.includes('--model')) {
     console.log(JSON.stringify(model, null, 2));
+  } else if (process.argv.includes('--request')) {
+    console.log(JSON.stringify(parcelExecutionRequest, null, 2));
   } else {
     const executor = new NativeFumlActivityExecutor(model, parcelExecutionOptions);
     const result = process.argv.includes('--activate')

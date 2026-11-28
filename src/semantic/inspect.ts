@@ -1,3 +1,5 @@
+import { NativeFumlActivityExecutor, type FumlBehaviorExecution } from '../execution/fuml-activities.js';
+import { parseFumlExecutionRequest, type FumlExecutionRequest } from '../execution/fuml-execution-request.js';
 import { parseFumlLiteralRequest, type FumlLiteralRequest } from '../execution/fuml-literals.js';
 import { NativeFumlLocusEvaluator, type FumlLocusSnapshot } from '../execution/fuml-locus.js';
 import { NativeFumlValueEvaluator, type FumlValueEvaluation } from '../execution/fuml-values.js';
@@ -68,6 +70,7 @@ export interface NativeInspectionOptions {
   readonly conditionalChecks?: boolean;
   readonly nodeQueries?: readonly NativeNodeQueryRequest[] | string;
   readonly fumlEvaluations?: FumlLiteralRequest | string;
+  readonly fumlExecution?: FumlExecutionRequest | string;
 }
 
 const facetIds = [
@@ -105,6 +108,7 @@ export interface NativeUmlInspection {
   readonly nodeQueries?: readonly NativeNodeQueryResult[];
   readonly fumlEvaluations?: readonly FumlValueEvaluation[];
   readonly fumlLocus?: FumlLocusSnapshot;
+  readonly fumlExecution?: FumlBehaviorExecution;
   readonly packageMergeTraits?: readonly NativePackageMergeTraitProjection[];
   readonly packageMergeExpansions?: readonly NativePackageMergeResult[];
   readonly valueQueries?: readonly NativeValueQueryResult[];
@@ -113,7 +117,7 @@ export interface NativeUmlInspection {
 
 type ModelEvidence = Pick<NativeUmlInspection, 'primitiveSlots' | 'propertySubsetting' | 'profileApplications' |
   'taggedValues' | 'packageMergeTraits' | 'packageMergeExpansions' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions' | 'activities' |
-  'pins' | 'loops' | 'conditionals' | 'nodeQueries' | 'fumlEvaluations' | 'fumlLocus'>;
+  'pins' | 'loops' | 'conditionals' | 'nodeQueries' | 'fumlEvaluations' | 'fumlLocus' | 'fumlExecution'>;
 type NativeFacetResult = {
   readonly status: 'pass-facet' | 'invalid' | 'inconclusive';
   readonly diagnostics: readonly SemanticDiagnostic[];
@@ -159,6 +163,7 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
   let expansions: readonly NativePackageMergeExpansionQuery[] | undefined;
   let nodeRequests: readonly NativeNodeQueryRequest[] | undefined;
   let fumlRequest: FumlLiteralRequest | undefined;
+  let executionRequest: FumlExecutionRequest | undefined;
   const checkBoolean = (key: keyof NativeInspectionOptions, code: string, hint: string) => {
     if (options[key] !== undefined && typeof options[key] !== 'boolean') {
       throw new SemanticDataError([{
@@ -168,6 +173,7 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
     }
   };
   try {
+    if (options.fumlExecution !== undefined) executionRequest = parseFumlExecutionRequest(options.fumlExecution);
     if (options.fumlEvaluations !== undefined) fumlRequest = parseFumlLiteralRequest(options.fumlEvaluations);
     checkBoolean('conditionalChecks', 'invalid-conditional-check-option', 'Use true for the explicit native Conditional/Clause report.');
     checkBoolean('loopChecks', 'invalid-loop-check-option', 'Use true for the explicit native Loop report.');
@@ -334,6 +340,17 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
       selected.push(errorStatus(error.diagnostics, true));
     }
   };
+  if (executionRequest) {
+    const { behavior, inputs, context, ...environment } = executionRequest;
+    checkSelected(() => {
+      const executor = new NativeFumlActivityExecutor(relationIndex ?? document, {
+        ...environment,
+        ...(options.maxClassifierSteps === undefined ? {} : { maxSteps: options.maxClassifierSteps }),
+        ...(options.maxReferenceFacts === undefined ? {} : { maxReferenceFacts: options.maxReferenceFacts }),
+      });
+      evidence.fumlExecution = executor.executeBehavior(behavior, inputs ?? [], context ?? null);
+    });
+  }
   if (fumlRequest) {
     const { values, locus, ...environment } = fumlRequest;
     const limits = {

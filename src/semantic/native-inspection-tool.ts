@@ -1,3 +1,4 @@
+import type { FumlExecutionRequest } from '../execution/fuml-execution-request.js';
 import type { FumlLiteralRequest } from '../execution/fuml-literals.js';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -18,7 +19,7 @@ export function registerNativeInspectionTool(
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean },
 ): void {
   server.registerTool('inkstick_semantic_inspect', {
-    description: 'Inspect passive native UML model, workspace or diagram JSON. Select fUML value evaluations, literal and node queries, redefinition and structured Activity checks, Template transfers, effective Classifier composition and copied or normalized PackageMerge results. Optional profileEdits returns an atomic edited model.',
+    description: 'Inspect passive native UML model, workspace or diagram JSON. Select fUML value evaluations and Activity invocations, literal and node queries, redefinition and structured Activity checks, Template transfers, effective Classifier composition and copied or normalized PackageMerge results. Optional profileEdits returns an atomic edited model.',
     annotations,
     inputSchema: z.strictObject({
       model: z.unknown(),
@@ -47,6 +48,7 @@ export function registerNativeInspectionTool(
       activityChecks: z.boolean().optional(),
       controlNodeChecks: z.boolean().optional(),
       fumlEvaluations: z.unknown().optional(),
+      fumlExecution: z.unknown().optional(),
       pinChecks: z.boolean().optional(),
       loopChecks: z.boolean().optional(),
       conditionalChecks: z.boolean().optional(),
@@ -58,7 +60,7 @@ export function registerNativeInspectionTool(
       profileEdits: z.unknown().optional(),
       completeApplications: z.boolean().optional(),
     }),
-  }, async ({ model, profileEdits, completeApplications, fumlEvaluations, ...options }) => {
+  }, async ({ model, profileEdits, completeApplications, fumlEvaluations, fumlExecution, ...options }) => {
     let profileEdit: NativeProfileEditResult | undefined;
     try {
       if (completeApplications !== undefined && profileEdits === undefined) {
@@ -87,7 +89,9 @@ export function registerNativeInspectionTool(
     }
     return result({
       ...inspectNativeDocument(profileEdit?.model ?? model, {
-        ...options, fumlEvaluations: fumlEvaluations as FumlLiteralRequest | undefined,
+        ...options,
+        fumlEvaluations: fumlEvaluations as FumlLiteralRequest | undefined,
+        fumlExecution: fumlExecution as FumlExecutionRequest | undefined,
       }),
       ...(profileEdit ? { profileEdit } : {}),
     });

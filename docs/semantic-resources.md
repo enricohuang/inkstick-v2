@@ -1216,3 +1216,13 @@ The invocation returns the output values, the state before destruction,
 and the retained locus after the temporary execution is removed.
 `activate` instead accepts a native InstanceValue and returns its selected
 activation snapshot. Run the example with `--activate` to see that result.
+
+Select the same invocation with `fumlExecution` in
+`inspectNativeDocument` or `inkstick_semantic_inspect`. Use
+`--fuml-execution` with a JSON request in the CLI.
+
+```sh
+node examples/semantic/parcel-execution.mjs --model > parcel-execution-model.json
+node dist/cli.js semantic-inspect parcel-execution-model.json --json \
+  --fuml-execution "$(node examples/semantic/parcel-execution.mjs --request)"
+```

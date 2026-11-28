@@ -29,7 +29,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick semantic-profile-edit <request.json|-> [-o result.json] [--json]
   inkstick semantic-inspect <native.json|-> [--json] [--diagram-rules]
     Query options with --json: --template-transfers JSON, --classifier-compositions JSON, --package-merge-traits JSON, --package-merge-expansions JSON, --value-queries JSON, --redefinition-checks
-      --activity-checks, --control-node-checks, --pin-checks, --loop-checks, --conditional-checks, --node-queries JSON, --fuml-evaluations JSON
+      --activity-checks, --control-node-checks, --pin-checks, --loop-checks, --conditional-checks, --node-queries JSON, --fuml-evaluations JSON, --fuml-execution JSON
     Work limits: --max-reference-facts COUNT, --max-classifier-steps COUNT, --max-template-transfer-steps COUNT, --max-template-bindings COUNT
   inkstick semantic-capabilities [--class-views|--activity-views|--structural-umldi-capabilities] [--json]
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
@@ -108,7 +108,7 @@ const nativeViewFlags = [
   'show-templates', 'max-template-view-steps', 'show-member-values', 'max-value-steps',
 ] as const;
 const inspectQueryFlags = ['template-transfers', 'classifier-compositions', 'package-merge-traits', 'package-merge-expansions', 'value-queries', 'redefinition-checks',
-  'activity-checks', 'control-node-checks', 'pin-checks', 'loop-checks', 'conditional-checks', 'node-queries', 'fuml-evaluations'] as const;
+  'activity-checks', 'control-node-checks', 'pin-checks', 'loop-checks', 'conditional-checks', 'node-queries', 'fuml-evaluations', 'fuml-execution'] as const;
 const inspectFlags = [
   ...inspectQueryFlags, 'diagram-rules', 'max-template-transfer-steps', 'max-template-bindings',
 ] as const;
@@ -141,6 +141,7 @@ async function main(): Promise<void> {
       'conditional-checks': { type: 'boolean' },
       'node-queries': { type: 'string' },
       'fuml-evaluations': { type: 'string' },
+      'fuml-execution': { type: 'string' },
       'diagram-rules': { type: 'boolean' },
       'max-template-transfer-steps': { type: 'string' },
       'max-template-bindings': { type: 'string' },
@@ -363,6 +364,7 @@ async function main(): Promise<void> {
       conditionalChecks: values['conditional-checks'],
       nodeQueries: values['node-queries'],
       fumlEvaluations: values['fuml-evaluations'],
+      fumlExecution: values['fuml-execution'],
       diagramRules: values['diagram-rules'],
     });
     const summary = [
