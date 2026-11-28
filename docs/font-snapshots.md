@@ -98,6 +98,15 @@ Repeat `--font NAME=PATH` with the same family name to capture separate
 weights or italic faces. The CLI reads the font metadata to choose their
 descriptors. Canonical JSON already carries its own `fonts` registry.
 
+For a local stdio MCP connection, pass the same dictionary as
+`preprocess.fonts` to `inkstick_validate` or `inkstick_render`. The
+example builds the request from the bundled face before starting the
+server and writes the returned SVG.
+
+```sh
+node examples/registered-font-mcp.mjs > output/editorial-mcp.svg
+```
+
 [OpenType 1.9.1 font file format](https://learn.microsoft.com/en-us/typography/opentype/spec/otff)
 
 [OpenType 1.9.1 naming table and copyright records](https://learn.microsoft.com/en-us/typography/opentype/spec/name)

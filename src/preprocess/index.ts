@@ -14,6 +14,7 @@ import { displayValue, type SourceValue } from './json-values.js';
 import { VariableScope } from './variables.js';
 import { webIncludeLimits } from './web.js';
 import { ArchiveError, archiveLimits } from '../archive.js';
+import { maxFontFaceBytes, maxFontFacesPerFamily, maxFontFamilies, maxFontRegistryBytes } from '../fonts.js';
 import type { SourceLibrary } from './archive-library.js';
 import { LibrarySession } from './library-session.js';
 import { maxLibraries, maxLibraryBytes } from './library-resolvers.js';
@@ -68,6 +69,11 @@ export const preprocessingCapabilities = {
   configurations: {
     sdk: 'configurations: {id, source}[]', mcp: 'preprocess.configurations', limits: configurationLimits,
     resourceBase: 'root diagram', reference: 'docs/source-configurations.md',
+  },
+  fonts: {
+    sdk: 'fonts', mcp: 'preprocess.fonts', cli: '--font NAME=PATH', formats: ['static TTF', 'OpenType CFF OTF'],
+    limits: { families: maxFontFamilies, faceBytes: maxFontFaceBytes, totalBytes: maxFontRegistryBytes, facesPerFamily: maxFontFacesPerFamily },
+    reference: 'docs/font-snapshots.md',
   },
   definitions: {
     directive: '!includedef NAME', sdk: 'SourceDefinition[]', scope: 'isolated caller values and callables',

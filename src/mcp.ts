@@ -49,6 +49,7 @@ import { usesPreprocessor } from './text-preprocessing.js';
 import { checkImageFreshness } from './source-freshness.js';
 import { planFreshExports } from './freshness-plan.js';
 import { textExportFormats } from './render/text-export.js';
+import { FontsSchema } from './fonts.js';
 
 const maxEncodedArchiveBytes = Math.ceil(archiveLimits.bytes / 3) * 4;
 const paddedBase64 = /^[A-Za-z0-9+/]*={0,2}$/;
@@ -56,6 +57,7 @@ const preprocessingInput = z.strictObject({
   sourceName: z.string().min(1).max(8000).optional(),
   modules: z.record(z.string().min(1).max(8000), z.string().max(maxTextLength)).optional(),
   archives: z.record(z.string().min(1).max(archiveLimits.nameCharacters), z.string().max(maxEncodedArchiveBytes)).optional(),
+  fonts: FontsSchema.optional(),
   includeBehavior: z.enum(includeBehaviors).optional(),
   variables: z.record(z.string().min(1).max(8000), z.json()).optional(),
   configurations: z.array(z.strictObject({
@@ -128,7 +130,7 @@ function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceColl
   }
   return validateAutomaticText(input, {
     sourceName: preprocess?.sourceName, includeBehavior: preprocess?.includeBehavior, variables: preprocess?.variables, include,
-    runtime: preprocess?.runtime, configurations: preprocess?.configurations,
+    runtime: preprocess?.runtime, configurations: preprocess?.configurations, fonts: preprocess?.fonts,
     library: preprocess?.archives && suppliedArchives(preprocess.archives),
   }, forceCollection);
 }
@@ -431,7 +433,7 @@ export function createDiagramServer(): McpServer {
     { target: 'draft-2020-12', io: 'input' })));
 
   server.registerTool('inkstick_validate', {
-    description: 'Validate diagram JSON or supported compact text. Supply configuration snapshots in preprocess.configurations and ZIP/JAR libraries in preprocess.archives. Returns diagnostics with source locations where available.',
+    description: 'Validate diagram JSON or supported compact text. Supply configuration snapshots in preprocess.configurations, ZIP/JAR libraries in preprocess.archives, and captured fonts in preprocess.fonts. Returns diagnostics with source locations where available.',
     inputSchema: z.strictObject({ diagram: z.unknown(), preprocess: preprocessingInput.optional() }),
     annotations,
   }, async ({ diagram, preprocess }) => {
@@ -448,7 +450,7 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_render', {
-    description: 'Render diagrams to SVG, PNG, editable Excalidraw scenes, offline Class catalogs or terminal cells. Export a drawing carrier in XMI or SCXML. Supply configuration snapshots in preprocess.configurations and ZIP/JAR libraries in preprocess.archives.',
+    description: 'Render diagrams to SVG, PNG, editable Excalidraw scenes, offline Class catalogs or terminal cells. Export a drawing carrier in XMI or SCXML. Supply configuration snapshots in preprocess.configurations, ZIP/JAR libraries in preprocess.archives, and captured fonts in preprocess.fonts.',
     inputSchema: z.strictObject({
       diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
       preprocess: preprocessingInput.optional(),

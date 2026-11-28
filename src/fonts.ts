@@ -6,6 +6,7 @@ export const maxFontFaceBytes = 16_000_000;
 export const maxFontRegistryBytes = 64_000_000;
 const maxBase64Length = Math.ceil(maxFontFaceBytes / 3) * 4;
 export const maxFontFamilies = 64;
+export const maxFontFacesPerFamily = 18;
 
 export class FontAssetError extends Error {
   constructor(message: string, readonly unsupported = false) {
@@ -168,7 +169,7 @@ export const FontFaceSchema = z.strictObject({
 export type FontFace = z.infer<typeof FontFaceSchema>;
 
 export const FontFamilySchema = z.strictObject({
-  faces: z.array(FontFaceSchema).min(1).max(18),
+  faces: z.array(FontFaceSchema).min(1).max(maxFontFacesPerFamily),
   license: z.string().max(64_000).optional(),
   source: z.string().max(8_000).optional(),
 }).superRefine(({ faces }, context) => {
