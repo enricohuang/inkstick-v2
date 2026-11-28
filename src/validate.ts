@@ -1,3 +1,4 @@
+import { interfaceRealizationClient } from './realizations.js';
 import { messageLifecycle } from './sequence-messages.js';
 import { sequenceControlDiagnostics } from './sequence-controls.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequence-lifetimes.js';
@@ -315,7 +316,7 @@ export function validateModel(input: unknown): ValidationResult {
       if (target && target.kind !== 'interface') {
         add('interface-realization', `${path}.to`, 'InterfaceRealization requires an Interface supplier.');
       }
-      if (source && !['class', 'component', 'device', 'execution-environment', 'actor', 'usecase'].includes(source.kind)) {
+      if (source && !interfaceRealizationClient(source)) {
         add('interface-realization-source', `${path}.from`, 'InterfaceRealization requires a BehavioredClassifier client.');
       }
     }

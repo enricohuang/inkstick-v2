@@ -69,3 +69,26 @@ that serves as a Transition endpoint. A displayed frame becomes a Comment.
 See UML 1.4 §§2.12.2.3, 2.12.2.7, 2.12.2.11 and 2.12.2.17, and
 UML 2.4.1 Superstructure §§15.3.8, 15.3.10, 15.3.12 and 15.3.14.
 [OMG UML 1.4](https://www.omg.org/spec/UML/1.4/PDF) · [OMG UML 2.4.1 Superstructure](https://www.omg.org/spec/UML/2.4.1/Superstructure/PDF)
+
+## Component, Package, Deployment and Use Case carriers
+
+```sh
+node examples/drawing-structural-xmi.mjs > dispatch.xmi
+node examples/drawing-structural-xmi.mjs --argo > dispatch-legacy.xmi
+```
+
+The UML 2.4.1 carrier includes resolved Dependencies, Realizations,
+binary Associations, Generalizations, Package imports and merges, and
+Use Case Includes. It retains captions and unsupported mappings in passive
+annotations. A typed Extend needs resolved ExtensionPoint identities.
+An assembly glyph or drawn port has no XMI ConnectorEnd ownership on its own.
+
+UML 2 Deployments are owned by the location and designate the deployed
+Artifact. Manifestations are owned by the Artifact and target its
+implemented element. `argo` carries UML 1.4 implementation associations
+and ElementResidence roles. Legacy visual nesting preserves the
+applicable role without creating false namespace ownership.
+
+See UML 1.4 §§2.5.2.12, 2.5.2.18 and 2.5.2.29, and UML 2.5.1
+§§7.8.11, 10.5.6, 12.4.6, 18.2.4, 19.5.4 and 19.5.9.
+[OMG UML 1.4](https://www.omg.org/spec/UML/1.4/PDF) · [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)

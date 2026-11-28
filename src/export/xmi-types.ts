@@ -53,7 +53,20 @@ export interface StateXmiResult extends XmiBase<GraphDiagram> {
   commentCount: number;
 }
 
-export type GraphXmiResult = ClassXmiResult | ObjectXmiResult | StateXmiResult;
+export const structuralXmiFamilies = ['component', 'package', 'deployment', 'use-case'] as const;
+export type StructuralXmiFamily = (typeof structuralXmiFamilies)[number];
+
+export interface StructuralXmiResult extends XmiBase<GraphDiagram> {
+  family: StructuralXmiFamily;
+  serialization: { xmiVersion: '1.1'; umlVersion: '1.4' } | { xmiVersion: '2.1'; umlVersion: '2.4.1' };
+  entityCount: number;
+  classifierCount: number;
+  packageCount: number;
+  relationshipCount: number;
+  commentCount: number;
+}
+
+export type GraphXmiResult = ClassXmiResult | ObjectXmiResult | StateXmiResult | StructuralXmiResult;
 export interface SequenceXmiResult extends XmiBase<SequenceDiagram> {
   family: 'sequence';
   serialization: { xmiVersion: '1.2'; umlVersion: '1.4' } | { xmiVersion: '2.1'; umlVersion: '2.4.1' };
