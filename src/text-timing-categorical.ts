@@ -9,7 +9,6 @@ export type TimingSourceValue = {
   warnings: Diagnostic[];
 } | { error: Diagnostic };
 
-const quote = /^"(?:[^"\\]|\\.)*"$/;
 const word = /^[\p{L}\p{N}_-][\p{L}\p{N}_.-]*$/u;
 
 export function timingBraceAlternatives(token: string): [string, string] | undefined {
@@ -28,9 +27,6 @@ export function readCategoricalValue(token: string, at: SourceLocation, track: T
     error: { severity: 'error' as const, code, path: '$', location: at, message, hint,
       endLocation: { ...at, column: at.column + token.length } },
   });
-  if (isQuoted && !quote.test(token)) return refusal('Invalid quoted timing text.', 'Use a complete quoted display string.');
-  if (!isQuoted && token.includes('#'))
-    return refusal('This timing value is not implemented.', 'Use a plain state label, quoted caption, or {hidden}.', 'text-unsupported');
   if (/^\{hidden\}$/i.test(token)) return { state: { kind: 'hidden' }, warnings: [] };
   const ribbon = track === 'concise' || track === 'rectangle';
   if (ribbon && token === '{-}') return { state: { kind: 'gap' }, warnings: [] };

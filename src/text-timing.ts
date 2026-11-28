@@ -12,6 +12,7 @@ import { isTimingCoordinate, TextTimingCoordinates, timingAnchor } from './text-
 import { readTimingHighlight } from './text-timing-highlights.js';
 import { readTimingLink, timingTrackReference } from './text-timing-links.js';
 import { addTimingNote, readTimingNote, splitTimingStateCaption } from './text-timing-notes.js';
+import { readTimingIntervalPaint, splitTimingValuePaint } from './text-timing-paints.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { timingValueStates } from './timing.js';
 
@@ -255,11 +256,22 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       const { token, caption: annotation } = splitTimingStateCaption(body, tokenAt);
       if (!token) return fail('Expected a state value after is.', 'Put a state name before the caption.');
       const mode = draft.track.mode ?? 'robust';
-      const parsed = mode === 'binary' ? readBinaryValue(token, tokenAt, draft.path)
-        : readCategoricalValue(token, tokenAt, mode, draft.path);
+      const piece = splitTimingValuePaint(token);
+      if (!piece.token) {
+        const message = mode === 'binary' || !token.startsWith('"') ? 'Invalid timing value.' : 'Invalid quoted timing text.';
+        return fail(message, 'Write a state word or a complete quoted display string.', 'text-syntax', tokenAt);
+      }
+      const tailAt = { ...tokenAt, column: tokenAt.column + piece.offset };
+      if (piece.tail && !piece.tail.startsWith('#'))
+        return fail('Unexpected text after the timing value.', 'After a quoted value use a color suffix or a caption.', 'text-syntax', tailAt);
+      const parsed = mode === 'binary' ? readBinaryValue(piece.token, tokenAt, draft.path)
+        : readCategoricalValue(piece.token, tokenAt, mode, draft.path);
       if ('error' in parsed) return failure(withSourceContext(parsed.error, lines));
-      const { state, style, caption } = parsed;
-      warnings.push(...parsed.warnings);
+      const { state, caption } = parsed;
+      const paint = readTimingIntervalPaint(piece.tail, tailAt, mode, state, draft.path);
+      if ('error' in paint) return failure(withSourceContext(paint.error, lines));
+      const style = paint.style || parsed.style ? { ...parsed.style, ...paint.style } : undefined;
+      warnings.push(...parsed.warnings, ...paint.warnings);
       const { cursor } = coordinates;
       if (cursor !== undefined && draft.changes.has(cursor)) {
         warnings.push({ severity: 'warning', code: 'timing-duplicate', path: draft.path, location: at,

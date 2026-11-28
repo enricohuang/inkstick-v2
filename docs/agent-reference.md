@@ -286,6 +286,12 @@ retains both alternatives. In JSON use `{ "kind": "ambiguous", "states":
 Run `npm run examples -- timing-uncertainty` for the
 [startup observations](../examples/timing-uncertainty.ink).
 
+Color a concise or rectangle interval with `#back:lightcyan;line:navy|teal`.
+Keep a caption after the paint, for example `: Compare motor current`.
+A robust uncertainty band can take a fill color after the brace pair.
+Run `npm run examples -- timing-paints` for the
+[changeover indicators](../examples/timing-paints.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

@@ -206,6 +206,11 @@ Categorical and binary tracks preserve ambiguity as multiple possible states.
 Line signals show a bounded band, and ribbon cells show a caption.
 [Startup observations](../examples/timing-uncertainty.ink)
 
+Compact ribbon intervals accept separate background and outline paint.
+Robust uncertainty bands accept a background. Other interval color hints
+produce located diagnostics.
+[Changeover indicators](../examples/timing-paints.ink)
+
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer
 measures the captions and stacks intersecting labels when needed.

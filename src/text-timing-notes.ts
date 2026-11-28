@@ -3,6 +3,7 @@ import type { TimingInput } from './model.js';
 import type { SourceMap } from './text-source.js';
 import { structuralDisplay } from './text-structural-ends.js';
 import { timingTrackReference } from './text-timing-links.js';
+import { isTimingPaintProperty } from './text-timing-paints.js';
 
 type SourceNote = NonNullable<TimingInput['notes']>[number];
 type Display = ReturnType<typeof structuralDisplay>;
@@ -102,6 +103,9 @@ export function splitTimingStateCaption(value: string, at: SourceLocation): { to
     if (character === '<') tag = true;
     if (character === '>') tag = false;
     if (character !== ':' || braces || tag) continue;
+    const paintStart = value.lastIndexOf('#', index - 1);
+    if (paintStart >= 0 && isTimingPaintProperty(value.slice(Math.max(paintStart, value.lastIndexOf(';', index - 1)) + 1, index)))
+      continue;
     const token = value.slice(0, index).trimEnd();
     const label = value.slice(index + 1).trimStart();
     return { token, ...(label && { caption: structuralDisplay(label, { ...at, column: at.column + value.length - label.length }) }) };

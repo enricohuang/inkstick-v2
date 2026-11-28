@@ -12,6 +12,7 @@ interface StateRow { name: string; lines: string[]; y: number; }
 interface TimingTrace {
   kind: 'state' | 'gap';
   points: Point[];
+  style?: FrameStyle;
 }
 interface TimingAmbiguity {
   x: number;
@@ -186,7 +187,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     if (!ribbon && before !== undefined && (typeof before === 'string' || before.kind === 'gap')) {
       const y = valueY(before, stateY, center);
       prelude = { kind: typeof before === 'string' ? 'state' : before.kind,
-        points: [{ x: leftLabelWidth, y }, { x: xOrigin - 12, y }] };
+        points: [{ x: leftLabelWidth, y }, { x: xOrigin - 12, y }],
+        ...(track.prelude?.style && { style: track.prelude.style }) };
     }
     const intervals = ribbonPlan?.intervals ?? timingIntervals(track, diagram.duration, startTime);
     const ambiguities: TimingAmbiguity[] = [];
@@ -210,7 +212,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     }
     const traces = ribbon ? [] : trackTraces(track, intervals, stateY, center, startTime, endTime, xAt, xOrigin + plotWidth);
     const points = traces.filter(trace => trace.kind === 'state').flatMap(trace => trace.points);
-    const ordinary = typeof track.initial === 'string' && track.changes.every(change => typeof change.state === 'string');
+    const ordinary = typeof track.initial === 'string' && !track.initialStyle &&
+      track.changes.every(change => typeof change.state === 'string' && !change.style);
     const bottomNotes = notesFor(track.id, 'bottom');
     for (const [index, box] of bottomNotes.boxes.entries()) box.y = y + 8 + bottomNotes.bands.offsets[index]!;
     if (bottomNotes.boxes.length) y += bottomNotes.bands.height + 8;
@@ -331,7 +334,7 @@ function trackTraces(
 ): TimingTrace[] {
   const traces: TimingTrace[] = [];
   let current: TimingTrace | undefined;
-  const add = (state: TimingValue, from: number, to: number) => {
+  const add = (state: TimingValue, from: number, to: number, style?: FrameStyle) => {
     const kind = typeof state === 'string' ? 'state' : state.kind;
     // Unknown and ambiguous periods cannot connect their neighbors with
     // a single solid state trace. Ambiguity has its own bounded band.
@@ -340,19 +343,24 @@ function trackTraces(
       return;
     }
     const y = valueY(state, stateY, center);
-    if (current?.kind !== kind) {
-      current = { kind, points: [] };
+    if (current?.kind !== kind || current.style !== style) {
+      const prior = kind === 'state' && current?.kind === 'state' ? current.points.at(-1) : undefined;
+      // A paint change opens a new stroke while retaining the vertical
+      // transition at this exact time. Hidden and gap boundaries split it.
+      current = { kind, points: prior && prior.x === from && prior.y !== y ? [prior] : [], ...(style && { style }) };
       traces.push(current);
     }
     const last = current.points.at(-1);
     if (!last || last.y !== y || last.x !== from) current.points.push({ x: from, y });
     if (to !== from) current.points.push({ x: to, y });
   };
-  if (start === end) add(timingValueAt(track, start), xAt(start), right);
+  const last = track.changes.at(-1);
+  const finalStyle = last ? last.style : track.initialStyle;
+  if (start === end) add(timingValueAt(track, start), xAt(start), right, finalStyle);
   else {
-    for (const interval of intervals) add(interval.state, xAt(interval.from), xAt(interval.to));
+    for (const interval of intervals) add(interval.state, xAt(interval.from), xAt(interval.to), interval.style);
     // A value assigned at the right boundary is still visible at that instant.
-    add(timingValueAt(track, end), xAt(end), xAt(end));
+    add(timingValueAt(track, end), xAt(end), xAt(end), finalStyle);
   }
   return traces;
 }
@@ -393,7 +401,7 @@ export function paintTiming(
         label.lines.forEach((line, row) => canvas.text(line, label.x + label.width / 2, label.y + row * LINE_HEIGHT, 15));
       });
     }
-    for (const track of layout.tracks) {
+    for (const [trackIndex, track] of layout.tracks.entries()) {
       const key = `timing:${track.id}`;
       canvas.group(`data-track="${escapeXml(track.id)}"`, () => {
         track.caption.forEach((line, index) => canvas.text(line, 24, track.top + index * LINE_HEIGHT, 19, 'left'));
@@ -401,8 +409,20 @@ export function paintTiming(
           row.lines.forEach((line, lineIndex) => canvas.text(line, leftLabelX, row.y + (lineIndex - row.lines.length / 2) * LINE_HEIGHT, 14, 'right'));
           canvas.line([{ x: xOrigin, y: row.y }, { x: right, y: row.y }], `${key}:guide:${index}`, true);
         }
+        if (diagram.tracks[trackIndex]!.mode === 'robust') {
+          const xAt = (at: number) => xOrigin + Math.min(plotWidth, (at - layout.startTime) * layout.scale);
+          const fill = (x: number, to: number, y: number, style: FrameStyle, key: string) =>
+            canvas.documentFrame(x, y - 8, to - x, 16, key, { fill: 'solid', ...style, width: 0 });
+          const { prelude } = track;
+          if (prelude?.kind === 'state' && prelude.style?.background !== undefined)
+            fill(prelude.points[0]!.x, prelude.points[1]!.x, prelude.points[0]!.y, prelude.style, key + ':prelude-fill');
+          for (const [index, span] of track.intervals.entries()) {
+            if (typeof span.state === 'string' && span.style?.background !== undefined)
+              fill(xAt(span.from), xAt(span.to), track.stateY[span.state]!, span.style, key + ':sample-fill:' + index);
+          }
+        }
         if (track.prelude) canvas.group('data-timing-prelude="true"', () =>
-          canvas.line(track.prelude!.points, `${key}:prelude`, track.prelude!.kind === 'gap'));
+          canvas.line(track.prelude!.points, `${key}:prelude`, track.prelude!.kind === 'gap', track.prelude!.style));
         for (const [index, band] of (track.ambiguities ?? []).entries()) {
           const slot = band.atBoundary ? ` data-timing-${band.atBoundary}="true"` : '';
           canvas.group(`data-timing-ambiguous="${escapeXml(band.states.join(','))}"${slot}`, () =>
@@ -411,11 +431,11 @@ export function paintTiming(
         }
         if (track.ribbon) paintTimingRibbon(canvas, track.ribbon, track.center, key);
         else if (track.traces === undefined) canvas.line(track.points, `${key}:trace`);
-        else track.traces.forEach(({ kind, points }, index) => {
+        else track.traces.forEach(({ kind, points, style }, index) => {
           const traceKey = `${key}:trace:${index}`;
           canvas.group(`data-timing-trace="${kind}"`, () => {
             if (points.length === 1) canvas.ellipse(points[0]!, 6, 6, traceKey, true);
-            else canvas.line(points, traceKey, kind === 'gap');
+            else canvas.line(points, traceKey, kind === 'gap', style);
           });
         });
       });
