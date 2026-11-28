@@ -1,5 +1,6 @@
 import { TextPageStyles, isPageStyleDirective } from './text-page-style.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
+import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing, isExportSizingDirective } from './text-export-size.js';
 import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
@@ -38,7 +39,9 @@ function branchTail(id: string, fallback: 'true' | 'false', location: SourceLoca
 export function workflowFamily(lines: readonly string[]): WorkflowFamily | undefined {
   for (const raw of lines) {
     const value = raw.trim();
-    if (!value || value.startsWith("'") || /^@startuml$/i.test(value) || isUmlEditionDeclaration(value) || isExportSizingDirective(value) || isPageStyleDirective(value) || directions.has(value.toLowerCase())) continue;
+    if (!value || value.startsWith("'") || /^@startuml$/i.test(value) || isUmlEditionDeclaration(value) ||
+        isExportSizingDirective(value) || isPageStyleDirective(value) || isMainframeDirective(value) ||
+        directions.has(value.toLowerCase())) continue;
     const explicit = workflowHeader.exec(value)?.[1]?.toLowerCase();
     if (explicit === 'flowchart' || explicit === 'activity') return explicit;
     // A leading colon followed by an actor delimiter can start a Use Case
@@ -56,6 +59,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const sizing = new TextExportSizing(lines, sourceMap);
   const pageStyles = new TextPageStyles(lines, sourceMap, { workflowMargin: true });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
+  const mainframe = new TextMainframe(lines, sourceMap);
   let tails: Tail[] = [];
   const conditionals: Conditional[] = [];
   const diagnostics: Diagnostic[] = [];
@@ -132,6 +136,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     if (annotationEnd !== undefined) {
       if (annotations.error) return { ok: false, diagnostics: [annotations.error] };
       index = annotationEnd;
+      continue;
+    }
+    if (mainframe.read(value, location)) {
+      if (mainframe.error) return { ok: false, diagnostics: [mainframe.error] };
       continue;
     }
     const header = workflowHeader.exec(value);
@@ -223,7 +231,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...annotations.fields, ...documentStyle, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
+    ok: true, input: { version: 1, type, nodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }

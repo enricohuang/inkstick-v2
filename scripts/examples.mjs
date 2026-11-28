@@ -20,6 +20,7 @@ const examples = new Map([
   ['document-annotations', 'document-annotations.ink'],
   ['document-cover', 'document-cover.ink'],
   ['document-mainframe', 'document-mainframe.json'],
+  ['document-mainframe-source', 'document-mainframe.ink'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

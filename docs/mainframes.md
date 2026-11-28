@@ -30,3 +30,16 @@ Render the [framed Class example](../examples/document-mainframe.json).
 npm run build
 npm run examples -- document-mainframe
 ```
+
+Use `mainframe LABEL` in compact source. A structural `newpage`
+starts a fresh heading. Sequence logical views share the interaction
+heading. A spaced Sequence command consumes its label, including
+arrow-looking text. Use `mainframe->Dock: Move` to send a message from
+a lifeline named `mainframe`.
+
+The [compact Class example](../examples/document-mainframe.ink) uses
+an emphasized heading and keeps the caption outside the frame.
+
+```sh
+npm run examples -- document-mainframe-source
+```

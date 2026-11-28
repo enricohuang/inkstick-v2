@@ -1,6 +1,7 @@
 import { TextPageStyles } from './text-page-style.js';
 import { closingReference, outsideReferenceBodies, participantIdentifier, readReferenceHeader } from './text-sequence-reference.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
+import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
@@ -32,6 +33,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const reservedIds = new Set<string>();
   for (const raw of outsideReferenceBodies(outsideDocumentAnnotations(lines))) {
     const line = raw.trim();
+    if (isMainframeDirective(line)) continue;
     const actor = declaration.exec(line)?.[2] ?? alias.exec(line)?.[3];
     if (actor) reservedIds.add(actor);
     const send = signal.exec(line);
@@ -61,6 +63,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const sizing = new TextExportSizing(lines, sourceMap, true);
   const pageStyles = new TextPageStyles(lines, sourceMap);
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
+  const mainframe = new TextMainframe(lines, sourceMap);
 
   const append = (event: SequenceEventInput, location: SourceLocation): string => {
     const frame = frames.at(-1);
@@ -133,6 +136,12 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     if (annotationEnd !== undefined) {
       if (annotations.error) return { ok: false, diagnostics: [annotations.error] };
       index = annotationEnd;
+      continue;
+    }
+    // A spaced command owns its whole label, even when it starts with
+    // an arrow. A joined sender such as mainframe->Dock is a message.
+    if (mainframe.read(line, location)) {
+      if (mainframe.error) return { ok: false, diagnostics: [mainframe.error] };
       continue;
     }
 
@@ -315,7 +324,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }, lines)));
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...annotations.fields, ...documentStyle, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
+    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
     sourceMap, diagnostics, sourceStyleFamily: 'sequence',
   };
 }

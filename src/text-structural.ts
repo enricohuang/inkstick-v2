@@ -1,5 +1,6 @@
 import { TextPageStyles } from './text-page-style.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
+import { TextMainframe } from './text-mainframe.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
 import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
@@ -107,6 +108,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const sizing = new TextExportSizing(lines, sourceMap);
   const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
+  const mainframe = new TextMainframe(lines, sourceMap);
+  const descriptionReader = ['component', 'deployment', 'use-case', 'package'].includes(type);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const scope: { index: number; location: SourceLocation }[] = [];
@@ -287,6 +290,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (annotationEnd !== undefined) {
       if (annotations.error) return { ok: false, diagnostics: [annotations.error] };
       index = annotationEnd;
+      continue;
+    }
+    // Classifier and State readers can use mainframe as a relationship
+    // endpoint. Description readers give the spaced command precedence.
+    if (((descriptionReader && !mixingDirective) || !relationship.test(value)) && mainframe.read(value, location)) {
+      if (mainframe.error) return { ok: false, diagnostics: [mainframe.error] };
       continue;
     }
     const style = readComponentStyle(lines, index);
@@ -568,7 +577,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   const placement = lowerLegacyImplementationPlacement({
-    version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...documentStyle, ...(exportOptions && { exportOptions }),
+    version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(exportOptions && { exportOptions }),
     ...(umlVersion !== undefined && { umlVersion }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });
