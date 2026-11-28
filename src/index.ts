@@ -345,3 +345,8 @@ export {
   type NativeTimingOptions, type NativeTimingDescription, type NativeTimingEvent,
   type NativeTimingObservation, type NativeTimingExpression, type NativeTimingConstraint, type NativeTimingLiteral,
 } from './semantic/native-timing.js';
+export {
+  projectNativeTimingView, type NativeTimingViewOptions, type NativeTimingViewProjection,
+  type NativeTimingLifelineBinding, type NativeTimingSampleBinding, type NativeTimingSegmentBinding,
+  type NativeTimingAnnotationBinding, type NativeTimingMessageBinding, type NativeTimingInvariantOrderFact,
+} from './semantic/project-timing.js';

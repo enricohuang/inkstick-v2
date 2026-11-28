@@ -48,6 +48,29 @@ export function nativeTimingLiteral(
 ): NativeTimingLiteral {
   return { element, kind, ...parseExactTimingNumber(text, access) };
 }
+export function subtractExactTimingNumbers(
+  left: ExactTimingNumber,
+  right: ExactTimingNumber,
+  spend: (amount?: number) => void,
+): ExactTimingNumber {
+  const scale = Math.max(left.scale, right.scale);
+  spend(scale - Math.min(left.scale, right.scale) + 1);
+  let coefficient =
+      BigInt(left.coefficient) * 10n ** BigInt(scale - left.scale) -
+      BigInt(right.coefficient) * 10n ** BigInt(scale - right.scale),
+    reducedScale = scale;
+  if (coefficient === 0n) return { coefficient: '0', scale: 0, text: '0' };
+  while (coefficient % 10n === 0n) {
+    spend();
+    coefficient /= 10n;
+    reducedScale--;
+  }
+  return {
+    coefficient: coefficient.toString(),
+    scale: reducedScale,
+    text: coefficient.toString() + (reducedScale === 0 ? '' : 'e' + String(-reducedScale)),
+  };
+}
 export function compareNativeTimingLiterals(
   left: ExactTimingNumber,
   right: ExactTimingNumber,

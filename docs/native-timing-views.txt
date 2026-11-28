@@ -19,3 +19,21 @@ The prose explains Duration firstEvent positionally. The normative XMI
 ptc/18-01-01 gives event ordering separately and defines firstEvent as an
 unordered, unique Boolean property. Inspection preserves both forms.
 https://www.omg.org/spec/UML/20161101/UML.xmi
+
+EXPLICIT TIMING VIEWS
+
+    node examples/semantic/locker-timing-view.mjs
+    node examples/semantic/locker-timing-view.mjs --svg > timing.svg
+
+Pass projectNativeTimingView a workspace, a kind "timing" view and its
+qualified Interaction. The timingView version 1 data names the window,
+unit, visible Lifelines and exact sample times. Samples bind actual native
+points or an explicit start or finish for an extended event. The diagram
+uses coordinates relative to the window's origin and the result keeps
+exact authored decimal strings and role bindings.
+
+Use explicit positive segments to display a StateInvariant caption across
+an interval. Point samples remain point notes, and the gaps between
+segments stay visible. Bind Duration constraints and observations through
+their actual event roles. Numeric views require finite, consistent sample
+values within the window and any selected closed bounds.

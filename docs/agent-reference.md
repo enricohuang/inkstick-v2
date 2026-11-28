@@ -331,3 +331,11 @@ Use `notes` with a track ID and an `at` point to label a sample. Set
 For a manual ruler, give `timeTicks` numeric `at` positions and optional
 text labels. Labels can show exact decimals independently of plot spacing.
 [Exact ruler example](../examples/timing-exact-captions.json)
+
+### Native Timing views
+
+For a native Timing view, define exact time strings and qualified samples
+in `timingView`. Add positive segments only where the view should draw
+a StateInvariant as an interval. The output retains exact role bindings
+and uses relative measured chart positions.
+[Native Timing view](../examples/semantic/locker-timing-view.mjs)
