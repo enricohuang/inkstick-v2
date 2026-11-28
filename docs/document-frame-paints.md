@@ -163,3 +163,16 @@ npm run examples -- document-style-rules
 ```
 
 [Reusable annotation example](../examples/document-style-rules.json)
+
+Compact source accepts `BackgroundColor`, `LineColor`, `LineThickness`,
+and `LineStyle` in a `<style>` block for `title`, `header`, `footer`,
+`caption`, and `legend` frames. A family scope can select its legend.
+Backgrounds and strokes can use two-stop gradients. For gaps, `LineStyle`
+accepts two lengths such as `6-2`. These declarations compile to the
+same canonical `-frame` rules. [PlantUML stylesheet properties](https://plantuml.com/style-evolution)
+
+```sh
+npm run examples -- document-frames-source
+```
+
+[Compact frame example](../examples/document-frames-source.ink)

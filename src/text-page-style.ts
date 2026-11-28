@@ -1,4 +1,5 @@
 import { backgroundValue } from './text-colors.js';
+import { annotationFramePaint, annotationRole, type AnnotationRole } from './text-annotation-paint.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type PageStyle, type StyleRule } from './model.js';
@@ -162,13 +163,22 @@ export class TextPageStyles {
     const family = parents.length === 1 && Object.hasOwn(diagramScopes, parents[0]!) ? diagramScopes[parents[0]!] : undefined;
     const key = property[1]!, value = property[2]!;
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
-    if (names.at(-1) === 'document' && key.toLowerCase() === 'margin') {
+    const role = names.at(-1)!;
+    if (annotationRole(role)) {
+      if (parents.length && (!family || role !== 'legend')) {
+        this.warning(`Style ${scopes.join(' ')} ${key} has no metadata effect in this scope.`, location);
+        return;
+      }
+      this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
+      return;
+    }
+    if (role === 'document' && key.toLowerCase() === 'margin') {
       if (parents.length)
         this.warning(`Style ${scopes.join(' ')} ${key} has no native spacing effect on this role.`, location);
       else this.assignMargin(value, location, valueLocation);
       return;
     }
-    if (names.at(-1) !== 'document' || (parents.length && !family)) {
+    if (role !== 'document' || (parents.length && !family)) {
       this.warning(`Style selector ${scopes.join(' ')} has no implemented effect.`, location);
       return;
     }
@@ -182,6 +192,38 @@ export class TextPageStyles {
       return;
     }
     this.assignBackground(value, false, location, valueLocation, family);
+  }
+
+  private assignAnnotationPaint(role: AnnotationRole, scopes: readonly string[], key: string, value: string,
+    location: SourceLocation, valueLocation: SourceLocation, family?: readonly DiagramType[]): void {
+    const parsed = annotationFramePaint(key.toLowerCase(), value);
+    if (!parsed) {
+      this.warning(`Style ${scopes.join(' ')} ${key} has no supported annotation effect.`, location);
+      return;
+    }
+    if ('error' in parsed) {
+      const at = { ...location, column: location.column + (parsed.offset ?? 0) };
+      this.error = parsed.error === 'syntax' ? this.syntax(parsed.message, at)
+        : withSourceContext({ severity: 'error', code: 'text-unsupported', path: '$', message: parsed.message, location: at,
+          hint: 'Use a finite width or a literal stroke color with optional finite dash and gap lengths.' }, this.lines);
+      return;
+    }
+    if (parsed.warning) this.warning(parsed.warning, location);
+    const target = `${role}-frame` as const;
+    for (const diagram of family ?? [undefined]) {
+      const style = { ...parsed.style };
+      if (style.color !== undefined && style.strokeGradient === undefined && this.rules.some(rule =>
+        rule.selector.target === target && (!rule.selector.diagram || !diagram || rule.selector.diagram === diagram)
+        && 'strokeGradient' in rule.style && rule.style.strokeGradient)) style.strokeGradient = null;
+      const path = `styleRules.${this.rules.length}`;
+      this.rules.push({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style });
+      this.map[path] = location;
+      for (const field of Object.keys(style)) this.map[`${path}.style.${field}`] = valueLocation;
+      const paint = style.strokeGradient ? 'strokeGradient' : 'background';
+      parsed.stopOffsets?.forEach((offset, index) => {
+        this.map[`${path}.style.${paint}.${index ? 'to' : 'from'}`] = { ...valueLocation, column: valueLocation.column + offset };
+      });
+    }
   }
 
   private assignBackground(value: string, literalHex: boolean, location: SourceLocation, valueLocation: SourceLocation,
