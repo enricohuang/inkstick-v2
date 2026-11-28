@@ -37,3 +37,13 @@ an interval. Point samples remain point notes, and the gaps between
 segments stay visible. Bind Duration constraints and observations through
 their actual event roles. Numeric views require finite, consistent sample
 values within the window and any selected closed bounds.
+
+ATOMIC TIMING EDITS
+
+    node examples/semantic/locker-timing-edit.mjs
+
+Select one or more {view, interaction} pairs in
+NativeTimingWorkspaceRepository. Stage model changes and repairs to each
+view's exact sample data in the same transaction. The repository publishes
+the revision only after every selected Timing view passes under the
+shared work allowance.

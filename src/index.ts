@@ -350,3 +350,8 @@ export {
   type NativeTimingLifelineBinding, type NativeTimingSampleBinding, type NativeTimingSegmentBinding,
   type NativeTimingAnnotationBinding, type NativeTimingMessageBinding, type NativeTimingInvariantOrderFact,
 } from './semantic/project-timing.js';
+export {
+  projectNativeTimingViews, NativeTimingWorkspaceRepository,
+  type NativeTimingViewSelection, type NativeTimingViewSetOptions, type NativeTimingViewSetProjection,
+  type NativeTimingWorkspaceOptions,
+} from './semantic/timing-workspace.js';
