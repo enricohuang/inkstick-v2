@@ -15,9 +15,18 @@ export type * from './native-authoring-types.js';
 const selectorSchema = z.strictObject({
   end: authoringReferenceSchema, occurrence: authoringAliasSchema,
 });
+const sequenceIntentSchema = z.strictObject({
+  version: z.literal(1),
+  lifelineOrder: z.array(authoringReferenceSchema).max(10000).optional(),
+  linearizations: z.array(z.strictObject({
+    scope: authoringReferenceSchema,
+    fragments: z.array(authoringReferenceSchema).max(10000),
+  })).max(10000).optional(),
+});
 const viewSchema = z.strictObject({
   id: authoringAliasSchema,
-  kind: z.enum(['class', 'activity', 'state']),
+  kind: z.enum(['class', 'activity', 'state', 'sequence']),
+  interactionView: sequenceIntentSchema.optional(),
   title: z.string().max(8000).optional(),
   occurrences: z.array(z.strictObject({
     alias: authoringAliasSchema,
@@ -43,6 +52,32 @@ const specification = resourceSchema.extend(sharedOptions);
 const resourcesSpecification = z.strictObject({
   ...sharedOptions, resources: z.array(resourceSchema).min(1).max(64),
 });
+
+/**
+ * Resolve explicit view order to native role identities after collecting all
+ * resources. Fragment ownership and order in the native Interaction are intact.
+ */
+function qualifySequenceIntent(
+  c: NativeAuthoringContext, intent: z.infer<typeof sequenceIntentSchema>, path: string,
+) {
+  return {
+    version: 1 as const,
+    ...(intent.lifelineOrder ? {
+      lifelineOrder: intent.lifelineOrder.map((ref, i) =>
+        c.resolve(ref, [], path + '/lifelineOrder/' + i, 'Lifeline').element),
+    } : {}),
+    ...(intent.linearizations ? {
+      linearizations: intent.linearizations.map((row, i) => {
+        const location = path + '/linearizations/' + i;
+        return {
+          scope: c.resolve(row.scope, [], location + '/scope', 'InteractionFragment').element,
+          fragments: row.fragments.map((ref, j) =>
+            c.resolve(ref, [], location + '/fragments/' + j, 'InteractionFragment').element),
+        };
+      }),
+    } : {}),
+  };
+}
 
 /** Lower typed authoring declarations into the canonical native workspace. */
 export function buildNativeUmlWorkspace(
@@ -71,8 +106,14 @@ export function buildNativeUmlWorkspace(
           'Occurrence aliases must be unique in each view.');
       aliases.add(occurrence.alias);
     }
+    if (view.interactionView && view.kind !== 'sequence')
+      c.fail('malformed-transport', 'native-authoring-interaction-view-family', path + '/interactionView',
+        'Explicit interactionView intent needs a Sequence view.');
     views.push({
       id: view.id, kind: view.kind, ...(view.title === undefined ? {} : { title: view.title }),
+      ...(view.interactionView ? {
+        interactionView: qualifySequenceIntent(c, view.interactionView, path + '/interactionView'),
+      } : {}),
       occurrences: view.occurrences.map((occurrence, index) => {
         c.spend();
         const location = path + '/occurrences/' + index;

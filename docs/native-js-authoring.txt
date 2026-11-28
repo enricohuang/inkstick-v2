@@ -116,3 +116,20 @@ An internal transition produces a State body row with its own native
 transition identity.
 
 See UML 2.5.1 §§13.4.11, 14.2.3.2–4 and 14.5.11.
+
+INTERACTIONS AND SEQUENCE
+
+    node examples/semantic/parcel-sequence-authoring.mjs
+    node examples/semantic/parcel-sequence-authoring.mjs --svg > receipt.svg
+
+Define Lifelines, ordered fragments and Messages in the Interaction.
+A Message links actual send and receive occurrences. Omitting a receive
+occurrence represents a lost Message. An execution span references its
+start and finish occurrences, which may be inside an operand.
+
+Use interactionView.lifelineOrder and interactionView.linearizations to
+select a display order over real native identities. The Sequence
+projection checks the selected order against the native facts. Refer to
+an Interaction from an InteractionUse and use passive data for guards.
+
+See UML 2.5.1 §§17.2.3.2–4, 17.12.3, 17.12.16 and 17.12.18.

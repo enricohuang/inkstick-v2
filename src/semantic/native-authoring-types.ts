@@ -308,6 +308,76 @@ export interface NativeAuthoringStateMachine extends NativeAuthoringNamed {
 export interface NativeAuthoringAnyReceiveEvent extends NativeAuthoringNamed {
   readonly kind: 'any-receive-event';
 }
+export interface NativeAuthoringInteractionValue extends NativeAuthoringNamed {
+  readonly value:
+    | NativeAuthoringLiteral
+    | NativeAuthoringEnumerationDefault
+    | NativeAuthoringOpaqueValue;
+}
+export type NativeAuthoringInteractionFragment =
+  | (NativeAuthoringNamed & {
+      readonly kind: 'state-invariant';
+      readonly covered: NativeAuthoringReference;
+      readonly invariant: NativeAuthoringNamed & {
+        readonly specification: NativeAuthoringInteractionValue;
+      };
+    })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'message-occurrence' | 'destruction-occurrence' | 'execution-occurrence';
+      readonly covered: NativeAuthoringReference;
+      readonly execution?: NativeAuthoringReference;
+    })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'behavior-execution' | 'action-execution';
+      readonly covered: NativeAuthoringReference;
+      readonly start: NativeAuthoringReference;
+      readonly finish: NativeAuthoringReference;
+      readonly behavior?: NativeAuthoringReference;
+      readonly action?: NativeAuthoringReference;
+    })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'interaction-use';
+      readonly covered: readonly NativeAuthoringReference[];
+      readonly refersTo: NativeAuthoringReference;
+      readonly arguments?: readonly NativeAuthoringInteractionValue[];
+    })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'combined-fragment';
+      readonly operator: 'alt' | 'opt' | 'loop' | 'par';
+      readonly covered: readonly NativeAuthoringReference[];
+      readonly operands: readonly (NativeAuthoringNamed & {
+        readonly covered: readonly NativeAuthoringReference[];
+        readonly fragments: readonly NativeAuthoringInteractionFragment[];
+        readonly guard?: NativeAuthoringNamed & {
+          readonly specification: NativeAuthoringInteractionValue;
+        };
+      })[];
+    });
+export interface NativeAuthoringInteraction extends NativeAuthoringNamed {
+  readonly kind: 'interaction';
+  readonly lifelines: readonly (NativeAuthoringNamed & {
+    readonly represents?: NativeAuthoringReference;
+    readonly selector?: NativeAuthoringInteractionValue;
+  })[];
+  readonly fragments: readonly NativeAuthoringInteractionFragment[];
+  readonly messages: readonly (NativeAuthoringNamed & {
+    readonly messageSort?:
+      | 'synchCall'
+      | 'asynchCall'
+      | 'asynchSignal'
+      | 'reply'
+      | 'createMessage'
+      | 'deleteMessage';
+    readonly send?: NativeAuthoringReference;
+    readonly receive?: NativeAuthoringReference;
+    readonly signature?: NativeAuthoringReference;
+    readonly arguments?: readonly NativeAuthoringInteractionValue[];
+  })[];
+  readonly orderings?: readonly (NativeAuthoringNamed & {
+    readonly before: NativeAuthoringReference;
+    readonly after: NativeAuthoringReference;
+  })[];
+}
 export type NativeAuthoringDeclaration =
   | NativeAuthoringPackage
   | NativeAuthoringClassifier
@@ -320,7 +390,8 @@ export type NativeAuthoringDeclaration =
   | NativeAuthoringProfileApplication
   | NativeAuthoringActivity
   | NativeAuthoringStateMachine
-  | NativeAuthoringAnyReceiveEvent;
+  | NativeAuthoringAnyReceiveEvent
+  | NativeAuthoringInteraction;
 
 export interface NativeAuthoringEndSelector {
   readonly end: NativeAuthoringReference;
@@ -328,7 +399,15 @@ export interface NativeAuthoringEndSelector {
 }
 export interface NativeAuthoringView {
   readonly id: string;
-  readonly kind: 'class' | 'activity' | 'state';
+  readonly kind: 'class' | 'activity' | 'state' | 'sequence';
+  readonly interactionView?: {
+    readonly version: 1;
+    readonly lifelineOrder?: readonly NativeAuthoringReference[];
+    readonly linearizations?: readonly {
+      readonly scope: NativeAuthoringReference;
+      readonly fragments: readonly NativeAuthoringReference[];
+    }[];
+  };
   readonly title?: string;
   readonly occurrences: readonly {
     readonly alias: string;
