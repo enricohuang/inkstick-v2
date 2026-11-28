@@ -323,3 +323,11 @@ Use `{kind: "gap"}` for an interval whose state is unspecified and
 `{kind: "hidden"}` to omit the trace for an interval. Put either value
 in `initial` or in a change's `state` and keep the same time domain.
 [Observer coverage example](../examples/timing-gaps.json)
+
+### Timing samples and ruler captions
+
+Use `notes` with a track ID and an `at` point to label a sample. Set
+`position: "top"` or `"bottom"` and choose a plain or folded box.
+For a manual ruler, give `timeTicks` numeric `at` positions and optional
+text labels. Labels can show exact decimals independently of plot spacing.
+[Exact ruler example](../examples/timing-exact-captions.json)

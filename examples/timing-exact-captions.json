@@ -1,0 +1,22 @@
+{
+  "type": "timing",
+  "title": "Pickup observations on an exact ruler",
+  "seed": 37,
+  "duration": 8,
+  "unit": "artifact ticks",
+  "timeAxis": "manual",
+  "timeTicks": [
+    { "at": 0, "label": "9007199254740993.000" },
+    { "at": 2, "label": "9007199254740995.000" },
+    { "at": 2.125, "label": "9007199254740995.125" },
+    { "at": 8, "label": "9007199254741001.000" }
+  ],
+  "tracks": [
+    { "id": "door", "label": "Door condition", "states": ["locked", "releasing"], "initial": "locked", "changes": [{ "at": 2.125, "state": "releasing" }] }
+  ],
+  "notes": [
+    { "track": "door", "at": 2, "label": "Challenge received", "shape": "plain" },
+    { "track": "door", "at": 2.125, "label": "Age < limit", "shape": "folded" },
+    { "track": "door", "at": 6, "label": "Record the release", "position": "bottom" }
+  ]
+}

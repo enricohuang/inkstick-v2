@@ -150,3 +150,8 @@ Gaps preserve the authored time range with a dashed trace. Hidden spans
 leave the same time range clear. Solid state traces resume at the next
 authored change.
 [Observer coverage](../examples/timing-gaps.json)
+
+Timing notes anchor to authored track and time points. Manual ruler ticks
+can use exact labels independent of their plotted coordinates. The renderer
+measures the captions and stacks intersecting labels when needed.
+[Exact caption example](../examples/timing-exact-captions.json)

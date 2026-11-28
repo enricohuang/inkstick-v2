@@ -475,6 +475,7 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
         `Keep this timestamp within ${from}..${to}, or extend the declared timing window.`);
     }
   };
+  diagram.timeTicks?.forEach((tick, index) => checkTime(tick.at, `timeTicks.${index}.at`));
   const ids = new Set<string>();
   for (const [index, track] of diagram.tracks.entries()) {
     const path = `tracks.${index}`;
@@ -495,14 +496,14 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
       previous = change.at;
     }
   }
+  const checkPoint = (point: { track: string; at: number }, path: string) => {
+    if (!ids.has(point.track)) add('unknown-track', `${path}.track`, `Unknown track "${point.track}".`);
+    checkTime(point.at, `${path}.at`);
+  };
   for (const key of ['constraints', 'messages'] as const) {
     for (const [index, event] of diagram[key].entries()) {
-      for (const end of ['from', 'to'] as const) {
-        const point = event[end];
-        const path = `${key}.${index}.${end}`;
-        if (!ids.has(point.track)) add('unknown-track', `${path}.track`, `Unknown track "${point.track}".`);
-        checkTime(point.at, `${path}.at`);
-      }
+      for (const end of ['from', 'to'] as const) checkPoint(event[end], `${key}.${index}.${end}`);
     }
   }
+  diagram.notes.forEach((note, index) => checkPoint(note, `notes.${index}`));
 }

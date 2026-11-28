@@ -38,6 +38,7 @@ const examples = new Map([
   ['state-text', 'state.ink'],
   ['timing', 'timing.json'],
   ['timing-gaps', 'timing-gaps.json'],
+  ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],
   ['use-case-text', 'use-case.ink'],
 ]);

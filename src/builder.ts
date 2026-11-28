@@ -253,10 +253,10 @@ export class SequenceBuilder {
 type TimingOptions = Omit<TimingInput, 'type' | 'tracks' | 'constraints'>;
 
 export class TimingBuilder {
-  private readonly data: TimingInput & Required<Pick<TimingInput, 'constraints' | 'messages'>>;
+  private readonly data: TimingInput & Required<Pick<TimingInput, 'constraints' | 'messages' | 'notes'>>;
 
   constructor(options: TimingOptions) {
-    this.data = { ...options, type: 'timing', tracks: [], constraints: [], messages: options.messages ?? [] };
+    this.data = { ...options, type: 'timing', tracks: [], constraints: [], messages: options.messages ?? [], notes: options.notes ?? [] };
   }
 
   track(id: string, label: string, states: string[], initial: TimingInput['tracks'][number]['initial']): this {
@@ -282,6 +282,11 @@ export class TimingBuilder {
 
   message(message: NonNullable<TimingInput['messages']>[number]): this {
     this.data.messages.push(message);
+    return this;
+  }
+
+  note(note: NonNullable<TimingInput['notes']>[number]): this {
+    this.data.notes.push(note);
     return this;
   }
 

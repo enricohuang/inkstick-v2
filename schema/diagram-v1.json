@@ -1131,6 +1131,33 @@
           "type": "string",
           "maxLength": 8000
         },
+        "timeAxis": {
+          "type": "string",
+          "enum": [
+            "visible",
+            "hidden",
+            "manual"
+          ]
+        },
+        "timeTicks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 8000
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "additionalProperties": false
+          }
+        },
         "compact": {
           "type": "boolean"
         },
@@ -1381,9 +1408,44 @@
         "notes": {
           "default": [],
           "type": "array",
-          "prefixItems": [],
-          "items": false,
-          "maxItems": 0
+          "items": {
+            "type": "object",
+            "properties": {
+              "track": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+              },
+              "at": {
+                "type": "number"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "position": {
+                "default": "top",
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom"
+                ]
+              },
+              "shape": {
+                "default": "folded",
+                "type": "string",
+                "enum": [
+                  "folded",
+                  "plain"
+                ]
+              }
+            },
+            "required": [
+              "track",
+              "at",
+              "label"
+            ],
+            "additionalProperties": false
+          }
         },
         "highlights": {
           "default": [],

@@ -326,17 +326,25 @@ export const TimingTrackSchema = z.strictObject({
 export type TimingTrack = z.infer<typeof TimingTrackSchema>;
 export const TimingMessageSchema = z.strictObject({ from: TimingPointSchema, to: TimingPointSchema, label: text.default('') });
 export type TimingMessage = z.infer<typeof TimingMessageSchema>;
+export const TimingNoteSchema = TimingPointSchema.extend({
+  label: text, position: z.enum(['top', 'bottom']).default('top'), shape: z.enum(['folded', 'plain']).default('folded'),
+});
+export type TimingNote = z.infer<typeof TimingNoteSchema>;
+export const TimingTickSchema = z.strictObject({ at: z.number(), label: text.optional() });
+export type TimingTick = z.infer<typeof TimingTickSchema>;
 export const TimingSchema = z.strictObject({
   ...common,
   type: z.literal('timing'),
   startTime: z.number().optional(),
   duration: z.number().nonnegative(),
   unit: text.default('ms'),
+  timeAxis: z.enum(['visible', 'hidden', 'manual']).optional(),
+  timeTicks: z.array(TimingTickSchema).optional(),
   compact: z.boolean().optional(),
   tracks: z.array(TimingTrackSchema).min(1),
   constraints: z.array(z.strictObject({ from: TimingPointSchema, to: TimingPointSchema, label: text })).default([]),
   messages: z.array(TimingMessageSchema).default([]),
-  notes: z.tuple([]).default([]),
+  notes: z.array(TimingNoteSchema).default([]),
   highlights: z.tuple([]).default([]),
 });
 export type TimingDiagram = z.infer<typeof TimingSchema>;
