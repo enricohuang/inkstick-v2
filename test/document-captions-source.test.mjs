@@ -21,9 +21,10 @@ test('Placed and multiline fields retain trimmed rows, blank lines and physical 
   const result=compileText(source);
   assert.ok(result.ok);
   assert.deepEqual(result.input.legend,{text:'One\nTwo\n',position:'top',alignment:'right'});
-  assert.deepEqual(result.input.caption,{text:'Figure 1\nSecond\\nLiteral',alignment:'center'});
+  assert.deepEqual(result.input.caption,{text:'Figure 1\nSecond\nLiteral',alignment:'center'});
   assert.deepEqual(result.sourceMap['legend.text.$display.1'], {line:3,column:5});
   assert.deepEqual(result.sourceMap['caption.text.$display.1'], {line:8,column:1});
+  assert.deepEqual(result.sourceMap['caption.text.$display.2'], {line:8,column:9});
   assert.deepEqual(result.sourceMap['legend.position'], {line:1,column:1});
   const blank = parseDiagram(graph('caption\n\nend caption'));
   assert.equal(blank.caption.text,'');

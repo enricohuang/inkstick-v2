@@ -24,8 +24,19 @@ const backslashEscapes: Record<string, string> = { '\\': '\\', n: '\n', l: '\n',
 const alignmentControl: Readonly<Record<string, DisplayAlignment['value']>> = {
   [sourceDisplayControls.left]: 'left', [sourceDisplayControls.right]: 'right',
 };
+const literalControl: Readonly<Record<string, string>> = {
+  [sourceDisplayControls.left]: '\\l', [sourceDisplayControls.right]: '\\r',
+};
+const codeControl: Readonly<Record<string, string>> = {
+  ...literalControl,
+  [sourceDisplayControls.newline]: '↵',
+  [sourceDisplayControls.backslash]: '\\',
+  [sourceDisplayControls.tab]: '\\t',
+};
 
-export function readInlineDisplay(token: string, at: SourceLocation, quoted = false): InlineDisplay {
+export function readInlineDisplay(
+  token: string, at: SourceLocation, quoted = false, mode: 'caption' | 'literal' | 'code' = 'caption',
+): InlineDisplay {
   const raw = quoted ? token.slice(1, -1) : token;
   const location = { ...at, column: at.column + Number(quoted) };
   let text = '';
@@ -38,18 +49,20 @@ export function readInlineDisplay(token: string, at: SourceLocation, quoted = fa
     const control = alignmentControl[value];
     // PlantUML display alignment follows the final control in the
     // caption, including the rows already accumulated before it.
-    if (control) {
+    if (mode === 'code') value = codeControl[value] ?? value;
+    else if (mode === 'literal' && control) value = literalControl[value]!;
+    else if (control) {
       alignment = { value: control, location: { ...location, column } };
       value = control === 'left' ? '\n' : '\r';
     } else if (value === sourceDisplayControls.newline) value = '\n';
     else if (value === sourceDisplayControls.tab) value = '\t';
     else if (value === sourceDisplayControls.backslash) {
-      if (raw[index + 1] === 't') {
+      if (mode === 'caption' && raw[index + 1] === 't') {
         value = '\t';
         index++;
       } else value = '\\';
     }
-    else if (value === '\\') {
+    else if (mode === 'caption' && value === '\\') {
       const next = raw[index + 1];
       if (next === '"' && quoted) {
         value = next;
@@ -66,7 +79,9 @@ export function readInlineDisplay(token: string, at: SourceLocation, quoted = fa
     text += value;
     if (value === '\r' || value === '\n') {
       if (!(carriage && value === '\n')) columns.push([]);
-    } else columns.at(-1)!.push(column);
+    } else {
+      for (let offset = 0; offset < value.length; offset++) columns.at(-1)!.push(column);
+    }
     carriage = value === '\r';
   }
   return {

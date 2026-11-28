@@ -105,3 +105,23 @@ left- and right-aligned branches in the same combined fragment.
 ```sh
 npm run examples -- sequence-guard-alignment
 ```
+
+## Multiline document text
+
+In multiline titles, headers, footers and captions, display controls
+also apply across the physical rows. The last text alignment applies
+to the complete block.
+
+Multiline legends preserve legacy backslash spellings as text and use
+`%n()` for a display row. Fenced code keeps indentation relative to the
+surrounding source block. In those fences `%n()` displays a return
+symbol and the other controls use readable backslash spellings.
+[PlantUML Common commands](https://plantuml.com/commons) · [PlantUML Creole](https://plantuml.com/creole)
+
+The [shipping register](../examples/document-caption-bodies.ink)
+includes a multiline title, literal legend text and an indented code
+sample.
+
+```sh
+npm run examples -- document-caption-bodies
+```

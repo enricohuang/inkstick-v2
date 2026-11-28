@@ -186,6 +186,16 @@ test('MCP preserves each CombinedFragment operand caption alignment', async () =
   assert.deepEqual(result.structuredContent.model, parseText(diagram));
 });
 
+test('MCP preserves multiline document captions and literal code control spellings', async () => {
+  const diagram = ['title', 'North%right_align()Gate', 'end title', 'legend', '<code>',
+    'item%n()entry', '</code>', 'end legend', 'class Parcel'].join('\n');
+  const result = await call('render', { diagram, format: 'svg' });
+  assert.equal(result.isError, undefined);
+  assert.equal(result.structuredContent.model.title, 'North\rGate');
+  assert.equal(result.structuredContent.model.legend.text, '<code>\nitem↵entry\n</code>');
+  assert.deepEqual(result.structuredContent.model, parseText(diagram));
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});

@@ -18,6 +18,28 @@ const command = /^(?:(left|center|right)\s+)?(title|header|footer|caption|legend
 const closer = /^end\s*(title|header|footer|caption|legend)$/i;
 const wrapper = /^@enduml(?:\s|$)/i;
 
+/** PlantUML Common commands and Creole code blocks. Common indentation
+ * belongs to source transport. Keep code indentation after that margin
+ * and render its display commands as readable literal characters.
+ * https://plantuml.com/commons
+ * https://plantuml.com/creole */
+function documentBody(rows: readonly { raw: string; line: number }[], role: Role): InlineDisplay[] {
+  const common = rows.reduce((margin, { raw }) => raw.trim()
+    ? Math.min(margin, raw.length - raw.trimStart().length) : margin, Infinity);
+  let code = false;
+  return rows.map(({ raw, line }) => {
+    const trimmed = raw.trim();
+    const fence = trimmed === '<code>' || trimmed === '</code>';
+    const indent = !fence && (code || trimmed.startsWith('|_')) ? Math.min(common, raw.length)
+      : raw.length - raw.trimStart().length;
+    const value = !fence && (code || trimmed.startsWith('|_')) ? raw.slice(indent) : trimmed;
+    const display = readInlineDisplay(value, { line, column: indent + 1 }, false,
+      code && !fence ? 'code' : role === 'legend' ? 'literal' : 'caption');
+    if (fence) code = trimmed === '<code>';
+    return display;
+  });
+}
+
 /** PlantUML “Common commands”, Title, Footer and header, and Legend.
  * Only an exact placement phrase opens a legend body; a colon makes
  * the following phrase literal. Alignment prefixes belong to margins.
@@ -116,33 +138,35 @@ export class TextDocumentAnnotations {
       ...location, column: location.column + open.error.column,
     }, `Use ${open.role} followed by display text, or open a multiline block.`);
 
-    const rows: { text: string; at: SourceLocation }[] = [];
+    let body: InlineDisplay[];
     let end = index;
-    let inline: InlineDisplay | undefined;
     if (open.value) {
-      inline = readInlineDisplay(open.value.text, { ...location, column: location.column + open.value.column });
-      inline.text.split(/\r\n|\r|\n/).forEach((text, row) => rows.push({ text, at: inline!.rows[row]! }));
+      body = [readInlineDisplay(open.value.text, { ...location, column: location.column + open.value.column })];
     } else {
+      const rows: { raw: string; line: number }[] = [];
       end++;
       while (end < this.lines.length && closingRole(this.lines[end]!.trim()) !== open.role) {
         const raw = this.lines[end]!, text = raw.trim();
         if (wrapper.test(text)) break;
-        if (!text.startsWith("'")) rows.push({ text, at: { line: end + 1, column: raw.length - raw.trimStart().length + 1 } });
+        if (!text.startsWith("'")) rows.push({ raw, line: end + 1 });
         end++;
       }
       if (end === this.lines.length || wrapper.test(this.lines[end]!.trim()))
         return this.fail(index, `Unclosed ${open.role} block.`, location, `Add end ${open.role} on its own line.`);
       if (!rows.length) return this.fail(index, `${open.role} needs display text.`, location, 'Include at least one display row.');
+      body = documentBody(rows, open.role);
     }
 
     const path = open.role === 'title' ? 'title' : `${open.role}.text`;
     const previous = this.fields[open.role];
     const oldRows = (typeof previous === 'string' ? previous : previous?.text)?.split(/\r\n|\r|\n/).length ?? 0;
     for (let offset = 0; offset < oldRows; offset++) delete this.map[`${path}.$display.${offset}`];
-    for (const [offset, row] of rows.entries()) this.map[`${path}.$display.${offset}`] = row.at;
+    // A row-ending CR joins the physical LF separator as one break.
+    const origins = body.flatMap(({ text, rows }, row) => text.endsWith('\r') && row + 1 < body.length ? rows.slice(0, -1) : rows);
+    for (const [offset, row] of origins.entries()) this.map[`${path}.$display.${offset}`] = row;
     this.map[open.role] = location;
-    const content = inline?.text ?? rows.map(row => row.text).join('\n');
-    const alignment = inline?.alignment;
+    const content = body.map(row => row.text).join('\n');
+    const alignment = body.reduce<InlineDisplay['alignment']>((current, row) => row.alignment ?? current, undefined);
     if (open.role === 'title') {
       this.fields.title = content;
       delete this.map['titleStyle.text.alignment'];
@@ -155,7 +179,7 @@ export class TextDocumentAnnotations {
     this.map[`${open.role}.alignment`] = location;
     // The block field starts at its first physical row. Display entries
     // locate tokens within that row after removing source indentation.
-    this.map[path] = inline?.location ?? { ...rows[0]!.at, column: 1 };
+    this.map[path] = open.value ? body[0]!.location : { ...body[0]!.location, column: 1 };
     // The annotation command positions its box. A caption control
     // aligns the rows within that box and does not move the box.
     const field = `${open.role}.textAlignment`;
