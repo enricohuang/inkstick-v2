@@ -59,6 +59,12 @@ adapts `packages/element/src/shape.ts` and
 The adapter takes measured primitives and leaves UML endpoints to the diagram
 renderer.
 
+Editable scene export follows the public Excalidraw v2 file format and
+the MIT element, serialization, and constant references at the same
+revision. The separate optional reader stays outside the package.
+[Excalidraw file format](https://plus.excalidraw.com/docs/sdk/codebase/json-schema) ·
+[Scene provenance](third_party/excalidraw/scene-provenance.json)
+
 Frame outlines in the Excalidraw style use selected Open Color shades from
 `COLOR_PALETTE` in `packages/common/src/colors.ts` at the same revision.
 Open Color copyright © 2016 heeyeun. Its MIT text and exact sources are

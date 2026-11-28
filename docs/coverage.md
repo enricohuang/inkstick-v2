@@ -44,6 +44,9 @@ and PNG scale changes the pixel dimensions of that scene.
 
 The families offer the `inkstick` and `excalidraw` rendering backends for SVG
 and PNG. Each backend carries its own font measurements into layout and paint.
+The SVG scene can also be converted into editable Excalidraw objects, with
+localized artwork for paints the editor cannot represent directly.
+[Editable scene walkthrough](excalidraw-scenes.md)
 
 The stdio MCP server exposes notation discovery, diagram schema, validation,
 and SVG/PNG rendering for the registered diagram families. It also exposes

@@ -1,0 +1,29 @@
+{
+  "implementation": "Original Inkstick SVG-to-scene exporter; no editor/parser/test implementation copied",
+  "fileVersion": 2,
+  "references": [
+    "https://docs.excalidraw.com/docs/codebase/json-schema",
+    "https://docs.excalidraw.com/docs/@excalidraw/excalidraw/api/utils/export"
+  ],
+  "typeReference": {
+    "repository": "https://github.com/excalidraw/excalidraw",
+    "commit": "ed10ac7dca7e40f3f4a31269b4bfba980d0db41e",
+    "paths": [
+      "packages/element/src/types.ts",
+      "packages/excalidraw/data/json.ts",
+      "packages/common/src/constants.ts"
+    ],
+    "license": "MIT; complete notice in LICENSE",
+    "sha256": {
+      "packages/element/src/types.ts": "ae55b7f4e5e62aa33c36ae54c26b34e7c5853c0a4bb9accbf384a635b4070ef4",
+      "packages/excalidraw/data/json.ts": "d38e58836b569507a40f6f3a745d600c589202a43627762ee7a578331a3d514d",
+      "packages/common/src/constants.ts": "be5c14d191f218a77dad05f62127d7f846ed9a80c7151c26ebb8798df1c83f66"
+    }
+  },
+  "reader": {
+    "package": "@excalidraw/excalidraw",
+    "version": "0.18.1",
+    "integrity": "sha512-6i5Gt7IDTOH//qa0Z315Ly5iVRhjWpu2whrlQFqkuwrkKUWgRsMk0P5qdE7bpyDpai7jeLeWYkyj1eVAfni1lw==",
+    "location": "External optional reader workspace; not an Inkstick dependency or packaged asset"
+  }
+}

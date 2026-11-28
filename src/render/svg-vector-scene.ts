@@ -1,7 +1,7 @@
 import type { Element } from '@xmldom/xmldom';
 import { supportedHyperlinkTarget } from '../hyperlinks.js';
 import { svgBundledFonts, svgFontFamily } from './svg-fonts.js';
-import { intersectBoxes, pathBounds, readSvgPath, rectangle, svgShape, unionBoxes, type Segment } from './svg-path.js';
+import { intersectBoxes, pathBounds, readSvgPath, rectangle, svgShape, transformPath, unionBoxes, type Segment } from './svg-path.js';
 import {
   apply, children, compose, identity, readStaticSvg, svgColorHex, svgLength, svgNumbers, svgResourceStyle, svgStyle, svgTransform, svgViewport, translate,
   type Box, type Matrix, type SvgStyle,
@@ -131,15 +131,6 @@ function vectorPaint({ style, matrix }: Scope, ids: ReadonlyMap<string, Element>
     cap: cap === 'round' || cap === 'square' ? cap : 'butt',
     dash: dash.map(length => length * penScale), dashOffset: svgLength(style['stroke-dashoffset'], 0) * penScale,
   };
-}
-
-function transformPath(path: readonly Segment[], matrix: Matrix): Segment[] {
-  return path.map(segment => {
-    if (segment.kind === 'close') return segment;
-    if (segment.kind === 'cubic') return { kind: 'cubic', first: apply(segment.first, matrix),
-      second: apply(segment.second, matrix), end: apply(segment.end, matrix) };
-    return { kind: segment.kind, end: apply(segment.end, matrix) };
-  });
 }
 
 function clipFor(path: Segment[], matrix: Matrix, rule: VectorClip['rule'] = 'nonzero'): VectorClip | undefined {

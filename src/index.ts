@@ -31,6 +31,12 @@ export {
   type VdxOptions, type VdxViewport, type VdxResult, type VdxRenderResult, type VdxFallback,
 } from './render/vdx.js';
 export { iterateVdxDocuments, renderVdxDocuments } from './render/vdx-documents.js';
+export { svgToExcalidraw } from './render/excalidraw-scene.js';
+export {
+  excalidrawMimeType, maxSceneBytes, maxSceneElements, maxScenePoints,
+  type ExcalidrawElement, type ExcalidrawFile, type ExcalidrawOptions, type ExcalidrawResult,
+  type ExcalidrawScene, type ExcalidrawSidecar, type SceneFallback,
+} from './render/excalidraw-file.js';
 export { imageMapMimeType, renderImageMap, renderMappedPng, svgToImageMap,
   type ImageMapArea, type ImageMapOptions, type ImageMapRenderResult, type ImageMapResult, type MappedPngResult,
 } from './render/image-map.js';

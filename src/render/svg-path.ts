@@ -4,6 +4,15 @@ import type { Element } from '@xmldom/xmldom';
 export type Segment = { kind: 'move' | 'line'; end: Point } |
   { kind: 'cubic'; first: Point; second: Point; end: Point } | { kind: 'close' };
 
+export function transformPath(path: readonly Segment[], matrix: Matrix): Segment[] {
+  return path.map(segment => {
+    if (segment.kind === 'close') return segment;
+    if (segment.kind === 'cubic') return { kind: 'cubic', first: apply(segment.first, matrix),
+      second: apply(segment.second, matrix), end: apply(segment.end, matrix) };
+    return { ...segment, end: apply(segment.end, matrix) };
+  });
+}
+
 // SVG 2 §§B.2.4–B.2.5 converts endpoint arcs into ellipse-center parameters.
 // https://www.w3.org/TR/SVG2/implnote.html#ArcConversionEndpointToCenter
 // Quarter-arc cubics are shared with the other normalized Bézier segments.

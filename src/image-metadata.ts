@@ -5,6 +5,7 @@ import { SourcePageSchema } from './model.js';
 import { pngChunk, pngSignature, readPngChunks, type PngChunk } from './png-chunks.js';
 import { RenderFingerprintSchema } from './render-fingerprint.js';
 import { decodePlantUmlSource, encodePlantUmlSource, inflateMetadata } from './source-codecs.js';
+import { maxSceneElements } from './render/excalidraw-file.js';
 
 export const maxImageBytes = 128_000_000;
 
@@ -26,11 +27,11 @@ const recordSchema = z.strictObject({
 export type DiagramMetadata = z.infer<typeof recordSchema>;
 
 function malformed(message: string): never {
-  throw new ImageMetadataError('metadata-malformed', message, 'Use an intact SVG or PNG exported with source metadata.');
+  throw new ImageMetadataError('metadata-malformed', message, 'Use an intact SVG, PNG, or Excalidraw scene exported with source metadata.');
 }
 
 function unsupported(message: string): never {
-  throw new ImageMetadataError('metadata-unsupported', message, 'Use version-1 Inkstick metadata or PlantUML image source.');
+  throw new ImageMetadataError('metadata-unsupported', message, 'Use version-1 Inkstick metadata, version-2 Excalidraw files, or PlantUML image source.');
 }
 
 function checkRecordVersion(record: unknown, subject: string): void {
@@ -170,14 +171,50 @@ function extractPng(bytes: Buffer): DiagramMetadata | undefined {
   return own !== undefined ? parseRecord(own) : native === undefined ? undefined : nativeRecord(native);
 }
 
+/** Excalidraw JSON Schema v2 exposes elements and their customData.
+ * Only a live Inkstick document carrier can supply the passive record.
+ * The editor may move the carrier or change ordinary scene elements.
+ * https://plus.excalidraw.com/docs/sdk/codebase/json-schema */
+function extractScene(text: string): DiagramMetadata | undefined {
+  let scene: unknown;
+  try { scene = JSON.parse(text); } catch { return malformed('Excalidraw scene is not valid JSON.'); }
+  if (!scene || typeof scene !== 'object' || !('type' in scene) || scene.type !== 'excalidraw')
+    return malformed('JSON input is not an Excalidraw scene.');
+  if (!('version' in scene) || scene.version !== 2) return unsupported('Excalidraw file version must be 2.');
+  if (!('elements' in scene) || !Array.isArray(scene.elements)) return malformed('Excalidraw scene has no element array.');
+  if (scene.elements.length > maxSceneElements)
+    throw new ImageMetadataError('metadata-limit', 'Excalidraw scene exceeds 100000 elements.', 'Export a smaller scene or individual pages.');
+  const records: DiagramMetadata[] = [];
+  for (const element of scene.elements) {
+    const carrier: unknown = element?.customData?.inkstick;
+    if (element?.isDeleted === true || !carrier || typeof carrier !== 'object' || !('kind' in carrier) || carrier.kind !== 'document')
+      continue;
+    if (!('version' in carrier) || carrier.version !== 1) return unsupported('Inkstick scene sidecar version must be 1.');
+    if ('metadata' in carrier && carrier.metadata !== undefined) {
+      let record: string;
+      try { record = JSON.stringify(carrier.metadata); }
+      catch {
+        throw new ImageMetadataError('metadata-limit', 'Scene metadata exceeds the supported JSON nesting.', 'Use a smaller metadata record.');
+      }
+      records.push(parseRecord(record));
+      if (records.length > 1) return malformed('Image contains ambiguous duplicate Inkstick scene metadata records.');
+    }
+  }
+  return records[0];
+}
+
+function extractText(text: string): DiagramMetadata | undefined {
+  return /^\s*\{/.test(text) ? extractScene(text.trimStart()) : extractSvg(text);
+}
+
 /** Inspect supplied image data without evaluating the XML or recovered source. */
 export function extractDiagramMetadata(image: string | Uint8Array): DiagramMetadata | undefined {
   checkMetadataSize(typeof image === 'string' ? Buffer.byteLength(image) : image.byteLength, maxImageBytes, 'Image');
-  if (typeof image === 'string') return extractSvg(image);
+  if (typeof image === 'string') return extractText(image);
   const bytes = Buffer.from(image.buffer, image.byteOffset, image.byteLength);
   return bytes.subarray(0, pngSignature.length).equals(pngSignature)
     ? extractPng(bytes)
-    : extractSvg(decodeMetadataUtf8(bytes));
+    : extractText(decodeMetadataUtf8(bytes));
 }
 
 export function extractSource(image: string | Uint8Array, { expanded = false } = {}): string {

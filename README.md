@@ -213,6 +213,8 @@ node dist/cli.js render examples/class.ink --renderer excalidraw -o output/class
 ```
 
 Use `{ renderer: 'excalidraw' }` with `renderSvg` or `renderPng` in the SDK.
+Export the measured scene as an editable `.excalidraw` file with
+`svgToExcalidraw`. [Editable scene walkthrough](docs/excalidraw-scenes.md)
 
 ## Local MCP server
 
@@ -359,6 +361,9 @@ The Excalidraw renderer uses attributed drawing and metric adaptations and an
 Excalifont derivative under its own [font license](assets/fonts/Excalifont-OFL.txt).
 Frame outlines in that style use selected Open Color shades.
 [Palette sources and notices](THIRD_PARTY_NOTICES.md#excalidraw-drawing-and-excalifont)
+
+Editable scenes follow Excalidraw's public version 2 file format and the
+pinned editor element types. [Scene provenance](third_party/excalidraw/scene-provenance.json)
 
 Native XML interchange follows the OMG XMI 2.5 PTC mapping, ptc/2014-09-21.
 The resource guide includes a two-document model you can export and import.
