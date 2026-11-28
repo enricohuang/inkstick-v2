@@ -4182,6 +4182,10 @@
                 "id": {
                   "type": "string",
                   "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                },
+                "stereotype": {
+                  "type": "string",
+                  "maxLength": 8000
                 }
               },
               "required": [
@@ -4246,6 +4250,10 @@
                 "id": {
                   "type": "string",
                   "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                },
+                "stereotype": {
+                  "type": "string",
+                  "maxLength": 8000
                 }
               },
               "required": [

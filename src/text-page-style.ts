@@ -4,7 +4,7 @@ import { annotationFontColor } from './text-foreground-paint.js';
 import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type FrameStyle, type PageStyle, type StyleRule, type TextStyle } from './model.js';
+import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type FrameStyle, type PageStyle, type StyleRule, type StyleSelector, type TextStyle } from './model.js';
 import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 
@@ -20,6 +20,8 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   timingdiagram: ['timing'],
 };
 const declaration = /^skinparam\s+(backgroundcolor|margin)(?:\s+(.*))?$/id;
+const flatAnnotationPaint = /^skinparam\s+(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle)(?:<<([^>]+)>>)?(?:\s+(.*))?$/id;
+type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 // Family detection and structural page splitting ignore stylesheet syntax.
 export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
   let inside: 'style' | 'border' | undefined;
@@ -41,7 +43,8 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
   });
 }
 
-export const isPageStyleDirective = (statement: string): boolean => declaration.test(statement) || isPageBorderDirective(statement);
+export const isPageStyleDirective = (statement: string): boolean =>
+  declaration.test(statement) || flatAnnotationPaint.test(statement) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
  * CSS 2.1 §8.3 supplies the one-to-four-value side order. This source
@@ -72,6 +75,11 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
+    const metadata = flatAnnotationPaint.exec(statement);
+    if (metadata) {
+      this.readFlatAnnotationPaint(metadata, statement.length, location);
+      return true;
+    }
     const match = declaration.exec(statement);
     if (!match) {
       const consumed = this.border.read(statement, location);
@@ -89,6 +97,31 @@ export class TextPageStyles {
       this.warning('Skinparam margin has no native box-spacing effect in this scope.', valueLocation);
     else this.assignBackground(value, true, location, valueLocation);
     return true;
+  }
+
+  /** PlantUML “Skinparam”, Changing colors and fonts. Legacy title and
+   * legend border properties lower into the same frame rules as CSS.
+   * https://plantuml.com/skinparam */
+  private readFlatAnnotationPaint(match: RegExpExecArray, length: number, location: SourceLocation): void {
+    const role = match[1]!.toLowerCase() as AnnotationRole;
+    const key = match[2]!.toLowerCase(), stereotype = match[3]?.trim(), value = match[4];
+    const valueLocation = { ...location, column: location.column + (match.indices?.[4]?.[0] ?? length) };
+    if (!value) {
+      this.error = this.syntax('A skinparam property needs a value.', valueLocation);
+      return;
+    }
+    if ((role !== 'title' && role !== 'legend') || (key !== 'backgroundcolor' && key !== 'bordercolor' && key !== 'borderthickness')) {
+      this.warning('This skinparam has no native annotation paint effect. Use a CSS annotation frame role.', location);
+      return;
+    }
+    const scope = stereotype === undefined ? {} : { stereotype };
+    if (key === 'backgroundcolor' && value.startsWith('<<')) {
+      this.warning('A detached skinparam qualifier uses the native white background fallback.', location);
+      this.recordFrame(role, { background: '#ffffff' }, location, valueLocation, scope);
+      return;
+    }
+    const parsed = this.parseFramePaint(key, value, location);
+    if (parsed) this.recordFrame(role, parsed.style, location, valueLocation, scope, parsed.stopOffsets);
   }
 
   /** PlantUML “Use styles with CSS”, Current Working Model, uses inline
@@ -225,19 +258,11 @@ export class TextPageStyles {
 
   private assignAnnotationPaint(role: AnnotationRole | 'root', scopes: readonly string[], key: string, value: string,
     location: SourceLocation, valueLocation: SourceLocation, family?: readonly DiagramType[]): void {
-    const parsed = annotationFramePaint(key.toLowerCase(), value);
+    const parsed = this.parseFramePaint(key.toLowerCase(), value, location);
     if (!parsed) {
-      this.warning(`Style ${scopes.join(' ')} ${key} has no supported annotation effect.`, location);
+      if (!this.error) this.warning(`Style ${scopes.join(' ')} ${key} has no supported annotation effect.`, location);
       return;
     }
-    if ('error' in parsed) {
-      const at = { ...location, column: location.column + (parsed.offset ?? 0) };
-      this.error = parsed.error === 'syntax' ? this.syntax(parsed.message, at)
-        : withSourceContext({ severity: 'error', code: 'text-unsupported', path: '$', message: parsed.message, location: at,
-          hint: 'Use a finite width or a literal stroke color with optional finite dash and gap lengths.' }, this.lines);
-      return;
-    }
-    if (parsed.warning) this.warning(parsed.warning, location);
     const roles = annotationsForRole(role, Boolean(family));
     for (const diagram of family ?? [undefined]) {
       const pageBackground = role === 'root' ? parsed.style.background : undefined;
@@ -248,19 +273,34 @@ export class TextPageStyles {
       // https://plantuml.com/style-evolution
       const clearsFrames = pageBackground !== undefined && !family;
       const style: FrameStyle = clearsFrames ? { background: 'transparent' } : parsed.style;
-      for (const target of roles) this.recordFrame(target, style, location, valueLocation, diagram,
+      for (const target of roles) this.recordFrame(target, style, location, valueLocation, diagram ? { diagram } : {},
         clearsFrames ? undefined : parsed.stopOffsets);
     }
   }
 
+  private parseFramePaint(key: string, value: string, location: SourceLocation) {
+    const parsed = annotationFramePaint(key, value);
+    if (!parsed) return;
+    if ('error' in parsed) {
+      const at = { ...location, column: location.column + (parsed.offset ?? 0) };
+      this.error = parsed.error === 'syntax' ? this.syntax(parsed.message, at)
+        : withSourceContext({ severity: 'error', code: 'text-unsupported', path: '$', message: parsed.message, location: at,
+          hint: 'Use a finite width or a literal stroke color with optional finite dash and gap lengths.' }, this.lines);
+      return;
+    }
+    if (parsed.warning) this.warning(parsed.warning, location);
+    return parsed;
+  }
+
   private recordFrame(role: AnnotationRole, paint: FrameStyle, location: SourceLocation, valueLocation: SourceLocation,
-    diagram?: DiagramType, stopOffsets?: [number, number]): void {
+    scope: FrameScope, stopOffsets?: [number, number]): void {
     const style = { ...paint };
     const target = `${role}-frame` as const;
     if (style.color !== undefined && style.strokeGradient === undefined && this.rules.some(rule =>
-      rule.selector.target === target && (!rule.selector.diagram || !diagram || rule.selector.diagram === diagram)
+      rule.selector.target === target && (!rule.selector.diagram || !scope.diagram || rule.selector.diagram === scope.diagram)
+      && ('stereotype' in rule.selector ? rule.selector.stereotype : undefined) === scope.stereotype
       && 'strokeGradient' in rule.style && rule.style.strokeGradient)) style.strokeGradient = null;
-    const path = this.recordRule({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style }, location);
+    const path = this.recordRule({ selector: { target, cascade: 'source-order', ...scope }, style }, location);
     for (const field of Object.keys(style)) this.map[`${path}.style.${field}`] = valueLocation;
     const field = style.strokeGradient ? 'strokeGradient' : 'background';
     stopOffsets?.forEach((offset, index) => {

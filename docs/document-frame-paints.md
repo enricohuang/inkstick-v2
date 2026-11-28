@@ -271,3 +271,15 @@ npm run examples -- document-root-type
 ```
 
 [Root typography and spacing example](../examples/document-root-type.ink)
+
+Legacy flat `skinparam` directives accept `titleBackgroundColor`,
+`titleBorderColor`, and `titleBorderThickness`, along with the equivalent
+`legend` names. These declarations and compact CSS assign individual
+frame fields in source order. Use the CSS role for other annotation
+frame paint. [PlantUML Skinparam](https://plantuml.com/skinparam)
+
+```sh
+npm run examples -- document-legacy-frame
+```
+
+[Legacy frame example](../examples/document-legacy-frame.ink)

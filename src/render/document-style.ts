@@ -28,7 +28,11 @@ function framePaint(style?: Style): FrameStyle {
  * https://plantuml.com/style-evolution */
 export function resolveDocumentText<T extends DocumentText>(rules: readonly StyleRule[], target: Annotation, block: T | undefined, id?: string): T | undefined {
   if (!block || !rules.length) return block;
-  const matching = rules.filter(({ selector }) => !('id' in selector) || selector.id === undefined || selector.id === id);
+  // Metadata has no UML stereotype identity. Keep qualified source
+  // rules in the model so their scopes remain explicit and inactive.
+  const matching = rules.filter(({ selector }) =>
+    !('stereotype' in selector && selector.stereotype !== undefined)
+    && (!('id' in selector) || selector.id === undefined || selector.id === id));
   const style = mergeStyles([...matching.filter(rule => rule.selector.target === target).map(rule => rule.style), block.style]);
   const frame = mergeStyles(matching.filter(rule => rule.selector.target === `${target}-frame`).map(rule => rule.style));
   const frameStyle = frame || block.frameStyle

@@ -272,12 +272,13 @@ export const StyleSelectorSchema = z.strictObject({
   diagram: z.enum(diagramTypes).optional(),
   kind: z.string().min(1).max(80).optional(),
   id: id.optional(),
+  stereotype: text.optional(),
 });
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
 export const StyleRuleSchema = z.union([
-  z.strictObject({ selector: StyleSelectorSchema.omit({ id: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
+  z.strictObject({ selector: StyleSelectorSchema.omit({ id: true, stereotype: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.'),
-  z.strictObject({ selector: StyleSelectorSchema.omit({ id: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
+  z.strictObject({ selector: StyleSelectorSchema.omit({ id: true, stereotype: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page-border rules support stroke paints and optional diagram scope.'),
   z.strictObject({ selector: StyleSelectorSchema.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
