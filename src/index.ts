@@ -1,5 +1,6 @@
 export * from './model.js';
 export * from './uml.js';
+export { multiplicityContains, parseMultiplicity, type MultiplicityRange, type MultiplicityResult } from './multiplicity.js';
 export { DiagramError, formatDiagnostic, type Diagnostic, type SourceLocation } from './diagnostics.js';
 export { validateModel, parseModel, type ValidationResult } from './validate.js';
 export { validate, parseDiagram, parseText } from './compile.js';

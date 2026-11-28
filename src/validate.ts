@@ -3,9 +3,10 @@ import { sequenceControlDiagnostics } from './sequence-controls.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
-import { containerKinds, notation, umlPortOwners } from './registry.js';
+import { containerKinds, umlPortOwners } from './registry.js';
 import { timingWindow } from './timing.js';
-import { supportedUmlVersions } from './uml.js';
+import { parseMultiplicity } from './multiplicity.js';
+import { getUmlBackend, isSupportedUmlVersion, supportedUmlVersions, type UmlBackend } from './uml.js';
 import { implementationDiagnostics } from './implementation-policy.js';
 
 export interface ValidationResult {
@@ -16,7 +17,7 @@ export interface ValidationResult {
 
 export function validateModel(input: unknown): ValidationResult {
   if (input && typeof input === 'object' && 'umlVersion' in input &&
-      typeof input.umlVersion === 'string' && !supportedUmlVersions.some(version => version === input.umlVersion)) {
+      typeof input.umlVersion === 'string' && !isSupportedUmlVersion(input.umlVersion)) {
     return { ok: false, diagnostics: [{
       severity: 'error',
       code: 'unsupported-uml-version',
@@ -34,7 +35,16 @@ export function validateModel(input: unknown): ValidationResult {
   }
 
   const diagram = parsed.data;
-  if (diagram.type === 'sequence') return validateSequence(diagram);
+  const backend = getUmlBackend(diagram.umlVersion);
+  if (!backend.profile.diagramTypes.includes(diagram.type)) return {
+    ok: false, diagram,
+    diagnostics: [{
+      severity: 'error', code: 'uml-version-diagram', path: 'type',
+      message: `${diagram.type} diagrams are not implemented for native UML ${diagram.umlVersion}.`,
+      hint: 'Use a diagram family available for this edition, or select an explicit supported UML version.',
+    }],
+  };
+  if (diagram.type === 'sequence') return validateSequence(diagram, backend);
   const diagnostics: Diagnostic[] = [];
   const add = (code: string, path: string, message: string, hint?: string) => {
     diagnostics.push({ severity: 'error', code, path, message, ...(hint && { hint }) });
@@ -43,11 +53,17 @@ export function validateModel(input: unknown): ValidationResult {
     validateTiming(diagram, add);
     return { ok: diagnostics.length === 0, diagram, diagnostics };
   }
-  const allowed = notation[diagram.type];
+  const allowed = backend.notation[diagram.type];
+  const checkMultiplicity = (value: string, path: string) => {
+    const result = parseMultiplicity(value, diagram.umlVersion);
+    if (!result.ok) add(result.reason === 'syntax' ? 'multiplicity' : 'multiplicity-' + result.reason,
+      path, 'Invalid multiplicity "' + value + '".', result.message);
+    return result;
+  };
   const templateOwners = ['class', 'interface', 'enumeration', 'datatype', 'association-class'];
   const nodes = new Map<string, GraphDiagram['nodes'][number]>();
   for (const [index, node] of diagram.nodes.entries()) {
-    if (!allowed.nodes.includes(node.kind)) {
+    if (!backend.allowsNode(diagram.type, node.kind)) {
       add('notation', `nodes.${index}.kind`, `${node.kind} is not supported in ${diagram.type} diagrams for UML ${diagram.umlVersion}.`,
         `Use one of: ${allowed.nodes.join(', ')}.`);
     }
@@ -70,6 +86,15 @@ export function validateModel(input: unknown): ValidationResult {
       add('classifier-symbol-owner', `nodes.${index}.classifierSymbol`, 'Named circles require a compact interface; diamonds require an association node.',
         'Use classifierSymbol(circle/diamond) in a class view; component circles use provided-interface nodes.');
     }
+    for (const compartment of ['attributes', 'operations'] as const) {
+      for (const [memberIndex, member] of node[compartment].entries()) {
+        if (typeof member !== 'string' && member.multiplicity !== undefined)
+          checkMultiplicity(member.multiplicity, `nodes.${index}.${compartment}.${memberIndex}.multiplicity`);
+      }
+    }
+    if (node.ports.length && !backend.profile.capabilities.ports)
+      add('uml-version-feature', `nodes.${index}.ports`, `Native UML ${diagram.umlVersion} port notation is not implemented.`,
+        'Use an ordinary structural relationship, or request a separately supported UML 2 model.');
     const templatePath = `nodes.${index}.templateParameters`;
     if (node.templateParameters && !templateOwners.includes(node.kind)) {
       add('template-owner', templatePath, 'Template parameters require a classifier box.');
@@ -164,9 +189,21 @@ export function validateModel(input: unknown): ValidationResult {
       add('end-notation-owner', path, 'The explicit navigation options require a plain Association.',
         'Use the relationship kind for other native arrowheads.');
     }
-    if (!allowed.edges.includes(edge.kind)) {
+    if (!backend.allowsEdge(diagram.type, edge.kind)) {
       add('notation', `${path}.kind`, `${edge.kind} is not supported in ${diagram.type} diagrams.`,
         `Use one of: ${allowed.edges.join(', ')}.`);
+    }
+    for (const field of ['sourceMultiplicity', 'targetMultiplicity'] as const) {
+      const value = edge[field];
+      if (value === undefined) continue;
+      const bounds = checkMultiplicity(value, path + '.' + field);
+      if (bounds.ok && edge.kind === 'composition' && field === 'sourceMultiplicity') {
+        const valid = bounds.ranges.every(range => range.upper !== '*' && BigInt(range.upper) <= 1n) &&
+          (backend.rules.compositeUpper !== 'exactly-one' || bounds.ranges.some(range => range.upper === '1'));
+        if (!valid) add('composition-multiplicity', path + '.' + field,
+          'A part may belong to at most one composite whole.',
+          'Restrict the multiplicity at the diamond end to 1 or 0..1; UML 1.5 requires maximum upper bound 1.');
+      }
     }
     if (lanes.has(edge.from) || lanes.has(edge.to)) {
       add('swimlane-endpoint', path, 'Connect workflow nodes inside lanes.');
@@ -308,7 +345,7 @@ export function parseModel(input: unknown): Diagram {
   return result.diagram;
 }
 
-function validateSequence(diagram: SequenceDiagram): ValidationResult {
+function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): ValidationResult {
   const diagnostics: Diagnostic[] = [];
   const add = (code: string, path: string, message: string, hint?: string, severity: Diagnostic['severity'] = 'error') => {
     diagnostics.push({ severity, code, path, message, ...(hint && { hint }) });
@@ -352,6 +389,10 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
     for (const field of ['from', 'to'] as const) {
       const endpoint = event[field];
       const endpointPath = `${path}.${field}`;
+      if (typeof endpoint !== 'string' && endpoint.kind !== 'boundary' && !backend.profile.capabilities.incompleteMessages)
+        add('uml-version-feature', endpointPath + '.kind',
+          `Found/lost message occurrences are not implemented for native UML ${diagram.umlVersion}.`,
+          'Use an explicitly known legacy participant, or deliberately author a UML 2 scenario. Boundary view arrows do not imply a native UML Gate.');
       if (typeof endpoint === 'string') check(endpoint, endpointPath);
       else if ((endpoint.kind === 'found' && field === 'to') || (endpoint.kind === 'lost' && field === 'from')) {
         add('message-endpoint-role', endpointPath + '.kind', 'A found end is a sender; a lost end is a receiver.',
@@ -394,13 +435,18 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
         active.set(event.participant, Math.max(0, count + (event.type === 'activate' ? 1 : -1)));
       }
       if (event.type === 'reference') {
+        if (!backend.profile.capabilities.combinedFragments)
+          add('uml-version-feature', eventPath, `Interaction-use reference frames are not implemented for native UML ${diagram.umlVersion}.`);
         event.over.forEach((id, participant) => check(id, `${eventPath}.over.${participant}`));
         if (new Set(event.over).size !== event.over.length)
           add('sequence-annotation-participants', `${eventPath}.over`, 'An annotation cannot repeat participants.');
       }
       if (event.type === 'fragment') {
         // UML 2.5.1 §17.12.3.7, CombinedFragment::opt_loop_break_neg.
-        if (['opt', 'loop', 'break', 'neg'].includes(event.operator) && event.operands.length !== 1 && !event.viewOnly)
+        if (!backend.profile.capabilities.combinedFragments)
+          add('uml-version-feature', eventPath, `Combined fragments are not implemented for native UML ${diagram.umlVersion}.`,
+            'Use separate legacy scenarios. UML 2 combined fragments are not silently mapped to legacy interaction semantics.');
+        if (backend.rules.singleOperandFragments.includes(event.operator) && event.operands.length !== 1 && !event.viewOnly)
           add('fragment-operands', eventPath, `${event.operator} requires exactly one operand.`);
         if (event.viewOnly) add('fragment-view-only', eventPath + '.viewOnly',
           'This frame retains visual regions without asserting a UML CombinedFragment or InteractionOperand structure.',

@@ -1,4 +1,126 @@
-/** UML edition used when an authored diagram leaves it unspecified. */
-export const supportedUmlVersions = ['2.5.1'] as const;
-export type SupportedUmlVersion = typeof supportedUmlVersions[number];
+import { notation, type Notation } from './registry.js';
+import type { DiagramType, GraphType, NodeKind, RelationKind } from './model.js';
+
+export const supportedUmlVersions = ['1.4', '1.5', '2.4.1', '2.5', '2.5.1'] as const;
+export type SupportedUmlVersion = (typeof supportedUmlVersions)[number];
 export const defaultUmlVersion: SupportedUmlVersion = '2.5.1';
+
+export interface UmlProfile<V extends string = SupportedUmlVersion> {
+  readonly version: V;
+  readonly specification: string;
+  readonly scope: 'notation-subset';
+  readonly notation: 'uml-1' | 'uml-2';
+  readonly modelInterchange: boolean;
+  readonly diagramInterchange: boolean;
+  readonly execution: boolean;
+  readonly diagramTypes: readonly DiagramType[];
+  readonly capabilities: {
+    readonly rangeSetMultiplicity: boolean;
+    readonly combinedFragments: boolean;
+    readonly ports: boolean;
+    readonly associationClasses: boolean;
+    readonly qualifiers: boolean;
+    readonly incompleteMessages: boolean;
+  };
+}
+
+export interface UmlSemanticRules {
+  readonly associationMultiplicity: RegExp;
+  readonly multiplicityMode: 'range-set' | 'interval';
+  readonly zeroMultiplicity: boolean;
+  readonly compositeUpper: 'at-most-one' | 'exactly-one';
+  readonly singleOperandFragments: readonly string[];
+}
+
+export interface UmlBackend<V extends string = SupportedUmlVersion> {
+  readonly profile: UmlProfile<V>;
+  readonly notation: Readonly<Record<GraphType, Notation>>;
+  readonly rules: UmlSemanticRules;
+  allowsNode(type: GraphType, kind: NodeKind): boolean;
+  allowsEdge(type: GraphType, kind: RelationKind): boolean;
+}
+
+const legacyCapabilities = {
+  rangeSetMultiplicity: true, combinedFragments: false, ports: false,
+  associationClasses: true, qualifiers: true, incompleteMessages: false,
+} as const;
+const modernCapabilities = {
+  ...legacyCapabilities, rangeSetMultiplicity: false, combinedFragments: true, ports: true, incompleteMessages: true,
+} as const;
+const legacyDiagrams = ['class', 'object', 'component', 'package', 'deployment', 'use-case', 'activity', 'state', 'sequence', 'flowchart'] as const;
+const modernDiagrams: readonly DiagramType[] = [...Object.keys(notation) as GraphType[], 'sequence', 'timing'];
+
+function profile<V extends SupportedUmlVersion>(version: V, legacy = false): UmlProfile<V> {
+  return {
+    version, specification: 'https://www.omg.org/spec/UML/' + version, scope: 'notation-subset',
+    notation: legacy ? 'uml-1' : 'uml-2', modelInterchange: false, diagramInterchange: false, execution: false,
+    diagramTypes: legacy ? legacyDiagrams : modernDiagrams, capabilities: legacy ? legacyCapabilities : modernCapabilities,
+  };
+}
+
+export const umlProfiles = {
+  '1.4': profile('1.4', true), '1.5': profile('1.5', true),
+  '2.4.1': profile('2.4.1'), '2.5': profile('2.5'), '2.5.1': profile('2.5.1'),
+} satisfies { readonly [V in SupportedUmlVersion]: UmlProfile<V> };
+
+const uml2Rules: UmlSemanticRules = {
+  associationMultiplicity: /^(\*|\d+|\d+\.\.(\d+|\*))$/,
+  multiplicityMode: 'interval', zeroMultiplicity: true, compositeUpper: 'at-most-one',
+  singleOperandFragments: ['opt', 'loop', 'break', 'neg', 'assert'],
+};
+const legacyRules: UmlSemanticRules = {
+  ...uml2Rules,
+  associationMultiplicity: /^\s*(?:\*|\d+(?:\s*\.\.\s*(?:\d+|\*))?)(?:\s*,\s*(?:\*|\d+(?:\s*\.\.\s*(?:\d+|\*))?))*\s*$/,
+  multiplicityMode: 'range-set', zeroMultiplicity: false, singleOperandFragments: [],
+};
+const legacyNotation: Record<GraphType, Notation> = {
+  ...notation,
+  component: {
+    ...notation.component,
+    nodes: ['component', 'artifact', 'package', 'interface', 'provided-interface', 'class', 'datatype',
+      'enumeration', 'object', 'association', 'association-class'],
+    edges: notation.component.edges.filter(kind => !['assembly', 'connector', 'delegation'].includes(kind)),
+  },
+  deployment: {
+    ...notation.deployment,
+    nodes: [...notation.deployment.nodes.filter(kind => kind !== 'execution-environment'),
+      'class', 'interface', 'datatype', 'enumeration', 'object'],
+    edges: [...notation.deployment.edges, 'composition'],
+  },
+  package: { ...notation.package, edges: ['dependency', 'realization'] },
+  state: {
+    ...notation.state,
+    nodes: notation.state.nodes.filter(kind => !['entry-point', 'exit-point', 'terminate'].includes(kind)),
+  },
+  activity: {
+    ...notation.activity,
+    nodes: notation.activity.nodes.filter(kind => kind !== 'flow-final' && kind !== 'object'),
+  },
+};
+
+function backend<V extends SupportedUmlVersion>(
+  selected: UmlProfile<V>, rules: UmlSemanticRules, registry = notation,
+): UmlBackend<V> {
+  return {
+    profile: selected, rules, notation: registry,
+    allowsNode: (type, kind) => registry[type].nodes.includes(kind),
+    allowsEdge: (type, kind) => registry[type].edges.includes(kind),
+  };
+}
+
+const backends: { readonly [V in SupportedUmlVersion]: UmlBackend<V> } = {
+  '1.4': backend(umlProfiles['1.4'], legacyRules, legacyNotation),
+  '1.5': backend(umlProfiles['1.5'], { ...legacyRules, compositeUpper: 'exactly-one' }, legacyNotation),
+  '2.4.1': backend(umlProfiles['2.4.1'], uml2Rules),
+  '2.5': backend(umlProfiles['2.5'], uml2Rules),
+  '2.5.1': backend(umlProfiles['2.5.1'], uml2Rules),
+};
+
+export function isSupportedUmlVersion(version: string): version is SupportedUmlVersion {
+  return (supportedUmlVersions as readonly string[]).includes(version);
+}
+
+export function getUmlBackend<V extends SupportedUmlVersion>(version: V): UmlBackend<V> {
+  if (!isSupportedUmlVersion(version)) throw new RangeError(`Unsupported UML version "${version}".`);
+  return backends[version];
+}
