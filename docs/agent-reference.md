@@ -166,6 +166,12 @@ JSON and builder port rules can select a stereotype using
 comes from the name or display label. Run `npm run examples -- port-metadata`.
 [Port metadata](../examples/port-metadata.ink) · [PlantUML tagged elements](https://plantuml.com/class-diagram)
 
+Use a nested selector such as `port { .Routing { LineColor navy } }`
+to select a source stereotype. When two matching stereotype rules set the
+same property, the first stereotype on the port takes precedence. Run
+`npm run examples -- port-stereotype-styles` to see the two styled ports.
+[Stereotype styles](../examples/port-stereotype-styles.ink) · [PlantUML custom style targets](https://plantuml.com/style-evolution)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

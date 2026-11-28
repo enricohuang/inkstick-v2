@@ -294,6 +294,7 @@ export const StyleSelectorSchema = z.strictObject({
   cascade: z.enum(['specificity', 'source-order']).optional(),
   diagram: z.enum(diagramTypes).optional(),
   kind: z.string().min(1).max(80).optional(),
+  excludeKinds: z.array(z.string().min(1).max(80)).min(1).max(64).optional(),
   id: id.optional(),
   stereotype: text.optional(),
   stereotypeCase: z.literal('insensitive').optional(),

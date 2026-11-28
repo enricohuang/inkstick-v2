@@ -4662,6 +4662,16 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 80
+                },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
                 }
               },
               "required": [
@@ -4738,6 +4748,16 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 80
+                },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
                 }
               },
               "required": [
@@ -4808,6 +4828,16 @@
                     "timing"
                   ]
                 },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
                 "id": {
                   "type": "string",
                   "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
@@ -4876,6 +4906,16 @@
                     "timing"
                   ]
                 },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
                 "id": {
                   "type": "string",
                   "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
@@ -4941,6 +4981,16 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 80
+                },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
                 },
                 "id": {
                   "type": "string",
@@ -5242,6 +5292,16 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 80
+                },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
                 },
                 "id": {
                   "type": "string",

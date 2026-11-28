@@ -167,7 +167,8 @@ through `BackgroundColor` and `LineColor`.
 The [inline paint example](../examples/inline-painted-ports.ink) overrides
 the square fill or outline on the declaration itself.
 [Port declarations](../examples/port-metadata.ink) also preserve tags
-and ordered stereotype metadata.
+and ordered stereotype metadata. [Nested CSS selectors](../examples/port-stereotype-styles.ink)
+paint ports and captions by stereotype.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
 

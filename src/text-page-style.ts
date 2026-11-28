@@ -5,7 +5,7 @@ import { annotationFontColor } from './text-foreground-paint.js';
 import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type ExportOptions, type FrameStyle, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -44,10 +44,45 @@ const fontProperty = (value: string): value is FontProperty =>
 /** PlantUML Style “Current Working Model” passes text defaults through
  * root, diagram and element scopes. A port caption has its own signature.
  * https://plantuml.com/style-evolution */
-function cssPortScope(names: readonly string[]): { explicit: boolean; family?: readonly DiagramType[] } | undefined {
-  const familyNames = [...new Set(names.filter(name => Object.hasOwn(diagramScopes, name)))];
-  if (familyNames.length > 1 || names.some(name => !Object.hasOwn(diagramScopes, name) && !['root', 'element', 'port'].includes(name))) return;
-  return { explicit: names.includes('port'), family: familyNames[0] ? diagramScopes[familyNames[0]] : undefined };
+type PortCssScope = { explicit: boolean; families?: readonly DiagramType[]; stereotypes?: string[]; mixed: boolean };
+
+function cssPortScope(scopes: readonly string[]): PortCssScope | undefined {
+  const diagrams = new Set<string>();
+  let explicit = false;
+  let stereotypes: string[] | undefined;
+  let mixed = false;
+  for (const scope of scopes) {
+    const name = scope.toLowerCase();
+    if (name === 'port') explicit = true;
+    else if (Object.hasOwn(diagramScopes, name)) diagrams.add(name);
+    else if (name !== 'root' && name !== 'element') {
+      const alternatives = scope.match(/"(?:[^"]*)"|[^,"]+/g)
+        ?.map(value => value.trim()).filter(Boolean).map(value => value.replace(/^"(.*)"$/, '$1'));
+      if (!alternatives?.length || alternatives.some(value => !value.startsWith('.'))) return;
+      const names = [...new Set(alternatives.map(value => value.slice(1)))];
+      if (stereotypes) {
+        mixed ||= stereotypes.some(value => !names.includes(value)) || names.some(value => !stereotypes!.includes(value));
+        stereotypes = stereotypes.filter(value => names.includes(value));
+      } else stereotypes = names;
+    }
+  }
+  if (diagrams.size > 1 || (stereotypes && !explicit)) return;
+  const [family] = diagrams;
+  return { explicit, families: family ? diagramScopes[family] : undefined, stereotypes, mixed };
+}
+
+function* portSelectors(scope: PortCssScope): Generator<StyleSelector & { target: 'port' }> {
+  for (const diagram of scope.families ?? [undefined]) {
+    for (const stereotype of scope.stereotypes ?? [undefined]) {
+      yield {
+        target: 'port', cascade: 'source-order', ...(diagram && { diagram }),
+        ...(stereotype !== undefined && {
+          stereotype, stereotypePriority: 'first',
+          ...(!diagram && { excludeKinds: ['initial', 'final', 'choice'] }),
+        }),
+      };
+    }
+  }
 }
 
 // Family detection and structural page splitting ignore stylesheet syntax.
@@ -455,10 +490,12 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
-    const portScope = cssPortScope(names);
+    const portScope = cssPortScope(scopes);
     if (portScope && (this.options.ownedPorts || portScope.explicit)) {
       const origin = { ...location, column: declarationColumn };
-      if (portScope.explicit && this.readPortPaint(key, value, origin, valueLocation, portScope.family)) return;
+      if (portScope.mixed) this.warning('Distinct nested stereotype scopes do not select a joint UML signature.', origin);
+      if (portScope.explicit && !portScope.stereotypes?.length && portScope.mixed) return;
+      if (portScope.explicit && this.readPortPaint(key, value, origin, valueLocation, portScope, scopes)) return;
       if (portScope.explicit && (field === 'maximumwidth' || field === 'horizontalalignment')) {
         const effect = field === 'maximumwidth' ? 'wrapping' : 'alignment';
         this.warning(`This ${effect} declaration has no native effect on the selected text parts.`, origin);
@@ -468,7 +505,7 @@ export class TextPageStyles {
         if (this.options.ownedPorts || portScope.explicit && field === 'fontname') {
           const parsed = this.readTypography(field, value, origin, false);
           if (!parsed) return;
-          this.recordPortText(parsed.text, origin, valueLocation, portScope.family);
+          this.recordPortText(parsed.text, origin, valueLocation, portScope);
           if (field !== 'fontname' && role === 'root' && (!parents.length || family)) {
             const rules = this.recordAnnotationText('root', parsed.text, origin, valueLocation, family);
             if (parsed.overflow) this.overflowingFontSizes.set(origin, rules);
@@ -479,8 +516,8 @@ export class TextPageStyles {
         if (portScope.explicit || field !== 'fontname') return;
       }
     }
-    if (role === 'portin' || role === 'portout') {
-      this.warning(`Style selector ${scopes.join(' ')} has no implemented effect.`, { ...location, column: declarationColumn });
+    if (role === 'portin' || role === 'portout' || names.some(name => name.startsWith('port.'))) {
+      this.warning(`Style selector ${scopes.join(' ').replaceAll('"', '')} has no implemented effect.`, { ...location, column: declarationColumn });
       return;
     }
     // The compact CSS FontName declaration starts immediately after its
@@ -651,10 +688,8 @@ export class TextPageStyles {
     if (parsed.overflow) this.overflowingFontSizes.set(location, generated);
   }
 
-  private recordPortText(text: TextStyle, location: SourceLocation,
-    valueLocation: SourceLocation, families: readonly DiagramType[] | undefined): void {
-    for (const diagram of families ?? [undefined]) {
-      const selector = { target: 'port' as const, cascade: 'source-order' as const, ...(diagram && { diagram }) };
+  private recordPortText(text: TextStyle, location: SourceLocation, valueLocation: SourceLocation, scope: PortCssScope): void {
+    for (const selector of portSelectors(scope)) {
       const path = this.recordRule({ selector, style: { text } }, location);
       this.map[`${path}.style.text`] = location;
       for (const field of Object.keys(text)) this.map[`${path}.style.text.${field}`] = valueLocation;
@@ -667,7 +702,7 @@ export class TextPageStyles {
    * https://plantuml.com/style-evolution
    * https://plantuml.com/color */
   private readPortPaint(key: string, value: string, origin: SourceLocation, valueLocation: SourceLocation,
-    families: readonly DiagramType[] | undefined): boolean {
+    scope: PortCssScope, scopes: readonly string[]): boolean {
     const field = key.toLowerCase();
     if (field === 'linethickness' || field === 'linestyle') {
       this.warning(`Port ${key} has no native effect.`, origin);
@@ -675,7 +710,7 @@ export class TextPageStyles {
     }
     if (field === 'shadowing' || field === 'roundcorner') {
       const effect = field === 'shadowing' ? 'shadow' : 'corner';
-      this.warning(`Style port ${key} has no native ${effect} effect.`, origin);
+      this.warning(`Style ${scopes.join(' ').replaceAll('"', '')} ${key} has no native ${effect} effect.`, origin);
       return true;
     }
     if (field !== 'backgroundcolor' && field !== 'linecolor') return false;
@@ -688,12 +723,12 @@ export class TextPageStyles {
     }
     const parsed = this.parseFramePaint(field, value, origin);
     if (!parsed || !this.options.ownedPorts) return true;
-    for (const diagram of families ?? [undefined]) {
+    for (const selector of portSelectors(scope)) {
       const style = { ...parsed.style };
       if (style.color && !style.strokeGradient && this.rules.some(rule => rule.selector.target === 'port'
-        && (!rule.selector.diagram || !diagram || rule.selector.diagram === diagram)
+        && (!rule.selector.diagram || !selector.diagram || rule.selector.diagram === selector.diagram)
+        && (rule.selector.stereotype === undefined || rule.selector.stereotype === selector.stereotype)
         && 'strokeGradient' in rule.style && rule.style.strokeGradient)) style.strokeGradient = null;
-      const selector = { target: 'port' as const, cascade: 'source-order' as const, ...(diagram && { diagram }) };
       const path = this.recordRule({ selector, style }, origin);
       for (const key of Object.keys(style)) this.map[`${path}.style.${key}`] = origin;
       const field = style.strokeGradient ? 'strokeGradient' : 'background';
@@ -702,6 +737,29 @@ export class TextPageStyles {
       });
     }
     return true;
+  }
+
+  /** Source CSS includes case variants that occur on the authored ports.
+   * Preserve the literal key and enable folding only for a declared
+   * spelling that would otherwise miss. Quoted padding remains literal.
+   * https://plantuml.com/style-evolution */
+  bindPortStereotypeCase(nodes: readonly DiagramNode[]): void {
+    const variants = new Map<string, Set<string>>();
+    for (const node of nodes) for (const port of node.ports) {
+      const names = port.stereotypes?.map(label => typeof label === 'string' ? label : label.name) ?? [port.stereotype];
+      for (const name of names) if (name !== undefined) {
+        const folded = name.toLowerCase();
+        const spellings = variants.get(folded) ?? new Set();
+        spellings.add(name);
+        variants.set(folded, spellings);
+      }
+    }
+    for (const { selector } of this.rules) {
+      if (selector.target !== 'port' || selector.stereotype === undefined) continue;
+      const name = selector.stereotype;
+      const spellings = variants.get(name.toLowerCase());
+      if (spellings && (spellings.size !== 1 || !spellings.has(name))) selector.stereotypeCase = 'insensitive';
+    }
   }
 
   private textRuleScopes(role: AnnotationRole | 'root', family: readonly DiagramType[] | undefined): readonly DiagramType[] | undefined {

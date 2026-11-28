@@ -21,6 +21,7 @@ export function matchingGraphTextRules(
     const { selector } = rule;
     if (('id' in selector && selector.id !== undefined && selector.id !== node?.id)
       || ('kind' in selector && selector.kind !== undefined && selector.kind !== view?.kind)
+      || (view && selector.excludeKinds?.includes(view.kind))
       || ('notation' in selector && selector.notation !== undefined && !boxed)) return false;
     if (!('stereotype' in selector) || selector.stereotype === undefined) return true;
     const stereotype = selector.stereotype;
