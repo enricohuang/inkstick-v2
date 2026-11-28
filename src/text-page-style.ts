@@ -8,6 +8,7 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type ExportOptions, type FrameStyle, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
+import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
 
 const styleOpen = /^<style>/i;
 const styleClose = /^<\/style>/i;
@@ -60,7 +61,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 }
 
 export const isPageStyleDirective = (statement: string): boolean =>
-  declaration.test(statement) || svgSkin.test(statement) || svgInteractive.test(statement) ||
+  declaration.test(statement) || svgSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -93,6 +94,21 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
+    const width = readSvgWidthPragma(statement, location, this.svg.textWidths);
+    if (width) {
+      if (width.sample) {
+        const {target,targetLocation,widthLocation,table} = width.sample;
+        this.svg.textWidths = table;
+        this.map['exportOptions.svg.textWidths'] = targetLocation;
+        this.map['exportOptions.svg.textWidths.' + target] = widthLocation;
+      }
+      if (width.diagnostic) {
+        const diagnostic = withSourceContext(width.diagnostic, this.lines);
+        if (diagnostic.severity === 'error') this.error = diagnostic;
+        else this.diagnostics.push(diagnostic);
+      }
+      return true;
+    }
     const interaction = svgInteractive.exec(statement);
     if (interaction) {
       const value = interaction[1] ?? '';

@@ -6,6 +6,7 @@ import { isPageBorderBlock } from './text-page-border.js';
 import { closingReference, readReferenceHeader } from './text-sequence-reference.js';
 import { opensClassifierMembers, type SourceMap } from './text-source.js';
 import { closesTimingNote, opensTimingNote } from './text-timing-notes.js';
+import { svgSizePragma } from './text-width-pragma.js';
 
 type Role = 'title' | 'header' | 'footer' | 'caption' | 'legend';
 interface Opening {
@@ -156,7 +157,7 @@ export class TextDocumentAnnotations {
       while (end < this.lines.length && closingRole(this.lines[end]!.trim()) !== open.role) {
         const raw = this.lines[end]!, text = raw.trim();
         if (wrapper.test(text)) break;
-        if (/^!pragma(?=\s|$)/i.test(text)) {
+        if (/^!pragma(?=\s|$)/i.test(text) && !svgSizePragma.test(text)) {
           // PlantUML Common commands and Interactive SVG reserve pragma
           // for the diagram reader. Multiline metadata reports the command
           // span; inline captions and classifier members have other rules.
