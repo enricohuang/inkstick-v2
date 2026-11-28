@@ -4,6 +4,7 @@ import { sourceInteger as integer } from './integers.js';
 import { displayValue, JsonInteger, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 import { scalarBuiltins } from './scalar-builtins.js';
+import type { ReadSourceResource, SourceWork } from './types.js';
 
 export { ExpressionFailure } from './expression-failure.js';
 
@@ -31,6 +32,7 @@ export function truth(value: SourceValue): boolean {
 
 const sourceFunctions: Readonly<Record<string, number>> = {
   '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%str2json': 1, '%boolval': 1, '%get_variable_value': 1,
+  '%file_exists': 1,
 };
 
 export const sourceFunctionNames = [...Object.keys(sourceFunctions), ...scalarBuiltins.keys()];
@@ -78,10 +80,10 @@ function binary(op: Operator, left: SourceValue, right: SourceValue, offset: num
 
 type Lookup = (name: string) => SourceValue | undefined;
 
-function evaluateSourceExpression(
+function* evaluateSourceExpression(
   source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime,
-  defined: (name: string) => boolean, inline: boolean,
-): { value: SourceValue; end: number } {
+  readResource: ReadSourceResource, defined: (name: string) => boolean, inline: boolean,
+): SourceWork<{ value: SourceValue; end: number }> {
   let cursor = 0, operators = 0;
   const space = () => { while (cursor < source.length && /\s/.test(source[cursor]!)) cursor++; };
   const primary = (depth: number): ScalarNode => {
@@ -200,7 +202,13 @@ function evaluateSourceExpression(
     }
   }
 
-  function evaluate(node: ScalarNode): SourceValue {
+  function* evaluateArguments(nodes: ScalarNode[]): SourceWork<SourceValue[]> {
+    const values: SourceValue[] = [];
+    for (const node of nodes) values.push(yield* evaluate(node));
+    return values;
+  }
+
+  function* evaluate(node: ScalarNode): SourceWork<SourceValue> {
     step();
     switch (node.kind) {
       case 'name': {
@@ -209,20 +217,25 @@ function evaluateSourceExpression(
       }
       case 'call': {
         const { name, args, at } = node;
-        if (isRuntimeFunction(name)) return runtime.evaluate(name, args.map(evaluate), at);
+        if (isRuntimeFunction(name)) return runtime.evaluate(name, yield* evaluateArguments(args), at);
         const scalar = scalarBuiltins.get(name);
         if (scalar) {
           const count = scalar.argumentCount;
           const [minimum, maximum] = typeof count === 'number' ? [count, count] : count;
           if (args.length < minimum || args.length > maximum)
             throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
-          return scalar.apply(args.map(evaluate), at);
+          return scalar.apply(yield* evaluateArguments(args), at);
         }
         if (!isSourceFunction(name))
           throw new ExpressionFailure(`Unknown preprocessing function ${name}.`, at);
         if (args.length !== sourceFunctions[name])
           throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
-        const value = args[0] && evaluate(args[0]);
+        const value = args[0] && (yield* evaluate(args[0]));
+        // PlantUML Preprocessing, “Builtin functions”, %file_exists.
+        // Query the supplied resource capability once in expression order.
+        // This also permits HTTP using the explicit SDK or CLI resolver.
+        // https://plantuml.com/preprocessing
+        if (name === '%file_exists') return Number(Boolean(yield* readResource(displayValue(value!))));
         if (name === '%str2json') {
           try {
             return parseSourceJson(displayValue(value!));
@@ -249,7 +262,7 @@ function evaluateSourceExpression(
       case 'literal':
         return typeof node.value === 'number' && !node.json ? integer(node.value, node.at) : node.value;
       case 'access': {
-        const value = evaluate(node.source), key = evaluate(node.key);
+        const value = yield* evaluate(node.source), key = yield* evaluate(node.key);
         if (value instanceof JsonNumber) return value.spelling + node.suffix;
         if (value === null || typeof value !== 'object' || value instanceof JsonString || value instanceof JsonInteger)
           throw new ExpressionFailure('Property access requires JSON data.', node.at);
@@ -266,7 +279,7 @@ function evaluateSourceExpression(
         const { operator, value, at } = node;
         if (operator === '-' && value.kind === 'literal' && typeof value.value === 'number')
           return integer(-value.value, at);
-        const evaluated = evaluate(value);
+        const evaluated = yield* evaluate(value);
         if (evaluated instanceof JsonNumber)
           throw new ExpressionFailure('Unary operators require preprocessing integers.', at);
         if (operator === '!') return Number(!truth(evaluated));
@@ -274,8 +287,12 @@ function evaluateSourceExpression(
         if (operand === undefined) throw new ExpressionFailure('Arithmetic requires integer operands.', at);
         return integer(operator === '-' ? -operand : operand, at);
       }
-      case 'binary':
-        return binary(node.operator, evaluate(node.left), evaluate(node.right), node.at);
+      case 'binary': {
+        // Even logical operators evaluate both operands from left to
+        // right. Suspension must preserve this order and the random stream.
+        const left = yield* evaluate(node.left), right = yield* evaluate(node.right);
+        return binary(node.operator, left, right, node.at);
+      }
     }
   }
 
@@ -284,19 +301,22 @@ function evaluateSourceExpression(
     space();
     if (cursor !== source.length) throw new ExpressionFailure('Unexpected expression token.', cursor);
   }
-  return { value: evaluate(result), end: cursor };
+  return { value: yield* evaluate(result), end: cursor };
 }
 
 /** PlantUML Preprocessing, “Variable definition [=, ?=]” and expressions.
  * Preserve signed 32-bit integers separately from authored display strings.
  * https://plantuml.com/preprocessing */
-export function evaluateScalar(
+export function* evaluateScalar(
   source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime,
+  readResource: ReadSourceResource,
   defined = (name: string) => lookup(name) !== undefined,
-): SourceValue {
-  return evaluateSourceExpression(source, lookup, step, runtime, defined, false).value;
+): SourceWork<SourceValue> {
+  return (yield* evaluateSourceExpression(source, lookup, step, runtime, readResource, defined, false)).value;
 }
 
-export function evaluateSourceReference(source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime) {
-  return evaluateSourceExpression(source, lookup, step, runtime, name => lookup(name) !== undefined, true);
+export function evaluateSourceReference(
+  source: string, lookup: Lookup, step: () => void, runtime: PreprocessRuntime, readResource: ReadSourceResource,
+) {
+  return evaluateSourceExpression(source, lookup, step, runtime, readResource, name => lookup(name) !== undefined, true);
 }

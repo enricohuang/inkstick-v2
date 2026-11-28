@@ -9,8 +9,8 @@ import { PreprocessRuntime, runtimeBuiltinNames } from './runtime.js';
 import { displayValue } from './json-values.js';
 import { VariableScope } from './variables.js';
 import { webIncludeLimits } from './web.js';
-import { includeBehaviors, type AsyncPreprocessOptions, type IncludeRequest, type IncludeSource,
-  type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult } from './types.js';
+import { includeBehaviors, type AsyncPreprocessOptions, type IncludeSource,
+  type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult, type SourceWork } from './types.js';
 
 export { includeBehaviors } from './types.js';
 export type {
@@ -19,7 +19,6 @@ export type {
   PreprocessValue,
 } from './types.js';
 
-type Work<T> = Generator<IncludeRequest, T, IncludeSource | undefined>;
 const syntaxHint = 'Use documented preprocessing expressions and balanced !if/!endif, !while/!endwhile, !foreach/!endfor and function/procedure blocks.';
 const defaults: PreprocessLimits = { steps: 100_000, outputCharacters: 200_000, inputCharacters: 1_000_000, callDepth: 30 };
 const maximum: PreprocessLimits = { steps: 1_000_000, outputCharacters: 200_000, inputCharacters: 4_000_000, callDepth: 100 };
@@ -93,7 +92,7 @@ function assertionParts(input: string): { expression: string; detail?: string; d
  * Includes expand in source order and carry the caller path separately.
  * The generator keeps sync and async resolvers on the same expansion path.
  * https://plantuml.com/preprocessing */
-function* expand(source: string, options: AsyncPreprocessOptions): Work<PreprocessResult> {
+function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<PreprocessResult> {
   const root: SourceLocation = { line: 1, column: 1, ...(options.sourceName && { file: options.sourceName }) };
   if (source.length > 200_000) return { ok: false, diagnostics: [withSourceContext({
     severity: 'error', path: '$', code: 'text-syntax', message: 'Text source exceeds 200000 characters.',
@@ -129,11 +128,36 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
         'Reduce loops/recursion or pass an explicit larger bounded steps limit.');
   };
   const lookup = (name: string) => variables.get(name);
-  function interpolate(row: ReaderLine, start: number, trace: SourceLocation[]) {
+  function* readResource(target: string, row: ReaderLine, trace: SourceLocation[]): SourceWork<IncludeSource | undefined> {
+    const token = firstToken(row);
+    if (!options.include)
+      return failure('This source requires an include resolver.', token, trace, 'text-unsupported',
+        'Pass an include callback to the SDK, supply a source catalog, import a library, or use a local input file with the CLI.');
+    let imported: IncludeSource | undefined;
     try {
-      return expandSourceLine(
+      imported = yield { target, from: row.location.file, location: row.location };
+    } catch (error) {
+      if (error instanceof AsyncResolverRequired)
+        return failure(error.message, token, trace, 'text-unsupported',
+          'Use preprocessTextAsync, compileTextAsync or compileDocumentSetAsync with this resolver.');
+      if (error instanceof ExpressionFailure && error.limit)
+        return failure(error.message, token, trace, 'text-unsupported', error.hint);
+      return failure(`Cannot read resource ${target}: ${error instanceof Error ? error.message : String(error)}`,
+        token, trace, 'text-syntax', 'Check the resource path, archive integrity or resolver.');
+    }
+    if (!imported) return;
+    if (typeof imported.id !== 'string' || !imported.id || typeof imported.source !== 'string')
+      return failure('Include resolver returned an invalid source.', token, trace);
+    if (imported.source.length > limits.inputCharacters)
+      return failure('Included source exceeds its character budget.', token, trace, 'text-unsupported');
+    return imported;
+  }
+
+  function* interpolate(row: ReaderLine, start: number, trace: SourceLocation[]) {
+    try {
+      return yield* expandSourceLine(
         { raw: row.raw.slice(start), location: origin(row, start), origins: sliceSourceSpans(row.origins, start, row.raw.length) },
-        trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime,
+        trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime, target => readResource(target, row, trace),
       );
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
@@ -141,10 +165,11 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
     }
   }
 
-  function evaluate(row: ReaderLine, text: string, offset: number, trace: SourceLocation[], definedOnly = false) {
+  function* evaluate(row: ReaderLine, text: string, offset: number, trace: SourceLocation[], definedOnly = false) {
     try {
       const defined = (name: string) => lookup(name) !== undefined;
-      return evaluateScalar(text, definedOnly ? name => Number(defined(name)) : lookup, () => tick(row, trace), runtime, defined);
+      return yield* evaluateScalar(text, definedOnly ? name => Number(defined(name)) : lookup,
+        () => tick(row, trace), runtime, target => readResource(target, row, trace), defined);
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
       return failure(error.message, origin(row, offset + error.offset), trace,
@@ -167,7 +192,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
     logs.push({ ...(kind && { kind }), text, location: token });
   }
 
-  function* visit(rows: PhysicalLine[], trace: SourceLocation[]): Work<void> {
+  function* visit(rows: PhysicalLine[], trace: SourceLocation[]): SourceWork<void> {
     const { nodes, error } = readProgram(rows);
     yield* execute(nodes, trace);
     if (error) {
@@ -178,7 +203,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
     }
   }
 
-  function* execute(nodes: ProgramNode[], trace: SourceLocation[]): Work<void> {
+  function* execute(nodes: ProgramNode[], trace: SourceLocation[]): SourceWork<void> {
     for (const node of nodes) {
       const { row } = node, token = firstToken(row);
       tick(row, trace);
@@ -187,7 +212,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
           'Add !endif before @enduml for an explicit balanced block.', token, trace);
         for (const branch of node.branches) {
           const { expression, mode, row: header } = branch;
-          const selected = !expression || (truth(evaluate(header, expression, expressionStart(header, expression), trace,
+          const selected = !expression || (truth(yield* evaluate(header, expression, expressionStart(header, expression), trace,
             mode === 'ifdef' || mode === 'ifndef')) !== (mode === 'ifndef'));
           if (selected) {
             yield* execute(branch.body, trace);
@@ -198,14 +223,14 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
       }
       if (node.kind === 'while') {
         const start = expressionStart(row, node.expression);
-        while (truth(evaluate(row, node.expression, start, trace))) {
+        while (truth(yield* evaluate(row, node.expression, start, trace))) {
           tick(row, trace);
           yield* execute(node.body, trace);
         }
         continue;
       }
       if (node.kind === 'foreach') {
-        const values = evaluate(row, node.expression, expressionStart(row, node.expression), trace);
+        const values = yield* evaluate(row, node.expression, expressionStart(row, node.expression), trace);
         if (!Array.isArray(values)) failure('!foreach requires a JSON array.', token, trace);
         for (const value of values) {
           try {
@@ -236,7 +261,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
         if (assignment) {
           const [, key, operator, value] = assignment;
           if (operator === '?=' && lookup(key!) !== undefined) continue;
-          variables.set(key!, evaluate(row, value!, start + assignment.indices![3]![0], trace));
+          variables.set(key!, yield* evaluate(row, value!, start + assignment.indices![3]![0], trace));
           continue;
         }
         if (definition) {
@@ -248,7 +273,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
           continue;
         }
         if (log) {
-          const message = interpolate(row, start + log.indices![1]![0], trace).map(line => line.raw).join('\n');
+          const message = (yield* interpolate(row, start + log.indices![1]![0], trace)).map(line => line.raw).join('\n');
           recordLog(message, token, trace);
           continue;
         }
@@ -260,15 +285,17 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
         if (assertion) {
           const startArgument = start + assertion.indices![1]![0];
           const { expression, detail, detailOffset } = assertionParts(assertion[1]!);
-          if (!truth(evaluate(row, expression, startArgument, trace))) {
-            const message = detail ? displayValue(evaluate(row, detail, startArgument + detailOffset!, trace))
+          if (!truth(yield* evaluate(row, expression, startArgument, trace))) {
+            const message = detail ? displayValue(yield* evaluate(row, detail, startArgument + detailOffset!, trace))
               : 'Preprocessing assertion failed.';
             failure(message, token, trace, 'text-syntax', 'Correct the input or assertion condition.');
           }
           continue;
         }
         if (!statement) {
-          for (const expanded of expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime)) {
+          const output = yield* expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime,
+            target => readResource(target, row, trace));
+          for (const expanded of output) {
             outputSize += expanded.raw.length + 1;
             if (outputSize > limits.outputCharacters) {
               const { expansionTrace: _trace, ...physical } = expanded.location;
@@ -279,7 +306,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
           continue;
         }
         if (!statement[2]) return failure(`Missing or malformed argument for !${statement[1]}.`, token, trace);
-        const argument = interpolate(row, start + statement.indices![2]![0], trace).map(line => line.raw).join('\n').trim();
+        const argument = (yield* interpolate(row, start + statement.indices![2]![0], trace)).map(line => line.raw).join('\n').trim();
         name = targetName(argument, pinned);
       } catch (error) {
         if (!(error instanceof ExpressionFailure)) throw error;
@@ -289,28 +316,10 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
       if (name === undefined) return failure('Unclosed include path.', token, trace);
       const part = /^(.*)!([^!]*)$/.exec(name);
       const target = part?.[1] ?? name, selector = part?.[2];
-      if (!options.include)
-        return failure('This source requires an include resolver.', token, trace, 'text-unsupported',
-          'Pass an include callback to the SDK, supply a source catalog, import a library, or use a local input file with the CLI.');
-      let imported: IncludeSource | undefined;
-      try {
-        imported = yield { target, from: row.location.file, location: row.location };
-      } catch (error) {
-        if (error instanceof AsyncResolverRequired)
-          return failure(error.message, token, trace, 'text-unsupported',
-            'Use preprocessTextAsync, compileTextAsync or compileDocumentSetAsync with this resolver.');
-        if (error instanceof ExpressionFailure && error.limit)
-          return failure(error.message, token, trace, 'text-unsupported', error.hint);
-        return failure(`Cannot read resource ${target}: ${error instanceof Error ? error.message : String(error)}`,
-          token, trace, 'text-syntax', 'Check the resource path, archive integrity or resolver.');
-      }
+      const imported = yield* readResource(target, row, trace);
       if (!imported) return failure(`Include ${target} was not found.`, token, trace, 'text-syntax',
         'Provide the referenced module through a source catalog, include resolver or imported archive.');
       const { id, source } = imported;
-      if (typeof id !== 'string' || !id || typeof source !== 'string')
-        return failure('Include resolver returned an invalid source.', token, trace);
-      if (source.length > limits.inputCharacters)
-        return failure('Included source exceeds its character budget.', token, trace, 'text-unsupported');
       const identity = id + '!' + (selector ?? '');
       if (mode === 'include_once' && seen.has(identity)) {
         if (!pinned) return failure(`Include ${id} was already included.`, token, trace, 'text-syntax',

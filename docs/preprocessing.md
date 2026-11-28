@@ -154,6 +154,22 @@ module text as described below. [PlantUML Preprocessing](https://plantuml.com/pr
 [Fetch §4.5](https://fetch.spec.whatwg.org/#http-redirect-fetch) ·
 [URL §§4.4 and 4.7](https://url.spec.whatwg.org/#urls)
 
+## Check a supplied resource
+
+Use `%file_exists(path)` in an expression or inline caption. It returns
+`1` when the supplied resolver finds a resource and `0` for a missing
+resource. The path is relative to the module that contains the call.
+Resolver errors carry that module's line and expansion trace.
+
+```sh
+node examples/preprocess-resource-check.mjs
+```
+
+The example uses a supplied memory bundle to choose a branch. Sync and
+async SDK entry points use the same expression order, including when a
+resolver suspends the current expression. The CLI supplies its local and
+HTTP resolvers. [PlantUML Preprocessing, Builtin functions](https://plantuml.com/preprocessing)
+
 ## Supply modules to MCP
 
 In `inkstick_validate` or `inkstick_render`, pass `preprocess: { sourceName,
