@@ -159,6 +159,8 @@ color and slant of captions. Named labels can use inline captured faces.
 Compact [Component](../examples/component-owned-ports.ink) and
 [Deployment](../examples/deployment-owned-ports.ink) source accept
 owned `port`, `portin` and `portout` declarations and alias-based connections.
+Source CSS `port` selects the caption size, color and slant with optional
+diagram scope.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
 

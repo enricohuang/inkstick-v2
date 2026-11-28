@@ -134,6 +134,11 @@ it to the owner-local endpoint in JSON. Try the
 [Deployment example](../examples/deployment-owned-ports.ink).
 [PlantUML Deployment, Port](https://plantuml.com/deployment-diagram#port-port-portin-portout)
 
+Put `FontSize`, `FontColor` and `FontStyle` inside a `port` selector to
+style its caption. Use `componentDiagram { port { … } }` for Component
+and Deployment scope. Applicable defaults and port-specific declarations
+apply in source order. [PlantUML Style, Properties that can be styled](https://plantuml.com/style-evolution)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

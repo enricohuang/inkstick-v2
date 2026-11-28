@@ -1,4 +1,4 @@
-import { TextPageStyles } from './text-page-style.js';
+import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
 import { TextMainframe } from './text-mainframe.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
@@ -188,11 +188,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   borderSettings?: TextPageBorderSettings): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
-  const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings });
+  const portReader = (type === 'component' || type === 'deployment')
+    && outsidePageStyleBlocks(lines).some(line => isPortDeclaration(line.trim()));
+  const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings, portCaptions: portReader });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
   const descriptionReader = ['component', 'deployment', 'use-case', 'package'].includes(type);
-  const portReader = (type === 'component' || type === 'deployment') && lines.some(line => isPortDeclaration(line.trim()));
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
@@ -907,10 +908,6 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const order = nodes.some(node => node.objectNotation === 'json')
       ? [...declaredNodes, ...nodes.flatMap((_, index) => declaredNodes.has(index) ? [] : [index])]
       : nodes.flatMap((_, index) => provisionalEndpoints.has(index) ? [] : [index]);
-    for (const key of Object.keys(sourceMap)) {
-      const index = /^nodes\.(\d+)(?:\.|$)/.exec(key)?.[1];
-      if (index !== undefined && provisionalEndpoints.has(Number(index))) delete sourceMap[key];
-    }
     reorderIndexedLocations(sourceMap, 'nodes', order);
     orderedNodes = order.map(index => nodes[index]!);
   }

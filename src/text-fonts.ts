@@ -2,7 +2,7 @@ import { displayFontOccurrences } from './display-text.js';
 import { fontNames, maxFontFamilies, type Fonts } from './fonts.js';
 import { styleFontSlots } from './style-fonts.js';
 import { fontFamily } from './rich-text.js';
-import { sourceLocation, type TextCompilation } from './text-source.js';
+import { reorderIndexedLocations, sourceLocation, type TextCompilation } from './text-source.js';
 import type { Diagnostic } from './diagnostics.js';
 
 /** PlantUML Creole, Special Characters and Legacy HTML, includes named
@@ -43,5 +43,14 @@ export function captureSourceFonts(compilation: TextCompilation, fonts?: Readonl
     message: 'Source font fallback exceeds 64 distinct family names.', hint: 'Reuse font names or split the source into separate diagrams.',
   }] };
   if (aliases.size) input.fontAliases = Object.fromEntries([...aliases.values()].map(name => [name, 'diagram']));
+  // Font declarations still resolve resources in source order. A diagram
+  // without owned ports drops the unused drawing rules after that pass.
+  if (input.styleRules?.some(rule => rule.selector.target === 'port') &&
+    (!('nodes' in input) || !input.nodes.some(node => node.ports?.length))) {
+    const retained = input.styleRules.flatMap((rule, index) => rule.selector.target === 'port' ? [] : [index]);
+    reorderIndexedLocations(sourceMap, 'styleRules', retained);
+    if (retained.length) input.styleRules = retained.map(index => input.styleRules![index]!);
+    else delete input.styleRules;
+  }
   return compilation;
 }

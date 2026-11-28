@@ -40,6 +40,15 @@ type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 type FontProperty = 'fontcolor' | 'fontname' | 'fontstyle' | 'fontsize';
 const fontProperty = (value: string): value is FontProperty =>
   value === 'fontcolor' || value === 'fontname' || value === 'fontstyle' || value === 'fontsize';
+
+/** PlantUML Style “Current Working Model” passes text defaults through
+ * root, diagram and element scopes. A port caption has its own signature.
+ * https://plantuml.com/style-evolution */
+function cssPortScope(names: readonly string[]): { explicit: boolean; family?: readonly DiagramType[] } | undefined {
+  const familyNames = [...new Set(names.filter(name => Object.hasOwn(diagramScopes, name)))];
+  if (familyNames.length > 1 || names.some(name => !Object.hasOwn(diagramScopes, name) && !['root', 'element', 'port'].includes(name))) return;
+  return { explicit: names.includes('port'), family: familyNames[0] ? diagramScopes[familyNames[0]] : undefined };
+}
 // Family detection and structural page splitting ignore stylesheet syntax.
 export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
   let stylesheet = false;
@@ -96,7 +105,7 @@ export class TextPageStyles {
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
-    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings } = {}) {
+    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; portCaptions?: boolean } = {}) {
     this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
   }
 
@@ -445,6 +454,29 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    const portScope = cssPortScope(names);
+    if (portScope && (this.options.portCaptions || portScope.explicit)) {
+      const origin = { ...location, column: declarationColumn };
+      if (portScope.explicit && (field === 'maximumwidth' || field === 'horizontalalignment')) {
+        const effect = field === 'maximumwidth' ? 'wrapping' : 'alignment';
+        this.warning(`This ${effect} declaration has no native effect on the selected text parts.`, origin);
+        return;
+      }
+      if (fontProperty(field)) {
+        if (this.options.portCaptions || portScope.explicit && field === 'fontname') {
+          const parsed = this.readTypography(field, value, origin, false);
+          if (!parsed) return;
+          this.recordPortText(parsed.text, origin, valueLocation, portScope.family);
+          if (field !== 'fontname' && role === 'root' && (!parents.length || family)) {
+            const rules = this.recordAnnotationText('root', parsed.text, origin, valueLocation, family);
+            if (parsed.overflow) this.overflowingFontSizes.set(origin, rules);
+          } else if (parsed.overflow) {
+            this.warning('This overflowing FontSize is unused or replaced before a matching text surface consumes it.', origin);
+          }
+        }
+        if (portScope.explicit || field !== 'fontname') return;
+      }
+    }
     // The compact CSS FontName declaration starts immediately after its
     // delimiter. Retain its span even when the name token is indented.
     const declaration = field === 'fontname' ? { ...location, column: declarationColumn } : location;
@@ -575,9 +607,8 @@ export class TextPageStyles {
     }
   }
 
-  private assignAnnotationTypography(target: AnnotationRole | 'root', property: FontProperty,
-    value: string, location: SourceLocation, valueLocation: SourceLocation,
-    { family, skin = false, stereotype }: { family?: readonly DiagramType[]; skin?: boolean; stereotype?: string }): void {
+  private readTypography(property: FontProperty, value: string, location: SourceLocation, skin: boolean):
+    { text: TextStyle; overflow: boolean } | undefined {
     let text: TextStyle;
     let overflow = false;
     if (property === 'fontname') {
@@ -602,8 +633,26 @@ export class TextPageStyles {
       overflow = parsed.overflow ?? false;
       text = parsed.text;
     }
-    const generated = this.recordAnnotationText(target, text, location, valueLocation, family, stereotype);
-    if (overflow) this.overflowingFontSizes.set(location, generated);
+    return { text, overflow };
+  }
+
+  private assignAnnotationTypography(target: AnnotationRole | 'root', property: FontProperty,
+    value: string, location: SourceLocation, valueLocation: SourceLocation,
+    { family, skin = false, stereotype }: { family?: readonly DiagramType[]; skin?: boolean; stereotype?: string }): void {
+    const parsed = this.readTypography(property, value, location, skin);
+    if (!parsed) return;
+    const generated = this.recordAnnotationText(target, parsed.text, location, valueLocation, family, stereotype);
+    if (parsed.overflow) this.overflowingFontSizes.set(location, generated);
+  }
+
+  private recordPortText(text: TextStyle, location: SourceLocation,
+    valueLocation: SourceLocation, families: readonly DiagramType[] | undefined): void {
+    for (const diagram of families ?? [undefined]) {
+      const selector = { target: 'port' as const, cascade: 'source-order' as const, ...(diagram && { diagram }) };
+      const path = this.recordRule({ selector, style: { text } }, location);
+      this.map[`${path}.style.text`] = location;
+      for (const field of Object.keys(text)) this.map[`${path}.style.text.${field}`] = valueLocation;
+    }
   }
 
   private textRuleScopes(role: AnnotationRole | 'root', family: readonly DiagramType[] | undefined): readonly DiagramType[] | undefined {

@@ -29,7 +29,7 @@ export function sourceLocation(sourceMap: SourceMap, path: string): SourceLocati
   return sourceMap[parent] ?? sourceMap.$;
 }
 
-/** Move all indexed fields and their display rows with the model item. */
+/** Move indexed fields and display rows with the retained model items. */
 export function reorderIndexedLocations(sourceMap: SourceMap, collection: string, order: readonly number[]): void {
   const prefix = collection + '.';
   const indexes = new Map(order.map((original, index) => [original, index]));
@@ -39,9 +39,8 @@ export function reorderIndexedLocations(sourceMap: SourceMap, collection: string
     const slot = /^(\d+)(?=\.|$)/.exec(path.slice(prefix.length));
     if (!slot) continue;
     const index = indexes.get(Number(slot[1]));
-    if (index === undefined) continue;
     delete sourceMap[path];
-    moved[prefix + index + path.slice(prefix.length + slot[0].length)] = location;
+    if (index !== undefined) moved[prefix + index + path.slice(prefix.length + slot[0].length)] = location;
   }
   Object.assign(sourceMap, moved);
 }
