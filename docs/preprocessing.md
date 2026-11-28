@@ -192,6 +192,26 @@ and `0` otherwise. This checks presence even if the latest value is null.
 [PlantUML Preprocessing JSON](https://plantuml.com/preprocessing-json) ·
 [RFC 8259 §§3–7](https://www.rfc-editor.org/rfc/rfc8259#section-3)
 
+### Append and remove entries
+
+`%json_add(object, key, value)` appends an entry, even for a repeated name.
+`%json_remove(object, key)` removes the last matching entry and exposes the
+earlier value if the name appeared before. Both functions return new data
+when an edit changes the container. The original variables keep their values.
+
+`%json_add(array, value)` appends an item; an optional third argument is
+ignored for an array. `%json_remove(array, index)` uses a zero-based source
+integer. String or JSON-number indices and indices outside the array leave
+it unchanged. Explicitly converted JSON scalars pass through either edit.
+Use `%intval(value)` when an integer-only function needs a numeric value
+read from JSON data.
+
+```sh
+node dist/cli.js compile examples/preprocess-json-history.ink
+```
+
+[PlantUML Preprocessing JSON, %json_add and %json_remove](https://plantuml.com/preprocessing-json)
+
 ## Check and inspect preprocessing
 
 Use `!assert CONDITION` or `!assert CONDITION : MESSAGE_EXPRESSION` to

@@ -1,7 +1,8 @@
 import { ExpressionFailure } from './expression-failure.js';
 import { sourceDisplayControls } from '../text-display.js';
 import { integerOrZero, parseSourceInteger } from './integers.js';
-import { displayValue, isJsonObject, jsonEntries, JsonNumber, JsonString, type SourceValue } from './json-values.js';
+import { appendJson, removeJson } from './json-edits.js';
+import { displayValue, isJsonObject, jsonEntries, JsonInteger, JsonNumber, JsonString, type SourceValue } from './json-values.js';
 
 type ScalarBuiltin = {
   argumentCount: number | readonly [number, number];
@@ -67,7 +68,7 @@ function jsonSize([value]: readonly SourceValue[]): number {
 
 function jsonType([value]: readonly SourceValue[]): string {
   if (value === null) return 'json';
-  if (value instanceof JsonNumber) return 'number';
+  if (value instanceof JsonNumber || value instanceof JsonInteger) return 'number';
   if (value instanceof JsonString) return 'string';
   return Array.isArray(value) ? 'array' : typeof value;
 }
@@ -108,4 +109,6 @@ export const scalarBuiltins: ReadonlyMap<string, ScalarBuiltin> = new Map<string
   ['%get_json_type', { argumentCount: 1, apply: jsonType }],
   ['%get_json_keys', { argumentCount: 1, apply: jsonKeys }],
   ['%json_key_exists', { argumentCount: 2, apply: jsonKeyExists }],
+  ['%json_add', { argumentCount: [2, 3], apply: appendJson }],
+  ['%json_remove', { argumentCount: 2, apply: removeJson }],
 ]);

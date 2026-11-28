@@ -23,7 +23,21 @@ export class JsonString {
   }
 }
 
-export type SourceValue = string | number | boolean | null | JsonNumber | JsonString | SourceValue[] | JsonObject;
+/** PlantUML Preprocessing JSON, “%json_add”. An evaluated integer
+ * inserted into a container retains its arithmetic value. Its JSON
+ * origin still prevents it from satisfying an integer-only builtin.
+ * https://plantuml.com/preprocessing-json */
+export class JsonInteger {
+  constructor(readonly value: number) {
+    Object.freeze(this);
+  }
+
+  toString(): string {
+    return String(this.value);
+  }
+}
+
+export type SourceValue = string | number | boolean | null | JsonNumber | JsonString | JsonInteger | SourceValue[] | JsonObject;
 type JsonObject = { [name: string]: SourceValue };
 type JsonEntry = readonly [name: string, value: SourceValue];
 
@@ -37,7 +51,7 @@ export function jsonEntries(value: JsonObject): readonly JsonEntry[] {
   return ordered.get(value)!;
 }
 
-function jsonObject(entries: JsonEntry[]): JsonObject {
+export function jsonObject(entries: JsonEntry[]): JsonObject {
   const result: JsonObject = Object.create(null);
   for (const [key, value] of entries) result[key] = value;
   ordered.set(result, entries);
@@ -60,6 +74,7 @@ export function parseSourceJson(source: string): SourceValue {
 
 function jsonText(value: SourceValue): string {
   if (value instanceof JsonNumber) return value.spelling;
+  if (value instanceof JsonInteger) return value.toString();
   if (value instanceof JsonString) return JSON.stringify(value.text);
   if (Array.isArray(value)) return '[' + value.map(jsonText).join(',') + ']';
   if (value !== null && typeof value === 'object') {

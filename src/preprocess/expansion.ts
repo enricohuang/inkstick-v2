@@ -1,5 +1,5 @@
 import { sliceSourceSpans, sourceSpanLocation, type SourceLocation, type SourceSpan } from '../diagnostics.js';
-import { displayValue, JsonString, type SourceValue } from './json-values.js';
+import { displayValue, JsonInteger, JsonString, type SourceValue } from './json-values.js';
 import { evaluateSourceReference, ExpressionFailure, isSourceFunction } from './scalar-expression.js';
 import type { PreprocessRuntime } from './runtime.js';
 import type { ReaderLine } from './source.js';
@@ -39,7 +39,7 @@ export function expandSourceLine(
       offset++;
     }
     if (value === undefined && !call) continue;
-    if (call || value !== null && typeof value === 'object' && !(value instanceof JsonString)) {
+    if (call || value !== null && typeof value === 'object' && !(value instanceof JsonString || value instanceof JsonInteger)) {
       try {
         const reference = evaluateSourceReference(row.raw.slice(offset), lookup, step, runtime);
         value = reference.value;

@@ -1,7 +1,7 @@
 import { JsonReadError } from '../json-reader.js';
 import { ExpressionFailure } from './expression-failure.js';
 import { sourceInteger as integer } from './integers.js';
-import { displayValue, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
+import { displayValue, JsonInteger, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 import { scalarBuiltins } from './scalar-builtins.js';
 
@@ -23,6 +23,7 @@ const precedence: Record<Operator, number> = {
 };
 
 export function truth(value: SourceValue): boolean {
+  if (value instanceof JsonInteger) return value.value !== 0;
   if (value instanceof JsonString) return value.text.length !== 0;
   return typeof value === 'number' ? value !== 0
     : typeof value === 'string' ? value.length !== 0 : value !== null && value !== false;
@@ -36,6 +37,11 @@ export const sourceFunctionNames = [...Object.keys(sourceFunctions), ...scalarBu
 export const isSourceFunction = (name: string): boolean =>
   isRuntimeFunction(name) || Object.hasOwn(sourceFunctions, name) || scalarBuiltins.has(name);
 
+function arithmeticInteger(value: SourceValue): number | undefined {
+  if (typeof value === 'number') return value;
+  return value instanceof JsonInteger ? value.value : undefined;
+}
+
 function binary(op: Operator, left: SourceValue, right: SourceValue, offset: number): SourceValue {
   if (op === '&&' || op === '||') return Number(op === '&&' ? truth(left) && truth(right) : truth(left) || truth(right));
   if (op === '+' && (typeof left !== 'number' || typeof right !== 'number')) {
@@ -44,9 +50,10 @@ function binary(op: Operator, left: SourceValue, right: SourceValue, offset: num
       throw new ExpressionFailure('Expression string exceeds 200000 characters.', offset, true);
     return prefix + suffix;
   }
+  const first = arithmeticInteger(left), second = arithmeticInteger(right);
   if (precedence[op] <= 4) {
     const numeric = !(left instanceof JsonNumber || right instanceof JsonNumber) &&
-      (typeof left === 'number' || typeof right === 'number');
+      (first !== undefined || second !== undefined);
     const a = numeric ? Number(left) : displayValue(left), b = numeric ? Number(right) : displayValue(right);
     switch (op) {
       case '==': return Number(a === b);
@@ -62,11 +69,11 @@ function binary(op: Operator, left: SourceValue, right: SourceValue, offset: num
     if (output.length > 200_000) throw new ExpressionFailure('Expression string exceeds 200000 characters.', offset, true);
     return output;
   }
-  if (typeof left !== 'number' || typeof right !== 'number')
+  if (first === undefined || second === undefined)
     throw new ExpressionFailure('Arithmetic requires integer operands.', offset);
-  if ((op === '/' || op === '%') && right === 0) throw new ExpressionFailure('Division by zero.', offset);
-  return integer(op === '+' ? left + right : op === '-' ? left - right : op === '*' ? left * right
-    : op === '/' ? Math.trunc(left / right) : left % right, offset);
+  if ((op === '/' || op === '%') && second === 0) throw new ExpressionFailure('Division by zero.', offset);
+  return integer(op === '+' ? first + second : op === '-' ? first - second : op === '*' ? first * second
+    : op === '/' ? Math.trunc(first / second) : first % second, offset);
 }
 
 type Lookup = (name: string) => SourceValue | undefined;
@@ -244,7 +251,7 @@ function evaluateSourceExpression(
       case 'access': {
         const value = evaluate(node.source), key = evaluate(node.key);
         if (value instanceof JsonNumber) return value.spelling + node.suffix;
-        if (value === null || typeof value !== 'object' || value instanceof JsonString)
+        if (value === null || typeof value !== 'object' || value instanceof JsonString || value instanceof JsonInteger)
           throw new ExpressionFailure('Property access requires JSON data.', node.at);
         let property = displayValue(key);
         if (key instanceof JsonNumber && Array.isArray(value)) {
@@ -263,8 +270,9 @@ function evaluateSourceExpression(
         if (evaluated instanceof JsonNumber)
           throw new ExpressionFailure('Unary operators require preprocessing integers.', at);
         if (operator === '!') return Number(!truth(evaluated));
-        if (typeof evaluated !== 'number') throw new ExpressionFailure('Arithmetic requires integer operands.', at);
-        return integer(operator === '-' ? -evaluated : evaluated, at);
+        const operand = arithmeticInteger(evaluated);
+        if (operand === undefined) throw new ExpressionFailure('Arithmetic requires integer operands.', at);
+        return integer(operator === '-' ? -operand : operand, at);
       }
       case 'binary':
         return binary(node.operator, evaluate(node.left), evaluate(node.right), node.at);

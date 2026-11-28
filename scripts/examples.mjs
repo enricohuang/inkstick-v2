@@ -106,6 +106,7 @@ const examples = new Map([
   ['runtime-context', 'runtime-context.ink'],
   ['preprocess-string-labels', 'preprocess-string-labels.ink'],
   ['preprocess-json-inspection', 'preprocess-json-inspection.ink'],
+  ['preprocess-json-history', 'preprocess-json-history.ink'],
   ['preprocess-device-code', 'preprocess-device-code.ink'],
   ['preprocess-escaped-lines', 'preprocess-escaped-lines.ink'],
   ['sequence-display-rows', 'sequence-display-rows.ink'],

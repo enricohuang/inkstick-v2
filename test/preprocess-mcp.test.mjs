@@ -126,6 +126,16 @@ test('MCP inspects ordered JSON data and reports the same canonical message as t
   assert.equal(answer.structuredContent.model.events[0].label, '2 ["bay","bay"] 1');
 });
 
+test('MCP edits explicitly supplied JSON and preserves its previous values', async () => {
+  const diagram = '!$update = %json_add($data,"lane","west")\n' +
+    '!$revert = %json_remove($update,"lane")\nA -> B: $data.lane $update.lane $revert.lane';
+  const variables = { $data: { lane: 'east' } };
+  const answer = await call('render', { diagram, format: 'svg', preprocess: { variables } });
+  assert.equal(answer.isError, undefined);
+  assert.deepEqual(answer.structuredContent.model, parseText(diagram, { variables }));
+  assert.equal(answer.structuredContent.model.events[0].label, 'east west east');
+});
+
 test('MCP preserves numeric scalar evaluation and canonical controls in a rendered model', async () => {
   const diagram = 'A -> B: %hex2dec("ａ") %ord(%chr(129517)) west%chr(0)east';
   const answer = await call('render', { diagram, format: 'svg', metadata: true });
