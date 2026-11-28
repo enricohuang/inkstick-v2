@@ -18,7 +18,7 @@ import { hasDocumentAnnotations } from '../document-annotations.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
 import { classifierTextStyles, relationshipTextStyle } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
-import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
+import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortCaption } from './ports.js';
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
@@ -256,9 +256,11 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     },
   };
   const ids = new Map(diagram.nodes.map((node, index) => [node.id, `node-${index}`]));
+  const portRules = diagramRules.filter(({ selector }) => selector.target === 'element' || selector.target === 'port');
+  const portCaptions = new Map<string, PortCaption>();
   const graphNodes = measurements.map(({ node, width, height }): ElkNode => {
     const ports = [
-      ...portLayoutInput(node, ids, text),
+      ...portLayoutInput(node, ids, text, portRules, portCaptions),
       ...(qualifiersByOwner.get(node.id) ?? []).map(qualifierPort),
     ];
     return {
@@ -322,7 +324,7 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     return {
       ...node, ...placed.point, depth: placed.depth, hasChildren: Boolean(placed.box.children?.length),
       width: placed.box.width ?? node.width, height: placed.box.height ?? node.height,
-      ports: placedPorts(node.node, placed.box.ports ?? [], placed.point, ids),
+      ports: placedPorts(node.node, placed.box.ports ?? [], placed.point, ids, portCaptions),
     };
   });
   const qualifiers = nodes.flatMap(node => {
@@ -492,7 +494,7 @@ export function paintGraph(
       });
     }
     for (const { node, ports } of layout.nodes) if (ports.length)
-      drawFocusContext(canvas, [node.id], interactive, () => drawPorts(canvas, node.id, ports));
+      drawFocusContext(canvas, [node.id], interactive, () => drawPorts(canvas, node.id, ports, pageBackground));
     for (const qualifier of layout.qualifiers ?? []) {
       const edge = diagram.edges[qualifier.edgeIndex]!;
       drawFocusContext(canvas, edgeOwners(edge), interactive,

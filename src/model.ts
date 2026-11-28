@@ -69,6 +69,7 @@ const nodeStyle = z.strictObject({
 
 export const PortSchema = z.strictObject({
   id, label: text.optional(), side: z.enum(['north', 'east', 'south', 'west']).default('east'),
+  style: z.strictObject({ text: z.lazy(() => TextStyleSchema).optional() }).optional(),
 });
 export type Port = z.infer<typeof PortSchema>;
 
@@ -282,7 +283,7 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
-const graphTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype', 'qualifier', 'edge'] as const;
+const graphTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype', 'port', 'qualifier', 'edge'] as const;
 export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, ...graphTextTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),

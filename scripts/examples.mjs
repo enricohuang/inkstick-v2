@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { render, rendererNames, svgToPng } from '@inkstick/core';
 import {
   registeredClassExample, registeredClassifierExample, registeredClassifierSourceExample, registeredClassifierStyleExample,
-  registeredDocumentExample, registeredInlineExample, registeredQualifierExample, registeredRelationshipExample,
+  registeredDocumentExample, registeredInlineExample, registeredPortExample, registeredQualifierExample, registeredRelationshipExample,
   registeredRelationshipSourceExample, registeredSequenceExample,
 } from '../examples/registered-font-diagrams.mjs';
 
@@ -75,6 +75,7 @@ const examples = new Map([
   ['registered-font-relationship', registeredRelationshipExample],
   ['registered-font-relationship-source', registeredRelationshipSourceExample],
   ['registered-font-relationship-fallback', 'registered-font-relationship.ink'],
+  ['registered-font-port', registeredPortExample],
   ['registered-font-classifier-source', registeredClassifierSourceExample],
   ['registered-font-classifier-fallback', 'registered-font-classifier.ink'],
   ['registered-font-classifier-style', registeredClassifierStyleExample],

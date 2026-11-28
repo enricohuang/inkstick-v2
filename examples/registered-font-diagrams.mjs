@@ -91,6 +91,17 @@ export async function registeredRelationshipSourceExample() {
   return parseText(source, { fonts: await reviewFonts() });
 }
 
+export async function registeredPortExample() {
+  return diagram('composite-structure', {
+    title: 'Parcel sorting channels', direction: 'right', fonts: await reviewFonts(), textFormat: 'creole',
+    styleRules: [{ selector: { target: 'port', kind: 'port' }, style: { text: { size: 16 } } }],
+  }).component('Collector', 'Scanner', { ports: [{ id: 'scan', label: '<font:Editorial>checked parcel</font>' }] })
+    .component('Sorter', 'Sorter', { ports: [{ id: 'intake', side: 'west', style: { text: { color: '#294f82' } } }] })
+    .within('Sorter', view => view.part('Reader', 'Barcode reader', { ports: [{ id: 'inbound', side: 'west' }] }))
+    .connect('Collector.scan', 'Sorter.intake', 'connector')
+    .connect('Sorter.intake', 'Reader.inbound', 'delegation').build();
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const kind = process.argv[2] ?? 'class';
   const examples = new Map([
@@ -101,6 +112,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     ['classifier-style',registeredClassifierStyleExample],
     ['relationship',registeredRelationshipExample],
     ['relationship-source',registeredRelationshipSourceExample],
+    ['port',registeredPortExample],
   ]);
   const renderModel = examples.get(kind);
   if (!renderModel) throw new Error('Use one of these examples: ' + [...examples.keys()].join(', ') + '.');

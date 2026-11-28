@@ -152,6 +152,22 @@ node dist/cli.js render examples/registered-font-relationship.ink \
   --font Editorial=assets/fonts/InkstickMono-Regular.ttf -o output/release-source.svg
 ```
 
+### Port captions
+
+Use an inline `<font:Editorial>checked parcel</font>` span in a Creole
+port label to select a captured face. A `port` rule can set caption size,
+color or slant and scope them by diagram, port ID or the `port` kind.
+The port's inline style can override those properties. When you omit the
+label, the drawing uses the port ID. Use `label: ""` to hide the caption.
+The caption reserves measured space outside the owner so that connectors
+still attach to the boundary square.
+[OMG UML 2.5.1 §11.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+node examples/registered-font-diagrams.mjs port > output/parcel-channels.json
+node dist/cli.js render output/parcel-channels.json -o output/parcel-channels.pdf
+```
+
 ### Export a captured font
 
 PDF embeds selectable subsets and attaches `inkstick-registered-font-notices.txt`.

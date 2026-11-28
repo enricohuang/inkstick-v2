@@ -122,6 +122,8 @@ port an `id`, optional `label` and a side of `north`, `east`, `south` or `west`.
 The default is `east`. Reference the port as `nodeId.portId` on connectors or
 delegations. This draws a square on the owner's boundary under UML 2.5.1
 §11.3.4. See the [compound port example](../examples/composite-ports.json).
+The display uses the ID for an omitted label. Use an empty label to suppress
+the caption, or [set its font and other text properties](font-snapshots.md#port-captions).
 
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,

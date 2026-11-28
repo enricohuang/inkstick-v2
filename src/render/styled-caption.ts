@@ -34,7 +34,7 @@ export function measureStyledCaption(
 
 export function drawStyledCaption(
   canvas: DrawingSurface, row: StyledCaptionRow, left: number, right: number, top: number,
-  alignment: 'left' | 'center', background?: BackgroundPaint,
+  alignment: 'left' | 'center' | 'right', background?: BackgroundPaint,
 ): void {
   const { text, underline, italic, structured, appearance } = row;
   const align = appearance?.style.alignment ?? alignment;

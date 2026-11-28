@@ -622,6 +622,15 @@
                         "south",
                         "west"
                       ]
+                    },
+                    "style": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "$ref": "#/$defs/TextStyle"
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -4858,6 +4867,7 @@
                     "node-header",
                     "node-member",
                     "node-stereotype",
+                    "port",
                     "qualifier",
                     "edge"
                   ]

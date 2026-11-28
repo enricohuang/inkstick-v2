@@ -23,6 +23,9 @@ export function* styleFontSlots(diagram: FontStyles): Generator<{ style: TextSty
     for (const role of ['headerTextStyle', 'memberTextStyle', 'stereotypeTextStyle'] as const) {
       if (node[role]) yield { style: node[role], path: `nodes.${index}.${role}.font` };
     }
+    for (const [portIndex, port] of (node.ports ?? []).entries()) {
+      if (port.style?.text) yield { style: port.style.text, path: `nodes.${index}.ports.${portIndex}.style.text.font` };
+    }
   }
   for (const [index, edge] of (diagram.edges ?? []).entries()) {
     if (edge.style?.text) yield { style: edge.style.text, path: `edges.${index}.style.text.font` };
