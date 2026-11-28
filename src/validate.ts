@@ -19,7 +19,7 @@ import { activityDiagnostics } from './activity-policy.js';
 import { stateMachineDiagnostics } from './state-machine-policy.js';
 import { implementationDiagnostics } from './implementation-policy.js';
 import { directFontTarget, fontNames, fontReferences } from './fonts.js';
-import { documentFontStyles } from './document-fonts.js';
+import { styleFontSlots } from './style-fonts.js';
 
 export interface ValidationResult {
   ok: boolean;
@@ -28,10 +28,10 @@ export interface ValidationResult {
   logs?: SourceLog[];
 }
 
-function documentFontDiagnostics(diagram: Diagram): Diagnostic[] {
+function styleFontDiagnostics(diagram: Diagram): Diagnostic[] {
   const references = fontReferences(diagram.fonts, diagram.fontAliases);
   const result: Diagnostic[] = [];
-  for (const { style, path } of documentFontStyles(diagram)) {
+  for (const { style, path } of styleFontSlots(diagram)) {
     const name = style.font;
     if (name === undefined || name === 'mono' || name === 'diagram' || references.has(name.toLowerCase())) continue;
     result.push({ severity: 'error', code: 'font-unregistered', path,
@@ -79,7 +79,7 @@ export function validateModel(input: unknown): ValidationResult {
       hint: 'Use a diagram family available for this edition, or select an explicit supported UML version.',
     }],
   };
-  const diagnostics = [...richDisplayDiagnostics(diagram), ...documentFontDiagnostics(diagram)];
+  const diagnostics = [...richDisplayDiagnostics(diagram), ...styleFontDiagnostics(diagram)];
   if (diagram.fontAliases) {
     const names = fontNames(diagram.fonts);
     for (const [name, target] of Object.entries(diagram.fontAliases)) {

@@ -1,9 +1,10 @@
 import { hasRichBlock } from '../rich-blocks.js';
-import { displayedBodyMember, memberLine, visibilitySymbols, type MemberText } from '../members.js';
-import type { DiagramNode, GraphDiagram, Member, Visibility } from '../model.js';
-import { LINE_HEIGHT, measureCaptionRows, type CaptionRow, type TextMetrics } from './text.js';
+import { displayedBodyMember, memberLine, visibilitySymbols } from '../members.js';
+import type { DiagramNode, GraphDiagram, Member, TextStyle, Visibility } from '../model.js';
+import { LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
+import { measureClassifierCaption, type ClassifierCaption } from './classifier-text.js';
 
-export interface MeasuredMember extends MemberText, CaptionRow {
+export interface MeasuredMember extends ClassifierCaption {
   key: string;
   leadingWidth: number;
   icon?: { visibility: Visibility; size: number };
@@ -11,7 +12,7 @@ export interface MeasuredMember extends MemberText, CaptionRow {
 
 const visibilities = Object.entries(visibilitySymbols) as [Visibility, string][];
 
-export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, text: TextMetrics): MeasuredMember[][] {
+export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, text: TextMetrics, typography?: TextStyle): MeasuredMember[][] {
   const iconSize = diagram.visibilityIcons?.size ?? 6;
   const measure = (member: Member, key: string, operation: boolean): MeasuredMember[] => {
     const line = memberLine(member, operation);
@@ -23,8 +24,10 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
     const prefix = literalPrefix || blockSource ? undefined : visibilities.find(([, symbol]) => line.text.startsWith(symbol));
     const icon = iconSize && prefix ? { visibility: prefix[0], size: iconSize } : undefined;
     const label = icon ? line.text.slice(1).trimStart() : line.text;
-    const style = { italic: line.italic, underline: line.underline };
-    return measureCaptionRows(label, 360, text, undefined, style, allowBlocks).map((caption, index) => ({
+    const emphasis = { italic: line.italic, underline: line.underline };
+    const captions = typography ? measureClassifierCaption(label, 360, text, typography, emphasis, allowBlocks)
+      : measureCaptionRows(label, 360, text, undefined, emphasis, allowBlocks);
+    return captions.map((caption, index) => ({
       ...line, ...caption, key,
       leadingWidth: icon ? iconSize + 11 : 0,
       ...(icon && index === 0 && { icon }),

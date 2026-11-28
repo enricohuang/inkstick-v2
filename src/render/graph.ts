@@ -1,11 +1,11 @@
-import { resolvePageStyle } from './page-style.js';
+import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
 import { notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
-import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
+import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import { edgeViewNotation } from './edges.js';
@@ -16,6 +16,7 @@ import { documentLayout, paintDocument, type DocumentLayout } from './document.j
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
+import { classifierTextStyles, drawClassifierCaption, measureClassifierCaption, type ClassifierCaption } from './classifier-text.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
@@ -44,7 +45,7 @@ export interface PlacedNode {
   y: number;
   width: number;
   height: number;
-  header: (CaptionRow & { underline: boolean; italic?: boolean })[];
+  header: (ClassifierCaption & { underline: boolean })[];
   headerHeight: number;
   depth: number;
   hasChildren: boolean;
@@ -106,6 +107,7 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     if (own) own.push(qualifier);
     else qualifiersByOwner.set(qualifier.owner, [qualifier]);
   }
+  const diagramRules = orderedDiagramRules(diagram);
   const measurements = diagram.nodes.map(node => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
     const label = node.label ?? node.id;
@@ -133,13 +135,20 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     const markers = [...new Set([keyword, stereotype].filter(value => value !== undefined))];
     const nameStyle = { underline: node.kind === 'object' && !node.objectNotation, italic: node.abstract };
     const heading = (text: string) => ({ text, ...nameStyle });
+    const classifier = classifierBlockKinds.has(node.kind);
+    const styles = classifier && !text.terminal ? classifierTextStyles(node, diagramRules) : undefined;
+    const nameText = styles?.['node-header'];
+    const stereotypeText = styles?.['node-stereotype'];
     // The same measured rows paint the explicit labels, including multi-line
     // tag captions. Name emphasis belongs to the heading, not those labels.
     const header: PlacedNode['header'] = [
-      ...(explicitLabels
+      ...(stereotypeText
+        ? (explicitLabels ?? markers).flatMap(value => measureClassifierCaption(value, 340, text, stereotypeText,
+          { underline: false, italic: stereotypeText.italic ?? true }, false))
+        : explicitLabels
         ? explicitLabels.flatMap(value => wrapMeasured(value, 340, text).map(text => ({ text, underline: false })))
         : markers.map(heading)),
-      ...(classifierBlockKinds.has(node.kind)
+      ...(nameText ? measureClassifierCaption(caption, 340, text, nameText, nameStyle) : classifier
         ? measureCaptionRows(caption, 340, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
         : wrapMeasured(caption, 340, text).map(heading)),
     ];
@@ -162,7 +171,8 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     }
     const plainPart = node.kind === 'part' && ![node.attributes, node.operations, node.body, node.constraints].some(rows => rows.length);
     const deployment = isDeploymentNode(node);
-    const compartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind) ? [] : measureCompartments(node, diagram, text);
+    const compartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind)
+      ? [] : measureCompartments(node, diagram, text, styles?.['node-member']);
     const component = componentView(node);
     const decoration = component === 'uml1' ? componentGutter : component === 'uml2' || node.kind === 'artifact' ? 30 : deployment ? deploymentBevel : 0;
     const template = measureTemplate(node, templateDisplay, text);
@@ -529,7 +539,8 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
     let headerTop = node.y + (node.template?.height ?? 0) + 11;
     for (const row of node.header) {
       const { text, underline, italic, structured } = row;
-      canvas.text(text, node.x + bodyWidth / 2, headerTop, undefined, 'center', { italic, underline, structured });
+      if (row.appearance) drawClassifierCaption(canvas, row, node.x + 20, node.x + bodyWidth - 20, headerTop, 'center', node.node.style?.background);
+      else canvas.text(text, node.x + bodyWidth / 2, headerTop, undefined, 'center', { italic, underline, structured });
       headerTop += row.height ?? LINE_HEIGHT;
     }
     if (node.jsonTable) drawJsonData(canvas, node, node.jsonTable);
@@ -545,8 +556,7 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
       for (const row of rows) {
         canvas.group(`data-member-key="${row.key}"`, () => {
           if (row.icon) canvas.visibilityIcon(node.x + 20, top + 7, row.icon.size, row.icon.visibility);
-          canvas.text(row.text, node.x + 20 + row.leadingWidth, top, undefined, 'left',
-            { italic: row.italic, underline: row.underline, structured: row.structured });
+          drawClassifierCaption(canvas, row, node.x + 20 + row.leadingWidth, node.x + bodyWidth - 20, top, 'left', node.node.style?.background);
         });
         top += row.height ?? LINE_HEIGHT;
       }

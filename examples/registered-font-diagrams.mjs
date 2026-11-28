@@ -39,13 +39,31 @@ export async function registeredDocumentExample() {
   return parseText(source, { fonts: await reviewFonts() });
 }
 
+export async function registeredClassifierExample(captured = true) {
+  return diagram('class', {
+    title: 'Dispatch cards',
+    ...(captured && { fonts: await reviewFonts() }),
+    fontAliases: { 'Register face': captured ? 'Editorial' : 'mono' },
+    styleRules: [
+      { selector: { target: 'node-header', stereotype: 'register' }, style: { text: { font: 'Register face', size: 24 } } },
+      { selector: { target: 'node-member' }, style: { text: { font: 'Register face' } } },
+      { selector: { target: 'node-stereotype' }, style: { text: { color: '#285d83' } } },
+    ],
+  }).class('Card', 'Dispatch card', {
+    stereotypes: [{ name: 'register', label: 'Record' }],
+    attributes: [{ name: 'batch', type: 'String', static: true }],
+    operations: [{ name: 'confirm', parameters: ['seal: String'] }],
+  }).class('Seal').connect('Card', 'Seal', 'association').build();
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const kind = process.argv[2] ?? 'class';
   const examples = new Map([
     ['class',registeredClassExample],['sequence',registeredSequenceExample],
     ['inline',registeredInlineExample],['document',registeredDocumentExample],
+    ['classifier',registeredClassifierExample],['classifier-bundled',() => registeredClassifierExample(false)],
   ]);
   const renderModel = examples.get(kind);
-  if (!renderModel) throw new Error('Use the class, sequence, inline or document example.');
+  if (!renderModel) throw new Error('Use one of these examples: ' + [...examples.keys()].join(', ') + '.');
   console.log(JSON.stringify(await renderModel(),null,2));
 }

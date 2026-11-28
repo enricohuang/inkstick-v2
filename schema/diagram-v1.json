@@ -254,9 +254,21 @@
                       "zigzag-line",
                       "none"
                     ]
+                  },
+                  "text": {
+                    "$ref": "#/$defs/TextStyle"
                   }
                 },
                 "additionalProperties": false
+              },
+              "headerTextStyle": {
+                "$ref": "#/$defs/TextStyle"
+              },
+              "memberTextStyle": {
+                "$ref": "#/$defs/TextStyle"
+              },
+              "stereotypeTextStyle": {
+                "$ref": "#/$defs/TextStyle"
               },
               "qualifiedName": {
                 "minItems": 1,
@@ -4609,7 +4621,16 @@
             "selector",
             "style"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "not": {
+            "properties": {
+              "selector": {
+                "required": [
+                  "kind"
+                ]
+              }
+            }
+          }
         },
         {
           "type": "object",
@@ -4667,7 +4688,16 @@
             "selector",
             "style"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "not": {
+            "properties": {
+              "selector": {
+                "required": [
+                  "kind"
+                ]
+              }
+            }
+          }
         },
         {
           "type": "object",
@@ -4804,17 +4834,86 @@
             "style"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "selector": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "enum": [
+                    "element",
+                    "node",
+                    "node-header",
+                    "node-member",
+                    "node-stereotype"
+                  ]
+                },
+                "cascade": {
+                  "type": "string",
+                  "enum": [
+                    "specificity",
+                    "source-order"
+                  ]
+                },
+                "diagram": {
+                  "type": "string",
+                  "enum": [
+                    "class",
+                    "object",
+                    "component",
+                    "composite-structure",
+                    "package",
+                    "deployment",
+                    "use-case",
+                    "profile",
+                    "activity",
+                    "state",
+                    "communication",
+                    "interaction-overview",
+                    "flowchart",
+                    "sequence",
+                    "timing"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                },
+                "stereotype": {
+                  "type": "string",
+                  "maxLength": 8000
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "style": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "$ref": "#/$defs/TextStyle"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "selector",
+            "style"
+          ],
+          "additionalProperties": false
         }
-      ],
-      "not": {
-        "properties": {
-          "selector": {
-            "required": [
-              "kind"
-            ]
-          }
-        }
-      }
+      ]
     },
     "JsonData": {
       "oneOf": [

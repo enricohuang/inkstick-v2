@@ -64,6 +64,7 @@ const nodeStyle = z.strictObject({
   componentStyle: z.enum(componentStyles).optional(), conditionStyle: z.literal('inside').optional(),
   background: z.lazy(() => BackgroundPaintSchema).optional(),
   fill: z.lazy(() => FrameStyleSchema.shape.fill.unwrap()).optional(),
+  text: z.lazy(() => TextStyleSchema).optional(),
 });
 
 export const PortSchema = z.strictObject({
@@ -89,6 +90,9 @@ export const NodeSchema = z.strictObject({
   kind: z.enum(nodeKinds),
   parent: id.optional(),
   style: nodeStyle.optional(),
+  headerTextStyle: z.lazy(() => TextStyleSchema).optional(),
+  memberTextStyle: z.lazy(() => TextStyleSchema).optional(),
+  stereotypeTextStyle: z.lazy(() => TextStyleSchema).optional(),
   qualifiedName: z.array(text.regex(/\S/, 'A name segment cannot be blank.')).min(1).max(20).optional(),
   container: z.literal(true).optional(),
   label: text.optional(),
@@ -274,7 +278,8 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets] as const;
+const classifierTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype'] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, ...classifierTextTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -284,14 +289,19 @@ export const StyleSelectorSchema = z.strictObject({
   stereotype: text.optional(),
 });
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
+const noKindSelector = { not: { properties: { selector: { required: ['kind'] } } } };
 export const StyleRuleSchema = z.union([
   z.strictObject({ selector: StyleSelectorSchema.omit({ id: true, stereotype: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
-    .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.'),
+    .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.')
+    .meta(noKindSelector),
   z.strictObject({ selector: StyleSelectorSchema.omit({ id: true, stereotype: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
-    .refine(rule => rule.selector.kind === undefined, 'Page-border rules support stroke paints and optional diagram scope.'),
+    .refine(rule => rule.selector.kind === undefined, 'Page-border rules support stroke paints and optional diagram scope.')
+    .meta(noKindSelector),
   z.strictObject({ selector: StyleSelectorSchema.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
-]).meta({ id: 'StyleRule', not: { properties: { selector: { required: ['kind'] } } } });
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(classifierTextTargets) }),
+    style: z.strictObject({ text: TextStyleSchema.optional() }) }),
+]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
 
 export const ExportPagesSchema = z.strictObject({

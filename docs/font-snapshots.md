@@ -31,7 +31,8 @@ The snapshot APIs are `fontFace`, `fontFamily`, `FontFaceSchema`,
 ## Use a snapshot in a diagram
 
 Add the registry as `fonts` in diagram options or canonical JSON. Match
-its name in document `TextStyle.font` or in a Creole `<font:Name>` span.
+its name in a document or Classifier `TextStyle.font`, or in a Creole
+`<font:Name>` span.
 The run uses the chosen face's outlines and measured advances for both
 SVG and PNG. Only selected captured faces and their notices are embedded.
 
@@ -58,6 +59,29 @@ Give the alias a distinct name and point it directly to its target.
 ```json
 {"fontAliases": {"Review Heading": "Editorial", "Code Sample": "mono"}}
 ```
+
+### Style rectangular Classifiers
+
+Use `element` or `node` rules to supply shared text defaults. Use
+`node-header`, `node-member` and `node-stereotype` rules to override
+the name, compartment rows and displayed stereotypes separately.
+Selectors can scope a rule by diagram family, kind, stereotype name or
+node ID. An alternate printed stereotype label leaves its selector name
+intact. `style.text` on the node applies to all three roles, and
+`headerTextStyle`, `memberTextStyle` or `stereotypeTextStyle` apply last.
+
+```sh
+node examples/registered-font-diagrams.mjs classifier > output/dispatch-cards.json
+node dist/cli.js render output/dispatch-cards.json -o output/dispatch-cards.svg
+node dist/cli.js render output/dispatch-cards.json -o output/dispatch-cards.pdf
+```
+
+The `classifier-bundled` example uses the same alias with the bundled
+monospaced face. A larger face reserves more room before relationships
+are routed. An abstract Classifier or a static member keeps its UML
+emphasis when a rule supplies a different face. [OMG UML 2.5.1 §§9.2.4.1, 9.8.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+### Export a captured font
 
 PDF embeds selectable subsets and attaches `inkstick-registered-font-notices.txt`.
 EPS paints the captured outlines. The `eps:text` format encodes the

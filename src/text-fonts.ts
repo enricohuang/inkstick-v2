@@ -1,6 +1,6 @@
 import { displayFontOccurrences } from './display-text.js';
 import { fontNames, maxFontFamilies, type Fonts } from './fonts.js';
-import { documentFontStyles } from './document-fonts.js';
+import { styleFontSlots } from './style-fonts.js';
 import { fontFamily } from './rich-text.js';
 import { sourceLocation, type TextCompilation } from './text-source.js';
 import type { Diagnostic } from './diagnostics.js';
@@ -28,7 +28,7 @@ export function captureSourceFonts(compilation: TextCompilation, fonts?: Readonl
       message: `Font family "${name}" uses the bundled diagram font because no snapshot was supplied.`,
       hint: 'Supply the family in authoring options.fonts. The diagram records its portable fallback in fontAliases.' });
   };
-  for (const { style, path } of documentFontStyles(input)) {
+  for (const { style, path } of styleFontSlots(input)) {
     if (!style.font) continue;
     style.font = fontFamily(style.font, 0, knownFont);
     const origin = path.replace(/\.style\.text\.font$|\.text\.font$/, '');

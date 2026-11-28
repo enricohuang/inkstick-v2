@@ -1,0 +1,26 @@
+import type { DiagramInput, NodeOptions, TextStyle } from './model.js';
+
+type FontStyles = Pick<DiagramInput, 'titleStyle' | 'header' | 'footer' | 'caption' | 'legend' | 'notices' | 'styleRules'> & {
+  nodes?: readonly NodeOptions[];
+};
+
+/** Use the same font slots for source lowering and canonical validation. */
+export function* styleFontSlots(diagram: FontStyles): Generator<{ style: TextStyle; path: string }> {
+  if (diagram.titleStyle?.text) yield { style: diagram.titleStyle.text, path: 'titleStyle.text.font' };
+  for (const role of ['header', 'footer', 'caption', 'legend'] as const) {
+    const style = diagram[role]?.style?.text;
+    if (style) yield { style, path: role + '.style.text.font' };
+  }
+  for (const [index, notice] of (diagram.notices ?? []).entries()) {
+    if (notice.style?.text) yield { style: notice.style.text, path: `notices.${index}.style.text.font` };
+  }
+  for (const [index, rule] of (diagram.styleRules ?? []).entries()) {
+    if ('text' in rule.style && rule.style.text) yield { style: rule.style.text, path: `styleRules.${index}.style.text.font` };
+  }
+  for (const [index, node] of (diagram.nodes ?? []).entries()) {
+    if (node.style?.text) yield { style: node.style.text, path: `nodes.${index}.style.text.font` };
+    for (const role of ['headerTextStyle', 'memberTextStyle', 'stereotypeTextStyle'] as const) {
+      if (node[role]) yield { style: node[role], path: `nodes.${index}.${role}.font` };
+    }
+  }
+}

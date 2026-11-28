@@ -36,6 +36,12 @@ operation signatures in `operations`. Use a member object to specify
 `name`, `visibility`, `type`, or `parameters`. Member arrays also accept
 literal display strings.
 
+For rectangular Classifiers use `style.text` for shared typography and
+`headerTextStyle`, `memberTextStyle` or `stereotypeTextStyle` for one role.
+Reuse typography with `styleRules` and a selector by kind, stereotype
+name or node ID. Use `mono`, `diagram`, a captured family or a declared
+alias for `font`. [Runnable Classifier typography examples](font-snapshots.md#style-rectangular-classifiers)
+
 In Class text, member rows can sit inside the class body or follow
 `ClassID :`. Use a standalone `}` to close a multiline body. See the
 [typed member example](../examples/class-members.ink).
