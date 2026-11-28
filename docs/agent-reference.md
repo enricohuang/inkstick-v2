@@ -339,3 +339,10 @@ in `timingView`. Add positive segments only where the view should draw
 a StateInvariant as an interval. The output retains exact role bindings
 and uses relative measured chart positions.
 [Native Timing view](../examples/semantic/locker-timing-view.mjs)
+
+### Selected behavioral workspaces
+
+Use `projectNativeStaticViews` to inspect several explicitly selected
+Activity, StateMachine, Sequence and Timing views in one request.
+For subsequent native and view edits, use `NativeStaticWorkspaceRepository`.
+[Combined parcel workspace](../examples/semantic/parcel-operations-workspace.mjs)

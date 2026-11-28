@@ -357,3 +357,7 @@ export {
 } from './semantic/timing-workspace.js';
 export { renderNativeTimingView, type NativeTimingRenderOptions, type NativeTimingRenderResult } from './semantic/render-native-timing.js';
 export { prepareNativeTimingViewArtifacts, type NativeTimingArtifactOptions } from './semantic/timing-view-artifacts.js';
+export {
+  projectNativeStaticViews, NativeStaticWorkspaceRepository,
+  type NativeStaticViewSelection, type NativeStaticWorkspaceOptions, type NativeStaticViewProjectionSet,
+} from './semantic/static-workspace.js';

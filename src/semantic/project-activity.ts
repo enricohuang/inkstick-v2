@@ -180,6 +180,15 @@ const activityLimit = (value: number | undefined) => {
     ]);
   return max;
 };
+export function projectBoundNativeActivityView(
+  bound: SemanticWorkspaceBindings,
+  viewId: string,
+  options: NativeActivityViewOptions,
+  work: { used: number; limit: number },
+): NativeActivityViewProjection {
+  return projectActivityView(bound.document, viewId, options, { bound, work });
+}
+
 /** Internal trusted bindings let atomic publication share one native snapshot. */
 export function projectBoundNativeActivityViews(
   bound: SemanticWorkspaceBindings,
@@ -190,7 +199,7 @@ export function projectBoundNativeActivityViews(
     max = activityLimit(options.maxActivitySteps),
     work = { used: 0, limit: max };
   const views = rows.map((row) =>
-    projectActivityView(bound.document, row.view, { ...options, activity: row.activity }, { bound, work }),
+    projectBoundNativeActivityView(bound, row.view, { ...options, activity: row.activity }, work),
   );
   return immutableData({
     workspace: bound.document,

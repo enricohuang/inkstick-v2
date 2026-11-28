@@ -1,0 +1,18 @@
+SELECTED BEHAVIORAL WORKSPACES
+
+    node examples/semantic/parcel-operations-workspace.mjs
+    node examples/semantic/parcel-operations-workspace.mjs --edit
+
+Use projectNativeStaticViews to combine selected Activity, StateMachine,
+Sequence and Timing views over one native workspace. Supply each view ID,
+its kind and its qualified native root. The views share one projection
+work allowance. Each result retains its native role and view bindings.
+
+Use NativeStaticWorkspaceRepository to commit edits across the model and
+all selected views as one revision. A late qualified-view refusal leaves
+the previously bound workspace and projections available. The returned
+work record accounts for selected projection work. Native admission keeps
+its separate configured limits.
+
+The selected projections are static. The result includes any retained
+source limitations from the individual views.
