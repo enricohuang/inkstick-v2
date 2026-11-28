@@ -26,7 +26,20 @@ const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i'
 const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'id');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
-const relationship = new RegExp(`^(${endpoint})\\s+(${plainClassArrow})\\s+(${endpoint})(?:\\s*:\\s*(.+))?$`, 'd');
+const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})(?:\\s*:\\s*(?<label>.+))?$`, 'd');
+const quotedEnd = String.raw`"(?:[^"\\]|\\.)*"`;
+const leftEndpoint = `(?:${identifier}?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
+const captionedRelationship = new RegExp(
+  `^(?<left>${leftEndpoint})\\s*(?<leftCaption>${quotedEnd})?\\s*(?<arrow>${plainClassArrow})\\s*(?<rightCaption>${quotedEnd})?\\s*` +
+  `(?<right>${endpoint})(?:\\s*:\\s*(?<label>.+))?$`, 'd',
+);
+
+function structuralRelationship(value: string): RegExpExecArray | null {
+  const plain = relationship.exec(value);
+  if (plain || !value.includes('"')) return plain;
+  const captioned = captionedRelationship.exec(value);
+  return captioned?.groups?.leftCaption || captioned?.groups?.rightCaption ? captioned : null;
+}
 
 export type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state'>;
 
@@ -73,9 +86,9 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
-    const link = /[\[(:]/.test(value) ? relationship.exec(value) : null;
-    if (link?.[1] === '[*]' || link?.[3] === '[*]') return 'state';
-    if (link && [link[1]!, link[3]!].some(end => useCaseEndpointKind(end) !== undefined)) useCase = true;
+    const link = /[\[(:"]/.test(value) ? structuralRelationship(value)?.groups : undefined;
+    if (link?.left === '[*]' || link?.right === '[*]') return 'state';
+    if (link && [link.left!, link.right!].some(end => useCaseEndpointKind(end) !== undefined)) useCase = true;
     // A bracketed arrow can be a literal Component caption. With explicit
     // Sequence context it instead remains available for the message reader
     // to report a missing participant. See PlantUML Component “Components”
@@ -83,7 +96,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // outgoing messages” (https://plantuml.com/sequence-diagram).
     if (/^\[(?:-{1,2}>{1,2}|<{1,2}-{1,2})\]$/.test(value) && (sequenceContext ??= lines.some(line =>
       /^\s*(?:participant|alt|opt|loop|par|break|critical|ref\s+over)(?:\s|$)/i.test(line)))) continue;
-    if (keyword === 'component' || componentDeclaration.test(value) || link?.[1]?.startsWith('[') || link?.[3]?.startsWith('[')) {
+    if (keyword === 'component' || componentDeclaration.test(value) || link?.left?.startsWith('[') || link?.right?.startsWith('[')) {
       component = true;
       continue;
     }
@@ -97,7 +110,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
-    if (/^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
+    if (link?.leftCaption || link?.rightCaption || /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }
   return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : object ? 'object' : packages ? 'package' : classArrow || interfaceOnly ? 'class' : undefined;
 }
@@ -112,6 +125,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const descriptionReader = ['component', 'deployment', 'use-case', 'package'].includes(type);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
+  const endCaptions = new Map<number, { end: 'source' | 'target'; text: string; location: SourceLocation }[]>();
   const scope: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
   const componentStyles: ComponentStyleRule[] = [];
@@ -261,7 +275,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    const uml = !relationship.test(value) && !memberStatement.test(value)
+    const connection = structuralRelationship(value);
+    const uml = !connection && !memberStatement.test(value)
       ? readUmlEditionDeclaration(value, location, lines, sourceMap, scope.length !== 0) : undefined;
     if (uml) {
       if ('diagnostic' in uml) return { ok: false, diagnostics: [uml.diagnostic] };
@@ -286,7 +301,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       continue;
     }
-    const annotationEnd = !relationship.test(value) ? annotations.read(index, location) : undefined;
+    const annotationEnd = !connection ? annotations.read(index, location) : undefined;
     if (annotationEnd !== undefined) {
       if (annotations.error) return { ok: false, diagnostics: [annotations.error] };
       index = annotationEnd;
@@ -294,7 +309,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     // Classifier and State readers can use mainframe as a relationship
     // endpoint. Description readers give the spaced command precedence.
-    if (((descriptionReader && !mixingDirective) || !relationship.test(value)) && mainframe.read(value, location)) {
+    if (((descriptionReader && !mixingDirective) || !connection) && mainframe.read(value, location)) {
       if (mainframe.error) return { ok: false, diagnostics: [mainframe.error] };
       continue;
     }
@@ -421,11 +436,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    const connection = relationship.exec(value);
     if (connection) {
-      const leftName = connection[1]!;
-      const arrow = connection[2]!;
-      const rightName = connection[3]!;
+      const fields = connection.groups!;
+      const columns = connection.indices!.groups!;
+      const leftName = fields.left!;
+      const arrow = fields.arrow!;
+      const rightName = fields.right!;
       const relation = classRelationship(arrow);
       const delimited = (name: string) => name.startsWith('[') || useCaseEndpointKind(name) !== undefined;
       // PlantUML State “Start/End state”. The same token is initial at
@@ -436,11 +452,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const right = rightVertex ? stateVertex(rightVertex) : delimited(rightName) ? sourceNameId(rightName.slice(1, -1)) : rightName;
       // A written keyword caption belongs to this Dependency's view.
       // Only explicit canonical `kind` asserts a Package import or merge.
-      let label = connection[4]?.replace(/^<<([^<>]+)>>$/, '«$1»');
-      const [leftColumns, arrowColumns, rightColumns] = connection.indices!.slice(1);
-      const start = { ...location, column: location.column + leftColumns![0] };
-      const arrowLocation = { ...location, column: location.column + arrowColumns![0] };
-      const end = { ...location, column: location.column + rightColumns![0] };
+      let label = fields.label?.replace(/^<<([^<>]+)>>$/, '«$1»');
+      const start = { ...location, column: location.column + columns.left![0] };
+      const arrowLocation = { ...location, column: location.column + columns.arrow![0] };
+      const end = { ...location, column: location.column + columns.right![0] };
       for (const [id, name, point, vertex] of [[left, leftName, start, leftVertex], [right, rightName, end, rightVertex]] as const) {
         const bracketed = name.startsWith('[');
         const label = !vertex && delimited(name) ? name.slice(1, -1) : undefined;
@@ -462,8 +477,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         label = undefined;
       }
       if (type === 'use-case') {
-        label = connection[4]?.replace(/^«(include|extend)»$/, '$1').replace(/<<([^<>]+)>>/g, '«$1»');
-        const caseKind = kind === 'dependency' ? useCaseRelation(connection[4]) : undefined;
+        label = fields.label?.replace(/^«(include|extend)»$/, '$1').replace(/<<([^<>]+)>>/g, '«$1»');
+        const caseKind = kind === 'dependency' ? useCaseRelation(fields.label) : undefined;
         if (caseKind && nodes[ids.get(left)!]?.kind === 'usecase' && nodes[ids.get(right)!]?.kind === 'usecase') {
           kind = caseKind;
           showKindLabel = false;
@@ -479,6 +494,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         }
       }
       const { reverse, direction } = relation;
+      const captions = [];
+      for (const [field, end] of [['leftCaption', reverse ? 'target' : 'source'], ['rightCaption', reverse ? 'source' : 'target']] as const) {
+        const token = fields[field];
+        if (token === undefined) continue;
+        const point = { ...location, column: location.column + columns[field]![0] };
+        if (token.length === 2) return fail('Element names cannot be empty.', 'Supply a nonempty quoted end caption.', { location: point });
+        const text = token.slice(1, -1).replace(/\\(["\\])/g, '$1');
+        captions.push({ end, text, location: point });
+      }
+      if (captions.length) endCaptions.set(edges.length, captions);
       const key = `edges.${edges.length}`;
       edges.push({
         from: reverse ? right : left,
@@ -490,7 +515,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[key] = sourceMap[`${key}.kind`] = location;
       sourceMap[`${key}.from`] = reverse ? end : start;
       sourceMap[`${key}.to`] = reverse ? start : end;
-      const labelColumns = connection.indices?.[4];
+      const labelColumns = columns.label;
       if (labelColumns) {
         const caption = { ...location, column: location.column + labelColumns[0] };
         sourceMap[`${key}.label`] = caption;
@@ -567,6 +592,20 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       message: 'Compact mixed notation is available in legacy Component and Deployment diagrams.',
       hint: 'Select UML 1.4 or 1.5, or author the modern diagram using one supported notation family.',
     }, lines)] };
+  }
+  for (const [index, captions] of endCaptions) {
+    const edge = edges[index]!;
+    // PlantUML Class “Label on relations” supplies the quoted end syntax.
+    // Classify the captions after any Instance link lowering so a
+    // displayed inheritance name keeps its own role.
+    // https://plantuml.com/class-diagram#label-on-relations
+    const displayOnly = ['dependency', 'realization', 'generalization'].includes(edge.linkNotation ?? edge.kind) ||
+      (type === 'package' && (nodes[ids.get(edge.from)!]?.kind === 'package' || nodes[ids.get(edge.to)!]?.kind === 'package'));
+    for (const { end, text, location } of captions) {
+      const field = !displayOnly && !text.includes('/') && /^[0-9*]/.test(text) ? `${end}Multiplicity` as const : `${end}Role` as const;
+      edge[field] = text;
+      sourceMap[`edges.${index}.${field}`] = location;
+    }
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   const orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;

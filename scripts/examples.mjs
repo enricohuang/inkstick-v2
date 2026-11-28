@@ -49,6 +49,7 @@ const examples = new Map([
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['class-catalog', 'class-catalog.ink'],
+  ['relationship-ends', 'relationship-ends.ink'],
   ['association-class', 'association-class.json'],
   ['association-qualifiers', 'association-qualifiers.json'],
   ['communication', 'communication.json'],

@@ -230,6 +230,11 @@ export function validateModel(input: unknown): ValidationResult {
           'Restrict the multiplicity at the diamond end to 1 or 0..1; UML 1.5 requires maximum upper bound 1.');
       }
     }
+    if ((edge.sourceMultiplicity !== undefined || edge.targetMultiplicity !== undefined) &&
+      !['association', 'directed-association', 'aggregation', 'composition', 'link'].includes(edge.kind)) {
+      add('multiplicity-kind', path, 'Multiplicity is only supported on associations and links.',
+        'Use sourceRole or targetRole for literal captions on other relationships.');
+    }
     if (lanes.has(edge.from) || lanes.has(edge.to)) {
       add('swimlane-endpoint', path, 'Connect workflow nodes inside lanes.');
     }

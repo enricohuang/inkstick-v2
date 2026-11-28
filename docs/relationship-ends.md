@@ -1,0 +1,28 @@
+# Compact relationship end captions
+
+Put a quoted caption between the classifier name and its relationship arrow.
+Use either end independently.
+
+```plantuml
+class Account
+class Parcel
+Account "1" --> "0..*" Parcel : registers
+```
+
+Association and Object link cardinalities use the selected UML version's
+multiplicity rules. A caption such as `"owner"` is a display role. Dependencies,
+Generalizations, and Realizations keep quoted numbers as roles. Reversing the
+arrow swaps the canonical ends and their captions together. Source locations
+follow the quotes through included files.
+[PlantUML Class labels on relations](https://plantuml.com/class-diagram#label-on-relations) ·
+[UML 2.5.1 §§7.5 and 11.5](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+```sh
+npm run examples -- relationship-ends
+node dist/cli.js compile examples/relationship-ends.ink
+```
+
+The SVG renderers place the labels beside their measured route. Class catalogs
+list both cardinalities on the relationship row.
+[Association example](../examples/relationship-ends.ink) ·
+[Class catalog walkthrough](html-catalogs.md)

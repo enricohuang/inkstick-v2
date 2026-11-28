@@ -11,5 +11,5 @@ package Supply {
 }
 interface "Tracking" as Tracking
 Dispatch ..|> Tracking
-Dispatch --> Parcel : queues
+Dispatch "1" --> "0..*" Parcel : queues
 @enduml

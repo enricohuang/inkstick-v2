@@ -76,6 +76,8 @@ generalization, realization, and dependency. Text accepts the simple
 spelling in either direction and an optional caption after `:`. The
 [relationship example](../examples/class-relations.ink) shows a composition and
 a generalization.
+Quoted captions map to their canonical Association cardinality or display role at each end.
+[Compact relationship end captions](relationship-ends.md)
 
 Object text supports ordinary instance declarations, aliases and literal slot
 rows. An inheritance-style arrow on an instance is a link with display
