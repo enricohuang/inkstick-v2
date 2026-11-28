@@ -166,10 +166,10 @@ export class Canvas {
   text(
     value: string, x: number, top: number, size = FONT_SIZE,
     align: 'left' | 'center' | 'right' = 'center',
-    { textFormat, ...style }: { italic?: boolean; underline?: boolean; textFormat?: TextFormat } = {},
+    { textFormat, structured, ...style }: { italic?: boolean; underline?: boolean; textFormat?: TextFormat; structured?: boolean } = {},
   ): void {
     const metrics = textMetricsFor(this.backend.text, textFormat);
-    const layout = metrics.richLine?.(value, size, style);
+    const layout = (structured ? metrics.richBlock?.(value, size, style) : undefined) ?? metrics.richLine?.(value, size, style);
     if (layout?.marked) {
       this.parts.push(richSvg(layout, x, top, align, this.backend.ink, face => {
         if (face.family !== this.backend.text.family) this.usedFaces.set(face.family, face);

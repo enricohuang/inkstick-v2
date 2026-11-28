@@ -91,3 +91,12 @@ node examples/rich-tables.mjs
 The source reader selects Creole when a caption contains one of these block
 forms. Tables allow up to 64 columns and lists allow 128 marker levels.
 Unknown table paint names report a warning at the paint token and use white.
+
+In graphical document titles, headers, and footers, tables share measured
+columns and trees share connector axes. Code blocks use the bundled
+monospaced face with eight-column tab stops. The document reserves the full
+height of the structured caption before drawing the diagram.
+
+```sh
+node examples/rich-document.mjs > handoff.svg
+```

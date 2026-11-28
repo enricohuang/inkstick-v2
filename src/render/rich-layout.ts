@@ -1,3 +1,5 @@
+import { hasRichBlock, parseRichDocument } from '../rich-blocks.js';
+import { placeRichBlocks } from './rich-block-layout.js';
 import type { TextFormat } from '../model.js';
 import { escapeRichLiteral, parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
 import { FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, type TextMetrics } from './text.js';
@@ -11,10 +13,16 @@ interface PlacedRun extends RichRun {
   stroke: number;
 }
 
-interface RichLine {
+export type RichPrimitive =
+  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke?: string; strokeWidth?: number; dash?: string }
+  | { kind: 'rect'; x: number; y: number; width: number; height: number; fill: string };
+
+export interface RichLine {
   width: number;
   height: number;
   runs: PlacedRun[];
+  kind?: 'heading' | 'list' | 'rule' | 'tree' | 'code' | 'table';
+  primitives?: RichPrimitive[];
 }
 
 export interface RichLayout {
@@ -159,8 +167,16 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
   if (cached) return cached[format];
   const plain: TextMetrics = { ...base, forFormat: target => formattedTextMetrics(base, target) };
   const richLine = (value: string, size = FONT_SIZE, defaults?: RichStyle) => compose(value, base, size, defaults);
+  const richBlock = (value: string, size = FONT_SIZE, defaults?: RichStyle): RichLayout | undefined => {
+    if (!hasRichBlock(value)) return;
+    const document = parseRichDocument(value);
+    const lines = placeRichBlocks(document, size, (runs, rowSize = size, rowDefaults = defaults) =>
+      placeLine(runs, base, rowSize, rowDefaults), newLines);
+    const width = lines.reduce((max, row) => Math.max(max, row.width), 0);
+    return { marked: document.marked, lines, width };
+  };
   const creole: TextMetrics = {
-    ...plain, richLine,
+    ...plain, richLine, richBlock,
     measure(value, size) { return richLine(value, size).width; },
     authoredLines(value, width, size) {
       const parsed = parseRichText(value);

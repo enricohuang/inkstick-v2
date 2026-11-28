@@ -19,6 +19,15 @@ export function richSvg(
   let y = top;
   for (const line of layout.lines) {
     const left = x - (align === 'center' ? line.width / 2 : align === 'right' ? line.width : 0);
+    if (line.kind) output.push(`<g data-rich-block="${line.kind}">`);
+    for (const primitive of line.primitives ?? []) {
+      if (primitive.kind === 'rect') {
+        output.push(`<rect x="${left + primitive.x}" y="${y + primitive.y}" width="${primitive.width}" height="${primitive.height}" fill="${primitive.fill}"/>`);
+      } else {
+        const dash = primitive.dash ? ` stroke-dasharray="${primitive.dash}"` : '';
+        output.push(`<line x1="${left + primitive.x1}" y1="${y + primitive.y1}" x2="${left + primitive.x2}" y2="${y + primitive.y2}" stroke="${primitive.stroke ?? ink}" stroke-width="${primitive.strokeWidth ?? 1}"${dash}/>`);
+      }
+    }
     for (const run of line.runs) {
       if (run.size === 0) continue;
       useFace(run.face);
@@ -44,6 +53,7 @@ export function richSvg(
       output.push(style.href ? `<a href="${escapeXml(style.href)}">${body}</a>`
         : tooltip ? `<g>${body}</g>` : body);
     }
+    if (line.kind) output.push('</g>');
     y += line.height;
   }
   return output.join('');
