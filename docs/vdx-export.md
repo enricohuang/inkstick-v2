@@ -1,0 +1,30 @@
+# Visio 2003 XML drawings
+
+Export a measured diagram as a one-page Visio XML drawing with editable paths.
+The same outline geometry works with both Inkstick rendering styles.
+
+```sh
+npm run build
+node examples/visio-vector.mjs inkstick > receipt.vdx
+node examples/visio-vector.mjs excalidraw > receipt-sketch.vdx
+```
+
+```js
+import { render, svgToVdx } from '@inkstick/core';
+
+const measured = await render('class Receipt', { renderer: 'excalidraw', metadata: true });
+const { xml, width, height, units } = svgToVdx(measured.svg);
+// Write xml to receipt.vdx. width and height are in Visio inches.
+```
+
+Bundled outlines keep the font appearance with the file. The caption is
+also stored as shape data. Canonical data from a render requested with
+`metadata: true` is retained in a passive compressed comment. The
+document properties carry the bundled font notices. Print dimensions
+derive from the measured SVG pixel size divided by its export DPI.
+`svgVdxViewport(svg)` reports both the original pixels and the physical
+drawing dimensions, with pages limited to 200 inches per side.
+
+The drawing uses the Visio 2003 core schema, with cubic curves expressed as
+NURBS geometry rows. Author and edit UML using Inkstick's canonical JSON.
+[Microsoft Visio 2003 SDK, Geom element](https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa197729%28v%3Doffice.11%29) · [Microsoft ShapeSheet NURBS function](https://learn.microsoft.com/en-us/office/client-developer/visio/nurbs-function)

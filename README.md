@@ -287,7 +287,8 @@ to a target viewport or split it into a page grid.
 The [image-map example](docs/image-maps.md) pairs a PNG with HTML hit areas
 for diagram captions and tooltips. The [EPS example](docs/eps-export.md)
 exports vector paths and bundled glyph outlines at print size. The [PDF example](docs/pdf-export.md)
-combines measured vector views with embedded fonts.
+combines measured vector views with embedded fonts. The [Visio XML example](docs/vdx-export.md)
+exports editable paths at the measured drawing size.
 
 ## Attribution
 
@@ -314,6 +315,9 @@ and graphics-state rules.
 PDF export uses PDFKit and SVG-to-PDFKit for the document and the vector
 scene. See the dependency pins and licenses in the third-party notices.
 [PDFKit](https://github.com/foliojs/pdfkit) · [SVG-to-PDFKit](https://github.com/alafr/SVG-to-PDFKit)
+
+Visio XML drawings follow the Visio 2003 DatadiagramML geometry and page model.
+[Microsoft Visio 2003 SDK, Geom element](https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa197729%28v%3Doffice.11%29) · [Microsoft ShapeSheet NURBS function](https://learn.microsoft.com/en-us/office/client-developer/visio/nurbs-function)
 
 Literal color names come from the standard sRGB color table.
 [CSS Color Level 4 §6.1](https://www.w3.org/TR/css-color-4/#named-colors)

@@ -1,4 +1,5 @@
 import { DOMParser, type Element } from '@xmldom/xmldom';
+import { colorHex } from '../colors.js';
 import { maxImageBytes } from '../image-metadata.js';
 
 export type Matrix = [number, number, number, number, number, number];
@@ -114,6 +115,12 @@ export function svgResourceStyle(element: Element): SvgStyle {
     parents.unshift(current);
   }
   return parents.reduce((style, node) => svgStyle(node, style), {});
+}
+
+// CSS Color 4 §5.2 includes the compact RGBA hexadecimal spelling.
+export function svgColorHex(value: string): string | undefined {
+  const paint = value.trim();
+  return /^#[a-f0-9]{4}$/i.test(paint) ? '#' + [...paint.slice(1)].map(digit => digit.repeat(2)).join('') : colorHex(paint);
 }
 
 export function svgLength(value: string | undefined, fallback: number, reference = 1): number {

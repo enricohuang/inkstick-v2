@@ -1,0 +1,133 @@
+import { deflateRawSync } from 'node:zlib';
+import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
+import { decimalNumber as number } from './decimal-number.js';
+import { svgBundledFontNotices } from './svg-fonts.js';
+import { svgExportPixels } from './svg-print-viewport.js';
+import type { Box, Point } from './svg-scene.js';
+import type { Segment } from './svg-path.js';
+import { svgVectorScene, type SceneColor, type VectorPath } from './svg-vector-scene.js';
+import { escapeXml } from './text.js';
+
+export const vdxNamespace = 'http://schemas.microsoft.com/visio/2003/core';
+export const vdxMimeType = 'application/vnd.visio';
+export const maxVdxPageInches = 200;
+export interface VdxViewport {
+  width: number;
+  height: number;
+  dpi: number;
+  svgWidth: number;
+  svgHeight: number;
+  units: 'Visio inches';
+}
+export interface VdxFallback { shapeId: number; reason: string; bounds: Box; bytes: number }
+export interface VdxResult extends VdxViewport {
+  xml: string;
+  mimeType: typeof vdxMimeType;
+  shapeCount: number;
+  pathCount: number;
+  glyphCount: number;
+  linkCount: number;
+  fallbacks: VdxFallback[];
+}
+
+export function svgVdxViewport(svg: string): VdxViewport {
+  const { svgWidth, svgHeight, dpi } = svgExportPixels(svg);
+  const width = svgWidth / dpi, height = svgHeight / dpi;
+  if (![dpi, width, height].every(value => Number.isFinite(value) && value > 0) ||
+    width > maxVdxPageInches || height > maxVdxPageInches)
+    throw new RangeError('VDX pages need positive finite dimensions up to 200 inches per side. Export page tiles or reduce sizing.');
+  return { width, height, dpi, svgWidth, svgHeight, units: 'Visio inches' };
+}
+
+const cell = (tag: string, value: string | number) => `<${tag}>${escapeXml(String(value))}</${tag}>`;
+const distance = (tag: string, value: number) => cell(tag, number(value));
+
+// Visio 2003 SDK, PageSheet and Geom elements. The page pin uses inches above
+// the bottom edge. Geometry rows are in inches above each shape's bottom
+// edge. Reflect SVG y at both origins to preserve the measured placement.
+// https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/bb421645(v=office.11)
+function shapeTransform(b: Box, view: VdxViewport): string {
+  return '<XForm>' + distance('PinX', b.x / view.dpi) + distance('PinY', (view.svgHeight - b.y - b.height) / view.dpi) +
+    distance('Width', Math.max(b.width, 1e-7) / view.dpi) + distance('Height', Math.max(b.height, 1e-7) / view.dpi) +
+    '<LocPinX>0</LocPinX><LocPinY>0</LocPinY><Angle>0</Angle></XForm>';
+}
+
+// Visio 2003 SDK, Geom, and ShapeSheet NURBSTo / NURBS(). A single clamped
+// degree-three spline with unit weights represents the same cubic. Coordinate
+// type 1 selects local distances for both intermediate control points.
+// https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa197729(v=office.11)
+// https://learn.microsoft.com/en-us/office/client-developer/visio/nurbs-function
+function geometry(path: readonly Segment[], box: Box, dpi: number, fill: boolean, stroke: boolean): string {
+  if (path.length > 100_000) throw new RangeError('VDX geometry exceeds 100000 rows per shape. Split complex artwork.');
+  const local = ([x, y]: Point) => [number((x - box.x) / dpi), number((box.y + box.height - y) / dpi)] as const;
+  const pointCells = (point: Point) => {
+    const [x, y] = local(point);
+    return cell('X', x) + cell('Y', y);
+  };
+  let start: Point = [0, 0];
+  const rows = path.map((segment, index) => {
+    const row = index + 1;
+    if (segment.kind === 'cubic') {
+      const [x1, y1] = local(segment.first), [x2, y2] = local(segment.second);
+      const formula = `NURBS(1,3,1,1,${x1},${y1},0,1,${x2},${y2},0,1)`;
+      return `<NURBSTo IX="${row}">${pointCells(segment.end)}<A>0</A><B>1</B><C>0</C><D>1</D>` +
+        `<E F="${formula}">${formula}</E></NURBSTo>`;
+    }
+    if (segment.kind === 'move') start = segment.end;
+    const tag = segment.kind === 'move' ? 'MoveTo' : 'LineTo';
+    return `<${tag} IX="${row}">${pointCells(segment.kind === 'close' ? start : segment.end)}</${tag}>`;
+  });
+  return '<Geom IX="0">' + cell('NoFill', fill ? 0 : 1) + cell('NoLine', stroke ? 0 : 1) +
+    '<NoShow>0</NoShow>' + rows.join('') + '</Geom>';
+}
+
+function vectorShape(operation: VectorPath, view: VdxViewport, id: number, color: (paint: SceneColor | null) => number): string {
+  const { paint, path, bounds, label } = operation;
+  const visibleStroke = !!paint.stroke && paint.width > 0;
+  // Visio 2003 SDK, Line element. Transparency cells store the inverse of SVG alpha.
+  // https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/bb436066(v=office.11)
+  const line = '<Line>' + distance('LineWeight', paint.width / view.dpi) + cell('LineColor', color(paint.stroke)) +
+    cell('LinePattern', visibleStroke ? 1 : 0) + cell('LineCap', paint.cap === 'round' ? 0 : paint.cap === 'square' ? 2 : 1) +
+    distance('LineColorTrans', 1 - (paint.stroke?.alpha ?? 1)) + '</Line>';
+  const fill = '<Fill>' + cell('FillForegnd', color(paint.fill)) + cell('FillBkgnd', color(paint.fill)) +
+    cell('FillPattern', paint.fill ? 1 : 0) + distance('FillForegndTrans', 1 - (paint.fill?.alpha ?? 1)) +
+    distance('FillBkgndTrans', 1 - (paint.fill?.alpha ?? 1)) + '</Fill>';
+  return `<Shape ID="${id}" NameU="Inkstick.${id}" Type="Shape">` + shapeTransform(bounds, view) + line + fill +
+    geometry(path, bounds, view.dpi, !!paint.fill, visibleStroke) + (label ? cell('Data1', label) : '') + '</Shape>';
+}
+
+export function svgToVdx(svg: string): VdxResult {
+  const view = svgVdxViewport(svg);
+  const scene = svgVectorScene(svg, { width: view.svgWidth, height: view.svgHeight });
+  const colors = new Map<string, number>();
+  const color = (paint: SceneColor | null) => {
+    const hex = paint?.hex ?? '#000000';
+    const index = colors.get(hex) ?? colors.size;
+    colors.set(hex, index);
+    return index;
+  };
+  let shapeBytes = 0;
+  const shapes = scene.operations.map((operation, index) => {
+    const shape = vectorShape(operation, view, index + 1, color);
+    shapeBytes += Buffer.byteLength(shape);
+    if (shapeBytes > maxImageBytes) throw new RangeError('VDX shape data exceeds 128 million bytes. Export pages.');
+    return shape;
+  });
+  const metadata = extractDiagramMetadata(svg);
+  const record = metadata
+    ? `<!-- Inkstick-Metadata-deflate-base64: ${deflateRawSync(Buffer.from(JSON.stringify(metadata))).toString('base64')} -->\n`
+    : '';
+  const title = scene.root.getElementsByTagName('title')[0]?.textContent ?? 'Inkstick diagram';
+  const desc = scene.root.getElementsByTagName('desc')[0]?.textContent ?? '';
+  const palette = Array.from(colors, ([hex, index]) => `<ColorEntry IX="${index}" RGB="${hex}"/>`).join('');
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + record +
+    `<VisioDocument xmlns="${vdxNamespace}" xml:space="preserve"><DocumentProperties>` +
+    cell('Title', title) + '<Creator>Inkstick</Creator>' + cell('Desc', desc + '\n\n' + svgBundledFontNotices()) +
+    '</DocumentProperties><Colors>' + palette + '</Colors><Pages><Page ID="0" Name="Diagram" NameU="Diagram">' +
+    '<PageSheet><PageProps>' + distance('PageWidth', view.width) + distance('PageHeight', view.height) +
+    '<PageScale>1</PageScale><DrawingScale>1</DrawingScale><DrawingScaleType>0</DrawingScaleType></PageProps></PageSheet><Shapes>' +
+    shapes.join('\n') + '</Shapes></Page></Pages></VisioDocument>\n';
+  if (Buffer.byteLength(xml) > maxImageBytes) throw new RangeError('VDX output exceeds 128 million bytes. Export pages or omit metadata.');
+  return { xml, ...view, mimeType: vdxMimeType, shapeCount: shapes.length, pathCount: scene.pathCount,
+    glyphCount: scene.glyphCount, linkCount: 0, fallbacks: [] };
+}
