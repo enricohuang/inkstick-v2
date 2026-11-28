@@ -182,6 +182,11 @@ export function svgLinkAreas(svg: string, view: { width: number; height: number 
         for (const child of children(element)) visit(child, context, depth + 1);
       } else {
         let box = name === 'text' ? textBounds(element, context) : local && pathBounds(local, context.matrix);
+        if (name === 'image') {
+          const { width, height } = context;
+          box = pathBounds(rectangle(svgLength(style.x, 0, width), svgLength(style.y, 0, height),
+            svgLength(style.width, 0, width), svgLength(style.height, 0, height)), context.matrix);
+        }
         if (box && style.stroke && style.stroke !== 'none') {
           const [a, b, c, d] = context.matrix;
           const pad = svgLength(style['stroke-width'], 1) * Math.max(Math.hypot(a, b), Math.hypot(c, d)) / 2;

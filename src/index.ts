@@ -21,6 +21,10 @@ export { maxEpsPagePoints, svgEpsViewport, svgToEps, type EpsOptions, type EpsVi
 export { iterateEpsDocuments, renderEps, type EpsRenderResult } from './render/eps-documents.js';
 export { maxPdfPagePoints, svgPdfViewport, svgToPdf, svgsToPdf, type PdfOptions, type PdfViewport } from './render/pdf.js';
 export { renderPdf } from './render/pdf-documents.js';
+export {
+  renderVdx, svgToVdx, svgVdxViewport, vdxNamespace, vdxMimeType, maxVdxPageInches,
+  type VdxOptions, type VdxViewport, type VdxResult, type VdxRenderResult, type VdxFallback,
+} from './render/vdx.js';
 export { imageMapMimeType, renderImageMap, renderMappedPng, svgToImageMap,
   type ImageMapArea, type ImageMapOptions, type ImageMapRenderResult, type ImageMapResult, type MappedPngResult,
 } from './render/image-map.js';
@@ -438,7 +442,3 @@ export * from './export/xmi.js';
 
 export { parseRichText, richPlainText, RichTextError, type RichRun, type RichStyle, type RichText } from './rich-text.js';
 export { parseRichDocument, richDocumentPlainText, type RichBlock, type RichDocument } from './rich-blocks.js';
-export {
-  svgToVdx, svgVdxViewport, vdxNamespace, vdxMimeType, maxVdxPageInches,
-  type VdxOptions, type VdxViewport, type VdxResult, type VdxFallback,
-} from './render/vdx.js';

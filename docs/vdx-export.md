@@ -42,6 +42,14 @@ count. `rasterScale` changes those embedded pixels only and defaults to
 two. Select a value greater than zero and at most eight. A single PNG
 is limited to 16 million pixels and 16,384 pixels per side.
 
+The [linked caption example](../examples/visio-links.mjs) uses
+`renderVdx(source, options)` from compact text to one whole drawing.
+Try `node examples/visio-links.mjs > linked-ledger.vdx`. Specific caption
+links sit above their encompassing links when both occur in the drawing.
+Each address is a passive shape property. Tooltip-only regions stay in the
+source. Activation depends on the drawing reader.
+[Microsoft Visio 2003 SDK, Hyperlink row](https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa195695%28v%3Doffice.11%29) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
+
 The drawing uses the Visio 2003 core schema, with cubic curves expressed as
 NURBS geometry rows. Author and edit UML using Inkstick's canonical JSON.
 [Microsoft Visio 2003 SDK, Geom element](https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa197729%28v%3Doffice.11%29) · [Microsoft ShapeSheet NURBS function](https://learn.microsoft.com/en-us/office/client-developer/visio/nurbs-function)
