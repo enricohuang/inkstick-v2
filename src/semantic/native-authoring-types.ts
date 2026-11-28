@@ -71,6 +71,49 @@ export interface NativeAuthoringClassifier extends NativeAuthoringNamed {
   readonly attributes?: readonly NativeAuthoringAttribute[];
   readonly operations?: readonly NativeAuthoringOperation[];
   readonly literals?: readonly NativeAuthoringNamed[];
+  readonly template?: NativeAuthoringClassifierTemplate;
+}
+type NativeAuthoringTemplateFormal =
+  | {
+      readonly alias: string;
+      readonly source?: NativeAuthoringSource;
+      readonly kind?: never;
+      readonly element: Pick<
+        NativeAuthoringClassifier,
+        'kind' | 'alias' | 'name' | 'source' | 'isAbstract'
+      >;
+      readonly allowSubstitutable?: boolean;
+      readonly constrainingClassifiers?: readonly NativeAuthoringReference[];
+      readonly default?: NativeAuthoringReference;
+    }
+  | {
+      readonly kind: 'value';
+      readonly alias: string;
+      readonly source?: NativeAuthoringSource;
+      readonly element: NativeAuthoringNamed & {
+        readonly literal: NativeAuthoringLiteral & { readonly type: NativeAuthoringReference };
+      };
+      readonly default?: NativeAuthoringLiteral & { readonly type: NativeAuthoringReference };
+    };
+export interface NativeAuthoringClassifierTemplate {
+  readonly alias: string;
+  readonly source?: NativeAuthoringSource;
+  readonly parameters: readonly NativeAuthoringTemplateFormal[];
+  readonly extendedSignatures?: readonly NativeAuthoringReference[];
+  readonly parameterOrder?: readonly NativeAuthoringReference[];
+}
+export interface NativeAuthoringTemplateBinding {
+  readonly kind: 'template-binding';
+  readonly alias: string;
+  readonly source?: NativeAuthoringSource;
+  readonly bound: NativeAuthoringReference;
+  readonly signature: NativeAuthoringReference;
+  readonly substitutions?: readonly {
+    readonly alias: string;
+    readonly source?: NativeAuthoringSource;
+    readonly formal: NativeAuthoringReference;
+    readonly actual: NativeAuthoringReference;
+  }[];
 }
 export interface NativeAuthoringPackage extends NativeAuthoringNamed {
   readonly kind: 'package';
@@ -109,7 +152,8 @@ export type NativeAuthoringDeclaration =
   | NativeAuthoringAssociation
   | NativeAuthoringAssociationClass
   | NativeAuthoringGeneralization
-  | NativeAuthoringRealization;
+  | NativeAuthoringRealization
+  | NativeAuthoringTemplateBinding;
 
 export interface NativeAuthoringEndSelector {
   readonly end: NativeAuthoringReference;

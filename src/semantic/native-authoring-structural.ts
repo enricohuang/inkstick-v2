@@ -12,6 +12,7 @@ import {
   authorClassifierMembers,
 } from './native-authoring-members.js';
 
+import { authorNativeTemplateBinding } from './native-authoring-templates.js';
 import { authorNativeAssociation } from './native-authoring-associations.js';
 
 const packageSchema = z.strictObject({
@@ -33,7 +34,7 @@ const realization = z.strictObject({
   contract: authoringReferenceSchema,
 });
 const future = new Set([
-  'template', 'template-binding', 'profile', 'profile-application',
+  'template', 'profile', 'profile-application',
   'activity', 'state-machine', 'protocol-state-machine', 'any-receive-event', 'interaction', 'sequence', 'timing',
 ]);
 export function authorNativeStructuralDeclarations(
@@ -93,6 +94,8 @@ export function authorNativeStructuralDeclarations(
       authorClassifierMembers(c, n, full, s, p);
     } else if (kind === 'association' || kind === 'association-class') {
       authorNativeAssociation(c, raw, owner, scope, p, kind);
+    } else if (kind === 'template-binding') {
+      authorNativeTemplateBinding(c, raw, scope, p);
     // UML 2.5.1 §9.2.3.2 distinguishes the specific owner from the
     // general target. A qualified forward reference retains those roles.
     } else if (kind === 'generalization') {

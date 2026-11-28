@@ -35,3 +35,18 @@ Use associationEnds for binary occurrence selections and
 associationEndBindings for n-ary occurrence selections. They keep a
 qualified native end and its chosen view occurrence as separate fields.
 See UML 2.5.1 §§11.5.3.1 and 11.5.3.2.
+
+TEMPLATE FORMALS AND BINDINGS
+
+    node examples/semantic/locker-template-authoring.mjs
+    node examples/semantic/locker-template-authoring.mjs --svg > tray.svg
+
+A classifier template owns a signature whose ordered formals each
+reference a separate parametered element. Attribute types may refer
+to the parametered classifier, while a substitution's formal field
+refers to the formal itself. Use a typed literal for a scalar formal
+and its default. The native template checks validate compatibility with
+the parametered element. A binding can omit a substitution for a
+formal with a compatible default.
+
+See UML 2.5.1 §§7.3.3.2 and 7.3.3.3.

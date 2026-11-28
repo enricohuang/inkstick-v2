@@ -11,6 +11,8 @@ import type {
   NativeAuthoringReference,
   NativeAuthoringSource,
 } from './native-authoring-types.js';
+import { authoringTemplateSchema, authorNativeClassifierTemplate } from './native-authoring-templates.js';
+
 export const named = {
   alias: authoringAliasSchema,
   name: z.string().max(8000).optional(),
@@ -110,6 +112,7 @@ export const classifier = z.strictObject({
   attributes: z.array(attribute).max(10000).optional(),
   operations: z.array(operation).max(10000).optional(),
   literals: z.array(namedLiteral).max(10000).optional(),
+  template: authoringTemplateSchema.optional(),
 });
 export const scalarKeys = [
   'name',
@@ -312,6 +315,7 @@ export function authorClassifierMembers(
     attributes?: readonly z.infer<typeof attribute>[];
     operations?: readonly z.infer<typeof operation>[];
     literals?: readonly z.infer<typeof namedLiteral>[];
+    template?: z.infer<typeof authoringTemplateSchema>;
     source?: NativeAuthoringSource;
   },
   p: string,
@@ -357,4 +361,5 @@ export function authorClassifierMembers(
     c.scalar(v, l, ['name']);
     c.attach(n, 'ownedLiteral', v);
   }
+  authorNativeClassifierTemplate(c, n, scope, s.template, p + '/template');
 }
