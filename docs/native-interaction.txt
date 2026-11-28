@@ -24,21 +24,5 @@ Rules reference OMG UML 2.5.1 §§17.3.3, 17.4.3, 17.5.3, 17.6.3, 17.7.3,
 and §§17.12.8, 17.12.10, 17.12.17–17.12.23 (formal/17-12-05).
 https://www.omg.org/spec/UML/2.5.1/PDF
 
-NATIVE SEQUENCE VIEWS
 
-    node examples/semantic/locker-sequence-view.mjs
-    node examples/semantic/locker-sequence-view.mjs --svg > pickup.svg
-
-Pass an explicit Interaction and a kind "sequence" view to
-projectNativeSequenceView. Include one visible occurrence per selected
-Lifeline, Message, CombinedFragment, Operand or Execution. Occurrence
-parents, when supplied, select the actual native enclosing scope.
-
-interactionView version 1 can specify a permutation of visible Lifelines.
-For any scope with multiple possible weak orders, provide a linearization
-containing every direct native fragment exactly once. It must preserve the
-selected native Lifeline, Message, GeneralOrdering and Execution facts.
-The projection retains both orders and qualified bindings. It lowers known
-MessageEnds and execution boundaries to measured points. InteractionUse
-and opaque guard captions remain passive. See UML 2.5.1 §§17.4.4, 17.6.3.11,
-17.6.4, 17.7.4 and 17.12.8.
+For native drawing and atomic edits, see docs/native-sequence-views.txt.

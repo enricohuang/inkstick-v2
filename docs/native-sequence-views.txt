@@ -1,0 +1,29 @@
+NATIVE SEQUENCE VIEWS
+
+    node examples/semantic/locker-sequence-view.mjs
+    node examples/semantic/locker-sequence-view.mjs --svg > pickup.svg
+
+Pass an explicit Interaction and a kind "sequence" view to
+projectNativeSequenceView. Include one visible occurrence per selected
+Lifeline, Message, CombinedFragment, Operand or Execution. Occurrence
+parents, when supplied, select the actual native enclosing scope.
+
+interactionView version 1 can specify a permutation of visible Lifelines.
+For any scope with multiple possible weak orders, provide a linearization
+containing every direct native fragment exactly once. It must preserve the
+selected native Lifeline, Message, GeneralOrdering and Execution facts.
+The projection retains both orders and qualified bindings. It lowers known
+MessageEnds and execution boundaries to measured points. InteractionUse
+and opaque guard captions remain passive. See UML 2.5.1 §§17.4.4, 17.6.3.11,
+17.6.4, 17.7.4 and 17.12.8.
+
+ATOMIC SELECTED VIEW EDITS
+
+    node examples/semantic/locker-sequence-edit.mjs
+
+Use NativeSequenceWorkspaceRepository with explicit {view, interaction}
+pairs. All selected views share one bound snapshot and maxInteractionSteps.
+A transaction can rename a native Message and replace display order together.
+It publishes the new model, views and projections after every selected view
+passes. Failed validation, exhausted work or a stale transaction leaves the
+prior snapshot and revision in place.
