@@ -1,6 +1,6 @@
 import { colorHex, normalizeColor } from './colors.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { BackgroundPaint, DiagramType, LinearGradient, StyleRule } from './model.js';
+import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type LinearGradient, type StyleRule } from './model.js';
 import type { SourceMap } from './text-source.js';
 
 const styleOpen = /^<style>/i;
@@ -14,7 +14,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam\s+backgroundcolor(?:\s+(.*))?$/id;
+const declaration = /^skinparam\s+(backgroundcolor|margin)(?:\s+(.*))?$/id;
 const directions: Record<string, LinearGradient['direction']> = {
   '|': 'horizontal', '-': 'vertical', '/': 'diagonal-down', '\\': 'diagonal-up',
 };
@@ -31,7 +31,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
   });
 }
 
-export const isPageBackgroundDirective = (statement: string): boolean => declaration.test(statement);
+export const isPageStyleDirective = (statement: string): boolean => declaration.test(statement);
 
 type BackgroundValue = { paint: BackgroundPaint; stopOffsets?: [number, number] } | { message: string; offset: number };
 
@@ -72,24 +72,38 @@ function backgroundValue(value: string, literalHex: boolean): BackgroundValue {
     stopOffsets: offsets };
 }
 
-export class TextPageBackgrounds {
+/** PlantUML “Use styles with CSS” lists Margin as a style property.
+ * CSS 2.1 §8.3 supplies the one-to-four-value side order. This source
+ * dialect accepts integer distances and selects zero for other spellings.
+ * https://plantuml.com/style-evolution
+ * https://www.w3.org/TR/CSS2/box.html#margin-properties */
+function marginValue(value: string): BoxSpacing | undefined {
+  if (!/^\d+(?:\s+\d+){0,3}$/.test(value)) return;
+  const [top, second, bottom = top, left = second] = value.split(/\s+/).map(Number);
+  return second === undefined ? top : { top: top!, right: second, bottom: bottom!, left: left! };
+}
+
+export class TextPageStyles {
   readonly rules: StyleRule[] = [];
   readonly diagnostics: Diagnostic[] = [];
   error?: Diagnostic;
 
-  constructor(private readonly lines: readonly string[], private readonly map: SourceMap) {}
+  constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
+    private readonly workflowMargin = false) {}
 
   read(statement: string, location: SourceLocation): boolean {
     const match = declaration.exec(statement);
     if (!match) return false;
-    const value = match[1];
-    const valueColumn = value ? match.indices![1]![0] : statement.length;
+    const value = match[2];
+    const valueColumn = value ? match.indices![2]![0] : statement.length;
     const valueLocation = { ...location, column: location.column + valueColumn };
     if (!value) {
       this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', valueLocation);
       return true;
     }
-    this.assign(value, true, location, valueLocation);
+    if (match[1]!.toLowerCase() === 'margin')
+      this.warning('Skinparam margin has no native box-spacing effect in this scope.', valueLocation);
+    else this.assignBackground(value, true, location, valueLocation);
     return true;
   }
 
@@ -159,44 +173,81 @@ export class TextPageBackgrounds {
     const names = scopes.map(scope => scope.toLowerCase());
     const parents = names.slice(0, -1).filter(scope => scope !== 'root');
     const family = parents.length === 1 && Object.hasOwn(diagramScopes, parents[0]!) ? diagramScopes[parents[0]!] : undefined;
+    const key = property[1]!, value = property[2]!;
+    const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
+    if (names.at(-1) === 'document' && key.toLowerCase() === 'margin') {
+      if (parents.length)
+        this.warning(`Style ${scopes.join(' ')} ${key} has no native spacing effect on this role.`, location);
+      else this.assignMargin(value, location, valueLocation);
+      return;
+    }
     if (names.at(-1) !== 'document' || (parents.length && !family)) {
       this.warning(`Style selector ${scopes.join(' ')} has no implemented effect.`, location);
       return;
     }
-    const key = property[1]!;
     if (key.toLowerCase() !== 'backgroundcolor') {
-      const known = ['fontcolor', 'fontname', 'fontstyle', 'fontsize', 'padding', 'margin', 'linecolor', 'linethickness', 'linestyle'];
+      const known = ['fontcolor', 'fontname', 'fontstyle', 'fontsize', 'padding', 'linecolor', 'linethickness', 'linestyle'];
       const message = known.includes(key.toLowerCase()) ? `Style property ${key} is unsupported on the document background.`
         : `Unknown style property ${key} has no effect, matching native acceptance.`;
       this.warning(message, location);
       return;
     }
-    const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
-    this.assign(property[2]!, false, location, valueLocation, family);
+    this.assignBackground(value, false, location, valueLocation, family);
   }
 
-  private assign(value: string, literalHex: boolean, location: SourceLocation, valueLocation: SourceLocation,
-    family: readonly DiagramType[] = [],
-  ): void {
+  private assignBackground(value: string, literalHex: boolean, location: SourceLocation, valueLocation: SourceLocation,
+    family?: readonly DiagramType[]): void {
     const parsed = backgroundValue(value, literalHex);
     if ('message' in parsed) {
       this.error = this.syntax(parsed.message, { ...valueLocation, column: valueLocation.column + parsed.offset });
       return;
     }
 
-    const subjects: readonly (DiagramType | undefined)[] = family.length ? family : [undefined];
-    for (const diagram of subjects) {
+    for (const path of this.append({ background: parsed.paint }, 'background', location, valueLocation, family)) {
+      if (parsed.stopOffsets) {
+        this.map[path + '.from'] = { ...valueLocation, column: valueLocation.column + parsed.stopOffsets[0] };
+        this.map[path + '.to'] = { ...valueLocation, column: valueLocation.column + parsed.stopOffsets[1] };
+      }
+    }
+  }
+
+  private assignMargin(value: string, location: SourceLocation, valueLocation: SourceLocation): void {
+    const margin = marginValue(value);
+    if (margin === undefined) {
+      this.warning('This Margin value selects the native zero fallback.', location);
+    } else if (!BoxSpacingSchema.safeParse(margin).success) {
+      this.error = withSourceContext({
+        severity: 'error', code: 'text-unsupported', path: '$', location,
+        message: 'This box-spacing value exceeds the supported numeric range.',
+        hint: 'Use one to four integer distances no larger than 2147483647.',
+      }, this.lines);
+      return;
+    }
+    let spacing = margin ?? 0;
+    // The compact Activity/Flowchart dialect uses half the authored
+    // document distances. Canonical input remains in logical pixels.
+    if (this.workflowMargin) {
+      const { top, right, bottom, left } = typeof spacing === 'number'
+        ? { top: spacing, right: spacing, bottom: spacing, left: spacing } : spacing;
+      spacing = { top: top / 2, right: right / 2, bottom: bottom / 2, left: left / 2 };
+    }
+    this.append({ margin: spacing }, 'margin', location, valueLocation);
+  }
+
+  private append(style: StyleRule['style'], field: keyof StyleRule['style'], location: SourceLocation,
+    valueLocation: SourceLocation, family: readonly (DiagramType | undefined)[] = [undefined]): string[] {
+    const paths = [];
+    for (const diagram of family) {
       const path = `styleRules.${this.rules.length}`;
       // The Object family scope retains its kind qualifier for canonical
       // validation. A page rule cannot select an individual kind.
       this.rules.push({ selector: { target: 'page', ...(diagram && { diagram }), cascade: 'source-order',
-        ...(diagram === 'object' && { kind: 'object' }) }, style: { background: parsed.paint } });
+        ...(diagram === 'object' && { kind: 'object' }) }, style });
       this.map[path] = location;
-      this.map[path + '.style.background'] = valueLocation;
-      if (parsed.stopOffsets) {
-        this.map[path + '.style.background.from'] = { ...valueLocation, column: valueLocation.column + parsed.stopOffsets[0] };
-        this.map[path + '.style.background.to'] = { ...valueLocation, column: valueLocation.column + parsed.stopOffsets[1] };
-      }
+      const valuePath = `${path}.style.${field}`;
+      this.map[valuePath] = valueLocation;
+      paths.push(valuePath);
     }
+    return paths;
   }
 }

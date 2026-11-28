@@ -5,7 +5,7 @@ import { locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } 
 import { splitStructuralPages } from './text-source-pages.js';
 import { compileStructural, structuralFamily, type StructuralTextFamily } from './text-structural.js';
 import { compileSequence } from './text-sequence.js';
-import { outsidePageStyleBlocks } from './text-page-background.js';
+import { outsidePageStyleBlocks } from './text-page-style.js';
 import { outsideReferenceBodies } from './text-sequence-reference.js';
 import { compileWorkflow, workflowFamily } from './text-workflow.js';
 import { extractSourceEnvelopes, locateSourceEnvelope } from './source-wrappers.js';

@@ -1,4 +1,4 @@
-import { TextPageBackgrounds, isPageBackgroundDirective } from './text-page-background.js';
+import { TextPageStyles, isPageStyleDirective } from './text-page-style.js';
 import { readDocumentMargin, isDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing, isExportSizingDirective } from './text-export-size.js';
 import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-edition.js';
@@ -39,7 +39,7 @@ function branchTail(id: string, fallback: 'true' | 'false', location: SourceLoca
 export function workflowFamily(lines: readonly string[]): WorkflowFamily | undefined {
   for (const raw of lines) {
     const value = raw.trim();
-    if (!value || value.startsWith("'") || /^@startuml$/i.test(value) || isUmlEditionDeclaration(value) || isExportSizingDirective(value) || isPageBackgroundDirective(value) || isDocumentMargin(value) || titleLine.test(value) || directions.has(value.toLowerCase())) continue;
+    if (!value || value.startsWith("'") || /^@startuml$/i.test(value) || isUmlEditionDeclaration(value) || isExportSizingDirective(value) || isPageStyleDirective(value) || isDocumentMargin(value) || titleLine.test(value) || directions.has(value.toLowerCase())) continue;
     const explicit = workflowHeader.exec(value)?.[1]?.toLowerCase();
     if (explicit === 'flowchart' || explicit === 'activity') return explicit;
     // A leading colon followed by an actor delimiter can start a Use Case
@@ -55,7 +55,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const edges: NonNullable<GraphInput['edges']> = [];
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
-  const backgrounds = new TextPageBackgrounds(lines, sourceMap);
+  const pageStyles = new TextPageStyles(lines, sourceMap, true);
   let tails: Tail[] = [];
   const conditionals: Conditional[] = [];
   const diagnostics: Diagnostic[] = [];
@@ -120,14 +120,14 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }
 
     if (conditionals.length === 0 && sizing.read(value, location)) continue;
-    const styleEnd = backgrounds.readBlock(index, location);
+    const styleEnd = pageStyles.readBlock(index, location);
     if (styleEnd !== undefined) {
-      if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
+      if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       index = styleEnd;
       continue;
     }
-    if (backgrounds.read(value, location)) {
-      if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
+    if (pageStyles.read(value, location)) {
+      if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       continue;
     }
     const margin = conditionals.length === 0 ? readDocumentMargin(value, location, sourceMap) : undefined;
@@ -222,10 +222,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }, lines));
   }
   const exportOptions = sizing.finish();
-  diagnostics.push(...sizing.diagnostics, ...backgrounds.diagnostics);
+  diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...margins, ...(backgrounds.rules.length && { styleRules: backgrounds.rules }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }), ...(direction && { direction }) },
+    ok: true, input: { version: 1, type, nodes, edges, ...margins, ...(pageStyles.rules.length && { styleRules: pageStyles.rules }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }

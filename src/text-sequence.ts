@@ -1,4 +1,4 @@
-import { TextPageBackgrounds } from './text-page-background.js';
+import { TextPageStyles } from './text-page-style.js';
 import { closingReference, outsideReferenceBodies, participantIdentifier, readReferenceHeader } from './text-sequence-reference.js';
 import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
@@ -59,7 +59,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   };
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap, true);
-  const backgrounds = new TextPageBackgrounds(lines, sourceMap);
+  const pageStyles = new TextPageStyles(lines, sourceMap);
 
   const append = (event: SequenceEventInput, location: SourceLocation): string => {
     const frame = frames.at(-1);
@@ -120,14 +120,14 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
 
 
     if (sizing.read(line, location)) continue;
-    const styleEnd = backgrounds.readBlock(index, location);
+    const styleEnd = pageStyles.readBlock(index, location);
     if (styleEnd !== undefined) {
-      if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
+      if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       index = styleEnd;
       continue;
     }
-    if (!match && backgrounds.read(line, location)) {
-      if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
+    if (!match && pageStyles.read(line, location)) {
+      if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       continue;
     }
     const margin = !match ? readDocumentMargin(line, location, sourceMap) : undefined;
@@ -310,14 +310,14 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   }
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
-  const diagnostics = sizing.diagnostics.concat(backgrounds.diagnostics, frames.reverse().map(({ event, path, location }) =>
+  const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, frames.reverse().map(({ event, path, location }) =>
     withSourceContext({
       severity: 'warning', code: 'sequence-implicit-fragment-end', path, location,
       message: `The ${event.operator} fragment closes implicitly at the diagram end.`,
       hint: 'Add an explicit end for each open visual block before appending more messages.',
     }, lines)));
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...(backgrounds.rules.length && { styleRules: backgrounds.rules }), ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
+    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...(pageStyles.rules.length && { styleRules: pageStyles.rules }), ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
     sourceMap, diagnostics, sourceStyleFamily: 'sequence',
   };
 }

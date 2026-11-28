@@ -1,4 +1,4 @@
-import { TextPageBackgrounds } from './text-page-background.js';
+import { TextPageStyles } from './text-page-style.js';
 import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
@@ -103,7 +103,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
 export function compileStructural(lines: readonly string[], type: StructuralTextFamily, allowEmptyPage = false): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
-  const backgrounds = new TextPageBackgrounds(lines, sourceMap);
+  const pageStyles = new TextPageStyles(lines, sourceMap);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const scope: { index: number; location: SourceLocation }[] = [];
@@ -272,14 +272,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     if (scope.length === 0 && sizing.read(value, location)) continue;
-    const styleEnd = backgrounds.readBlock(index, location);
+    const styleEnd = pageStyles.readBlock(index, location);
     if (styleEnd !== undefined) {
-      if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
+      if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       index = styleEnd;
       continue;
     }
-    if (backgrounds.read(value, location)) {
-      if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
+    if (pageStyles.read(value, location)) {
+      if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       continue;
     }
     const margin = scope.length === 0 && !relationship.test(value) ? readDocumentMargin(value, location, sourceMap) : undefined;
@@ -566,10 +566,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
   if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
   const exportOptions = sizing.finish();
-  diagnostics.push(...sizing.diagnostics, ...backgrounds.diagnostics);
+  diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   const placement = lowerLegacyImplementationPlacement({
-    version: 1 as const, type, nodes: orderedNodes, edges, ...margins, ...(backgrounds.rules.length && { styleRules: backgrounds.rules }), ...(exportOptions && { exportOptions }),
+    version: 1 as const, type, nodes: orderedNodes, edges, ...margins, ...(pageStyles.rules.length && { styleRules: pageStyles.rules }), ...(exportOptions && { exportOptions }),
     ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });
