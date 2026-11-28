@@ -28,3 +28,13 @@ and view changes together when every selected projection succeeds.
 A stale or invalid transaction leaves the prior revision available.
 
     node examples/semantic/locker-state-edit.mjs
+
+RENDER AND PREPARE FILES
+
+Use renderNativeStateView to get an SVG and its native projection.
+prepareNativeStateViewArtifacts prepares SVG or PNG with workspace JSON,
+projection JSON and a SHA-256 manifest. Select the backend explicitly
+with renderer when needed. Try either runnable example.
+
+    node examples/semantic/locker-state-machine.mjs --svg --excalidraw
+    node examples/semantic/locker-state-machine.mjs --bundle

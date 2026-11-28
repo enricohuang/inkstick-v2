@@ -522,6 +522,12 @@ function drawClassifierNode(canvas: Canvas, node: PlacedNode): void {
       });
       y += memberCompartmentHeight(rows);
     });
+    if (node.node.regionLayout) {
+      // UML 2.5.1 §14.2.4.3 separates the State text and Region areas
+      // with a solid divider. Region boundaries themselves are dashed.
+      canvas.group(`data-state-region-header="${escapeXml(node.node.id)}"`, () =>
+        canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], node.node.id + ':region-header'));
+    }
     drawTemplate(canvas, node);
   });
 }

@@ -317,3 +317,6 @@ export {
   projectNativeStateViews, NativeStateWorkspaceRepository, type NativeStateViewSelection,
   type NativeStateViewSetOptions, type NativeStateViewSetProjection, type NativeStateWorkspaceOptions,
 } from './semantic/state-workspace.js';
+
+export { prepareNativeStateViewArtifacts, type NativeStateArtifactOptions } from './semantic/state-view-artifacts.js';
+export { renderNativeStateView, type NativeStateRenderOptions, type NativeStateRenderResult } from './semantic/render-native-state.js';

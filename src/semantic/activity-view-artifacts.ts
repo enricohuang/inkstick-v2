@@ -1,3 +1,5 @@
+import { prepareNativeStateViewArtifacts } from './state-view-artifacts.js';
+import type { NativeStateViewOptions } from './project-state.js';
 import type { UmlModelIdentity } from './ownership.js';
 import { renderNativeActivityView, type NativeActivityRenderOptions } from './render-native-activity.js';
 import { SemanticDataError } from './resources.js';
@@ -13,6 +15,9 @@ export type NativeActivityArtifactOptions = NativeActivityRenderOptions & {
 export type NativeSemanticViewArtifactOptions = NativeViewArtifactOptions & {
   readonly activity?: UmlModelIdentity;
   readonly maxActivitySteps?: number;
+  readonly stateMachine?: UmlModelIdentity;
+  readonly maxStateSteps?: number;
+  readonly regionLayout?: NativeStateViewOptions['regionLayout'];
 };
 
 const activityOptions = new Set([
@@ -44,12 +49,28 @@ export async function prepareNativeActivityViewArtifacts(
 export async function prepareNativeSemanticViewArtifacts(
   input: unknown, viewId: string, options: NativeSemanticViewArtifactOptions = {},
 ): Promise<NativeViewArtifactSet> {
-  const { activity, maxActivitySteps, ...classOptions } = options;
+  const { activity, maxActivitySteps, stateMachine, maxStateSteps, regionLayout, ...classOptions } = options;
+  if (options.umlDi !== undefined && (activity !== undefined || stateMachine !== undefined)) unavailable(
+    'structural-umldi-option-scope', '/options/umlDi', 'The UMLDIbridge supports the default structural Class adapter only.',
+    'Omit behavioral selections for structural UMLDI;behavioral/style/pixel-equivalence interchange is not supported.',
+  );
+  if (activity !== undefined && stateMachine !== undefined) {
+    throw new SemanticDataError([{
+      severity: 'error', category: 'malformed-transport', code: 'native-view-selection-conflict', path: '/options',
+      message: 'Select one explicit native view family.', hint: 'Provide activity or stateMachine per request.',
+    }]);
+  }
+  if (stateMachine !== undefined) {
+    return prepareNativeStateViewArtifacts(input, viewId, {
+      ...classOptions, stateMachine, maxStateSteps, regionLayout,
+      ...(maxActivitySteps === undefined ? {} : { maxActivitySteps }),
+    });
+  }
+  if (maxStateSteps !== undefined || regionLayout !== undefined) unavailable(
+    'native-state-option-scope', '/options', 'State work/layout options require an explicit StateMachine selection.',
+    'Provide stateMachine or omit State-only options.',
+  );
   if (activity !== undefined) {
-    if (options.umlDi !== undefined) unavailable(
-      'structural-umldi-option-scope', '/options/umlDi', 'The UMLDIbridge supports the default structural Class adapter only.',
-      'Omit behavioral selections for structural UMLDI;behavioral/style/pixel-equivalence interchange is not supported.',
-    );
     return prepareNativeActivityViewArtifacts(input, viewId, { ...classOptions, activity, maxActivitySteps });
   }
   if (maxActivitySteps !== undefined) unavailable(

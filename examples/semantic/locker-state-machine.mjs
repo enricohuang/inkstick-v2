@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { projectNativeStateView } from '@inkstick/core';
+import { prepareNativeStateViewArtifacts, projectNativeStateView, renderNativeStateView } from '@inkstick/core';
 
 export const lockerResource = 'urn:example:locker-state-machine';
 export const lockerStateRef = ref => ({ resource: lockerResource, ref });
@@ -62,7 +62,14 @@ export function lockerStateWorkspace() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const workspace = lockerStateWorkspace();
-  const result = process.argv.includes('--workspace') ? workspace
-    : projectNativeStateView(workspace, 'locker', { stateMachine, seed: 37 });
-  console.log(JSON.stringify(result, null, 2));
+  const options = { stateMachine, seed: 37,
+    renderer: process.argv.includes('--excalidraw') ? 'excalidraw' : 'inkstick' };
+  if (process.argv.includes('--svg')) {
+    process.stdout.write((await renderNativeStateView(workspace, 'locker', options)).image.svg);
+  } else {
+    const result = process.argv.includes('--workspace') ? workspace
+      : process.argv.includes('--bundle') ? await prepareNativeStateViewArtifacts(workspace, 'locker', options)
+        : projectNativeStateView(workspace, 'locker', options);
+    console.log(JSON.stringify(result, null, 2));
+  }
 }
