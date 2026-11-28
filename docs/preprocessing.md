@@ -173,7 +173,21 @@ order, with the last matching value used for property lookup.
 
 ```sh
 node dist/cli.js compile examples/preprocess-json.ink
+node dist/cli.js compile examples/preprocess-json-inspection.ink
 ```
+
+Use `%size(value)` to count all object entries (including duplicate names),
+array items or UTF-16 units in plain source text. Numbers, Booleans and
+JSON null have size zero. A JSON string returned directly by `%str2json`
+or bound by `!foreach` also has size zero. An indexed or named string
+member and the result of `%string(value)` are ordinary source text.
+
+`%get_json_type(value)` returns `object`, `array`, `string`, `number`,
+`boolean` or `json` (for null). `%get_json_keys(value)` returns an object’s
+keys in their authored order, including duplicates. It returns an empty
+array for an array and reports a source error for a scalar.
+`%json_key_exists(object, key)` returns `1` for a matching own string key
+and `0` otherwise. This checks presence even if the latest value is null.
 
 [PlantUML Preprocessing JSON](https://plantuml.com/preprocessing-json) ·
 [RFC 8259 §§3–7](https://www.rfc-editor.org/rfc/rfc8259#section-3)

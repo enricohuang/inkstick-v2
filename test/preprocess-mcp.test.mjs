@@ -118,6 +118,14 @@ test('MCP lowers nested string builtins before compiling the source diagram', as
   assert.equal(result.structuredContent.model.events[0].label, 'ZONE');
 });
 
+test('MCP inspects ordered JSON data and reports the same canonical message as the SDK', async () => {
+  const diagram = '!$data = {"bay": 1, "bay": 2}\nA -> B: %size($data) %get_json_keys($data) %json_key_exists($data,"bay")';
+  const answer = await call('render', { diagram, format: 'svg' });
+  assert.equal(answer.isError, undefined);
+  assert.deepEqual(answer.structuredContent.model, parseText(diagram));
+  assert.equal(answer.structuredContent.model.events[0].label, '2 ["bay","bay"] 1');
+});
+
 test('MCP preserves numeric scalar evaluation and canonical controls in a rendered model', async () => {
   const diagram = 'A -> B: %hex2dec("ａ") %ord(%chr(129517)) west%chr(0)east';
   const answer = await call('render', { diagram, format: 'svg', metadata: true });

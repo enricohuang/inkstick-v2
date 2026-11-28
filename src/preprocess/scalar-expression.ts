@@ -1,7 +1,7 @@
 import { JsonReadError } from '../json-reader.js';
 import { ExpressionFailure } from './expression-failure.js';
 import { sourceInteger as integer } from './integers.js';
-import { displayValue, JsonNumber, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
+import { displayValue, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 import { scalarBuiltins } from './scalar-builtins.js';
 
@@ -23,6 +23,7 @@ const precedence: Record<Operator, number> = {
 };
 
 export function truth(value: SourceValue): boolean {
+  if (value instanceof JsonString) return value.text.length !== 0;
   return typeof value === 'number' ? value !== 0
     : typeof value === 'string' ? value.length !== 0 : value !== null && value !== false;
 }
@@ -243,14 +244,16 @@ function evaluateSourceExpression(
       case 'access': {
         const value = evaluate(node.source), key = evaluate(node.key);
         if (value instanceof JsonNumber) return value.spelling + node.suffix;
-        if (value === null || typeof value !== 'object')
+        if (value === null || typeof value !== 'object' || value instanceof JsonString)
           throw new ExpressionFailure('Property access requires JSON data.', node.at);
         let property = displayValue(key);
         if (key instanceof JsonNumber && Array.isArray(value)) {
           if (!/^-?\d+$/.test(property)) throw new ExpressionFailure('Expected a signed integer string.', node.key.at);
           property = String(integer(Number(property), node.key.at));
         }
-        return Object.hasOwn(value, property) ? (value as Record<string, SourceValue>)[property]! : '';
+        if (!Object.hasOwn(value, property)) return '';
+        const member = (value as Record<string, SourceValue>)[property]!;
+        return member instanceof JsonString ? member.text : member;
       }
       case 'unary': {
         const { operator, value, at } = node;

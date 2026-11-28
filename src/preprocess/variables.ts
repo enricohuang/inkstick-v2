@@ -26,8 +26,8 @@ export class VariableScope {
       }
       // A top-level signed integer behaves like a direct assignment.
       // Numbers inside a supplied object or array keep JSON provenance.
-      if (typeof supplied === 'number' && Number.isInteger(supplied) &&
-          supplied >= minimumSourceInteger && supplied <= maximumSourceInteger) {
+      if (typeof supplied === 'string' || (typeof supplied === 'number' && Number.isInteger(supplied) &&
+          supplied >= minimumSourceInteger && supplied <= maximumSourceInteger)) {
         this.set(name, supplied);
         continue;
       }

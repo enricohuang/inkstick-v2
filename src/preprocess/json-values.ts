@@ -9,11 +9,33 @@ export class JsonNumber {
   }
 }
 
-export type SourceValue = string | number | boolean | null | JsonNumber | SourceValue[] | JsonObject;
+/** PlantUML Preprocessing JSON, “%size”. JSON strings retain their data
+ * provenance during iteration and explicit conversion. A member lookup
+ * exposes plain source text, which reports its UTF-16 length instead.
+ * https://plantuml.com/preprocessing-json */
+export class JsonString {
+  constructor(readonly text: string) {
+    Object.freeze(this);
+  }
+
+  toString(): string {
+    return this.text;
+  }
+}
+
+export type SourceValue = string | number | boolean | null | JsonNumber | JsonString | SourceValue[] | JsonObject;
 type JsonObject = { [name: string]: SourceValue };
 type JsonEntry = readonly [name: string, value: SourceValue];
 
-const ordered = new WeakMap<JsonObject, readonly JsonEntry[]>();
+const ordered = new WeakMap<object, readonly JsonEntry[]>();
+
+export function isJsonObject(value: SourceValue): value is JsonObject {
+  return value !== null && typeof value === 'object' && ordered.has(value);
+}
+
+export function jsonEntries(value: JsonObject): readonly JsonEntry[] {
+  return ordered.get(value)!;
+}
 
 function jsonObject(entries: JsonEntry[]): JsonObject {
   const result: JsonObject = Object.create(null);
@@ -24,7 +46,7 @@ function jsonObject(entries: JsonEntry[]): JsonObject {
 
 export function readSourceJson(source: string, start = 0): { value: SourceValue; end: number } {
   return readJsonWith<SourceValue>(source, start, {
-    string: value => value, literal: value => value, array: values => values,
+    string: value => new JsonString(value), literal: value => value, array: values => values,
     number: spelling => new JsonNumber(spelling),
     object: entries => jsonObject(entries.map(({ key, value }) => [key, value])),
   });
@@ -38,16 +60,17 @@ export function parseSourceJson(source: string): SourceValue {
 
 function jsonText(value: SourceValue): string {
   if (value instanceof JsonNumber) return value.spelling;
+  if (value instanceof JsonString) return JSON.stringify(value.text);
   if (Array.isArray(value)) return '[' + value.map(jsonText).join(',') + ']';
   if (value !== null && typeof value === 'object') {
     // Property lookup sees the latest value. Written source preserves the
     // original entry order, even when a JSON producer repeats a key.
-    const fields = ordered.get(value) ?? Object.entries(value);
-    return '{' + fields.map(([key, child]) => JSON.stringify(key) + ':' + jsonText(child)).join(',') + '}';
+    return '{' + jsonEntries(value).map(([key, child]) => JSON.stringify(key) + ':' + jsonText(child)).join(',') + '}';
   }
   return JSON.stringify(value);
 }
 
 export function displayValue(value: SourceValue): string {
-  return typeof value === 'string' ? value : jsonText(value);
+  if (typeof value === 'string') return value;
+  return value instanceof JsonString ? value.text : jsonText(value);
 }

@@ -1,7 +1,7 @@
 import { ExpressionFailure } from './expression-failure.js';
 import { sourceDisplayControls } from '../text-display.js';
 import { integerOrZero, parseSourceInteger } from './integers.js';
-import { displayValue, type SourceValue } from './json-values.js';
+import { displayValue, isJsonObject, jsonEntries, JsonNumber, JsonString, type SourceValue } from './json-values.js';
 
 type ScalarBuiltin = {
   argumentCount: number | readonly [number, number];
@@ -49,6 +49,34 @@ function character([value]: readonly SourceValue[]): string {
   return String.fromCodePoint(point >= 0 && point <= 0x10ffff ? point : 0);
 }
 
+/** PlantUML Preprocessing JSON, “%get_json_keys” and “%size”. Repeated
+ * names count as separate entries and key iteration uses authored order.
+ * RFC 8259 §4 allows readers to observe repeated names differently.
+ * https://plantuml.com/preprocessing-json
+ * https://www.rfc-editor.org/rfc/rfc8259.html#section-4 */
+function jsonKeys([input]: readonly SourceValue[], offset: number): SourceValue[] {
+  if (Array.isArray(input)) return [];
+  if (!isJsonObject(input!)) throw new ExpressionFailure('Expected a JSON object.', offset);
+  return jsonEntries(input).map(([key]) => new JsonString(key));
+}
+
+function jsonSize([value]: readonly SourceValue[]): number {
+  if (typeof value === 'string' || Array.isArray(value)) return value.length;
+  return isJsonObject(value!) ? jsonEntries(value).length : 0;
+}
+
+function jsonType([value]: readonly SourceValue[]): string {
+  if (value === null) return 'json';
+  if (value instanceof JsonNumber) return 'number';
+  if (value instanceof JsonString) return 'string';
+  return Array.isArray(value) ? 'array' : typeof value;
+}
+
+function jsonKeyExists([value, key]: readonly SourceValue[]): number {
+  const name = key instanceof JsonString ? key.text : key;
+  return Number(typeof name === 'string' && isJsonObject(value!) && Object.hasOwn(value, name));
+}
+
 // PlantUML Preprocessing, “Escape function”, and Newline migration.
 // Escape characters are written once. A physical break feeds two rows
 // to the diagram reader with the original per-span source locations.
@@ -76,4 +104,8 @@ export const scalarBuiltins: ReadonlyMap<string, ScalarBuiltin> = new Map<string
   ['%hex2dec', { argumentCount: 1, apply: hexadecimal }],
   ['%chr', { argumentCount: 1, apply: character }],
   ['%ord', { argumentCount: 1, apply: ([value]) => displayValue(value!).codePointAt(0) ?? 0 }],
+  ['%size', { argumentCount: 1, apply: jsonSize }],
+  ['%get_json_type', { argumentCount: 1, apply: jsonType }],
+  ['%get_json_keys', { argumentCount: 1, apply: jsonKeys }],
+  ['%json_key_exists', { argumentCount: 2, apply: jsonKeyExists }],
 ]);

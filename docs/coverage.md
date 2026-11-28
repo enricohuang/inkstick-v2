@@ -19,7 +19,9 @@
 | Timing | Categorical, binary, analog and periodic tracks, messages and duration constraints | Shared ruler and measured signals. Compact robust, concise, rectangle, binary, analog and clock modes |
 
 Compact source can reuse [explicit modules](preprocessing.md) across diagram
-families. The preprocessor carries physical source and include locations
+families. JSON preprocessing preserves authored entries and duplicates when
+counting or listing keys, and retains explicit scalar types in data.
+The preprocessor carries physical source and include locations
 into the compiler. Canonical JSON carries the resulting UML elements.
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout
