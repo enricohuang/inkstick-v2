@@ -6,7 +6,8 @@ import test from 'node:test';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import {
-  getNativeProfileCapabilities, nativeExpandedProfileTargets, nativeProfileSources, nativeXmiProfileInfo,
+  getEclipseUml2XmiCapabilities, getNativeProfileCapabilities, getNativeXmiIdentityCapabilities,
+  nativeExpandedProfileTargets, nativeProfileSources, nativeXmiProfileInfo, umlDiagramXmiProfileCapabilities,
 } from '@inkstick/core';
 
 test('Profile discovery binds the actual target, carrier policies and immutable public sources', () => {
@@ -45,4 +46,29 @@ test('Profile discovery links to the shipped edit schema and runnable workflow g
   assert.equal(schema.properties.format.const, 'inkstick.profile-edit');
   const guide = await load(authoring.workflowReference);
   assert.match(guide, /audit-profile-edits\.mjs --request \| inkstick semantic-profile-edit/);
+});
+
+test('existing XMI and UMLDI interchanges have exclusive CLI discovery and matching MCP metadata', async () => {
+  const path = name => fileURLToPath(new URL('../dist/' + name, import.meta.url));
+  const cli = args => spawnSync(process.execPath, [path('cli.js'), ...args], { encoding: 'utf8' });
+  const tool = new Client({ name: 'interchange-discovery-control', version: '1.0.0' });
+  try {
+    await tool.connect(new StdioClientTransport({ command: process.execPath, args: [path('mcp-cli.js')], stderr: 'pipe' }));
+    const { structuredContent: { nativeSemantics } } = await tool.callTool({ name: 'inkstick_notations', arguments: {} });
+    const options = [
+      ['--eclipse-uml2-adapter', getEclipseUml2XmiCapabilities(), nativeSemantics.modelInterchange.vendorAdapters[0]],
+      ['--xmi-identity-capabilities', getNativeXmiIdentityCapabilities(), nativeSemantics.modelInterchange.identities],
+      ['--diagram-profile-capabilities', umlDiagramXmiProfileCapabilities, nativeSemantics.diagramInterchange.profileMode],
+    ];
+    for (const [option, sdk, mcp] of options) {
+      const local = cli(['semantic-capabilities', option, '--json']);
+      assert.equal(local.status, 0, local.stderr);
+      assert.deepEqual(JSON.parse(local.stdout), sdk);
+      assert.deepEqual(mcp, sdk);
+    }
+    assert.equal(cli(['semantic-capabilities', '--xmi-identity-capabilities', '--class-views']).status, 1);
+    assert.equal(cli(['render', 'missing.ink', '--eclipse-uml2-adapter']).status, 1);
+  } finally {
+    await tool.close();
+  }
 });

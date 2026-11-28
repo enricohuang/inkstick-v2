@@ -7,6 +7,7 @@ import {
   DiagramError, DiagramSchema, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
   authorNativeUmlRequest, getNativeUmlAuthoringCapabilities, getNativeProfileCapabilities, getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
   prepareNativeSemanticViewArtifacts, prepareNativeStaticValidationArtifacts, render, rendererNames, validate,
+  getEclipseUml2XmiCapabilities, getNativeXmiIdentityCapabilities, umlDiagramXmiProfileCapabilities,
   type NativeStaticValidationOptions,
 } from './index.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
@@ -36,7 +37,9 @@ const usage = `Inkstick — declarative UML diagrams
       --activity-checks, --control-node-checks, --pin-checks, --loop-checks, --conditional-checks, --node-queries JSON, --fuml-evaluations JSON, --fuml-execution JSON
     Work limits: --max-reference-facts COUNT, --max-classifier-steps COUNT, --max-template-transfer-steps COUNT, --max-template-bindings COUNT
   inkstick semantic-inspect <workspace.json|-> --static-validation JSON_OPTIONS --json [--output-dir NEW_DIR]
-  inkstick semantic-capabilities [--class-views|--activity-views|--state-views|--sequence-views|--timing-views|--static-validation-capabilities|--structural-umldi-capabilities|--authoring] [--json]
+  inkstick semantic-capabilities [--class-views|--activity-views|--state-views|--sequence-views|--timing-views|--static-validation-capabilities|--structural-umldi-capabilities|--authoring]
+    Interchange selectors: --eclipse-uml2-adapter, --xmi-identity-capabilities, --diagram-profile-capabilities.
+    Use --json with any selector.
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
     Activity render options: --activity JSON --max-activity-steps COUNT
     State render options: --state-machine JSON --region-layout stacked|side-by-side --max-state-steps COUNT
@@ -119,7 +122,20 @@ const inspectQueryFlags = ['template-transfers', 'classifier-compositions', 'pac
 const inspectFlags = [
   ...inspectQueryFlags, 'diagram-rules', 'max-template-transfer-steps', 'max-template-bindings',
 ] as const;
-const discoveryFlags = ['authoring', 'class-views', 'activity-views', 'state-views', 'sequence-views', 'timing-views', 'static-validation-capabilities', 'structural-umldi-capabilities'] as const;
+const discovery = {
+  authoring: getNativeUmlAuthoringCapabilities,
+  'class-views': getNativeClassViewCapabilities,
+  'activity-views': getNativeActivityViewCapabilities,
+  'state-views': getNativeStateViewCapabilities,
+  'sequence-views': getNativeSequenceViewCapabilities,
+  'timing-views': getNativeTimingViewCapabilities,
+  'static-validation-capabilities': getNativeStaticValidationCapabilities,
+  'structural-umldi-capabilities': getNativeStructuralUmlDiCapabilities,
+  'eclipse-uml2-adapter': getEclipseUml2XmiCapabilities,
+  'xmi-identity-capabilities': getNativeXmiIdentityCapabilities,
+  'diagram-profile-capabilities': () => umlDiagramXmiProfileCapabilities,
+};
+const discoveryFlags = Object.keys(discovery) as (keyof typeof discovery)[];
 const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
 
 async function main(): Promise<void> {
@@ -211,6 +227,9 @@ async function main(): Promise<void> {
       'activity': { type: 'string' },
       'max-activity-steps': { type: 'string' },
       'structural-umldi-capabilities': { type: 'boolean' },
+      'eclipse-uml2-adapter': { type: 'boolean' },
+      'xmi-identity-capabilities': { type: 'boolean' },
+      'diagram-profile-capabilities': { type: 'boolean' },
     },
   });
 
@@ -221,31 +240,17 @@ async function main(): Promise<void> {
   }
   if (command === 'semantic-capabilities') {
     const allowed = ['json', ...discoveryFlags];
-    if (positionals.length !== 1 || discoveryFlags.filter(flag => values[flag]).length > 1 ||
+    const selected = discoveryFlags.filter(flag => values[flag]);
+    if (positionals.length !== 1 || selected.length > 1 ||
       Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key))) {
       throw new Error('semantic-capabilities accepts --json and one optional discovery selector.');
     }
-    const classViews = getNativeClassViewCapabilities();
-    const structuralUmlDi = getNativeStructuralUmlDiCapabilities();
-    const activityViews = getNativeActivityViewCapabilities();
-    const stateViews = getNativeStateViewCapabilities();
-    const sequenceViews = getNativeSequenceViewCapabilities();
-    const timingViews = getNativeTimingViewCapabilities();
-    const staticValidation = getNativeStaticValidationCapabilities();
-    const authoring = getNativeUmlAuthoringCapabilities();
-    const capabilities = values.authoring ? authoring
-      : values['class-views'] ? classViews
-      : values['activity-views'] ? activityViews
-      : values['state-views'] ? stateViews
-      : values['sequence-views'] ? sequenceViews
-      : values['timing-views'] ? timingViews
-      : values['static-validation-capabilities'] ? staticValidation
-      : values['structural-umldi-capabilities'] ? structuralUmlDi
-      : getNativeProfileCapabilities();
-    process.stdout.write(JSON.stringify(capabilities, null, 2) + '\n');
+    const report = selected[0] ? discovery[selected[0]]() : getNativeProfileCapabilities();
+    process.stdout.write(JSON.stringify(report, null, 2) + '\n');
     return;
   }
-  if (values.authoring) throw new Error('--authoring applies only to semantic-capabilities.');
+  const foreignSelector = discoveryFlags.find(flag => values[flag]);
+  if (foreignSelector) throw new Error('--' + foreignSelector + ' applies only to semantic-capabilities.');
   if (command === 'semantic-author') {
     const allowed = ['output', 'json'];
     if (!input || positionals.length !== 2 ||

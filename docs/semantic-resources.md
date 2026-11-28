@@ -402,6 +402,15 @@ node examples/semantic/audit-profile-edits.mjs --request | inkstick semantic-pro
 
 ## Native XMI interchange
 
+Inspect the installed adapter, identity controls and UMLDI Profile carrier
+before choosing an interchange operation.
+
+```sh
+inkstick semantic-capabilities --eclipse-uml2-adapter --json
+inkstick semantic-capabilities --xmi-identity-capabilities --json
+inkstick semantic-capabilities --diagram-profile-capabilities --json
+```
+
 The SDK maps canonical UML 2.5 and 2.5.1 resources to their respective native
 XMI profiles. Choose the edition explicitly with `native25XmiProfile` or
 `nativeXmiProfile`. This mapping follows the published PTC source identified
