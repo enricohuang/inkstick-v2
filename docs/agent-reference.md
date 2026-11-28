@@ -125,6 +125,15 @@ delegations. This draws a square on the owner's boundary under UML 2.5.1
 The display uses the ID for an omitted label. Use an empty label to suppress
 the caption, or [set its font and other text properties](font-snapshots.md#port-captions).
 
+In compact Component or Deployment source, write `port`, `portin` or
+`portout` inside the owning block. `portin` uses the west boundary. Use
+`portout "Released crate" as dispatch` to choose a caption and source
+alias separately. Connect to `dispatch` in source. The compiler resolves
+it to the owner-local endpoint in JSON. Try the
+[Component example](../examples/component-owned-ports.ink) or
+[Deployment example](../examples/deployment-owned-ports.ink).
+[PlantUML Deployment, Port](https://plantuml.com/deployment-diagram#port-port-portin-portout)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

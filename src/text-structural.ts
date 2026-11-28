@@ -13,13 +13,14 @@ import { classRelationship, plainClassArrow } from './text-class-edges.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
 import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
-import { containerKinds } from './registry.js';
+import { containerKinds, umlPortOwners } from './registry.js';
 import { readUseCaseDeclaration, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
 import { orderStateNodes, stateTransition } from './text-state.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { readClassifierLabels } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifiedClassArrow, qualifierCaptionPattern } from './text-qualified-association.js';
+import { isPortDeclaration, portSourceIdentity, portSourceName, readPortDeclaration } from './text-ports.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
@@ -35,6 +36,9 @@ const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifi
 const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})`, 'id');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'd');
+const portRelationship = new RegExp(
+  `^(?<left>(?:${portSourceName}|${endpoint}))\\s+(?<arrow>${plainClassArrow})\\s+(?<right>(?:${portSourceName}|${endpoint}))(?:\\s*:\\s*(?<label>.*))?$`, 'du',
+);
 const leftEndpoint = `(?:${identifier}?(?:::[\\w-]+?)?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const captionedRelationship = new RegExp(
   `^(?<left>${leftEndpoint})\\s*(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${plainClassArrow})\\s*` +
@@ -188,6 +192,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
   const descriptionReader = ['component', 'deployment', 'use-case', 'package'].includes(type);
+  const portReader = (type === 'component' || type === 'deployment') && lines.some(line => isPortDeclaration(line.trim()));
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
@@ -198,11 +203,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const ids = new Map<string, number>();
   let envelope: 'none' | 'open' | 'closed' = 'none';
   const sourceNames = new Map<string, string>();
+  const portNames = new Map<string, {
+    owner: DiagramNode; declarationOwner: DiagramNode; index: number; keyword: string; identity: string; at: SourceLocation;
+  }>();
   const stateVertices = new Map<string, string>();
   const stateDeclarations = new Set<number>();
   const declaredNodes = new Set<number>();
   const dataAttachments: { id: string; at: SourceLocation }[] = [];
   let nextSourceId = 1;
+  let nextPortId = 1;
   let hasHeader = false;
   let umlVersion: string | undefined;
   let mixingDirective: SourceLocation | undefined;
@@ -343,7 +352,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    const connection = structuralRelationship(value);
+    const connection = structuralRelationship(value) ?? (portReader ? portRelationship.exec(value) : null);
     const uml = !connection && !memberStatement.test(value)
       ? readUmlEditionDeclaration(value, location, lines, sourceMap, scope.length !== 0) : undefined;
     if (uml) {
@@ -394,6 +403,41 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (value === '}' && scope.length) {
       const parent = scope.pop()!;
       if (!expanded.has(parent.index)) nodes[parent.index]!.container = true;
+      continue;
+    }
+
+    const port = !connection && readPortDeclaration(value, location);
+    if (port) {
+      const parent = scope.at(-1);
+      if (!parent) return fail('Ports must be declared inside an owning element block.',
+        'Put port input inside a component/node block. Native Class-body port rows are members; use JSON/builders for Class-owned ports.');
+      const owner = nodes[parent.index]!;
+      if (!portReader || !umlPortOwners.has(owner.kind)) return fail('This element does not support boundary port declarations.',
+        'Use a component/node block for an owned port.');
+      if ('issue' in port) return fail(port.issue.message, port.issue.hint, { location: port.issue.location, code: port.issue.code });
+      const reference = sourceNameId(port.identity);
+      const prior = portNames.get(reference);
+      if (prior?.declarationOwner === owner && prior.keyword !== port.keyword) return fail('A reopened port must retain its declaration kind.',
+        'Repeat the same port, portin or portout keyword, or use a distinct name.');
+      const existing = ids.get(reference);
+      if (existing !== undefined && declaredNodes.has(existing)) return fail(`Duplicate element/port alias "${port.identity}".`,
+        'Use a distinct alias for each element and port.', { location: port.nameAt });
+      const canonicalOwner = prior?.owner ?? owner;
+      const slot = prior?.index ?? canonicalOwner.ports.length;
+      let id = canonicalOwner.ports[slot]?.id ?? port.id;
+      while (!id || (!prior && canonicalOwner.ports.some(current => current.id === id))) id = `_text_port_${nextPortId++}`;
+      canonicalOwner.ports[slot] = { id, side: port.side, ...(port.label && { label: port.label.display.text }) };
+      portNames.set(reference, { owner: canonicalOwner, declarationOwner: owner, index: slot, keyword: port.keyword, identity: port.identity, at: port.nameAt });
+      const path = `nodes.${ids.get(canonicalOwner.id)!}.ports.${slot}`;
+      if (prior) for (const key of Object.keys(sourceMap)) {
+        if (key === `${path}.label` || key.startsWith(`${path}.label.`)) delete sourceMap[key];
+      }
+      sourceMap[path] = sourceMap[`${path}.side`] = location;
+      sourceMap[`${path}.id`] = port.nameAt;
+      if (port.label) {
+        mapInlineDisplay(sourceMap, `${path}.label`, port.label.display);
+        sourceMap[`${path}.label`] = port.label.at;
+      }
       continue;
     }
 
@@ -560,6 +604,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     });
     if (declaration) {
       const { id, label, labelColumn, nameColumn, tail, groups } = declaration;
+      if (portNames.has(id)) return fail(`Element alias "${id}" conflicts with a port alias.`,
+        'Use a distinct alias or an explicit qualified element name.', { location: { ...location, column: location.column + nameColumn } });
       const prior = ids.get(id);
       if (prior !== undefined && nodes[prior]!.objectNotation === 'json') {
         return redeclaration(id, 'json', { ...location, column: location.column + nameColumn });
@@ -622,13 +668,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         });
       }
       const relation = qualifiedRelation ?? classRelationship(arrow);
-      const delimited = (name: string) => name.startsWith('[') || useCaseEndpointKind(name) !== undefined;
+      const delimited = (name: string) => name.startsWith('[') || name.startsWith('"') || useCaseEndpointKind(name) !== undefined;
+      const elementName = (name: string) => name.startsWith('"') ? portSourceIdentity(name) : delimited(name) ? name.slice(1, -1) : name;
       // PlantUML State “Start/End state”. The same token is initial at
       // the semantic source and final at the semantic destination.
       const leftVertex = type === 'state' && leftName === '[*]' ? relation.reverse ? 'final' : 'initial' : undefined;
       const rightVertex = type === 'state' && rightName === '[*]' ? relation.reverse ? 'initial' : 'final' : undefined;
-      const left = leftVertex ? stateVertex(leftVertex) : delimited(leftName) ? sourceNameId(leftName.slice(1, -1)) : leftData ?? leftName;
-      const right = rightVertex ? stateVertex(rightVertex) : delimited(rightName) ? sourceNameId(rightName.slice(1, -1)) : rightData ?? rightName;
+      const left = leftVertex ? stateVertex(leftVertex) : leftData ?? sourceNameId(elementName(leftName));
+      const right = rightVertex ? stateVertex(rightVertex) : rightData ?? sourceNameId(elementName(rightName));
       // A written keyword caption belongs to this Dependency's view.
       // Only explicit canonical `kind` asserts a Package import or merge.
       const labelAt = columns.label === undefined ? undefined : { ...location, column: location.column + columns.label[0] };
@@ -642,7 +689,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (rightData) dataAttachments.push({ id: rightData, at: end });
       for (const [id, name, point, vertex] of [[left, leftName, start, leftVertex], [right, rightName, end, rightVertex]] as const) {
         const bracketed = name.startsWith('[');
-        const label = !vertex && delimited(name) ? name.slice(1, -1) : undefined;
+        if (portNames.has(id)) {
+          if (bracketed) return fail('A port is an endpoint, not a classifier.',
+            'Use a bare or quoted port name in this relationship.', { location: point });
+          continue;
+        }
+        const label = !vertex && (delimited(name) || portReader && id !== name) ? elementName(name) : undefined;
         const endpointKind = vertex ?? (bracketed ? 'component' : useCaseEndpointKind(name) ?? defaultKind);
         const node = nodes[addNode(id, point, undefined, endpointKind)]!;
         if (label && label !== id && !node.qualifiedName) {
@@ -781,9 +833,33 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     message: 'Data endpoint selection requires a JSON panel.',
     hint: 'Declare the panel with json or connect to the whole node ID.',
   }, lines)] };
+  const provisionalEndpoints = new Set<number>();
+  for (const [reference, port] of portNames) {
+    const index = ids.get(reference);
+    if (index === undefined) continue;
+    if (declaredNodes.has(index)) {
+      const at = sourceMap[`nodes.${index}.id`] ?? sourceMap[`nodes.${index}`] ?? port.at;
+      return { ok: false, diagnostics: [withSourceContext({
+        severity: 'error', code: 'text-syntax', path: '$', location: at,
+        message: `Element alias "${port.identity}" conflicts with a port alias.`,
+        hint: 'Use a distinct alias or an explicit qualified element name.',
+      }, lines)] };
+    }
+    provisionalEndpoints.add(index);
+  }
+  // Port references can precede their declaration. Resolve the endpoint
+  // after collecting aliases, then remove only the implicit whole-element
+  // views that were created for those references. Edge locations stay put.
+  const portEndpoint = (id: string): string => {
+    const port = portNames.get(id);
+    return port ? `${port.owner.id}.${port.owner.ports[port.index]!.id}` : id;
+  };
+  const endpointOwner = (value: string) => nodes[ids.get(value.split('.', 1)[0]!)!];
   for (const [index, edge] of edges.entries()) {
-    const from = nodes[ids.get(edge.from)!]!;
-    const to = nodes[ids.get(edge.to)!]!;
+    edge.from = portEndpoint(edge.from);
+    edge.to = portEndpoint(edge.to);
+    const from = endpointOwner(edge.from)!;
+    const to = endpointOwner(edge.to)!;
     const kind = edge.kind;
     const instance = from.kind === 'object' || to.kind === 'object';
     if (instance && (kind === 'composition' || kind === 'aggregation' || kind === 'generalization' || kind === 'realization')) {
@@ -822,13 +898,19 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // displayed inheritance name keeps its own role.
     // https://plantuml.com/class-diagram#label-on-relations
     const displayOnly = ['dependency', 'realization', 'generalization'].includes(edge.linkNotation ?? edge.kind) ||
-      (type === 'package' && (nodes[ids.get(edge.from)!]?.kind === 'package' || nodes[ids.get(edge.to)!]?.kind === 'package'));
+      (type === 'package' && (endpointOwner(edge.from)?.kind === 'package' || endpointOwner(edge.to)?.kind === 'package'));
     for (const { end, caption } of captions) assignStructuralEndCaption(edge, end, caption, displayOnly, `edges.${index}`, sourceMap);
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   let orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
-  if (nodes.some(node => node.objectNotation === 'json')) {
-    const order = [...declaredNodes, ...nodes.flatMap((_, index) => declaredNodes.has(index) ? [] : [index])];
+  if (provisionalEndpoints.size || nodes.some(node => node.objectNotation === 'json')) {
+    const order = nodes.some(node => node.objectNotation === 'json')
+      ? [...declaredNodes, ...nodes.flatMap((_, index) => declaredNodes.has(index) ? [] : [index])]
+      : nodes.flatMap((_, index) => provisionalEndpoints.has(index) ? [] : [index]);
+    for (const key of Object.keys(sourceMap)) {
+      const index = /^nodes\.(\d+)(?:\.|$)/.exec(key)?.[1];
+      if (index !== undefined && provisionalEndpoints.has(Number(index))) delete sourceMap[key];
+    }
     reorderIndexedLocations(sourceMap, 'nodes', order);
     orderedNodes = order.map(index => nodes[index]!);
   }

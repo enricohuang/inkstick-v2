@@ -156,6 +156,9 @@ component boundary and delegates it to an internal part. Ports can share local
 IDs across different owners, and ELK keeps their requested boundary sides.
 Use [port caption styles](font-snapshots.md#port-captions) to control the size,
 color and slant of captions. Named labels can use inline captured faces.
+Compact [Component](../examples/component-owned-ports.ink) and
+[Deployment](../examples/deployment-owned-ports.ink) source accept
+owned `port`, `portin` and `portout` declarations and alias-based connections.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
 
