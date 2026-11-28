@@ -1,9 +1,10 @@
-import type { TimingDiagram, TimingTrack, TimingValue } from './model.js';
+import type { FrameStyle, TimingDiagram, TimingTrack, TimingValue } from './model.js';
 
 export interface TimingInterval {
   from: number;
   to: number;
   state: TimingValue;
+  style?: FrameStyle;
 }
 
 export function timingWindow(diagram: Pick<TimingDiagram, 'startTime' | 'duration'>): { from: number; to: number } {
@@ -27,15 +28,28 @@ export function timingIntervals(track: TimingTrack, duration: number, startTime 
   const end = startTime + duration;
   let from = startTime;
   let state = track.initial;
+  let style = track.initialStyle;
   for (const change of track.changes) {
-    if (from < change.at) intervals.push({ from, to: change.at, state });
+    if (from < change.at) intervals.push({ from, to: change.at, state, ...(style && { style }) });
     from = change.at;
     state = change.state;
+    style = change.style;
   }
-  if (from < end) intervals.push({ from, to: end, state });
+  if (from < end) intervals.push({ from, to: end, state, ...(style && { style }) });
   return intervals;
 }
 
 export function timingStateLabel(track: TimingTrack, state: string): string {
   return track.stateLabels && Object.hasOwn(track.stateLabels, state) ? track.stateLabels[state]! : state;
+}
+
+export function timingValueStates(value: TimingValue): readonly string[] {
+  if (typeof value === 'string') return [value];
+  return value.kind === 'ambiguous' ? value.states : [];
+}
+
+export function timingValueLabel(value: TimingValue, track?: TimingTrack): string {
+  const display = (name: string) => track ? timingStateLabel(track, name) : name;
+  if (typeof value === 'string') return display(value);
+  return value.kind === 'ambiguous' ? value.label ?? value.states.map(display).join(', ') : '';
 }

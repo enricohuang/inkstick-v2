@@ -202,6 +202,10 @@ or the digits `0` and `1`. Canonical JSON also represents explicit missing
 spans with hidden or gap values.
 [Cabinet switch readings](../examples/timing-binary.ink)
 
+Categorical and binary tracks preserve ambiguity as multiple possible states.
+Line signals show a bounded band, and ribbon cells show a caption.
+[Startup observations](../examples/timing-uncertainty.ink)
+
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer
 measures the captions and stacks intersecting labels when needed.

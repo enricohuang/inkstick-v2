@@ -157,12 +157,22 @@ export class Canvas {
     this.draw(this.generator.path(path, this.options(key, { type: 'path', width: radius * 2, height: radius * 2 })));
   }
 
-  outline(points: Point[], key: string, solidInk = false): void {
+  outline(points: Point[], key: string, solidInk = false, style?: FrameStyle): void {
     const vertices = points.map(({ x, y }): [number, number] => [x, y]);
     const width = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));
     const height = Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y));
-    const fill = solidInk ? this.backend.ink : paper.node;
-    this.draw(this.generator.polygon(vertices, this.options(key, { type: 'polygon', width, height }, { fill, fillStyle: 'solid' })));
+    const fill = style?.fill === 'none' ? 'none' : style?.background !== undefined ? this.paint(style.background) : solidInk ? this.backend.ink : paper.node;
+    const stroke = style?.strokeGradient ?? style?.color;
+    const dash = style && pageBorderDash(style);
+    const options = this.options(key, { type: 'polygon', width, height }, {
+      fill, fillStyle: style?.fill && style.fill !== 'none' ? style.fill : 'solid',
+      ...(stroke !== undefined && { stroke: this.paint(stroke) }),
+      ...(style?.width !== undefined && { strokeWidth: style.width }),
+      ...(style?.roughness !== undefined && { roughness: style.roughness }),
+      ...(dash && { strokeLineDash: dash, disableMultiStroke: true }),
+    });
+    if (style?.dash) options.strokeLineDash = dash;
+    this.draw(this.generator.polygon(vertices, options));
   }
 
   tabbedFrame(x: number, y: number, width: number, height: number, tab: number, key: string): void {

@@ -278,6 +278,14 @@ time assignments. Use canonical JSON gap or hidden values when the signal
 was unobserved. Run `npm run examples -- timing-binary` for the
 [cabinet switch readings](../examples/timing-binary.ink).
 
+Write `gate is {Moving,Open}` when an observation leaves two possibilities.
+A robust or binary track draws this ambiguity between its state rows. A
+concise or rectangle cell uses the first name as its display label and
+retains both alternatives. In JSON use `{ "kind": "ambiguous", "states":
+["Moving", "Open"] }` and supply an optional `label` for the ribbon caption.
+Run `npm run examples -- timing-uncertainty` for the
+[startup observations](../examples/timing-uncertainty.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

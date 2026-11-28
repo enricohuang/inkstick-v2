@@ -1,6 +1,6 @@
 import { resolvePageStyle } from './page-style.js';
-import type { TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
-import { timingIntervals, timingStateLabel, timingValueAt, timingWindow, type TimingInterval } from '../timing.js';
+import type { FrameStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
+import { timingIntervals, timingStateLabel, timingValueAt, timingValueLabel, timingWindow, type TimingInterval } from '../timing.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
@@ -12,6 +12,15 @@ interface StateRow { name: string; lines: string[]; y: number; }
 interface TimingTrace {
   kind: 'state' | 'gap';
   points: Point[];
+}
+interface TimingAmbiguity {
+  x: number;
+  width: number;
+  top: number;
+  height: number;
+  states: string[];
+  style?: FrameStyle;
+  atBoundary?: 'prelude' | 'terminal';
 }
 
 export interface TimingTrackLayout {
@@ -27,6 +36,7 @@ export interface TimingTrackLayout {
   traces?: TimingTrace[];
   prelude?: TimingTrace;
   ribbon?: TimingRibbonLayout;
+  ambiguities?: TimingAmbiguity[];
 }
 
 interface TimingCaption {
@@ -101,7 +111,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const preludeWidth = diagram.tracks.reduce((width, track) => {
     if (!track.prelude) return width;
     const { state } = track.prelude;
-    const label = typeof state === 'string' ? timingStateLabel(track, state) : '';
+    const label = timingValueLabel(state, track);
     return Math.max(width, Math.min(280, Math.max(24, text.measure(label, 14)) + 32));
   }, 0);
   const xOrigin = leftLabelWidth + (preludeWidth ? preludeWidth + 12 : 0);
@@ -173,12 +183,31 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const stateY = Object.fromEntries(ribbon ? track.states.map(state => [state, center]) : states.map(state => [state.name, state.y]));
     const before = track.prelude?.state;
     let prelude: TimingTrace | undefined;
-    if (!ribbon && before !== undefined && (typeof before === 'string' || before.kind !== 'hidden')) {
+    if (!ribbon && before !== undefined && (typeof before === 'string' || before.kind === 'gap')) {
       const y = valueY(before, stateY, center);
       prelude = { kind: typeof before === 'string' ? 'state' : before.kind,
         points: [{ x: leftLabelWidth, y }, { x: xOrigin - 12, y }] };
     }
     const intervals = ribbonPlan?.intervals ?? timingIntervals(track, diagram.duration, startTime);
+    const ambiguities: TimingAmbiguity[] = [];
+    if (!ribbon) {
+      const record = (state: TimingValue, x: number, width: number, style?: FrameStyle,
+        atBoundary?: TimingAmbiguity['atBoundary']) => {
+        if (typeof state === 'string' || state.kind !== 'ambiguous') return;
+        let top = Infinity, bottom = -Infinity;
+        for (const name of state.states) {
+          const y = stateY[name]!;
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+        }
+        ambiguities.push({ x, width, top: top - 7, height: bottom - top + 14, states: state.states, style, atBoundary });
+      };
+      if (before !== undefined) record(before, leftLabelWidth, preludeWidth, track.prelude?.style, 'prelude');
+      for (const span of intervals) record(span.state, xAt(span.from), xAt(span.to) - xAt(span.from), span.style);
+      const final = track.changes.at(-1);
+      if (diagram.duration === 0) record(timingValueAt(track, startTime), xOrigin, plotWidth, final ? final.style : track.initialStyle);
+      else if (final?.at === endTime) record(final.state, xAt(endTime), 8, final.style, 'terminal');
+    }
     const traces = ribbon ? [] : trackTraces(track, intervals, stateY, center, startTime, endTime, xAt, xOrigin + plotWidth);
     const points = traces.filter(trace => trace.kind === 'state').flatMap(trace => trace.points);
     const ordinary = typeof track.initial === 'string' && track.changes.every(change => typeof change.state === 'string');
@@ -199,7 +228,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const bottom = y;
     y += 28;
     return { id: track.id, top, bottom, caption, states, stateY, points, intervals, center,
-      ...(ordinary || ribbon ? {} : { traces }), ...(prelude && { prelude }), ...(ribbon && { ribbon }) };
+      ...(ordinary || ribbon ? {} : { traces }), ...(prelude && { prelude }), ...(ribbon && { ribbon }),
+      ...(ambiguities.length && { ambiguities }) };
   });
   const trackById = new Map(diagram.tracks.map((track, index) => [track.id, { track, layout: tracks[index]! }]));
   const point = ({ track, at }: TimingPoint): Point => {
@@ -290,7 +320,9 @@ function scaledTicks(from: number, to: number, duration: number, units: number):
 }
 
 function valueY(state: TimingValue, stateY: Readonly<Record<string, number>>, center: number): number {
-  return typeof state === 'string' ? stateY[state]! : center;
+  if (typeof state === 'string') return stateY[state]!;
+  if (state.kind === 'ambiguous') return state.states.reduce((sum, value) => sum + stateY[value]!, 0) / state.states.length;
+  return center;
 }
 
 function trackTraces(
@@ -301,9 +333,9 @@ function trackTraces(
   let current: TimingTrace | undefined;
   const add = (state: TimingValue, from: number, to: number) => {
     const kind = typeof state === 'string' ? 'state' : state.kind;
-    // A gap or hidden interval interrupts its neighboring solid traces.
-    // Drawing one continuous path would imply an unprovided state change.
-    if (kind === 'hidden') {
+    // Unknown and ambiguous periods cannot connect their neighbors with
+    // a single solid state trace. Ambiguity has its own bounded band.
+    if (kind === 'hidden' || kind === 'ambiguous') {
       current = undefined;
       return;
     }
@@ -371,6 +403,12 @@ export function paintTiming(
         }
         if (track.prelude) canvas.group('data-timing-prelude="true"', () =>
           canvas.line(track.prelude!.points, `${key}:prelude`, track.prelude!.kind === 'gap'));
+        for (const [index, band] of (track.ambiguities ?? []).entries()) {
+          const slot = band.atBoundary ? ` data-timing-${band.atBoundary}="true"` : '';
+          canvas.group(`data-timing-ambiguous="${escapeXml(band.states.join(','))}"${slot}`, () =>
+            canvas.documentFrame(band.x, band.top, band.width, band.height, `${key}:ambiguous:${index}`,
+              { color: 'gray', background: 'lightgray', fill: 'cross-hatch', ...band.style }));
+        }
         if (track.ribbon) paintTimingRibbon(canvas, track.ribbon, track.center, key);
         else if (track.traces === undefined) canvas.line(track.points, `${key}:trace`);
         else track.traces.forEach(({ kind, points }, index) => {

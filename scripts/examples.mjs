@@ -93,6 +93,7 @@ const examples = new Map([
   ['timing-scale', 'timing-scale.ink'],
   ['timing-ribbons', 'timing-ribbons.ink'],
   ['timing-binary', 'timing-binary.ink'],
+  ['timing-uncertainty', 'timing-uncertainty.ink'],
   ['timing-gaps', 'timing-gaps.json'],
   ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],

@@ -1512,8 +1512,38 @@
                       "kind"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "ambiguous"
+                      },
+                      "states": {
+                        "minItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 8000
+                        }
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 8000
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "states"
+                    ],
+                    "additionalProperties": false
                   }
                 ]
+              },
+              "initialStyle": {
+                "$ref": "#/$defs/FrameStyle"
               },
               "prelude": {
                 "type": "object",
@@ -1550,8 +1580,38 @@
                           "kind"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "ambiguous"
+                          },
+                          "states": {
+                            "minItems": 2,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 8000
+                            }
+                          },
+                          "label": {
+                            "type": "string",
+                            "maxLength": 8000
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "states"
+                        ],
+                        "additionalProperties": false
                       }
                     ]
+                  },
+                  "style": {
+                    "$ref": "#/$defs/FrameStyle"
                   }
                 },
                 "required": [
@@ -1600,8 +1660,38 @@
                             "kind"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "ambiguous"
+                            },
+                            "states": {
+                              "minItems": 2,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 8000
+                              }
+                            },
+                            "label": {
+                              "type": "string",
+                              "maxLength": 8000
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "states"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
+                    },
+                    "style": {
+                      "$ref": "#/$defs/FrameStyle"
                     }
                   },
                   "required": [

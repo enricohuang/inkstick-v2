@@ -1,16 +1,17 @@
-import type { TimingTrack, TimingValue } from '../model.js';
-import { timingIntervals, timingStateLabel, timingValueAt, type TimingInterval } from '../timing.js';
+import type { FrameStyle, TimingTrack, TimingValue } from '../model.js';
+import { timingIntervals, timingValueAt, timingValueLabel, type TimingInterval } from '../timing.js';
 import type { DrawingSurface } from './canvas.js';
 import { escapeXml, wrapMeasured, type TextMetrics } from './text.js';
 
 type RibbonMode = Extract<TimingTrack['mode'], 'concise' | 'rectangle'>;
-interface RibbonValue { state: TimingValue; width: number; }
+interface RibbonValue { state: TimingValue; width: number; style?: FrameStyle; }
 const ribbonLineHeight = 18;
 interface RibbonCell {
   state: TimingValue;
   x: number;
   width: number;
   lines: string[];
+  style?: FrameStyle;
   prelude?: true;
   terminal?: true;
   instant?: number;
@@ -20,7 +21,7 @@ export interface TimingRibbonPlan {
   mode: RibbonMode;
   intervals: TimingInterval[];
   automaticWidth: number;
-  prelude?: TimingValue;
+  prelude?: TimingTrack['prelude'];
   instant?: RibbonValue;
   terminal?: RibbonValue;
 }
@@ -39,18 +40,19 @@ export function planTimingRibbon(track: TimingTrack, duration: number, start: nu
   text: TextMetrics,
 ): TimingRibbonPlan | undefined {
   if (track.mode !== 'concise' && track.mode !== 'rectangle') return undefined;
-  const labelWidth = (state: TimingValue) => typeof state === 'string' ? Math.min(260,
-    Math.max(0, ...timingStateLabel(track, state).split(/\r\n?|\n/).map(line => text.measure(line, 14))) + 32) : 32;
+  const label = (state: TimingValue) => timingValueLabel(state, track);
+  const labelWidth = (state: TimingValue) => Math.min(260,
+    Math.max(0, ...label(state).split(/\r\n?|\n/).map(line => text.measure(line, 14))) + 32);
   const intervals = timingIntervals(track, duration, start);
-  const automaticWidth = intervals.reduce((width, interval) => typeof interval.state === 'string'
+  const automaticWidth = intervals.reduce((width, interval) => label(interval.state)
     ? Math.max(width, labelWidth(interval.state) * duration / (interval.to - interval.from)) : width, 0);
   const terminal = track.changes.at(-1);
   const snapshot = duration === 0 ? timingValueAt(track, start) : undefined;
   return {
-    mode: track.mode, intervals, automaticWidth, prelude: track.prelude?.state,
-    ...(snapshot === undefined ? {} : { instant: { state: snapshot, width: labelWidth(snapshot) } }),
-    ...(duration > 0 && terminal?.at === end && typeof terminal.state === 'string'
-      ? { terminal: { state: terminal.state, width: labelWidth(terminal.state) } } : {}),
+    mode: track.mode, intervals, automaticWidth, prelude: track.prelude,
+    ...(snapshot === undefined ? {} : { instant: { state: snapshot, width: labelWidth(snapshot), style: terminal ? terminal.style : track.initialStyle } }),
+    ...(duration > 0 && terminal?.at === end && (typeof terminal.state === 'string' || terminal.state.kind === 'ambiguous')
+      ? { terminal: { state: terminal.state, width: labelWidth(terminal.state), style: terminal.style } } : {}),
   };
 }
 
@@ -61,35 +63,44 @@ export function measureTimingRibbon(plan: TimingRibbonPlan, track: TimingTrack,
   const { start, width, preludeX, preludeWidth, xAt } = projection;
   const cells: RibbonCell[] = [];
   const add = (state: TimingValue, x: number, width: number, extra?: Partial<RibbonCell>) => {
-    const lines = typeof state === 'string' ? wrapMeasured(timingStateLabel(track, state), Math.max(8, width - 20), text, 14) : [];
+    const label = timingValueLabel(state, track);
+    const lines = label ? wrapMeasured(label, Math.max(8, width - 20), text, 14) : [];
     cells.push({ state, x, width, lines, ...extra });
   };
-  if (plan.prelude !== undefined) add(plan.prelude, preludeX, preludeWidth, { prelude: true });
-  for (const span of plan.intervals) add(span.state, xAt(span.from), xAt(span.to) - xAt(span.from));
-  if (plan.instant) add(plan.instant.state, xAt(start), width, { instant: start });
+  if (plan.prelude) add(plan.prelude.state, preludeX, preludeWidth, { prelude: true, style: plan.prelude.style });
+  for (const span of plan.intervals) add(span.state, xAt(span.from), xAt(span.to) - xAt(span.from), { style: span.style });
+  if (plan.instant) add(plan.instant.state, xAt(start), width, { instant: start, style: plan.instant.style });
   // The value at the final coordinate is an instant. Its caption
   // may extend past the plot but does not add a canonical interval.
-  if (plan.terminal) add(plan.terminal.state, xAt(start) + width, plan.terminal.width, { terminal: true });
+  if (plan.terminal) add(plan.terminal.state, xAt(start) + width, plan.terminal.width, { terminal: true, style: plan.terminal.style });
   const height = cells.reduce((maximum, cell) => Math.max(maximum, cell.lines.length * ribbonLineHeight + 16), 40);
   return { mode: plan.mode, height, cells };
 }
 
 export function paintTimingRibbon(canvas: DrawingSurface, layout: TimingRibbonLayout, center: number, key: string): void {
   const top = center - layout.height / 2, bottom = center + layout.height / 2;
-  for (const [index, { state, x, width, lines, terminal, prelude, instant }] of layout.cells.entries()) {
+  for (const [index, { state, x, width, lines, style, terminal, prelude, instant }] of layout.cells.entries()) {
     const id = key + ':ribbon:' + index, right = x + width;
-    if (typeof state !== 'string') {
+    if (typeof state !== 'string' && state.kind !== 'ambiguous') {
       if (state.kind === 'gap') canvas.line([{ x, y: center }, { x: right, y: center }], id, true);
       continue;
     }
+    const ambiguity = typeof state === 'string' ? undefined : state;
+    const visualStyle: FrameStyle | undefined = ambiguity || style ? {
+      ...(ambiguity && style?.fill !== 'solid' && { background: 'lightgray', fill: 'cross-hatch' }),
+      ...style,
+    } : undefined;
+    const stateName = typeof state === 'string' ? state : state.states.join(', ');
     const detail = (terminal ? ' data-timing-terminal="true"' : '') + (prelude ? ' data-timing-prelude="true"' : '') +
-      (instant === undefined ? '' : ' data-timing-instant="' + instant + '"');
-    canvas.group('data-timing-span="' + index + '" data-state="' + escapeXml(state) + '" data-timing-shape="' + layout.mode + '"' + detail, () => {
-      if (layout.mode === 'rectangle') canvas.rectangle(x, top, width, layout.height, id);
+      (instant === undefined ? '' : ' data-timing-instant="' + instant + '"') +
+      (ambiguity ? ' data-timing-ambiguous="' + escapeXml(ambiguity.states.join(',')) + '"' : '');
+    canvas.group('data-timing-span="' + index + '" data-state="' + escapeXml(stateName) + '" data-timing-shape="' + layout.mode + '"' + detail, () => {
+      if (layout.mode === 'rectangle' && !visualStyle) canvas.rectangle(x, top, width, layout.height, id);
+      else if (layout.mode === 'rectangle') canvas.outline([{ x, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x, y: bottom }], id, false, visualStyle);
       else {
         const notch = Math.min(8, width / 4);
         canvas.outline([{ x, y: center }, { x: x + notch, y: top }, { x: right - notch, y: top },
-          { x: right, y: center }, { x: right - notch, y: bottom }, { x: x + notch, y: bottom }], id);
+          { x: right, y: center }, { x: right - notch, y: bottom }, { x: x + notch, y: bottom }], id, false, visualStyle);
       }
       lines.forEach((line, row) => canvas.text(line, x + width / 2, center + (row - lines.length / 2) * ribbonLineHeight, 14));
     });

@@ -1,5 +1,5 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { timingModes, type TimingInput, type TimingTrack, type TimingValue } from './model.js';
+import { timingModes, type FrameStyle, type TimingInput, type TimingTrack, type TimingValue } from './model.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
 import { TextExportSizing } from './text-export-size.js';
 import { TextMainframe } from './text-mainframe.js';
@@ -7,11 +7,13 @@ import { TextPageStyles } from './text-page-style.js';
 import { opensClassifierMembers, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
 import { structuralDisplay } from './text-structural-ends.js';
 import { readBinaryValue } from './text-timing-binary.js';
+import { readCategoricalValue } from './text-timing-categorical.js';
 import { isTimingCoordinate, TextTimingCoordinates, timingAnchor } from './text-timing-coordinates.js';
 import { readTimingHighlight } from './text-timing-highlights.js';
 import { readTimingLink, timingTrackReference } from './text-timing-links.js';
 import { addTimingNote, readTimingNote, splitTimingStateCaption } from './text-timing-notes.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
+import { timingValueStates } from './timing.js';
 
 const modeWords = 'robust|concise|rectangle|binary|analog|clock';
 const signalHead = new RegExp('^(?:compact\\s+)?(?:' + modeWords + ')(?:\\s+(?![\\s<.>:\\[-]).*|$)', 'i');
@@ -23,7 +25,6 @@ const trackDeclaration = new RegExp('^(compact\\s+)?(' + modeWords + ')\\s+(' + 
 const assignment = /^(\S+)\s+is(?:\s+(.*))?$/di;
 const catalog = new RegExp('^(' + aliasToken + ')\\s+has\\s+(.*)$', 'diu');
 const catalogCaption = new RegExp('^(' + displayToken + ')\\s+as\\s+([^\\s,]+)$', 'di');
-const wholeDisplay = new RegExp('^' + displayToken + '$');
 const trackSelection = new RegExp('^@(' + timingTrackReference + ')$', 'u');
 const cursorStatement = new RegExp('^@(\\S+)(?:\\s+as\\s+:(' + timingAnchor + '))?$', 'iu');
 const normalizedId = /^[A-Za-z_][A-Za-z0-9_-]*$/;
@@ -53,7 +54,7 @@ interface TrackDraft {
   path: string;
   orderedCatalog: boolean;
   captions: Map<string, Display>;
-  changes: Map<number, { value: TimingValue; at: SourceLocation }>;
+  changes: Map<number, { value: TimingValue; style?: FrameStyle; at: SourceLocation }>;
   initialOrigin?: SourceLocation;
 }
 
@@ -253,25 +254,12 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       const tokenAt = offset(at, transition, 2);
       const { token, caption: annotation } = splitTimingStateCaption(body, tokenAt);
       if (!token) return fail('Expected a state value after is.', 'Put a state name before the caption.');
-      let state: TimingValue;
-      let caption: Display | undefined;
-      if (draft.track.mode === 'binary') {
-        const parsed = readBinaryValue(token, tokenAt, draft.path);
-        if ('error' in parsed) return failure(withSourceContext(parsed.error, lines));
-        state = parsed.state;
-        warnings.push(...parsed.warnings);
-      } else {
-        const isQuoted = token.startsWith('"');
-        if (isQuoted && !wholeDisplay.test(token))
-          return fail('Invalid quoted timing text.', 'Use a complete quoted display string.', 'text-syntax', tokenAt);
-        if (!isQuoted && (token.includes('#') || (token.startsWith('{') && !/^\{(?:hidden|-)\}$/i.test(token))))
-          return fail('This timing value is not implemented.', 'Use a plain state label, quoted caption, or {hidden}.', 'text-unsupported', tokenAt);
-        caption = structuralDisplay(token, tokenAt, isQuoted);
-        state = /^\{hidden\}$/i.test(token) ? { kind: 'hidden' }
-          : token === '{-}' && draft.track.mode !== 'robust' ? { kind: 'gap' } : caption.text;
-        if (typeof state === 'string' && !state.length)
-          return fail('Expected a state value after is.', 'Use a nonempty caption.', 'text-syntax', tokenAt);
-      }
+      const mode = draft.track.mode ?? 'robust';
+      const parsed = mode === 'binary' ? readBinaryValue(token, tokenAt, draft.path)
+        : readCategoricalValue(token, tokenAt, mode, draft.path);
+      if ('error' in parsed) return failure(withSourceContext(parsed.error, lines));
+      const { state, style, caption } = parsed;
+      warnings.push(...parsed.warnings);
       const { cursor } = coordinates;
       if (cursor !== undefined && draft.changes.has(cursor)) {
         warnings.push({ severity: 'warning', code: 'timing-duplicate', path: draft.path, location: at,
@@ -279,15 +267,17 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
           hint: 'Use distinct times for transitions.' });
         continue;
       }
-      if (typeof state === 'string') {
-        if (!draft.track.states.includes(state)) draft.track.states.push(state);
-        if (caption && !draft.captions.has(state)) draft.captions.set(state, caption);
+      for (const stateName of timingValueStates(state)) {
+        if (!draft.track.states.includes(stateName)) draft.track.states.push(stateName);
       }
+      if (typeof state === 'string' && caption && !draft.captions.has(state)) draft.captions.set(state, caption);
       if (cursor === undefined) {
         draft.track.initial = state;
+        if (style) draft.track.initialStyle = style;
+        else delete draft.track.initialStyle;
         draft.initialOrigin = at;
       } else {
-        draft.changes.set(cursor, { value: state, at });
+        draft.changes.set(cursor, { value: state, at, ...(style && { style }) });
       }
       if (annotation) {
         const time = cursor ?? 0;
@@ -360,26 +350,35 @@ function lowerTracks(drafts: Map<string, TrackDraft>, input: TimingText, map: So
     // The bare initial caption survives as a separate pre-time display.
     // At the left boundary the timed assignment establishes the actual value.
     if (initialOrigin) {
-      track.prelude = { state: track.initial };
+      track.prelude = { state: track.initial, ...(track.initialStyle && { style: track.initialStyle }) };
       map[path + '.prelude'] = map[path + '.prelude.state'] = map[path + '.initial'] = initialOrigin;
+      if (track.initialStyle) map[path + '.initialStyle'] = map[path + '.prelude.style'] = initialOrigin;
     }
     const first = changes.get(start);
     if (first) {
       track.initial = first.value;
+      if (first.style) {
+        track.initialStyle = first.style;
+        map[path + '.initialStyle'] = first.at;
+      } else {
+        delete track.initialStyle;
+        delete map[path + '.initialStyle'];
+      }
       map[path + '.initial'] = first.at;
       changes.delete(start);
     }
     const events = [...changes].sort(([a], [b]) => a - b);
-    for (const [index, [at, { value, at: origin }]] of events.entries()) {
-      track.changes.push({ at, state: value });
+    for (const [index, [at, { value, style, at: origin }]] of events.entries()) {
+      track.changes.push({ at, state: value, ...(style && { style }) });
       const slot = path + '.changes.' + index;
       map[slot] = map[slot + '.at'] = map[slot + '.state'] = origin;
+      if (style) map[slot + '.style'] = origin;
     }
     if (track.mode === 'robust' && !orderedCatalog) {
       // PlantUML Timing, “Order state of robust signal”. Inferred rows stack
       // opposite their first appearance in the normalized chronological trace.
       const values = [track.prelude?.state, track.initial, ...track.changes.map(change => change.state)];
-      track.states = [...new Set(values.filter((state): state is string => typeof state === 'string'))].reverse();
+      track.states = [...new Set(values.flatMap(state => state === undefined ? [] : timingValueStates(state)))].reverse();
     }
     track.states.forEach((name, index) => {
       const caption = captions.get(name);

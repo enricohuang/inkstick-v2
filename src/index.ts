@@ -90,7 +90,7 @@ export { NativeClassifierIndex, type NativeClassifierFeatureReport } from './sem
 export { NativeAssociationIndex, type NativeAssociationReport } from './semantic/associations.js';
 export { edgeNotation, type EdgeNotation } from './render/edges.js';
 export { layoutTiming, type TimingLayout } from './render/timing.js';
-export { timingValueAt, timingIntervals, type TimingInterval } from './timing.js';
+export { timingValueAt, timingIntervals, timingValueLabel, timingStateLabel, type TimingInterval } from './timing.js';
 export {
   nativePrimitiveTypeNames, nativePrimitiveTypesLibrary, NativePrimitiveTypeIndex,
   type NativePrimitiveTypeName, type NativePrimitiveKind, type NativePrimitiveTypesLibrary, type NativePrimitiveDomainBinding,

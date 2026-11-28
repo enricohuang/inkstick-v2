@@ -9,7 +9,7 @@ import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequ
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { containerKinds, umlPortOwners } from './registry.js';
-import { timingWindow } from './timing.js';
+import { timingValueStates, timingWindow } from './timing.js';
 import { parseMultiplicity } from './multiplicity.js';
 import { getUmlBackend, isSupportedUmlVersion, supportedUmlVersions, type UmlBackend } from './uml.js';
 import { activityDiagnostics } from './activity-policy.js';
@@ -568,9 +568,13 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
     const states = new Set(track.states);
     if (states.size !== track.states.length) add('duplicate-state', `${path}.states`, 'State names must be unique within a track.');
     const checkState = (state: TimingValue, field: string) => {
-      if (track.mode === 'binary' && typeof state === 'string' && state !== 'low' && state !== 'high')
-        add('signal-value', field, 'Binary and clock states are low or high.');
-      if (typeof state === 'string' && !states.has(state)) add('unknown-state', field, `Unknown state "${state}".`);
+      const values = timingValueStates(state);
+      for (const value of values) {
+        if (!states.has(value)) add('unknown-state', field, `Unknown state "${value}".`);
+        if (track.mode === 'binary' && value !== 'low' && value !== 'high')
+          add('signal-value', field, 'Binary and clock states are low or high.');
+      }
+      if (new Set(values).size !== values.length) add('duplicate-state', field, 'Ambiguous states must be distinct.');
     };
     checkState(track.initial, `${path}.initial`);
     if (track.prelude) checkState(track.prelude.state, `${path}.prelude.state`);

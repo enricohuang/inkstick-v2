@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
-  type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
+  type FrameStyle, type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
   type SequenceDiagram, type SequenceInput, type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
 import { defaultRelation } from './registry.js';
@@ -295,10 +295,10 @@ export class TimingBuilder {
     return this;
   }
 
-  change(track: string, at: number, state: TimingInput['tracks'][number]['initial']): this {
+  change(track: string, at: number, state: TimingInput['tracks'][number]['initial'], style?: FrameStyle): this {
     const signal = this.data.tracks.find(candidate => candidate.id === track);
     if (!signal) throw new Error(`Declare track "${track}" before adding changes.`);
-    (signal.changes ??= []).push({ at, state });
+    (signal.changes ??= []).push({ at, state, ...(style && { style }) });
     return this;
   }
 

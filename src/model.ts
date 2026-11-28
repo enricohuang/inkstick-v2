@@ -463,6 +463,7 @@ export const timingModes = ['robust', 'concise', 'rectangle', 'binary'] as const
 // omits its trace. Both preserve the time domain and other tracks' positions.
 export const TimingValueSchema = z.union([
   text.min(1), z.strictObject({ kind: z.literal('gap') }), z.strictObject({ kind: z.literal('hidden') }),
+  z.strictObject({ kind: z.literal('ambiguous'), states: z.array(text.min(1)).min(2), label: text.optional() }),
 ]);
 export type TimingValue = z.infer<typeof TimingValueSchema>;
 export const TimingPointSchema = z.strictObject({ track: id, at: z.number() });
@@ -474,8 +475,9 @@ export const TimingTrackSchema = z.strictObject({
   states: z.array(text.min(1)).default([]),
   stateLabels: z.record(z.string(), text).optional(),
   initial: TimingValueSchema,
-  prelude: z.strictObject({ state: TimingValueSchema }).optional(),
-  changes: z.array(z.strictObject({ at: z.number(), state: TimingValueSchema })).default([]),
+  initialStyle: FrameStyleSchema.optional(),
+  prelude: z.strictObject({ state: TimingValueSchema, style: FrameStyleSchema.optional() }).optional(),
+  changes: z.array(z.strictObject({ at: z.number(), state: TimingValueSchema, style: FrameStyleSchema.optional() })).default([]),
   compact: z.boolean().optional(),
 });
 export type TimingTrack = z.infer<typeof TimingTrackSchema>;
