@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFile, mkdir, stat, writeFile, chmod } from 'node:fs/promises';
-import { dirname, extname, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import {
@@ -8,7 +8,9 @@ import {
   authorNativeUmlRequest, getNativeUmlAuthoringCapabilities, getNativeProfileCapabilities, getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
   prepareNativeSemanticViewArtifacts, prepareNativeStaticValidationArtifacts, render, rendererNames, validate,
   getEclipseUml2XmiCapabilities, getNativeXmiIdentityCapabilities, umlDiagramXmiProfileCapabilities,
-  type NativeStaticValidationOptions,
+  DocumentSetSchema, exportScxmlDocuments, isDocumentSetInput, iterateDocumentExports,
+  planDocumentExports, validateDocumentSet,
+  type DocumentExportOptions, type NativeStaticValidationOptions,
 } from './index.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
 import { parseNativeStateIdentity } from './semantic/state-workspace.js';
@@ -28,7 +30,7 @@ import { encodeSvgExport, exportFormats } from './render/export-format.js';
 const usage = `Inkstick — declarative UML diagrams
 
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
-  inkstick schema [-o schema.json]
+  inkstick schema [--document-set] [-o schema.json]
   inkstick semantic-xmi-export <model-or-diagrams.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-xmi-import <bundle.json|-> [-o import.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-author <request.json|-> [-o result.json] [--json]
@@ -52,6 +54,8 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png|scxml] [--scale NUMBER] [--renderer inkstick|excalidraw]
     SCXML options: --scxml-profile diagram|statechart, --metadata and --json.
+    Document sets: --document-set, --document ID|NUMBER, --page NUMBER, --pages auto|all|whole,
+      --output-dir PATH and --collisions number|error|overwrite.
 `;
 
 async function readSourceText(input: string, strictUtf8 = false): Promise<string> {
@@ -153,6 +157,11 @@ async function main(): Promise<void> {
       format: { type: 'string' },
       metadata: { type: 'boolean' },
       'scxml-profile': { type: 'string' },
+      'document-set': { type: 'boolean' },
+      document: { type: 'string' },
+      page: { type: 'string' },
+      pages: { type: 'string' },
+      collisions: { type: 'string' },
       scale: { type: 'string' },
       renderer: { type: 'string' },
       overwrite: { type: 'boolean', default: false },
@@ -423,7 +432,8 @@ async function main(): Promise<void> {
     process.exitCode = prepared.report.status === 'pass-selected-facets' ? 0 : prepared.report.status === 'inconclusive' ? 2 : 1;
     return;
   }
-  if ([...xmiSharedFlags, ...xmiExportFlags, ...xmiImportFlags].some(flag => flag in values)) {
+  if ([...xmiSharedFlags, ...xmiExportFlags, ...xmiImportFlags]
+    .some(flag => flag in values && !(flag === 'output-dir' && command === 'render'))) {
     throw new Error('Native XMI options apply to semantic-xmi-export and semantic-xmi-import.');
   }
   if (command === 'semantic-inspect') {
@@ -488,7 +498,8 @@ async function main(): Promise<void> {
   }
   if (command === 'schema') {
     if (positionals.length !== 1) throw new Error('schema takes no input file.');
-    const schema = z.toJSONSchema(DiagramSchema, { target: 'draft-2020-12', io: 'input' });
+    const schema = z.toJSONSchema(values['document-set'] ? DocumentSetSchema : DiagramSchema,
+      { target: 'draft-2020-12', io: 'input' });
     await writeOutput(JSON.stringify(schema, null, 2) + '\n', values.output, values.overwrite);
     return;
   }
@@ -504,12 +515,75 @@ async function main(): Promise<void> {
 
   const format = values.format ?? (values.output ? extname(values.output).slice(1) : 'svg');
   const scxml = command === 'render' && format === 'scxml';
-  if (values.json && command !== 'validate' && !scxml)
-    throw new Error('The --json option applies to validate and SCXML render diagnostics.');
+  const collectionFlags = [values.document, values.page, values.pages, values.collisions, values['output-dir']];
+  const selected = collectionFlags.some(value => value !== undefined);
+  if (command !== 'render' && selected)
+    throw new Error('Document selection and artifact options apply to render.');
+  const source = await readSource(input);
+  const collection = values['document-set'] || selected || isDocumentSetInput(source);
+  if (values.json && command !== 'validate' && !scxml && !collection)
+    throw new Error('The --json option applies to validate and semantic render diagnostics.');
   if (!scxml && (values['scxml-profile'] !== undefined || values.metadata))
     throw new Error('--scxml-profile and --metadata apply to SCXML export.');
 
-  const source = await readSource(input);
+  if (collection) {
+    const checked = validateDocumentSet(source, { sourceName: input === '-' ? '<stdin>' : input });
+    if (command === 'validate') {
+      if (values.json) process.stdout.write(JSON.stringify({ ok: checked.ok, diagnostics: checked.diagnostics }, null, 2) + '\n');
+      else if (checked.ok) process.stdout.write('Valid document set\n');
+      else for (const row of checked.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
+      if (!checked.ok) process.exitCode = 1;
+      return;
+    }
+    if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics);
+    if (command === 'compile') {
+      await writeOutput(JSON.stringify(checked.documentSet, null, 2) + '\n', values.output, values.overwrite);
+      return;
+    }
+    if (values.output && values['output-dir']) throw new Error('Choose -o PATH or --output-dir PATH.');
+    const target = values['output-dir'] ?? (values.output ? dirname(values.output) : input === '-' ? undefined : dirname(input));
+    const name = values.output ?? (input === '-' ? 'diagram' : input);
+    const options: DocumentExportOptions = {
+      format: z.enum(exportFormats).parse(format), renderer: values.renderer,
+      baseName: basename(name, extname(name)),
+      overrideNames: values.output !== undefined,
+      collisions: z.enum(['number', 'error', 'overwrite']).optional().parse(values.collisions),
+      pages: z.enum(['auto', 'all', 'whole']).optional().parse(values.pages),
+      page: values.page === undefined ? undefined : Number(values.page),
+      document: values.document === undefined || !/^\d+$/.test(values.document) ? values.document : Number(values.document),
+    };
+    const plan = planDocumentExports(checked.documentSet, options);
+    const descriptors = [...plan.descriptors()];
+    if (descriptors.length > 1 && target === undefined) {
+      throw new Error('Multiple document outputs need -o PATH or --output-dir PATH, or select --document or --page for stdout.');
+    }
+    const destinations = new Map(descriptors.map(({ artifact }) => {
+      if (values.output && descriptors.length === 1) return [artifact.number, values.output];
+      if (target === undefined) return [artifact.number, undefined];
+      const output = resolve(target, artifact.fileName);
+      const local = relative(resolve(target), output);
+      if (local === '' || local === '..' || local.startsWith('../') || local.startsWith('..\\') || isAbsolute(local))
+        throw new Error('Document output name must remain inside its output directory.');
+      return [artifact.number, output];
+    }));
+    for (const row of checked.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
+    if (options.format === 'scxml') {
+      const profile = z.enum(scxmlProfiles).default('diagram').parse(values['scxml-profile']);
+      const results = await exportScxmlDocuments(checked.documentSet, { ...options, profile, metadata: values.metadata, maxExports: 1000 });
+      for (const result of results) {
+        await writeOutput(result.xml, destinations.get(result.artifact.number), values.overwrite);
+        for (const row of result.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
+      }
+    } else {
+      const scale = values.scale === undefined ? 1 : Number(values.scale);
+      for await (const result of iterateDocumentExports(checked.documentSet, options)) {
+        const data = encodeSvgExport(result.svg, options.format === 'png' ? 'png' : 'svg', scale);
+        await writeOutput(data.data, destinations.get(result.artifact.number), values.overwrite);
+        for (const row of result.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
+      }
+    }
+    return;
+  }
   if (command === 'validate') {
     const { ok, diagnostics } = validate(source);
     if (values.json) process.stdout.write(JSON.stringify({ ok, diagnostics }, null, 2) + '\n');

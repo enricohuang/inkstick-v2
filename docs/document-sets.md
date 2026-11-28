@@ -54,3 +54,17 @@ name. Choose `collisions: 'number'` to number repeated names, `'error'`
 to refuse collisions, or `'overwrite'` to reuse them. Stream images with
 `iterateDocumentExports` or collect a bounded array with `renderDocuments`.
 Use `iterateScxmlDocuments` or `exportScxmlDocuments` for State XML.
+
+## CLI selection
+
+```sh
+node dist/cli.js schema --document-set
+node dist/cli.js compile examples/parcel-document-set.puml -o parcels.json
+node dist/cli.js render examples/parcel-document-set.puml --output-dir parcel-images
+node dist/cli.js render examples/parcel-document-set.puml --document events --scxml-profile statechart -o locker-events.scxml
+```
+
+The CLI recognizes a canonical set or named text envelopes. Use
+`--document-set` to promote a single diagram when compiling or validating.
+Select an artifact with `--document` or `--page`. For several artifacts,
+use `--output-dir` or provide an output basename with `-o`.
