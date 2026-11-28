@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { inspectNativeDocument, NativeFumlValueEvaluator } from '@inkstick/core';
+import { inspectNativeDocument, NativeFumlLocusEvaluator, NativeFumlValueEvaluator } from '@inkstick/core';
 import { parcelLiteralModel, parcelLiteralRequest } from '../examples/semantic/parcel-literals.mjs';
 import { parcelValueModel, parcelValueRequest } from '../examples/semantic/parcel-values.mjs';
+import { parcelLocusModel, parcelLocusRequest } from '../examples/semantic/parcel-locus.mjs';
 
 const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
 const mcp = fileURLToPath(new URL('../dist/mcp-cli.js', import.meta.url));
@@ -54,4 +55,36 @@ test('invalid or unaffordable fUML selections yield located diagnostics and no r
   assert.equal(report.fumlEvaluations, undefined);
   assert.ok(report.diagnostics.some(item => item.code === 'fuml-trace-budget-exhausted'));
   assert.match(run(model, parcelLiteralRequest).stderr, /--fuml-evaluations requires --json/);
+});
+
+test('CLI and live MCP share the explicit locus report and allocated identities', async () => {
+  const model = parcelLocusModel();
+  const { values, ...environment } = parcelLocusRequest;
+  const direct = new NativeFumlLocusEvaluator(model, environment).evaluateMany(values);
+  const options = { fumlEvaluations: parcelLocusRequest };
+  const sdk = inspectNativeDocument(model, options);
+  assert.deepEqual(sdk.fumlLocus, direct.locus);
+  assert.deepEqual(sdk.fumlEvaluations, direct.evaluations);
+  const result = run(model, parcelLocusRequest, '--json');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), sdk);
+  const client = new Client({ name: 'inkstick explicit locus', version: '1.0.0' });
+  try {
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [mcp], stderr: 'pipe' }));
+    const reply = await client.callTool({ name: 'inkstick_semantic_inspect', arguments: { model, ...options } });
+    assert.equal(reply.isError, undefined);
+    assert.deepEqual(reply.structuredContent, sdk);
+  } finally {
+    await client.close();
+  }
+});
+
+test('an exhausted locus reports the limit without staged results', () => {
+  const report = inspectNativeDocument(parcelLocusModel(), {
+    fumlEvaluations: { ...parcelLocusRequest, locus: { ...parcelLocusRequest.locus, maxObjects: 1 } },
+  });
+  assert.equal(report.status, 'inconclusive');
+  assert.ok(report.diagnostics.some(item => item.code === 'fuml-locus-object-budget-exhausted'));
+  assert.equal(report.fumlLocus, undefined);
+  assert.equal(report.fumlEvaluations, undefined);
 });

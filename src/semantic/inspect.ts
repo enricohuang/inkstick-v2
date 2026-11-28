@@ -1,4 +1,5 @@
 import { parseFumlLiteralRequest, type FumlLiteralRequest } from '../execution/fuml-literals.js';
+import { NativeFumlLocusEvaluator, type FumlLocusSnapshot } from '../execution/fuml-locus.js';
 import { NativeFumlValueEvaluator, type FumlValueEvaluation } from '../execution/fuml-values.js';
 import { NativeActivityIndex, type NativeActivityReport } from './activities.js';
 import { NativeAssociationIndex } from './associations.js';
@@ -103,6 +104,7 @@ export interface NativeUmlInspection {
   readonly conditionals?: NativeConditionalReport;
   readonly nodeQueries?: readonly NativeNodeQueryResult[];
   readonly fumlEvaluations?: readonly FumlValueEvaluation[];
+  readonly fumlLocus?: FumlLocusSnapshot;
   readonly packageMergeTraits?: readonly NativePackageMergeTraitProjection[];
   readonly packageMergeExpansions?: readonly NativePackageMergeResult[];
   readonly valueQueries?: readonly NativeValueQueryResult[];
@@ -111,7 +113,7 @@ export interface NativeUmlInspection {
 
 type ModelEvidence = Pick<NativeUmlInspection, 'primitiveSlots' | 'propertySubsetting' | 'profileApplications' |
   'taggedValues' | 'packageMergeTraits' | 'packageMergeExpansions' | 'templateTransfers' | 'classifierCompositions' | 'valueQueries' | 'redefinitions' | 'activities' |
-  'pins' | 'loops' | 'conditionals' | 'nodeQueries' | 'fumlEvaluations'>;
+  'pins' | 'loops' | 'conditionals' | 'nodeQueries' | 'fumlEvaluations' | 'fumlLocus'>;
 type NativeFacetResult = {
   readonly status: 'pass-facet' | 'invalid' | 'inconclusive';
   readonly diagnostics: readonly SemanticDiagnostic[];
@@ -340,14 +342,13 @@ export function inspectNativeUmlModel(input: unknown, options: NativeInspectionO
       ...(options.maxReferenceFacts === undefined ? {} : { maxReferenceFacts: options.maxReferenceFacts }),
     };
     checkSelected(() => {
-      if (locus !== undefined) {
-        throw new SemanticDataError([{
-          severity: 'error', category: 'unsupported-capability', code: 'fuml-locus-unavailable',
-          path: '/options/fumlEvaluations/locus', message: 'The selected evaluation does not admit a persistent locus.',
-          hint: 'Evaluate native literals and by-value instances with the explicit fUML 1.4 environment.',
-        }]);
+      if (locus) {
+        const evaluation = new NativeFumlLocusEvaluator(relationIndex ?? document, { ...limits, locus }).evaluateMany(values);
+        evidence.fumlEvaluations = evaluation.evaluations;
+        evidence.fumlLocus = evaluation.locus;
+      } else {
+        evidence.fumlEvaluations = new NativeFumlValueEvaluator(relationIndex ?? document, limits).evaluateMany(values);
       }
-      evidence.fumlEvaluations = new NativeFumlValueEvaluator(relationIndex ?? document, limits).evaluateMany(values);
     });
   }
   if (relationIndex) {

@@ -1177,3 +1177,12 @@ InstanceSpecification has several classifiers that can select different
 factory branches, supply a qualified `locus.classifierChoices` entry with
 `instance` and `first` references. See fUML 1.4 §§8.3.2.8 and 8.5.2.1.
 [OMG fUML 1.4](https://www.omg.org/spec/FUML/1.4/PDF)
+
+Pass the request as `fumlEvaluations` to the SDK or MCP inspection entry
+point for a single report containing the evaluations and `fumlLocus`.
+
+```sh
+node examples/semantic/parcel-locus.mjs --model > parcel-locus-model.json
+node dist/cli.js semantic-inspect parcel-locus-model.json --json \
+  --fuml-evaluations "$(node examples/semantic/parcel-locus.mjs --request)"
+```
