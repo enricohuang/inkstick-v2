@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Sample transfer",
+  "legend": {
+    "text": "Use the **handoff form** before moving chilled samples between storage rooms.",
+    "textFormat": "creole",
+    "style": { "text": { "wrapWidth": 175 }, "padding": 9 },
+    "frameStyle": { "background": "#f4f7f8", "color": "#3e7180" }
+  },
+  "nodes": [{ "id": "Sample", "kind": "class" }, { "id": "Transfer", "kind": "class" }],
+  "edges": [{ "kind": "association", "from": "Sample", "to": "Transfer" }]
+}

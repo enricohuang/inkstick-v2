@@ -17,7 +17,7 @@ export interface TextMetrics {
   readonly terminal?: boolean;
   measure(value: string, size?: number): number;
   baseline(size: number): number;
-  authoredLines?(value: string, width: number, size: number): string[];
+  authoredLines?(value: string, width: number, size: number, defaults?: RichStyle): string[];
   forFormat?(format: TextFormat): TextMetrics;
   richLine?(value: string, size: number, defaults?: RichStyle): RichLayout;
   richBlock?(value: string, size: number, defaults?: RichStyle): RichLayout | undefined;

@@ -2478,6 +2478,10 @@
             "center",
             "right"
           ]
+        },
+        "wrapWidth": {
+          "type": "number",
+          "minimum": 0
         }
       },
       "additionalProperties": false

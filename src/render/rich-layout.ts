@@ -64,10 +64,13 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     baseline = Math.max(baseline, face.baseline(fontSize) - shift);
     return entry;
   });
-  let height = LINE_HEIGHT;
+  let height = Math.max(LINE_HEIGHT, size * 1.45);
   for (const run of placed) {
     run.baseline += baseline;
-    height = Math.max(height, run.baseline + run.size * .45);
+    // The font baseline anchors ink within a row. Its offset does not
+    // replace line clearance, which follows the largest positioned face.
+    const top = run.baseline - run.face.baseline(run.size);
+    height = Math.max(height, top + run.size * 1.45);
   }
   return { width: x, height: Math.ceil(height), runs: placed };
 }
@@ -88,6 +91,18 @@ export function styledCaption(value: string, face: TextMetrics, size: number, de
   if (formatted) return { ...formatted, marked: true };
   const lines = newLines([{ text: value, style: {} }]).map(row => placeLine(row, face, size, defaults));
   return { marked: true, width: Math.max(0, ...lines.map(row => row.width)), lines };
+}
+
+/** PlantUML “Style (or CSS like style)”, MaximumWidth. Explicit zero
+ * preserves authored rows and spacing. Positive limits compare advances
+ * in the selected face, including synthetic emphasis and inline sizes.
+ * https://plantuml.com/style-evolution */
+export function wrapStyledCaption(value: string, width: number, face: TextMetrics, size: number, defaults: RichStyle): string[] {
+  if (face.authoredLines) return face.authoredLines(value, width, size, defaults);
+  if (width === 0) return value.split(/\r\n|\r|\n/);
+  return wrapMeasured(value, width, {
+    ...face, measure: text => placeLine([{ text, style: {} }], face, size, defaults).width,
+  }, size);
 }
 /** A measured row is passed back through the same display scanner at paint
  * time. Escape literal markers so a cut or decoded entity cannot open a
@@ -134,7 +149,7 @@ function grouped(units: RichRun[]): RichRun[] {
   return runs;
 }
 
-function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: number): string[] {
+function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: number, defaults?: RichStyle): string[] {
   let line: RichRun[] = [];
   let word: RichRun[] = [];
   let separator: RichRun | undefined;
@@ -143,7 +158,7 @@ function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: num
     results.push(serializeRow(grouped(line)));
     line = [];
   };
-  const fit = (groups: RichRun[]) => placeLine(grouped(groups), font, size).width <= width;
+  const fit = (groups: RichRun[]) => placeLine(grouped(groups), font, size, defaults).width <= width;
   const emitWord = () => {
     if (!word.length) return;
     const join = line.length && separator ? [separator] : [];
@@ -165,7 +180,7 @@ function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: num
   };
   for (const run of source) {
     for (const { segment } of graphemes.segment(run.text)) {
-      if (/^\s+$/.test(segment) && run.style.font !== 'mono') {
+      if (/^\s+$/.test(segment) && (run.style.font ?? defaults?.font) !== 'mono') {
         emitWord();
         separator ??= { text: ' ', style: run.style };
       } else word.push({ text: segment, style: run.style });
@@ -192,10 +207,12 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
   const creole: TextMetrics = {
     ...plain, richLine, richBlock,
     measure(value, size) { return richLine(value, size).width; },
-    authoredLines(value, width, size) {
+    authoredLines(value, width, size, defaults) {
       const parsed = parseRichText(value);
-      if (!parsed.marked) return wrapMeasured(value, width, base, size);
-      return newLines(parsed.runs).flatMap(line => wrapLine(line, width, base, size));
+      if (!defaults && !parsed.marked) return wrapMeasured(value, width, base, size);
+      const lines = newLines(parsed.runs);
+      if (width === 0) return lines.map(serializeRow);
+      return lines.flatMap(line => wrapLine(line, width, base, size, defaults));
     },
   };
   const variants = { plain, creole };

@@ -248,6 +248,7 @@ export const TextStyleSchema = z.strictObject({
   italic: z.boolean().optional(),
   font: FontNameSchema.optional(),
   alignment: TextAlignmentSchema.optional(),
+  wrapWidth: z.number().nonnegative().optional(),
 }).meta({ id: 'TextStyle' });
 export type TextStyle = z.infer<typeof TextStyleSchema>;
 export const StyleSchema = FrameStyleSchema.extend({

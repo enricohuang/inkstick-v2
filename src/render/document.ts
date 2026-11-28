@@ -5,7 +5,7 @@ import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
 import { drawMainframe, measureMainframe, type MainframeLayout } from './mainframe.js';
 import { hasDocumentFrame } from './document-frame.js';
 import type { DrawingSurface, TextPaint } from './canvas.js';
-import { styledCaption } from './rich-layout.js';
+import { styledCaption, wrapStyledCaption } from './rich-layout.js';
 import { FONT_SIZE, measureCaptionRows, textMetricsFor, wrapMeasured, type TextMetrics } from './text.js';
 
 interface TextBlock {
@@ -51,9 +51,11 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
     font: style?.font && fontFamily(style.font, 0), bold: style?.bold, italic: style?.italic,
   } : undefined;
   const structured = typography && metrics.richBlock?.(block.text, fontSize, typography);
+  const wrapped = typography && style?.wrapWidth !== undefined && !structured
+    ? wrapStyledCaption(block.text, style.wrapWidth, metrics, fontSize, typography) : undefined;
   const rows = structured ? [{ text: block.text, width: structured.width,
     height: structured.lines.reduce((height, row) => height + row.height, 0), structured: true }]
-    : typography ? wrapMeasured(block.text, Infinity, metrics, fontSize).map(text => {
+    : typography ? (wrapped ?? wrapMeasured(block.text, Infinity, metrics, fontSize)).map(text => {
       const layout = styledCaption(text, metrics, fontSize, typography);
       return { text, width: layout.width, height: layout.lines.reduce((height, row) => height + row.height, 0), structured: false };
     }) : measureCaptionRows(block.text, Infinity, metrics, fontSize);
@@ -62,6 +64,11 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   const padding = framed ? 16 : 0;
   const inner = boxInsets(authoredPadding ?? padding);
   const rowHeights = rows.map(row => Math.max(minimumRow, row.height ?? 0));
+  // A width-only annotation keeps the tallest baseline interval for its
+  // continuation rows. Authored typography gives each row its own metrics.
+  if (wrapped && !Object.entries(style ?? {}).some(([key, value]) => key !== 'wrapWidth' && value !== undefined)) {
+    rowHeights.fill(Math.max(minimumRow, ...rowHeights));
+  }
   const width = Math.ceil(inner.left + inner.right + Math.max(0, ...rows.map(row => row.width ?? metrics.measure(row.text, fontSize))));
   return {
     role, width, padding, fontSize, framed, rowHeights, lines: rows.map(row => row.text),
@@ -113,8 +120,9 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const measured = [headerBox, titleBox, footerBox, caption, legend].filter(block => block !== undefined);
   const outer = measured.length ? 32 : 0;
   const gap = measured.length ? 16 : 0;
-  const headers: (Pick<DocumentText, 'text' | 'textFormat'> | undefined)[] = textOnly ? [{ text: diagram.description }] : [
-    title, { text: diagram.description }, diagram.header, diagram.footer,
+  const headers: (Pick<DocumentText, 'text' | 'textFormat'> | undefined)[] = [
+    titleBox ? undefined : title, { text: diagram.description },
+    headerBox ? undefined : diagram.header, footerBox ? undefined : diagram.footer,
   ];
   const width = Math.ceil(Math.max(bodyWidth, ...measured.map(block =>
     block.width + 2 * outer + (block.marginInsets?.left ?? 0) + (block.marginInsets?.right ?? 0)), ...headers.map(block => {

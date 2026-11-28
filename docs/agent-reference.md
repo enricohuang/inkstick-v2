@@ -435,3 +435,10 @@ files at the declared relative locations. [LaTeX guide](latex-export.md)
 Set `pageStyle.background` to change the full page surface. Use a CSS color
 or a two-stop `linear-gradient` with a direction and two colors. See the
 [page background example](page-backgrounds.md).
+
+Use `titleStyle` or an annotation’s `style` for lettering and spacing.
+Set `text.wrapWidth` in logical pixels to fit prose, or use zero to keep
+authored rows. Set `text.color` to a literal color or give a
+`conditional-color` its `light` and `dark` branches. Assign frame paint
+separately using `titleFrameStyle` or `frameStyle`.
+[Measured annotation examples](document-frame-paints.md)
