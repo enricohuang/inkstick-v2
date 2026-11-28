@@ -13,7 +13,10 @@ const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
 const declaration = new RegExp(`^(participant|actor)\\s+(${identifier})$`, 'i');
 const alias = new RegExp(`^(participant|actor)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'id');
-const signal = new RegExp(`^(${identifier}|[\\[?])?\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${identifier}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'd');
+// PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
+// starts at the first dash that can complete the arrow token.
+// https://plantuml.com/sequence-diagram
+const signal = new RegExp(`^(${identifier}?|[\\[?])?\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${identifier}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'd');
 
 type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
 interface SourceFrame { event: Fragment; path: string; location: SourceLocation }

@@ -30,6 +30,20 @@ test('a dashed doubled arrow preserves async semantics and dashed paint', async 
   assert.match(await renderSvg(source), /data-kind="async" data-target-marker="open"[^]*?stroke-dasharray="6 5"/);
 });
 
+test('compact dashed arrows keep both arrow dashes and authored hyphens in participant IDs', () => {
+  const input = ['Desk-west-->Hub: ready', 'Hub<--Desk-west: return', 'Desk-west-->>Hub: queue',
+    'Hub<<--Desk-west: async return', 'Trailing- --> Hub: explicit name'].join('\n');
+  const model = parseText(input);
+  assert.deepEqual(model.participants.map(participant => participant.id), ['Desk-west', 'Hub', 'Trailing-']);
+  assert.deepEqual(model.events.map(({ from, to, kind }) => [from, to, kind]), [
+    ['Desk-west', 'Hub', 'reply'], ['Desk-west', 'Hub', 'reply'],
+    ['Desk-west', 'Hub', 'async'], ['Desk-west', 'Hub', 'async'],
+    ['Trailing-', 'Hub', 'reply'],
+  ]);
+  assert.equal(model.events[2].notation.line, 'dashed');
+  assert.equal(model.events[3].notation.line, 'dashed');
+});
+
 test('a failed participant declaration reports the expected name location', () => {
   const r = compileText('  participant ');
   assert.equal(r.ok, false);
