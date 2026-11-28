@@ -307,3 +307,8 @@ export type { FumlActivityActivationGroup, FumlActivityToken } from './execution
 export { fumlActivitySources } from './execution/fuml-activity-sources.js';
 export { fumlRoutingSources } from './execution/fuml-routing-sources.js';
 export { parseFumlExecutionRequest, type FumlExecutionRequest } from './execution/fuml-execution-request.js';
+
+export {
+  projectNativeStateView, type NativeStateViewOptions, type NativeStateViewProjection,
+  type NativeStateNodeBinding, type NativeStateTransitionBinding, type NativeStateBehaviorBinding,
+} from './semantic/project-state.js';

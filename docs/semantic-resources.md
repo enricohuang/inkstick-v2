@@ -1226,3 +1226,14 @@ node examples/semantic/parcel-execution.mjs --model > parcel-execution-model.jso
 node dist/cli.js semantic-inspect parcel-execution-model.json --json \
   --fuml-execution "$(node examples/semantic/parcel-execution.mjs --request)"
 ```
+
+### Project native StateMachine views
+
+The locker example uses two native Regions, a history Pseudostate, a
+guarded Transition, and an internal Transition row. Inspect its
+qualified bindings before rendering.
+[Native StateMachine view guide](native-state-views.txt)
+
+```sh
+node examples/semantic/locker-state-machine.mjs
+```
