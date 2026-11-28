@@ -536,7 +536,7 @@ async function main(): Promise<void> {
     throw new Error('Document selection and artifact options apply to render.');
   const source = await readSource(input);
   const authoredCollection = values['document-set'] || selected || isDocumentSetInput(source);
-  const initial = command === 'render' && format === 'png' && !authoredCollection ? validate(source) : undefined;
+  const initial = command === 'render' && (format === 'png' || format === 'svg') && !authoredCollection ? validate(source) : undefined;
   const collection = authoredCollection || (initial?.ok && hasAutomaticVisualPages(initial.diagram, format));
   if (values.json && command !== 'validate' && !scxml && !xmi && !collection)
     throw new Error('The --json option applies to validate and semantic render diagnostics.');

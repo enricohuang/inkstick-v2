@@ -78,3 +78,13 @@ logical Sequence page is laid out.
 node examples/sequence-page.mjs 1 > pickup-first.svg
 node examples/sequence-page.mjs 2 --png > pickup-next.png
 ```
+
+CLI and MCP export separate SVG or PNG artifacts for Sequence `newpage`
+views. Select a flat output with `--page` or keep the whole interaction
+with `--pages whole`. Named sources remain one canonical Sequence
+document. XMI retains one semantic artifact for that complete interaction.
+
+```sh
+node dist/cli.js render examples/sequence-page-collection.ink --format svg --output-dir output/pickup
+node dist/cli.js render examples/sequence-page-collection.ink --document interaction --page 2 -o output/pickup-next.svg
+```

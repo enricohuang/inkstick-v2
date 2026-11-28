@@ -66,6 +66,7 @@ export async function renderMcpDocumentSet(diagram: unknown, options: Collection
       ...output, artifact: row.artifact, sourceDocument: row.sourceDocument,
       renderer: row.renderer, document: row.document, diagnostics: row.diagnostics, ...('export' in row && row.export && { export: row.export }),
       ...('page' in row && { page: row.page, ...(row.sourceExport && { sourceExport: row.sourceExport }) }),
+      ...(row.pageExports && { pageExports: row.pageExports }),
     };
   });
   const diagnostics = [...checked.diagnostics, ...encoded.flatMap(row => row.diagnostics)];
@@ -74,6 +75,7 @@ export async function renderMcpDocumentSet(diagram: unknown, options: Collection
     model: authoredCollection ? model : model.documents[0]!.diagram, diagnostics,
     ...(!authoredCollection && {
       width: encoded[0]!.width, height: encoded[0]!.height, pageCount: encoded[0]!.artifact.count,
+      ...(encoded[0]!.pageExports && { pageExports: encoded[0]!.pageExports }),
     }),
     outputCount: encoded.length, totalOutputCount: encoded[0]!.artifact.count,
     outputs: encoded.map(({ data: _data, diagnostics: _diagnostics, ...output }) => output),

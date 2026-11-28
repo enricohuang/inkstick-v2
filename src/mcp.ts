@@ -141,7 +141,7 @@ export function createDiagramServer(): McpServer {
         input: ['JSON', 'named text envelopes'], selection: ['document', 'page'],
         maximumExports: 64, maximumRasterPixels: 64000000,
         visualPages: {
-          grid: 'exportOptions.pages', automaticFormat: 'png', selection: ['page', 'pages'],
+          grid: 'exportOptions.pages', automaticFormat: 'png', sequenceBreak: 'newpage', selection: ['page', 'pages'],
           reference: 'docs/export-sizing.md',
         },
         reference: 'docs/document-sets.md',

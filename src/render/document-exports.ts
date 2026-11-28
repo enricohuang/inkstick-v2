@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 import { parseDocumentSet, type DocumentSetTextOptions } from '../document-sets.js';
 import type { Diagram, DocumentEntry, DocumentSet, SourcePage } from '../model.js';
+import { sequencePageBreaks } from '../sequence-pages.js';
 import { render, renderPageFromResult, type RenderResult } from '../render.js';
 import type { PageRenderResult } from './export-pages.js';
 import type { RenderOptions } from './backend.js';
@@ -60,9 +61,11 @@ function sourceStem(name: string): string {
 
 const suffix = (number: number) => number === 0 ? '' : '_' + String(number).padStart(3, '0');
 
-/** PNG defaults to a physical grid when the authored scene requests one. */
+/** Sequence page breaks request image views. PNG also defaults to the grid. */
 export function hasAutomaticVisualPages(diagram: Diagram | undefined, format: string): boolean {
-  const grid = diagram?.exportOptions?.pages;
+  if (!diagram || (format !== 'svg' && format !== 'png')) return false;
+  if (diagram.type === 'sequence' && sequencePageBreaks(diagram.events).length) return true;
+  const grid = diagram.exportOptions?.pages;
   return format === 'png' && grid !== undefined && (grid.columns > 1 || grid.rows > 1);
 }
 
@@ -86,12 +89,15 @@ export class DocumentExportPlan {
     if (options.page !== undefined && options.pages !== undefined && options.pages !== 'auto')
       throw new RangeError('Choose a page number or pages mode, not both.');
 
-    const whole = this.#format === 'scxml' || this.#format === 'xmi' || options.pages === 'whole' ||
-      (this.#format === 'svg' && options.page === undefined && (options.pages ?? 'auto') === 'auto');
+    const semantic = this.#format === 'scxml' || this.#format === 'xmi';
     const offsets = new Map<string, number>();
     const entries = documents.documents.map((entry, index) => {
-      const grid = entry.diagram.exportOptions?.pages;
-      const pages = whole || !grid ? 1 : grid.columns * grid.rows;
+      const diagram = entry.diagram;
+      const grid = diagram.exportOptions?.pages;
+      const logical = diagram.type === 'sequence' && !semantic ? sequencePageBreaks(diagram.events).length + 1 : 1;
+      const whole = semantic || options.pages === 'whole' || (this.#format === 'svg' && logical === 1 &&
+        options.page === undefined && (options.pages ?? 'auto') === 'auto');
+      const pages = whole ? 1 : logical * (grid ? grid.columns * grid.rows : 1);
       if (!Number.isSafeInteger(pages) || pages < 1)
         throw new RangeError('The combined document page count must be a positive safe integer.');
       const group = entry.sourcePage?.group;
