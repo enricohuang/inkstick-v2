@@ -1,6 +1,7 @@
 import { DOMParser, type Element } from '@xmldom/xmldom';
 import { colorHex } from '../colors.js';
 import { maxImageBytes } from '../image-metadata.js';
+import { isBrowserStyle } from './svg-browser-style.js';
 
 export type Matrix = [number, number, number, number, number, number];
 export type Box = { x: number; y: number; width: number; height: number };
@@ -151,6 +152,7 @@ export function readStaticSvg(source: string): Element {
       const css = element.textContent ?? '';
       if (/@import|expression\s*\(/i.test(css)) throw new Error('Scene styles cannot import external resources.');
       verifyUrls(css, true);
+      if (isBrowserStyle(element)) element.parentNode?.removeChild(element);
     }
   }
   return root;

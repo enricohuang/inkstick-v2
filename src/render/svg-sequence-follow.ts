@@ -1,4 +1,5 @@
 import { escapeXml } from './text.js';
+import { sequenceFollowRules } from './svg-browser-style.js';
 
 /** PlantUML Interactive SVG, “On Sequence diagrams”, offers participant
  * following as a browser control. Reuse the painted initial headings.
@@ -115,10 +116,7 @@ const runtime = String.raw`(() => {
 })();`;
 
 export function addSequenceHeaderFollow(svg: string, ink: string): string {
-  const scope = 'svg[data-inkstick-interactive="sequence"]';
-  const pin = '[data-svg-pin]';
-  const style = `<style>${scope} ${pin}{opacity:0;cursor:pointer}` +
-    `${scope}:hover ${pin},${scope} ${pin}:focus-visible,${scope} ${pin}[aria-pressed="true"]{opacity:1}</style>`;
+  const style = `<style>${sequenceFollowRules}</style>`;
   const attributes = ` data-inkstick-interactive="sequence" data-svg-foreground="${escapeXml(ink)}"`;
   return svg.replace(/^<svg\b[^>]*>/, opening => `${opening.slice(0,-1)}${attributes}>${style}`)
     .replace(/<\/svg>(\s*)$/, (_whole, end: string) => `<script><![CDATA[${runtime}]]></script></svg>${end}`);

@@ -1,5 +1,6 @@
 import type { DiagramNode, GraphType } from '../model.js';
 import type { DrawingSurface } from './canvas.js';
+import { graphFocusRules } from './svg-browser-style.js';
 import { escapeXml } from './text.js';
 
 /** Emit the identities of the painted elements after layout. Connected
@@ -113,10 +114,7 @@ const runtime = String.raw`(() => {
 })();`;
 
 export function addGraphFocus(svg: string, family: GraphType): string {
-  const scope = 'svg[data-inkstick-interactive]';
-  const sheet = `<style>${scope} [data-svg-dimmed="true"]{opacity:0.3}` +
-    `${scope} [data-svg-focus-node]{cursor:pointer}` +
-    `${scope} [data-svg-focus-node]:focus-visible{outline:2px solid currentColor;outline-offset:3px}</style>`;
+  const sheet = `<style>${graphFocusRules}</style>`;
   return svg.replace(/^<svg\b[^>]*>/, opening => `${opening.slice(0,-1)} data-inkstick-interactive="${family}">${sheet}`)
     .replace(/<\/svg>(\s*)$/, (_whole, end: string) => `<script><![CDATA[${runtime}]]></script></svg>${end}`);
 }
