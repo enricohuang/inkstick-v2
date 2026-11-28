@@ -230,6 +230,23 @@ export const FrameStyleSchema = PageBorderSchema.extend({
 }).meta({ id: 'FrameStyle' });
 export type FrameStyle = z.infer<typeof FrameStyleSchema>;
 
+export const TextAlignmentSchema = z.enum(['left', 'center', 'right']);
+export type TextAlignment = z.infer<typeof TextAlignmentSchema>;
+const FontNameSchema = z.string().min(1).max(200)
+  .refine(value => value.trim() === value && !/[\x00-\x1f\x7f<>]/.test(value),
+    'Use a nonblank font family name without control characters or markup.').meta({ id: 'FontName' });
+export const TextStyleSchema = z.strictObject({
+  color: ColorSchema.optional(),
+  size: z.number().nonnegative().max(2147483647).optional(),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  font: FontNameSchema.optional(),
+  alignment: TextAlignmentSchema.optional(),
+}).meta({ id: 'TextStyle' });
+export type TextStyle = z.infer<typeof TextStyleSchema>;
+export const StyleSchema = FrameStyleSchema.extend({ text: TextStyleSchema.optional() }).meta({ id: 'Style' });
+export type Style = z.infer<typeof StyleSchema>;
+
 const PagePaintSchema = z.strictObject({
   background: BackgroundPaintSchema.optional(), margin: BoxSpacingSchema.optional(),
 });
@@ -267,10 +284,10 @@ export type ExportOptions = z.infer<typeof ExportOptionsSchema>;
 const displayTextFormat = z.enum(['plain', 'creole']);
 export type TextFormat = z.infer<typeof displayTextFormat>;
 
-const textAlignment = z.enum(['left', 'center', 'right']);
 export const DocumentTextSchema = z.strictObject({
-  text, alignment: textAlignment.default('center'), textAlignment: textAlignment.optional(),
+  text, alignment: TextAlignmentSchema.default('center'), textAlignment: TextAlignmentSchema.optional(),
   textFormat: displayTextFormat.optional(),
+  style: StyleSchema.optional(),
   frameStyle: FrameStyleSchema.optional(),
 }).meta({ id: 'DocumentText' });
 export type DocumentText = z.infer<typeof DocumentTextSchema>;
@@ -289,9 +306,10 @@ const common = {
   title: text.default(''),
   description: text.default(''),
   textFormat: displayTextFormat.default('plain'),
-  titleAlignment: textAlignment.default('center'),
+  titleAlignment: TextAlignmentSchema.default('center'),
+  titleStyle: StyleSchema.optional(),
   titleFrameStyle: FrameStyleSchema.optional(),
-  header: DocumentTextSchema.extend({ alignment: textAlignment.default('right') }).optional(),
+  header: DocumentTextSchema.extend({ alignment: TextAlignmentSchema.default('right') }).optional(),
   footer: DocumentTextSchema.optional(),
   caption: DocumentTextSchema.optional(),
   legend: DocumentLegendSchema.optional(),

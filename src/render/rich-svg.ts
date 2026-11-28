@@ -13,7 +13,7 @@ function wave(width: number, amplitude: number): string {
 
 export function richSvg(
   layout: RichLayout, x: number, top: number, align: 'left' | 'center' | 'right', ink: string,
-  useFace: (face: TextMetrics) => void,
+  useFace: (face: TextMetrics) => void, linkInk = '#0000ff',
 ): string {
   const output: string[] = [];
   let y = top;
@@ -33,7 +33,7 @@ export function richSvg(
       useFace(run.face);
       const px = left + run.x, py = y + run.baseline;
       const { style, size, width } = run;
-      const color = style.color ?? (style.href ? '#0000ff' : ink);
+      const color = style.color ?? (style.href ? linkInk : ink);
       const background = style.background
         ? `<rect x="${px}" y="${py - size}" width="${width}" height="${size * 1.22}" fill="${style.background}" />` : '';
       const transform = `translate(${px} ${py})${style.italic ? ' skewX(-12)' : ''}`;

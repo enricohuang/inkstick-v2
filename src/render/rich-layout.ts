@@ -51,6 +51,9 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
   let baseline = base.baseline(size);
   const placed = runs.map(run => {
     const style = { ...defaults, ...run.style };
+    // The surrounding document color follows text runs. An inline
+    // hyperlink keeps its own default ink unless the span colors it.
+    if (run.style.href && run.style.color === undefined) delete style.color;
     const face = style.font === 'mono' ? monoTextMetrics() : base;
     const fontSize = (style.size ?? size) * (style.script ? .8 : 1);
     const shift = style.script === 'sup' ? -size * .4 : style.script === 'sub' ? size * .2 : 0;
@@ -75,6 +78,17 @@ function compose(value: string, face: TextMetrics, size: number, defaults?: Rich
   return { marked: parsed.marked, width: lines.reduce((max, row) => Math.max(max, row.width), 0), lines };
 }
 
+/** A typography default can style literal text without changing its
+ * display language. Use the same positioned runs for box measurement
+ * and painting, including the bundled face chosen by an inline span. */
+export function styledCaption(value: string, face: TextMetrics, size: number, defaults: RichStyle, structured = false): RichLayout {
+  const block = structured ? face.richBlock?.(value, size, defaults) : undefined;
+  if (block) return { ...block, marked: true };
+  const formatted = face.richLine?.(value, size, defaults);
+  if (formatted) return { ...formatted, marked: true };
+  const lines = newLines([{ text: value, style: {} }]).map(row => placeLine(row, face, size, defaults));
+  return { marked: true, width: Math.max(0, ...lines.map(row => row.width)), lines };
+}
 /** A measured row is passed back through the same display scanner at paint
  * time. Escape literal markers so a cut or decoded entity cannot open a
  * fresh formatting span at the beginning of a continuation. */

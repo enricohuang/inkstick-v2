@@ -4,10 +4,12 @@ import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
 import { svgBackgroundPaint } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
-import { documentFramePaint } from './document-frame.js';
+import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { documentPattern } from './document-pattern.js';
 import type { BackgroundPaint, FrameStyle, TextFormat } from '../model.js';
+import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
+import { styledCaption } from './rich-layout.js';
 import { richSvg } from './rich-svg.js';
 
 export interface Point { x: number; y: number; }
@@ -226,14 +228,20 @@ export class Canvas {
   text(
     value: string, x: number, top: number, size = FONT_SIZE,
     align: 'left' | 'center' | 'right' = 'center',
-    { textFormat, structured, ...style }: { italic?: boolean; underline?: boolean; textFormat?: TextFormat; structured?: boolean } = {},
+    { textFormat, structured, typography, legacyTextColor, ...style }: {
+      italic?: boolean; underline?: boolean; textFormat?: TextFormat; structured?: boolean; typography?: RichStyle;
+      legacyTextColor?: string;
+    } = {},
   ): void {
     const metrics = textMetricsFor(this.backend.text, textFormat);
-    const layout = (structured ? metrics.richBlock?.(value, size, style) : undefined) ?? metrics.richLine?.(value, size, style);
+    const defaults = typography && legacyTextColor && typography.color === undefined
+      ? { ...typography, color: documentPaletteStroke(legacyTextColor, this.backend.id) } : typography;
+    const layout = defaults ? styledCaption(value, metrics, size, defaults, structured)
+      : (structured ? metrics.richBlock?.(value, size, style) : undefined) ?? metrics.richLine?.(value, size, style);
     if (layout?.marked) {
       this.parts.push(richSvg(layout, x, top, align, this.backend.ink, face => {
         if (face.family !== this.backend.text.family) this.usedFaces.set(face.family, face);
-      }));
+      }, typography ? documentPaletteStroke('blue', this.backend.id) : undefined));
       return;
     }
     const anchor = { left: 'start', center: 'middle', right: 'end' }[align];

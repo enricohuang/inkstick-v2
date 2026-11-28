@@ -40,6 +40,7 @@ function makeTerminalMetrics(format: TextFormat): TextMetrics {
   return {
     family: 'terminal cells',
     embeddedFont: '',
+    terminal: true,
     forFormat: terminalTextMetrics,
     // Measured rows carry printable text. The caption painter interprets
     // that row's display markers again, including markup in link labels.

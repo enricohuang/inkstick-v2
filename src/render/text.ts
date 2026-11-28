@@ -14,6 +14,7 @@ export const LINE_HEIGHT = 26;
 export interface TextMetrics {
   readonly family: string;
   readonly embeddedFont: string;
+  readonly terminal?: boolean;
   measure(value: string, size?: number): number;
   baseline(size: number): number;
   authoredLines?(value: string, width: number, size: number): string[];

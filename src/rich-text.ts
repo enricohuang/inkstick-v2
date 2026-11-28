@@ -44,7 +44,7 @@ const tagName = (name: string) => {
   return normalized === 'strike' || normalized === 'del' ? 's' : normalized;
 };
 
-function fontFamily(value: string, offset: number): string {
+export function fontFamily(value: string, offset: number): string {
   const name = value.replace(/^"(.*)"$/, '$1');
   if (/^(?:mono|monospaced|monospace|courier(?: new)?|inkstick mono)$/i.test(name)) return 'mono';
   if (/^(?:kalam|inkstick excalifont|excalifont|diagram)$/i.test(name)) return 'diagram';

@@ -40,3 +40,18 @@ spacing. A zero-width outline still leaves the pattern. Try the
 ```sh
 npm run examples -- document-frame-patterns
 ```
+
+Use `titleStyle.text` or a block’s `style.text` for lettering. It
+accepts a scalar color, size, bold and italic settings, a portable
+font name, and text alignment within the measured box. Use `mono` or
+`Courier New` for the bundled monospaced face. A size of zero
+suppresses ordinary glyphs while keeping the measured document row.
+Inline Creole spans can supply their own size or color. Frame paint
+and text paint resolve separately, including when a block uses both
+`style` and `frameStyle`. [PlantUML style properties](https://plantuml.com/style-evolution)
+
+```sh
+npm run examples -- document-typography
+```
+
+[Typography example](../examples/document-typography.json)

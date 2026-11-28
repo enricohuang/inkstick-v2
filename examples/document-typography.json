@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "class",
+  "textFormat": "creole",
+  "title": "Stock acceptance",
+  "titleStyle": { "text": { "size": 32, "color": "#2b5961", "bold": true } },
+  "titleFrameStyle": { "color": "#567477", "background": "#f3f9f8", "width": 2 },
+  "header": {
+    "text": "INTAKE / 042",
+    "alignment": "right",
+    "style": { "text": { "font": "mono", "color": "#39595f" } }
+  },
+  "caption": {
+    "text": "A receipt records each **accepted pallet**.",
+    "style": { "text": { "size": 18, "italic": true, "color": "#62592f" } }
+  },
+  "nodes": [{ "id": "Receipt", "kind": "class" }, { "id": "Pallet", "kind": "class" }],
+  "edges": [{ "kind": "association", "from": "Receipt", "to": "Pallet" }]
+}

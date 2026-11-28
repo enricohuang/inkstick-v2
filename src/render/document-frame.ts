@@ -36,6 +36,8 @@ function swatch(name: string, renderer: RendererName): Swatch {
   return [literal, tint(literal, 0.92), tint(literal, 0.6)];
 }
 
+export const documentPaletteStroke = (color: string, renderer: RendererName): string => swatch(color, renderer)[0];
+
 function visibleColor(color: BackgroundPaint | undefined): boolean {
   return color !== undefined && (typeof color !== 'string' || !/^#[0-9a-f]{6}00$/i.test(colorHex(color)!));
 }
