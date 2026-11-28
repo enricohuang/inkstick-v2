@@ -81,6 +81,21 @@ monospaced face. A larger face reserves more room before relationships
 are routed. An abstract Classifier or a static member keeps its UML
 emphasis when a rule supplies a different face. [OMG UML 2.5.1 §§9.2.4.1, 9.8.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+In compact source, `classFontName` selects the Classifier name,
+`classAttributeFontName` selects names and compartment rows, and
+`classStereotypeFontName` selects the displayed stereotypes. The attribute
+font also supplies a qualifier rule in the canonical model.
+The `skinparam class` block supports the same roles with shorter keys.
+A legacy `<<Tracked>>` qualifier matches stereotype names regardless of
+case. Ordinary rules apply in source order, including `defaultFontName`.
+[PlantUML Skinparam, Nested and Font color, name and size](https://plantuml.com/skinparam)
+
+```sh
+node examples/registered-font-diagrams.mjs classifier-source > output/dispatch-source.json
+node dist/cli.js render examples/registered-font-classifier.ink \
+  --font Editorial=assets/fonts/InkstickMono-Regular.ttf -o output/dispatch-source.svg
+```
+
 ### Style Association qualifiers
 
 Set `sourceQualifierTextStyle` or `targetQualifierTextStyle` on an edge

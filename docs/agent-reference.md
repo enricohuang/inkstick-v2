@@ -47,6 +47,9 @@ For rectangular Classifiers use `style.text` for shared typography and
 Reuse typography with `styleRules` and a selector by kind, stereotype
 name or node ID. Use `mono`, `diagram`, a captured family or a declared
 alias for `font`. [Runnable Classifier typography examples](font-snapshots.md#style-rectangular-classifiers)
+In compact source use `skinparam classFontName`, `classAttributeFontName`
+or `classStereotypeFontName` with the desired family. The CLI accepts
+`--font NAME=PATH` for a local snapshot used by these declarations.
 
 In Class text, member rows can sit inside the class body or follow
 `ClassID :`. Use a standalone `}` to close a multiline body. See the

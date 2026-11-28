@@ -1,4 +1,5 @@
 import type { BackgroundPaint, DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
+import { boxedClassifierKinds } from '../registry.js';
 import type { RichStyle } from '../rich-text.js';
 import { withTextAppearance } from '../text-appearance.js';
 import type { DrawingSurface } from './canvas.js';
@@ -9,15 +10,21 @@ const classifierTextParts = {
   'node-header': 'headerTextStyle', 'node-member': 'memberTextStyle', 'node-stereotype': 'stereotypeTextStyle',
 } as const;
 type ClassifierTextPart = keyof typeof classifierTextParts;
+const boxedKinds = new Set<DiagramNode['kind']>(boxedClassifierKinds);
+type CaptionOwner = Pick<DiagramNode, 'id' | 'stereotype' | 'stereotypes'>;
 
 export function matchingGraphTextRules(
-  rules: readonly StyleRule[], node: Pick<DiagramNode, 'id' | 'stereotype' | 'stereotypes'> | undefined, kind?: DiagramNode['kind'],
+  rules: readonly StyleRule[], node: CaptionOwner | undefined, view?: Pick<DiagramNode, 'kind' | 'objectNotation' | 'interfaceNotation'>,
 ): StyleRule[] {
   const names = node?.stereotypes?.map(value => typeof value === 'string' ? value : value.name) ?? [node?.stereotype];
+  const boxed = view && boxedKinds.has(view.kind) && view.objectNotation === undefined && view.interfaceNotation === undefined;
   return rules.filter(({ selector }) =>
     (!('id' in selector) || selector.id === undefined || selector.id === node?.id)
-    && (!('kind' in selector) || selector.kind === undefined || selector.kind === kind)
-    && (!('stereotype' in selector) || selector.stereotype === undefined || names.includes(selector.stereotype)));
+    && (!('kind' in selector) || selector.kind === undefined || selector.kind === view?.kind)
+    && (!('notation' in selector) || selector.notation === undefined || boxed)
+    && (!('stereotype' in selector) || selector.stereotype === undefined || names.some(name =>
+      'stereotypeCase' in selector && selector.stereotypeCase === 'insensitive'
+        ? name?.toLowerCase() === selector.stereotype!.toLowerCase() : name === selector.stereotype)));
 }
 
 export function textFromRules(rules: readonly StyleRule[], targets: readonly StyleSelector['target'][], initial?: TextStyle): TextStyle | undefined {
@@ -31,7 +38,7 @@ export function textFromRules(rules: readonly StyleRule[], targets: readonly Sty
  * displayed with a different label. See UML 2.5.1 §12.3.4, Profiles.
  * https://www.omg.org/spec/UML/2.5.1/PDF */
 export function classifierTextStyles(node: DiagramNode, diagramRules: readonly StyleRule[]): Record<ClassifierTextPart, TextStyle | undefined> {
-  const matching = matchingGraphTextRules(diagramRules, node, node.kind);
+  const matching = matchingGraphTextRules(diagramRules, node, node);
   const general = textFromRules(matching, ['element', 'node']);
   const part = (target: ClassifierTextPart) => {
     const style = withTextAppearance(withTextAppearance(textFromRules(matching, [target], general), node.style?.text ?? {}),

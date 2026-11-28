@@ -11,6 +11,9 @@ const activityNodes = ['action', 'object-node', 'decision', 'merge', 'initial', 
 const activityFlows = ['control-flow', 'object-flow'] as const;
 export const containerKinds = new Set<NodeKind>(['swimlane', 'group', 'region', 'package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'system', 'state']);
 export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
+export const boxedClassifierKinds = [
+  'class', 'association-class', 'interface', 'enumeration', 'datatype', 'stereotype', 'metaclass', 'object',
+] as const satisfies readonly NodeKind[];
 
 export const notation: Record<GraphType, Notation> = {
   class: {

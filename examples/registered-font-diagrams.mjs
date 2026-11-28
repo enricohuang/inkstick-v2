@@ -66,13 +66,18 @@ export async function registeredQualifierExample() {
   }).build();
 }
 
+export async function registeredClassifierSourceExample() {
+  const source = await readFile(new URL('./registered-font-classifier.ink', import.meta.url), 'utf8');
+  return parseText(source, { fonts: await reviewFonts() });
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const kind = process.argv[2] ?? 'class';
   const examples = new Map([
     ['class',registeredClassExample],['sequence',registeredSequenceExample],
     ['inline',registeredInlineExample],['document',registeredDocumentExample],
     ['classifier',registeredClassifierExample],['classifier-bundled',() => registeredClassifierExample(false)],
-    ['qualifier',registeredQualifierExample],
+    ['qualifier',registeredQualifierExample],['classifier-source',registeredClassifierSourceExample],
   ]);
   const renderModel = examples.get(kind);
   if (!renderModel) throw new Error('Use one of these examples: ' + [...examples.keys()].join(', ') + '.');

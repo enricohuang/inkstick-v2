@@ -289,18 +289,21 @@ export const StyleSelectorSchema = z.strictObject({
   kind: z.string().min(1).max(80).optional(),
   id: id.optional(),
   stereotype: text.optional(),
+  stereotypeCase: z.literal('insensitive').optional(),
+  notation: z.literal('classifier-box').optional(),
 });
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
 const noKindSelector = { not: { properties: { selector: { required: ['kind'] } } } };
+const documentSelector = StyleSelectorSchema.omit({ stereotypeCase: true, notation: true });
 export const StyleRuleSchema = z.union([
-  z.strictObject({ selector: StyleSelectorSchema.omit({ id: true, stereotype: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
+  z.strictObject({ selector: documentSelector.omit({ id: true, stereotype: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.')
     .meta(noKindSelector),
-  z.strictObject({ selector: StyleSelectorSchema.omit({ id: true, stereotype: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
+  z.strictObject({ selector: documentSelector.omit({ id: true, stereotype: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page-border rules support stroke paints and optional diagram scope.')
     .meta(noKindSelector),
-  z.strictObject({ selector: StyleSelectorSchema.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
-  z.strictObject({ selector: StyleSelectorSchema.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
+  z.strictObject({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
+  z.strictObject({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
 ]).meta({ id: 'StyleRule' });

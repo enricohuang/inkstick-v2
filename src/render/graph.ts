@@ -2,7 +2,7 @@ import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
-import { notation } from '../registry.js';
+import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
@@ -35,9 +35,7 @@ import {
 } from './templates.js';
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
-const classifierBlockKinds = new Set<DiagramNode['kind']>([
-  'class', 'interface', 'enumeration', 'datatype', 'object', 'association-class', 'stereotype', 'metaclass', 'part',
-]);
+const classifierBlockKinds = new Set<DiagramNode['kind']>([...boxedClassifierKinds, 'part']);
 
 export interface PlacedNode {
   node: DiagramNode;

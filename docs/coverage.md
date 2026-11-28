@@ -60,6 +60,7 @@ keeps the initial participant band visible when scrolling.
 [CJK captions](cjk-text.md) use bundled subsets in both visual renderers.
 [Static font snapshots](font-snapshots.md) capture explicitly supplied TTF and OpenType CFF faces with their legal notices.
 [Rectangular Classifiers](font-snapshots.md#style-rectangular-classifiers) measure independently styled headings, stereotype labels and member rows.
+Compact Class source supports flat and nested `skinparam` font names for those roles.
 [Association qualifiers](font-snapshots.md#style-association-qualifiers) measure font styles at each owning end.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,

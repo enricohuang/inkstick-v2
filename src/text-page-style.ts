@@ -10,6 +10,7 @@ import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
 import { FontNameSchema } from './fonts.js';
+import { classifierSkinFontRules, isClassifierFontProperty } from './text-classifier-fonts.js';
 
 const styleOpen = /^<style>/i;
 const styleClose = /^<\/style>/i;
@@ -22,16 +23,18 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam\s+(backgroundcolor|margin|defaultfontname)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgInteractive = /^!pragma\s+svginteractive(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontname|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
-const skinBlockHead = /^skinparam\s+(?:(?:title|header|footer|caption|legend|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?=\s|<|\{).*?)?\{/i;
-const skinBlock = /^skinparam\s+(?:(title|header|footer|caption|legend|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?:<<([^<>]+)>>)?\s*)?\{$/i;
-const lockedSvgBlock = /^skinparamlocked\s+(?:svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?:<<[^<>]+>>)?\s*\{/i;
+const flatClassifierFont = /^skinparam(?:locked)?\s+(class(?:attribute|stereotype)?fontname)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const skinBlockHead = /^skinparam\s+(?:(?:title|header|footer|caption|legend|class(?:attribute|stereotype)?|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?=\s|<|\{).*?)?\{/i;
+const skinBlock = /^skinparam\s+(?:(title|header|footer|caption|legend|class(?:attribute|stereotype)?|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?:<<([^<>]+)>>)?\s*)?\{$/i;
+const lockedSkinBlock = /^skinparamlocked\s+(?:class(?:attribute|stereotype)?|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?:<<[^<>]+>>)?\s*\{/i;
 const svgSubgroup = /^(svg(?:dimension(?:style)?)?|dimension(?:style)?|style|path(?:hover(?:color)?)?|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$/i;
+const classifierSubgroup = /^(class(?:attribute|stereotype)?|attribute|stereotype)(?:<<([^<>]+)>>)?\s*\{$/i;
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 type FontProperty = 'fontcolor' | 'fontname' | 'fontstyle' | 'fontsize';
@@ -49,7 +52,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
     }
     if (skinDepth) {
       if (value === '}') skinDepth--;
-      else if (svgSubgroup.test(value)) skinDepth++;
+      else if (svgSubgroup.test(value) || classifierSubgroup.test(value)) skinDepth++;
       return '';
     }
     if (styleOpen.test(value)) {
@@ -66,7 +69,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 
 export const isPageStyleDirective = (statement: string): boolean =>
   declaration.test(statement) || svgSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
-  (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
+  flatClassifierFont.test(statement) || (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
  * CSS 2.1 §8.3 supplies the one-to-four-value side order. This source
@@ -140,6 +143,14 @@ export class TextPageStyles {
       this.readFlatAnnotationProperty(metadata, statement.length, location);
       return true;
     }
+    const classifier = flatClassifierFont.exec(statement);
+    if (classifier) {
+      const value = classifier[3];
+      const valueLocation = { ...location, column: location.column + (classifier.indices![3]?.[0] ?? statement.length) };
+      if (!value) this.error = this.missingFont(location);
+      else this.assignLegacyClassifierFont(classifier[1]!.toLowerCase(), value, location, valueLocation, classifier[2]);
+      return true;
+    }
     const match = declaration.exec(statement);
     if (!match) {
       const consumed = this.border.read(statement, location);
@@ -184,7 +195,13 @@ export class TextPageStyles {
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
     if (key === 'defaultfontname') {
-      if (!qualified) this.assignAnnotationTypography('root', 'fontname', value, location, valueLocation, { skin: true });
+      // Legacy DefaultFontName is global, including when its spelling
+      // carries an unused stereotype qualifier. See PlantUML Skinparam.
+      const font = this.readFontName(value, location);
+      if (font !== undefined) {
+        this.recordAnnotationText('root', { font }, location, valueLocation);
+        this.recordClassifierFonts(key, font, location, valueLocation);
+      }
     } else if (key === 'margin') {
       this.warning('Skinparam margin has no native box-spacing effect in this scope.', valueLocation);
     } else if (key === 'backgroundcolor') {
@@ -211,6 +228,22 @@ export class TextPageStyles {
       return;
     }
     this.assignLegacyAnnotationProperty(role, key, value, location, valueLocation, stereotype);
+  }
+
+  private assignLegacyClassifierFont(key: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, stereotype?: string): boolean {
+    if (!isClassifierFontProperty(key)) return false;
+    const font = this.readFontName(value, location);
+    if (font !== undefined) this.recordClassifierFonts(key, font, location, valueLocation, stereotype?.trim() || stereotype);
+    return true;
+  }
+
+  private recordClassifierFonts(key: string, font: string, location: SourceLocation, valueLocation: SourceLocation, stereotype?: string): void {
+    for (const rule of classifierSkinFontRules(key, font, stereotype)) {
+      const path = this.recordRule(rule, location);
+      this.map[`${path}.style.text`] = valueLocation;
+      this.map[`${path}.style.text.font`] = valueLocation;
+    }
   }
 
   private assignLegacyAnnotationProperty(role: AnnotationRole, key: string, value: string,
@@ -241,7 +274,7 @@ export class TextPageStyles {
    * https://plantuml.com/style-evolution */
   readBlock(start: number, location: SourceLocation): number | undefined {
     const opening = this.lines[start]!.trim();
-    if (lockedSvgBlock.test(opening)) {
+    if (lockedSkinBlock.test(opening)) {
       this.error = this.syntax('skinparamlocked accepts a single property, not a block.', location, 'Use an unlocked skinparam block for multiline properties.');
       return start;
     }
@@ -314,10 +347,10 @@ export class TextPageStyles {
       if (!entry || entry.startsWith("'")) continue;
       const origin = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
       const group = groups.at(-1)!;
-      const nested = !role && svgSubgroup.exec(entry);
+      const nested = !role && (svgSubgroup.exec(entry) ?? classifierSubgroup.exec(entry));
       if (nested) {
         const prefix = group.prefix + nested[1]!.toLowerCase();
-        if (svgSkinNames.some(key => key.startsWith(prefix))) {
+        if (/^class(?:attribute|stereotype)?$/.test(prefix) || svgSkinNames.some(key => key.startsWith(prefix))) {
           groups.push({ prefix, stereotype: group.stereotype ?? nested[2] });
           continue;
         }
@@ -331,11 +364,15 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (role) {
         this.assignLegacyAnnotationProperty(role, key, value, origin, at, (match[2] ?? property[2])?.trim());
-      } else if (!this.assignSvgSkinProperty(key, value, at, Boolean(group.stereotype ?? property[2]))) {
-        const flat = flatAnnotationProperty.exec(entry);
-        if (!group.prefix && flat) this.readFlatAnnotationProperty(flat, entry.length, origin);
-        else if (group.prefix || !this.assignLegacyPageProperty(key, value, origin, at, Boolean(property[2])))
-          this.warning(`Unregistered skinparam ${group.prefix ? key : property[1]} is accepted without an implemented effect.`, origin);
+      } else {
+        const qualifier = group.stereotype ?? property[2];
+        if (!this.assignLegacyClassifierFont(key, value, origin, at, qualifier) &&
+            !this.assignSvgSkinProperty(key, value, at, qualifier !== undefined)) {
+          const flat = flatAnnotationProperty.exec(entry);
+          if (!group.prefix && flat) this.readFlatAnnotationProperty(flat, entry.length, origin);
+          else if (group.prefix || !this.assignLegacyPageProperty(key, value, origin, at, Boolean(property[2])))
+            this.warning(`Unregistered skinparam ${group.prefix ? key : property[1]} is accepted without an implemented effect.`, origin);
+        }
       }
       if (this.error) return index;
     }
@@ -485,24 +522,32 @@ export class TextPageStyles {
     return this.syntax('A font name needs a nonblank family.', location, 'Use a captured family name or the diagram or mono reference.');
   }
 
+  /** PlantUML Skinparam “Font color, name and size” and Style “Properties
+   * that can be styled”. Bind the complete authored name after parsing.
+   * https://plantuml.com/skinparam
+   * https://plantuml.com/style-evolution */
+  private readFontName(value: string, location: SourceLocation): string | undefined {
+    const token = value.trim();
+    const quoted = /^(?:"([^"]*)"|'([^']*)')$/.exec(token);
+    const name = quoted ? (quoted[1] ?? quoted[2]!).trim() : token;
+    if ((!quoted && /^["']/.test(token)) || !name || /[\x00-\x1f\x7f<>]/.test(name)) {
+      this.error = this.missingFont(location);
+    } else if (FontNameSchema.safeParse(name).success && name !== '__proto__') {
+      return name;
+    } else {
+      this.error = { ...this.syntax('This source font name cannot be a portable resource.', location,
+        'Use a nonreserved family name of at most 200 characters.'), code: 'text-unsupported' };
+    }
+  }
+
   private assignAnnotationTypography(target: AnnotationRole | 'root', property: FontProperty,
     value: string, location: SourceLocation, valueLocation: SourceLocation,
     { family, skin = false, stereotype }: { family?: readonly DiagramType[]; skin?: boolean; stereotype?: string }): void {
     let text: TextStyle;
     let overflow = false;
     if (property === 'fontname') {
-      // PlantUML “Skinparam”, Font color, name and size, and “Use styles
-      // with CSS”, Properties that can be styled. The whole value is one
-      // family name. The source registry binds it after parsing.
-      // https://plantuml.com/skinparam
-      // https://plantuml.com/style-evolution
-      const token = value.trim();
-      const quoted = /^(?:"([^"]*)"|'([^']*)')$/.exec(token);
-      const name = quoted ? (quoted[1] ?? quoted[2]!).trim() : token;
-      if ((!quoted && /^["']/.test(token)) || !FontNameSchema.safeParse(name).success) {
-        this.error = this.missingFont(location);
-        return;
-      }
+      const name = this.readFontName(value, location);
+      if (name === undefined) return;
       text = { font: name };
     } else if (property === 'fontcolor') {
       const parsed = annotationFontColor(value, skin ? 'skin' : 'css');

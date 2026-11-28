@@ -2,7 +2,8 @@ import type { BoxSpacing, Diagram, Insets, PageBorder, PageStyle, StyleRule, Sty
 
 const specificity = (selector: StyleSelector): number =>
   (selector.id === undefined ? 0 : 1_000) + (selector.stereotype === undefined ? 0 : 100)
-  + (selector.cascade === 'source-order' ? 0 : (selector.kind === undefined ? 0 : 10) + (selector.target === 'element' ? 0 : 1));
+  + (selector.cascade === 'source-order' ? 0 : (selector.kind === undefined ? 0 : 10)
+    + (selector.notation === undefined ? 0 : 10) + (selector.target === 'element' ? 0 : 1));
 
 export function orderedDiagramRules(diagram: Pick<Diagram, 'type' | 'styleRules'>): StyleRule[] {
   const rules = (diagram.styleRules ?? []).filter(rule => !rule.selector.diagram || rule.selector.diagram === diagram.type);

@@ -4897,6 +4897,14 @@
                 "stereotype": {
                   "type": "string",
                   "maxLength": 8000
+                },
+                "stereotypeCase": {
+                  "type": "string",
+                  "const": "insensitive"
+                },
+                "notation": {
+                  "type": "string",
+                  "const": "classifier-box"
                 }
               },
               "required": [
