@@ -4,6 +4,7 @@ import { getVerticalOffset } from './vendor/excalidraw.js';
 import type { TextFormat } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import type { RichLayout } from './rich-layout.js';
+import { positionTabRuns } from './text-tabs.js';
 
 export const fontPath = new URL('../../assets/fonts/Kalam-Regular.ttf', import.meta.url);
 export const excalifontPath = new URL('../../assets/fonts/InkstickExcalifont-Regular.ttf', import.meta.url);
@@ -44,8 +45,25 @@ export function wrapMeasured(value: string, width: number, text: TextMetrics, si
   const result: string[] = [];
   for (const paragraph of value.split(/\r\n|\r|\n/)) {
     let line = '';
-    for (const word of paragraph.trim().split(/\s+/)) {
-      const candidate = line ? `${line} ${word}` : word;
+    const tabbed = paragraph.includes('\t');
+    const words = tabbed ? paragraph.match(/\t|[^\s]+|[^\S\t]+/g)! : paragraph.trim().split(/\s+/);
+    let separator = '';
+    for (const word of words) {
+      if (word === '\t') {
+        if (line && text.measure(line + word, size) > width) {
+          result.push(line);
+          line = '';
+        }
+        line += word;
+        separator = '';
+        continue;
+      }
+      if (tabbed && /^\s+$/.test(word)) {
+        separator = ' ';
+        continue;
+      }
+      const candidate = line ? line + (tabbed ? separator : ' ') + word : word;
+      separator = '';
       if (text.measure(candidate, size) <= width) {
         line = candidate;
         continue;
@@ -94,13 +112,17 @@ export function measureCaptionRows(
 function createTextMetrics(path: URL, family: string, baseline: (size: number) => number): TextMetrics {
   const bytes = readFileSync(path);
   const font = create(bytes) as Font;
+  const measure = (value: string, size: number) => {
+    const run = font.layout(xmlVisibleText(value));
+    const advance = run.positions.reduce((width, position) => width + position.xAdvance, 0);
+    return advance * size / font.unitsPerEm;
+  };
   return {
     family,
     embeddedFont: bytes.toString('base64'),
     measure(value, size = FONT_SIZE) {
-      const run = font.layout(xmlVisibleText(value));
-      const advance = run.positions.reduce((width, position) => width + position.xAdvance, 0);
-      return advance * size / font.unitsPerEm;
+      if (!value.includes('\t')) return measure(value, size);
+      return positionTabRuns(value, run => measure(run, size), measure(' ', size)).end;
     },
     baseline,
   };

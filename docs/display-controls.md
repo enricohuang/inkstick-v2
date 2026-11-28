@@ -36,3 +36,20 @@ display rows in a participant, message, interaction guard and reference.
 ```sh
 npm run examples -- sequence-display-rows
 ```
+
+## Horizontal tabs
+
+`%tab()` or `\t` inserts a horizontal tab in an ordinary caption.
+`%backslash()t` has the same meaning in this scope. Canonical text
+retains the tab character. The renderer moves the next run to the
+next eight-space stop, using the active font at its measured size.
+Each display row begins a new set of stops.
+[PlantUML Newline migration](https://plantuml.com/newline)
+
+The [seal metadata](../examples/sequence-tabular-caption.ink) places
+several short captions on one message row. The last message combines a
+tab with inline emphasis.
+
+```sh
+npm run examples -- sequence-tabular-caption
+```

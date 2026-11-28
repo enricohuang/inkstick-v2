@@ -145,6 +145,17 @@ test('MCP keeps display-only rows within a single message', async () => {
   assert.deepEqual(response.structuredContent.model.events.map(event => event.label), ['More\ndetail \\n']);
 });
 
+test('MCP keeps horizontal tabs in the canonical caption and draws separate runs', async () => {
+  const diagram = 'A -> B: Start%tab()Checked';
+  const response = await call('render', { diagram, format: 'svg', metadata: true });
+  assert.equal(response.isError, undefined);
+  assert.deepEqual(response.structuredContent.model, parseText(diagram));
+  assert.equal(response.structuredContent.model.events[0].label, 'Start\tChecked');
+  const svg = Buffer.from(response.content[1].resource.blob, 'base64').toString();
+  assert.match(svg, /data-rich-run="true"[^>]*>Checked<\/text>/);
+  assert.deepEqual(extractDiagramMetadata(svg).model, parseText(diagram));
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});

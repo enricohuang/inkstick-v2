@@ -262,7 +262,7 @@ export class Canvas {
     const legacy = legacyTextColor ? documentPaletteStroke(legacyTextColor, this.backend.id) : undefined;
     const textInk = (cell?: string) => textPaint ? resolveTextColor(textPaint.color, page,
       textPaint.contrastBackground === 'page' ? undefined : cell ?? textPaint.background) : legacy;
-    const layout = typography ? styledCaption(value, metrics, size, typography, structured, wrapWidth)
+    const layout = typography || value.includes('\t') ? styledCaption(value, metrics, size, typography ?? style, structured, wrapWidth)
       : (structured ? metrics.richBlock?.(value, size, style) : undefined) ?? metrics.richLine?.(value, size, style);
     if (layout?.marked) {
       this.parts.push(richSvg(layout, x, top, align, this.backend.ink, face => {

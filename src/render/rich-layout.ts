@@ -4,6 +4,7 @@ import type { TextFormat } from '../model.js';
 import { escapeRichLiteral, parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
 import { fontStrokeWidth, withTextAppearance } from '../text-appearance.js';
 import { FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, type TextMetrics } from './text.js';
+import { positionTabRuns } from './text-tabs.js';
 
 interface PlacedRun extends RichRun {
   x: number;
@@ -52,7 +53,8 @@ function newLines(runs: RichRun[]): RichRun[][] {
 function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: RichStyle = {}): RichLine {
   let x = 0;
   let baseline = base.baseline(size);
-  const placed = runs.map(run => {
+  const placed: PlacedRun[] = [];
+  for (const run of runs) {
     const style = withTextAppearance(defaults, run.style);
     // The surrounding document color follows text runs. An inline
     // hyperlink keeps its own default ink unless the span colors it.
@@ -61,12 +63,21 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     const fontSize = (style.size ?? size) * (style.script ? .8 : 1);
     const shift = style.script === 'sup' ? -size * .4 : style.script === 'sub' ? size * .2 : 0;
     const stroke = fontStrokeWidth(style, fontSize);
-    const width = face.measure(run.text, fontSize) + stroke + (style.italic ? .22 * fontSize : 0);
-    const entry = { ...run, style, width, x, size: fontSize, baseline: shift, face, stroke };
-    x += width;
+    const measure = (text: string) => face.measure(text, fontSize) + stroke + (style.italic ? .22 * fontSize : 0);
+    const append = (text: string, left: number, width: number) => {
+      placed.push({ ...run, text, style, width, x: left, size: fontSize, baseline: shift, face, stroke });
+    };
+    if (run.text.includes('\t')) {
+      const positioned = positionTabRuns(run.text, measure, face.measure(' ', fontSize), x);
+      for (const segment of positioned.runs) append(segment.text, segment.left, segment.width);
+      x = positioned.end;
+    } else {
+      const width = measure(run.text);
+      append(run.text, x, width);
+      x += width;
+    }
     baseline = Math.max(baseline, face.baseline(fontSize) - shift);
-    return entry;
-  });
+  }
   let height = Math.max(LINE_HEIGHT, size * 1.45);
   for (const run of placed) {
     run.baseline += baseline;
@@ -81,7 +92,7 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
 function compose(value: string, face: TextMetrics, size: number, defaults?: RichStyle): RichLayout {
   const parsed = parseRichText(value);
   const lines = newLines(parsed.runs).map(line => placeLine(line, face, size, defaults));
-  return { marked: parsed.marked, width: lines.reduce((max, row) => Math.max(max, row.width), 0), lines };
+  return { marked: parsed.marked || value.includes('\t'), width: lines.reduce((max, row) => Math.max(max, row.width), 0), lines };
 }
 
 /** A typography default can style literal text without changing its
@@ -185,7 +196,13 @@ function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: num
   };
   for (const run of source) {
     for (const { segment } of graphemes.segment(run.text)) {
-      if (/^\s+$/.test(segment) && (run.style.font ?? defaults?.font) !== 'mono') {
+      if (segment === '\t') {
+        emitWord();
+        const tab = { text: segment, style: run.style };
+        if (line.length && !fit([...line, tab])) flush();
+        line.push(tab);
+        separator = undefined;
+      } else if (/^\s+$/.test(segment) && (run.style.font ?? defaults?.font) !== 'mono') {
         emitWord();
         separator ??= { text: ' ', style: run.style };
       } else word.push({ text: segment, style: run.style });

@@ -61,6 +61,7 @@ export const scalarBuiltins: ReadonlyMap<string, ScalarBuiltin> = new Map<string
   ['%n', { argumentCount: 0, apply: () => sourceDisplayControls.newline }],
   ['%newline', { argumentCount: 0, apply: () => sourceDisplayControls.newline }],
   ['%backslash', { argumentCount: 0, apply: () => sourceDisplayControls.backslash }],
+  ['%tab', { argumentCount: 0, apply: () => sourceDisplayControls.tab }],
   ['%string', { argumentCount: 1, apply: ([value]) => displayValue(value!) }],
   ['%strlen', { argumentCount: 1, apply: ([value]) => displayValue(value!).length }],
   ['%upper', { argumentCount: 1, apply: ([value]) => displayValue(value!).toUpperCase() }],

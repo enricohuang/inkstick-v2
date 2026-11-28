@@ -5,7 +5,7 @@ import type { SourceMap } from './text-source.js';
 // physical row. Retain the observed scalar values for preprocessing
 // expressions and raw source identities. Decode only display fields.
 // https://plantuml.com/newline
-export const sourceDisplayControls = { newline: '\ue100', backslash: '\ue110' } as const;
+export const sourceDisplayControls = { newline: '\ue100', backslash: '\ue110', tab: '\ue111' } as const;
 
 export interface InlineDisplay {
   text: string;
@@ -26,7 +26,13 @@ export function readInlineDisplay(token: string, at: SourceLocation, quoted = fa
     let column = location.column + index;
     let value = raw[index]!;
     if (value === sourceDisplayControls.newline) value = '\n';
-    else if (value === sourceDisplayControls.backslash) value = '\\';
+    else if (value === sourceDisplayControls.tab) value = '\t';
+    else if (value === sourceDisplayControls.backslash) {
+      if (raw[index + 1] === 't') {
+        value = '\t';
+        index++;
+      } else value = '\\';
+    }
     else if (value === '\\') {
       const next = raw[index + 1];
       if (next === '"' && quoted) {
