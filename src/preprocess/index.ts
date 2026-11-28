@@ -38,6 +38,7 @@ export const preprocessingCapabilities = {
   receipts: ['log', 'dump_memory', 'assert'],
   libraries: {
     directive: '!import PATH_OR_URL', formats: ['ZIP', 'JAR'], methods: ['stored', 'Deflate'],
+    mcp: 'preprocess.archives: {name: paddedBase64}',
     resolvers: ['createArchiveLibrary', 'createMemoryLibraryResolver', 'createFileLibraryResolver', 'createWebLibraryResolver'],
     limits: { libraries: maxLibraries, totalBytes: maxLibraryBytes, ...archiveLimits },
     reference: 'docs/archive-libraries.md',

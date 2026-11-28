@@ -160,3 +160,24 @@ node dist/cli.js render examples/archive-library/dispatch.ink --metadata -o outp
 Metadata retains the authored import and the expanded member text.
 Rendering a canonical model from `compile` consumes that model and needs no
 library resolver.
+
+## Supply ZIP or JAR bytes in MCP
+
+In `inkstick_validate`, `inkstick_render` or `inkstick_check_freshness`,
+send a map of archive names to standard padded Base64 under
+`preprocess.archives`. The diagram selects one by name with `!import`.
+MCP uses the supplied bundle and optional `preprocess.modules` text.
+A URL-named archive can satisfy a relative import when the caller supplies
+that URL in the bundle.
+
+```sh
+npm ci
+npm run build
+node examples/archive-mcp.mjs
+```
+
+Validation and rendering report library construction errors at
+`preprocess.archives`. A malformed or
+unsupported member read during source execution identifies the physical
+include row and its call chain. `inkstick_notations` reports the archive
+formats and size limits. [RFC 4648 §§3.5 and 4](https://www.rfc-editor.org/rfc/rfc4648.html#section-3.5)
