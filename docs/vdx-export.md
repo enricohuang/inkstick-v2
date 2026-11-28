@@ -32,6 +32,16 @@ after building. Dashed strokes expand to editable path fragments. Cubic
 fills retain their original curves, including when the same shape has a
 dashed outline.
 
+The [warehouse media example](../examples/visio-media.mjs) keeps the
+background and foreground paths editable while placing group opacity in
+one transparent PNG. Run `node examples/visio-media.mjs > traffic.vdx` to
+see the reported media bounds on stderr. Complex paints, image resources,
+nested text, legacy pen joins and crossing clips use the same approach.
+`fallbacks` reports the media shape ID, reason, SVG pixel bounds and byte
+count. `rasterScale` changes those embedded pixels only and defaults to
+two. Select a value greater than zero and at most eight. A single PNG
+is limited to 16 million pixels and 16,384 pixels per side.
+
 The drawing uses the Visio 2003 core schema, with cubic curves expressed as
 NURBS geometry rows. Author and edit UML using Inkstick's canonical JSON.
 [Microsoft Visio 2003 SDK, Geom element](https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa197729%28v%3Doffice.11%29) · [Microsoft ShapeSheet NURBS function](https://learn.microsoft.com/en-us/office/client-developer/visio/nurbs-function)

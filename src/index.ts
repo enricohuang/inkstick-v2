@@ -440,5 +440,5 @@ export { parseRichText, richPlainText, RichTextError, type RichRun, type RichSty
 export { parseRichDocument, richDocumentPlainText, type RichBlock, type RichDocument } from './rich-blocks.js';
 export {
   svgToVdx, svgVdxViewport, vdxNamespace, vdxMimeType, maxVdxPageInches,
-  type VdxViewport, type VdxResult, type VdxFallback,
+  type VdxOptions, type VdxViewport, type VdxResult, type VdxFallback,
 } from './render/vdx.js';

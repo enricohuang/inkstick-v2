@@ -8,10 +8,15 @@ import type { Segment } from './svg-path.js';
 import { svgVectorScene, type SceneColor, type VectorPath } from './svg-vector-scene.js';
 import { escapeXml } from './text.js';
 import { dashVectorPath } from './vector-dashes.js';
+import type { VectorImage } from './svg-vector-raster.js';
 
 export const vdxNamespace = 'http://schemas.microsoft.com/visio/2003/core';
 export const vdxMimeType = 'application/vnd.visio';
 export const maxVdxPageInches = 200;
+export interface VdxOptions {
+  /** Density multiplier for embedded appearance islands. */
+  rasterScale?: number;
+}
 export interface VdxViewport {
   width: number;
   height: number;
@@ -104,9 +109,30 @@ function vectorShape(operation: VectorPath, view: VdxViewport, id: number, color
     geometry(path, bounds, view.dpi, !!paint.fill, visibleStroke) + (label ? cell('Data1', label) : '') + '</Shape>';
 }
 
-export function svgToVdx(svg: string): VdxResult {
+// Visio 2003 SDK, ForeignData. PNG pixels are passive drawing data. Their
+// placement uses the same physical scale and axis conversion as native paths.
+// https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa197724(v=office.11)
+function imageShape(operation: VectorImage, view: VdxViewport, id: number): string {
+  const { bounds, data } = operation;
+  return `<Shape ID="${id}" NameU="Inkstick.Media.${id}" Type="Foreign">` + shapeTransform(bounds, view) +
+    '<Foreign><ImgOffsetX>0</ImgOffsetX><ImgOffsetY>0</ImgOffsetY>' +
+    distance('ImgWidth', bounds.width / view.dpi) + distance('ImgHeight', bounds.height / view.dpi) +
+    '</Foreign><ForeignData ForeignType="Bitmap" CompressionType="PNG">' + data.toString('base64') + '</ForeignData></Shape>';
+}
+
+export function svgToVdx(svg: string, options: VdxOptions = {}): VdxResult {
   const view = svgVdxViewport(svg);
-  const scene = svgVectorScene(svg, { width: view.svgWidth, height: view.svgHeight });
+  const scene = svgVectorScene(svg, { width: view.svgWidth, height: view.svgHeight }, {
+    rasterScale: options.rasterScale ?? 2,
+    pathFallbackReason: (path, paint, glyph) => {
+      // Legacy Geom fills with even-odd ownership. Intersecting nonzero
+      // contours need one appearance island to preserve the authored winding.
+      if (!glyph && paint.fill && paint.fillRule === 'nonzero' && path.filter(segment => segment.kind === 'move').length > 1)
+        return 'compound nonzero fill';
+      if (paint.stroke && path.length > 2 && paint.join !== (paint.cap === 'round' ? 'round' : 'miter'))
+        return 'pen joins unavailable in legacy VDX';
+    },
+  });
   const colors = new Map<string, number>();
   const color = (paint: SceneColor | null) => {
     const hex = paint?.hex ?? '#000000';
@@ -116,13 +142,21 @@ export function svgToVdx(svg: string): VdxResult {
   };
   let shapeBytes = 0;
   const shapes: string[] = [];
-  const add = (operation: VectorPath) => {
-    const shape = vectorShape(operation, view, shapes.length + 1, color);
+  const fallbacks: VdxFallback[] = [];
+  const addShape = (shape: string) => {
     shapeBytes += Buffer.byteLength(shape);
     if (shapeBytes > maxImageBytes) throw new RangeError('VDX shape data exceeds 128 million bytes. Export pages.');
     shapes.push(shape);
   };
+  const add = (operation: VectorPath) => addShape(vectorShape(operation, view, shapes.length + 1, color));
   for (const operation of scene.operations) {
+    if (operation.kind === 'image') {
+      const shapeId = shapes.length + 1;
+      const { reason, bounds, data } = operation;
+      fallbacks.push({ shapeId, reason, bounds, bytes: data.length });
+      addShape(imageShape(operation, view, shapeId));
+      continue;
+    }
     const { paint, path } = operation;
     if (!paint.stroke || !paint.dash.length) {
       add(operation);
@@ -147,5 +181,5 @@ export function svgToVdx(svg: string): VdxResult {
     shapes.join('\n') + '</Shapes></Page></Pages></VisioDocument>\n';
   if (Buffer.byteLength(xml) > maxImageBytes) throw new RangeError('VDX output exceeds 128 million bytes. Export pages or omit metadata.');
   return { xml, ...view, mimeType: vdxMimeType, shapeCount: shapes.length, pathCount: scene.pathCount,
-    glyphCount: scene.glyphCount, linkCount: 0, fallbacks: [] };
+    glyphCount: scene.glyphCount, linkCount: 0, fallbacks };
 }

@@ -9,7 +9,8 @@ import {
 import { svgPrintViewport } from './svg-print-viewport.js';
 import { EpsFonts } from './eps-fonts.js';
 import { EpsGradients, epsColor, localPaintId, type EpsGradient } from './eps-gradients.js';
-import { epsRasterPatches, readEmbeddedEpsSvgs } from './eps-raster.js';
+import { epsRasterPatches } from './eps-raster.js';
+import { readEmbeddedSvgs } from './svg-embedded.js';
 import { postscriptNumber as number, postscriptOperands as operands, postscriptPath as pathCode } from './postscript.js';
 
 export interface EpsViewport {
@@ -388,7 +389,7 @@ export function svgToEps(svg: string, options: EpsOptions = {}): string {
   const fonts = mode === 'selectable' ? new EpsFonts() : undefined;
   const viewport = svgEpsViewport(svg);
   const root = readStaticSvg(svg);
-  const writer = new EpsWriter(root, fonts, readEmbeddedEpsSvgs(root));
+  const writer = new EpsWriter(root, fonts, readEmbeddedSvgs(root, 'EPS'));
   const { width, height, svgWidth, svgHeight, dpi } = viewport;
   writer.write(root, { width: svgWidth, height: svgHeight, style: {}, world: identity });
   const patches = epsRasterPatches(svg, { width: svgWidth, height: svgHeight }, writer.patches, rasterScale);

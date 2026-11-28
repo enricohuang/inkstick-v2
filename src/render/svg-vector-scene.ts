@@ -1,10 +1,13 @@
 import type { Element } from '@xmldom/xmldom';
 import { svgBundledFonts, svgFontFamily } from './svg-fonts.js';
-import { pathBounds, readSvgPath, svgShape, type Segment } from './svg-path.js';
+import { pathBounds, readSvgPath, rectangle, svgShape, type Segment } from './svg-path.js';
 import {
   apply, children, compose, identity, readStaticSvg, svgColorHex, svgLength, svgNumbers, svgResourceStyle, svgStyle, svgTransform, svgViewport, translate,
   type Box, type Matrix, type SvgStyle,
 } from './svg-scene.js';
+
+import { readEmbeddedSvgs, svgLocalResources } from './svg-embedded.js';
+import { VectorRaster, type VectorImage } from './svg-vector-raster.js';
 
 export interface SceneColor { hex: string; alpha: number }
 export interface VectorGradient {
@@ -17,10 +20,13 @@ export interface VectorPaint {
   stroke: SceneColor | null;
   width: number;
   cap: 'butt' | 'round' | 'square';
+  join: 'bevel' | 'miter' | 'round';
+  fillRule: 'nonzero' | 'evenodd';
   dash: number[];
   dashOffset: number;
 }
 export interface VectorPath {
+  kind: 'path';
   path: Segment[];
   paint: VectorPaint;
   bounds: Box;
@@ -32,14 +38,25 @@ interface Scope {
   style: SvgStyle;
   width: number;
   height: number;
+  clips: Clip[];
+  instance?: { width: number; height: number };
+  rasterOwner?: Element;
+}
+interface Clip { box: Box; rectangular: boolean }
+interface VectorSceneOptions {
+  rasterScale: number;
+  pathFallbackReason?: (path: readonly Segment[], paint: VectorPaint, glyph: boolean) => string | undefined;
+}
+class InstanceFallback {
+  constructor(readonly owner: Element, readonly reason: string) {}
 }
 
 const ignored = new Set(['defs', 'style', 'metadata', 'title', 'desc', 'script',
-  'clipPath', 'linearGradient', 'radialGradient', 'filter', 'mask', 'pattern', 'symbol']);
-const containers = new Set(['svg', 'g', 'a']);
+  'clipPath', 'linearGradient', 'radialGradient', 'filter', 'mask', 'pattern']);
+const containers = new Set(['svg', 'g', 'a', 'symbol']);
 const opacity = (value?: string): number => Math.max(0, Math.min(1, svgLength(value, 1)));
 
-function sceneColor(value: string, current?: string, alpha = 1): SceneColor | null {
+function sceneColor(value: string, current?: string, alpha = 1): SceneColor | null | undefined {
   if (value === 'currentColor') value = current ?? 'black';
   if (value === 'none' || value === 'transparent') return null;
   const hex = svgColorHex(value);
@@ -51,7 +68,6 @@ function sceneColor(value: string, current?: string, alpha = 1): SceneColor | nu
       return { hex: '#' + channels.map(channel => Math.round(channel).toString(16).padStart(2, '0')).join(''), alpha };
     }
   }
-  throw new Error(`Vector scene needs an explicit solid color: ${value}`);
 }
 
 // SVG 2 §§14.2.1 and 14.2.4. This scene leaves complex paint resources to
@@ -74,20 +90,23 @@ function vectorGradient(resource: Element | undefined, matrix: Matrix, alpha: nu
   if (x === 0 && y === 1) return { from, to, direction: 'vertical' };
 }
 
-function vectorPaint({ style, matrix }: Scope, ids: ReadonlyMap<string, Element>): VectorPaint {
+function vectorPaint({ style, matrix }: Scope, ids: ReadonlyMap<string, Element>): VectorPaint | undefined {
   const [a, b, c, d] = matrix;
   const scale = Math.hypot(a, b), crossScale = Math.hypot(c, d);
   const stroke = sceneColor(style.stroke ?? 'none', style.color, opacity(style['stroke-opacity']));
-  if (stroke && Math.abs(scale - crossScale) > 1e-6 * Math.max(scale, crossScale))
-    throw new Error('Vector scene needs a uniformly scaled pen.');
+  if (stroke === undefined || (stroke && (Math.abs(scale - crossScale) > 1e-6 * Math.max(scale, crossScale) ||
+    Math.abs(a * c + b * d) > 1e-6 * scale * crossScale))) return;
   const dash = svgNumbers(style['stroke-dasharray'] && style['stroke-dasharray'] !== 'none' ? style['stroke-dasharray'] : '');
   if (dash.some(length => length < 0)) throw new RangeError('Vector scene dash lengths must be nonnegative.');
   const cap = style['stroke-linecap'], alpha = opacity(style['fill-opacity']);
   const value = style.fill ?? 'black';
   const resource = /^url\(\s*["']?#([^\s)'"]+)["']?\s*\)$/.exec(value)?.[1];
   const fill = resource ? vectorGradient(ids.get(resource), matrix, alpha) : sceneColor(value, style.color, alpha);
-  if (fill === undefined) throw new Error('Vector scene needs a two-stop orthogonal fill or an explicit solid color.');
-  return { fill, stroke, width: Math.max(0, svgLength(style['stroke-width'], 1) * scale),
+  if (fill === undefined) return;
+  const join = style['stroke-linejoin'];
+  return { fill, stroke,
+    join: join === 'bevel' || join === 'round' ? join : 'miter',
+    fillRule: style['fill-rule'] === 'evenodd' ? 'evenodd' : 'nonzero', width: Math.max(0, svgLength(style['stroke-width'], 1) * scale),
     cap: cap === 'round' || cap === 'square' ? cap : 'butt',
     dash: dash.map(length => length * scale), dashOffset: svgLength(style['stroke-dashoffset'], 0) * scale,
   };
@@ -102,57 +121,106 @@ function transformPath(path: readonly Segment[], matrix: Matrix): Segment[] {
   });
 }
 
-/** Collect the already measured outlines in physical SVG pixels for drawing
- * transports. Layout, semantic edges and font selection have already run. */
-export function svgVectorScene(svg: string, view: { width: number; height: number }) {
-  const root = readStaticSvg(svg);
-  const operations: VectorPath[] = [];
-  const ids = new Map(Array.from(root.getElementsByTagName('*')).flatMap(element => {
-    const id = element.getAttribute('id');
-    return id ? [[id, element] as const] : [];
-  }));
-  const fonts = svgBundledFonts();
-  for (const style of Array.from(root.getElementsByTagName('style'))) {
-    if ((style.textContent ?? '').replace(/@font-face\s*\{[^{}]*\}/g, '').trim())
-      throw new Error('Vector scene needs explicit measured attributes.');
+function clipFor(path: Segment[], matrix: Matrix): Clip | undefined {
+  const mapped = transformPath(path, matrix), box = pathBounds(mapped);
+  if (!box) return;
+  let rectangular = false;
+  if (mapped.length === 5 && mapped[0]?.kind === 'move' && mapped.at(-1)?.kind === 'close' &&
+    mapped.slice(1, 4).every(row => row.kind === 'line')) {
+    const corners = mapped.slice(0, 4).flatMap(segment => segment.kind === 'close' ? [] : [segment.end]);
+    rectangular = new Set(corners.map(point => point.join(','))).size === 4 && corners.every(([x, y], index) => {
+      const [nextX, nextY] = corners[(index + 1) % 4]!;
+      return (x === box.x || x === box.x + box.width) && (y === box.y || y === box.y + box.height) && (x === nextX || y === nextY);
+    });
   }
-  let glyphCount = 0, glyphVisits = 0, visits = 0;
+  return { box, rectangular };
+}
 
-  function add(path: Segment[], matrix: Matrix, paint: VectorPaint, glyph = false, label?: string): void {
+const contains = (outer: Box, inner: Box): boolean =>
+  inner.x >= outer.x - 1e-7 && inner.y >= outer.y - 1e-7 &&
+  inner.x + inner.width <= outer.x + outer.width + 1e-7 && inner.y + inner.height <= outer.y + outer.height + 1e-7;
+
+function isClipped(clips: readonly Clip[], bounds: Box): boolean {
+  return clips.some(clip => !clip.rectangular || !contains(clip.box, bounds));
+}
+
+/** Collect the already measured outlines in physical SVG pixels. Layout,
+ * semantic edges and font selection have already run. */
+export function svgVectorScene(svg: string, view: { width: number; height: number }, options: VectorSceneOptions) {
+  const root = readStaticSvg(svg);
+  const operations: (VectorPath | VectorImage)[] = [];
+  const ids = svgLocalResources(root);
+  for (const resource of readEmbeddedSvgs(root, 'Vector scene').values()) svgLocalResources(resource);
+  const fonts = svgBundledFonts();
+  for (const element of Array.from(root.getElementsByTagName('*'))) {
+    if (element.localName === 'style' && (element.textContent ?? '').replace(/@font-face\s*\{[^{}]*\}/g, '').trim())
+      throw new Error('Vector scene needs explicit measured attributes.');
+    if (element.localName === 'text' || element.localName === 'tspan') {
+      const family = svgFontFamily(svgResourceStyle(element)['font-family']);
+      if (!fonts.has(family)) throw new Error(`Vector text needs a bundled or registered snapshot font: ${family}`);
+    }
+  }
+  const page = { x: 0, y: 0, ...view };
+  const raster = new VectorRaster(root, page, options.rasterScale);
+  let glyphCount = 0, pathCount = 0, glyphVisits = 0, visits = 0;
+
+  function fallback(element: Element, scope: Scope, reason: string, extent?: Box): void {
+    if (scope.rasterOwner) throw new InstanceFallback(scope.rasterOwner, reason);
+    const image = raster.image(element, reason, extent, reason.startsWith('mask, filter or blend'));
+    if (image) operations.push(image);
+  }
+
+  function pathOperation(path: Segment[], matrix: Matrix, paint: VectorPaint, glyph = false, label?: string): VectorPath | undefined {
     if (!paint.fill && (!paint.stroke || !paint.width)) return;
     const transformed = transformPath(path, matrix);
     const box = pathBounds(transformed);
     if (!box || transformed.every(segment => segment.kind === 'move')) return;
     const pad = paint.stroke ? paint.width / 2 : 0;
-    operations.push({ path: transformed, paint, glyph, label,
-      bounds: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad } });
-    if (glyph) glyphCount++;
+    return { kind: 'path', path: transformed, paint, glyph, label,
+      bounds: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad } };
   }
 
-  function addText(element: Element, scope: Scope, paint: VectorPaint): void {
-    if (children(element).length) throw new Error('Vector scene needs flat text runs.');
+  function add(operation: VectorPath): void {
+    operations.push(operation);
+    pathCount++;
+    if (operation.glyph) glyphCount++;
+  }
+
+  function addText(element: Element, scope: Scope): void {
+    if (children(element).length) {
+      fallback(element, scope, 'nested text layout');
+      return;
+    }
     const value = element.textContent ?? '';
     const { style, matrix } = scope, size = svgLength(style['font-size'], 16);
     if (!value || size <= 0) return;
     const family = svgFontFamily(style['font-family']), font = fonts.get(family);
     if (!font) throw new Error(`Vector text needs a bundled or registered snapshot font: ${family}`);
+    const paint = vectorPaint(scope, ids);
+    if (!paint) { fallback(element, scope, 'resource text paint'); return; }
     const run = font.layout(value);
     const scale = size / font.unitsPerEm;
     const width = run.positions.reduce((total, position) => total + position.xAdvance * scale, 0);
     const anchor = style['text-anchor'] === 'middle' ? width / 2 : style['text-anchor'] === 'end' ? width : 0;
     let x = svgLength(style.x, 0, scope.width) - anchor, y = svgLength(style.y, 0, scope.height);
     const origin = x, baseline = y;
-    const before = operations.length;
-    // SVG 2 §11.5. Text is positioned from the captured baseline. A font's
-    // em square uses the opposite vertical axis, so reflect each glyph here.
+    const textPaths: VectorPath[] = [];
+    // SVG 2 §11.5. A font's em square uses the opposite vertical axis.
+    // Reflect the glyph around the baseline before applying the scene matrix.
     // https://www.w3.org/TR/SVG2/text.html
     const slant = style['font-style'] === 'italic' ? Math.tan(Math.PI / 15) * scale : 0;
     for (let index = 0; index < run.glyphs.length; index++) {
       if (++glyphVisits > 200_000) throw new RangeError('Vector text exceeds 200000 glyphs. Export pages.');
       const position = run.positions[index]!;
       const placement: Matrix = [scale, 0, slant, -scale, x + position.xOffset * scale, y - position.yOffset * scale];
-      add(readSvgPath(run.glyphs[index]!.path.toSVG()), compose(matrix, placement), paint, true,
-        operations.length === before ? value : undefined);
+      const path = readSvgPath(run.glyphs[index]!.path.toSVG());
+      const reason = options.pathFallbackReason?.(path, paint, true);
+      if (reason) { fallback(element, scope, reason); return; }
+      const operation = pathOperation(path, compose(matrix, placement), paint, true, textPaths.length ? undefined : value);
+      if (operation) {
+        if (isClipped(scope.clips, operation.bounds)) { fallback(element, scope, 'clipped font outlines'); return; }
+        textPaths.push(operation);
+      }
       x += position.xAdvance * scale;
       y -= position.yAdvance * scale;
     }
@@ -162,42 +230,122 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
         { kind: 'move', end: [origin, baseline + offset] },
         { kind: 'line', end: [origin + width, baseline + offset] },
       ];
-      add(line, matrix, { ...paint, fill: null, stroke: paint.fill && 'hex' in paint.fill ? paint.fill : paint.stroke, dash: [],
-        width: Math.max(0.6, size * 0.055) * Math.hypot(matrix[0], matrix[1]) });
+      const operation = pathOperation(line, matrix, { ...paint, fill: null, stroke: paint.fill && 'hex' in paint.fill ? paint.fill : paint.stroke,
+        dash: [], width: Math.max(0.6, size * 0.055) * Math.hypot(matrix[0], matrix[1]) });
+      if (operation) {
+        if (isClipped(scope.clips, operation.bounds)) { fallback(element, scope, 'clipped font outlines'); return; }
+        textPaths.push(operation);
+      }
+    }
+    textPaths.forEach(add);
+  }
+
+  function applyClip(element: Element, scope: Scope, path: Segment[] | undefined): boolean {
+    const value = scope.style['clip-path'];
+    if (!value || value === 'none') return true;
+    const reference = /^url\(\s*["']?#([^\s)'"]+)["']?\s*\)$/.exec(value)?.[1];
+    const clip = reference ? ids.get(reference) : undefined;
+    if (clip?.localName !== 'clipPath') throw new Error('Vector clips require a local clipPath.');
+    let matrix = scope.matrix;
+    const units = clip.getAttribute('clipPathUnits') ?? 'userSpaceOnUse';
+    if (units === 'objectBoundingBox') {
+      const box = path && pathBounds(path);
+      if (!box) { fallback(element, scope, 'group object-bounding clip'); return false; }
+      if (!box.width || !box.height) return false;
+      matrix = compose(matrix, [box.width, 0, 0, box.height, box.x, box.y]);
+    } else if (units !== 'userSpaceOnUse') {
+      throw new Error('Vector clip units are unsupported.');
+    }
+    const shapes = children(clip);
+    if (shapes.length !== 1) { fallback(element, scope, 'compound clip'); return false; }
+    const shape = shapes[0]!;
+    const geometry = svgShape(shape, units === 'objectBoundingBox' ? { width: 1, height: 1 } : scope);
+    if (!geometry) { fallback(element, scope, 'complex clip'); return false; }
+    const transform = compose(svgTransform(clip.getAttribute('transform') ?? ''), svgTransform(shape.getAttribute('transform') ?? ''));
+    const result = clipFor(geometry, compose(matrix, transform));
+    if (!result || !result.box.width || !result.box.height) return false;
+    scope.clips.push(result);
+    return true;
+  }
+
+  function visitUse(element: Element, scope: Scope, depth: number): void {
+    const href = element.getAttribute('href') ?? element.getAttribute('xlink:href') ?? '';
+    const target = ids.get(href.slice(1))!;
+    const { style, width, height } = scope;
+    const snapshot = { operations: operations.length, pathCount, glyphCount };
+    // An appearance fallback inside a reused symbol must rasterize the
+    // instance itself. Roll back any earlier native child paths from that
+    // instance so its raster branch covers the correct placement exactly once.
+    try {
+      visit(target, { ...scope, rasterOwner: scope.rasterOwner ?? element,
+        matrix: compose(scope.matrix, translate(svgLength(style.x, 0, width), svgLength(style.y, 0, height))),
+        instance: ['symbol', 'svg'].includes(target.localName ?? '') ?
+          { width: svgLength(style.width, width, width), height: svgLength(style.height, height, height) } : undefined,
+      }, depth + 1, true);
+    } catch (error) {
+      if (!(error instanceof InstanceFallback) || error.owner !== element) throw error;
+      operations.length = snapshot.operations;
+      ({ pathCount, glyphCount } = snapshot);
+      fallback(element, scope, error.reason + ' in local instance');
     }
   }
 
-  function visit(element: Element, parent: Scope, depth = 0): void {
+  function visit(element: Element, parent: Scope, depth = 0, referenced = false): void {
     if (++visits > 800_000 || depth > 128) throw new RangeError('Vector scene exceeds 800000 visits or 128 resource levels.');
     const name = element.localName ?? '';
-    if (ignored.has(name) || element.hasAttribute('data-svg-floating-header') || element.hasAttribute('data-svg-pin')) return;
+    if (ignored.has(name) || (name === 'symbol' && !referenced) || element.hasAttribute('data-svg-floating-header') ||
+      element.hasAttribute('data-svg-pin')) return;
     const style = svgStyle(element, parent.style);
-    if (style.display === 'none' || opacity(style.opacity) === 0) return;
+    const alpha = opacity(style.opacity);
+    if (style.display === 'none' || alpha === 0) return;
     let matrix = compose(parent.matrix, svgTransform(element.getAttribute('transform') ?? ''));
     if (Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]) < 1e-14) return;
-    let width = parent.width, height = parent.height;
-    if (name === 'svg') {
-      const nestedWidth = element === root ? view.width : svgLength(style.width, width, width);
-      const nestedHeight = element === root ? view.height : svgLength(style.height, height, height);
-      if (nestedWidth <= 0 || nestedHeight <= 0) return;
-      const viewport = svgViewport(element, nestedWidth, nestedHeight);
-      const offset = translate(svgLength(style.x, 0, width), svgLength(style.y, 0, height));
-      matrix = compose(matrix, compose(offset, viewport.matrix));
+    let { width, height } = parent;
+    const clips = [...parent.clips];
+    if (name === 'svg' || name === 'symbol') {
+      const w = element === root ? view.width : parent.instance?.width ?? svgLength(style.width, width, width);
+      const h = element === root ? view.height : parent.instance?.height ?? svgLength(style.height, height, height);
+      if (w <= 0 || h <= 0) return;
+      const viewport = svgViewport(element, w, h);
+      const x = svgLength(style.x, 0, width), y = svgLength(style.y, 0, height);
+      if (element !== root && style.overflow !== 'visible') {
+        const clip = clipFor(rectangle(x, y, w, h), matrix);
+        if (clip) clips.push(clip);
+      }
+      matrix = compose(matrix, compose(translate(x, y), viewport.matrix));
       ({ width, height } = viewport);
     }
-    const scope = { style, matrix, width, height };
-    if (opacity(style.opacity) !== 1 || ['mask', 'filter', 'clip-path'].some(key => style[key] && style[key] !== 'none'))
-      throw new Error('Vector scene needs a static branch without clips or effects.');
+    const scope = { style, matrix, width, height, clips, rasterOwner: parent.rasterOwner };
+    if (style.visibility === 'hidden' && !containers.has(name)) return;
+    if (alpha !== 1 || ['mask', 'filter'].some(key => style[key] && style[key] !== 'none') ||
+      (style['mix-blend-mode'] && style['mix-blend-mode'] !== 'normal')) {
+      fallback(element, scope, alpha !== 1 ? 'atomic or group opacity' : 'mask, filter or blend');
+      return;
+    }
+    const path = svgShape(element, scope);
+    if (!applyClip(element, scope, path)) return;
     if (containers.has(name)) {
       for (const child of children(element)) visit(child, scope, depth + 1);
-    } else if (style.visibility !== 'hidden') {
-      const path = svgShape(element, scope);
-      if (name === 'text') addText(element, scope, vectorPaint(scope, ids));
-      else if (path) add(path, matrix, vectorPaint(scope, ids));
-      else throw new Error(`Vector scene primitive is unsupported: ${name}`);
+    } else if (name === 'use') {
+      visitUse(element, scope, depth);
+    } else if (name === 'text') {
+      addText(element, scope);
+    } else if (name === 'image') {
+      const bounds = pathBounds(rectangle(svgLength(style.x, 0, width), svgLength(style.y, 0, height),
+        svgLength(style.width, 0, width), svgLength(style.height, 0, height)), matrix);
+      fallback(element, scope, 'embedded artwork', bounds);
+    } else if (path) {
+      const paint = vectorPaint(scope, ids);
+      const reason = paint ? options.pathFallbackReason?.(path, paint, false) : 'resource paint or anisotropic pen';
+      if (reason || !paint) { fallback(element, scope, reason!, pathBounds(path, matrix)); return; }
+      const operation = pathOperation(path, matrix, paint);
+      if (operation && isClipped(clips, operation.bounds)) fallback(element, scope, 'crossing or nonrectangular clip', pathBounds(path, matrix));
+      else if (operation) add(operation);
+    } else {
+      throw new Error(`Vector scene primitive is unsupported: ${name}`);
     }
   }
 
-  visit(root, { ...view, matrix: identity, style: {} });
-  return { root, operations, pathCount: operations.length, glyphCount };
+  visit(root, { ...view, matrix: identity, style: {}, clips: [{ box: page, rectangular: true }] });
+  return { root, operations, pathCount, glyphCount };
 }

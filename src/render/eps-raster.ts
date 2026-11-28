@@ -1,35 +1,11 @@
 import { Resvg } from '@resvg/resvg-js';
-import type { Element } from '@xmldom/xmldom';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
-import { maxImageBytes } from '../image-metadata.js';
 import { postscriptOperands as operands } from './postscript.js';
 import { intersectBoxes, unionBoxes } from './svg-path.js';
-import { readStaticSvg, type Box } from './svg-scene.js';
+import { type Box } from './svg-scene.js';
 import { materializeSvgDimensions } from './svg-viewport.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
-
-// Embedded SVG can contain its own reference tree. Check each level before
-// giving a rasterizer bytes, with the same local-resource rules as the root.
-export function readEmbeddedEpsSvgs(root: Element): ReadonlyMap<Element, Element> {
-  const documents = new Map<Element, Element>();
-  let bytes = 0;
-  const verify = (document: Element, depth: number): void => {
-    if (depth > 8) throw new RangeError('EPS embedded SVG images may nest at most eight levels.');
-    for (const image of Array.from(document.getElementsByTagName('image'))) {
-      const href = image.getAttribute('href') || image.getAttribute('xlink:href') || '';
-      if (!/^data:image\/svg\+xml;base64,/i.test(href)) continue;
-      const resource = Buffer.from(href.slice(href.indexOf(',') + 1), 'base64');
-      bytes += resource.length;
-      if (bytes > maxImageBytes) throw new RangeError('EPS embedded SVG image resources exceed 128 million decoded bytes.');
-      const nested = readStaticSvg(resource.toString('utf8'));
-      documents.set(image, nested);
-      verify(nested, depth + 1);
-    }
-  };
-  verify(root, 0);
-  return documents;
-}
 
 function merged(boxes: readonly Box[], viewport: Box): Box[] {
   const result: Box[] = [];
