@@ -377,3 +377,4 @@ export {
   compileNativeUmlText, reconcileNativeUmlText,
   type NativeUmlTextOptions, type NativeUmlTextReconciliationOptions,
 } from './semantic/native-text.js';
+export { authorNativeUmlRequest, type NativeUmlAuthoringRequest } from './semantic/native-authoring-request.js';

@@ -166,3 +166,15 @@ using remove, removeInstances and removeViews. The result preserves
 compatible views that were omitted from the new declarations. When the
 candidate conflicts with a prior identity or an intact view, the
 operation reports a conflict and leaves the input snapshot intact.
+
+PASSIVE AUTHORING REQUESTS
+
+    node examples/semantic/parcel-authoring-request.mjs --request > authoring.json
+    node examples/semantic/parcel-authoring-request.mjs --workspace > intake.workspace.json
+
+Use authorNativeUmlRequest with a version 1 inkstick.native-uml-authoring
+object or JSON string. Operations build and reconcile take a specification.
+Operations compile-text and reconcile-text take text and explicit mode
+options. Reconciliation supplies the previous result as existing.
+The same authoring allowance includes passive request admission, text
+scanning when selected, and native workspace construction.
