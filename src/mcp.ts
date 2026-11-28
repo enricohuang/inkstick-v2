@@ -29,8 +29,34 @@ import { registerNativeInspectionTool } from './semantic/native-inspection-tool.
 import { registerNativeViewRenderTool } from './semantic/native-view-render-tool.js';
 import { SemanticDataError } from './semantic/resources.js';
 
-import { imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
+import { ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
 import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings } from './source-codecs.js';
+
+import { extractDiagramMetadata } from './image-metadata.js';
+import { pngSignature } from './png-chunks.js';
+
+const maxMcpImageBytes = 16_000_000;
+
+function mcpImage(image: string, format: 'svg' | 'png'): string | Buffer {
+  const oversized = () => new ImageMetadataError('metadata-limit', 'MCP image extraction is limited to 16000000 decoded bytes.',
+    'Use a smaller image or the SDK/CLI extraction API.');
+  if (format === 'svg') {
+    if (Buffer.byteLength(image) > maxMcpImageBytes) throw oversized();
+    return image;
+  }
+  if (image.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(image))
+    throw new ImageMetadataError('metadata-malformed', 'PNG input must be canonical Base64.',
+      'Supply the PNG image data without a data: URL prefix.');
+  const png = Buffer.from(image, 'base64');
+  if (png.length > maxMcpImageBytes) throw oversized();
+  if (png.toString('base64') !== image)
+    throw new ImageMetadataError('metadata-malformed', 'PNG input contains noncanonical Base64.',
+      'Supply canonical PNG Base64 bytes.');
+  if (!png.subarray(0, pngSignature.length).equals(pngSignature))
+    throw new ImageMetadataError('metadata-malformed', 'PNG input has no PNG signature.',
+      'Set format to svg for SVG text, or supply PNG Base64.');
+  return png;
+}
 
 const annotations = {
   readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -164,6 +190,10 @@ export function createDiagramServer(): McpServer {
         default: 'inkstick', supported: rendererNames,
         selection: 'renderer argument to inkstick_render; independent of theme and UML version',
       },
+      sourceMetadata: {
+        default: false, formats: ['svg', 'png'], renderOption: 'metadata: true', extractTool: 'inkstick_extract',
+        maxImageBytes: maxMcpImageBytes, recordVersion: 1, reference: 'docs/source-metadata.md',
+      },
       sourceCodecs: {
         encodings: plantUmlSourceEncodings, decodeForms: ['deflate', '~0', '~1', 'unprefixed-zlib', '~h'],
         encodeTool: 'inkstick_encode', decodeTool: 'inkstick_decode', maxSourceBytes: maxMetadataBytes,
@@ -204,6 +234,21 @@ export function createDiagramServer(): McpServer {
       return jsonResult({ ok: true, source: decodePlantUmlSource(token) });
     } catch (error) {
       return { isError: true, ...jsonResult({ ok: false, diagnostics: [imageMetadataDiagnostic(error, 'token')] }) };
+    }
+  });
+
+  server.registerTool('inkstick_extract', {
+    description: 'Recover passive source and canonical JSON from SVG text or PNG Base64.',
+    inputSchema: z.object({ format: z.enum(['svg', 'png']), image: z.string().max(22_000_000) }),
+    annotations,
+  }, async ({ format, image }) => {
+    try {
+      const metadata = extractDiagramMetadata(mcpImage(image, format));
+      if (!metadata) throw new ImageMetadataError('metadata-missing', 'Image has no embedded source metadata.',
+        'Render with metadata: true before extracting.');
+      return jsonResult({ ok: true, metadata });
+    } catch (error) {
+      return { isError: true, ...jsonResult({ ok: false, diagnostics: [imageMetadataDiagnostic(error, 'image')] }) };
     }
   });
 
@@ -321,7 +366,7 @@ export function createDiagramServer(): McpServer {
       if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics);
       if (hasAutomaticVisualPages(result.diagram, format))
         return await renderMcpDocumentSet(diagram, collectionOptions, false);
-      const image = await render(result.diagram, { renderer });
+      const image = await render(result.diagram, { renderer, metadata });
       const encoded = encodeSvgExport(image.svg, format, scale);
       const id = createHash('sha256').update(image.svg).digest('hex').slice(0, 16);
       const data = {

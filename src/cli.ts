@@ -32,9 +32,12 @@ import { encodeSvgExport, exportFormats } from './render/export-format.js';
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
 import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding } from './source-codecs.js';
 
+import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
+
 const usage = `Inkstick — declarative UML diagrams
 
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
+  inkstick extract <file.svg|file.png> [-o source.ink] [--expanded|--model|--json]
   inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
   inkstick decode <TOKEN|-> [-o source.ink] [--json]
   inkstick versions [--json]
@@ -61,7 +64,8 @@ const usage = `Inkstick — declarative UML diagrams
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png|scxml|xmi] [--scale NUMBER] [--renderer inkstick|excalidraw]
-    XML options: --metadata and --json. Choose --scxml-profile diagram|statechart,
+    Source metadata: --metadata or --no-metadata.
+    XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
     Document sets: --document-set, --document ID|NUMBER, --page NUMBER, --pages auto|all|whole,
       --output-dir PATH and --collisions number|error|overwrite.
@@ -177,6 +181,9 @@ async function main(): Promise<void> {
       encoding: { type: 'string' },
       format: { type: 'string' },
       metadata: { type: 'boolean' },
+      'no-metadata': { type: 'boolean' },
+      expanded: { type: 'boolean' },
+      model: { type: 'boolean' },
       'scxml-profile': { type: 'string' },
       'xmi-dialect': { type: 'string' },
       'document-set': { type: 'boolean' },
@@ -276,6 +283,28 @@ async function main(): Promise<void> {
     process.stdout.write(usage);
     return;
   }
+  if (values.metadata && values['no-metadata']) throw new Error('Choose --metadata or --no-metadata.');
+  const metadata = values['no-metadata'] ? false : values.metadata;
+  if (command === 'extract') {
+    const allowed = ['json', 'output', 'overwrite', 'expanded', 'model'];
+    if (!input || input === '-' || positionals.length !== 2 ||
+        Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
+      throw new Error('extract requires one local SVG or PNG file.');
+    if ([values.expanded, values.model, values.json].filter(Boolean).length > 1)
+      throw new Error('Choose --expanded, --model or --json for extraction.');
+    const record = extractDiagramMetadata(await readLimitedInput(input, maxImageBytes, 'Image'));
+    if (!record) throw new ImageMetadataError('metadata-missing', 'Image has no embedded source metadata.',
+      'Render with --metadata before extracting source.');
+    if (values.model && record.model === undefined)
+      throw new ImageMetadataError('metadata-missing', 'Image has no canonical Inkstick model.',
+        'Extract PlantUML source, or export an Inkstick diagram with --metadata.');
+    const output = values.json || values.model
+      ? JSON.stringify(values.model ? record.model : record, null, 2) + '\n'
+      : metadataSource(record, values.expanded ?? false);
+    await writeOutput(output, values.output, values.overwrite);
+    return;
+  }
+  if (values.expanded || values.model) throw new Error('--expanded and --model apply to extract.');
   if (values.encoding !== undefined && command !== 'encode')
     throw new Error('--encoding is only valid with encode.');
   if (command === 'encode' || command === 'decode') {
@@ -583,7 +612,8 @@ async function main(): Promise<void> {
     throw new Error('The --json option applies to validate and semantic render diagnostics.');
   if (!scxml && values['scxml-profile'] !== undefined) throw new Error('--scxml-profile applies to SCXML.');
   if (!xmi && values['xmi-dialect'] !== undefined) throw new Error('--xmi-dialect applies to XMI.');
-  if (!xmi && !scxml && values.metadata) throw new Error('--metadata applies to XML export.');
+  if (metadata !== undefined && command !== 'render')
+    throw new Error('--metadata and --no-metadata apply to render.');
   const dialect = z.enum(xmiDialects).default('star').parse(values['xmi-dialect']);
 
   if (collection) {
@@ -604,7 +634,7 @@ async function main(): Promise<void> {
     const target = values['output-dir'] ?? (values.output ? dirname(values.output) : input === '-' ? undefined : dirname(input));
     const name = values.output ?? (input === '-' ? 'diagram' : input);
     const options: DocumentExportOptions = {
-      format: z.enum(exportFormats).parse(format), renderer: values.renderer,
+      format: z.enum(exportFormats).parse(format), renderer: values.renderer, metadata,
       baseName: basename(name, extname(name)),
       overrideNames: values.output !== undefined,
       collisions: z.enum(['number', 'error', 'overwrite']).optional().parse(values.collisions),
@@ -628,7 +658,7 @@ async function main(): Promise<void> {
     }));
     for (const row of checked.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
     if (options.format === 'scxml' || options.format === 'xmi') {
-      const settings = { ...options, metadata: values.metadata, maxExports: 1000 };
+      const settings = { ...options, maxExports: 1000 };
       const results = options.format === 'xmi'
         ? await exportXmiDocuments(checked.documentSet, { ...settings, dialect })
         : await exportScxmlDocuments(checked.documentSet, {
@@ -665,8 +695,8 @@ async function main(): Promise<void> {
   if (scxml || xmi) {
     let result: ReturnType<typeof exportScxml> | ReturnType<typeof exportXmi>;
     try {
-      result = xmi ? exportXmi(source, { dialect, metadata: values.metadata }) : exportScxml(source, {
-        profile: z.enum(scxmlProfiles).default('diagram').parse(values['scxml-profile']), metadata: values.metadata,
+      result = xmi ? exportXmi(source, { dialect, metadata }) : exportScxml(source, {
+        profile: z.enum(scxmlProfiles).default('diagram').parse(values['scxml-profile']), metadata,
       });
     } catch (error) {
       if (error instanceof DiagramError) throw new DiagramError(error.diagnostics.map(atSource));
@@ -694,7 +724,7 @@ async function main(): Promise<void> {
     throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
   const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + `.${format}`;
   const output = values.output ?? defaultOutput;
-  const image = await render(model, { renderer: values.renderer });
+  const image = await render(model, { renderer: values.renderer, metadata });
   const scale = values.scale === undefined ? 1 : Number(values.scale);
   const { data, width, height } = encodeSvgExport(image.svg, format, scale);
   await writeOutput(data, output, values.overwrite);

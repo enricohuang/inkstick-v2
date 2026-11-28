@@ -50,3 +50,24 @@ A structured or JSON copy carries its canonical model alone. A page image
 retains its complete source and model. Named document exports carry their
 document identity and the original source packet. SVG-to-PNG conversion
 preserves the source record and explicit pixel density.
+
+## CLI and MCP
+
+```sh
+node dist/cli.js render examples/sequence.ink --format png --metadata -o output/pickup.png
+node dist/cli.js extract output/pickup.png -o output/pickup.ink
+cmp examples/sequence.ink output/pickup.ink
+node dist/cli.js extract output/pickup.png --model
+```
+
+By default, `extract` writes the original source to standard output.
+Use `--expanded` for the normalized reader input, `--model` for the canonical
+JSON or `--json` for the full record. These choices are mutually exclusive.
+`--no-metadata` explicitly selects plain rendering.
+
+Call MCP `inkstick_render` with `metadata: true` to embed the record.
+`inkstick_extract({ format: 'svg', image: SVG_TEXT })` or
+`inkstick_extract({ format: 'png', image: PNG_BASE64 })` returns
+`{ ok: true, metadata }` on success. MCP accepts canonical PNG Base64 and
+limits decoded image data to 16,000,000 bytes. Extraction evaluates no
+embedded directives or script content.

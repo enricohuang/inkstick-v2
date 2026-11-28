@@ -181,7 +181,10 @@ export function extractDiagramMetadata(image: string | Uint8Array): DiagramMetad
 }
 
 export function extractSource(image: string | Uint8Array, { expanded = false } = {}): string {
-  const record = extractDiagramMetadata(image);
+  return metadataSource(extractDiagramMetadata(image), expanded);
+}
+
+export function metadataSource(record: DiagramMetadata | undefined, expanded: boolean): string {
   const source = expanded ? record?.expandedSource ?? record?.source : record?.source ?? record?.expandedSource;
   if (source === undefined) throw new ImageMetadataError('metadata-missing', 'Image has no recoverable text source.',
     'Export text with metadata enabled, or recover the canonical model from an Inkstick metadata record.');
