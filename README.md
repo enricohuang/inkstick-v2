@@ -307,6 +307,9 @@ public syntax documentation used for that reader.
 Passive constraint expression data follows selected abstract expression forms
 from the [OMG OCL 2.3.1 specification](https://www.omg.org/spec/OCL/2.3.1/About-OCL).
 
+The [inline display parser](docs/rich-text.md) implements documented Creole
+and legacy display syntax. [PlantUML Creole](https://plantuml.com/creole)
+
 [Terminal cell measurement](docs/terminal-text.md) uses Unicode 17.0.0
 East Asian Width data under the Unicode License v3, with a Western policy for
 ambiguous characters. [Pinned data and notice](third_party/unicode/PROVENANCE.md)

@@ -1,0 +1,271 @@
+import { colorHex } from './colors.js';
+
+export interface RichStyle {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  wave?: boolean;
+  underlineColor?: string;
+  strikeColor?: string;
+  waveColor?: string;
+  color?: string;
+  background?: string;
+  font?: string;
+  size?: number;
+  script?: 'sub' | 'sup';
+}
+
+export interface RichRun { text: string; style: RichStyle }
+export interface RichText { runs: RichRun[]; marked: boolean }
+
+export class RichTextError extends Error {
+  constructor(message: string, readonly offset: number, readonly hint: string, readonly unsupported = true) {
+    super(message);
+  }
+}
+
+type Decoration = 'bold' | 'italic' | 'underline' | 'strike' | 'wave';
+const maximumSize = 2_147_483_647;
+const emphasis: Readonly<Record<string, Decoration | 'font'>> = {
+  '**': 'bold', '//': 'italic', '__': 'underline', '--': 'strike', '~~': 'wave', '""': 'font',
+};
+const decorationTags: Readonly<Record<string, Decoration>> = {
+  b: 'bold', i: 'italic', u: 'underline', s: 'strike', w: 'wave',
+};
+const namedTags = new Set([...Object.keys(decorationTags), 'plain', 'color', 'back', 'font', 'size', 'sub', 'sup']);
+const markers = Object.keys(emphasis);
+const quoteEscape = /^[~*_/"<\[\]-]$/;
+const tagName = (name: string) => {
+  const normalized = name.toLowerCase();
+  return normalized === 'strike' || normalized === 'del' ? 's' : normalized;
+};
+
+function fontFamily(value: string, offset: number): string {
+  const name = value.replace(/^"(.*)"$/, '$1');
+  if (/^(?:mono|monospaced|monospace|courier(?: new)?|inkstick mono)$/i.test(name)) return 'mono';
+  if (/^(?:kalam|inkstick excalifont|excalifont|diagram)$/i.test(name)) return 'diagram';
+  if (name.length > 200)
+    throw new RichTextError('Font family names longer than 200 characters exceed the portable resource limit.', offset,
+      'Use a shorter font alias or family name.');
+  if (!name.trim() || /[\u0000-\u001f\u007f<>]/.test(name))
+    throw new RichTextError('Invalid registered font name.', offset, 'Use a nonblank font name up to 200 characters.', false);
+  return name.trim();
+}
+
+function isXmlCharacter(code: number): boolean {
+  // XML 1.0 (Fifth Edition) §2.2 defines the characters portable in SVG.
+  return code === 9 || code === 10 || code === 13 ||
+    (code >= 0x20 && code <= 0xd7ff) || (code >= 0xe000 && code <= 0xfffd) ||
+    (code >= 0x10000 && code <= 0x10ffff);
+}
+
+function fontAttributes(source: string, offset: number): RichStyle | undefined {
+  const style: RichStyle = {};
+  let remaining = source.trim();
+  while (remaining) {
+    const attribute = /^([a-zA-Z][\w]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(remaining);
+    if (!attribute) throw new RichTextError('Malformed font attributes.', offset,
+      'Use <font color="blue" size="22">text</font>.', false);
+    const name = attribute[1]!.toLowerCase();
+    const value = attribute[2] ?? attribute[3] ?? attribute[4]!;
+    switch (name) {
+      case 'color': {
+        const paint = colorHex(value);
+        if (!paint) return;
+        style.color = paint;
+        break;
+      }
+      case 'size':
+        if (/^\d+$/.test(value)) style.size = Number(value);
+        break;
+      case 'face':
+      case 'name': {
+        const family = value.replace(/&#(\d+);/g, (_, digits: string) => {
+          const code = Number(digits);
+          if (!isXmlCharacter(code)) throw new RichTextError('Invalid font-name character reference.', offset,
+            'Use a valid Unicode character reference.', false);
+          return String.fromCodePoint(code);
+        });
+        style.font = fontFamily(family, offset);
+        break;
+      }
+      default:
+        throw new RichTextError(`Font attribute "${name}" is not supported.`, offset,
+          'Use color, size and a bundled or registered font name.');
+    }
+    remaining = remaining.slice(attribute[0].length).trimStart();
+  }
+  return style;
+}
+
+function legacyStyle(body: string, offset: number): { name: string; style: RichStyle } | undefined {
+  const head = /^[a-z]+/i.exec(body)?.[0];
+  if (!head) return;
+  const name = tagName(head);
+  if (!namedTags.has(name)) return;
+  const tail = body.slice(head.length);
+  const colon = tail.startsWith(':');
+  if (tail && !colon && !/^\s/.test(tail)) return;
+  if (tail && !colon && name !== 'font' && name !== 'color') return;
+  const argument = colon ? tail.slice(1) : tail.trimStart();
+  let style: RichStyle = {};
+
+  if (name === 'plain') {
+    style = { bold: false, italic: false, underline: false, strike: false, wave: false, font: 'diagram' };
+  } else if (name === 'color' || name === 'back') {
+    const paint = colorHex(argument);
+    if (!paint) return;
+    style[name === 'color' ? 'color' : 'background'] = paint;
+  } else if (name === 'size') {
+    if (!/^\d+$/.test(argument)) return;
+    style.size = Number(argument);
+  } else if (name === 'sub' || name === 'sup') {
+    style.script = name;
+  } else if (name === 'font') {
+    if (argument && colon) style.font = fontFamily(argument, offset);
+    else if (argument) {
+      const attributes = fontAttributes(argument, offset);
+      if (!attributes) return;
+      style = attributes;
+    }
+  } else {
+    const key = decorationTags[name]!;
+    style[key] = true;
+    if (colon) {
+      const paint = colorHex(argument);
+      if (!paint) return;
+      if (key === 'underline' || key === 'strike' || key === 'wave') style[`${key}Color`] = paint;
+    }
+  }
+  if (style.size !== undefined && style.size > maximumSize)
+    throw new RichTextError('Rich-text font size exceeds the native integer range.', offset,
+      'Use an integer font size from 0 through 2147483647; export pixel and vector budgets still apply.');
+  return { name, style };
+}
+
+function hasClosingPair(source: string, marker: string, index: number): boolean {
+  for (let cursor = index; cursor < source.length && source[cursor] !== '\n'; cursor++) {
+    if (source[cursor] === '~' && source[cursor + 1] !== '~') cursor++;
+    else if (source.startsWith(marker, cursor)) return true;
+  }
+  return false;
+}
+
+function sameStyle(left: RichStyle, right: RichStyle): boolean {
+  const keys = Object.keys(left) as (keyof RichStyle)[];
+  return keys.length === Object.keys(right).length && keys.every(key => left[key] === right[key]);
+}
+
+/** PlantUML Creole, “Emphasized text”, “Escape character”, “Special characters”
+ * and “Legacy HTML” document these inline forms. See https://plantuml.com/creole. */
+export function parseRichText(source: string): RichText {
+  const runs: RichRun[] = [];
+  const stack: { name: string; previous: RichStyle }[] = [];
+  const decimals = /&#(\d+);/y;
+  let marked = false;
+  let style: RichStyle = {};
+  let lastStyle: RichStyle | undefined;
+  const append = (value: string) => {
+    if (!value) return;
+    const last = runs.at(-1);
+    if (last && (lastStyle === style || sameStyle(last.style, style))) last.text += value;
+    else runs.push({ text: value, style: { ...style } });
+    lastStyle = style;
+  };
+  const open = (name: string, change: RichStyle) => {
+    if (stack.length >= 40)
+      throw new RichTextError('Rich-text nesting exceeds 40 levels.', 0, 'Reduce nested formatting spans.');
+    stack.push({ name, previous: style });
+    style = { ...style, ...change };
+    marked = true;
+  };
+  const close = (name: string) => {
+    for (let index = stack.length - 1; index >= 0; index--) {
+      if (stack[index]!.name !== name) continue;
+      // Closing an outer span retires every nested span inside it.
+      style = stack[index]!.previous;
+      stack.length = index;
+      marked = true;
+      return true;
+    }
+    return false;
+  };
+
+  for (let index = 0; index < source.length;) {
+    const character = source[index]!;
+    const pair = source.slice(index, index + 2);
+    if (character === '~' && pair !== '~~' && quoteEscape.test(source[index + 1] ?? '')) {
+      append(source[index + 1]!);
+      marked = true;
+      index += 2;
+      continue;
+    }
+
+    if (character === '<') {
+      const end = source.indexOf('>', index + 1);
+      if (end >= 0) {
+        const body = source.slice(index + 1, end);
+        const reference = /^U\+([0-9a-fA-F]{1,6})$/.exec(body);
+        if (reference) {
+          const code = Number.parseInt(reference[1]!, 16);
+          if (isXmlCharacter(code)) {
+            append(String.fromCodePoint(code));
+            marked = true;
+            index = end + 1;
+            continue;
+          }
+        }
+        const tag = body.startsWith('/') ? undefined : legacyStyle(body, index);
+        if (tag) {
+          open(tag.name, tag.style);
+          index = end + 1;
+          continue;
+        }
+        if (body.startsWith('/') && close(tagName(body.slice(1)))) {
+          index = end + 1;
+          continue;
+        }
+        // An unknown outer <...> can enclose a valid display span.
+        if (!body.includes('<') && !markers.some(marker => body.includes(marker))) {
+          append(source.slice(index, end + 1));
+          index = end + 1;
+          continue;
+        }
+      }
+    }
+
+    if (character === '&') {
+      decimals.lastIndex = index;
+      const entity = decimals.exec(source);
+      if (entity && isXmlCharacter(Number(entity[1]))) {
+        append(String.fromCodePoint(Number(entity[1])));
+        marked = true;
+        index = decimals.lastIndex;
+        continue;
+      }
+    }
+
+    const marker = emphasis[pair];
+    if (marker) {
+      if (close(pair)) {
+        index += 2;
+        continue;
+      }
+      // Paired Creole emphasis opens only when the closing pair is on
+      // this line. Legacy tags may carry a style through a newline.
+      if (hasClosingPair(source, pair, index + 2)) {
+        open(pair, marker === 'font' ? { font: 'mono' } : { [marker]: true });
+        index += 2;
+        continue;
+      }
+    }
+    append(character);
+    index++;
+  }
+  return { runs, marked };
+}
+
+export function richPlainText(source: string): string {
+  return parseRichText(source).runs.map(run => run.text).join('');
+}

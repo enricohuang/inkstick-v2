@@ -428,3 +428,5 @@ export {
   exportXmiDocuments, iterateXmiDocuments, type XmiDocumentOptions, type XmiDocumentResult,
 } from './export/documents.js';
 export * from './export/xmi.js';
+
+export { parseRichText, richPlainText, RichTextError, type RichRun, type RichStyle, type RichText } from './rich-text.js';
