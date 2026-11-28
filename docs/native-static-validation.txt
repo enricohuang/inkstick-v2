@@ -33,3 +33,14 @@ diagnostics and work. NativeValidatedWorkspaceRepository applies those
 same facets to candidate transactions and commits a revision after every
 facet passes. Application bindings retain one active base role per
 stereotype instance, even when definitions offer several candidates.
+
+LOCAL VALIDATION ARTIFACTS
+
+    node examples/semantic/parcel-static-validation.mjs --bundle
+
+prepareNativeStaticValidationArtifacts emits canonical workspace.json,
+validation.json and a manifest with independent UTF-8 byte counts and
+SHA-256 hashes. A refused validation returns its diagnostic report.
+The pinned source guide maps the selected facets to normative UML
+sections and code locations in a source checkout.
+schema/semantic/static-validation-facets-v1.json

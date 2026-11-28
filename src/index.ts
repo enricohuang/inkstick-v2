@@ -366,3 +366,7 @@ export {
   type NativeStaticValidationOptions, type NativeStaticValidationSuccess, type NativeStaticValidationFailure,
   type NativeStaticValidationReport,
 } from './semantic/static-validation.js';
+export {
+  prepareNativeStaticValidationArtifacts, getNativeStaticValidationCapabilities,
+  type NativeStaticValidationManifest, type NativeStaticValidationArtifacts,
+} from './semantic/static-validation-artifacts.js';

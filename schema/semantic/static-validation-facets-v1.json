@@ -1,0 +1,61 @@
+{
+  "format": "inkstick.static-validation-facets",
+  "version": 1,
+  "nativeVersion": "2.5.1",
+  "fullModelValidation": false,
+  "sources": [
+    {
+      "id": "formal/17-12-05",
+      "url": "https://www.omg.org/spec/UML/2.5.1/PDF",
+      "sha256": "416b57e1933780eb48bd60fe513e031da220c28a521bdd334a366bebc78a463e"
+    },
+    {
+      "id": "ptc/18-01-01",
+      "url": "https://www.omg.org/spec/UML/20161101/UML.xmi",
+      "sha256": "e8166c91f51b8a0c015a90101b83d2249d03252e9f9a500a6511654347804f21"
+    }
+  ],
+  "facets": [
+    {
+      "id": "canonical-identities",
+      "boundary": "Inkstick requires qualified resource and element IDs and unique IDs inside each resource.",
+      "implementation": "src/semantic/resources.ts"
+    },
+    {
+      "id": "native-admission-and-view-bindings",
+      "umlSections": ["7", "B.2.2"],
+      "boundary": "Stored properties, references and composite owners resolve through the native metadata. View occurrence binding keeps its own placement tree.",
+      "implementation": "src/semantic/workspace.ts"
+    },
+    {
+      "id": "literal-multiplicities",
+      "umlSections": ["7.5.3.2", "7.8.8", "8.6.9", "8.6.14"],
+      "boundary": "Validate supported exact literal bounds after reference and ownership admission.",
+      "implementation": "src/semantic/multiplicity.ts"
+    },
+    {
+      "id": "introduced-redefinitions",
+      "umlSections": ["9.9.17.7", "9.9.18"],
+      "boundary": "Check supported redefinition references of Properties and Operations.",
+      "implementation": "src/semantic/redefinitions.ts"
+    },
+    {
+      "id": "profile-definitions",
+      "umlSections": ["12.3.3.6", "12.3.3.7", "12.4.9.6"],
+      "boundary": "Check selected Profile definitions, Extension targets and base role multiplicities.",
+      "implementation": "src/semantic/profiles.ts"
+    },
+    {
+      "id": "complete-profile-applications",
+      "umlSections": ["12.3.4", "12.4.9.6"],
+      "boundary": "Check required applications and selected tag values. Each instance selects one active base role.",
+      "implementation": "src/semantic/profile-applications.ts"
+    },
+    {
+      "id": "selected-behavioral-projections",
+      "umlSections": ["14.2.4", "15", "17"],
+      "boundary": "Select explicit native Activity, StateMachine, Sequence and Timing roots. Preserve source limitations alongside the selected results.",
+      "implementation": "src/semantic/static-workspace.ts"
+    }
+  ]
+}

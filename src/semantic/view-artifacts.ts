@@ -44,7 +44,7 @@ export type NativeViewArtifactOptions = NativeClassRenderOptions & {
 };
 
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
-function artifact(fileName: string, mimeType: string, data: string | Uint8Array): NativeViewArtifact {
+export function createNativeArtifact(fileName: string, mimeType: string, data: string | Uint8Array): NativeViewArtifact {
   const bytes = typeof data === 'string' ? Buffer.from(data, 'utf8') : Buffer.from(data);
   return {
     fileName, mimeType,
@@ -82,16 +82,16 @@ export function packNativeViewArtifacts(
 ): NativeViewArtifactSet {
   const { projection, image, umlDi } = result;
   const files = [
-    artifact('view.' + format, format === 'svg' ? 'image/svg+xml' : 'image/png',
+    createNativeArtifact('view.' + format, format === 'svg' ? 'image/svg+xml' : 'image/png',
       format === 'svg' ? image.svg : svgToPng(image.svg)),
-    artifact('workspace.json', 'application/json', serializeUmlWorkspaceJson(projection.workspace)),
-    artifact('projection.json', 'application/json', json(projection)),
+    createNativeArtifact('workspace.json', 'application/json', serializeUmlWorkspaceJson(projection.workspace)),
+    createNativeArtifact('projection.json', 'application/json', json(projection)),
   ];
   let diagramReceipt: NativeViewArtifactManifest['umlDi'];
   if (umlDi) {
     const { document, ...bindings } = umlDi;
-    files.push(artifact('diagram.json', 'application/json', serializeUmlDiagramJson(document)),
-      artifact('diagram-bindings.json', 'application/json', json(bindings)));
+    files.push(createNativeArtifact('diagram.json', 'application/json', serializeUmlDiagramJson(document)),
+      createNativeArtifact('diagram-bindings.json', 'application/json', json(bindings)));
     const { diagram, sourceFacets, validation, work } = bindings;
     diagramReceipt = { diagram, sourceFacets, validation, work };
   }
@@ -105,6 +105,6 @@ export function packNativeViewArtifacts(
   };
   // The manifest covers the other artifacts. A self-hash would depend on
   // the bytes used to record its own hash.
-  files.push(artifact('manifest.json', 'application/json', json(manifest)));
+  files.push(createNativeArtifact('manifest.json', 'application/json', json(manifest)));
   return immutableData({ manifest, files });
 }
