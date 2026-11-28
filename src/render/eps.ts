@@ -4,10 +4,12 @@ import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { svgBundledFontNotices, svgBundledFonts, svgFontFamily } from './svg-fonts.js';
 import { pathBounds, readSvgPath, rectangle, svgShape, type Segment } from './svg-path.js';
 import {
-  apply, children, compose, finite, identity, readStaticSvg, svgLength, svgNumbers, svgStyle, svgTransform, svgViewport, translate,
-  type Matrix, type Point, type SvgStyle,
+  children, compose, identity, readStaticSvg, svgLength, svgNumbers, svgStyle, svgTransform, svgViewport, translate,
+  type Matrix, type SvgStyle,
 } from './svg-scene.js';
 import { svgPhysicalViewport } from './svg-viewport.js';
+import { EpsFonts } from './eps-fonts.js';
+import { postscriptNumber as number, postscriptOperands as operands, postscriptPath as pathCode } from './postscript.js';
 
 export interface EpsViewport {
   width: number;
@@ -18,6 +20,7 @@ export interface EpsViewport {
   units: 'PostScript points (1/72 inch)';
 }
 export const maxEpsPagePoints = 14_400;
+export interface EpsOptions { text?: 'outlines' | 'selectable' }
 
 /** Apply authored pixel density to the measured dimensions before rounding DSC bounds. */
 export function svgEpsViewport(svg: string): EpsViewport {
@@ -39,35 +42,6 @@ interface Context {
 const suppressed = new Set(['defs', 'style', 'metadata', 'title', 'desc', 'script', 'clipPath', 'linearGradient', 'radialGradient']);
 const groups = new Set(['svg', 'symbol', 'a', 'g']);
 
-function number(value: number): string {
-  finite(value);
-  // PostScript literals use capital E for exponents. Round-trip exact decimal
-  // coordinates with an ordinary decimal expansion for older EPS readers.
-  const [mantissa, exponent] = String(value).toLowerCase().split('e');
-  if (exponent === undefined) return mantissa!;
-  const digits = mantissa!.replace('-', '').replace('.', '');
-  const offset = mantissa!.replace('-', '').split('.')[0]!.length + Number(exponent);
-  const sign = value < 0 ? '-' : '';
-  if (offset <= 0) return sign + '0.' + '0'.repeat(-offset) + digits;
-  if (offset >= digits.length) return sign + digits + '0'.repeat(offset - digits.length);
-  return sign + digits.slice(0, offset) + '.' + digits.slice(offset);
-}
-const operands = (values: readonly number[]) => values.map(number).join(' ');
-
-// Adobe PostScript Language Reference 3rd ed. §§4.3 and 4.4.1. The CTM is
-// applied as each path is built. Only validated numeric operands reach it.
-// https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
-function pathCode(segments: readonly Segment[], matrix: Matrix = identity): string {
-  const point = (end: Point) => operands(apply(end, matrix));
-  return 'newpath\n' + segments.map(segment => {
-    switch (segment.kind) {
-      case 'close': return 'closepath';
-      case 'move': return `${point(segment.end)} moveto`;
-      case 'line': return `${point(segment.end)} lineto`;
-      case 'cubic': return `${point(segment.first)} ${point(segment.second)} ${point(segment.end)} curveto`;
-    }
-  }).join('\n');
-}
 const concat = (matrix: Matrix) => `[${operands(matrix)}] concat`;
 
 function rgb(value: string, current = 'black'): number[] | undefined {
@@ -96,7 +70,7 @@ class EpsWriter {
   private readonly active = new Set<Element>();
   private visits = 0;
 
-  constructor(private readonly root: Element) {
+  constructor(private readonly root: Element, private readonly fontSubsets?: EpsFonts) {
     for (const element of [root, ...Array.from(root.getElementsByTagName('*'))]) {
       if (element.hasAttribute('id')) this.ids.set(element.getAttribute('id')!, element);
       if (element.localName === 'style' && (element.textContent ?? '').replace(/@font-face\s*\{[^{}]*\}/g, '').trim())
@@ -177,11 +151,24 @@ class EpsWriter {
     let x = svgLength(style.x, 0) - (align === 'middle' ? width / 2 : align === 'end' ? width : 0);
     let y = svgLength(style.y, 0);
     const italic = style['font-style'] === 'italic' ? Math.tan(Math.PI / 15) * scale : 0;
+    const fillOpacity = svgLength(style['fill-opacity'], 1);
+    const selectableFill = this.fontSubsets && fillOpacity > 0 ? rgb(style.fill ?? 'black', style.color) : undefined;
+    const strokeStyle = { ...style, fill: 'none' };
+    const strokeFirst = style['paint-order']?.trimStart().startsWith('stroke');
     for (const [index, glyph] of run.glyphs.entries()) {
       const { xAdvance, yAdvance, xOffset, yOffset } = run.positions[index]!;
-      if (glyph.path.commands.length) {
-        const matrix: Matrix = [scale, 0, italic, -scale, x + xOffset * scale, y - yOffset * scale];
-        this.paint(style, pathCode(readSvgPath(glyph.path.toSVG()), matrix));
+      const left = x + xOffset * scale, baseline = y - yOffset * scale;
+      const path = glyph.path.commands.length ? readSvgPath(glyph.path.toSVG()) : [];
+      if (selectableFill) {
+        if (fillOpacity < 1) throw unsupportedComposition();
+        const outline = path.length && style.stroke && style.stroke !== 'none'
+          ? pathCode(path, [scale, 0, italic, -scale, left, baseline]) : undefined;
+        if (outline && strokeFirst) this.paint(strokeStyle, outline);
+        this.output.push(`${operands(selectableFill)} setrgbcolor`,
+          this.fontSubsets!.show(family, font, glyph, path, [size, 0, italic * font.unitsPerEm, -size, 0, 0], left, baseline));
+        if (outline && !strokeFirst) this.paint(strokeStyle, outline);
+      } else if (path.length) {
+        this.paint(style, pathCode(path, [scale, 0, italic, -scale, left, baseline]));
       }
       x += xAdvance * scale;
       y -= yAdvance * scale;
@@ -248,10 +235,13 @@ function commentRecord(name: string, value: string): string {
 /** Adobe EPSF 3.0, Tech Note 5002 §§2.1 and 2.6. A single encapsulated
  * page has declared bounds and restores the including page's graphics state.
  * https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf */
-export function svgToEps(svg: string): string {
+export function svgToEps(svg: string, options: EpsOptions = {}): string {
+  const mode = options.text ?? 'outlines';
+  if (mode !== 'outlines' && mode !== 'selectable') throw new RangeError('EPS text must be outlines or selectable.');
+  const fonts = mode === 'selectable' ? new EpsFonts() : undefined;
   const viewport = svgEpsViewport(svg);
   const root = readStaticSvg(svg);
-  const writer = new EpsWriter(root);
+  const writer = new EpsWriter(root, fonts);
   const { width, height, svgWidth, svgHeight, dpi } = viewport;
   writer.write(root, { width: svgWidth, height: svgHeight, style: {} });
   const title = children(root).find(item => item.localName === 'title')?.textContent ?? 'Inkstick diagram';
@@ -264,9 +254,10 @@ export function svgToEps(svg: string): string {
     '%%LanguageLevel: 3', '%%Pages: 1', '%%DocumentData: Clean7Bit', '%%EndComments',
     commentRecord('Title', title), commentRecord('Description', description), commentRecord('Notices', svgBundledFontNotices()),
     ...(metadata ? [commentRecord('Metadata', JSON.stringify(metadata))] : []),
-    '% Inkstick-Text: outlines', '% Inkstick-Compositing-Islands: 0',
+    `% Inkstick-Text: ${mode}`, '% Inkstick-Compositing-Islands: 0',
+    '%%BeginProlog', '/inkstickSave save def', '12 dict begin', ...(fonts?.definitions() ?? []), '%%EndProlog',
     '%%Page: 1 1', 'gsave', `0 ${number(height)} translate ${number(scale)} ${number(-scale)} scale`,
-    pathCode(rectangle(0, 0, svgWidth, svgHeight)), 'clip newpath', ...writer.output, 'grestore', 'showpage', '%%Trailer', '%%EOF', '',
+    pathCode(rectangle(0, 0, svgWidth, svgHeight)), 'clip newpath', ...writer.output, 'grestore', 'end', 'inkstickSave restore', 'showpage', '%%Trailer', '%%EOF', '',
   ].join('\n');
   if (Buffer.byteLength(result) > maxImageBytes) throw new RangeError('EPS output exceeds 128 million bytes. Use page tiles or fewer resources.');
   return result;

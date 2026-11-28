@@ -7,7 +7,7 @@ also carries their notices and retains the authored print density.
 ```sh
 mkdir -p output
 node examples/print-eps.mjs > output/parcel.eps
-node examples/print-eps.mjs excalidraw > output/parcel-sketch.eps
+node examples/print-eps.mjs excalidraw selectable > output/parcel-sketch.eps
 ```
 
 ```js
@@ -27,3 +27,8 @@ by `renderPage`.
 The encoder supports static opaque shapes, clip paths and measured text.
 It uses EPSF 3.0 page bounds and restores the including page's graphics
 state. [Adobe EPSF 3.0, Tech Note 5002, §2](https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf)
+
+Use `{ text: "selectable" }` as the second argument to retain a text layer
+in converters that support PostScript Type 3 fonts. Glyphs are embedded as
+bounded subsets of the same bundled outlines. The default `"outlines"` mode
+writes paths for every visible glyph. [PostScript Language Reference, 3rd ed., §5.7](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf)
