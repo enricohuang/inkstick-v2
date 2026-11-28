@@ -1,11 +1,12 @@
 import { backgroundValue } from './text-colors.js';
-import { annotationFramePaint, annotationRole, type AnnotationRole } from './text-annotation-paint.js';
+import { annotationFramePaint, annotationRole, annotationRoles, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
-import { annotationFontStyle } from './text-annotation-typography.js';
+import { annotationFontSize, annotationFontStyle } from './text-annotation-typography.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type PageStyle, type StyleRule, type TextStyle } from './model.js';
 import type { SourceMap } from './text-source.js';
+import type { TextDocumentAnnotations } from './text-document-annotations.js';
 
 const styleOpen = /^<style>/i;
 const styleClose = /^<\/style>/i;
@@ -58,6 +59,7 @@ export class TextPageStyles {
   readonly diagnostics: Diagnostic[] = [];
   error?: Diagnostic;
   private readonly border: TextPageBorder;
+  private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
     private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings } = {}) {
@@ -134,9 +136,10 @@ export class TextPageStyles {
     return end;
   }
 
-  finish(): { styleRules?: StyleRule[]; pageStyle?: PageStyle } {
+  finish(type: DiagramType, annotations: TextDocumentAnnotations['fields']): { styleRules?: StyleRule[]; pageStyle?: PageStyle } {
     const border = this.border.finish();
     this.error = this.border.error;
+    if (!this.error) this.checkFontSizes(type, annotations);
     return {
       ...(this.rules.length && { styleRules: this.rules }),
       ...(border && { pageStyle: { border } }),
@@ -172,7 +175,8 @@ export class TextPageStyles {
         return;
       }
       const property = key.toLowerCase();
-      if (property === 'fontcolor' || property === 'fontstyle') this.assignAnnotationTypography(role, property, value, location, valueLocation, family);
+      if (property === 'fontcolor' || property === 'fontstyle' || property === 'fontsize')
+        this.assignAnnotationTypography(role, property, value, location, valueLocation, family);
       else this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
       return;
     }
@@ -228,9 +232,10 @@ export class TextPageStyles {
     }
   }
 
-  private assignAnnotationTypography(target: AnnotationRole, property: 'fontcolor' | 'fontstyle', value: string, location: SourceLocation,
+  private assignAnnotationTypography(target: AnnotationRole, property: 'fontcolor' | 'fontstyle' | 'fontsize', value: string, location: SourceLocation,
     valueLocation: SourceLocation, family?: readonly DiagramType[]): void {
     let text: TextStyle;
+    let overflow = false;
     if (property === 'fontcolor') {
       const parsed = annotationFontColor(value);
       if ('error' in parsed) {
@@ -239,16 +244,41 @@ export class TextPageStyles {
       }
       if (parsed.warning) this.warning(parsed.warning, location);
       text = { color: parsed.color };
-    } else {
+    } else if (property === 'fontstyle') {
       const parsed = annotationFontStyle(value);
       if (parsed.warning) this.warning(parsed.warning, location);
       text = parsed.text;
+    } else {
+      const parsed = annotationFontSize(value);
+      if (parsed.warning) this.warning(parsed.warning, location);
+      overflow = parsed.overflow ?? false;
+      text = parsed.text;
     }
+    const generated: StyleRule[] = [];
     for (const diagram of family ?? [undefined]) {
-      const path = this.recordRule({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) },
-        style: { text } }, location);
+      const rule: StyleRule = { selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style: { text } };
+      const path = this.recordRule(rule, location);
+      generated.push(rule);
       this.map[`${path}.style.text`] = valueLocation;
       for (const field of Object.keys(text)) this.map[`${path}.style.text.${field}`] = valueLocation;
+    }
+    if (overflow) this.overflowingFontSizes.set(location, generated);
+  }
+
+  /** Native FontSize overflow matters only when a present annotation
+   * reads the winning rule. Keep replaced and wrong-family values inert. */
+  private checkFontSizes(type: DiagramType, annotations: TextDocumentAnnotations['fields']): void {
+    if (!this.overflowingFontSizes.size) return;
+    const selected = new Set(annotationRoles.filter(role => annotations[role]).map(role => this.rules.filter(rule =>
+      rule.selector.target === role && (!rule.selector.diagram || rule.selector.diagram === type)
+      && 'text' in rule.style && rule.style.text?.size !== undefined).at(-1)));
+    for (const [location, rules] of this.overflowingFontSizes) {
+      if (rules.some(rule => selected.has(rule))) {
+        this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', location,
+          'Use digits whose concatenated value is at most 2147483647.');
+        return;
+      }
+      this.warning('This overflowing FontSize is unused or replaced before a matching annotation consumes it.', location);
     }
   }
 

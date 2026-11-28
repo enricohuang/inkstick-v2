@@ -315,7 +315,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   }
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
-  const documentStyle = pageStyles.finish();
+  const documentStyle = pageStyles.finish('sequence', annotations.fields);
   const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, frames.reverse().map(({ event, path, location }) =>
     withSourceContext({
       severity: 'warning', code: 'sequence-implicit-fragment-end', path, location,

@@ -2,7 +2,7 @@ import { colorHex } from './colors.js';
 import type { FrameStyle } from './model.js';
 import { backgroundValue } from './text-colors.js';
 
-const annotationRoles = ['title', 'header', 'footer', 'caption', 'legend'] as const;
+export const annotationRoles = ['title', 'header', 'footer', 'caption', 'legend'] as const;
 export type AnnotationRole = typeof annotationRoles[number];
 
 export function annotationRole(name: string): name is AnnotationRole {

@@ -226,7 +226,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }, lines));
   }
   const exportOptions = sizing.finish();
-  const documentStyle = pageStyles.finish();
+  const documentStyle = pageStyles.finish(type, annotations.fields);
   diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };

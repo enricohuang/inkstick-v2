@@ -210,3 +210,15 @@ npm run examples -- document-weights-source
 ```
 
 [Compact font weight example](../examples/document-weights-source.ink)
+
+Use an unsigned integer for compact `FontSize`. Source values retain
+their ASCII digits, so a decimal or a unit can change the intended size.
+Values without digits use 14 pixels. A size of zero keeps the row and
+hides its ordinary glyphs. A matching, winning value above 2147483647
+is a source error. [PlantUML stylesheet properties](https://plantuml.com/style-evolution)
+
+```sh
+npm run examples -- document-sizes-source
+```
+
+[Compact font size example](../examples/document-sizes-source.ink)
