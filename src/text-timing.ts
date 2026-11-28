@@ -7,6 +7,7 @@ import { TextPageStyles } from './text-page-style.js';
 import { opensClassifierMembers, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
 import { structuralDisplay } from './text-structural-ends.js';
 import { isTimingCoordinate, TextTimingCoordinates, timingAnchor } from './text-timing-coordinates.js';
+import { readTimingHighlight } from './text-timing-highlights.js';
 import { readTimingLink, timingTrackReference } from './text-timing-links.js';
 import { addTimingNote, readTimingNote, splitTimingStateCaption } from './text-timing-notes.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
@@ -184,6 +185,13 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
     const link = readTimingLink(value, at, coordinates, selected, name => tracks.has(name), input, map);
     if (link === 'handled') continue;
     if (link) return fail(link.message, link.hint, link.code, { ...at, column: at.column + link.index });
+    const marked = readTimingHighlight(value, at, coordinates, map, input.highlights?.length ?? 0);
+    if (marked) {
+      if ('message' in marked) return fail(marked.message, marked.hint, marked.code, marked.location);
+      (input.highlights ??= []).push(marked.highlight);
+      warnings.push(...marked.diagnostics);
+      continue;
+    }
     const note = readTimingNote(lines, index, value, at, coordinates.cursor ?? 0, name => tracks.get(name)?.track.mode);
     if (note) {
       if ('message' in note) return fail(note.message, note.hint, 'text-syntax', { ...at, column: note.column });

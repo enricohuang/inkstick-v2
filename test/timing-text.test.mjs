@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { compileText, parseDocumentSet, parseText, render, timingValueAt, validate } from '@inkstick/core';
+import { compileText, diagram, parseDocumentSet, parseText, render, timingValueAt, validate } from '@inkstick/core';
 
 const text = (...lines) => lines.join('\n');
 const fixture = await readFile(new URL('../examples/timing-categorical.ink', import.meta.url), 'utf8');
@@ -287,4 +287,94 @@ test('the inspection example draws folded notes and plain point captions separat
     assert.match(svg, /data-timing-note-shape="folded"/);
     assert.match(svg, /data-timing-note-shape="plain"/);
   }
+});
+
+test('highlight endpoints observe the same cursor without advancing it or adding ticks', () => {
+  const source = text('robust A', 'manual time-axis', '@3', 'highlight +2 to +8 : inspection', 'A is Ready');
+  const model = parseText(source);
+  assert.deepEqual(model.highlights, [{ from: 5, to: 11, label: 'inspection' }]);
+  assert.equal(model.startTime, 3);
+  assert.equal(model.duration, 8);
+  assert.equal(model.tracks[0].initial, 'Ready');
+  assert.deepEqual(model.timeTicks, [{ at: 3 }]);
+});
+
+test('reversed compact highlights normalize the range and retain authored token origins', () => {
+  const result = compileText(text('robust A', '  highlight 7 to 2 : review'));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.input.highlights, [{ from: 2, to: 7, label: 'review' }]);
+  assert.equal(result.input.startTime, 2);
+  assert.equal(result.diagnostics[0].code, 'timing-highlight-order');
+  assert.deepEqual(result.sourceMap['highlights.0.from'], { line: 2, column: 13 });
+  assert.deepEqual(result.sourceMap['highlights.0.to'], { line: 2, column: 18 });
+});
+
+test('an instant highlight keeps its boundary and caption in both backends', async () => {
+  const source = text('robust A', 'highlight 3 to 3 : calibrate');
+  const result = compileText(source);
+  assert.equal(result.diagnostics[0].code, 'text-native-render-failure');
+  for (const renderer of ['inkstick', 'excalidraw']) {
+    const { layout, svg } = await render(source, { renderer });
+    assert.equal(layout.highlights[0].from, layout.highlights[0].to);
+    assert.match(svg, /data-timing-highlight="0" data-from="3" data-to="3"/);
+    assert.match(svg, /calibrate/);
+  }
+});
+
+test('source highlight gradients and boundary literals map independently', () => {
+  const source = text('robust A', 'highlight 0 to 6 #yellow|lightblue;line.dotted:teal : observe');
+  const result = compileText(source);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.input.highlights[0].style, {
+    background: { kind: 'linear-gradient', from: 'yellow', to: 'lightblue', direction: 'horizontal' }, color: '#008080',
+  });
+  assert.equal(result.diagnostics[0].code, 'timing-paint-ignored');
+});
+
+test('invalid highlight sources use the anchor, paint, or caption token locations', () => {
+  for (const [row, code, column] of [
+    ['highlight :unknown to 7', 'text-syntax', 11],
+    ['highlight 0 to 7 #unknown : test', 'text-syntax', 18],
+    ['highlight 0 to 7 #back:pink;line:red:test', 'text-syntax', 37],
+  ]) {
+    const result = compileText(text('robust A', row));
+    assert.equal(result.ok, false);
+    assert.equal(result.diagnostics[0].code, code);
+    assert.deepEqual(result.diagnostics[0].location, { line: 2, column });
+  }
+});
+
+test('source, JSON and builder use the same highlight geometry and paint', async () => {
+  const source = text('robust "Fan" as fan', '@0', 'fan is Cooling', 'highlight 1 to 5 #pink;line:teal : observe', '@6');
+  const parsed = parseText(source);
+  const built = diagram('timing', { duration: 6 }).track('fan', 'Fan', ['Cooling'], 'Cooling')
+    .highlight({ from: 1, to: 5, label: 'observe', style: { background: 'pink', color: '#008080' } });
+  const { svg } = await render(source);
+  assert.equal(svg, (await render(parsed)).svg);
+  assert.equal(svg, (await render(built)).svg);
+  assert.match(svg, /stroke="#008080"/);
+});
+
+test('canonical ranges reject out-of-window and reversed boundaries with their field paths', () => {
+  const model = parseText(text('robust A', '@0', 'A is Ready', '@6'));
+  const result = validate({ ...model, highlights: [{ from: 4, to: -1, label: 'bad' }] });
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.diagnostics.map(({ code, path }) => [code, path]), [
+    ['time-range', 'highlights.0.to'], ['time-order', 'highlights.0.to'],
+  ]);
+});
+
+test('the runnable highlight example paints ordered underlays and measures intersecting captions', async () => {
+  const source = await readFile(new URL('../examples/timing-windows.ink', import.meta.url), 'utf8');
+  for (const renderer of ['inkstick', 'excalidraw']) {
+    const { layout, svg } = await render(source, { renderer });
+    assert.ok(svg.indexOf('data-timing-highlight="0"') < svg.indexOf('data-track="pressure"'));
+    assert.match(svg, /Pressure rise/);
+    assert.match(svg, /Observe stable pressure/);
+    assert.ok(layout.highlights[1].to > layout.highlights[0].to);
+  }
+  const crowded = text('robust A', '@10', 'highlight 0 to .1 : Pressure rises', 'highlight 0 to .2 : Pressure confirmed');
+  const { layout } = await render(crowded);
+  assert.notEqual(layout.highlights[0].label.y, layout.highlights[1].label.y);
+  assert.ok(layout.highlights.every(mark => mark.label.y < layout.tracks[0].top));
 });

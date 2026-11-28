@@ -487,6 +487,11 @@ export const TimingNoteSchema = TimingPointSchema.extend({
 export type TimingNote = z.infer<typeof TimingNoteSchema>;
 export const TimingTickSchema = z.strictObject({ at: z.number(), label: text.optional() });
 export type TimingTick = z.infer<typeof TimingTickSchema>;
+export const TimingHighlightSchema = z.strictObject({
+  from: z.number(), to: z.number(), label: text.default(''),
+  style: FrameStyleSchema.extend({ hidden: z.boolean().optional() }).optional(),
+}).meta({ id: 'TimingHighlight' });
+export type TimingHighlight = z.infer<typeof TimingHighlightSchema>;
 export const TimingSchema = z.strictObject({
   ...common,
   type: z.literal('timing'),
@@ -500,7 +505,7 @@ export const TimingSchema = z.strictObject({
   constraints: z.array(z.strictObject({ from: TimingPointSchema, to: TimingPointSchema, label: text })).default([]),
   messages: z.array(TimingMessageSchema).default([]),
   notes: z.array(TimingNoteSchema).default([]),
-  highlights: z.tuple([]).default([]),
+  highlights: z.array(TimingHighlightSchema).default([]),
 });
 export type TimingDiagram = z.infer<typeof TimingSchema>;
 export type TimingInput = z.input<typeof TimingSchema>;

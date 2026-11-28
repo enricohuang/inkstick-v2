@@ -252,6 +252,12 @@ starts with `note top of alarm` or `note bottom of alarm` and closes with
 state in quotes. Run `npm run examples -- timing-inspection` for the
 [cooling inspection](../examples/timing-inspection.ink).
 
+Use `highlight :start to :stable #aliceblue : Pressure rise` to mark a period.
+For independent fill and boundary colors, use `#back:aliceblue;line:steelblue`.
+In JSON use `highlights` with `from`, `to`, and optional `label` and `style`.
+Run `npm run examples -- timing-windows` for the
+[pump acceptance windows](../examples/timing-windows.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

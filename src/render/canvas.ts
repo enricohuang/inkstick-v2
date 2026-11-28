@@ -6,7 +6,7 @@ import { svgBackgroundPaint } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { documentPattern } from './document-pattern.js';
-import type { BackgroundPaint, FrameStyle, TextColor, TextFormat, TextStyle } from '../model.js';
+import type { BackgroundPaint, FrameStyle, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { styledCaption } from './rich-layout.js';
@@ -172,14 +172,22 @@ export class Canvas {
     this.line([{ x, y: y + 18 }, { x: x + width, y: y + 18 }], `${key}:tab`);
   }
 
-  line(points: Point[], key: string, dashed = false): void {
+  line(points: Point[], key: string, dashed = false, style?: PageBorder): void {
     const vertices = points.map(({ x, y }): [number, number] => [x, y]);
     const xs = points.map(point => point.x);
     const ys = points.map(point => point.y);
     const width = Math.max(...xs) - Math.min(...xs);
     const height = Math.max(...ys) - Math.min(...ys);
-    const dash = dashed ? { strokeLineDash: [6, 5], disableMultiStroke: true } : {};
-    this.draw(this.generator.linearPath(vertices, this.options(key, { type: 'line', width, height }, dash)));
+    const lineDash = style?.dash !== undefined || style?.line !== undefined ? pageBorderDash(style) : (dashed ? [6, 5] : undefined);
+    const stroke = style?.strokeGradient ?? style?.color;
+    const draw = this.options(key, { type: 'line', width, height }, {
+      ...(lineDash && { strokeLineDash: lineDash, disableMultiStroke: true }),
+      ...(stroke !== undefined && { stroke: this.paint(stroke) }),
+      ...(style?.roughness !== undefined && { roughness: style.roughness }),
+      ...(style?.width !== undefined && { strokeWidth: style.width }),
+    });
+    if (style?.dash) draw.strokeLineDash = lineDash;
+    this.draw(this.generator.linearPath(vertices, draw));
   }
 
   arrow(points: Point[], marker: Marker, key: string, dashed = false): void {

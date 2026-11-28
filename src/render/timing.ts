@@ -54,6 +54,12 @@ interface TimingTickLayout {
   caption?: { x: number; y: number; lines: string[] };
 }
 
+interface TimingHighlightLayout {
+  from: number;
+  to: number;
+  label: { lines: string[]; x: number; y: number; width: number };
+}
+
 export interface TimingLayout {
   width: number;
   height: number;
@@ -70,6 +76,7 @@ export interface TimingLayout {
   notes?: TimingNoteLayout[];
   constraints: TimingCaption[];
   messages: TimingCaption[];
+  highlights?: TimingHighlightLayout[];
 }
 
 export function layoutTiming(diagram: TimingDiagram, options: RenderOptions = {}): TimingLayout {
@@ -108,6 +115,15 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     sameTrackMessages.set(event.from.track, list);
   }
   const messageLoops = new Map<number, { y: number; lines: string[] }>();
+  const highlights: TimingHighlightLayout[] = diagram.highlights.map(highlight => {
+    const from = xAt(highlight.from), to = xAt(highlight.to);
+    const lines = highlight.label ? wrapMeasured(highlight.label, 200, text, 15) : [];
+    const width = Math.max(0, ...lines.map(line => text.measure(line, 15) + 12));
+    return { from, to, label: { lines, width, x: Math.max(12, (from + to - width) / 2), y: 24 } };
+  });
+  const highlightCaptions = highlights.filter(item => item.label.lines.length).map(item => item.label);
+  const highlightBands = timingLabelBands(highlightCaptions.map(label => ({ ...label, height: label.lines.length * LINE_HEIGHT })), 6);
+  highlightCaptions.forEach((label, index) => { label.y += highlightBands.offsets[index]!; });
   const notes: TimingNoteLayout[] = [];
   const notesFor = (track: string, position: TimingNote['position']) => {
     const boxes = (notesByTrack.get(track) ?? []).filter(item => item.note.position === position).map(({ note, index }) => {
@@ -120,7 +136,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     });
     return { boxes, bands: timingLabelBands(boxes, 8) };
   };
-  let y = 24;
+  let y = 24 + highlightBands.height;
   const tracks = diagram.tracks.map((track, index): TimingTrackLayout => {
     const top = y;
     const caption = captions[index]!;
@@ -216,7 +232,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   let height = y + (diagram.timeAxis === 'hidden' ? 16 : 62);
   let axisTitleY: number | undefined;
   const endLabelWidth = Math.max(0, ...ticks.map(tick => text.measure(tick.label, 14))) / 2;
-  const width = Math.ceil(xOrigin + plotWidth + Math.max(112, Math.min(200, endLabelWidth + 12)));
+  const width = Math.ceil(Math.max(xOrigin + plotWidth + Math.max(112, Math.min(200, endLabelWidth + 12)),
+    ...highlightCaptions.map(label => label.x + label.width + 12)));
   if (diagram.timeAxis === 'manual') {
     // UML 2.5.1 §17.11.1.1 separates the time axis from the state
     // dimension. Each tick stays at its value while captions can stack.
@@ -236,6 +253,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   return {
     width, height, startTime, endTime, xOrigin, plotWidth, scale, plotBottom: y, tracks, ticks, constraints, messages,
     ...(preludeWidth ? { stateLabelX: leftLabelWidth - 12 } : {}),
+    ...(highlights.length ? { highlights } : {}),
     ...(axisTitleY === undefined ? {} : { axisTitleY }), ...(notes.length ? { notes } : {}),
   };
 }
@@ -293,6 +311,25 @@ export function paintTiming(
     const { xOrigin, plotWidth, plotBottom } = layout;
     const leftLabelX = layout.stateLabelX ?? xOrigin - 12;
     const right = xOrigin + plotWidth;
+    for (const [index, { from, to, label }] of (layout.highlights ?? []).entries()) {
+      const highlight = diagram.highlights[index]!;
+      const style = highlight.style;
+      const key = 'timing:highlight:' + index;
+      canvas.group(`data-timing-highlight="${index}" data-from="${highlight.from}" data-to="${highlight.to}"`, () => {
+        if (!style?.hidden) {
+          // Paint the period beneath the tracks. An instant still has one
+          // boundary and may have a caption, but its fill has no extent.
+          if (to > from) canvas.documentFrame(from, 12, to - from, plotBottom - 12, key,
+            { background: '#fff3ae', fill: 'solid', ...style, width: 0 });
+          if (style?.width !== 0) {
+            const stroke = { color: '#ad7822', width: style?.line === 'bold' ? 4 : 1.2, line: 'dashed' as const, ...style };
+            for (const x of new Set([from, to]))
+              canvas.line([{ x, y: 12 }, { x, y: plotBottom }], key + ':' + x, true, stroke);
+          }
+        }
+        label.lines.forEach((line, row) => canvas.text(line, label.x + label.width / 2, label.y + row * LINE_HEIGHT, 15));
+      });
+    }
     for (const track of layout.tracks) {
       const key = `timing:${track.id}`;
       canvas.group(`data-track="${escapeXml(track.id)}"`, () => {

@@ -120,7 +120,8 @@ export class TerminalCanvas implements DrawingSurface {
     try { draw(); } finally { this.origin = previous; }
   }
 
-  line(points: Point[], _key: string, dashed = false): void {
+  line(points: Point[], _key: string, dashed = false, style?: FrameStyle): void {
+    if (style?.dash !== undefined || style?.line !== undefined) dashed = hasDashGap(pageBorderDash(style)) ?? false;
     for (let index = 1; index < points.length; index++) {
       const from = this.point(points[index - 1]!);
       const to = this.point(points[index]!);

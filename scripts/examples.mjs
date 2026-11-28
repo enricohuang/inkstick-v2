@@ -89,6 +89,7 @@ const examples = new Map([
   ['timing-anchors', 'timing-anchors.ink'],
   ['timing-handoff', 'timing-handoff.ink'],
   ['timing-inspection', 'timing-inspection.ink'],
+  ['timing-windows', 'timing-windows.ink'],
   ['timing-gaps', 'timing-gaps.json'],
   ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],

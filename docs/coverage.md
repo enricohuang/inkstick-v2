@@ -185,6 +185,10 @@ Compact point notes have inline or multiline bodies. Captions after state
 assignments share the assigned timestamp and display as plain text.
 [Cooling inspection](../examples/timing-inspection.ink)
 
+Timing highlights can label and paint a period across all tracks. An
+instant highlight marks a single boundary.
+[Pump acceptance windows](../examples/timing-windows.ink)
+
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer
 measures the captions and stacks intersecting labels when needed.

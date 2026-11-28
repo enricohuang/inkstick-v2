@@ -583,4 +583,10 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
     }
   }
   diagram.notes.forEach((note, index) => checkPoint(note, `notes.${index}`));
+  for (const [index, highlight] of diagram.highlights.entries()) {
+    const path = `highlights.${index}`;
+    checkTime(highlight.from, path + '.from');
+    checkTime(highlight.to, path + '.to');
+    if (highlight.from > highlight.to) add('time-order', path + '.to', 'Highlight endpoints must be in chronological order.');
+  }
 }

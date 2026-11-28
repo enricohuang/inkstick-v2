@@ -317,6 +317,11 @@ export class TimingBuilder {
     return this;
   }
 
+  highlight(highlight: NonNullable<TimingInput['highlights']>[number]): this {
+    (this.data.highlights ??= []).push(highlight);
+    return this;
+  }
+
   pageBorder(border: PageBorder): this {
     this.data.pageStyle = { ...this.data.pageStyle, border };
     return this;
