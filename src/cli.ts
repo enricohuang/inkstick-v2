@@ -45,6 +45,7 @@ import { usesPreprocessor } from './text-preprocessing.js';
 import { configurationLimits } from './preprocess/configurations.js';
 import { validateAutomaticTextAsync } from './text-auto.js';
 import { renderFreshFiles } from './cli-source-freshness.js';
+import { fontFamily, FontNameSchema, FontsSchema, maxFontFaceBytes, maxFontRegistryBytes, type FontFamily, type Fonts } from './fonts.js';
 
 const usage = `Inkstick — declarative UML diagrams
 
@@ -53,6 +54,7 @@ const usage = `Inkstick — declarative UML diagrams
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
     Use !import to add local or HTTP ZIP/JAR source libraries.
     Use repeatable --config PATH (or -config PATH) for ordered source configurations.
+    Use repeatable --font NAME=PATH to capture local TTF or OTF faces for text.
     Use --time-zone NAME for preprocessing and Timing dates (default UTC).
     Use --locale NAME for preprocessing dates and --now MILLISECONDS to set the preprocessing clock.
     Use --random-seed NUMBER to set the preprocessing random stream (default 23).
@@ -135,6 +137,29 @@ async function readCliConfigurations(paths: readonly string[] | undefined): Prom
     settings.push({ id, source });
   }
   return settings;
+}
+
+async function readCliFonts(entries: readonly string[] | undefined): Promise<Fonts | undefined> {
+  if (!entries?.length) return;
+  const inputs = entries.map(entry => {
+    const divider = entry.indexOf('=');
+    if (divider < 1 || divider === entry.length - 1) throw new Error('--font requires NAME=PATH.');
+    return { name: FontNameSchema.parse(entry.slice(0, divider)), path: resolve(entry.slice(divider + 1)) };
+  });
+  const families = new Map<string, FontFamily>();
+  let total = 0;
+  for (const { name, path } of inputs) {
+    const bytes = await readLimitedInput(path, maxFontFaceBytes, 'Font face ' + basename(path));
+    total += bytes.length;
+    if (total > maxFontRegistryBytes) throw new RangeError('Font resources exceed 64000000 decoded bytes.');
+    // Keep provenance portable, including when the input path is absolute.
+    const imported = fontFamily([bytes], { source: basename(path) });
+    const previous = families.get(name);
+    families.set(name, previous ? fontFamily([...previous.faces, ...imported.faces], {
+      license: [previous.license, imported.license].filter(Boolean).join('\n\n'),
+    }) : imported);
+  }
+  return FontsSchema.parse(Object.fromEntries(families));
 }
 
 async function readSourceText(input: string, strictUtf8 = false): Promise<string> {
@@ -243,6 +268,7 @@ async function main(): Promise<void> {
       'include-path': { type: 'string', multiple: true },
       'include-behavior': { type: 'string' },
       config: { type: 'string', multiple: true },
+      font: { type: 'string', multiple: true },
       'time-zone': { type: 'string' },
       locale: { type: 'string' },
       now: { type: 'string' },
@@ -406,8 +432,10 @@ async function main(): Promise<void> {
   }
   const runtimeFlags = ['time-zone', 'locale', 'now', 'random-seed', 'env', 'runtime-version'] as const;
   const runtimeFlag = runtimeFlags.find(flag => values[flag] !== undefined);
+  if (values.font && !['preprocess', 'compile', 'validate', 'render'].includes(command))
+    throw new Error('--font applies to preprocess, compile, validate and render.');
   const localPreprocess = values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
-    values.config !== undefined || values.define !== undefined || runtimeFlag !== undefined;
+    values.config !== undefined || values.font !== undefined || values.define !== undefined || runtimeFlag !== undefined;
   if (localPreprocess && !['preprocess', 'compile', 'validate', 'render'].includes(command))
     throw new Error(values.config ? '--config applies to preprocess, compile, validate and render.'
       : runtimeFlag ? '--' + runtimeFlag + ' applies to preprocess, compile, validate and render.'
@@ -420,6 +448,7 @@ async function main(): Promise<void> {
     return {
       sourceName: file === '-' ? undefined : resolve(file),
       configurations: await readCliConfigurations(values.config),
+      fonts: await readCliFonts(values.font),
       includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
       // The file resolver leaves URL-owned relative paths to the web
       // resolver. Render and export reuse the compiled source snapshot.
@@ -443,12 +472,12 @@ async function main(): Promise<void> {
     };
   };
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior', 'config', 'define', 'verbose', ...runtimeFlags];
+    const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior', 'config', 'font', 'define', 'verbose', ...runtimeFlags];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
-    const authored = values.config ? await readSource(input) : await readSourceText(input);
-    if (typeof authored !== 'string') throw new Error('--config requires text input.');
+    const authored = values.config || values.font ? await readSource(input) : await readSourceText(input);
+    if (typeof authored !== 'string') throw new Error((values.config ? '--config' : '--font') + ' requires text input.');
     const checked = await preprocessTextAsync(authored, await sourceOptions(input));
     writeSourceLogs(checked.ok ? checked.value.logs : checked.logs, values.verbose ?? false, true);
     if (!checked.ok) throw new DiagramError(checked.diagnostics, checked.logs);
@@ -742,6 +771,7 @@ async function main(): Promise<void> {
   const source = await readSource(input);
   if (localPreprocess && typeof source !== 'string')
     throw new Error(values.config ? '--config requires text input.'
+      : values.font ? '--font requires text input. Supply fonts directly in canonical JSON.'
       : runtimeFlag ? '--' + runtimeFlag + ' requires text input.' : 'Include options require text input.');
   const requestedPacket = Boolean(values['document-set'] || values.document !== undefined ||
     values['output-dir'] !== undefined || isDocumentSetInput(source));

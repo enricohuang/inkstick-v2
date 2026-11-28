@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { create as loadFont, type Font } from 'fontkit';
 import { z } from 'zod';
 
-const maxFaceBytes = 16_000_000;
-const maxFontBytes = 64_000_000;
-const maxBase64Length = Math.ceil(maxFaceBytes / 3) * 4;
+export const maxFontFaceBytes = 16_000_000;
+export const maxFontRegistryBytes = 64_000_000;
+const maxBase64Length = Math.ceil(maxFontFaceBytes / 3) * 4;
 export const maxFontFamilies = 64;
 
 export class FontAssetError extends Error {
@@ -123,7 +123,7 @@ export function decodeFontSnapshot(data: string): FontSnapshot {
     return cached;
   }
   const bytes = Buffer.from(data, 'base64');
-  if (bytes.length > maxFaceBytes) throw new FontAssetError('A font face exceeds 16000000 decoded bytes.', true);
+  if (bytes.length > maxFontFaceBytes) throw new FontAssetError('A font face exceeds 16000000 decoded bytes.', true);
   if (bytes.length === 0 || bytes.toString('base64') !== data) {
     throw new FontAssetError('Font data must be canonical Base64.');
   }
@@ -140,7 +140,7 @@ export function decodeFontSnapshot(data: string): FontSnapshot {
     throw new FontAssetError('The font snapshot cannot be decoded or measured.');
   }
   const snapshot = { font, tables, names, notices, bytes: bytes.length };
-  while (snapshots.size >= 32 || cachedBytes + snapshot.bytes > maxFontBytes) {
+  while (snapshots.size >= 32 || cachedBytes + snapshot.bytes > maxFontRegistryBytes) {
     const [oldest, entry] = snapshots.entries().next().value!;
     snapshots.delete(oldest);
     cachedBytes -= entry.bytes;
@@ -192,7 +192,7 @@ export const FontsSchema = z.record(FontNameSchema, FontFamilySchema).superRefin
   if (names.has('diagram') || names.has('mono')) issue('diagram and mono are reserved backend font references.');
   const total = Object.values(registry).reduce((sum, family) => sum + family.faces.reduce((bytes, face) =>
     bytes + Buffer.byteLength(face.data, 'base64'), 0), 0);
-  if (total > maxFontBytes) issue('Font resources exceed 64000000 decoded bytes.');
+  if (total > maxFontRegistryBytes) issue('Font resources exceed 64000000 decoded bytes.');
 }).meta({ id: 'Fonts' });
 export type Fonts = z.infer<typeof FontsSchema>;
 
@@ -228,7 +228,7 @@ export function fontReferences(fonts?: Readonly<Fonts>, aliases?: Readonly<FontA
 }
 
 export function fontFace(bytes: Uint8Array, options: Partial<Pick<FontFace, 'weight' | 'italic'>> = {}): FontFace {
-  if (bytes.byteLength > maxFaceBytes) throw new FontAssetError('A font face exceeds 16000000 decoded bytes.', true);
+  if (bytes.byteLength > maxFontFaceBytes) throw new FontAssetError('A font face exceeds 16000000 decoded bytes.', true);
   const data = Buffer.from(bytes).toString('base64');
   const { tables } = decodeFontSnapshot(data);
   // OpenType 1.9.1 OS/2 usWeightClass and fsSelection; head macStyle

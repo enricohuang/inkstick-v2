@@ -87,6 +87,17 @@ where the source requests that family. The resulting JSON renders with
 the same bundled fallback on every machine. An explicit reference in
 canonical JSON needs either its captured face or a declared alias.
 
+The CLI can capture the same source font from a local file.
+
+```sh
+node dist/cli.js render examples/registered-font-inline.ink \
+  --font Editorial=assets/fonts/InkstickMono-Regular.ttf -o output/editorial-command.svg
+```
+
+Repeat `--font NAME=PATH` with the same family name to capture separate
+weights or italic faces. The CLI reads the font metadata to choose their
+descriptors. Canonical JSON already carries its own `fonts` registry.
+
 [OpenType 1.9.1 font file format](https://learn.microsoft.com/en-us/typography/opentype/spec/otff)
 
 [OpenType 1.9.1 naming table and copyright records](https://learn.microsoft.com/en-us/typography/opentype/spec/name)
