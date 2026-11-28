@@ -1,0 +1,28 @@
+{
+  "type": "state",
+  "title": "Resume a parcel locker",
+  "direction": "right",
+  "seed": 61,
+  "nodes": [
+    { "id": "arrive", "kind": "entry-point", "label": "" },
+    { "id": "waiting", "kind": "state", "label": "Waiting" },
+    { "id": "decision", "kind": "choice", "label": "" },
+    { "id": "latest", "kind": "history", "label": "" },
+    { "id": "nested", "kind": "deep-history", "label": "" },
+    { "id": "join", "kind": "junction", "label": "" },
+    { "id": "ready", "kind": "state", "label": "Ready" },
+    { "id": "leave", "kind": "exit-point", "label": "" },
+    { "id": "terminate", "kind": "terminate", "label": "" }
+  ],
+  "edges": [
+    { "from": "arrive", "to": "waiting", "kind": "transition" },
+    { "from": "waiting", "to": "decision", "kind": "transition", "trigger": "resume" },
+    { "from": "decision", "to": "latest", "kind": "transition", "guard": "same compartment" },
+    { "from": "decision", "to": "nested", "kind": "transition", "guard": "nested compartment" },
+    { "from": "latest", "to": "join", "kind": "transition" },
+    { "from": "nested", "to": "join", "kind": "transition" },
+    { "from": "join", "to": "ready", "kind": "transition" },
+    { "from": "ready", "to": "leave", "kind": "transition", "trigger": "finish" },
+    { "from": "ready", "to": "terminate", "kind": "transition", "trigger": "shutdown" }
+  ]
+}

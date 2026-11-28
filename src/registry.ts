@@ -41,7 +41,9 @@ export const notation: Record<GraphType, Notation> = {
   flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output', 'fork', 'join', 'swimlane'], edges: ['control-flow'], direction: 'down' },
   activity: { nodes: activityNodes, edges: activityFlows, direction: 'down' },
   'interaction-overview': { nodes: [...activityNodes, 'interaction'], edges: activityFlows, direction: 'down' },
-  state: { nodes: ['state', 'initial', 'final', 'fork', 'join'], edges: ['transition'], direction: 'right' },
+  state: {
+    nodes: ['state', 'initial', 'final', 'fork', 'join', 'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate'], edges: ['transition'], direction: 'right',
+  },
 };
 
 export function defaultRelation(type: GraphType): RelationKind {

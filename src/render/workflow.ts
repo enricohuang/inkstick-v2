@@ -1,21 +1,32 @@
 import type { DiagramNode, Direction } from '../model.js';
 import type { Canvas, Point } from './canvas.js';
+import { drawSmallStateSymbol, fitSmallStateSymbol, smallStateSymbols, stateConnectionPoint } from './state-pseudostates.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 
 const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
 const syncBars = new Set<DiagramNode['kind']>(['fork', 'join']);
 export const workflowShapes = new Set<DiagramNode['kind']>([
-  'process', 'terminator', 'decision', 'merge', 'input-output', 'action', 'object-node', ...boundaries, ...syncBars,
+  'process', 'terminator', 'decision', 'merge', 'input-output', 'action', 'object-node', 'choice', ...boundaries, ...syncBars, ...smallStateSymbols,
 ]);
 const slope = 18;
-const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge';
+const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge' || node.kind === 'choice';
 const inside = (node: DiagramNode) => predicate(node) && node.style?.conditionStyle === 'inside';
 const rounded = (node: DiagramNode) => node.kind === 'state' || node.kind === 'action' || node.kind === 'terminator' || boundaries.has(node.kind);
 
 export function measureWorkflow(
   node: DiagramNode, header: PlacedNode['header'], text: TextMetrics, direction: Direction,
 ): Pick<PlacedNode, 'node' | 'header' | 'width' | 'height' | 'headerHeight' | 'compartments'> {
+  if (stateConnectionPoint(node)) {
+    // The circle occupies the top of the layout box. A measured caption
+    // below it leaves the complete circle available to transition endpoints.
+    const width = Math.max(42, ...header.map(row => text.measure(row.text) + 27));
+    const height = 38 + header.length * LINE_HEIGHT;
+    return { node, header, width, height, headerHeight: height, compartments: [] };
+  }
+  if (smallStateSymbols.has(node.kind)) {
+    return { node, header: [], width: 34, height: 34, headerHeight: 34, compartments: [] };
+  }
   if (syncBars.has(node.kind)) {
     // UML 2.5.1 §15.3.4.2 permits either orientation for the shared symbol.
     // The long axis crosses the layout direction so the branches can spread.
@@ -68,6 +79,10 @@ export function drawWorkflow(canvas: Canvas, node: PlacedNode): void {
   const { id, kind } = node.node;
   const { x, y, width, height } = node;
   canvas.group(`data-node="${escapeXml(id)}" data-kind="${kind}" data-workflow-shape="${kind}"`, () => {
+    if (smallStateSymbols.has(kind)) {
+      drawSmallStateSymbol(canvas, node);
+      return;
+    }
     if (syncBars.has(kind)) {
       canvas.inkRectangle(x, y, width, height, 3);
       return;
@@ -98,12 +113,16 @@ function drawActivityBoundary(canvas: Canvas, { node, x, y, width, height }: Pla
 }
 
 export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const shapes = new Map(nodes.filter(({ node }) => rounded(node) || predicate(node) || node.kind === 'input-output')
+  const shapes = new Map(nodes.filter(({ node }) => rounded(node) || predicate(node) || node.kind === 'input-output' || smallStateSymbols.has(node.kind))
     .map(node => [node.node.id, node]));
   if (!shapes.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {
     const node = shapes.get(edge[end]);
     if (!node || points.length < 2) continue;
+    if (smallStateSymbols.has(node.node.kind)) {
+      fitSmallStateSymbol(node, points, end);
+      continue;
+    }
     const index = end === 'from' ? 0 : points.length - 1;
     const point = points[index]!;
     const next = points[index + (end === 'from' ? 1 : -1)]!;

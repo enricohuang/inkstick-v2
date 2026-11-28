@@ -113,6 +113,13 @@
                   "merge",
                   "swimlane",
                   "state",
+                  "choice",
+                  "junction",
+                  "history",
+                  "deep-history",
+                  "entry-point",
+                  "exit-point",
+                  "terminate",
                   "interaction",
                   "stereotype",
                   "metaclass"
