@@ -1,0 +1,25 @@
+NATIVE INTERACTION FACTS
+
+After building, inspect the pickup Interaction by its qualified URI and ID.
+
+    node examples/semantic/locker-interaction.mjs
+
+Pass a semantic workspace and an explicit {resource, ref} Interaction
+selector to describeNativeInteraction. The returned immutable description
+records actual Lifelines, owned ordered fragments, selected occurrence-order
+facts, Messages, endpoints, signatures and passive argument captions.
+
+Message kind is derived from its native ends. A found Message has only a
+known receive occurrence. A lost Message has only a known send occurrence.
+Both keep their known occurrence and covered Lifeline identity. A missing
+native messageSort uses the UML default synchCall without adding a stored value.
+
+Order facts identify their source. They include selected same-Lifeline
+occurrence order in a scope, send before receive, and explicit GeneralOrdering.
+Identically named Lifelines and Messages retain their separate identities.
+The description covers finite selected facts. Gate matching, called
+Interaction expansion, general trace analysis and execution are outside it.
+
+Rules reference OMG UML 2.5.1 §§17.3.3, 17.4.3, 17.5.3, 17.6.3, 17.7.3,
+and §§17.12.8, 17.12.10, 17.12.17–17.12.23 (formal/17-12-05).
+https://www.omg.org/spec/UML/2.5.1/PDF

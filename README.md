@@ -239,7 +239,7 @@ inputs and entry points before producing an npm-format archive.
 Inkstick follows the OMG UML metamodel and uses its normative machine-readable
 artifacts for metamodel reflection. The rendering and query source cites the
 sections for each implemented rule, including Generalization (§§9.2.3.2 and
-9.9.4.8), Profile Extension (§12.3.4), and interaction notation (Chapter 17).
+9.9.4.8), Profile Extension (§12.3.4), and native Interaction facts (Chapter 17).
 See the [OMG UML 2.5.1 specification](https://www.omg.org/spec/UML/2.5.1/About-UML)
 and the [metamodel artifact inventory](docs/metamodel.md).
 

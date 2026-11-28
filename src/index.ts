@@ -320,3 +320,10 @@ export {
 
 export { prepareNativeStateViewArtifacts, type NativeStateArtifactOptions } from './semantic/state-view-artifacts.js';
 export { renderNativeStateView, type NativeStateRenderOptions, type NativeStateRenderResult } from './semantic/render-native-state.js';
+
+export {
+  describeNativeInteraction, NativeInteractionViewIndex, nativeMessageSorts,
+  type NativeInteractionOptions, type NativeInteractionValue, type NativeInteractionDescription,
+  type NativeInteractionLifeline, type NativeInteractionFragment, type NativeInteractionScope,
+  type NativeInteractionMessage, type NativeInteractionOrderFact,
+} from './semantic/native-interaction.js';

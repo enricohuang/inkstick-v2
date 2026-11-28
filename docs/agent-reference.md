@@ -264,3 +264,11 @@ Give a compound State or machine frame explicit `region` children. Set
 The order of Region nodes controls placement. Put each vertex under its
 Region using `parent`. Transition IDs still name the actual vertices.
 [Locker regions](../examples/state-regions.json)
+
+### Native Interaction facts
+
+Use qualified resource and element IDs for native Interaction, Lifeline,
+Message and occurrence references. Send and receive refer to actual
+MessageOccurrenceSpecifications. Preserve their order within the native
+scope and store explicit GeneralOrdering where needed.
+[Native Interaction guide](native-interaction.txt)
