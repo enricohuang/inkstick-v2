@@ -1,4 +1,5 @@
 import type { DrawingSurface } from './canvas.js';
+import type { TextAlignment } from '../model.js';
 import { LINE_HEIGHT, escapeXml, wrapMeasured, type TextMetrics } from './text.js';
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -9,7 +10,10 @@ export interface SequenceFrame extends Box {
   labelLines: string[];
   tabWidth: number;
   headerHeight: number;
-  guards: { y: number; lines: string[]; start: number; end: number; startPage?: number; endPage?: number; index?: number; divider?: boolean }[];
+  guards: {
+    y: number; lines: string[]; start: number; end: number; startPage?: number; endPage?: number; index?: number; divider?: boolean;
+    alignment?: TextAlignment; captionWidth?: number;
+  }[];
   index?: number;
   startPage?: number;
   endPage?: number;
@@ -36,16 +40,32 @@ export function measureFrame(
   return { x, y, width, height: headerHeight, operator, headerLines, labelLines, tabWidth, headerHeight, guards: [] };
 }
 
+/** PlantUML “Newline” aligns the full guard caption. Derive the text
+ * anchor once so the visible rows and the dashed Lifeline exclusions
+ * use the same bounds. https://plantuml.com/newline */
+function guardCaption(frame: SequenceFrame, guard: SequenceFrame['guards'][number]) {
+  const alignment = guard.alignment ?? 'left';
+  const left = frame.x + 12, width = guard.captionWidth ?? 0;
+  if (alignment === 'right') return { x: left + width, alignment };
+  if (alignment === 'center') return { x: left + width / 2, alignment };
+  return { x: left, alignment };
+}
+
 /** Use the same measured caption boxes to interrupt the dashed stems. */
 export function frameCaptionBoxes(frame: SequenceFrame, text: TextMetrics): Box[] {
-  const lines = (captions: readonly string[], x: number, y: number): Box[] =>
-    captions.map((caption, index) => ({
-      x: x - 4, y: y + index * LINE_HEIGHT - 2, width: text.measure(caption, headerFont) + 8, height: LINE_HEIGHT + 4,
-    }));
+  const lines = (captions: readonly string[], x: number, y: number, alignment: TextAlignment = 'left'): Box[] =>
+    captions.map((caption, index) => {
+      const width = text.measure(caption, headerFont);
+      const shift = alignment === 'right' ? width : alignment === 'center' ? width / 2 : 0;
+      return { x: x - shift - 4, y: y + index * LINE_HEIGHT - 2, width: width + 8, height: LINE_HEIGHT + 4 };
+    });
   return [
     ...lines(frame.headerLines, frame.x + 10, frame.y + lineGap),
     ...lines(frame.labelLines, frame.x + frame.tabWidth + 16, frame.y + lineGap),
-    ...frame.guards.flatMap(guard => lines(guard.lines, frame.x + 12, guard.y + 8)),
+    ...frame.guards.flatMap(guard => {
+      const caption = guardCaption(frame, guard);
+      return lines(guard.lines, caption.x, guard.y + 8, caption.alignment);
+    }),
   ];
 }
 
@@ -64,10 +84,12 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
       canvas.text(line, x + 10, y + lineGap + position * LINE_HEIGHT, headerFont, 'left'));
     frame.labelLines.forEach((line, position) =>
       canvas.text(line, x + tabWidth + 16, y + lineGap + position * LINE_HEIGHT, headerFont, 'left'));
-    frame.guards.forEach(({ y: guardY, lines, divider, index }, guard) => {
-      if (divider ?? guard !== 0) canvas.line([{ x, y: guardY }, { x: x + width, y: guardY }], key + ':operand:' + (index ?? guard), true);
-      lines.forEach((line, position) =>
-        canvas.text(line, x + 12, guardY + 8 + position * LINE_HEIGHT, headerFont, 'left'));
+    frame.guards.forEach((guard, position) => {
+      const { y: guardY, lines, divider, index } = guard;
+      if (divider ?? position !== 0) canvas.line([{ x, y: guardY }, { x: x + width, y: guardY }], key + ':operand:' + (index ?? position), true);
+      const caption = guardCaption(frame, guard);
+      lines.forEach((line, row) =>
+        canvas.text(line, caption.x, guardY + 8 + row * LINE_HEIGHT, headerFont, caption.alignment));
     });
   });
 }

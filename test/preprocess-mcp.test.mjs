@@ -177,6 +177,15 @@ test('MCP keeps message caption alignment and directional endpoints independent'
   assert.match(svg, /text-anchor="end"[^>]*>Done<\/text>/);
 });
 
+test('MCP preserves each CombinedFragment operand caption alignment', async () => {
+  const diagram = 'alt Main%right_align()Window\nA -> B: Send\nelse Wait%left_align()Here\nB --> A: Hold\nend';
+  const result = await call('render', { diagram, format: 'svg' });
+  assert.equal(result.isError, undefined);
+  const operands = result.structuredContent.model.events[0].operands;
+  assert.deepEqual(operands.map(operand => operand.style.text.alignment), ['right', 'left']);
+  assert.deepEqual(result.structuredContent.model, parseText(diagram));
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});

@@ -361,6 +361,7 @@ export const participantKinds = ['participant', 'actor'] as const;
 const sequenceCaptionStyle = z.strictObject({
   text: TextStyleSchema.pick({ alignment: true }).optional(),
 });
+type SequenceCaptionStyle = z.infer<typeof sequenceCaptionStyle>;
 export const ParticipantSchema = z.strictObject({
   id,
   label: text.optional(),
@@ -424,6 +425,7 @@ type SequenceControl = z.infer<typeof sequenceActivate> | z.infer<typeof sequenc
 export interface SequenceOperand<Event = SequenceEvent> {
   guard?: string;
   events: Event[];
+  style?: SequenceCaptionStyle;
 }
 interface SequenceFragment<Event> {
   type: 'fragment';
@@ -446,7 +448,7 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
   z.strictObject({
     type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
     viewOnly: z.literal(true).optional(), operands: z.array(z.strictObject({
-      guard: text.optional(), events: z.array(SequenceEventSchema),
+      guard: text.optional(), events: z.array(SequenceEventSchema), style: sequenceCaptionStyle.optional(),
     })).min(1),
   }),
 ]));

@@ -372,8 +372,10 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
             const executionOffset = executions.length;
             const lines = operand.guard === undefined ? []
               : wrapMeasured('[' + operand.guard + ']', nested.width - 28, text, messageFont);
+            const alignment = operand.style?.text?.alignment;
             const band: SequenceFrame['guards'][number] = {
               y, lines, start: y, end: y, ...(paged && { startPage: page, index: operandIndex, divider: operandIndex > 0 }),
+              ...(alignment && { alignment, captionWidth: Math.max(0, ...lines.map(line => text.measure(line, messageFont))) }),
             };
             nested.guards.push(band);
             y += lines.length * LINE_HEIGHT + 48;

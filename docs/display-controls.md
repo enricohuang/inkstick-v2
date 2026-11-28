@@ -89,3 +89,19 @@ short continuation lines in both directions.
 ```sh
 npm run examples -- sequence-caption-alignment
 ```
+
+## Combined fragment guards
+
+Inline alignment also applies to `alt`, `opt` and other operand guards.
+The guard's canonical `style.text.alignment` selects the caption edge,
+and its measured rows determine where a lifeline dash can resume.
+Each operand can choose its own alignment. Inline reference captions
+and page-break titles interpret these controls as display row breaks.
+[PlantUML Newline migration](https://plantuml.com/newline) · [PlantUML Sequence grouping](https://plantuml.com/sequence-diagram#grouping-message)
+
+The [transfer intake](../examples/sequence-guard-alignment.ink) shows
+left- and right-aligned branches in the same combined fragment.
+
+```sh
+npm run examples -- sequence-guard-alignment
+```

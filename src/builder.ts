@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
   type FrameStyle, type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
-  type SequenceDiagram, type SequenceInput, type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
+  type SequenceDiagram, type SequenceInput, type SequenceOperand, type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
 import { defaultRelation } from './registry.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
@@ -244,15 +244,15 @@ export class SequenceBuilder {
 
   fragment(
     operator: Extract<SequenceEvent, { type: 'fragment' }>['operator'],
-    operands: { guard?: string; build: (builder: SequenceBuilder) => void }[],
+    operands: (Omit<SequenceOperand, 'events'> & { build: (builder: SequenceBuilder) => void })[],
     options?: string | { label?: string; viewOnly?: true },
   ): this {
     this.data.events.push({
       type: 'fragment', operator, ...(typeof options === 'string' ? { label: options } : options),
-      operands: operands.map(({ guard, build }) => {
+      operands: operands.map(({ build, guard, style }) => {
         const body = new SequenceBuilder();
         build(body);
-        return { ...(guard === undefined ? {} : { guard }), events: body.data.events };
+        return { ...(guard !== undefined && { guard }), ...(style !== undefined && { style }), events: body.data.events };
       }),
     });
     return this;

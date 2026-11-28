@@ -250,10 +250,14 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           ...location, column: location.column + open.indices![2]![0],
         });
         const guard = caption ? caption.text : undefined;
-        const event: Fragment = { type: 'fragment', operator, operands: [{ events: [], ...(guard && { guard }) }] };
+        const alignment = caption && caption.alignment;
+        const event: Fragment = { type: 'fragment', operator, operands: [{
+          events: [], ...(guard && { guard }), ...(alignment && { style: { text: { alignment: alignment.value } } }),
+        }] };
         const path = append(event, location);
         sourceMap[path + '.operands.0'] = location;
         if (caption && guard) mapInlineDisplay(sourceMap, path + '.operands.0.guard', caption);
+        if (alignment) sourceMap[path + '.operands.0.style.text.alignment'] = alignment.location;
         frames.push({ event, path, location });
         continue;
       }
@@ -266,9 +270,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           ...location, column: location.column + operand.indices![1]![0],
         });
         const guard = caption ? caption.text : undefined;
-        frame.event.operands.push({ events: [], ...(guard && { guard }) });
+        const alignment = caption && caption.alignment;
+        frame.event.operands.push({
+          events: [], ...(guard && { guard }), ...(alignment && { style: { text: { alignment: alignment.value } } }),
+        });
         sourceMap[path] = location;
         if (caption && guard) mapInlineDisplay(sourceMap, path + '.guard', caption);
+        if (alignment) sourceMap[path + '.style.text.alignment'] = alignment.location;
         const edition = umlVersion && isSupportedUmlVersion(umlVersion) ? umlVersion : defaultUmlVersion;
         if (getUmlBackend(edition).rules.singleOperandFragments.includes(frame.event.operator)) {
           // UML 2.5.1 §17.12.3.7 limits these operators to one semantic
