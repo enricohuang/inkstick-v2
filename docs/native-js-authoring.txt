@@ -149,3 +149,20 @@ observation and message annotations use those same IDs.
 The measured projection uses time relative to the view window and
 retains the exact authored values for captions and bound checks.
 See UML 2.5.1 §§8.6.2, 8.6.4, 8.6.18 and 8.6.21.
+
+RECONCILIATION
+
+    node examples/semantic/locker-reconciliation.mjs
+    node examples/semantic/locker-reconciliation.mjs --svg > collection-box.svg
+
+Pass the previous authoring result to reconcileNativeUmlWorkspace with
+the new declarations. Stable aliases retain their native identities.
+For a rename, bind the new qualified alias to its previous alias.
+The owning element's identity helps preserve its generated backing
+records, including literal defaults and multiplicity bounds.
+
+Remove obsolete records, stereotype instances and views explicitly
+using remove, removeInstances and removeViews. The result preserves
+compatible views that were omitted from the new declarations. When the
+candidate conflicts with a prior identity or an intact view, the
+operation reports a conflict and leaves the input snapshot intact.

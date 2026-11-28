@@ -372,3 +372,4 @@ export {
 } from './semantic/static-validation-artifacts.js';
 export { buildNativeUmlWorkspace } from './semantic/native-authoring.js';
 export type * from './semantic/native-authoring-types.js';
+export { reconcileNativeUmlWorkspace } from './semantic/native-authoring-reconcile.js';

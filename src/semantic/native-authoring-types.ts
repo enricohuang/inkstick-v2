@@ -543,3 +543,34 @@ export interface NativeUmlAuthoringResult {
   readonly work: { readonly maxAuthoringSteps: number; readonly usedAuthoringSteps: number };
   readonly fullModelValidation: false;
 }
+
+export interface NativeAuthoringReconciliationBase {
+  readonly workspace: UmlModelWorkspace;
+  readonly aliases: readonly NativeAuthoringBinding[];
+  readonly origins?: readonly NativeAuthoringOrigin[];
+  readonly stereotypeApplications?: readonly NativeAuthoringStereotypeInstanceBinding[];
+}
+export interface NativeAuthoringAliasDecision {
+  readonly alias: NativeAuthoringReference;
+  readonly previous: NativeAuthoringReference;
+}
+export interface NativeUmlReconciliationOptions extends NativeUmlAuthoringOptions {
+  readonly bindings?: readonly NativeAuthoringAliasDecision[];
+  readonly instanceBindings?: readonly NativeAuthoringAliasDecision[];
+  readonly remove?: readonly NativeAuthoringReference[];
+  readonly removeInstances?: readonly NativeAuthoringReference[];
+  readonly removeViews?: readonly string[];
+}
+export interface NativeUmlReconciliationResult extends NativeUmlAuthoringResult {
+  readonly reconciliation: {
+    readonly reused: readonly UmlModelIdentity[];
+    readonly created: readonly UmlModelIdentity[];
+    readonly removed: readonly UmlModelIdentity[];
+    readonly reusedInstances: readonly UmlModelIdentity[];
+    readonly removedInstances: readonly UmlModelIdentity[];
+    readonly retainedViews: readonly string[];
+    readonly genericWorkspaceAdmission: true;
+    readonly allBehavioralFacetsValidated: false;
+    readonly uuidReconciliation: false;
+  };
+}
