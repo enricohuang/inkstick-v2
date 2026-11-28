@@ -1,3 +1,4 @@
+import type { NativeExpandedProfileTarget } from './expanded-profile-library.js';
 import type { UmlModelIdentity } from './ownership.js';
 import type { UmlModelWorkspace } from './workspace.js';
 
@@ -146,6 +147,41 @@ export interface NativeAuthoringRealization extends NativeAuthoringNamed {
   readonly implementing: NativeAuthoringReference;
   readonly contract: NativeAuthoringReference;
 }
+export interface NativeAuthoringStereotype extends NativeAuthoringNamed {
+  readonly name: string;
+  readonly visibility?: NativeAuthoringAttribute['visibility'];
+  readonly isAbstract?: boolean;
+  readonly generalizations?: readonly (Omit<NativeAuthoringNamed, 'name'> & {
+    readonly general: NativeAuthoringReference;
+  })[];
+  readonly extensions?: readonly (NativeAuthoringNamed & {
+    readonly target: NativeExpandedProfileTarget;
+    readonly baseAlias: string;
+    readonly baseLower?: 0 | 1;
+    readonly required?: boolean;
+  })[];
+  readonly tags?: readonly NativeAuthoringAttribute[];
+}
+export interface NativeAuthoringProfile extends NativeAuthoringNamed {
+  readonly kind: 'profile';
+  readonly name: string;
+  readonly namespace: string;
+  readonly visibility?: 'public' | 'private';
+  readonly nestedProfiles?: readonly NativeAuthoringProfile[];
+  readonly imports?: readonly NativeAuthoringProfileImport[];
+  readonly stereotypes: readonly NativeAuthoringStereotype[];
+  readonly enumerations?: readonly (NativeAuthoringNamed & {
+    readonly name: string;
+    readonly literals: readonly (NativeAuthoringNamed & { readonly name: string })[];
+  })[];
+}
+export type NativeAuthoringProfileImport = Omit<NativeAuthoringNamed, 'name'> & {
+  readonly target: NativeAuthoringReference;
+  readonly visibility?: 'public' | 'private';
+} & (
+  | { readonly kind: 'package-import' }
+  | { readonly kind: 'element-import'; readonly as?: string }
+);
 export type NativeAuthoringDeclaration =
   | NativeAuthoringPackage
   | NativeAuthoringClassifier
@@ -153,7 +189,8 @@ export type NativeAuthoringDeclaration =
   | NativeAuthoringAssociationClass
   | NativeAuthoringGeneralization
   | NativeAuthoringRealization
-  | NativeAuthoringTemplateBinding;
+  | NativeAuthoringTemplateBinding
+  | NativeAuthoringProfile;
 
 export interface NativeAuthoringEndSelector {
   readonly end: NativeAuthoringReference;

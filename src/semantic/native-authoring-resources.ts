@@ -91,6 +91,7 @@ export function authorNativeResources(
     }
   for (const local of contexts.slice(1)) {
     c.origins.push(...local.origins);
+    c.expandedProfiles ||= local.expandedProfiles;
   }
   return [
     ...contexts.map((local) => ({ uri: local.resource, elements: local.nodes })),

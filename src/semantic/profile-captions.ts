@@ -194,7 +194,7 @@ export class NativeProfileCaptions {
         identity = { resource: instance.resource, ref: instance.id };
       if (this.#hidden.has(key(identity))) continue;
       if (activeRole) {
-        // UML 2.5.1 §12.4.9.5 selects one active base Property per
+        // UML 2.5.1 §12.4.9.6 selects one active base Property per
         // application. On an AssociationClass, that role chooses the glyph.
         const active = nativeStereotypeBaseProperties(
           this.#index.document, application.definition, instance.base, instance.baseProperties,

@@ -65,6 +65,7 @@ export class NativeAuthoringContext {
     return this.budget.used;
   }
   resource = '';
+  expandedProfiles = false;
   constructor(
     readonly options: NativeUmlAuthoringOptions,
     readonly budget = { used: 0 },

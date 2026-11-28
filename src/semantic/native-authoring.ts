@@ -108,7 +108,10 @@ export function buildNativeUmlWorkspace(
   }
   let workspace: UmlModelWorkspace = {
     format: 'inkstick.uml-workspace', version: 1,
-    model: { format: 'inkstick.uml-model', version: 1, umlVersion: spec.umlVersion, resources },
+    model: {
+      format: 'inkstick.uml-model', version: 1, umlVersion: spec.umlVersion, resources,
+      ...(c.expandedProfiles ? { profileData: { version: 2, bindings: [], instances: [] } } : {}),
+    },
     views,
   };
   try {

@@ -50,3 +50,21 @@ the parametered element. A binding can omit a substitution for a
 formal with a compatible default.
 
 See UML 2.5.1 §§7.3.3.2 and 7.3.3.3.
+
+EXPANDED PROFILE DEFINITIONS
+
+    node examples/semantic/locker-profile-authoring.mjs
+    node examples/semantic/locker-profile-authoring.mjs --workspace > profiles.workspace.json
+
+A Profile declares its namespace, Stereotypes and optional nested
+Profiles and imports. The builder loads the pinned UML metamodel and
+Profile primitive library. Use names such as ProfilePrimitiveTypes::Integer
+for a primitive tag type and qualified aliases for stereotype inheritance
+and enumeration values. Package and Element imports use the identity of
+the target across resources.
+
+Each Extension declares an actual base Property alias, the UML metaclass it
+extends and optionally its lower bound. Use baseLower 0 for each candidate
+when a Stereotype extends more than one metaclass. The ExtensionEnd's
+required flag is a separate rule. See UML 2.5.1 §§12.3.3.4, 12.3.3.6–7
+and 12.4.9.6.
