@@ -9,12 +9,18 @@ export interface SequenceFrame extends Box {
   labelLines: string[];
   tabWidth: number;
   headerHeight: number;
-  guards: { y: number; lines: string[]; start: number; end: number }[];
+  guards: { y: number; lines: string[]; start: number; end: number; startPage?: number; endPage?: number; index?: number; divider?: boolean }[];
+  index?: number;
+  startPage?: number;
+  endPage?: number;
+  continued?: boolean;
 }
 
 export interface SequenceReference extends Box {
   lines: string[];
   tabWidth: number;
+  index?: number;
+  page?: number;
 }
 
 const headerFont = 15;
@@ -52,13 +58,14 @@ export function drawSequenceFrame(canvas: Canvas, frame: SequenceFrame, index: n
   canvas.group(main ? 'data-sequence-mainframe="true"' : `data-sequence-fragment="${escapeXml(frame.operator)}"`, () => {
     canvas.line([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height },
       { x, y: y + height }, { x, y }], key + ':box');
-    canvas.line([{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: tabBottom }, { x, y: tabBottom }], key + ':tab');
+    if (!frame.continued)
+      canvas.line([{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: tabBottom }, { x, y: tabBottom }], key + ':tab');
     frame.headerLines.forEach((line, position) =>
       canvas.text(line, x + 10, y + lineGap + position * LINE_HEIGHT, headerFont, 'left'));
     frame.labelLines.forEach((line, position) =>
       canvas.text(line, x + tabWidth + 16, y + lineGap + position * LINE_HEIGHT, headerFont, 'left'));
-    frame.guards.forEach(({ y: guardY, lines }, guard) => {
-      if (guard) canvas.line([{ x, y: guardY }, { x: x + width, y: guardY }], key + ':operand:' + guard, true);
+    frame.guards.forEach(({ y: guardY, lines, divider, index }, guard) => {
+      if (divider ?? guard !== 0) canvas.line([{ x, y: guardY }, { x: x + width, y: guardY }], key + ':operand:' + (index ?? guard), true);
       lines.forEach((line, position) =>
         canvas.text(line, x + 12, guardY + 8 + position * LINE_HEIGHT, headerFont, 'left'));
     });

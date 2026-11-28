@@ -15,6 +15,8 @@ export interface SequencePageBoundary { y: number; title?: string }
 interface Destruction {
   participant: string;
   y: number;
+  index?: number;
+  page?: number;
 }
 
 interface Lifeline {
@@ -27,6 +29,8 @@ interface Lifeline {
   start: number;
   end: number;
   destroyedAt?: number;
+  creationPage?: number;
+  destroyPage?: number;
   headers?: number[];
   segments?: { start: number; end: number }[];
 }
@@ -38,11 +42,15 @@ interface MessageRow {
   lines: string[];
   number?: number;
   numberLabel?: string;
+  index?: number;
+  page?: number;
 }
 interface PointRow {
   event: Extract<SequenceEvent, { type: 'space' }>;
   y: number;
   lines: [];
+  index?: number;
+  page?: number;
 }
 interface ExecutionSpan {
   participant: string;
@@ -50,6 +58,17 @@ interface ExecutionSpan {
   start: number;
   end: number;
   depth: number;
+  index?: number;
+  startPage?: number;
+  endPage?: number;
+}
+
+export interface SequencePageWindow {
+  number: number;
+  count: number;
+  from: number;
+  to: number;
+  title?: string;
 }
 
 export interface SequenceLayout {
@@ -66,6 +85,8 @@ export interface SequenceLayout {
   pageBreaks?: SequencePageBoundary[];
   interactionTop?: number;
   interactionBottom?: number;
+  defaultHeaderY?: number;
+  page?: SequencePageWindow;
 }
 
 const messageFont = 15;
@@ -191,16 +212,25 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
   const deaths = new Map<SequenceEvent, Destruction>();
   let rowIndex = 0;
   let y = defaultHeaderY + maximumHeaderHeight + 70;
+  const paged = sequencePageBreaks(diagram.events).length > 0;
   const interactionTop = y, pageBreaks: SequencePageBoundary[] = [];
+  let page = 0;
   let lastOccurrenceY = defaultHeaderY + maximumHeaderHeight;
+  const closeSpan = (span: ExecutionSpan, at: number) => {
+    span.end = Math.max(span.start, at);
+    if (paged) span.endPage = page;
+  };
   const finishExecutions = (id: string, at: number) => {
-    for (const span of active.get(id) ?? []) span.end = Math.max(span.start, at);
+    for (const span of active.get(id) ?? []) closeSpan(span, at);
     active.delete(id);
   };
   const destroy = (event: SequenceEvent, receiver: Lifeline, receiveY: number) => {
     receiver.destroyedAt = receiveY;
+    if (paged) receiver.destroyPage = page;
     finishExecutions(receiver.participant.id, receiveY);
-    const marker = { participant: receiver.participant.id, y: receiveY };
+    const marker = {
+      participant: receiver.participant.id, y: receiveY, ...(paged && { page, index: destructions.length }),
+    };
     destructions.push(marker);
     deaths.set(event, marker);
   };
@@ -211,6 +241,7 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
     const lifecycle = messageLifecycle(event);
     if (lifecycle === 'create') {
       receiver.headerY = receiveY - receiver.headerHeight / 2;
+      if (paged) receiver.creationPage = page;
       receiver.start = receiver.headerY + receiver.headerHeight;
       births.set(event, receiver.headerY);
       y = Math.max(y, receiver.start + 36);
@@ -223,7 +254,10 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
         case 'message': {
           const { labelWidth: _labelWidth, ...content } = measured[rowIndex++]!;
           const self = typeof event.from === 'string' && event.from === event.to;
-          const placed: MessageRow = { ...content, y: y + Math.max(0, content.lines.length - 1) * LINE_HEIGHT };
+          const placed: MessageRow = {
+            ...content, y: y + Math.max(0, content.lines.length - 1) * LINE_HEIGHT,
+            ...(paged && { page, index: rows.length }),
+          };
           const receiveY = placed.y + (self ? 28 : event.slant ?? 0);
           lastOccurrenceY = event.receiveAt ? placed.y : receiveY;
           y = lastOccurrenceY + 72;
@@ -240,13 +274,14 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
         }
         case 'page-break':
           pageBreaks.push({ y, ...(event.title !== undefined && { title: event.title }) });
+          page++;
           break;
         case 'space':
           y += event.height;
           if (event.point !== undefined) {
             const at = y;
             lastOccurrenceY = at;
-            rows.push({ event, y: at, lines: [] });
+            rows.push({ event, y: at, lines: [], ...(paged && { page, index: rows.length }) });
             for (const row of pendingReceives.get(event.point) ?? []) {
               row.receiveY = at;
               receive(row, at);
@@ -266,7 +301,7 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
             ...(event.execution === undefined ? {} : { execution: event.execution }),
             start: Math.max(lastOccurrenceY, lifelines[indices.get(id)!]!.start),
             end: Infinity,
-            depth,
+            depth, ...(paged && { startPage: page }),
           };
           open.push(span);
           active.set(id, open);
@@ -278,7 +313,7 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
           const index = event.execution === undefined ? open.length - 1 : open.findIndex(span => span.execution === event.execution);
           if (index >= 0) {
             const [span] = open.splice(index, 1);
-            span!.end = Math.max(span!.start, lastOccurrenceY);
+            closeSpan(span!, lastOccurrenceY);
           }
           break;
         }
@@ -297,13 +332,17 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
           const span = right - left + horizontalMargin * 2;
           const lines = wrapMeasured(event.label, span - 28, text, messageFont);
           const height = lines.length * LINE_HEIGHT + 42;
-          references.push({ x: left - horizontalMargin, y: y - 18, width: span, height, lines, tabWidth: 36 });
+          references.push({
+            x: left - horizontalMargin, y: y - 18, width: span, height, lines, tabWidth: 36,
+            ...(paged && { page, index: references.length }),
+          });
           y += height + 38;
           break;
         }
         case 'fragment': {
           const x = Math.min(20 + depth * 8, Math.max(20, (width - 150) / 2));
           const nested = measureFrame(event.operator, event.label ?? '', x, y - 36, width - x * 2, text);
+          if (paged) Object.assign(nested, { startPage: page, index: frames.length });
           frames.push(nested);
           placement.set(event, nested);
           y = nested.y + nested.headerHeight + 10;
@@ -314,24 +353,28 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
             active.clear();
             for (const [id, spans] of entry) active.set(id, [...spans]);
           };
-          for (const operand of event.operands) {
+          for (const [operandIndex, operand] of event.operands.entries()) {
             restore();
             const executionOffset = executions.length;
             const lines = operand.guard === undefined ? []
               : wrapMeasured('[' + operand.guard + ']', nested.width - 28, text, messageFont);
-            const band = { y, lines, start: y, end: y };
+            const band: SequenceFrame['guards'][number] = {
+              y, lines, start: y, end: y, ...(paged && { startPage: page, index: operandIndex, divider: operandIndex > 0 }),
+            };
             nested.guards.push(band);
             y += lines.length * LINE_HEIGHT + 48;
             lastOccurrenceY = band.start + lines.length * LINE_HEIGHT + 16;
             place(operand.events, depth + 1);
             band.end = y - 18;
+            if (paged) band.endPage = page;
             if (isolate) {
               for (const span of executions.slice(executionOffset))
-                if (!Number.isFinite(span.end)) span.end = Math.max(span.start, band.end);
+                if (!Number.isFinite(span.end)) closeSpan(span, band.end);
             }
           }
           restore();
           nested.height = y - nested.y - 12;
+          if (paged) nested.endPage = page;
           lastOccurrenceY = y;
           y += 48;
           break;
@@ -345,12 +388,13 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
   if (births.size || deaths.size) {
     placeLifetimeBands(diagram, lifelines, placement, births, deaths, defaultHeaderY, footboxY);
   }
+  let executionIndex = 0;
   const visibleExecutions = executions.flatMap(span => {
     const line = lifelines[indices.get(span.participant)!]!;
     return (line.segments ?? [{ start: line.start, end: line.end }]).flatMap(range => {
       const start = Math.max(span.start, range.start);
       const end = Math.min(span.end, range.end);
-      return end < start || (end === start && span.start !== span.end) ? [] : [{ ...span, start, end }];
+      return end < start || (end === start && span.start !== span.end) ? [] : [{ ...span, start, end, ...(paged && { index: executionIndex++ }) }];
     });
   });
   const height = Math.ceil(footboxY + maximumHeaderHeight + 42);
@@ -362,7 +406,7 @@ function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLay
     ...(visibleExecutions.length ? { executions: visibleExecutions } : {}),
     ...(references.length ? { references } : {}),
     ...(destructions.length ? { destructions } : {}),
-    ...(pageBreaks.length && { pageBreaks, interactionTop, interactionBottom: y }),
+    ...(paged && { pageBreaks, interactionTop, interactionBottom: y, defaultHeaderY }),
   };
 }
 
@@ -485,7 +529,8 @@ function drawRows(canvas: Canvas, layout: SequenceLayout, text: TextMetrics): vo
     if (spans) spans.push(span);
     else spansByParticipant.set(span.participant, [span]);
   }
-  for (const [index, row] of layout.rows.entries()) {
+  for (const [rowPosition, row] of layout.rows.entries()) {
+    const index = row.index ?? rowPosition;
     const { event, y, lines } = row;
     if (event.type !== 'message') continue;
     const source = typeof event.from === 'string' ? byId.get(event.from) : undefined;
@@ -545,14 +590,17 @@ function drawRows(canvas: Canvas, layout: SequenceLayout, text: TextMetrics): vo
 }
 
 export function renderSequence(diagram: SequenceDiagram, options: RenderOptions = {}) {
+  return renderSequenceLayout(diagram, layoutSequence(diagram, options), options);
+}
+
+export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceLayout, options: RenderOptions = {}) {
   const backend = getRenderingBackend(options.renderer);
-  const layout = placeSequence(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed);
   paintDocument(canvas, diagram, document);
   canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
     if (layout.mainframe) drawSequenceFrame(canvas, layout.mainframe, -1, true);
-    layout.frames?.forEach((frame, index) => drawSequenceFrame(canvas, frame, index));
+    layout.frames?.forEach((frame, index) => drawSequenceFrame(canvas, frame, frame.index ?? index));
     const captionBoxes = (layout.frames ?? []).flatMap(frame => frameCaptionBoxes(frame, backend.text));
     for (const line of layout.lifelines) {
       const ranges = line.segments ?? [{ start: line.start, end: line.end }];
@@ -582,9 +630,9 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
       // UML 2.5.1 §17.2.4.4 draws the Execution along its Lifeline.
       canvas.group(`data-execution="${escapeXml(span.participant)}"${key}`, () =>
         canvas.rectangle(line.x - 6 + span.depth * 5, span.start, 12,
-          Math.max(6, span.end - span.start), 'sequence-execution-' + index));
+          Math.max(6, span.end - span.start), 'sequence-execution-' + (span.index ?? index)));
     });
-    layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, index));
+    layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index));
     drawRows(canvas, layout, backend.text);
     for (const line of layout.lifelines) {
       const id = escapeXml(line.participant.id);
@@ -598,10 +646,10 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
     }
     if (layout.destructions?.length) {
       const byId = new Map(layout.lifelines.map(line => [line.participant.id, line.x]));
-      layout.destructions.forEach(({ participant, y }, index) => {
+      layout.destructions.forEach(({ participant, y, index }, position) => {
         // UML 2.5.1 §17.4.4.2 ends each affected lifetime with a cross.
         const x = byId.get(participant)!;
-        const key = `${participant}:destroy:${index}`;
+        const key = `${participant}:destroy:${index ?? position}`;
         canvas.group(`data-sequence-destruction="${escapeXml(participant)}"`, () => {
           canvas.line([{ x: x - 8, y: y - 8 }, { x: x + 8, y: y + 8 }], key + ':one');
           canvas.line([{ x: x - 8, y: y + 8 }, { x: x + 8, y: y - 8 }], key + ':two');

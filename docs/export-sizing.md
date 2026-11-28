@@ -67,3 +67,14 @@ the measured boundary positions.
 ```sh
 node dist/cli.js compile examples/sequence-page-breaks.ink
 ```
+
+Use `renderPage` or `iteratePages` to draw a Sequence page from
+the same measured interaction. Lifeline axes and continuing executions
+retain their identity across the boundary. A page-specific title appears
+above its selected interaction window. Physical tiles apply after the
+logical Sequence page is laid out.
+
+```sh
+node examples/sequence-page.mjs 1 > pickup-first.svg
+node examples/sequence-page.mjs 2 --png > pickup-next.png
+```

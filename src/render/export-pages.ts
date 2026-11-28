@@ -19,6 +19,15 @@ export interface PageGridLayout {
   borderColor?: string;
 }
 
+export interface LogicalPageViewport {
+  number: number;
+  count: number;
+  title?: string;
+  from: number;
+  to: number;
+  units: 'whole-interaction logical SVG units';
+}
+
 export interface PageViewport {
   number: number;
   count: number;
@@ -32,6 +41,7 @@ export interface PageViewport {
   sourceWidth: number;
   sourceHeight: number;
   units: 'physical pixels after model export sizing';
+  logical?: LogicalPageViewport;
 }
 
 export interface PageRenderResult extends Omit<RenderResult, 'export'> {

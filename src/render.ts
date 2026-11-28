@@ -2,11 +2,13 @@ import { GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import type { RenderOptions, RendererName } from './render/backend.js';
 import { renderGraph, type GraphLayout } from './render/graph.js';
-import { renderSequence, type SequenceLayout } from './render/sequence.js';
+import { renderSequence, renderSequenceLayout, type SequenceLayout } from './render/sequence.js';
 import { renderTiming, type TimingLayout } from './render/timing.js';
 import type { DocumentLayout } from './render/document.js';
 import { validate } from './compile.js';
-import { planExportPages, renderExportPage, type PageGridLayout, type PageRenderResult } from './render/export-pages.js';
+import { planExportPages, type PageGridLayout, type PageRenderResult } from './render/export-pages.js';
+import { layoutSequencePage } from './render/sequence-pages.js';
+import { pageExportCount, registerPageSources, renderPageFromResult, type PageExportSummary } from './render/page-sources.js';
 import { sizeExport, type ExportLayout } from './render/export-size.js';
 import { svgToPng } from './render/png.js';
 
@@ -20,6 +22,7 @@ export interface RenderResult {
   document: DocumentLayout;
   export?: ExportLayout;
   pagination?: PageGridLayout;
+  pageExports?: PageExportSummary;
 }
 
 export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
@@ -30,10 +33,24 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options);
   const sized = sizeExport(image, diagram.exportOptions);
   const pages = diagram.exportOptions?.pages;
-  return {
+  const result: RenderResult = {
     ...sized, renderer: options.renderer ?? 'inkstick', diagnostics,
     ...(pages && { pagination: planExportPages(sized.width, sized.height, pages) }),
   };
+  if (diagram.type === 'sequence') {
+    const source = image.layout as SequenceLayout;
+    if (source.pageBreaks?.length) registerPageSources(result, source.pageBreaks.length + 1, index => {
+      const layout = layoutSequencePage(source, index);
+      const { title, ...window } = layout.page!;
+      const view = { ...diagram, title: index === 0 ? diagram.title : title ?? '' };
+      const pageImage = sizeExport(renderSequenceLayout(view, layout, options), diagram.exportOptions);
+      return {
+        image: { ...pageImage, renderer: result.renderer, diagnostics },
+        logical: { ...window, ...(view.title && { title: view.title }), units: 'whole-interaction logical SVG units' },
+      };
+    }, pages);
+  }
+  return result;
 }
 
 export async function renderSvg(input: unknown, options: RenderOptions = {}): Promise<string> {
@@ -44,13 +61,7 @@ export async function renderPng(input: unknown, options: RenderOptions & { scale
   return svgToPng(await renderSvg(input, options), options);
 }
 
-export function pageExportCount(image: RenderResult): number {
-  return image.pagination?.count ?? 1;
-}
-
-export function renderPageFromResult(image: RenderResult, number: number): PageRenderResult {
-  return renderExportPage(image, image.pagination ?? planExportPages(image.width, image.height), number);
-}
+export { pageExportCount, renderPageFromResult } from './render/page-sources.js';
 
 /** All pages reference one measured and seeded scene. */
 export async function* iteratePages(input: unknown, options: RenderOptions = {}): AsyncGenerator<PageRenderResult> {
