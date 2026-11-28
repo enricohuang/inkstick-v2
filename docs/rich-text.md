@@ -73,3 +73,17 @@ and indentation of the enclosed text.
 ```sh
 node examples/rich-blocks.mjs
 ```
+
+Table rows start with `|`. Prefix a cell with `=` for emphasis, or with
+`<l>`, `<c>`, or `<r>` to select its alignment. `<#color>` sets the row or
+cell background. `<#background,#border>` on the opening row selects the
+grid border. Cells have independent inline styling. Use `<U+007C>` to
+print a pipe within a cell.
+
+Start a tree with an unindented `|_`. Subsequent marker rows use
+indentation to set their level and retain branch continuity.
+[PlantUML table and tree syntax](https://plantuml.com/creole)
+
+```sh
+node examples/rich-tables.mjs
+```
