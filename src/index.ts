@@ -18,6 +18,10 @@ export type { DocumentLayout } from './render/document.js';
 export { layoutSequence, type SequenceLayout, type SequencePageBoundary, type SequencePageWindow } from './render/sequence.js';
 export { svgToPng } from './render/png.js';
 export { exportFormats, type ExportFormat } from './render/export-format.js';
+export {
+  decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding,
+} from './source-codecs.js';
+export { ImageMetadataError, maxMetadataBytes, type ImageMetadataErrorCode } from './image-errors.js';
 export { notation } from './registry.js';
 export {
   getUmlMetamodelCatalog, semanticUmlReleases, implementedMetamodelReleases, MetamodelCatalogError,
