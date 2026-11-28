@@ -120,6 +120,12 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }
 
     if (conditionals.length === 0 && sizing.read(value, location)) continue;
+    const styleEnd = backgrounds.readBlock(index, location);
+    if (styleEnd !== undefined) {
+      if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
+      index = styleEnd;
+      continue;
+    }
     if (backgrounds.read(value, location)) {
       if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
       continue;
@@ -216,7 +222,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }, lines));
   }
   const exportOptions = sizing.finish();
-  diagnostics.push(...sizing.diagnostics);
+  diagnostics.push(...sizing.diagnostics, ...backgrounds.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   return {
     ok: true, input: { version: 1, type, nodes, edges, ...margins, ...(backgrounds.rules.length && { styleRules: backgrounds.rules }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }), ...(direction && { direction }) },

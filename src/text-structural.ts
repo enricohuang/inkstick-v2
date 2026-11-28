@@ -272,6 +272,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     if (scope.length === 0 && sizing.read(value, location)) continue;
+    const styleEnd = backgrounds.readBlock(index, location);
+    if (styleEnd !== undefined) {
+      if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
+      index = styleEnd;
+      continue;
+    }
     if (backgrounds.read(value, location)) {
       if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
       continue;
@@ -560,7 +566,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
   if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
   const exportOptions = sizing.finish();
-  diagnostics.push(...sizing.diagnostics);
+  diagnostics.push(...sizing.diagnostics, ...backgrounds.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...margins, ...(backgrounds.rules.length && { styleRules: backgrounds.rules }), ...(exportOptions && { exportOptions }),

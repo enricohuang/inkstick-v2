@@ -10,6 +10,7 @@ const examples = new Map([
   ['class', 'class.ink'],
   ['page-background', 'page-background.json'],
   ['page-background-text', 'page-background.ink'],
+  ['page-background-style', 'page-background-style.ink'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

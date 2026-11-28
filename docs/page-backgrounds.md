@@ -46,6 +46,14 @@ becomes an ordered page rule. The last matching skin rule paints the page,
 and an explicit canonical `pageStyle.background` overrides the rules.
 [PlantUML Choosing colors, Color gradient](https://plantuml.com/color)
 
+The [stylesheet example](../examples/page-background-style.ink) uses
+`<style>` and `</style>` on their own lines. Set `BackgroundColor`
+in a `document` selector. Qualify it with a family scope such as
+`sequenceDiagram` to paint only that family. The stylesheet and legacy
+skin declarations follow their source order. Run
+`npm run examples -- page-background-style` to see the selected paint.
+[PlantUML Use styles with CSS](https://plantuml.com/style-evolution)
+
 Builders accept the same canonical `pageStyle` option when constructing a
 diagram. A literal page background also works when the output needs a
 transparent canvas. The exported model retains the authored paint.

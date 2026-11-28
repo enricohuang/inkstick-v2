@@ -209,11 +209,13 @@ export const StyleSelectorSchema = z.strictObject({
   target: z.literal('page'),
   cascade: z.enum(['specificity', 'source-order']).optional(),
   diagram: z.enum(diagramTypes).optional(),
+  kind: z.string().min(1).max(80).optional(),
 });
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
 export const StyleRuleSchema = z.strictObject({
   selector: StyleSelectorSchema, style: PageStyleSchema,
-}).meta({ id: 'StyleRule' });
+}).refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.')
+  .meta({ id: 'StyleRule', not: { properties: { selector: { required: ['kind'] } } } });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
 
 export const ExportPagesSchema = z.strictObject({

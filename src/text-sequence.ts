@@ -120,6 +120,12 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
 
 
     if (sizing.read(line, location)) continue;
+    const styleEnd = backgrounds.readBlock(index, location);
+    if (styleEnd !== undefined) {
+      if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
+      index = styleEnd;
+      continue;
+    }
     if (!match && backgrounds.read(line, location)) {
       if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
       continue;
@@ -304,7 +310,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   }
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
-  const diagnostics = sizing.diagnostics.concat(frames.reverse().map(({ event, path, location }) =>
+  const diagnostics = sizing.diagnostics.concat(backgrounds.diagnostics, frames.reverse().map(({ event, path, location }) =>
     withSourceContext({
       severity: 'warning', code: 'sequence-implicit-fragment-end', path, location,
       message: `The ${event.operator} fragment closes implicitly at the diagram end.`,

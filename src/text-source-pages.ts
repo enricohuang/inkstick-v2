@@ -1,5 +1,5 @@
 import { outsideReferenceBodies } from './text-sequence-reference.js';
-import { isPageBackgroundDirective } from './text-page-background.js';
+import { isPageBackgroundDirective, outsidePageStyleBlocks } from './text-page-background.js';
 import { isExportSizingDirective } from './text-export-size.js';
 import type { Diagnostic, SourceLocation } from './diagnostics.js';
 import { structuralFamily, type StructuralTextFamily } from './text-structural.js';
@@ -32,7 +32,7 @@ const description = (family: StructuralTextFamily) =>
 export function splitStructuralPages(source: string): SplitPages | undefined {
   if (!/newpage/i.test(source)) return undefined;
   const rows = sourceLines(source);
-  const detection = outsideReferenceBodies(rows);
+  const detection = outsideReferenceBodies(outsidePageStyleBlocks(rows));
   if (workflowFamily(detection)) return undefined;
   const boundaries: number[] = [];
   let members = false;
@@ -52,7 +52,7 @@ export function splitStructuralPages(source: string): SplitPages | undefined {
   const families = bounds.slice(0, -1).map((start, index) =>
     structuralFamily(detection.slice(start + 1, bounds[index + 1])));
   const first = families.find(family => family !== undefined);
-  const structuralOnly = rows.every(row => {
+  const structuralOnly = detection.every(row => {
     const text = row.trim();
     return !text || text.startsWith("'") || wrapper.test(text) || pageMarker(text) || edition.test(text) || isExportSizingDirective(text) || isPageBackgroundDirective(text);
   });

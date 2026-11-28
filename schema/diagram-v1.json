@@ -2544,6 +2544,11 @@
                 "sequence",
                 "timing"
               ]
+            },
+            "kind": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
             }
           },
           "required": [
@@ -2559,7 +2564,16 @@
         "selector",
         "style"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "not": {
+        "properties": {
+          "selector": {
+            "required": [
+              "kind"
+            ]
+          }
+        }
+      }
     },
     "__schema0": {
       "oneOf": [

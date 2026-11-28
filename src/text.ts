@@ -5,6 +5,7 @@ import { locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } 
 import { splitStructuralPages } from './text-source-pages.js';
 import { compileStructural, structuralFamily, type StructuralTextFamily } from './text-structural.js';
 import { compileSequence } from './text-sequence.js';
+import { outsidePageStyleBlocks } from './text-page-background.js';
 import { outsideReferenceBodies } from './text-sequence-reference.js';
 import { compileWorkflow, workflowFamily } from './text-workflow.js';
 import { extractSourceEnvelopes, locateSourceEnvelope } from './source-wrappers.js';
@@ -100,7 +101,7 @@ export async function compileTextAsync(source: string, options?: AsyncPreprocess
 /** Read one body after envelope transport has been resolved. */
 export function compileTextBody(source: string, pageFamily?: StructuralTextFamily): TextCompilation {
   const lines = sourceLines(source);
-  const detection = pageFamily ? lines : outsideReferenceBodies(lines);
+  const detection = pageFamily ? lines : outsideReferenceBodies(outsidePageStyleBlocks(lines));
   const workflow = pageFamily ? undefined : workflowFamily(detection);
   const family = pageFamily ?? (workflow ? undefined : structuralFamily(detection));
   const result = family ? compileStructural(lines, family, Boolean(pageFamily)) :
