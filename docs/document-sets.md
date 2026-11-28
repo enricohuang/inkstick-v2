@@ -91,3 +91,21 @@ runs as plain text input to the Inkstick CLI.
 ```sh
 node dist/cli.js compile examples/embedded-source.c
 ```
+
+## Independent structural pages
+
+A bare `newpage` opens another structural drawing in the same source
+envelope. Each drawing owns its elements, relationships and title.
+The first page's exact UML edition is inherited when a later page omits
+its own selector. Add `title TEXT` on the new sheet to label it.
+Class member rows preserve literal `newpage` text.
+[PlantUML Use Case guide, Splitting diagrams](https://plantuml.com/use-case-diagram)
+
+```sh
+node dist/cli.js compile examples/structural-pages.ink
+node dist/cli.js render examples/structural-pages.ink --document receipt --format png --output-dir output/review
+```
+
+The two drawings have a common source ID and separate canonical document
+IDs. `--document receipt` selects the source group. Use `--page 2` or
+the second canonical ID for a single sheet.

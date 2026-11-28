@@ -1,3 +1,4 @@
+import { splitStructuralPages } from './text-source-pages.js';
 import { z } from 'zod';
 import { compileText, compileTextBody, maxTextLength, sourceLines, sourceLocation, type SourceMap, type TextDiagramInput } from './text.js';
 import { extractSourceEnvelopes, locateSourceEnvelope } from './source-wrappers.js';
@@ -34,7 +35,7 @@ export function isDocumentSetInput(input: unknown): boolean {
   if (typeof input === 'string') {
     if (input.length > maxTextLength) return false;
     const { documents } = extractSourceEnvelopes(input);
-    return documents.length > 1 || documents.some(row => row.sourceId !== undefined || row.outputName !== undefined);
+    return documents.length > 1 || documents.some(row => row.sourceId !== undefined || row.outputName !== undefined || splitStructuralPages(row.source) !== undefined);
   }
   return input instanceof DocumentSetBuilder || (
     input !== null && typeof input === 'object' && 'type' in input && input.type === 'document-set'
@@ -49,25 +50,46 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
   const lines = sourceLines(source);
   const entries: DocumentSetTextInput['documents'] = [];
 
-  for (const [index, document] of documents.entries()) {
-    const prefix = 'documents.' + index;
-    const compiled = compileTextBody(document.source);
-    const located = locateSourceEnvelope(compiled, document, lines);
-    const path = (value: string) => prefix + '.diagram' + (value === '$' ? '' : '.' + value);
-    for (const row of located.diagnostics) diagnostics.push({ ...row, path: path(row.path) });
-    sourceMap[prefix] = document.start;
-    sourceMap[prefix + '.id'] = document.start;
-    if (document.sourceIdLocation) sourceMap[prefix + '.sourceId'] = document.sourceIdLocation;
-    if (document.outputNameLocation) sourceMap[prefix + '.outputName'] = document.outputNameLocation;
-    if (!compiled.ok) continue;
-    for (const [location, physical] of Object.entries(located.sourceMap))
-      sourceMap[path(location)] = physical;
-    entries.push({
-      id: 'document-' + (index + 1), diagram: compiled.input,
-      ...(document.sourceId === undefined ? {} : { sourceId: document.sourceId }),
-      ...(document.outputName === undefined ? {} : { outputName: document.outputName }),
-    });
+  let index = 0;
+  for (const [envelopeIndex, document] of documents.entries()) {
+    const split = splitStructuralPages(document.source);
+    if (split && 'error' in split) {
+      const located = locateSourceEnvelope({ ok: false, diagnostics: [split.error] }, document, lines);
+      diagnostics.push(...located.diagnostics.map(row => ({ ...row, path: `documents.${index}.diagram` })));
+      index++;
+      continue;
+    }
+    const pages = split?.pages ?? [{ source: document.source, family: undefined, start: undefined }];
+    for (const [pageIndex, page] of pages.entries()) {
+      const id = 'document-' + (index + 1);
+      const prefix = 'documents.' + index++;
+      const planned = { ...document, ...(page.start && { start: {
+        ...document.start, line: page.start.line + document.lineOffset, column: page.start.column,
+      } }) };
+      const compiled = compileTextBody(page.source, page.family);
+      const located = locateSourceEnvelope(compiled, planned, lines);
+      const path = (value: string) => prefix + '.diagram' + (value === '$' ? '' : '.' + value);
+      for (const row of located.diagnostics) diagnostics.push({ ...row, path: path(row.path) });
+      sourceMap[prefix] = planned.start;
+      sourceMap[prefix + '.id'] = document.start;
+      if (document.sourceIdLocation) sourceMap[prefix + '.sourceId'] = document.sourceIdLocation;
+      if (document.outputNameLocation) sourceMap[prefix + '.outputName'] = document.outputNameLocation;
+      if (!compiled.ok) continue;
+      for (const [local, physical] of Object.entries(located.sourceMap)) sourceMap[path(local)] = physical;
+      const sourcePage = split ? { group: 'source-' + (envelopeIndex + 1), number: pageIndex + 1, count: pages.length } : undefined;
+      if (sourcePage) sourceMap[prefix + '.sourcePage'] = planned.start;
+      entries.push({
+        id, diagram: compiled.input,
+        ...(document.sourceId === undefined ? {} : { sourceId: document.sourceId }),
+        ...(document.outputName === undefined ? {} : { outputName: document.outputName }),
+        ...(sourcePage && { sourcePage }),
+      });
+    }
   }
+  if (entries.length > 1000) diagnostics.push(withSourceContext({
+    severity: 'error', code: 'text-unsupported', path: 'documents.1000', location: sourceMap['documents.1000'],
+    message: 'This source exceeds the 1000-document collection budget.', hint: 'Split it into smaller document sets.',
+  }, lines));
   if (diagnostics.some(row => row.severity === 'error')) return { ok: false, sourceMap, diagnostics };
   return {
     ok: true, input: { version: 1, type: 'document-set', documents: entries },

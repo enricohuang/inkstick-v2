@@ -1,4 +1,5 @@
-import { compileStructural, structuralFamily } from './text-structural.js';
+import { splitStructuralPages } from './text-source-pages.js';
+import { compileStructural, structuralFamily, type StructuralTextFamily } from './text-structural.js';
 import { compileSequence } from './text-sequence.js';
 import { compileWorkflow, workflowFamily } from './text-workflow.js';
 import { extractSourceEnvelopes, locateSourceEnvelope } from './source-wrappers.js';
@@ -17,7 +18,6 @@ export function compileText(source: string): TextCompilation {
   const transport = extractSourceEnvelopes(source);
   if (transport.diagnostics.some(row => row.severity === 'error'))
     return { ok: false, diagnostics: transport.diagnostics };
-  if (!transport.wrapped) return compileTextBody(source);
   const lines = sourceLines(source);
   if (transport.documents.length > 1) return { ok: false, diagnostics: [
     ...transport.diagnostics, withSourceContext({
@@ -28,6 +28,18 @@ export function compileText(source: string): TextCompilation {
     }, lines),
   ] };
   const document = transport.documents[0]!;
+  const split = splitStructuralPages(document.source);
+  if (split) {
+    const diagnostic = 'error' in split ? split.error : {
+      severity: 'error' as const, code: 'text-unsupported', path: '$',
+      message: 'Structural newpage creates independent UML diagrams.',
+      hint: 'Use compileDocumentSet/parseDocumentSet and renderDocuments. CLI/MCP collect structural pages automatically.',
+      location: split.pages[1]!.start,
+    };
+    const located = locateSourceEnvelope({ ok: false, diagnostics: [diagnostic] }, document, lines);
+    return { ok: false, diagnostics: [...transport.diagnostics, ...located.diagnostics] };
+  }
+  if (!transport.wrapped) return compileTextBody(source);
   const compiled = compileTextBody(document.source);
   const located = locateSourceEnvelope(compiled, document, lines);
   const diagnostics = [...transport.diagnostics, ...located.diagnostics];
@@ -35,8 +47,9 @@ export function compileText(source: string): TextCompilation {
 }
 
 /** Read one body after envelope transport has been resolved. */
-export function compileTextBody(source: string): TextCompilation {
+export function compileTextBody(source: string, pageFamily?: StructuralTextFamily): TextCompilation {
   const lines = sourceLines(source);
+  if (pageFamily) return compileStructural(lines, pageFamily, true);
   const workflow = workflowFamily(lines);
   if (workflow) return compileWorkflow(lines, workflow);
   const family = structuralFamily(lines);

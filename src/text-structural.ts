@@ -23,7 +23,7 @@ const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(${endpoint})\\s+(${plainClassArrow})\\s+(${endpoint})(?:\\s*:\\s*(.+))?$`, 'd');
 
-type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state'>;
+export type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state'>;
 
 export function structuralFamily(lines: readonly string[]): StructuralTextFamily | undefined {
   let object = false;
@@ -89,7 +89,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : object ? 'object' : packages ? 'package' : classArrow || interfaceOnly ? 'class' : undefined;
 }
 
-export function compileStructural(lines: readonly string[], type: StructuralTextFamily): TextCompilation {
+export function compileStructural(lines: readonly string[], type: StructuralTextFamily, allowEmptyPage = false): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
@@ -105,6 +105,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   let nextSourceId = 1;
   let hasHeader = false;
   let umlVersion: string | undefined;
+  let title: string | undefined;
   let mixingDirective: SourceLocation | undefined;
   let body: { index: number; location: SourceLocation } | undefined;
   const defaultKind: NodeKind = type === 'deployment' ? 'device' : type === 'use-case' ? 'usecase' : type;
@@ -254,6 +255,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if ((type === 'component' || type === 'deployment') && /^allow_?mixing$/i.test(value)) {
       if (scope.length) return fail('Allow mixing at diagram scope.', 'Move allowmixing outside the element block.');
       mixingDirective = location;
+      continue;
+    }
+    // PlantUML Common commands “Title” applies to the current sheet.
+    // https://plantuml.com/commons
+    const heading = scope.length === 0 && !relationship.test(value) && /^title\s+(.+)$/id.exec(value);
+    if (heading) {
+      title = heading[1]!;
+      sourceMap.title = { ...location, column: location.column + heading.indices![1]![0] };
       continue;
     }
     const style = readComponentStyle(lines, index);
@@ -529,7 +538,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
   if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
   const placement = lowerLegacyImplementationPlacement({
-    version: 1 as const, type, nodes: orderedNodes, edges, ...(umlVersion !== undefined && { umlVersion }),
+    version: 1 as const, type, nodes: orderedNodes, edges,
+    ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }),
+    ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });
   for (const { edge, node } of placement.appended) {
     const location = sourceMap[`nodes.${node}`];

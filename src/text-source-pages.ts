@@ -1,0 +1,86 @@
+import type { Diagnostic, SourceLocation } from './diagnostics.js';
+import { structuralFamily, type StructuralTextFamily } from './text-structural.js';
+import { sourceLines } from './text-source.js';
+import { workflowFamily } from './text-workflow.js';
+
+interface SourcePage {
+  source: string;
+  family: StructuralTextFamily;
+  start: SourceLocation;
+}
+type SplitPages = { pages: SourcePage[] } | { error: Diagnostic };
+const wrapper = /^@(?:start|end)uml$/i;
+const edition = /^uml\s+\d+\.\d+(?:\.\d+)?$/i;
+const memberBlock = /^(?:abstract\s+)?(?:class|interface|enum|datatype|object)\s+.*\{[^}]*$/i;
+const pageMarker = (value: string) => {
+  const match = /^newpage(?:\s+(.*))?$/i.exec(value);
+  return match !== null && !/^[-.:<>]/.test(match[1]?.trimStart() ?? '');
+};
+
+const location = (rows: readonly string[], index: number): SourceLocation =>
+  ({ line: index + 1, column: rows[index]!.length - rows[index]!.trimStart().length + 1 });
+const description = (family: StructuralTextFamily) =>
+  family === 'deployment' || family === 'component' || family === 'use-case';
+
+/** PlantUML Use Case, “Splitting diagrams” (https://plantuml.com/use-case-diagram).
+ * Structural newpage opens a fresh drawing and keeps physical source rows.
+ * Literal members remain with their owning classifier. Each page retains
+ * its own IDs, with an inherited edition when that page omits a selector. */
+export function splitStructuralPages(source: string): SplitPages | undefined {
+  if (!/newpage/i.test(source)) return undefined;
+  const rows = sourceLines(source);
+  if (workflowFamily(rows)) return undefined;
+  const boundaries: number[] = [];
+  let members = false;
+  for (const [index, raw] of rows.entries()) {
+    const row = raw.trim();
+    if (members) {
+      if (row === '}') members = false;
+      continue;
+    }
+    if (memberBlock.test(row)) members = true;
+    else if (pageMarker(row)) boundaries.push(index);
+  }
+  if (!boundaries.length) return undefined;
+
+  const bounds = [-1, ...boundaries, rows.length];
+  const sections = bounds.slice(0, -1).map((start, index) => rows.slice(start + 1, bounds[index + 1]));
+  const families = sections.map(section => structuralFamily(section));
+  const first = families.find(family => family !== undefined);
+  const structuralOnly = rows.every(row => {
+    const text = row.trim();
+    return !text || text.startsWith("'") || wrapper.test(text) || pageMarker(text) || edition.test(text);
+  });
+  if (!first && !structuralOnly) return undefined;
+  const error = (index: number, code: 'text-syntax' | 'text-unsupported', message: string, hint: string): SplitPages => ({
+    error: { severity: 'error', code, path: '$', message, hint, location: location(rows, index) },
+  });
+  for (const index of boundaries) if (rows[index]!.trim().toLowerCase() !== 'newpage')
+    return error(index, 'text-syntax', 'Structural newpage takes no title.',
+      'Put title TEXT after a bare newpage, or use sequence newpage TEXT.');
+  if (first === 'state') return error(boundaries[0]!, 'text-unsupported',
+    'State source does not admit structural newpage.', 'Use separate @startuml envelopes for independent State diagrams.');
+  if (boundaries.length >= 1000) return error(boundaries[999]!, 'text-unsupported',
+    'Structural pages exceed the 1000-document collection budget.', 'Split this source into smaller collections.');
+
+  const inheritedEdition = sections[0]!.findIndex(row => edition.test(row.trim()));
+  const primary = first ?? 'class';
+  const pages: SourcePage[] = [];
+  for (const [index, section] of sections.entries()) {
+    const before = bounds[index]!, after = bounds[index + 1]!;
+    const firstStatement = section.findIndex(row => {
+      const text = row.trim();
+      return text && !text.startsWith("'") && !wrapper.test(text);
+    });
+    const start = firstStatement === -1 ? Math.max(0, before) : before + 1 + firstStatement;
+    const family = families[index] ?? primary;
+    if (family === 'state' || description(family) !== description(primary))
+      return error(start, 'text-syntax', 'Structural pages keep the original reader dialect.',
+        'Use a separate @startuml envelope to change between classifier and description syntax.');
+    const addEdition = index > 0 && inheritedEdition !== -1 && !section.some(row => edition.test(row.trim()));
+    const source = rows.map((row, rowIndex) => wrapper.test(row.trim()) ||
+      (rowIndex > before && rowIndex < after) || (addEdition && rowIndex === inheritedEdition) ? row : '').join('\n');
+    pages.push({ source, family, start: location(rows, start) });
+  }
+  return { pages };
+}
