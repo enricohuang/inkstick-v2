@@ -1,3 +1,4 @@
+import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
@@ -91,6 +92,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
 
 export function compileStructural(lines: readonly string[], type: StructuralTextFamily, allowEmptyPage = false): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
+  const sizing = new TextExportSizing(lines, sourceMap);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const scope: { index: number; location: SourceLocation }[] = [];
@@ -257,6 +259,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       mixingDirective = location;
       continue;
     }
+    if (scope.length === 0 && sizing.read(value, location)) continue;
     // PlantUML Common commands “Title” applies to the current sheet.
     // https://plantuml.com/commons
     const heading = scope.length === 0 && !relationship.test(value) && /^title\s+(.+)$/id.exec(value);
@@ -537,8 +540,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   const orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
   if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
+  const exportOptions = sizing.finish();
+  diagnostics.push(...sizing.diagnostics);
+  if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   const placement = lowerLegacyImplementationPlacement({
-    version: 1 as const, type, nodes: orderedNodes, edges,
+    version: 1 as const, type, nodes: orderedNodes, edges, ...(exportOptions && { exportOptions }),
     ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });

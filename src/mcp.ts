@@ -290,7 +290,7 @@ export function createDiagramServer(): McpServer {
       const data = {
         width: encoded.width, height: encoded.height, format, renderer,
         scale: format === 'png' ? scale : 1, diagnostics: [...result.diagnostics, ...image.diagnostics],
-        model: result.diagram, document: image.document,
+        model: result.diagram, document: image.document, ...(image.export && { export: image.export }),
         documentUnits: 'Logical SVG units before model export sizing and PNG raster scale',
       };
       const { width, height, diagnostics } = data;

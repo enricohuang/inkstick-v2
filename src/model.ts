@@ -176,6 +176,20 @@ export const EdgeSchema = z.strictObject({
 export type DiagramEdge = z.infer<typeof EdgeSchema>;
 export type EdgeOptions = Omit<z.input<typeof EdgeSchema>, 'from' | 'to' | 'kind'>;
 
+/** Physical export intent is shared across diagram families. */
+export const ExportFitSchema = z.strictObject({
+  width: z.number().positive().optional(),
+  height: z.number().positive().optional(),
+  maxFactor: z.number().positive().optional(),
+}).refine(value => value.width !== undefined || value.height !== undefined, 'Supply a fit width, height, or both.')
+  .meta({ id: 'ExportFit', anyOf: [{ required: ['width'] }, { required: ['height'] }] });
+export const ExportScaleSchema = z.union([z.number().positive(), ExportFitSchema]);
+export type ExportScale = z.infer<typeof ExportScaleSchema>;
+export const ExportOptionsSchema = z.strictObject({
+  scale: ExportScaleSchema.optional(), dpi: z.number().positive().optional(),
+}).meta({ id: 'ExportOptions' });
+export type ExportOptions = z.infer<typeof ExportOptionsSchema>;
+
 const common = {
   version: z.literal(1).default(1),
   umlVersion: z.enum(supportedUmlVersions).default(defaultUmlVersion),
@@ -185,6 +199,7 @@ const common = {
   titleAlignment: z.enum(['left', 'center', 'right']).default('center'),
   theme: z.literal('paper').default('paper'),
   seed: z.number().int().min(1).max(2147483647).default(23),
+  exportOptions: ExportOptionsSchema.optional(),
 };
 
 export const GraphSchema = z.strictObject({

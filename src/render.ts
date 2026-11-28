@@ -6,6 +6,7 @@ import { renderSequence, type SequenceLayout } from './render/sequence.js';
 import { renderTiming, type TimingLayout } from './render/timing.js';
 import type { DocumentLayout } from './render/document.js';
 import { validate } from './compile.js';
+import { sizeExport, type ExportLayout } from './render/export-size.js';
 import { svgToPng } from './render/png.js';
 
 export interface RenderResult {
@@ -16,6 +17,7 @@ export interface RenderResult {
   diagnostics: Diagnostic[];
   layout: GraphLayout | SequenceLayout | TimingLayout;
   document: DocumentLayout;
+  export?: ExportLayout;
 }
 
 export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
@@ -24,7 +26,7 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
   if (!ok || !diagram) throw new DiagramError(diagnostics);
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options);
-  return { ...image, renderer: options.renderer ?? 'inkstick', diagnostics };
+  return { ...sizeExport(image, diagram.exportOptions), renderer: options.renderer ?? 'inkstick', diagnostics };
 }
 
 export async function renderSvg(input: unknown, options: RenderOptions = {}): Promise<string> {
