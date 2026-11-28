@@ -306,3 +306,16 @@ npm run examples -- document-legacy-sheet
 ```
 
 [Legacy sheet example](../examples/document-legacy-sheet.ink)
+
+The five legacy metadata roles accept `FontColor`, `FontSize`, and
+`FontStyle`. Write `skinparam TitleFontSize 28` or put `FontSize 28`
+on its own line inside `skinparam title {`. Color and emphasis in
+legacy declarations use unquoted values. An explicit role declaration
+and a stylesheet property can override one another in source order.
+[PlantUML Skinparam](https://plantuml.com/skinparam)
+
+```sh
+npm run examples -- document-legacy-type
+```
+
+[Legacy typography example](../examples/document-legacy-type.ink)

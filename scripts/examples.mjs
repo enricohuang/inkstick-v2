@@ -44,6 +44,7 @@ const examples = new Map([
   ['document-legacy-frame', 'document-legacy-frame.ink'],
   ['document-legacy-block', 'document-legacy-block.ink'],
   ['document-legacy-sheet', 'document-legacy-sheet.ink'],
+  ['document-legacy-type', 'document-legacy-type.ink'],
   ['document-notices', 'document-notices.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],

@@ -9,12 +9,13 @@ const literal = (value: string): string | undefined => colorHex(value) ?? colorH
  * dark branches. Source fallbacks and quoting are resolved here so the
  * canonical model carries only valid literals and two-branch values.
  * https://plantuml.com/color */
-export function annotationFontColor(raw: string): Foreground {
-  const quoted = raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"');
+export function annotationFontColor(raw: string, dialect: 'css' | 'skin'): Foreground {
+  // Only compact CSS removes quotes and validates its colon separators.
+  const quoted = dialect === 'css' && raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"');
   const value = (quoted ? raw.slice(1, -1) : raw).trim();
   const fallback = (kind: string): Foreground => ({ color: '#ffffff', warning: `This ${kind} FontColor uses the native white fallback.` });
   if (/^#?\?/.test(value)) {
-    if (!quoted && (value.endsWith(':') || value.includes('::')))
+    if (dialect === 'css' && !quoted && (value.endsWith(':') || value.includes('::')))
       return { error: 'An unquoted CSS conditional color needs a value after every colon.' };
     const tokens = value.replace(/^#?\?/, '').split(':');
     while (tokens.length > 1 && tokens.at(-1) === '') tokens.pop();

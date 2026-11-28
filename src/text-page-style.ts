@@ -21,7 +21,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
 };
 const declaration = /^skinparam\s+(backgroundcolor|margin)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
-const flatAnnotationPaint = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const annotationBlockHead = /^skinparam\s+(?:(?:title|header|footer|caption|legend)(?=\s|<|\{).*?)?\{/i;
 const annotationBlock = /^skinparam\s+(?:(title|header|footer|caption|legend)(?:<<([^<>]+)>>)?\s*)?\{$/i;
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
@@ -48,7 +48,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 }
 
 export const isPageStyleDirective = (statement: string): boolean =>
-  declaration.test(statement) || (skinPrefix.test(statement) && flatAnnotationPaint.test(statement)) || isPageBorderDirective(statement);
+  declaration.test(statement) || (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
  * CSS 2.1 §8.3 supplies the one-to-four-value side order. This source
@@ -79,9 +79,9 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
-    const metadata = skinPrefix.test(statement) ? flatAnnotationPaint.exec(statement) : null;
+    const metadata = skinPrefix.test(statement) ? flatAnnotationProperty.exec(statement) : null;
     if (metadata) {
-      this.readFlatAnnotationPaint(metadata, statement.length, location);
+      this.readFlatAnnotationProperty(metadata, statement.length, location);
       return true;
     }
     const match = declaration.exec(statement);
@@ -116,10 +116,10 @@ export class TextPageStyles {
     return true;
   }
 
-  /** PlantUML “Skinparam”, Changing colors and fonts. Legacy title and
-   * legend border properties lower into the same frame rules as CSS.
+  /** PlantUML “Skinparam”, Changing colors and fonts. Route legacy
+   * metadata fields to the same canonical rules as compact CSS.
    * https://plantuml.com/skinparam */
-  private readFlatAnnotationPaint(match: RegExpExecArray, length: number, location: SourceLocation): void {
+  private readFlatAnnotationProperty(match: RegExpExecArray, length: number, location: SourceLocation): void {
     const role = match[1]!.toLowerCase() as AnnotationRole;
     const key = match[2]!.toLowerCase(), stereotype = match[3]?.trim(), value = match[4];
     const valueLocation = { ...location, column: location.column + (match.indices?.[4]?.[0] ?? length) };
@@ -127,7 +127,14 @@ export class TextPageStyles {
       this.error = this.syntax('A skinparam property needs a value.', valueLocation);
       return;
     }
-    this.assignLegacyFrame(role, key, value, location, valueLocation, stereotype);
+    this.assignLegacyAnnotationProperty(role, key, value, location, valueLocation, stereotype);
+  }
+
+  private assignLegacyAnnotationProperty(role: AnnotationRole, key: string, value: string,
+    location: SourceLocation, valueLocation: SourceLocation, stereotype?: string): void {
+    if (key === 'fontcolor' || key === 'fontstyle' || key === 'fontsize')
+      this.assignAnnotationTypography(role, key, value, location, valueLocation, { skin: true, stereotype });
+    else this.assignLegacyFrame(role, key, value, location, valueLocation, stereotype);
   }
 
   private assignLegacyFrame(role: AnnotationRole, key: string, value: string, location: SourceLocation,
@@ -221,10 +228,10 @@ export class TextPageStyles {
       const key = property[1]!.toLowerCase(), value = property[3]!;
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (role) {
-        this.assignLegacyFrame(role, key, value, origin, at, (match[2] ?? property[2])?.trim());
+        this.assignLegacyAnnotationProperty(role, key, value, origin, at, (match[2] ?? property[2])?.trim());
       } else {
-        const flat = flatAnnotationPaint.exec(entry);
-        if (flat) this.readFlatAnnotationPaint(flat, entry.length, origin);
+        const flat = flatAnnotationProperty.exec(entry);
+        if (flat) this.readFlatAnnotationProperty(flat, entry.length, origin);
         else if (!this.assignLegacyPageProperty(key, value, origin, at, Boolean(property[2])))
           this.warning(`Unregistered skinparam ${property[1]} is accepted without an implemented effect.`, origin);
       }
@@ -278,7 +285,7 @@ export class TextPageStyles {
       }
       const property = key.toLowerCase();
       if (property === 'fontcolor' || property === 'fontstyle' || property === 'fontsize')
-        this.assignAnnotationTypography(role, property, value, location, valueLocation, family);
+        this.assignAnnotationTypography(role, property, value, location, valueLocation, { family });
       else if (property === 'padding' || property === 'margin')
         this.assignAnnotationSpacing(role, property, value, location, valueLocation, family);
       else if (property === 'horizontalalignment') {
@@ -368,12 +375,13 @@ export class TextPageStyles {
     });
   }
 
-  private assignAnnotationTypography(target: AnnotationRole | 'root', property: 'fontcolor' | 'fontstyle' | 'fontsize', value: string, location: SourceLocation,
-    valueLocation: SourceLocation, family?: readonly DiagramType[]): void {
+  private assignAnnotationTypography(target: AnnotationRole | 'root', property: 'fontcolor' | 'fontstyle' | 'fontsize',
+    value: string, location: SourceLocation, valueLocation: SourceLocation,
+    { family, skin = false, stereotype }: { family?: readonly DiagramType[]; skin?: boolean; stereotype?: string }): void {
     let text: TextStyle;
     let overflow = false;
     if (property === 'fontcolor') {
-      const parsed = annotationFontColor(value);
+      const parsed = annotationFontColor(value, skin ? 'skin' : 'css');
       if ('error' in parsed) {
         this.error = this.syntax(parsed.error, location, 'Use a literal color or #?LIGHT:DARK with two valid colors.');
         return;
@@ -381,7 +389,7 @@ export class TextPageStyles {
       if (parsed.warning) this.warning(parsed.warning, location);
       text = { color: parsed.color };
     } else if (property === 'fontstyle') {
-      const parsed = annotationFontStyle(value);
+      const parsed = annotationFontStyle(value, skin ? 'skin' : 'css');
       if (parsed.warning) this.warning(parsed.warning, location);
       text = parsed.text;
     } else {
@@ -390,7 +398,7 @@ export class TextPageStyles {
       overflow = parsed.overflow ?? false;
       text = parsed.text;
     }
-    const generated = this.recordAnnotationText(target, text, location, valueLocation, family);
+    const generated = this.recordAnnotationText(target, text, location, valueLocation, family, stereotype);
     if (overflow) this.overflowingFontSizes.set(location, generated);
   }
 
@@ -401,11 +409,12 @@ export class TextPageStyles {
   }
 
   private recordAnnotationText(role: AnnotationRole | 'root', text: TextStyle, location: SourceLocation,
-    valueLocation: SourceLocation, family?: readonly DiagramType[]): StyleRule[] {
+    valueLocation: SourceLocation, family?: readonly DiagramType[], stereotype?: string): StyleRule[] {
     const generated = [];
     for (const diagram of this.textRuleScopes(role, family) ?? [undefined]) {
       for (const target of annotationsForRole(role, Boolean(family))) {
-        const rule: StyleRule = { selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style: { text } };
+        const rule: StyleRule = { selector: { target, cascade: 'source-order', ...(diagram && { diagram }),
+          ...(stereotype !== undefined && { stereotype }) }, style: { text } };
         const path = this.recordRule(rule, location);
         generated.push(rule);
         this.map[`${path}.style.text`] = valueLocation;
@@ -416,11 +425,12 @@ export class TextPageStyles {
   }
 
   /** Native FontSize overflow matters only when a present annotation
-   * reads the winning rule. Keep replaced and wrong-family values inert. */
+   * reads the winning rule. Qualified rules cannot match metadata. */
   private checkFontSizes(type: DiagramType, annotations: TextDocumentAnnotations['fields']): void {
     if (!this.overflowingFontSizes.size) return;
     const selected = new Set(annotationRoles.filter(role => annotations[role]).map(role => this.rules.filter(rule =>
       rule.selector.target === role && (!rule.selector.diagram || rule.selector.diagram === type)
+      && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)
       && 'text' in rule.style && rule.style.text?.size !== undefined).at(-1)));
     for (const [location, rules] of this.overflowingFontSizes) {
       if (rules.some(rule => selected.has(rule))) {

@@ -4,8 +4,8 @@ import type { TextStyle } from './model.js';
  * one emphasis or weight. An unknown value resets to plain, and a
  * signed integer is constrained to the range of available weights.
  * https://plantuml.com/style-evolution */
-export function annotationFontStyle(value: string): { text: TextStyle; warning?: string } {
-  const word = (/^"[^"]*"$/.test(value) ? value.slice(1, -1) : value).toLowerCase();
+export function annotationFontStyle(value: string, dialect: 'css' | 'skin'): { text: TextStyle; warning?: string } {
+  const word = (dialect === 'css' && /^"[^"]*"$/.test(value) ? value.slice(1, -1) : value).toLowerCase();
   if (word === 'bold' || word === 'italic' || word === 'plain' || word === 'normal') {
     return { text: { bold: word === 'bold', italic: word === 'italic' } };
   }
