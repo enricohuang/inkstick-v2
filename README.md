@@ -288,7 +288,8 @@ The [image-map example](docs/image-maps.md) pairs a PNG with HTML hit areas
 for diagram captions and tooltips. The [EPS example](docs/eps-export.md)
 exports vector paths and bundled glyph outlines at print size. The [PDF example](docs/pdf-export.md)
 combines measured vector views with embedded fonts. The [Visio XML example](docs/vdx-export.md)
-exports editable paths at the measured drawing size.
+exports editable paths at the measured drawing size. The [TikZ example](docs/latex-export.md)
+exports measured paths for a standalone TeX file or an embedded picture.
 
 ## Attribution
 
@@ -318,6 +319,9 @@ scene. See the dependency pins and licenses in the third-party notices.
 
 Visio XML drawings follow the Visio 2003 DatadiagramML geometry and page model.
 [Microsoft Visio 2003 SDK, Geom element](https://learn.microsoft.com/en-us/previous-versions/office/developer/office-2003/aa197729%28v%3Doffice.11%29) · [Microsoft ShapeSheet NURBS function](https://learn.microsoft.com/en-us/office/client-developer/visio/nurbs-function)
+
+LaTeX drawing export follows the documented PlantUML modes and PGF path operations.
+[PlantUML LaTeX support](https://plantuml.com/latex) · [PGF/TikZ Manual](https://ctan.org/pkg/pgf)
 
 Literal color names come from the standard sRGB color table.
 [CSS Color Level 4 §6.1](https://www.w3.org/TR/css-color-4/#named-colors)

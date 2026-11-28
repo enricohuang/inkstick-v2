@@ -200,3 +200,6 @@ font and source attachments.
 
 [Visio 2003 XML export](vdx-export.md) carries physical drawing scale,
 editable vector paths, bundled glyph outlines and opt-in source metadata.
+
+[LaTeX and TikZ export](latex-export.md) emits physical vector paths and
+bundled outlined glyphs in a standalone document or embeddable picture.

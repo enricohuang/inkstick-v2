@@ -6,7 +6,7 @@ export function svgExportPixels(svg: string) {
   return { svgWidth, svgHeight, dpi };
 }
 
-export function svgPrintViewport(svg: string, format: 'EPS' | 'PDF', maximum: number) {
+export function svgPrintViewport(svg: string, format: 'EPS' | 'PDF' | 'LaTeX', maximum: number) {
   const { svgWidth, svgHeight, dpi } = svgExportPixels(svg);
   const width = svgWidth * 72 / dpi, height = svgHeight * 72 / dpi;
   if (![dpi, width, height].every(value => Number.isFinite(value) && value > 0) || width > maximum || height > maximum)

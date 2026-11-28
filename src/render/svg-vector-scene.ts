@@ -22,6 +22,8 @@ export interface VectorPaint {
   cap: 'butt' | 'round' | 'square';
   join: 'bevel' | 'miter' | 'round';
   fillRule: 'nonzero' | 'evenodd';
+  miterLimit: number;
+  strokeFirst: boolean;
   dash: number[];
   dashOffset: number;
 }
@@ -106,7 +108,9 @@ function vectorPaint({ style, matrix }: Scope, ids: ReadonlyMap<string, Element>
   const join = style['stroke-linejoin'];
   return { fill, stroke,
     join: join === 'bevel' || join === 'round' ? join : 'miter',
-    fillRule: style['fill-rule'] === 'evenodd' ? 'evenodd' : 'nonzero', width: Math.max(0, svgLength(style['stroke-width'], 1) * scale),
+    fillRule: style['fill-rule'] === 'evenodd' ? 'evenodd' : 'nonzero',
+    miterLimit: svgLength(style['stroke-miterlimit'], 4),
+    strokeFirst: style['paint-order']?.startsWith('stroke') ?? false, width: Math.max(0, svgLength(style['stroke-width'], 1) * scale),
     cap: cap === 'round' || cap === 'square' ? cap : 'butt',
     dash: dash.map(length => length * scale), dashOffset: svgLength(style['stroke-dashoffset'], 0) * scale,
   };
@@ -162,7 +166,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
   }
   const page = { x: 0, y: 0, ...view };
   const raster = new VectorRaster(root, page, options.rasterScale);
-  let glyphCount = 0, pathCount = 0, glyphVisits = 0, visits = 0;
+  let glyphCount = 0, textGlyphCount = 0, pathCount = 0, glyphVisits = 0, visits = 0;
 
   function fallback(element: Element, scope: Scope, reason: string, extent?: Box): void {
     if (scope.rasterOwner) throw new InstanceFallback(scope.rasterOwner, reason);
@@ -238,6 +242,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
       }
     }
     textPaths.forEach(add);
+    textGlyphCount += run.glyphs.length;
   }
 
   function applyClip(element: Element, scope: Scope, path: Segment[] | undefined): boolean {
@@ -272,7 +277,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
     const href = element.getAttribute('href') ?? element.getAttribute('xlink:href') ?? '';
     const target = ids.get(href.slice(1))!;
     const { style, width, height } = scope;
-    const snapshot = { operations: operations.length, pathCount, glyphCount };
+    const snapshot = { operations: operations.length, pathCount, glyphCount, textGlyphCount };
     // An appearance fallback inside a reused symbol must rasterize the
     // instance itself. Roll back any earlier native child paths from that
     // instance so its raster branch covers the correct placement exactly once.
@@ -285,7 +290,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
     } catch (error) {
       if (!(error instanceof InstanceFallback) || error.owner !== element) throw error;
       operations.length = snapshot.operations;
-      ({ pathCount, glyphCount } = snapshot);
+      ({ pathCount, glyphCount, textGlyphCount } = snapshot);
       fallback(element, scope, error.reason + ' in local instance');
     }
   }
@@ -347,5 +352,5 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
   }
 
   visit(root, { ...view, matrix: identity, style: {}, clips: [{ box: page, rectangular: true }] });
-  return { root, operations, pathCount, glyphCount };
+  return { root, operations, pathCount, glyphCount, textGlyphCount };
 }
