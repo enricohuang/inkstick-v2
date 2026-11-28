@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { render, rendererNames, svgToPng } from '@inkstick/core';
-import { registeredClassExample, registeredInlineExample, registeredSequenceExample } from '../examples/registered-font-diagrams.mjs';
+import { registeredClassExample, registeredDocumentExample, registeredInlineExample, registeredSequenceExample } from '../examples/registered-font-diagrams.mjs';
 
 const examples = new Map([
   ['activity', 'activity.json'],
@@ -63,6 +63,8 @@ const examples = new Map([
   ['registered-font-sequence', registeredSequenceExample],
   ['registered-font-inline', registeredInlineExample],
   ['registered-font-fallback', 'registered-font-inline.ink'],
+  ['registered-font-document', registeredDocumentExample],
+  ['registered-font-document-fallback', 'registered-font-document.ink'],
   ['class-template', 'class-template.json'],
   ['class-catalog', 'class-catalog.ink'],
   ['relationship-ends', 'relationship-ends.ink'],

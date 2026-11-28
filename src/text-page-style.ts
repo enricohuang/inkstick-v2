@@ -9,6 +9,7 @@ import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramTy
 import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
+import { FontNameSchema } from './fonts.js';
 
 const styleOpen = /^<style>/i;
 const styleClose = /^<\/style>/i;
@@ -21,18 +22,21 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam\s+(backgroundcolor|margin)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam\s+(backgroundcolor|margin|defaultfontname)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgInteractive = /^!pragma\s+svginteractive(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
-const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontname|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const skinBlockHead = /^skinparam\s+(?:(?:title|header|footer|caption|legend|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?=\s|<|\{).*?)?\{/i;
 const skinBlock = /^skinparam\s+(?:(title|header|footer|caption|legend|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?:<<([^<>]+)>>)?\s*)?\{$/i;
 const lockedSvgBlock = /^skinparamlocked\s+(?:svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?:<<[^<>]+>>)?\s*\{/i;
 const svgSubgroup = /^(svg(?:dimension(?:style)?)?|dimension(?:style)?|style|path(?:hover(?:color)?)?|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$/i;
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
+type FontProperty = 'fontcolor' | 'fontname' | 'fontstyle' | 'fontsize';
+const fontProperty = (value: string): value is FontProperty =>
+  value === 'fontcolor' || value === 'fontname' || value === 'fontstyle' || value === 'fontsize';
 // Family detection and structural page splitting ignore stylesheet syntax.
 export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
   let stylesheet = false;
@@ -146,7 +150,8 @@ export class TextPageStyles {
     const valueColumn = value ? match.indices![3]![0] : statement.length;
     const valueLocation = { ...location, column: location.column + valueColumn };
     if (!value) {
-      this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', valueLocation);
+      this.error = match[1]!.toLowerCase() === 'defaultfontname' ? this.missingFont(location)
+        : this.syntax('A skinparam property needs a value; blocks need separate closing lines.', valueLocation);
       return true;
     }
     return this.assignLegacyPageProperty(match[1]!.toLowerCase(), value, location, valueLocation, Boolean(match[2]));
@@ -178,7 +183,9 @@ export class TextPageStyles {
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
-    if (key === 'margin') {
+    if (key === 'defaultfontname') {
+      if (!qualified) this.assignAnnotationTypography('root', 'fontname', value, location, valueLocation, { skin: true });
+    } else if (key === 'margin') {
       this.warning('Skinparam margin has no native box-spacing effect in this scope.', valueLocation);
     } else if (key === 'backgroundcolor') {
       // A qualified background still validates its token. The sheet has no
@@ -200,7 +207,7 @@ export class TextPageStyles {
     const key = match[2]!.toLowerCase(), stereotype = match[3]?.trim(), value = match[4];
     const valueLocation = { ...location, column: location.column + (match.indices?.[4]?.[0] ?? length) };
     if (!value) {
-      this.error = this.syntax('A skinparam property needs a value.', valueLocation);
+      this.error = key === 'fontname' ? this.missingFont(location) : this.syntax('A skinparam property needs a value.', valueLocation);
       return;
     }
     this.assignLegacyAnnotationProperty(role, key, value, location, valueLocation, stereotype);
@@ -208,7 +215,7 @@ export class TextPageStyles {
 
   private assignLegacyAnnotationProperty(role: AnnotationRole, key: string, value: string,
     location: SourceLocation, valueLocation: SourceLocation, stereotype?: string): void {
-    if (key === 'fontcolor' || key === 'fontstyle' || key === 'fontsize')
+    if (fontProperty(key))
       this.assignAnnotationTypography(role, key, value, location, valueLocation, { skin: true, stereotype });
     else this.assignLegacyFrame(role, key, value, location, valueLocation, stereotype);
   }
@@ -383,7 +390,7 @@ export class TextPageStyles {
         return;
       }
       const property = key.toLowerCase();
-      if (property === 'fontcolor' || property === 'fontstyle' || property === 'fontsize')
+      if (fontProperty(property))
         this.assignAnnotationTypography(role, property, value, location, valueLocation, { family });
       else if (property === 'padding' || property === 'margin')
         this.assignAnnotationSpacing(role, property, value, location, valueLocation, family);
@@ -474,12 +481,30 @@ export class TextPageStyles {
     });
   }
 
-  private assignAnnotationTypography(target: AnnotationRole | 'root', property: 'fontcolor' | 'fontstyle' | 'fontsize',
+  private missingFont(location: SourceLocation): Diagnostic {
+    return this.syntax('A font name needs a nonblank family.', location, 'Use a captured family name or the diagram or mono reference.');
+  }
+
+  private assignAnnotationTypography(target: AnnotationRole | 'root', property: FontProperty,
     value: string, location: SourceLocation, valueLocation: SourceLocation,
     { family, skin = false, stereotype }: { family?: readonly DiagramType[]; skin?: boolean; stereotype?: string }): void {
     let text: TextStyle;
     let overflow = false;
-    if (property === 'fontcolor') {
+    if (property === 'fontname') {
+      // PlantUML “Skinparam”, Font color, name and size, and “Use styles
+      // with CSS”, Properties that can be styled. The whole value is one
+      // family name. The source registry binds it after parsing.
+      // https://plantuml.com/skinparam
+      // https://plantuml.com/style-evolution
+      const token = value.trim();
+      const quoted = /^(?:"([^"]*)"|'([^']*)')$/.exec(token);
+      const name = quoted ? (quoted[1] ?? quoted[2]!).trim() : token;
+      if ((!quoted && /^["']/.test(token)) || !FontNameSchema.safeParse(name).success) {
+        this.error = this.missingFont(location);
+        return;
+      }
+      text = { font: name };
+    } else if (property === 'fontcolor') {
       const parsed = annotationFontColor(value, skin ? 'skin' : 'css');
       if ('error' in parsed) {
         this.error = this.syntax(parsed.error, location, 'Use a literal color or #?LIGHT:DARK with two valid colors.');

@@ -107,6 +107,24 @@ server and writes the returned SVG.
 node examples/registered-font-mcp.mjs > output/editorial-mcp.svg
 ```
 
+## Choose fonts for document annotations
+
+Set `FontName` in a CSS `title`, `header`, `footer`, `caption`, or `legend`
+rule. The matching `skinparam` forms include `titleFontName Editorial`
+and `skinparam title { ... }` with a `FontName` property on its own row.
+`defaultFontName` and CSS `root` provide a shared document font. Later
+ordinary declarations take precedence. Inline spans can select a face
+within a single annotation.
+
+```sh
+node dist/cli.js render examples/registered-font-document.ink \
+  --font Editorial=assets/fonts/InkstickMono-Regular.ttf -o output/editorial-document.pdf
+```
+
+[PlantUML Skinparam, Font color, name and size](https://plantuml.com/skinparam)
+
+[PlantUML CSS style, Properties that can be styled](https://plantuml.com/style-evolution)
+
 [OpenType 1.9.1 font file format](https://learn.microsoft.com/en-us/typography/opentype/spec/otff)
 
 [OpenType 1.9.1 naming table and copyright records](https://learn.microsoft.com/en-us/typography/opentype/spec/name)

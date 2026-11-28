@@ -34,10 +34,18 @@ export async function registeredInlineExample() {
   return parseText(source, { fonts: await reviewFonts() });
 }
 
+export async function registeredDocumentExample() {
+  const source = await readFile(new URL('./registered-font-document.ink', import.meta.url), 'utf8');
+  return parseText(source, { fonts: await reviewFonts() });
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const kind = process.argv[2] ?? 'class';
-  const examples = new Map([['class',registeredClassExample],['sequence',registeredSequenceExample],['inline',registeredInlineExample]]);
+  const examples = new Map([
+    ['class',registeredClassExample],['sequence',registeredSequenceExample],
+    ['inline',registeredInlineExample],['document',registeredDocumentExample],
+  ]);
   const renderModel = examples.get(kind);
-  if (!renderModel) throw new Error('Use the class, sequence or inline example.');
+  if (!renderModel) throw new Error('Use the class, sequence, inline or document example.');
   console.log(JSON.stringify(await renderModel(),null,2));
 }

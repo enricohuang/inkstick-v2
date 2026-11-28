@@ -9,7 +9,7 @@ import { messageLifecycle } from './sequence-messages.js';
 import { sequenceControlDiagnostics } from './sequence-controls.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
-import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TextStyle, type TimingDiagram, type TimingValue } from './model.js';
+import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { containerKinds, umlPortOwners } from './registry.js';
 import { analogRange, clockCycleBounds, timingValueStates, timingWindow } from './timing.js';
 import { timingDatePattern } from './timing-time.js';
@@ -19,6 +19,7 @@ import { activityDiagnostics } from './activity-policy.js';
 import { stateMachineDiagnostics } from './state-machine-policy.js';
 import { implementationDiagnostics } from './implementation-policy.js';
 import { directFontTarget, fontNames, fontReferences } from './fonts.js';
+import { documentFontStyles } from './document-fonts.js';
 
 export interface ValidationResult {
   ok: boolean;
@@ -30,18 +31,12 @@ export interface ValidationResult {
 function documentFontDiagnostics(diagram: Diagram): Diagnostic[] {
   const references = fontReferences(diagram.fonts, diagram.fontAliases);
   const result: Diagnostic[] = [];
-  const check = (style: TextStyle | undefined, path: string) => {
-    const name = style?.font;
-    if (name === undefined || name === 'mono' || name === 'diagram' || references.has(name.toLowerCase())) return;
-    result.push({ severity: 'error', code: 'font-unregistered', path: path + '.font',
+  for (const { style, path } of documentFontStyles(diagram)) {
+    const name = style.font;
+    if (name === undefined || name === 'mono' || name === 'diagram' || references.has(name.toLowerCase())) continue;
+    result.push({ severity: 'error', code: 'font-unregistered', path,
       message: `Font family "${name}" is not registered.`, hint: 'Supply a captured family or a portable alias for this text style.' });
-  };
-  check(diagram.titleStyle?.text, 'titleStyle.text');
-  for (const role of ['header', 'footer', 'caption', 'legend'] as const)
-    check(diagram[role]?.style?.text, role + '.style.text');
-  for (const [index, notice] of (diagram.notices ?? []).entries()) check(notice.style?.text, `notices.${index}.style.text`);
-  for (const [index, rule] of (diagram.styleRules ?? []).entries())
-    if ('text' in rule.style) check(rule.style.text, `styleRules.${index}.style.text`);
+  }
   return result;
 }
 
