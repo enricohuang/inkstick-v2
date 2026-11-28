@@ -380,3 +380,7 @@ export {
 } from './semantic/native-text.js';
 export { authorNativeUmlRequest, type NativeUmlAuthoringRequest } from './semantic/native-authoring-request.js';
 export { getNativeUmlTextCapabilities } from './semantic/native-text-capabilities.js';
+export {
+  exportScxml, scxmlProfiles, scxmlNamespace, inkstickScxmlNamespace, maxScxmlBytes, maxScxmlDepth,
+  type ScxmlOptions, type ScxmlProfile, type ScxmlResult,
+} from './export/scxml.js';
