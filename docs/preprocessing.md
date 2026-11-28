@@ -108,3 +108,24 @@ The two tools resolve only the supplied modules. They use the same envelope,
 subpart and documented or pinned policies as the SDK. Failures retain module
 locations and the root include chain. `inkstick_notations` describes the
 available options and bundle limits.
+
+## Assign and expand scalar values
+
+Use `!$name = EXPRESSION` for a scalar value and `!$name ?= EXPRESSION`
+to set a default. The reader expands known variables in source text and
+include targets. The SDK accepts initial `variables` in its preprocessing
+options. Each source envelope has its own scope, and modules within that
+envelope share its values.
+
+Use signed 32-bit integers for arithmetic. Compare integer or text values,
+concatenate text with `+`, and parenthesize expressions to group operations.
+Legacy `!define NAME TEXT` and `!undef NAME` define and remove raw text
+substitutions. `!log MESSAGE` records an expanded message and its original
+position in the preprocessing result.
+
+```sh
+node dist/cli.js preprocess examples/preprocess-values.ink
+node dist/cli.js compile examples/preprocess-values.ink
+```
+
+[PlantUML Preprocessing, Variable definition and Logging](https://plantuml.com/preprocessing)

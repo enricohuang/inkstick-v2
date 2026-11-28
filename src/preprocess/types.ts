@@ -16,8 +16,11 @@ export interface PreprocessLimits {
   callDepth: number;
 }
 
+export type PreprocessValue = string | number | boolean | null | PreprocessValue[] | { [key: string]: PreprocessValue };
+
 export interface PreprocessOptions {
   sourceName?: string;
+  variables?: Readonly<Record<string, PreprocessValue>>;
   include?: IncludeResolver;
   includeBehavior?: IncludeBehavior;
   limits?: Partial<PreprocessLimits>;

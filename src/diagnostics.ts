@@ -13,6 +13,37 @@ export interface SourceSpan {
   fixed?: boolean;
 }
 
+function sourceSpanIndex(spans: readonly SourceSpan[], offset: number): number {
+  let left = 0, right = spans.length;
+  while (left < right) {
+    const middle = (left + right) >>> 1;
+    if (spans[middle]!.offset <= offset) left = middle + 1;
+    else right = middle;
+  }
+  return Math.max(0, left - 1);
+}
+
+export function sourceSpanLocation(spans: readonly SourceSpan[] | undefined, offset: number): SourceLocation | undefined {
+  if (!spans?.length) return undefined;
+  const span = spans[sourceSpanIndex(spans, offset)]!;
+  const advance = span.fixed ? 0 : Math.max(0, Math.min(offset - span.offset, span.length));
+  return { ...span.location, column: span.location.column + advance };
+}
+
+export function sliceSourceSpans(spans: readonly SourceSpan[], start: number, end: number): SourceSpan[] {
+  const result: SourceSpan[] = [];
+  for (let index = sourceSpanIndex(spans, start); index < spans.length; index++) {
+    const span = spans[index]!;
+    if (span.offset >= end) break;
+    const from = Math.max(start, span.offset), to = Math.min(end, span.offset + span.length);
+    if (from < to) result.push({
+      ...span, offset: from - start, length: to - from,
+      location: { ...span.location, column: span.location.column + (span.fixed ? 0 : from - span.offset) },
+    });
+  }
+  return result;
+}
+
 export interface Diagnostic {
   severity: 'error' | 'warning';
   code: string;

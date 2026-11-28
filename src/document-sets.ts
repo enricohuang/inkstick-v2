@@ -56,7 +56,7 @@ function* compilePacket(
   const readerSources: { input: string; offset: number; scopedRows: number }[] = [];
   const expandedDocuments: PreprocessedSource[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
-  const explicit = options.include || options.includeBehavior || options.limits ? options : undefined;
+  const explicit = options.include || options.includeBehavior || options.limits || options.variables ? options : undefined;
 
   let index = 0;
   for (const [envelopeIndex, document] of documents.entries()) {

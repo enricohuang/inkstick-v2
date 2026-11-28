@@ -1,9 +1,9 @@
-import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
+import { sourceSpanLocation, withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { AsyncPreprocessOptions, PreprocessedSource, PreprocessResult } from './preprocess/types.js';
 import { sourceLines, type SourceMap, type TextCompilation } from './text-source.js';
 
 export function usesPreprocessor(source: string, options?: AsyncPreprocessOptions): boolean {
-  return options !== undefined || /^[ \t]*!(?:include|includeurl|include_once|include_many|includesub)(?=[\s]|$)/m.test(source);
+  return options !== undefined || /^[ \t]*!(?:(?:include(?:url|_once|_many)?|includesub|define|undef|log)(?=\s|$)|[ \t]*(?:(?:global|local)[ \t]+)?\$?[A-Za-z_]\w*[ \t]*\??=(?!=))/m.test(source);
 }
 
 export function readerSource(text: string, options?: AsyncPreprocessOptions): string {
@@ -21,12 +21,7 @@ export function readerSource(text: string, options?: AsyncPreprocessOptions): st
 export function expandedLocation(location: SourceLocation, expansion: PreprocessedSource): SourceLocation {
   const row = expansion.lines[location.line - 1];
   if (!row) return location;
-  const at = location.column - 1;
-  const span = row.origins?.find(origin => at >= origin.offset && at < origin.offset + origin.length)
-    ?? row.origins?.at(-1);
-  return span ? {
-    ...span.location, column: span.location.column + (span.fixed ? 0 : Math.max(0, at - span.offset)),
-  } : row.location;
+  return sourceSpanLocation(row.origins, location.column - 1) ?? row.location;
 }
 
 export function locatePreprocessed(

@@ -1,14 +1,17 @@
-import { withSourceContext, type Diagnostic, type SourceLocation } from '../diagnostics.js';
+import { sliceSourceSpans, sourceSpanLocation, withSourceContext, type Diagnostic, type SourceLocation } from '../diagnostics.js';
 import { sourceLines } from '../text-source.js';
 import { logicalLines, physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
+import { expandSourceLine } from './expansion.js';
+import { evaluateScalar, ExpressionFailure } from './scalar-expression.js';
+import { VariableScope } from './variables.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeRequest, type IncludeSource,
   type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult } from './types.js';
 
 export { includeBehaviors } from './types.js';
 export type {
   AsyncIncludeResolver, AsyncPreprocessOptions, ExpandedLine, IncludeBehavior, IncludeRequest,
-  IncludeResolver, IncludeSource, PreprocessedSource, PreprocessLog, PreprocessOptions, PreprocessResult,
+  IncludeResolver, IncludeSource, PreprocessedSource, PreprocessLog, PreprocessOptions, PreprocessResult, PreprocessValue,
 } from './types.js';
 
 type Work<T> = Generator<IncludeRequest, T, IncludeSource | undefined>;
@@ -66,13 +69,15 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
   sources[options.sourceName ?? '<input>'] = source;
   const lines: PreprocessedSource['lines'] = [];
   const diagnostics: Diagnostic[] = [];
+  const logs: PreprocessedSource['logs'] = [];
+  let variables: VariableScope;
   const seen = new Set<string>();
   const pinned = options.includeBehavior === 'plantuml-1.2026.8';
-  let inputSize = source.length, outputSize = 0, steps = 0;
+  let inputSize = source.length, outputSize = 0, logSize = 0, steps = 0;
   const locate = (diagnostic: Diagnostic) => withSourceContext(diagnostic,
     sourceLines(sources[diagnostic.location?.file ?? '<input>'] ?? source));
   const snapshot = (): PreprocessedSource => ({
-    source: lines.map(line => line.raw).join('\n'), lines, sources, logs: [], diagnostics: diagnostics.map(locate),
+    source: lines.map(line => line.raw).join('\n'), lines, sources, logs, diagnostics: diagnostics.map(locate),
   });
 
   function warn(code: string, message: string, hint: string, location: SourceLocation, trace: SourceLocation[]): void {
@@ -80,30 +85,86 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
       ...(trace.length && { expansionTrace: trace }) });
   }
 
+  const origin = (row: ReaderLine, offset: number) => sourceSpanLocation(row.origins, offset) ?? row.location;
+  const tick = (row: ReaderLine, trace: SourceLocation[]) => {
+    if (++steps > limits.steps)
+      failure('Preprocessing instruction budget exceeded.', firstToken(row), trace, 'text-unsupported',
+        'Reduce loops/recursion or pass an explicit larger bounded steps limit.');
+  };
+  const lookup = (name: string) => variables.get(name);
+  function interpolate(row: ReaderLine, start: number, trace: SourceLocation[]) {
+    try {
+      return expandSourceLine(
+        { raw: row.raw.slice(start), location: origin(row, start), origins: sliceSourceSpans(row.origins, start, row.raw.length) },
+        trace, lookup, limits.outputCharacters,
+      );
+    } catch (error) {
+      if (!(error instanceof ExpressionFailure)) throw error;
+      throw new ExpressionFailure(error.message, start + error.offset, error.limit);
+    }
+  }
+
   function* visit(rows: PhysicalLine[], trace: SourceLocation[]): Work<void> {
     try {
       for (const row of logicalLines(rows)) {
         const token = firstToken(row);
-        if (++steps > limits.steps)
-          failure('Preprocessing steps exceed the work budget.', token, trace, 'text-unsupported');
+        tick(row, trace);
         const trimmed = row.raw.trim();
-        const statement = /^!(include|includeurl|include_once|include_many|includesub)(?:\s+(.*)|$)/.exec(trimmed);
-        if (!statement) {
-          outputSize += row.raw.length + 1;
-          if (outputSize > limits.outputCharacters)
-            failure('Expanded source exceeds its character budget.', row.location, trace, 'text-unsupported');
-          const traced = (location: SourceLocation) => trace.length ? { ...location, expansionTrace: trace } : location;
-          lines.push({
-            raw: row.raw, location: traced(row.location), trace,
-            columns: row.origins.flatMap(span => Array.from({ length: span.length }, (_, index) => span.location.column + index)),
-            origins: row.origins.map(span => ({ ...span, location: traced(span.location) })),
-          });
-          continue;
+        const start = row.raw.length - row.raw.trimStart().length;
+        const assignment = /^!\s*(?:(?:global|local)\s+)?(\$?[A-Za-z_]\w*)\s*(\?=|=)(?!=)\s*(.*)$/d.exec(trimmed);
+        const definition = /^!define\s+(\$?[A-Za-z_]\w*)(?![\w(])(.*)$/d.exec(trimmed);
+        const undefine = /^!undef\s+(\$?[A-Za-z_]\w*)$/.exec(trimmed);
+        const log = /^!log(?![A-Za-z0-9_])\s*(.*)$/d.exec(trimmed);
+        const statement = /^!(include|includeurl|include_once|include_many|includesub)(?:\s+(.*)|$)/d.exec(trimmed);
+        let name: string | undefined;
+        try {
+          if (assignment) {
+            const [, key, operator, value] = assignment;
+            if (operator === '?=' && lookup(key!) !== undefined) continue;
+            try {
+              variables.set(key!, evaluateScalar(value!, lookup, () => tick(row, trace)));
+            } catch (error) {
+              if (!(error instanceof ExpressionFailure)) throw error;
+              failure(error.message, origin(row, start + assignment.indices![3]![0] + error.offset), trace,
+                error.limit ? 'text-unsupported' : 'text-syntax');
+            }
+            continue;
+          }
+          if (definition) {
+            variables.set(definition[1]!, definition[2]!.trimStart());
+            continue;
+          }
+          if (undefine) {
+            variables.delete(undefine[1]!);
+            continue;
+          }
+          if (log) {
+            const message = interpolate(row, start + log.indices![1]![0], trace).map(line => line.raw).join('\n');
+            logSize += message.length + 1;
+            if (logSize > limits.outputCharacters)
+              failure('Preprocessing logs exceed their character budget.', token, trace, 'text-unsupported');
+            logs.push({ text: message, location: token });
+            continue;
+          }
+          if (!statement) {
+            for (const expanded of expandSourceLine(row, trace, lookup, limits.outputCharacters)) {
+              outputSize += expanded.raw.length + 1;
+              if (outputSize > limits.outputCharacters) {
+                const { expansionTrace: _trace, ...physical } = expanded.location;
+                failure('Expanded source exceeds its character budget.', physical, trace, 'text-unsupported');
+              }
+              lines.push(expanded);
+            }
+            continue;
+          }
+          if (!statement[2]) return failure(`Missing or malformed argument for !${statement[1]}.`, token, trace);
+          const argument = interpolate(row, start + statement.indices![2]![0], trace).map(line => line.raw).join('\n').trim();
+          name = targetName(argument, pinned);
+        } catch (error) {
+          if (!(error instanceof ExpressionFailure)) throw error;
+          failure(error.message, origin(row, error.offset), trace, error.limit ? 'text-unsupported' : 'text-syntax');
         }
-        const mode = statement[1]!, argument = statement[2];
-        if (!argument)
-          return failure(`Missing or malformed argument for !${mode}.`, token, trace);
-        const name = targetName(argument, pinned);
+        const mode = statement[1]!;
         if (name === undefined) return failure('Unclosed include path.', token, trace);
         const part = /^(.*)!([^!]*)$/.exec(name);
         const target = part?.[1] ?? name, selector = part?.[2];
@@ -177,11 +238,17 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
         failure(`Preprocessing limit ${key} must be an integer from 1 to ${maximum[key]}.`, root, []);
     if (inputSize > limits.inputCharacters)
       failure('Source exceeds its input character budget.', root, [], 'text-unsupported');
+    try {
+      variables = new VariableScope(options.variables);
+    } catch (error) {
+      if (!(error instanceof ExpressionFailure)) throw error;
+      failure(error.message, root, [], error.limit ? 'text-unsupported' : 'text-syntax');
+    }
     yield* visit(physicalLines(source, options.sourceName), []);
     return { ok: true, value: snapshot() };
   } catch (error) {
     if (!(error instanceof PreprocessFailure)) throw error;
-    return { ok: false, diagnostics: [locate(error.diagnostic)], partial: snapshot() };
+    return { ok: false, diagnostics: [locate(error.diagnostic)], partial: snapshot(), ...(logs.length && { logs }) };
   }
 }
 
