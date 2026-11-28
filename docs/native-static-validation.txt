@@ -44,3 +44,15 @@ SHA-256 hashes. A refused validation returns its diagnostic report.
 The pinned source guide maps the selected facets to normative UML
 sections and code locations in a source checkout.
 schema/semantic/static-validation-facets-v1.json
+
+    node examples/semantic/parcel-operations-workspace.mjs --workspace > operations.workspace.json
+    node dist/cli.js semantic-inspect operations.workspace.json \
+      --static-validation '{"maxValidationSteps":1000000,"selections":[]}' --json \
+      --output-dir validation
+    node dist/cli.js semantic-capabilities --static-validation-capabilities --json
+
+An empty selection checks structural and Profile facets. Supply explicit
+view selections for behavioral projections. In MCP, call
+inkstick_semantic_inspect with model and staticValidation. Include
+sourceName inside staticValidation to share identical work and source
+labels across SDK, CLI and MCP. Discovery exposes nativeSemantics.staticValidation.

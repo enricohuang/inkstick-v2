@@ -6,6 +6,7 @@ import { inspectNativeDocument } from './inspect.js';
 import { nativeNodeQueryNames } from './node-query-requests.js';
 import { editNativeProfiles, type NativeProfileEditResult } from './profile-edits.js';
 import { readSemanticJson, semanticReferenceSchema, SemanticDataError } from './resources.js';
+import { nativeStaticValidationTool } from './static-validation-tool.js';
 import { nativeValueQueryNames } from './value-specifications.js';
 
 const budget = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional();
@@ -19,10 +20,11 @@ export function registerNativeInspectionTool(
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean },
 ): void {
   server.registerTool('inkstick_semantic_inspect', {
-    description: 'Inspect passive native UML model, workspace or diagram JSON. Select fUML value evaluations and Activity invocations, literal and node queries, redefinition and structured Activity checks, Template transfers, effective Classifier composition and copied or normalized PackageMerge results. Optional profileEdits returns an atomic edited model.',
+    description: 'Inspect passive native UML model, workspace or diagram JSON. Select fUML value evaluations and Activity invocations, literal and node queries, redefinition and structured Activity checks, Template transfers, effective Classifier composition and copied or normalized PackageMerge results. Select staticValidation for one bounded selected-facet report and its canonical artifacts. Optional profileEdits returns an atomic edited model.',
     annotations,
     inputSchema: z.strictObject({
       model: z.unknown(),
+      staticValidation: z.unknown().optional(),
       sourceName: z.string().optional(),
       maxReferenceFacts: budget,
       maxClassifierSteps: budget,
@@ -60,7 +62,10 @@ export function registerNativeInspectionTool(
       profileEdits: z.unknown().optional(),
       completeApplications: z.boolean().optional(),
     }),
-  }, async ({ model, profileEdits, completeApplications, fumlEvaluations, fumlExecution, ...options }) => {
+  }, async ({ model, staticValidation, profileEdits, completeApplications, fumlEvaluations, fumlExecution, ...options }) => {
+    if (staticValidation !== undefined) return nativeStaticValidationTool(model, staticValidation, [
+      profileEdits, completeApplications, fumlEvaluations, fumlExecution, ...Object.values(options),
+    ]);
     let profileEdit: NativeProfileEditResult | undefined;
     try {
       if (completeApplications !== undefined && profileEdits === undefined) {

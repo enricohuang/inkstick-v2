@@ -5,8 +5,9 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import {
   DiagramError, DiagramSchema, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
-  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
-  prepareNativeSemanticViewArtifacts, render, rendererNames, validate,
+  getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
+  prepareNativeSemanticViewArtifacts, prepareNativeStaticValidationArtifacts, render, rendererNames, validate,
+  type NativeStaticValidationOptions,
 } from './index.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
 import { parseNativeStateIdentity } from './semantic/state-workspace.js';
@@ -33,7 +34,8 @@ const usage = `Inkstick — declarative UML diagrams
     Query options with --json: --template-transfers JSON, --classifier-compositions JSON, --package-merge-traits JSON, --package-merge-expansions JSON, --value-queries JSON, --redefinition-checks
       --activity-checks, --control-node-checks, --pin-checks, --loop-checks, --conditional-checks, --node-queries JSON, --fuml-evaluations JSON, --fuml-execution JSON
     Work limits: --max-reference-facts COUNT, --max-classifier-steps COUNT, --max-template-transfer-steps COUNT, --max-template-bindings COUNT
-  inkstick semantic-capabilities [--class-views|--activity-views|--state-views|--sequence-views|--timing-views|--structural-umldi-capabilities] [--json]
+  inkstick semantic-inspect <workspace.json|-> --static-validation JSON_OPTIONS --json [--output-dir NEW_DIR]
+  inkstick semantic-capabilities [--class-views|--activity-views|--state-views|--sequence-views|--timing-views|--static-validation-capabilities|--structural-umldi-capabilities] [--json]
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
     Activity render options: --activity JSON --max-activity-steps COUNT
     State render options: --state-machine JSON --region-layout stacked|side-by-side --max-state-steps COUNT
@@ -116,7 +118,7 @@ const inspectQueryFlags = ['template-transfers', 'classifier-compositions', 'pac
 const inspectFlags = [
   ...inspectQueryFlags, 'diagram-rules', 'max-template-transfer-steps', 'max-template-bindings',
 ] as const;
-const discoveryFlags = ['class-views', 'activity-views', 'state-views', 'sequence-views', 'timing-views', 'structural-umldi-capabilities'] as const;
+const discoveryFlags = ['class-views', 'activity-views', 'state-views', 'sequence-views', 'timing-views', 'static-validation-capabilities', 'structural-umldi-capabilities'] as const;
 const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
 
 async function main(): Promise<void> {
@@ -197,6 +199,8 @@ async function main(): Promise<void> {
       'state-views': { type: 'boolean' },
       'sequence-views': { type: 'boolean' },
       'timing-views': { type: 'boolean' },
+      'static-validation': { type: 'string' },
+      'static-validation-capabilities': { type: 'boolean' },
       'interaction': { type: 'string' },
       'max-interaction-steps': { type: 'string' },
       'state-machine': { type: 'string' },
@@ -225,13 +229,15 @@ async function main(): Promise<void> {
     const stateViews = getNativeStateViewCapabilities();
     const sequenceViews = getNativeSequenceViewCapabilities();
     const timingViews = getNativeTimingViewCapabilities();
+    const staticValidation = getNativeStaticValidationCapabilities();
     const capabilities = values['class-views'] ? classViews
       : values['activity-views'] ? activityViews
       : values['state-views'] ? stateViews
       : values['sequence-views'] ? sequenceViews
       : values['timing-views'] ? timingViews
+      : values['static-validation-capabilities'] ? staticValidation
       : values['structural-umldi-capabilities'] ? structuralUmlDi
-      : { classViews, activityViews, stateViews, sequenceViews, timingViews, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
+      : { classViews, activityViews, stateViews, sequenceViews, timingViews, staticValidation, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
     process.stdout.write(JSON.stringify(capabilities, null, 2) + '\n');
     return;
   }
@@ -365,6 +371,28 @@ async function main(): Promise<void> {
       const data = 'bundle' in prepared ? prepared.bundle : prepared.imported;
       await writeOutput(JSON.stringify(data, null, 2) + '\n', values.output, false);
     }
+    return;
+  }
+  if (values['static-validation'] !== undefined) {
+    const allowed = ['json', 'static-validation', 'output-dir'];
+    if (command !== 'semantic-inspect' || !input || positionals.length !== 2 || !values.json ||
+        Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key))) {
+      throw new Error('Selected static validation requires semantic-inspect, one workspace input, --static-validation JSON_OPTIONS and --json. Use --output-dir NEW_DIR for the artifact set.');
+    }
+    const sourceName = input === '-' ? '<stdin>' : resolve(input);
+    const raw = await readSourceText(input, true);
+    const selected = readSemanticJson(values['static-validation'], { sourceName: '--static-validation' });
+    const opts = selected && typeof selected === 'object' && !Array.isArray(selected) && !('sourceName' in selected)
+      ? { ...selected, sourceName } : selected;
+    const prepared = prepareNativeStaticValidationArtifacts(raw, opts as NativeStaticValidationOptions);
+    const directory = 'files' in prepared && values['output-dir']
+      ? await publishNativeArtifactBundle(prepared, values['output-dir']) : undefined;
+    const data = {
+      report: prepared.report, ...('manifest' in prepared ? { manifest: prepared.manifest } : {}),
+      ...(directory ? { directory } : {}),
+    };
+    process.stdout.write(JSON.stringify(data, null, 2) + '\n');
+    process.exitCode = prepared.report.status === 'pass-selected-facets' ? 0 : prepared.report.status === 'inconclusive' ? 2 : 1;
     return;
   }
   if ([...xmiSharedFlags, ...xmiExportFlags, ...xmiImportFlags].some(flag => flag in values)) {
