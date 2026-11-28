@@ -162,7 +162,7 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
     if (declaration) {
       const [, compact, rawMode, name, minimum, maximum, alias] = declaration;
       const mode = rawMode!.toLowerCase() as TimingTrack['mode'];
-      if (!timingModes.includes(mode))
+      if (!timingModes.includes(mode) || mode === 'clock')
         return fail('This Timing signal mode is not implemented.', 'Use a categorical, binary, or analog track.', 'text-unsupported');
       const quoted = name!.startsWith('"');
       if (quoted && !alias) return fail('Quoted timing tracks require an alias.', 'Write robust "Display name" as trackId.');

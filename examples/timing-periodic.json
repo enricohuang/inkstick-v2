@@ -1,0 +1,24 @@
+{
+  "type": "timing",
+  "title": "Sampling clocks",
+  "startTime": -2,
+  "duration": 14,
+  "tracks": [
+    {
+      "id": "sample",
+      "label": "Sample cadence",
+      "mode": "clock",
+      "states": ["low", "high"],
+      "initial": "low",
+      "clock": { "period": 4, "pulse": 1.5, "offset": 0.5, "startsAt": 0 }
+    },
+    {
+      "id": "carrier",
+      "label": "Fast carrier",
+      "mode": "clock",
+      "states": ["low", "high"],
+      "initial": "low",
+      "clock": { "period": 0.004 }
+    }
+  ]
+}

@@ -1459,6 +1459,7 @@
                   "concise",
                   "rectangle",
                   "binary",
+                  "clock",
                   "analog"
                 ]
               },
@@ -1710,6 +1711,9 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "clock": {
+                "$ref": "#/$defs/TimingClock"
               },
               "range": {
                 "type": "object",
@@ -4822,6 +4826,33 @@
       },
       "required": [
         "type"
+      ],
+      "additionalProperties": false
+    },
+    "TimingClock": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pulse": {
+          "type": "number",
+          "minimum": 0
+        },
+        "offset": {
+          "type": "number"
+        },
+        "startsAt": {
+          "type": "number"
+        },
+        "view": {
+          "type": "string",
+          "const": "periodic"
+        }
+      },
+      "required": [
+        "period"
       ],
       "additionalProperties": false
     },

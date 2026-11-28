@@ -458,7 +458,7 @@ export const SequenceSchema = z.strictObject({
 export type SequenceDiagram = z.infer<typeof SequenceSchema>;
 export type SequenceInput = z.input<typeof SequenceSchema>;
 
-export const timingModes = ['robust', 'concise', 'rectangle', 'binary', 'analog'] as const;
+export const timingModes = ['robust', 'concise', 'rectangle', 'binary', 'clock', 'analog'] as const;
 // An authored gap is an interval with unspecified state. A hidden interval
 // omits its trace. Both preserve the time domain and other tracks' positions.
 export const TimingValueSchema = z.union([
@@ -466,6 +466,11 @@ export const TimingValueSchema = z.union([
   z.strictObject({ kind: z.literal('ambiguous'), states: z.array(text.min(1)).min(2), label: text.optional() }),
 ]);
 export type TimingValue = z.infer<typeof TimingValueSchema>;
+export const TimingClockSchema = z.strictObject({
+  period: z.number().positive(), pulse: z.number().nonnegative().optional(), offset: z.number().optional(),
+  startsAt: z.number().optional(), view: z.literal('periodic').optional(),
+}).meta({ id: 'TimingClock' });
+export type TimingClock = z.infer<typeof TimingClockSchema>;
 export const TimingPointSchema = z.strictObject({ track: id, at: z.number() });
 export type TimingPoint = z.infer<typeof TimingPointSchema>;
 export const TimingTrackSchema = z.strictObject({
@@ -478,6 +483,7 @@ export const TimingTrackSchema = z.strictObject({
   initialStyle: FrameStyleSchema.optional(),
   prelude: z.strictObject({ state: TimingValueSchema, style: FrameStyleSchema.optional() }).optional(),
   changes: z.array(z.strictObject({ at: z.number(), state: TimingValueSchema, style: FrameStyleSchema.optional() })).default([]),
+  clock: TimingClockSchema.optional(),
   range: z.strictObject({ min: z.number(), max: z.number() }).optional(),
   ticks: z.number().positive().optional(),
   height: z.number().min(24).max(1000).optional(),

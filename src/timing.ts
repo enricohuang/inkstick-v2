@@ -7,6 +7,44 @@ export interface TimingInterval {
   style?: FrameStyle;
 }
 
+export const maxClockPeriods = 2000;
+
+/** PlantUML Timing, “Binary and Clock”, defines period, pulse and offset.
+ * The canonical periodic phase is half-open so a falling boundary
+ * has one exact value. https://plantuml.com/timing-diagram#binary-and-clock */
+export function clockValueAt(track: TimingTrack, at: number): 'low' | 'high' {
+  const clock = track.clock!;
+  const { period, pulse = period / 2, offset = 0, startsAt } = clock;
+  if (period === 0 || pulse > period) throw new RangeError('A raw clock cycle view has no defined periodic phase.');
+  if (startsAt !== undefined && at < startsAt) return 'low';
+  if (pulse === 0) return 'low';
+  if (pulse === period) return 'high';
+  const remainder = (at - offset) % period;
+  const phase = remainder < 0 ? remainder + period : remainder;
+  return phase < pulse ? 'high' : 'low';
+}
+
+export function clockCycleBounds(track: TimingTrack, duration: number, startTime = 0): {
+  first: number; last: number; periods: number;
+} {
+  const { period, offset = 0, startsAt = startTime } = track.clock!;
+  const activeStart = Math.max(startTime, startsAt);
+  const end = startTime + duration;
+  if (activeStart > end) return { first: 0, last: 0, periods: 0 };
+  const first = Math.floor((activeStart - offset) / period);
+  const last = Math.ceil((end - offset) / period);
+  const periods = last - first;
+  if (![first, last, periods].every(Number.isSafeInteger))
+    throw new RangeError('Clock phase exceeds exact cycle arithmetic.');
+  return { first, last, periods };
+}
+
+export function clockNeedsEnvelope(track: TimingTrack, duration: number, startTime = 0): boolean {
+  if (track.mode !== 'clock' || duration === 0) return false;
+  const { period, pulse = period / 2 } = track.clock!;
+  return pulse > 0 && pulse < period && clockCycleBounds(track, duration, startTime).periods > maxClockPeriods;
+}
+
 export function timingWindow(diagram: Pick<TimingDiagram, 'startTime' | 'duration'>): { from: number; to: number } {
   const from = diagram.startTime ?? 0;
   return { from, to: from + diagram.duration };
@@ -16,6 +54,7 @@ export function timingWindow(diagram: Pick<TimingDiagram, 'startTime' | 'duratio
  * “Declaring element or participant”, interpolates analog setpoints.
  * Hidden endpoints keep the trace discontinuous. https://plantuml.com/timing-diagram */
 export function timingValueAt(track: TimingTrack, at: number, startTime = 0): TimingValue {
+  if (track.mode === 'clock') return clockValueAt(track, at);
   let state = track.initial;
   let previous = startTime;
   for (const change of track.changes) {
@@ -34,6 +73,8 @@ export function timingValueAt(track: TimingTrack, at: number, startTime = 0): Ti
 
 /** Intervals have positive duration. A snapshot still has a value at its instant. */
 export function timingIntervals(track: TimingTrack, duration: number, startTime = 0): TimingInterval[] {
+  if (duration === 0) return [];
+  if (track.mode === 'clock') return periodicClockIntervals(track, duration, startTime);
   const intervals: TimingInterval[] = [];
   const end = startTime + duration;
   let from = startTime;
@@ -46,6 +87,34 @@ export function timingIntervals(track: TimingTrack, duration: number, startTime 
     style = change.style;
   }
   if (from < end) intervals.push({ from, to: end, state, ...(style && { style }) });
+  return intervals;
+}
+
+function periodicClockIntervals(track: TimingTrack, duration: number, start: number): TimingInterval[] {
+  const { period, pulse = period / 2, offset = 0, startsAt = start } = track.clock!;
+  const end = start + duration;
+  const active = Math.min(end, Math.max(start, startsAt));
+  const intervals: TimingInterval[] = active > start ? [{ from: start, to: active, state: 'low' }] : [];
+  if (active === end) return intervals;
+  if (pulse === 0 || pulse === period) {
+    intervals.push({ from: active, to: end, state: pulse ? 'high' : 'low' });
+    return intervals;
+  }
+  const { first, last, periods } = clockCycleBounds(track, duration, start);
+  if (periods > maxClockPeriods)
+    throw new RangeError('Clock exceeds 2000 periods. Query values directly or use the renderer’s dense-clock envelope.');
+  const boundaries = new Set([active, end]);
+  for (let cycle = first; cycle <= last; cycle++) {
+    const startOfCycle = offset + cycle * period;
+    for (const at of [startOfCycle, startOfCycle + pulse]) {
+      if (at > active && at < end) boundaries.add(at);
+    }
+  }
+  const times = [...boundaries].sort((a, b) => a - b);
+  for (let index = 1; index < times.length; index++) {
+    const from = times[index - 1]!, to = times[index]!;
+    intervals.push({ from, to, state: clockValueAt(track, from / 2 + to / 2) });
+  }
   return intervals;
 }
 

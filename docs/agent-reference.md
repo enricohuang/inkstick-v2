@@ -299,6 +299,13 @@ ticks and `sensor is 150 pixels height` sets the track height.
 Run `npm run examples -- timing-analog` for the
 [chamber temperature check](../examples/timing-analog.ink).
 
+For a periodic clock in JSON or a builder, set `mode: "clock"` and provide
+a `clock` configuration with `period` and optional `pulse`, `offset` and
+`startsAt`. The default pulse is half a period. The clock is low before its
+onset. For dense clocks, the renderer draws an envelope and `clockValueAt`
+still queries the level at an exact time. Run `npm run examples -- timing-periodic`
+for the [sampling clocks](../examples/timing-periodic.json).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

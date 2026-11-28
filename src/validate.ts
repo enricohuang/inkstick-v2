@@ -9,7 +9,7 @@ import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequ
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { containerKinds, umlPortOwners } from './registry.js';
-import { analogRange, timingValueStates, timingWindow } from './timing.js';
+import { analogRange, clockCycleBounds, timingValueStates, timingWindow } from './timing.js';
 import { parseMultiplicity } from './multiplicity.js';
 import { getUmlBackend, isSupportedUmlVersion, supportedUmlVersions, type UmlBackend } from './uml.js';
 import { activityDiagnostics } from './activity-policy.js';
@@ -582,13 +582,31 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
       const values = timingValueStates(state);
       for (const value of values) {
         if (!states.has(value)) add('unknown-state', field, `Unknown state "${value}".`);
-        if (track.mode === 'binary' && value !== 'low' && value !== 'high')
+        if ((track.mode === 'binary' || track.mode === 'clock') && value !== 'low' && value !== 'high')
           add('signal-value', field, 'Binary and clock states are low or high.');
       }
       if (new Set(values).size !== values.length) add('duplicate-state', field, 'Ambiguous states must be distinct.');
     };
     checkState(track.initial, `${path}.initial`);
     if (track.prelude) checkState(track.prelude.state, `${path}.prelude.state`);
+    if (track.mode === 'clock') {
+      const clock = track.clock;
+      if (!clock) add('clock-config', path + '.clock', 'Clock tracks require a period.');
+      else {
+        const pulse = clock.pulse ?? clock.period / 2;
+        if (pulse > clock.period) add('clock-config', path + '.clock.pulse', 'Clock pulse cannot exceed its period.');
+        if (pulse > 0 && pulse < clock.period) {
+          try {
+            clockCycleBounds(track, diagram.duration, from);
+          } catch {
+            add('clock-config', path + '.clock.offset', 'Clock phase exceeds exact cycle arithmetic.',
+              'Use a representable phase offset and period, or an explicit finite clock onset.');
+          }
+        }
+      }
+      if (track.changes.length) add('clock-config', path + '.changes', 'Clock transitions are derived from its period, pulse and offset.');
+      if (track.prelude) add('clock-config', path + '.prelude', 'Clock tracks derive their values and cannot have a bare-value prelude.');
+    } else if (track.clock) add('signal-config', path + '.clock', 'Clock configuration applies only to clock tracks.');
     if (track.mode === 'analog') {
       const { min, max } = analogRange(track);
       const extent = max - min;
