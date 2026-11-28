@@ -440,5 +440,7 @@ Use `titleStyle` or an annotation’s `style` for lettering and spacing.
 Set `text.wrapWidth` in logical pixels to fit prose, or use zero to keep
 authored rows. Set `text.color` to a literal color or give a
 `conditional-color` its `light` and `dark` branches. Assign frame paint
-separately using `titleFrameStyle` or `frameStyle`.
+separately using `titleFrameStyle` or `frameStyle`. For defaults shared
+by a role, use a canonical `styleRules` entry with the role name or its
+`-frame` counterpart.
 [Measured annotation examples](document-frame-paints.md)

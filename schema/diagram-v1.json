@@ -4108,6 +4108,124 @@
             "style"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "selector": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "enum": [
+                    "title",
+                    "header",
+                    "footer",
+                    "caption",
+                    "legend"
+                  ]
+                },
+                "cascade": {
+                  "type": "string",
+                  "enum": [
+                    "specificity",
+                    "source-order"
+                  ]
+                },
+                "diagram": {
+                  "type": "string",
+                  "enum": [
+                    "class",
+                    "object",
+                    "component",
+                    "composite-structure",
+                    "package",
+                    "deployment",
+                    "use-case",
+                    "profile",
+                    "activity",
+                    "state",
+                    "communication",
+                    "interaction-overview",
+                    "flowchart",
+                    "sequence",
+                    "timing"
+                  ]
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "style": {
+              "$ref": "#/$defs/Style"
+            }
+          },
+          "required": [
+            "selector",
+            "style"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "selector": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "enum": [
+                    "title-frame",
+                    "header-frame",
+                    "footer-frame",
+                    "caption-frame",
+                    "legend-frame"
+                  ]
+                },
+                "cascade": {
+                  "type": "string",
+                  "enum": [
+                    "specificity",
+                    "source-order"
+                  ]
+                },
+                "diagram": {
+                  "type": "string",
+                  "enum": [
+                    "class",
+                    "object",
+                    "component",
+                    "composite-structure",
+                    "package",
+                    "deployment",
+                    "use-case",
+                    "profile",
+                    "activity",
+                    "state",
+                    "communication",
+                    "interaction-overview",
+                    "flowchart",
+                    "sequence",
+                    "timing"
+                  ]
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "style": {
+              "$ref": "#/$defs/FrameStyle"
+            }
+          },
+          "required": [
+            "selector",
+            "style"
+          ],
+          "additionalProperties": false
         }
       ],
       "not": {

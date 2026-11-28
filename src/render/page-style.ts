@@ -2,20 +2,23 @@ import type { BoxSpacing, Diagram, Insets, PageBorder, PageStyle, StyleRule } fr
 
 const specificity = (mode?: 'specificity' | 'source-order') => mode === 'source-order' ? 0 : 1;
 
+export function orderedDiagramRules(diagram: Pick<Diagram, 'type' | 'styleRules'>): StyleRule[] {
+  const rules = (diagram.styleRules ?? []).filter(rule => !rule.selector.diagram || rule.selector.diagram === diagram.type);
+  return rules.sort((a, b) => specificity(a.selector.cascade) - specificity(b.selector.cascade));
+}
+
 /** The page selector matches the exact diagram family where qualified.
  * Specificity ranks outrank legacy and CSS source-order rules. Later
  * values win ties, and explicit canonical fields apply last. */
 export function resolvePageStyle(diagram: Pick<Diagram, 'type' | 'pageStyle' | 'styleRules'>): PageStyle {
-  const rules = (diagram.styleRules ?? []).filter(rule => !rule.selector.diagram || rule.selector.diagram === diagram.type);
-  rules.sort((a, b) => specificity(a.selector.cascade) - specificity(b.selector.cascade));
   const style: PageStyle = {};
   let border: PageBorder = {};
-  for (const rule of rules) {
+  for (const rule of orderedDiagramRules(diagram)) {
     // The rule's target determines which independent surface owns the paint.
     if (isBorderRule(rule)) border = { ...border, ...rule.style };
-    else {
+    else if (rule.selector.target === 'page') {
       if (rule.style.background !== undefined) style.background = rule.style.background;
-      if (rule.style.margin !== undefined) style.margin = rule.style.margin;
+      if ('margin' in rule.style && rule.style.margin !== undefined) style.margin = rule.style.margin;
     }
   }
   const inline = diagram.pageStyle;

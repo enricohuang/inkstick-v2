@@ -1,9 +1,10 @@
 import type { Diagram, DocumentText, FrameStyle, Insets, TextFormat } from '../model.js';
 import { fontFamily, type RichStyle } from '../rich-text.js';
-import { boxInsets, resolvePageStyle } from './page-style.js';
+import { boxInsets, orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
 import { drawMainframe, measureMainframe, type MainframeLayout } from './mainframe.js';
 import { hasDocumentFrame } from './document-frame.js';
+import { resolveDocumentText } from './document-style.js';
 import type { DrawingSurface, TextPaint } from './canvas.js';
 import { styledCaption, wrapStyledCaption } from './rich-layout.js';
 import { FONT_SIZE, measureCaptionRows, textMetricsFor, wrapMeasured, type TextMetrics } from './text.js';
@@ -107,24 +108,27 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   // A metadata-only sheet derives its entire footprint from the text
   // boxes. The empty body does not contribute an arbitrary minimum.
   const textOnly = bodyWidth === 0 && bodyHeight === 0;
-  const title = diagram.title ? {
+  const rules = orderedDiagramRules(diagram);
+  const title = diagram.title ? resolveDocumentText(rules, 'title', {
     text: diagram.title, alignment: diagram.titleAlignment, style: diagram.titleStyle, frameStyle: diagram.titleFrameStyle,
-  } : undefined;
+  }) : undefined;
+  const header = resolveDocumentText(rules, 'header', diagram.header);
+  const footer = resolveDocumentText(rules, 'footer', diagram.footer);
   const intoBox = (role: 'header' | 'title' | 'footer', field: DocumentText | undefined) =>
     textOnly || field?.style?.text || field?.style?.color || field?.style?.padding !== undefined || field?.style?.margin !== undefined
       || hasDocumentFrame(field?.style) || hasDocumentFrame(field?.frameStyle)
       ? measureDocumentBox(role, field, text) : undefined;
-  const headerBox = intoBox('header', diagram.header);
+  const headerBox = intoBox('header', header);
   const titleBox = intoBox('title', title);
-  const footerBox = intoBox('footer', diagram.footer);
-  const caption = measureDocumentBox('caption', diagram.caption, text);
-  const legend = measureDocumentBox('legend', diagram.legend, text);
+  const footerBox = intoBox('footer', footer);
+  const caption = measureDocumentBox('caption', resolveDocumentText(rules, 'caption', diagram.caption), text);
+  const legend = measureDocumentBox('legend', resolveDocumentText(rules, 'legend', diagram.legend), text);
   const measured = [headerBox, titleBox, footerBox, caption, legend].filter(block => block !== undefined);
   const outer = measured.length ? 32 : 0;
   const gap = measured.length ? 16 : 0;
   const headers: (Pick<DocumentText, 'text' | 'textFormat'> | undefined)[] = [
     titleBox ? undefined : title, { text: diagram.description },
-    headerBox ? undefined : diagram.header, footerBox ? undefined : diagram.footer,
+    headerBox ? undefined : header, footerBox ? undefined : footer,
   ];
   const width = Math.ceil(Math.max(bodyWidth, ...measured.map(block =>
     block.width + 2 * outer + (block.marginInsets?.left ?? 0) + (block.marginInsets?.right ?? 0)), ...headers.map(block => {
@@ -165,14 +169,14 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   };
   const topLegend = diagram.legend?.position === 'top';
   const above = [
-    headerBox ? positionBox(headerBox) : margin('header', diagram.header),
+    headerBox ? positionBox(headerBox) : margin('header', header),
     titleBox ? positionBox(titleBox) : measure('title', diagram.title, 24),
     measure('description', diagram.description, FONT_SIZE),
     topLegend ? positionBox(legend) : undefined,
   ].filter(block => block !== undefined);
   const below = [
     topLegend ? undefined : positionBox(legend), positionBox(caption),
-    footerBox ? positionBox(footerBox) : margin('footer', diagram.footer),
+    footerBox ? positionBox(footerBox) : margin('footer', footer),
   ].filter(block => block !== undefined);
   const blocks: TextBlock[] = [];
   let y = outer;

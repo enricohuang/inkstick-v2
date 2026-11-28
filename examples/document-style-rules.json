@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Shipment acceptance",
+  "titleFrameStyle": { "color": "#834f38" },
+  "header": { "text": "DOCK 03", "alignment": "right" },
+  "legend": { "text": "An inspection records the accepted crates." },
+  "styleRules": [
+    { "selector": { "target": "title" }, "style": { "text": { "color": "navy", "size": 30, "bold": true } } },
+    { "selector": { "target": "title-frame" }, "style": { "background": "#f7f0e5", "color": "#697382", "width": 2 } },
+    { "selector": { "target": "header" }, "style": { "text": { "font": "mono", "size": 14 } } },
+    { "selector": { "target": "legend-frame", "diagram": "class" }, "style": { "background": "#edf5f7", "color": "#3e7180" } }
+  ],
+  "nodes": [{ "id": "Crate", "kind": "class" }, { "id": "Inspection", "kind": "class" }],
+  "edges": [{ "kind": "association", "from": "Inspection", "to": "Crate" }]
+}

@@ -150,3 +150,16 @@ foreground against its frame. Try the
 ```sh
 npm run examples -- document-table-contrast
 ```
+
+Reusable canonical `styleRules` can select `title`, `header`, `footer`,
+`caption`, or `legend`. Their `-frame` counterparts select only the
+painted box. A selector can name a diagram family. Each property is
+resolved independently. Rules marked `source-order` assign defaults
+before canonical rules, and ties resolve in declaration order.
+Inline `style.text` and `frameStyle` can override individual fields.
+
+```sh
+npm run examples -- document-style-rules
+```
+
+[Reusable annotation example](../examples/document-style-rules.json)
