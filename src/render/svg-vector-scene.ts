@@ -1,6 +1,7 @@
 import type { Element } from '@xmldom/xmldom';
+import { supportedHyperlinkTarget } from '../hyperlinks.js';
 import { svgBundledFonts, svgFontFamily } from './svg-fonts.js';
-import { pathBounds, readSvgPath, rectangle, svgShape, unionBoxes, type Segment } from './svg-path.js';
+import { intersectBoxes, pathBounds, readSvgPath, rectangle, svgShape, unionBoxes, type Segment } from './svg-path.js';
 import {
   apply, children, compose, identity, readStaticSvg, svgColorHex, svgLength, svgNumbers, svgResourceStyle, svgStyle, svgTransform, svgViewport, translate,
   type Box, type Matrix, type SvgStyle,
@@ -45,6 +46,7 @@ interface Scope {
   clips: VectorClip[];
   instance?: { width: number; height: number };
   rasterOwner?: Element;
+  href?: string;
 }
 export interface VectorClip {
   path: Segment[];
@@ -58,6 +60,7 @@ interface VectorSceneOptions {
   nativeGeometry?: boolean;
   /** The output stores image files by content hash. */
   assetFiles?: boolean;
+  collectLinks?: boolean;
   pathFallbackReason?: (path: readonly Segment[], paint: VectorPaint, glyph: boolean) => string | undefined;
 }
 class InstanceFallback {
@@ -167,6 +170,7 @@ function isClipped(clips: readonly VectorClip[], bounds: Box): boolean {
 export function svgVectorScene(svg: string, view: { width: number; height: number }, options: VectorSceneOptions) {
   const root = readStaticSvg(svg);
   const operations: (VectorPath | VectorImage)[] = [];
+  const links: { href: string; bounds: Box }[] = [];
   const ids = svgLocalResources(root);
   const embedded = readEmbeddedSvgs(root, 'Vector scene');
   const embeddedIds = new Map(Array.from(embedded.values(), resource => [resource, svgLocalResources(resource)]));
@@ -244,11 +248,21 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
     return bounds;
   }
 
+  function linkRegion(scope: Scope, geometry: Box | undefined): void {
+    if (!scope.href || !geometry) return;
+    let bounds = intersectBoxes(geometry, page);
+    for (const clip of scope.clips) bounds = intersectBoxes(bounds, clip.box);
+    if (bounds.width > 0 && bounds.height > 0) links.push({ href: scope.href, bounds });
+  }
+
   function fallback(element: Element, scope: Scope, reason: string, extent?: Box): void {
     if (scope.rasterOwner) throw new InstanceFallback(scope.rasterOwner, reason);
     const measured = options.assetFiles ? unionBoxes(extent, envelope(element, scope)) : extent;
     const image = raster.image(element, reason, measured, !options.assetFiles && reason.startsWith('mask, filter or blend'));
-    if (image) operations.push(image);
+    if (image) {
+      operations.push(image);
+      linkRegion(scope, image.bounds);
+    }
   }
 
   function pathOperation(path: Segment[], scope: Scope, paint: VectorPaint, glyph = false, label?: string): VectorPath | undefined {
@@ -289,6 +303,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
     let x = svgLength(style.x, 0, scope.width) - anchor, y = svgLength(style.y, 0, scope.height);
     const origin = x, baseline = y;
     const textPaths: VectorPath[] = [];
+    let textBounds: Box | undefined;
     // Outline coordinates are in em units. Normalize the visible pen before
     // composing the glyph matrix so the canvas scale restores its SVG width.
     const glyphPaint = nativeGeometry ? { ...paint, width: paint.width / scale,
@@ -304,7 +319,9 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
       const path = readSvgPath(run.glyphs[index]!.path.toSVG());
       const reason = options.pathFallbackReason?.(path, paint, true);
       if (reason) { fallback(element, scope, reason); return; }
-      const operation = pathOperation(path, { ...scope, matrix: compose(matrix, placement) }, glyphPaint, true, textPaths.length ? undefined : value);
+      const world = compose(matrix, placement);
+      if (scope.href) textBounds = unionBoxes(textBounds, pathBounds(path, world));
+      const operation = pathOperation(path, { ...scope, matrix: world }, glyphPaint, true, textPaths.length ? undefined : value);
       if (operation) {
         if (!nativeGeometry && isClipped(scope.clips, operation.bounds)) { fallback(element, scope, 'clipped font outlines'); return; }
         textPaths.push(operation);
@@ -318,6 +335,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
         { kind: 'move', end: [origin, baseline + offset] },
         { kind: 'line', end: [origin + width, baseline + offset] },
       ];
+      if (scope.href) textBounds = unionBoxes(textBounds, pathBounds(line, matrix));
       const operation = pathOperation(line, scope, { ...paint, fill: null, stroke: paint.fill && 'hex' in paint.fill ? paint.fill : paint.stroke,
         dash: [], width: Math.max(0.6, size * 0.055) * (nativeGeometry ? 1 : Math.hypot(matrix[0], matrix[1])) });
       if (operation) {
@@ -327,6 +345,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
     }
     textPaths.forEach(add);
     textGlyphCount += run.glyphs.length;
+    linkRegion(scope, textBounds);
   }
 
   function applyClip(element: Element, scope: Scope, path: Segment[] | undefined): boolean {
@@ -371,7 +390,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
       return;
     }
     const { style, width, height } = scope;
-    const snapshot = { operations: operations.length, pathCount, glyphCount, textGlyphCount };
+    const snapshot = { operations: operations.length, links: links.length, pathCount, glyphCount, textGlyphCount };
     // An appearance fallback inside a reused symbol must rasterize the
     // instance itself. Roll back any earlier native child paths from that
     // instance so its raster branch covers the correct placement exactly once.
@@ -384,6 +403,7 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
     } catch (error) {
       if (!(error instanceof InstanceFallback) || error.owner !== element) throw error;
       operations.length = snapshot.operations;
+      links.length = snapshot.links;
       ({ pathCount, glyphCount, textGlyphCount } = snapshot);
       fallback(element, scope, error.reason + ' in local instance');
     }
@@ -414,7 +434,11 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
       matrix = compose(matrix, compose(translate(x, y), viewport.matrix));
       ({ width, height } = viewport);
     }
-    const scope = { style, matrix, width, height, clips, rasterOwner: parent.rasterOwner };
+    const href = options.collectLinks && name === 'a'
+      ? element.getAttribute('href') ?? element.getAttribute('xlink:href') ?? parent.href
+      : parent.href;
+    if (href && !supportedHyperlinkTarget(href)) throw new Error('LaTeX link needs a supported passive URL or latex:// anchor.');
+    const scope = { style, matrix, width, height, clips, rasterOwner: parent.rasterOwner, href };
     if (style.visibility === 'hidden' && !containers.has(name)) return;
     if (alpha !== 1 || ['mask', 'filter'].some(key => style[key] && style[key] !== 'none') ||
       (style['mix-blend-mode'] && style['mix-blend-mode'] !== 'normal')) {
@@ -438,13 +462,17 @@ export function svgVectorScene(svg: string, view: { width: number; height: numbe
       const reason = paint ? options.pathFallbackReason?.(path, paint, false) : 'resource paint or anisotropic pen';
       if (reason || !paint) { fallback(element, scope, reason!, pathBounds(path, matrix)); return; }
       const operation = pathOperation(path, scope, paint);
-      if (operation && !nativeGeometry && isClipped(clips, operation.bounds)) fallback(element, scope, 'crossing or nonrectangular clip', pathBounds(path, matrix));
-      else if (operation) add(operation);
+      if (operation && !nativeGeometry && isClipped(clips, operation.bounds)) {
+        fallback(element, scope, 'crossing or nonrectangular clip', pathBounds(path, matrix));
+      } else {
+        if (operation) add(operation);
+        if (href) linkRegion(scope, pathBounds(path, matrix));
+      }
     } else {
       throw new Error(`Vector scene primitive is unsupported: ${name}`);
     }
   }
 
   visit(root, { ...view, matrix: identity, style: {}, clips: nativeGeometry ? [] : [{ box: page, rectangular: true, rule: 'nonzero', path: rectangle(0, 0, view.width, view.height) }] });
-  return { root, operations, pathCount, glyphCount, textGlyphCount };
+  return { root, operations, links, pathCount, glyphCount, textGlyphCount };
 }

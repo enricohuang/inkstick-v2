@@ -52,6 +52,22 @@ TeX compilation root and `rasterScale` to select the image density.
 The density defaults to two and must be positive and at most eight.
 [PGF/TikZ Manual, §110 Declaring and Using Images](https://tikz.dev/base-images) · [LaTeX graphicx package](https://ctan.org/pkg/graphicx)
 
+Use `renderLatex(source, options)` to render one whole drawing directly.
+The [linked Sequence example](../examples/print-tex-links.mjs) writes an
+embeddable picture with a web link and a named PDF destination.
+
+```sh
+node examples/print-tex-links.mjs > handoff-picture.tex
+pdflatex -no-shell-escape examples/print-tex-links-host.tex
+```
+
+Author the named link with `latex://handoff-result` and define the
+matching destination in the [host document](../examples/print-tex-links-host.tex)
+using `\hypertarget`. Link regions use measured geometry and stay within
+the current clip and physical viewport. The record stays independent of
+UML identity.
+[PlantUML Creating Links in LaTeX](https://plantuml.com/latex) · [Hyperref manual, §§4.3 and 7.7](https://tug.ctan.org/macros/latex/contrib/hyperref/doc/hyperref-doc.html)
+
 The supported output modes follow the public PlantUML LaTeX syntax reference.
 Geometry follows the standard PGF path and paint interfaces.
 [PlantUML LaTeX support](https://plantuml.com/latex) · [PGF/TikZ Manual, §§102 and 104](https://tikz.dev/base-paths)

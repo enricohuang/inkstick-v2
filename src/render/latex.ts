@@ -1,4 +1,6 @@
 import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
+import { render, type RenderResult } from '../render.js';
+import type { RenderOptions } from './backend.js';
 import { decimalNumber } from './decimal-number.js';
 import { svgBundledFontNotices } from './svg-fonts.js';
 import type { Segment } from './svg-path.js';
@@ -38,6 +40,8 @@ export interface LatexResult {
   glyphCount: number;
   linkCount: number;
 }
+
+export type LatexRenderResult = RenderResult & LatexResult;
 
 export function svgLatexViewport(svg: string): LatexViewport {
   return { ...svgPrintViewport(svg, 'LaTeX', maxLatexPagePoints), units: 'TeX big points (1/72 inch)' };
@@ -115,6 +119,27 @@ const latexFallbackReason: Readonly<Record<string, string>> = {
   'resource text paint': 'nested text or resource paint',
 };
 
+// Encode control characters and TeX delimiters before wrapping the URI in a
+// macro argument. A target can only supply address data.
+function texUrl(value: string): string {
+  return Array.from(value, char => /^[A-Za-z0-9:/?@!$'()*+,;=._~%&#-]$/.test(char) ? char : encodeURIComponent(char))
+    .join('').replace(/[%#&_$]/g, char => '\\' + char);
+}
+
+// Hyperref manual v7.01t §§4.3, 7.7. A box of empty ink still has a
+// measurable annotation area in XeTeX. The dimensions are physical bp.
+// https://tug.ctan.org/macros/latex/contrib/hyperref/doc/hyperref-doc.html
+// PlantUML “Creating Links in LaTeX with the hyperref Package” defines the
+// latex:// spelling for internal named destinations. https://plantuml.com/latex
+function linkAnnotation(href: string, box: Box, view: LatexViewport): string {
+  const scale = 72 / view.dpi;
+  const destination = /^latex:\/\//i.test(href);
+  const action = destination ? '\\hyperlink' + argument(texUrl(href.slice(8))) : '\\href' + argument(texUrl(href));
+  const at = point([box.x * scale, view.height - (box.y + box.height) * scale]);
+  const phantom = `\\XeTeXLinkBox{\\phantom{\\rule{${dimension(box.width * scale)}}{${dimension(box.height * scale)}}}}`;
+  return `\\pgftext[left,bottom,at={${at}}]{\\hypersetup{hidelinks}\\setlength{\\XeTeXLinkMargin}{0pt}${action}{${phantom}}}`;
+}
+
 export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult {
   const prefix = options.assetPrefix ?? 'inkstick-assets', rasterScale = options.rasterScale ?? 2;
   if (prefix.length > 256 || !/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(prefix))
@@ -123,7 +148,7 @@ export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult
     throw new RangeError('LaTeX rasterScale must be positive and at most eight.');
   if (options.preamble !== undefined && typeof options.preamble !== 'boolean') throw new TypeError('LaTeX preamble must be boolean.');
   const view = svgLatexViewport(svg);
-  const scene = svgVectorScene(svg, { width: view.svgWidth, height: view.svgHeight }, { rasterScale, nativeGeometry: true, assetFiles: true });
+  const scene = svgVectorScene(svg, { width: view.svgWidth, height: view.svgHeight }, { rasterScale, nativeGeometry: true, assetFiles: true, collectLinks: true });
   const metadata = extractDiagramMetadata(svg);
   const { root } = scene;
   const title = root.getElementsByTagName('title')[0]?.textContent ?? 'Inkstick diagram';
@@ -193,11 +218,25 @@ export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult
     }
     add('\\end{pgflowlevelscope}', '\\end{pgfscope}');
   }
-  add('\\end{pgflowlevelscope}', '\\end{pgfscope}', '\\end{pgfinterruptboundingbox}', '\\end{tikzpicture}');
+  add('\\end{pgflowlevelscope}', '\\end{pgfscope}');
+  const emitted = new Set<string>();
+  for (const link of scene.links) {
+    const key = JSON.stringify(link);
+    if (emitted.has(key)) continue;
+    emitted.add(key);
+    add(linkAnnotation(link.href, link.bounds, view));
+  }
+  add('\\end{pgfinterruptboundingbox}', '\\end{tikzpicture}');
   if (standalone) add('\\end{document}');
   const assetRecord = record('Assets', JSON.stringify([...assets.keys()]));
   if (outputBytes + Buffer.byteLength(assetRecord) > maxImageBytes)
     throw new RangeError('LaTeX output exceeds 128 million bytes. Export pages or omit source metadata.');
   return { tex: header + assetRecord + output.join('\n') + '\n', assets: [...assets.values()], fallbacks, width: view.width, height: view.height,
-    units: view.units, pathCount, glyphCount: scene.textGlyphCount, linkCount: 0 };
+    units: view.units, pathCount, glyphCount: scene.textGlyphCount, linkCount: emitted.size };
+}
+
+/** Render one measured drawing with its passive TeX and relative media assets. */
+export async function renderLatex(input: unknown, options: RenderOptions & LatexOptions = {}): Promise<LatexRenderResult> {
+  const image = await render(input, options);
+  return { ...image, ...svgToLatex(image.svg, options) };
 }
