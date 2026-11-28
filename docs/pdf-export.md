@@ -28,3 +28,17 @@ rectangles lie within the visible PDF page. Diagram output with
 attachment. The bundled font licenses accompany every PDF.
 
 [PDFKit page setup](https://pdfkit.org/docs/getting_started.html) · [PDFKit embedded files](https://pdfkit.org/docs/attachments.html) · [SVG-to-PDFKit](https://github.com/alafr/SVG-to-PDFKit)
+
+## Embedded artwork
+
+Static SVG artwork keeps a local viewport and its own clip and paint IDs.
+Filters inside a captured SVG image rasterize at that image's authored
+width and height. The surrounding paths and captions remain vector content.
+
+```sh
+node examples/print-pdf-images.mjs > output/pickup-labels.pdf
+```
+
+The example repeats an SVG clip ID across two artwork resources. Each clip
+applies to its own label. PNG and JPEG snapshots stay embedded images.
+[SVG 2 §12.3](https://www.w3.org/TR/SVG2/embedded.html#ImageElement)

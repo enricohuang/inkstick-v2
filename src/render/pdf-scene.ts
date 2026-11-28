@@ -2,21 +2,18 @@ import { XMLSerializer, type Element } from '@xmldom/xmldom';
 import { supportedHyperlinkTarget } from '../hyperlinks.js';
 import { children, readStaticSvg, svgNumbers, svgStyle } from './svg-scene.js';
 import type { PdfViewport } from './pdf.js';
+import { preparePdfImages } from './pdf-media.js';
+import { pdfPaintAttribute } from './pdf-paints.js';
 
-const embeddedImage = /^data:image\/(?:png|jpeg);base64,[a-z0-9+/=]+$/i;
 const usesFontRules = /@font-face\s*\{[^{}]*\}/g;
 const serializer = new XMLSerializer();
-
-export function pdfImageSnapshot(href: string): string {
-  if (!embeddedImage.test(href)) throw new Error('PDF image loading needs an embedded PNG or JPEG snapshot.');
-  return href;
-}
 
 /** SVG-to-PDFKit consumes a static drawing. Check local references and
  * strip the exported stylesheet after registering the identical font bytes.
  * https://github.com/alafr/SVG-to-PDFKit#supported-features */
 export function pdfScene(svg: string, viewport: PdfViewport) {
   const root = readStaticSvg(svg);
+  preparePdfImages(root);
   const direct = children(root);
   const title = direct.find(element => element.localName === 'title')?.textContent ?? undefined;
   const description = direct.find(element => element.localName === 'desc')?.textContent ?? undefined;
@@ -27,8 +24,9 @@ export function pdfScene(svg: string, viewport: PdfViewport) {
       const href = element.getAttribute('href') || element.getAttribute('xlink:href');
       if (href && !supportedHyperlinkTarget(href)) throw new Error('PDF hyperlinks need supported passive URLs.');
     }
-    if (element.localName === 'image')
-      pdfImageSnapshot(element.getAttribute('href') || element.getAttribute('xlink:href') || '');
+    if (element.localName === 'filter')
+      throw new Error('PDF does not support SVG filter in the diagram scene. Use a static image resource for effects.');
+    for (const attr of Array.from(element.attributes)) attr.value = pdfPaintAttribute(attr.localName ?? attr.name, attr.value);
     if (element.localName === 'style') {
       if ((element.textContent ?? '').replace(usesFontRules, '').trim())
         throw new Error('PDF styles need explicit SVG attributes and static font resources.');

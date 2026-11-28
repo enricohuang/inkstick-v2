@@ -4,7 +4,8 @@ import PDFDocument from 'pdfkit';
 import svgToPdfKit from 'svg-to-pdfkit';
 import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { svgBundledFontNotices, svgFontFamily } from './svg-fonts.js';
-import { pdfImageSnapshot, pdfScene } from './pdf-scene.js';
+import { pdfScene } from './pdf-scene.js';
+import { pdfImageSnapshot } from './pdf-media.js';
 import { svgPrintViewport } from './svg-print-viewport.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
 
