@@ -3,6 +3,7 @@ import { boxedClassifierKinds } from '../registry.js';
 import type { RichStyle } from '../rich-text.js';
 import { withTextAppearance } from '../text-appearance.js';
 import type { DrawingSurface } from './canvas.js';
+import { styleSpecificity } from './page-style.js';
 import { styledCaption, wrapStyledCaption } from './rich-layout.js';
 import { FONT_SIZE, LINE_HEIGHT, type CaptionRow, type TextMetrics } from './text.js';
 
@@ -18,13 +19,26 @@ export function matchingGraphTextRules(
 ): StyleRule[] {
   const names = node?.stereotypes?.map(value => typeof value === 'string' ? value : value.name) ?? [node?.stereotype];
   const boxed = view && boxedKinds.has(view.kind) && view.objectNotation === undefined && view.interfaceNotation === undefined;
-  return rules.filter(({ selector }) =>
-    (!('id' in selector) || selector.id === undefined || selector.id === node?.id)
-    && (!('kind' in selector) || selector.kind === undefined || selector.kind === view?.kind)
-    && (!('notation' in selector) || selector.notation === undefined || boxed)
-    && (!('stereotype' in selector) || selector.stereotype === undefined || names.some(name =>
-      'stereotypeCase' in selector && selector.stereotypeCase === 'insensitive'
-        ? name?.toLowerCase() === selector.stereotype!.toLowerCase() : name === selector.stereotype)));
+  const labelPositions = new Map<StyleRule, number>();
+  const matched = rules.filter(rule => {
+    const { selector } = rule;
+    if (('id' in selector && selector.id !== undefined && selector.id !== node?.id)
+      || ('kind' in selector && selector.kind !== undefined && selector.kind !== view?.kind)
+      || ('notation' in selector && selector.notation !== undefined && !boxed)) return false;
+    if (!('stereotype' in selector) || selector.stereotype === undefined) return true;
+    const stereotype = selector.stereotype;
+    const ignoreCase = 'stereotypeCase' in selector && selector.stereotypeCase === 'insensitive';
+    const position = names.findIndex(name => ignoreCase ? name?.toLowerCase() === stereotype.toLowerCase() : name === stereotype);
+    if (position < 0) return false;
+    if ('stereotypePriority' in selector && selector.stereotypePriority === 'first') labelPositions.set(rule, position);
+    return true;
+  });
+  // PlantUML Style “Adding user defined style targets (stereotype)”. With
+  // equally specific CSS rules the first displayed label wins a property
+  // tie. Apply later labels first so their remaining properties survive.
+  // https://plantuml.com/style-evolution
+  return labelPositions.size ? matched.sort((a, b) => styleSpecificity(a.selector) - styleSpecificity(b.selector)
+    || (labelPositions.get(b) ?? 0) - (labelPositions.get(a) ?? 0)) : matched;
 }
 
 export function textFromRules(rules: readonly StyleRule[], targets: readonly StyleSelector['target'][], initial?: TextStyle): TextStyle | undefined {

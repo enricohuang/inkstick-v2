@@ -10,7 +10,7 @@ import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
 import { FontNameSchema } from './fonts.js';
-import { classifierSkinFontRules, isClassifierFontProperty } from './text-classifier-fonts.js';
+import { classifierCssFontRules, classifierCssFontScope, classifierSkinFontRules, isClassifierFontProperty } from './text-classifier-fonts.js';
 
 const styleOpen = /^<style>/i;
 const styleClose = /^<\/style>/i;
@@ -200,7 +200,7 @@ export class TextPageStyles {
       const font = this.readFontName(value, location);
       if (font !== undefined) {
         this.recordAnnotationText('root', { font }, location, valueLocation);
-        this.recordClassifierFonts(key, font, location, valueLocation);
+        this.recordClassifierFonts(classifierSkinFontRules(key, font), location, valueLocation);
       }
     } else if (key === 'margin') {
       this.warning('Skinparam margin has no native box-spacing effect in this scope.', valueLocation);
@@ -234,12 +234,14 @@ export class TextPageStyles {
     valueLocation: SourceLocation, stereotype?: string): boolean {
     if (!isClassifierFontProperty(key)) return false;
     const font = this.readFontName(value, location);
-    if (font !== undefined) this.recordClassifierFonts(key, font, location, valueLocation, stereotype?.trim() || stereotype);
+    if (font !== undefined) {
+      this.recordClassifierFonts(classifierSkinFontRules(key, font, stereotype?.trim() || stereotype), location, valueLocation);
+    }
     return true;
   }
 
-  private recordClassifierFonts(key: string, font: string, location: SourceLocation, valueLocation: SourceLocation, stereotype?: string): void {
-    for (const rule of classifierSkinFontRules(key, font, stereotype)) {
+  private recordClassifierFonts(rules: readonly StyleRule[], location: SourceLocation, valueLocation: SourceLocation): void {
+    for (const rule of rules) {
       const path = this.recordRule(rule, location);
       this.map[`${path}.style.text`] = valueLocation;
       this.map[`${path}.style.text.font`] = valueLocation;
@@ -306,10 +308,14 @@ export class TextPageStyles {
             this.error = this.syntax('Malformed style selector or too many nested blocks.', origin);
             break;
           }
+          if (/^(?:root|element|class|object|[a-z]+diagram)\s+\.?[a-z][\w-]*$/i.test(token)) {
+            this.error = this.syntax('Use nested selector blocks for a scoped style.', origin, 'Place each selector inside its own braces.');
+            break;
+          }
           scopes.push(token);
           continue;
         }
-        if (token) this.property(token, origin, scopes);
+        if (token) this.property(token, origin, scopes, part.index + 1);
         if (this.error) break;
         if (boundary === '}' && scopes.pop() === undefined) {
           this.error = this.syntax('A style block closes without an open selector.', origin);
@@ -409,7 +415,7 @@ export class TextPageStyles {
     }, this.lines));
   }
 
-  private property(token: string, location: SourceLocation, scopes: readonly string[]): void {
+  private property(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number): void {
     const property = /^([a-z][a-z0-9-]*)(?:\s*:\s*|\s+)(.+)$/id.exec(token);
     if (!scopes.length || !property) {
       this.error = this.syntax('Malformed style property or missing selector block.', location);
@@ -421,21 +427,33 @@ export class TextPageStyles {
     const key = property[1]!, value = property[2]!;
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
+    const field = key.toLowerCase();
+    // The compact CSS FontName declaration starts immediately after its
+    // delimiter. Retain its span even when the name token is indented.
+    const declaration = field === 'fontname' ? { ...location, column: declarationColumn } : location;
+    const body = field === 'fontname' ? classifierCssFontScope(scopes, diagramScopes) : undefined;
+    if (body) {
+      const font = this.readFontName(value, declaration);
+      if (font !== undefined) {
+        if (body.metadataDefaults) this.recordAnnotationText('root', { font }, declaration, valueLocation, body.family);
+        this.recordClassifierFonts(classifierCssFontRules(font, body), declaration, valueLocation);
+      }
+      return;
+    }
     if ((role === 'root' && (!parents.length || family)) || annotationRole(role)) {
       if (role !== 'root' && parents.length && (!family || role !== 'legend')) {
         this.warning(`Style ${scopes.join(' ')} ${key} has no metadata effect in this scope.`, location);
         return;
       }
-      const property = key.toLowerCase();
-      if (fontProperty(property))
-        this.assignAnnotationTypography(role, property, value, location, valueLocation, { family });
-      else if (property === 'padding' || property === 'margin')
-        this.assignAnnotationSpacing(role, property, value, location, valueLocation, family);
-      else if (property === 'horizontalalignment') {
+      if (fontProperty(field))
+        this.assignAnnotationTypography(role, field, value, declaration, valueLocation, { family });
+      else if (field === 'padding' || field === 'margin')
+        this.assignAnnotationSpacing(role, field, value, location, valueLocation, family);
+      else if (field === 'horizontalalignment') {
         const { text, warning } = annotationAlignment(value);
         if (warning) this.warning(warning, location);
         this.recordAnnotationText(role, text, location, valueLocation, family);
-      } else if (property === 'maximumwidth') {
+      } else if (field === 'maximumwidth') {
         if (role === 'legend' || role === 'root') {
           const { width, warning } = annotationWidth(value);
           if (warning) this.warning(warning, location);

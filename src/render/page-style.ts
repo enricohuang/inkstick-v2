@@ -1,13 +1,13 @@
 import type { BoxSpacing, Diagram, Insets, PageBorder, PageStyle, StyleRule, StyleSelector } from '../model.js';
 
-const specificity = (selector: StyleSelector): number =>
+export const styleSpecificity = (selector: StyleSelector): number =>
   (selector.id === undefined ? 0 : 1_000) + (selector.stereotype === undefined ? 0 : 100)
   + (selector.cascade === 'source-order' ? 0 : (selector.kind === undefined ? 0 : 10)
     + (selector.notation === undefined ? 0 : 10) + (selector.target === 'element' ? 0 : 1));
 
 export function orderedDiagramRules(diagram: Pick<Diagram, 'type' | 'styleRules'>): StyleRule[] {
   const rules = (diagram.styleRules ?? []).filter(rule => !rule.selector.diagram || rule.selector.diagram === diagram.type);
-  return rules.sort((a, b) => specificity(a.selector) - specificity(b.selector));
+  return rules.sort((a, b) => styleSpecificity(a.selector) - styleSpecificity(b.selector));
 }
 
 /** The page selector matches the exact diagram family where qualified.

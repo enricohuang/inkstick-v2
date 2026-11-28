@@ -290,11 +290,12 @@ export const StyleSelectorSchema = z.strictObject({
   id: id.optional(),
   stereotype: text.optional(),
   stereotypeCase: z.literal('insensitive').optional(),
+  stereotypePriority: z.literal('first').optional(),
   notation: z.literal('classifier-box').optional(),
 });
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
 const noKindSelector = { not: { properties: { selector: { required: ['kind'] } } } };
-const documentSelector = StyleSelectorSchema.omit({ stereotypeCase: true, notation: true });
+const documentSelector = StyleSelectorSchema.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
 export const StyleRuleSchema = z.union([
   z.strictObject({ selector: documentSelector.omit({ id: true, stereotype: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.')

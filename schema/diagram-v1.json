@@ -4902,6 +4902,10 @@
                   "type": "string",
                   "const": "insensitive"
                 },
+                "stereotypePriority": {
+                  "type": "string",
+                  "const": "first"
+                },
                 "notation": {
                   "type": "string",
                   "const": "classifier-box"

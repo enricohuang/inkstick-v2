@@ -50,6 +50,9 @@ alias for `font`. [Runnable Classifier typography examples](font-snapshots.md#st
 In compact source use `skinparam classFontName`, `classAttributeFontName`
 or `classStereotypeFontName` with the desired family. The CLI accepts
 `--font NAME=PATH` for a local snapshot used by these declarations.
+Use `FontName` inside `class` or `object` blocks within `<style>`. Nest
+a `.Tracked` block to scope it to that stereotype's owning nodes.
+[Runnable Class style source](../examples/registered-font-classifier-style.ink)
 
 In Class text, member rows can sit inside the class body or follow
 `ClassID :`. Use a standalone `}` to close a multiline body. See the

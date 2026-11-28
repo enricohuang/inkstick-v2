@@ -96,6 +96,19 @@ node dist/cli.js render examples/registered-font-classifier.ink \
   --font Editorial=assets/fonts/InkstickMono-Regular.ttf -o output/dispatch-source.svg
 ```
 
+In `<style>` blocks, use `FontName` in a `class` or `object` selector for
+names and rows. The `class` selector reaches qualifier captions too.
+Nest `.Tracked` inside a role or diagram scope to match one stereotype.
+When two equally specific CSS selectors both set the same property,
+the first displayed stereotype supplies that property. A root font can
+supply defaults for names and rows while stereotype captions retain
+their own role. [PlantUML Style, Adding user defined style targets](https://plantuml.com/style-evolution)
+
+```sh
+node examples/registered-font-diagrams.mjs classifier-style > output/dispatch-styled.json
+node dist/cli.js render output/dispatch-styled.json -o output/dispatch-styled.svg
+```
+
 ### Style Association qualifiers
 
 Set `sourceQualifierTextStyle` or `targetQualifierTextStyle` on an edge
