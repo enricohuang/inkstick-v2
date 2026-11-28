@@ -1,3 +1,4 @@
+import { messageLifecycle } from './sequence-messages.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type TimingDiagram } from './model.js';
 import { containerKinds, notation, umlPortOwners } from './registry.js';
@@ -321,6 +322,18 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
     ids.add(participant.id);
   }
   const messages = new Set<string>();
+  const lifetimes = new Map<string, 'unborn' | 'live' | 'dead'>();
+  for (const event of diagram.events) {
+    if (typeof event.to === 'string' && messageLifecycle(event) === 'create') lifetimes.set(event.to, 'unborn');
+  }
+  const requireLive = (id: string, path: string) => {
+    if (lifetimes.get(id) === 'unborn') add('uncreated-lifeline', path,
+      `Lifeline "${id}" is used before its create message.`,
+      'Move its create message before this occurrence, or keep the occurrence in an alternative that creates it.');
+    if (lifetimes.get(id) === 'dead') add('destroyed-lifeline', path,
+      `Lifeline "${id}" has already been destroyed.`,
+      'Move this occurrence before destruction, or use a distinct participant ID for a different instance.');
+  };
   for (const [index, event] of diagram.events.entries()) {
     const path = `events.${index}`;
     if (event.id !== undefined) {
@@ -328,8 +341,44 @@ function validateSequence(diagram: SequenceDiagram): ValidationResult {
         'Give each message a distinct style ID; reuse styleClasses for a shared paint.');
       messages.add(event.id);
     }
-    for (const end of ['from', 'to'] as const) {
-      if (!ids.has(event[end])) add('unknown-participant', `${path}.${end}`, `Unknown participant "${event[end]}".`);
+    const lifetime = messageLifecycle(event);
+    const lifetimePath = event.lifecycle ? `${path}.lifecycle` : path;
+    if (event.lifecycle && (event.kind === 'create' || event.kind === 'destroy') && event.kind !== event.lifecycle) {
+      add('message-lifecycle', lifetimePath, 'The explicit lifetime change conflicts with the legacy message kind.',
+        'Choose a call/reply kind and one lifetime change, or keep the matching legacy kind.');
+    }
+    if (typeof event.from !== 'string' && typeof event.to !== 'string') {
+      add('message-endpoints', path, 'A message needs at least one participant endpoint.',
+        'Declare a participant for the sending or receiving occurrence.');
+    }
+    for (const field of ['from', 'to'] as const) {
+      const endpoint = event[field];
+      const endpointPath = `${path}.${field}`;
+      if (typeof endpoint !== 'string') {
+        if ((endpoint.kind === 'found' && field === 'to') || (endpoint.kind === 'lost' && field === 'from')) {
+          add('message-endpoint-role', endpointPath + '.kind', 'A found end is a sender; a lost end is a receiver.',
+            'Keep the known occurrence on its participant and the unknown occurrence at the matching message end.');
+        }
+      } else if (!ids.has(endpoint)) {
+        add('unknown-participant', endpointPath, `Unknown participant "${endpoint}".`);
+      } else if (field === 'from' || lifetime !== 'create') {
+        requireLive(endpoint, endpointPath);
+      }
+    }
+    if (!lifetime) continue;
+    const receiver = event.to;
+    if (typeof receiver !== 'string') {
+      add('message-lifecycle-endpoint', lifetimePath, 'Creation and destruction require a participant receiver.',
+        'External endpoints do not have a participant lifetime.');
+    } else if (ids.has(receiver)) {
+      if (lifetime === 'destroy') lifetimes.set(receiver, 'dead');
+      else if (lifetimes.get(receiver) === 'unborn') lifetimes.set(receiver, 'live');
+      else {
+        const dead = lifetimes.get(receiver) === 'dead';
+        add(dead ? 'destroyed-lifeline' : 'duplicate-create', lifetimePath,
+          dead ? `A destroyed lifeline "${receiver}" cannot be recreated.` : `Lifeline "${receiver}" is created more than once.`,
+          'Use separate IDs for separate instances; alternatives can each create the same previously unborn lifeline.');
+      }
     }
   }
   return { ok: diagnostics.length === 0, diagram, diagnostics };

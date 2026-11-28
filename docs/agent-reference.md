@@ -272,3 +272,13 @@ Message and occurrence references. Send and receive refer to actual
 MessageOccurrenceSpecifications. Preserve their order within the native
 scope and store explicit GeneralOrdering where needed.
 [Native Interaction guide](native-interaction.txt)
+
+### Sequence message ends and lifetimes
+
+Use `kind: "create"` or `kind: "destroy"` with a participant receiver.
+Keep every occurrence of that instance inside its displayed lifetime.
+An unknown sender can be `{kind: "found", side: "left"}`. An unknown
+receiver can be `{kind: "lost", side: "right"}`. Use `kind: "boundary"`
+to show a view connection. Set `short: true` to place an external end
+near its known participant.
+[Canonical Sequence example](../examples/sequence-message-ends.json)

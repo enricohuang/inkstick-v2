@@ -126,3 +126,10 @@ the `start`, `stop`, and `end` boundary statements. See the
 [pickup workflow](../examples/activity.ink).
 Activity and Flowchart text also accept nested `if`, `else` and `endif`. The
 predicate's inside caption and the guards have explicit canonical fields.
+
+Sequence JSON and the builder support creation and destruction messages,
+including a moved creation header and a destruction cross. A found sender
+or lost receiver appears as a filled dot. A boundary endpoint supplies an
+explicit view connection. These ends share the known participant's row
+without adding lifelines.
+[Parcel pickup and audit](../examples/sequence-message-ends.json)

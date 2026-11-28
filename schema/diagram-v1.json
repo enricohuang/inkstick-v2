@@ -1035,12 +1035,76 @@
                 "const": "message"
               },
               "from": {
-                "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "boundary",
+                          "found",
+                          "lost"
+                        ]
+                      },
+                      "side": {
+                        "type": "string",
+                        "enum": [
+                          "left",
+                          "right"
+                        ]
+                      },
+                      "short": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "side"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
               },
               "to": {
-                "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "boundary",
+                          "found",
+                          "lost"
+                        ]
+                      },
+                      "side": {
+                        "type": "string",
+                        "enum": [
+                          "left",
+                          "right"
+                        ]
+                      },
+                      "short": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "side"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
               },
               "label": {
                 "default": "",
@@ -1053,7 +1117,16 @@
                 "enum": [
                   "sync",
                   "async",
-                  "reply"
+                  "reply",
+                  "create",
+                  "destroy"
+                ]
+              },
+              "lifecycle": {
+                "type": "string",
+                "enum": [
+                  "create",
+                  "destroy"
                 ]
               },
               "notation": {

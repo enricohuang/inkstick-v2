@@ -211,7 +211,15 @@ export const ParticipantSchema = z.strictObject({
 });
 export type Participant = z.infer<typeof ParticipantSchema>;
 
-export const MessageEndpointSchema = id;
+// UML 2.5.1 §§17.4.3 and 17.4.4.1 distinguish unknown MessageEnds
+// from Lifelines. A boundary is explicit view data and carries no lifetime.
+export const ExternalMessageEndpointSchema = z.strictObject({
+  kind: z.enum(['boundary', 'found', 'lost']),
+  side: z.enum(['left', 'right']),
+  short: z.boolean().optional(),
+});
+export type ExternalMessageEndpoint = z.infer<typeof ExternalMessageEndpointSchema>;
+export const MessageEndpointSchema = z.union([id, ExternalMessageEndpointSchema]);
 export type MessageEndpoint = z.infer<typeof MessageEndpointSchema>;
 export const SequenceArrowSchema = z.strictObject({
   line: z.enum(['solid', 'dashed']).optional(),
@@ -225,7 +233,8 @@ export const MessageSchema = z.strictObject({
   from: MessageEndpointSchema,
   to: MessageEndpointSchema,
   label: text.default(''),
-  kind: z.enum(['sync', 'async', 'reply']).default('sync'),
+  kind: z.enum(['sync', 'async', 'reply', 'create', 'destroy']).default('sync'),
+  lifecycle: z.enum(['create', 'destroy']).optional(),
   notation: SequenceArrowSchema.optional(),
 });
 export type Message = z.infer<typeof MessageSchema>;

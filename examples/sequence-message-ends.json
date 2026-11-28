@@ -1,0 +1,19 @@
+{
+  "type": "sequence",
+  "title": "Parcel pickup and audit",
+  "seed": 37,
+  "participants": [
+    { "id": "Reader", "label": "Code reader", "kind": "actor" },
+    { "id": "Door", "label": "Door controller" },
+    { "id": "Ticket", "label": "Pickup ticket" }
+  ],
+  "events": [
+    { "type": "message", "id": "scan", "kind": "async", "from": { "kind": "found", "side": "left", "short": true }, "to": "Reader", "label": "scan accepted" },
+    { "type": "message", "id": "issue", "kind": "create", "from": "Door", "to": "Ticket", "label": "issue one-use ticket" },
+    { "type": "message", "id": "verify", "from": "Reader", "to": "Ticket", "label": "verify code" },
+    { "type": "message", "id": "accepted", "kind": "reply", "from": "Ticket", "to": "Reader", "label": "accepted" },
+    { "type": "message", "id": "consume", "kind": "destroy", "from": "Door", "to": "Ticket", "label": "consume ticket" },
+    { "type": "message", "id": "audit", "kind": "async", "from": "Door", "to": { "kind": "lost", "side": "right" }, "label": "record pickup" },
+    { "type": "message", "id": "view", "kind": "reply", "from": "Reader", "to": { "kind": "boundary", "side": "left" }, "label": "return status to the kiosk" }
+  ]
+}
