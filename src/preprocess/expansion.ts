@@ -1,12 +1,13 @@
 import { sliceSourceSpans, sourceSpanLocation, type SourceLocation, type SourceSpan } from '../diagnostics.js';
-import { displayValue, ExpressionFailure } from './scalar-expression.js';
+import { displayValue, type SourceValue } from './json-values.js';
+import { evaluateSourceReference, ExpressionFailure, isSourceFunction } from './scalar-expression.js';
 import type { ReaderLine } from './source.js';
-import type { ExpandedLine, PreprocessValue } from './types.js';
+import type { ExpandedLine } from './types.js';
 
 /** A substituted value occupies the source position of its token, even
  * when it adds UTF-16 columns or crosses several output lines. */
 export function expandSourceLine(
-  row: ReaderLine, trace: SourceLocation[], lookup: (name: string) => PreprocessValue | undefined, maximum: number,
+  row: ReaderLine, trace: SourceLocation[], lookup: (name: string) => SourceValue | undefined, maximum: number, step: () => void,
 ): ExpandedLine[] {
   const spans: SourceSpan[] = [], chunks: string[] = [];
   let length = 0;
@@ -30,13 +31,24 @@ export function expandSourceLine(
     if (token.index > 0 && !/^[\$%]/.test(name) && /[\w$%]/.test(row.raw[token.index - 1]!)) continue;
     let offset = token.index;
     let value = lookup(name);
-    if (value === undefined && /^[\$%]/.test(name)) {
+    const call = isSourceFunction(name) && row.raw[names.lastIndex] === '(';
+    if (value === undefined && !call && /^[\$%]/.test(name)) {
       value = lookup(name.slice(1));
       offset++;
     }
-    if (value === undefined) continue;
+    if (value === undefined && !call) continue;
+    if (call || value !== null && typeof value === 'object') {
+      try {
+        const reference = evaluateSourceReference(row.raw.slice(offset), lookup, step);
+        value = reference.value;
+        names.lastIndex = offset + reference.end;
+      } catch (error) {
+        if (!(error instanceof ExpressionFailure)) throw error;
+        throw new ExpressionFailure(error.message, offset + error.offset, error.limit);
+      }
+    }
     copy(copied, offset);
-    const display = displayValue(value);
+    const display = displayValue(value!);
     const location = sourceSpanLocation(row.origins, offset) ?? row.location;
     append(display, [{ offset: 0, length: display.length, location, fixed: true }], offset);
     if (row.raw.slice(names.lastIndex, names.lastIndex + 2) === '##') names.lastIndex += 2;

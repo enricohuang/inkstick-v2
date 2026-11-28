@@ -1,10 +1,11 @@
-import { displayValue, ExpressionFailure } from './scalar-expression.js';
+import { displayValue, type SourceValue } from './json-values.js';
+import { ExpressionFailure } from './scalar-expression.js';
 import type { PreprocessValue } from './types.js';
 
 const namePattern = /^\$?[A-Za-z_]\w*$/;
 
 export class VariableScope {
-  readonly #values = new Map<string, { value: PreprocessValue; characters: number }>();
+  readonly #values = new Map<string, { value: SourceValue; characters: number }>();
   #size = 0;
   #work = 0;
 
@@ -23,11 +24,11 @@ export class VariableScope {
     }
   }
 
-  get(name: string): PreprocessValue | undefined {
+  get(name: string): SourceValue | undefined {
     return this.#values.get(name)?.value;
   }
 
-  set(name: string, value: PreprocessValue): void {
+  set(name: string, value: SourceValue): void {
     const characters = displayValue(value).length;
     if (characters > 200_000) throw new ExpressionFailure('Variable data exceeds 200000 characters.', 0, true);
     this.#work += characters;

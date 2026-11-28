@@ -4,7 +4,7 @@ import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } fr
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { expandSourceLine } from './expansion.js';
 import { evaluateScalar, ExpressionFailure, truth } from './scalar-expression.js';
-import { ProgramReadError, readProgram, type ProgramNode } from './program.js';
+import { readProgram, type ProgramNode } from './program.js';
 import { VariableScope } from './variables.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeRequest, type IncludeSource,
   type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult } from './types.js';
@@ -24,7 +24,7 @@ export const preprocessingCapabilities = {
   includeBehaviors,
   includes: ['include', 'includeurl', 'include_once', 'include_many', 'includesub'],
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
-  control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while'],
+  control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
   predicates: ['%true', '%false', '%not', '%variable_exists'],
   limits: { defaults, maximum },
   reference: 'docs/preprocessing.md',
@@ -99,7 +99,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
     try {
       return expandSourceLine(
         { raw: row.raw.slice(start), location: origin(row, start), origins: sliceSourceSpans(row.origins, start, row.raw.length) },
-        trace, lookup, limits.outputCharacters,
+        trace, lookup, limits.outputCharacters, () => tick(row, trace),
       );
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
@@ -128,7 +128,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
       const hint = error.hint ?? (error.message.includes('block comment')
         ? "Close the physical block comment with '/ before continuing source." : syntaxHint);
       failure(error.message, error.location, trace,
-        error instanceof ProgramReadError && error.limited ? 'text-unsupported' : 'text-syntax', hint);
+        error.limited ? 'text-unsupported' : 'text-syntax', hint);
     }
   }
 
@@ -158,9 +158,23 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
         }
         continue;
       }
+      if (node.kind === 'foreach') {
+        const values = evaluate(row, node.expression, expressionStart(row, node.expression), trace);
+        if (!Array.isArray(values)) failure('!foreach requires a JSON array.', token, trace);
+        for (const value of values) {
+          try {
+            variables.set(node.name, value);
+          } catch (error) {
+            if (!(error instanceof ExpressionFailure)) throw error;
+            failure(error.message, token, trace, error.limit ? 'text-unsupported' : 'text-syntax');
+          }
+          yield* execute(node.body, trace);
+        }
+        continue;
+      }
       const trimmed = row.raw.trim();
       const start = row.raw.length - row.raw.trimStart().length;
-      const assignment = /^!\s*(?:(?:global|local)\s+)?(\$?[A-Za-z_]\w*)\s*(\?=|=)(?!=)\s*(.*)$/d.exec(trimmed);
+      const assignment = /^!\s*(?:(?:global|local)\s+)?(\$?[A-Za-z_]\w*)\s*(\?=|=)(?!=)\s*(.*)$/ds.exec(trimmed);
       const definition = /^!define\s+(\$?[A-Za-z_]\w*)(?![\w(])(.*)$/d.exec(trimmed);
       const undefine = /^!undef\s+(\$?[A-Za-z_]\w*)$/.exec(trimmed);
       const log = /^!log(?![A-Za-z0-9_])\s*(.*)$/d.exec(trimmed);
@@ -190,7 +204,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): Work<Preproce
           continue;
         }
         if (!statement) {
-          for (const expanded of expandSourceLine(row, trace, lookup, limits.outputCharacters)) {
+          for (const expanded of expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace))) {
             outputSize += expanded.raw.length + 1;
             if (outputSize > limits.outputCharacters) {
               const { expansionTrace: _trace, ...physical } = expanded.location;

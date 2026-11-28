@@ -11,19 +11,20 @@ interface Branch {
 export type ProgramNode =
   | { kind: 'statement'; row: ReaderLine }
   | { kind: 'conditional'; row: ReaderLine; branches: Branch[]; implicit: boolean }
-  | { kind: 'while'; row: ReaderLine; expression: string; body: ProgramNode[] };
+  | { kind: 'while'; row: ReaderLine; expression: string; body: ProgramNode[] }
+  | { kind: 'foreach'; row: ReaderLine; name: string; expression: string; body: ProgramNode[] };
 
 export class ProgramReadError extends SourceReadError {
-  constructor(message: string, row: ReaderLine, readonly limited = false) {
+  constructor(message: string, row: ReaderLine, limited = false) {
     const start = row.raw.length - row.raw.trimStart().length;
-    super(message, sourceSpanLocation(row.origins, start) ?? row.location);
+    super(message, sourceSpanLocation(row.origins, start) ?? row.location, undefined, limited);
   }
 }
 
 const command = (row: ReaderLine | undefined) => /^!([A-Za-z][\w]*)(?=\s|$)/.exec(row?.raw.trim() ?? '')?.[1] ?? '';
 const initialCondition = new Set(['if', 'ifdef', 'ifndef']);
 const branchesEnd = ['elseif', 'else', 'endif'];
-const strayClosers = new Set(['else', 'elseif', 'endif', 'endwhile']);
+const strayClosers = new Set(['else', 'elseif', 'endif', 'endwhile', 'endfor']);
 
 /** PlantUML Preprocessing, “Conditions” and “While loop”.
  * Close lexical blocks before running them. Earlier complete statements
@@ -87,6 +88,13 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
         readInto(body, ['endwhile'], depth + 1);
         close(row, 'endwhile');
         output.push({ kind: 'while', row, expression: text.slice(6).trim(), body });
+      } else if (name === 'foreach') {
+        const body: ProgramNode[] = [];
+        readInto(body, ['endfor'], depth + 1);
+        close(row, 'endfor');
+        const header = /^!foreach\s+(\$?[A-Za-z_]\w*)\s+in\s+(.+)$/.exec(text);
+        if (!header) throw new ProgramReadError('Expected !foreach VARIABLE in ARRAY.', row);
+        output.push({ kind: 'foreach', row, name: header[1]!, expression: header[2]!, body });
       } else {
         output.push({ kind: 'statement', row });
       }

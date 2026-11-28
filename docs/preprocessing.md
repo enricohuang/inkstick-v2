@@ -147,3 +147,23 @@ node dist/cli.js compile examples/preprocess-conditions.ink
 ```
 
 [PlantUML Preprocessing, Conditions and While loop](https://plantuml.com/preprocessing)
+
+## Use JSON data in source
+
+Assign JSON arrays and objects with `!$name = ...`, including multiline
+literals. Use `$name.property` and `$name[index]` to select values.
+`%str2json(text)` reads a JSON string as data. Missing own properties
+expand to empty text. `!foreach ITEM in ARRAY` visits the array in its
+original order and ends with `!endfor`.
+
+JSON numbers retain their exact spelling in source display, including
+decimals, exponents and large integers. Expression arithmetic uses
+signed 32-bit source integers. JSON objects retain their authored entry
+order, with the last matching value used for property lookup.
+
+```sh
+node dist/cli.js compile examples/preprocess-json.ink
+```
+
+[PlantUML Preprocessing JSON](https://plantuml.com/preprocessing-json) ·
+[RFC 8259 §§3–7](https://www.rfc-editor.org/rfc/rfc8259#section-3)

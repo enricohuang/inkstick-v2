@@ -1,4 +1,4 @@
-import type { SourceLocation, SourceSpan } from '../diagnostics.js';
+import { sourceSpanLocation, type SourceLocation, type SourceSpan } from '../diagnostics.js';
 import { sourceLines } from '../text-source.js';
 
 export interface PhysicalLine {
@@ -11,7 +11,7 @@ export interface ReaderLine extends PhysicalLine {
 }
 
 export class SourceReadError extends Error {
-  constructor(message: string, readonly location: SourceLocation, readonly hint?: string) {
+  constructor(message: string, readonly location: SourceLocation, readonly hint?: string, readonly limited = false) {
     super(message);
   }
 }
@@ -20,6 +20,45 @@ export function physicalLines(source: string, file?: string, included = false): 
   const rows = sourceLines(source);
   if (included && rows.at(-1) === '') rows.pop();
   return rows.map((raw, index) => ({ raw, location: { line: index + 1, column: 1, ...(file && { file }) } }));
+}
+
+/** Recognize a balanced source JSON literal independently of its contents.
+ * The shared RFC 8259 reader parses the assembled raw text afterwards. */
+function assembleJson(
+  first: ReaderLine, start: number, next: () => ReaderLine | undefined,
+): ReaderLine {
+  const stack: string[] = [], parts: string[] = [], origins: SourceSpan[] = [];
+  let row = first, cursor = start, quote = false, escaped = false, output = 0;
+  const locate = (line: ReaderLine, at: number) => sourceSpanLocation(line.origins, at) ?? line.location;
+  for (;;) {
+    for (; cursor < row.raw.length; cursor++) {
+      const char = row.raw[cursor]!;
+      if (quote) {
+        if (escaped) escaped = false;
+        else if (char === '\\') escaped = true;
+        else if (char === '"') quote = false;
+      } else if (char === '"') {
+        quote = true;
+      } else if (char === '{' || char === '[') {
+        stack.push(char === '{' ? '}' : ']');
+        if (stack.length > 40) throw new SourceReadError('JSON nesting exceeds 40 levels.', locate(row, cursor), undefined, true);
+      } else if (char === '}' || char === ']') {
+        if (stack.pop() !== char) throw new SourceReadError('Mismatched JSON delimiter.', locate(row, cursor));
+        if (!stack.length) break;
+      }
+    }
+    parts.push(row.raw);
+    for (const span of row.origins) origins.push({ ...span, offset: output + span.offset });
+    output += row.raw.length;
+    if (!stack.length) return { raw: parts.join('\n'), location: first.location, origins };
+    const more = next();
+    const opening = locate(first, start);
+    if (!more) throw new SourceReadError('Unclosed multiline JSON data.', opening);
+    if (/^\s*@enduml\s*$/.test(more.raw)) throw new SourceReadError('Unclosed multiline JSON data before @enduml.', opening);
+    origins.push({ offset: output++, length: 1, location: locate(row, row.raw.length), fixed: true });
+    row = more;
+    cursor = 0;
+  }
 }
 
 /** PlantUML Preprocessing, “Use the preprocessor” and source continuation.
@@ -71,7 +110,17 @@ export function* logicalLines(rows: readonly PhysicalLine[]): Generator<ReaderLi
         ? 'Unclosed preprocessing block comment.' : 'Unclosed source continuation; expected another line.', blockStart ?? slash);
       current = next;
     }
-    yield { raw: parts.join(''), location: first.location, origins };
+    const row = { raw: parts.join(''), location: first.location, origins };
+    const json = /^\s*!\s*(?:(?:global|local)\s+)?\$?[A-Za-z_]\w*\s*\??=(?!=)\s*[\[{]/.exec(row.raw);
+    if (!json) {
+      yield row;
+    } else {
+      yield assembleJson(row, json[0].length - 1, () => {
+        let more: ReaderLine | undefined;
+        while (index + 1 < rows.length && !more) more = read(++index);
+        return more;
+      });
+    }
   }
   if (blockStart) throw new SourceReadError('Unclosed preprocessing block comment.', blockStart);
 }

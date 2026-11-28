@@ -1,4 +1,5 @@
-import type { PreprocessValue } from './types.js';
+import { JsonReadError } from '../json-reader.js';
+import { displayValue, JsonNumber, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 
 export class ExpressionFailure extends Error {
   constructor(message: string, readonly offset: number, readonly limit = false) {
@@ -9,9 +10,10 @@ export class ExpressionFailure extends Error {
 type Operator = '||' | '&&' | '==' | '!=' | '<' | '<=' | '>' | '>=' | '+' | '-' | '*' | '/' | '%';
 
 type ScalarNode =
-  | { kind: 'literal'; at: number; value: string | number }
+  | { kind: 'literal'; at: number; value: SourceValue; json?: boolean }
   | { kind: 'name'; at: number; value: string }
   | { kind: 'call'; at: number; name: string; args: ScalarNode[] }
+  | { kind: 'access'; at: number; source: ScalarNode; key: ScalarNode; suffix: string }
   | { kind: 'unary'; at: number; operator: '+' | '-' | '!'; value: ScalarNode }
   | { kind: 'binary'; at: number; operator: Operator; left: ScalarNode; right: ScalarNode };
 
@@ -20,18 +22,16 @@ const precedence: Record<Operator, number> = {
   '+': 5, '-': 5, '*': 6, '/': 6, '%': 6,
 };
 
-export function displayValue(value: PreprocessValue): string {
-  return typeof value === 'string' ? value : JSON.stringify(value);
-}
-
-export function truth(value: PreprocessValue): boolean {
+export function truth(value: SourceValue): boolean {
   return typeof value === 'number' ? value !== 0
     : typeof value === 'string' ? value.length !== 0 : value !== null && value !== false;
 }
 
-const predicates: Readonly<Record<string, number>> = {
-  '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1,
+const sourceFunctions: Readonly<Record<string, number>> = {
+  '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%str2json': 1,
 };
+
+export const isSourceFunction = (name: string): boolean => Object.hasOwn(sourceFunctions, name);
 
 function integer(value: number, offset: number): number {
   if (!Number.isInteger(value) || value < -2_147_483_648 || value > 2_147_483_647)
@@ -39,7 +39,7 @@ function integer(value: number, offset: number): number {
   return value || 0;
 }
 
-function binary(op: Operator, left: PreprocessValue, right: PreprocessValue, offset: number): PreprocessValue {
+function binary(op: Operator, left: SourceValue, right: SourceValue, offset: number): SourceValue {
   if (op === '&&' || op === '||') return Number(op === '&&' ? truth(left) && truth(right) : truth(left) || truth(right));
   if (op === '+' && (typeof left !== 'number' || typeof right !== 'number')) {
     const prefix = displayValue(left), suffix = displayValue(right);
@@ -48,7 +48,8 @@ function binary(op: Operator, left: PreprocessValue, right: PreprocessValue, off
     return prefix + suffix;
   }
   if (precedence[op] <= 4) {
-    const numeric = typeof left === 'number' || typeof right === 'number';
+    const numeric = !(left instanceof JsonNumber || right instanceof JsonNumber) &&
+      (typeof left === 'number' || typeof right === 'number');
     const a = numeric ? Number(left) : displayValue(left), b = numeric ? Number(right) : displayValue(right);
     switch (op) {
       case '==': return Number(a === b);
@@ -59,6 +60,11 @@ function binary(op: Operator, left: PreprocessValue, right: PreprocessValue, off
       case '>=': return Number(a >= b);
     }
   }
+  if ((left instanceof JsonNumber || right instanceof JsonNumber) && ['-', '*', '/'].includes(op)) {
+    const output = displayValue(left) + (op === '-' ? '' : op) + displayValue(right);
+    if (output.length > 200_000) throw new ExpressionFailure('Expression string exceeds 200000 characters.', offset, true);
+    return output;
+  }
   if (typeof left !== 'number' || typeof right !== 'number')
     throw new ExpressionFailure('Arithmetic requires integer operands.', offset);
   if ((op === '/' || op === '%') && right === 0) throw new ExpressionFailure('Division by zero.', offset);
@@ -66,16 +72,14 @@ function binary(op: Operator, left: PreprocessValue, right: PreprocessValue, off
     : op === '/' ? Math.trunc(left / right) : left % right, offset);
 }
 
-/** PlantUML Preprocessing, “Variable definition [=, ?=]” and expressions.
- * Preserve signed 32-bit integers separately from authored display strings.
- * https://plantuml.com/preprocessing */
-export function evaluateScalar(
-  source: string, lookup: (name: string) => PreprocessValue | undefined, step: () => void,
-  defined: (name: string) => boolean = name => lookup(name) !== undefined,
-): PreprocessValue {
+type Lookup = (name: string) => SourceValue | undefined;
+
+function evaluateSourceExpression(
+  source: string, lookup: Lookup, step: () => void, defined: (name: string) => boolean, inline: boolean,
+): { value: SourceValue; end: number } {
   let cursor = 0, operators = 0;
   const space = () => { while (cursor < source.length && /\s/.test(source[cursor]!)) cursor++; };
-  const atom = (depth: number): ScalarNode => {
+  const primary = (depth: number): ScalarNode => {
     space();
     const start = cursor, first = source[cursor];
     if (first === '!' || first === '-' || first === '+') {
@@ -88,6 +92,16 @@ export function evaluateScalar(
       space();
       if (source[cursor++] !== ')') throw new ExpressionFailure('Expected ).', cursor - 1);
       return value;
+    }
+    if (first === '{' || first === '[') {
+      try {
+        const parsed = readSourceJson(source, cursor);
+        cursor = parsed.end;
+        return { kind: 'literal', at: start, value: parsed.value, json: true };
+      } catch (error) {
+        if (!(error instanceof JsonReadError)) throw error;
+        throw new ExpressionFailure(error.message, error.offset, error.workLimit);
+      }
     }
     if (first === '"' || first === "'") {
       cursor++;
@@ -134,6 +148,38 @@ export function evaluateScalar(
     return { kind: 'call', at: start, name, args };
   };
 
+  function atom(depth: number): ScalarNode {
+    if (depth > 40) throw new ExpressionFailure('Expression nesting exceeds 40 levels.', cursor, true);
+    let node = primary(depth);
+    if (node.kind === 'unary') return node;
+    // PlantUML JSON data documents dot properties and bracket indexes.
+    // Inline references end when separated from the following source token.
+    // https://plantuml.com/preprocessing-json
+    for (;;) {
+      const before = cursor;
+      if (inline && /\s/.test(source[cursor] ?? '')) return node;
+      space();
+      const at = cursor;
+      let key: ScalarNode;
+      if (source[cursor] === '.') {
+        cursor++;
+        const property = /^[A-Za-z_]\w*/.exec(source.slice(cursor))?.[0];
+        if (!property) throw new ExpressionFailure('Expected a JSON property name.', cursor);
+        cursor += property.length;
+        key = { kind: 'literal', at, value: property };
+      } else if (source[cursor] === '[') {
+        cursor++;
+        key = expression(0, depth + 1);
+        space();
+        if (source[cursor++] !== ']') throw new ExpressionFailure('Expected ].', cursor - 1);
+      } else {
+        cursor = before;
+        return node;
+      }
+      node = { kind: 'access', at, source: node, key, suffix: source.slice(before, cursor) };
+    }
+  }
+
   function expression(minimum: number, depth: number): ScalarNode {
     if (depth > 40) throw new ExpressionFailure('Expression nesting exceeds 40 levels.', cursor, true);
     let left = atom(depth);
@@ -149,7 +195,7 @@ export function evaluateScalar(
     }
   }
 
-  function evaluate(node: ScalarNode): PreprocessValue {
+  function evaluate(node: ScalarNode): SourceValue {
     step();
     switch (node.kind) {
       case 'name': {
@@ -158,22 +204,44 @@ export function evaluateScalar(
       }
       case 'call': {
         const { name, args, at } = node;
-        if (!Object.hasOwn(predicates, name))
+        if (!isSourceFunction(name))
           throw new ExpressionFailure(`Unknown preprocessing function ${name}.`, at);
-        if (args.length !== predicates[name])
-          throw new ExpressionFailure(`${name} expects ${predicates[name]} arguments.`, at);
+        if (args.length !== sourceFunctions[name])
+          throw new ExpressionFailure(`${name} expects ${sourceFunctions[name]} arguments.`, at);
         const value = args[0] && evaluate(args[0]);
+        if (name === '%str2json') {
+          try {
+            return parseSourceJson(displayValue(value!));
+          } catch (error) {
+            if (!(error instanceof JsonReadError)) throw error;
+            throw new ExpressionFailure(error.message, at, error.workLimit);
+          }
+        }
         if (name === '%variable_exists') return Number(defined(displayValue(value!)));
         if (name === '%not') return Number(!truth(value!));
         return Number(name === '%true');
       }
       case 'literal':
-        return typeof node.value === 'number' ? integer(node.value, node.at) : node.value;
+        return typeof node.value === 'number' && !node.json ? integer(node.value, node.at) : node.value;
+      case 'access': {
+        const value = evaluate(node.source), key = evaluate(node.key);
+        if (value instanceof JsonNumber) return value.spelling + node.suffix;
+        if (value === null || typeof value !== 'object')
+          throw new ExpressionFailure('Property access requires JSON data.', node.at);
+        let property = displayValue(key);
+        if (key instanceof JsonNumber && Array.isArray(value)) {
+          if (!/^-?\d+$/.test(property)) throw new ExpressionFailure('Expected a signed integer string.', node.key.at);
+          property = String(integer(Number(property), node.key.at));
+        }
+        return Object.hasOwn(value, property) ? (value as Record<string, SourceValue>)[property]! : '';
+      }
       case 'unary': {
         const { operator, value, at } = node;
         if (operator === '-' && value.kind === 'literal' && typeof value.value === 'number')
           return integer(-value.value, at);
         const evaluated = evaluate(value);
+        if (evaluated instanceof JsonNumber)
+          throw new ExpressionFailure('Unary operators require preprocessing integers.', at);
         if (operator === '!') return Number(!truth(evaluated));
         if (typeof evaluated !== 'number') throw new ExpressionFailure('Arithmetic requires integer operands.', at);
         return integer(operator === '-' ? -evaluated : evaluated, at);
@@ -183,8 +251,23 @@ export function evaluateScalar(
     }
   }
 
-  const result = expression(0, 1);
-  space();
-  if (cursor !== source.length) throw new ExpressionFailure('Unexpected expression token.', cursor);
-  return evaluate(result);
+  const result = inline ? atom(1) : expression(0, 1);
+  if (!inline) {
+    space();
+    if (cursor !== source.length) throw new ExpressionFailure('Unexpected expression token.', cursor);
+  }
+  return { value: evaluate(result), end: cursor };
+}
+
+/** PlantUML Preprocessing, “Variable definition [=, ?=]” and expressions.
+ * Preserve signed 32-bit integers separately from authored display strings.
+ * https://plantuml.com/preprocessing */
+export function evaluateScalar(
+  source: string, lookup: Lookup, step: () => void, defined = (name: string) => lookup(name) !== undefined,
+): SourceValue {
+  return evaluateSourceExpression(source, lookup, step, defined, false).value;
+}
+
+export function evaluateSourceReference(source: string, lookup: Lookup, step: () => void) {
+  return evaluateSourceExpression(source, lookup, step, name => lookup(name) !== undefined, true);
 }
