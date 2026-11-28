@@ -214,7 +214,8 @@ node dist/cli.js render examples/class.ink --renderer excalidraw -o output/class
 
 Use `{ renderer: 'excalidraw' }` with `renderSvg` or `renderPng` in the SDK.
 Export the measured scene as an editable `.excalidraw` file with
-`svgToExcalidraw`. [Editable scene walkthrough](docs/excalidraw-scenes.md)
+`renderExcalidraw` or `inkstick render input.ink -o output.excalidraw`.
+[Editable scene walkthrough](docs/excalidraw-scenes.md)
 
 ## Local MCP server
 

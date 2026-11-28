@@ -32,6 +32,7 @@ export {
 } from './render/vdx.js';
 export { iterateVdxDocuments, renderVdxDocuments } from './render/vdx-documents.js';
 export { svgToExcalidraw } from './render/excalidraw-scene.js';
+export { iterateExcalidrawDocuments, renderExcalidraw, type ExcalidrawRenderResult } from './render/excalidraw-documents.js';
 export {
   excalidrawMimeType, maxSceneBytes, maxSceneElements, maxScenePoints,
   type ExcalidrawElement, type ExcalidrawFile, type ExcalidrawOptions, type ExcalidrawResult,

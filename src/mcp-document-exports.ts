@@ -118,8 +118,9 @@ export async function renderMcpDocumentSet(
       rasterPixels += output.width * output.height;
       if (rasterPixels > maxRasterPixels) throw new RangeError('MCP document images exceed 64 million total raster pixels.');
     }
-    if ((format === 'map' || isPrintExportFormat(format)) && (visualBytes += visualArtifactBytes(output)) > maxMcpVisualBytes)
-      throw new RangeError('MCP map and print batches are limited to 64 million bytes. Select fewer pages/documents.');
+    if ((format === 'map' || format === 'excalidraw' || isPrintExportFormat(format)) &&
+      (visualBytes += visualArtifactBytes(output)) > maxMcpVisualBytes)
+      throw new RangeError(`MCP ${format === 'excalidraw' ? 'scene' : 'map and print'} batches are limited to 64 million bytes. Select fewer pages/documents.`);
     encoded.push({
       ...output, artifact: row.artifact, sourceDocument: row.sourceDocument,
       renderer: row.renderer, document: row.document, diagnostics: row.diagnostics, ...('export' in row && row.export && { export: row.export }),
@@ -135,10 +136,11 @@ export async function renderMcpDocumentSet(
     ...(!authoredCollection && {
       width: encoded[0]!.width, height: encoded[0]!.height, pageCount: encoded[0]!.artifact.count,
       ...(encoded[0]!.pageExports && { pageExports: encoded[0]!.pageExports }),
-      ...(format === 'map' || isPrintExportFormat(format) ? {
+      ...(format === 'map' || format === 'excalidraw' || isPrintExportFormat(format) ? {
         ...(encoded[0]!.imageMap && { imageMap: encoded[0]!.imageMap }),
         ...(encoded[0]!.vdx && { vdx: encoded[0]!.vdx }),
         ...(encoded[0]!.latex && { latex: encoded[0]!.latex }),
+        ...(encoded[0]!.scene && { scene: encoded[0]!.scene }),
         ...(encoded[0]!.outputUnits && { outputUnits: encoded[0]!.outputUnits }),
         pages: descriptions,
         ...('page' in encoded[0]! && { page: encoded[0]!.page }),
@@ -146,7 +148,8 @@ export async function renderMcpDocumentSet(
     }),
     outputCount: encoded.length, totalOutputCount: encoded[0]!.artifact.count,
     outputs: descriptions,
-    ...((format === 'map' || isPrintExportFormat(format)) && authoredCollection && { documentCount: model.documents.length }),
+    ...((format === 'map' || format === 'excalidraw' || isPrintExportFormat(format)) && authoredCollection &&
+      { documentCount: model.documents.length }),
   };
   return {
     structuredContent: { ...result, ...receipts },

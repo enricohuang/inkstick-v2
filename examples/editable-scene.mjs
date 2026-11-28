@@ -1,4 +1,4 @@
-import { render, svgToExcalidraw } from '@inkstick/core';
+import { renderExcalidraw } from '@inkstick/core';
 
 const source = `title Dispatch review
 <style>
@@ -7,5 +7,5 @@ title { BackgroundColor #edf5ff/#d8ece0; }
 class Clerk
 class Parcel
 Clerk --> Parcel : labels`;
-const rendered = await render(source, { renderer: 'excalidraw', metadata: true });
-process.stdout.write(svgToExcalidraw(rendered.svg).json);
+const result = await renderExcalidraw(source);
+process.stdout.write(result.json);

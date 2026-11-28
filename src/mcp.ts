@@ -15,7 +15,7 @@ import { visualArtifactBytes, visualAssetResources } from './mcp-visual-assets.j
 import { maxMcpVisualBytes, renderMcpDocumentSet } from './mcp-document-exports.js';
 import { exportXmi, xmiDialects, structuralXmiFamilies } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
-import { encodeSvgExport, exportExtension, exportFormats, isPrintExportFormat, isTextExportFormat } from './render/export-format.js';
+import { drawingExportOptions, encodeSvgExport, exportExtension, exportFormats, isPrintExportFormat, isTextExportFormat } from './render/export-format.js';
 import {
   prepareSemanticXmiExportArtifacts, prepareSemanticXmiImportArtifacts, semanticXmiProfiles,
   type SemanticXmiExportArtifacts, type SemanticXmiImportArtifacts,
@@ -73,11 +73,11 @@ function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceColl
 
 const maxMcpImageBytes = 16_000_000;
 
-function mcpImage(image: string, format: 'svg' | 'png', read: 'extract' | 'freshness' = 'extract'): string | Buffer {
+function mcpImage(image: string, format: 'svg' | 'png' | 'excalidraw', read: 'extract' | 'freshness' = 'extract'): string | Buffer {
   const subject = read === 'extract' ? 'image extraction is' : 'freshness checks are';
   const oversized = () => new ImageMetadataError('metadata-limit', `MCP ${subject} limited to 16000000 decoded bytes.`,
     read === 'extract' ? 'Use a smaller image or the SDK/CLI extraction API.' : 'Use a smaller image or the SDK/CLI API.');
-  if (format === 'svg') {
+  if (format !== 'png') {
     if (Buffer.byteLength(image) > maxMcpImageBytes) throw oversized();
     return image;
   }
@@ -232,7 +232,7 @@ export function createDiagramServer(): McpServer {
         resolver: 'supplied modules', option: 'preprocess', variables: 'supplied JSON data',
       },
       sourceMetadata: {
-        default: false, formats: ['svg', 'png'], renderOption: 'metadata: true', extractTool: 'inkstick_extract',
+        default: false, sceneDefault: true, formats: ['svg', 'png', 'excalidraw'], renderOption: 'metadata: true', extractTool: 'inkstick_extract',
         maxImageBytes: maxMcpImageBytes, recordVersion: 1, reference: 'docs/source-metadata.md',
       },
       sourceFreshness: {
@@ -251,6 +251,8 @@ export function createDiagramServer(): McpServer {
         latex: { reference: 'docs/latex-export.md', formats: ['latex', 'latex:nopreamble'],
           units: 'TeX big points (1/72 inch)', assets: 'Relative PNG resources' },
         vdx: { reference: 'docs/vdx-export.md', format: 'vdx', units: 'Visio inches', geometry: 'Editable paths with scoped PNG islands' },
+        excalidraw: { reference: 'docs/excalidraw-scenes.md', defaultRenderer: 'excalidraw', defaultMetadata: true,
+          units: 'physical pixels', elements: 'Grouped paths and editable Excalifont text with local appearance media' },
         eps: { reference: 'docs/eps-export.md', textModes: ['outlines', 'selectable'], units: 'PostScript points (1/72 inch)' },
         text: {
           formats: textExportFormats, units: 'terminal cells', families: diagramTypes,
@@ -293,8 +295,8 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_extract', {
-    description: 'Recover passive source and canonical JSON from SVG text or PNG Base64.',
-    inputSchema: z.object({ format: z.enum(['svg', 'png']), image: z.string().max(22_000_000) }),
+    description: 'Recover passive source and canonical JSON from SVG text, PNG Base64, or Excalidraw scene JSON.',
+    inputSchema: z.object({ format: z.enum(['svg', 'png', 'excalidraw']), image: z.string().max(22_000_000) }),
     annotations,
   }, async ({ format, image }) => {
     try {
@@ -380,12 +382,12 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_render', {
-    description: 'Render diagram JSON or compact text to SVG, PNG or terminal cells. Export a semantic drawing carrier in XMI or SCXML.',
+    description: 'Render diagram JSON or compact text to SVG, PNG, editable Excalidraw scenes or terminal cells. Export a semantic drawing carrier in XMI or SCXML.',
     inputSchema: z.strictObject({
       diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
       preprocess: preprocessingInput.optional(),
       format: z.enum(exportFormats).default('png'),
-      renderer: z.enum(rendererNames).default('inkstick'),
+      renderer: z.enum(rendererNames).optional(),
       scale: z.number().positive().max(8).default(1),
       metadata: z.boolean().optional(),
       scxmlProfile: z.enum(scxmlProfiles).default('diagram'),
@@ -396,9 +398,11 @@ export function createDiagramServer(): McpServer {
       collisions: z.enum(['number', 'error', 'overwrite']).default('number'),
     }),
     annotations,
-  }, async ({ diagram, preprocess, format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions }) => {
+  }, async ({ diagram, preprocess, format, renderer: requestedRenderer, scale, metadata: requestedMetadata,
+    scxmlProfile, xmiDialect, document, page, pages, collisions }) => {
     let logs: SourceLog[] = [];
     try {
+      const { renderer = 'inkstick', metadata } = drawingExportOptions(format, { renderer: requestedRenderer, metadata: requestedMetadata });
       const prepared = prepareMcpText(diagram, preprocess, document !== undefined);
       logs = prepared?.logs ?? [];
       if (prepared && !prepared.ok) throw new DiagramError(prepared.diagnostics, logs);
@@ -441,6 +445,8 @@ export function createDiagramServer(): McpServer {
       const encoded = await encodeSvgExport(image.svg, format, scale);
       if ((format === 'map' || isPrintExportFormat(format)) && visualArtifactBytes(encoded) > maxMcpVisualBytes)
         throw new RangeError('MCP map and print resources are limited to 64 million bytes. Select a smaller page.');
+      if (format === 'excalidraw' && visualArtifactBytes(encoded) > maxMcpVisualBytes)
+        throw new RangeError('MCP scene resources are limited to 64 million bytes. Select a smaller page.');
       const id = createHash('sha256').update(image.svg).digest('hex').slice(0, 16);
       const data = {
         width: encoded.width, height: encoded.height, format, renderer,
@@ -449,6 +455,7 @@ export function createDiagramServer(): McpServer {
         ...(encoded.imageMap && { imageMap: encoded.imageMap }),
         ...(encoded.vdx && { vdx: encoded.vdx }),
         ...(encoded.latex && { latex: encoded.latex }),
+        ...(encoded.scene && { scene: encoded.scene }),
         ...(encoded.outputUnits && { outputUnits: encoded.outputUnits }),
         documentUnits: 'Logical SVG units before model export sizing and PNG raster scale',
       };

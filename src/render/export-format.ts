@@ -6,8 +6,11 @@ import { svgToVdx } from './vdx.js';
 import { svgToPng } from './png.js';
 import { svgPhysicalViewport } from './svg-viewport.js';
 import { textExportFormats, type TextExportFormat } from './terminal-canvas.js';
+import { excalidrawMimeType } from './excalidraw-file.js';
+import { svgToExcalidraw } from './excalidraw-scene.js';
+import type { RenderOptions } from './backend.js';
 
-const svgExportFormats = ['svg', 'png', 'map', 'pdf', 'eps', 'eps:text', 'vdx', 'latex', 'latex:nopreamble'] as const;
+const svgExportFormats = ['svg', 'png', 'map', 'pdf', 'eps', 'eps:text', 'vdx', 'excalidraw', 'latex', 'latex:nopreamble'] as const;
 type SvgExportFormat = typeof svgExportFormats[number];
 export const exportFormats = [...svgExportFormats, 'scxml', 'xmi', ...textExportFormats] as const;
 export type ExportFormat = typeof exportFormats[number];
@@ -35,8 +38,24 @@ export function isSvgExportFormat(format: string): format is SvgExportFormat {
   return (svgExportFormats as readonly string[]).includes(format);
 }
 
+/** Native editor text uses Excalifont metrics. Scene files also carry
+ * the authored model by default so it survives edits to drawing elements. */
+export function drawingExportOptions(format: string | undefined, options: RenderOptions): RenderOptions {
+  if (format !== 'excalidraw') return options;
+  return { ...options, renderer: options.renderer ?? 'excalidraw', metadata: options.metadata ?? true };
+}
+
 export async function encodeSvgExport(svg: string, format: SvgExportFormat, scale = 1) {
   if (format === 'svg') return { data: svg, mimeType: 'image/svg+xml', ...svgPhysicalViewport(svg) };
+  if (format === 'excalidraw') {
+    const { scene, json, sidecar, width, height } = svgToExcalidraw(svg);
+    return { data: json, mimeType: excalidrawMimeType, width, height, scene: {
+      elementCount: scene.elements.length,
+      editableTextCount: scene.elements.filter(element => element.type === 'text').length,
+      mediaCount: scene.elements.filter(element => element.type === 'image').length,
+      fallbacks: sidecar.fallbacks,
+    } };
+  }
   if (format === 'map') {
     const { map, ...imageMap } = svgToImageMap(svg, { scale });
     const { width, height } = imageMap;

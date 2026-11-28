@@ -28,7 +28,7 @@ import {
 import { exportXmi, xmiDialects } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
-import { encodeSvgExport, exportExtension, exportFormats, isSvgExportFormat, isTextExportFormat } from './render/export-format.js';
+import { drawingExportOptions, encodeSvgExport, exportExtension, exportFormats, isSvgExportFormat, isTextExportFormat } from './render/export-format.js';
 import { writeRenderArtifact } from './cli-render-output.js';
 import { iterateTextDocumentExports, renderText } from './render/text-export.js';
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
@@ -48,7 +48,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick preprocess <file.ink|file.puml|-> [-o expanded.ink] [--json]
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
     Use -DNAME=VALUE for an initial string and --verbose to print memory receipts.
-  inkstick extract <file.svg|file.png> [-o source.ink] [--expanded|--model|--json]
+  inkstick extract <file.svg|file.png|file.excalidraw> [-o source.ink] [--expanded|--model|--json]
   inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
   inkstick decode <TOKEN|-> [-o source.ink] [--json]
   inkstick versions [--json]
@@ -74,7 +74,7 @@ const usage = `Inkstick — declarative UML diagrams
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
-  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|latex|latex:nopreamble|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
+  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
@@ -846,7 +846,7 @@ async function main(): Promise<void> {
   }
   if (!isSvgExportFormat(format))
     throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
-  const image = await render(model, { renderer: values.renderer, metadata });
+  const image = await render(model, drawingExportOptions(format, { renderer: values.renderer, metadata }));
   const scale = values.scale === undefined ? 1 : Number(values.scale);
   const encoded = await encodeSvgExport(image.svg, format, scale);
   const { width, height, outputUnits } = encoded;

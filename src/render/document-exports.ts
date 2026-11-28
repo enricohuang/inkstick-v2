@@ -6,7 +6,7 @@ import { sequenceHasPageTemplates, sequencePageBreaks } from '../sequence-pages.
 import { render, renderPageFromResult, type RenderResult } from '../render.js';
 import type { PageRenderResult } from './export-pages.js';
 import type { RenderOptions } from './backend.js';
-import { exportExtension, exportFormats, isSvgExportFormat, isTextExportFormat, type ExportFormat } from './export-format.js';
+import { drawingExportOptions, exportExtension, exportFormats, isSvgExportFormat, isTextExportFormat, type ExportFormat } from './export-format.js';
 
 export interface SourceDocumentIdentity {
   id: string;
@@ -67,7 +67,8 @@ export function hasAutomaticVisualPages(diagram: Diagram | undefined, format: st
   if (!diagram || (!isSvgExportFormat(format) && !isTextExportFormat(format))) return false;
   if (diagram.type === 'sequence' && (sequencePageBreaks(diagram.events).length || sequenceHasPageTemplates(diagram))) return true;
   const grid = diagram.exportOptions?.pages;
-  return isSvgExportFormat(format) && format !== 'svg' && grid !== undefined && (grid.columns > 1 || grid.rows > 1);
+  return isSvgExportFormat(format) && format !== 'svg' && format !== 'excalidraw' &&
+    grid !== undefined && (grid.columns > 1 || grid.rows > 1);
 }
 
 /** Name and select outputs from canonical documents before rendering any image. */
@@ -99,7 +100,7 @@ export class DocumentExportPlan {
       const templated = diagram.type === 'sequence' && sequenceHasPageTemplates(diagram);
       // In auto mode a standalone text document keeps its full surface.
       // Whole output is also the SVG default until a logical view is required.
-      const defaultsWhole = this.#format === 'svg' || isTextExportFormat(this.#format);
+      const defaultsWhole = this.#format === 'svg' || this.#format === 'excalidraw' || isTextExportFormat(this.#format);
       const whole = semantic || options.pages === 'whole' || (defaultsWhole && logical === 1 && !templated &&
         options.page === undefined && (options.pages ?? 'auto') === 'auto');
       const pages = whole ? 1 : logical * (grid ? grid.columns * grid.rows : 1);
@@ -234,15 +235,16 @@ export function planDocumentExports(input: unknown, options: DocumentExportOptio
 }
 
 async function* renderPlan(plan: DocumentExportPlan): AsyncGenerator<DocumentRenderResult> {
+  const options = drawingExportOptions(plan.options.format, plan.options);
   let id: string | undefined;
   let image: RenderResult | undefined;
   for (const { sourceDocument, artifact, page } of plan.descriptors()) {
     if (id !== sourceDocument.id) {
       id = sourceDocument.id;
-      image = await render(plan.entry(id).diagram, plan.options);
+      image = await render(plan.entry(id).diagram, options);
     }
     const output = page === undefined ? image! : renderPageFromResult(image!, page);
-    const metadata = plan.options.metadata ? extractDiagramMetadata(output.svg) : undefined;
+    const metadata = options.metadata ? extractDiagramMetadata(output.svg) : undefined;
     yield {
       ...output, ...(metadata && { svg: withSvgMetadata(output.svg, { ...metadata, document: sourceDocument }) }),
       sourceDocument, artifact,

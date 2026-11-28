@@ -27,6 +27,28 @@ patterns, unsupported fonts, and clipped or composited artwork become
 local media where needed. Each image in `sidecar.fallbacks` records its
 owner and the reason for keeping it as an appearance asset.
 
+## Export and recover source
+
+The CLI selects the scene format from the `.excalidraw` extension.
+Select `--no-metadata` to omit the source and canonical model.
+
+```sh
+node dist/cli.js render examples/class.ink -o output/class.excalidraw
+node dist/cli.js extract output/class.excalidraw --model
+node dist/cli.js render examples/visio-documents.ink --format excalidraw --pages all --output-dir output/scenes
+```
+
+`renderExcalidraw(input)` defaults to Excalifont rendering with metadata.
+`iterateExcalidrawDocuments(input, options)` streams named files and accepts
+`document`, `page`, and `pages`. Logical Sequence breaks create separate
+files by default. A physical tile grid remains whole until you ask for
+`pages: 'all'` or a numbered page.
+
+Call `inkstick_render` with `format: 'excalidraw'` to receive a scene
+resource and counts of editable labels and appearance assets. Decode
+the resource blob as UTF-8 JSON. Supply that text as `image` to
+`inkstick_extract` with `format: 'excalidraw'` to recover the snapshot.
+
 Scene dimensions are bounded to 1,000,000 pixels per side, with limits of
 100,000 elements, 2,000,000 geometry points, and 128 million output bytes.
 An individual media island is limited to 16 million pixels and 16,384 pixels

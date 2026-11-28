@@ -1,6 +1,6 @@
 # Recovering source from images
 
-An SVG or PNG can carry authoring text and the canonical version-1 model.
+An SVG, PNG, or Excalidraw scene can carry authoring text and the canonical version-1 model.
 SDK writers attach a record to supplied image data while preserving the
 drawing. Readers recover the record or the raw text.
 
@@ -33,7 +33,11 @@ unsupported, missing or oversized source through `ImageMetadataError`.
 ## Attach source while rendering
 
 `render`, `renderSvg`, `renderPng`, the page APIs and document exports
-accept `{ metadata: true }`. Plain exports omit source by default.
+accept `{ metadata: true }`. SVG and PNG omit source by default.
+Editable Excalidraw exports carry it by default. Set `metadata: false`
+or use `--no-metadata` to omit it. The editor can move objects and edit
+labels while the source record stays in its locked carrier.
+[Editable scenes](excalidraw-scenes.md)
 
 ```js
 import { renderPng, extractDiagramMetadata } from '@inkstick/core';
@@ -66,8 +70,9 @@ JSON or `--json` for the full record. These choices are mutually exclusive.
 `--no-metadata` explicitly selects plain rendering.
 
 Call MCP `inkstick_render` with `metadata: true` to embed the record.
-`inkstick_extract({ format: 'svg', image: SVG_TEXT })` or
-`inkstick_extract({ format: 'png', image: PNG_BASE64 })` returns
+`inkstick_extract({ format: 'svg', image: SVG_TEXT })`,
+`inkstick_extract({ format: 'png', image: PNG_BASE64 })`, or
+`inkstick_extract({ format: 'excalidraw', image: SCENE_JSON })` returns
 `{ ok: true, metadata }` on success. MCP accepts canonical PNG Base64 and
 limits decoded image data to 16,000,000 bytes. Extraction evaluates no
 embedded directives or script content.
