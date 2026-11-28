@@ -72,7 +72,7 @@ test('A zero text size keeps the row and explicit Creole size still paints a vis
 
 test('Portable mono aliases share the bundled face used for both measurement and SVG', async () => {
   const first=await render(withText({font:'mono',size:28}));
-  const alias=await render(withText({font:'Courier New',size:28}));
+  const alias=await render(withText({font:'Courier New',size:28},{fontAliases:{'Courier New':'mono'}}));
   assert.equal(first.svg,alias.svg);
   assert.match(first.svg,/@font-face\{font-family:'Inkstick Mono'/);
   assert.equal(glyph(first,'Review').getAttribute('font-family'),'Inkstick Mono');

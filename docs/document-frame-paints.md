@@ -43,9 +43,10 @@ npm run examples -- document-frame-patterns
 
 Use `titleStyle.text` or a block’s `style.text` for lettering. It
 accepts a color, size, bold and italic settings, a portable
-font name, and text alignment within the measured box. Use `mono` or
-`Courier New` for the bundled monospaced face. A size of zero
-suppresses ordinary glyphs while keeping the measured document row.
+font name, and text alignment within the measured box. Use `mono` for
+the bundled monospaced face. A style that names `Courier New` can bind
+it with `"fontAliases": { "Courier New": "mono" }` in the diagram. A size
+of zero suppresses ordinary glyphs while keeping the measured document row.
 Inline Creole spans can supply their own size or color. Frame paint
 and text paint resolve separately, including when a block uses both
 `style` and `frameStyle`. [PlantUML style properties](https://plantuml.com/style-evolution)
