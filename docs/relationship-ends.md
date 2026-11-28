@@ -50,3 +50,25 @@ npm run examples -- relationship-paired-ends
 ```
 
 [Paired caption example](../examples/relationship-paired-ends.ink)
+
+## Captions after the colon
+
+The relationship name may sit between two quoted end captions. Either
+quoted end can appear on its own beside the name. A caption already
+written beside the arrow takes precedence over this alternate spelling.
+
+```plantuml
+class Customer
+class Booking
+Customer --> Booking : "requester" reserves "reservation"
+```
+
+A whole name can also be enclosed in one or two quote pairs. Additional
+pairs remain in the display text. The Sequence and State readers keep
+their separate message and transition syntax.
+
+```sh
+npm run examples -- relationship-colon-labels
+```
+
+[Colon caption example](../examples/relationship-colon-labels.ink)

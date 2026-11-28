@@ -10,7 +10,8 @@ import type { DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
-import { assignStructuralEndCaption, endCaptionPattern, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
+import { readRelationshipCaption } from './text-relationship-caption.js';
+import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { containerKinds } from './registry.js';
 import { readUseCaseDeclaration, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
@@ -27,12 +28,12 @@ const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i'
 const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
 const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'id');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
-const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})(?:\\s*:\\s*(?<label>.+))?$`, 'd');
+const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'd');
 const leftEndpoint = `(?:${identifier}?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const captionedRelationship = new RegExp(
   `^(?<left>${leftEndpoint})\\s*(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${plainClassArrow})\\s*` +
   `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?` +
-  `(?<right>${endpoint})(?:\\s*:\\s*(?<label>.+))?$`, 'd',
+  `(?<right>${endpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'd',
 );
 
 function structuralRelationship(value: string): RegExpExecArray | null {
@@ -453,7 +454,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const right = rightVertex ? stateVertex(rightVertex) : delimited(rightName) ? sourceNameId(rightName.slice(1, -1)) : rightName;
       // A written keyword caption belongs to this Dependency's view.
       // Only explicit canonical `kind` asserts a Package import or merge.
-      let label = fields.label?.replace(/^<<([^<>]+)>>$/, '«$1»');
+      const labelAt = columns.label === undefined ? undefined : { ...location, column: location.column + columns.label[0] };
+      const caption = fields.label !== undefined && labelAt && type !== 'state'
+        ? readRelationshipCaption(fields.label, labelAt, !fields.leftCaption && !fields.rightCaption) : undefined;
+      let label = caption?.label.text ?? fields.label?.replace(/^<<([^<>]+)>>$/, '«$1»');
       const start = { ...location, column: location.column + columns.left![0] };
       const arrowLocation = { ...location, column: location.column + columns.arrow![0] };
       const end = { ...location, column: location.column + columns.right![0] };
@@ -474,12 +478,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       let showKindLabel: false | undefined;
       const transition = type === 'state' ? stateTransition(label) : {};
       if (type === 'state') {
+        if (fields.label === '') return fail('A State transition caption after : must not be empty.',
+          'Write a nonempty transition caption, or remove the colon.', { location: { ...labelAt!, column: labelAt!.column - 1 } });
         kind = 'transition';
         label = undefined;
       }
       if (type === 'use-case') {
-        label = fields.label?.replace(/^«(include|extend)»$/, '$1').replace(/<<([^<>]+)>>/g, '«$1»');
-        const caseKind = kind === 'dependency' ? useCaseRelation(fields.label) : undefined;
+        // Classification uses the authored keyword. The caption reader
+        // has already chosen the display spelling for «include» or <<include>>.
+        const caseKind = kind === 'dependency' ? useCaseRelation(caption?.semanticText) : undefined;
         if (caseKind && nodes[ids.get(left)!]?.kind === 'usecase' && nodes[ids.get(right)!]?.kind === 'usecase') {
           kind = caseKind;
           showKindLabel = false;
@@ -507,6 +514,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
             'Use paired captions in a Class, Object or Package view, or use one quoted caption per end here.', { location: point });
         captions.push({ end, caption });
       }
+      if (caption?.left) captions.push({ end: reverse ? 'target' as const : 'source' as const, caption: caption.left });
+      if (caption?.right) captions.push({ end: reverse ? 'source' as const : 'target' as const, caption: caption.right });
       if (captions.length) endCaptions.set(edges.length, captions);
       const key = `edges.${edges.length}`;
       edges.push({
@@ -519,11 +528,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[key] = sourceMap[`${key}.kind`] = location;
       sourceMap[`${key}.from`] = reverse ? end : start;
       sourceMap[`${key}.to`] = reverse ? start : end;
-      const labelColumns = columns.label;
-      if (labelColumns) {
-        const caption = { ...location, column: location.column + labelColumns[0] };
-        sourceMap[`${key}.label`] = caption;
-      }
+      if (caption) mapStructuralDisplay(sourceMap, `${key}.label`, caption.label);
+      else if (labelAt) sourceMap[`${key}.label`] = labelAt;
       if (type === 'state') for (const field of ['trigger', 'guard', 'effect']) sourceMap[`${key}.${field}`] = location;
       sourceMap[`${key}.layout`] = sourceMap[`${key}.layout.direction`] = sourceMap[`${key}.layout.priority`] = arrowLocation;
       continue;
