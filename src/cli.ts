@@ -39,6 +39,7 @@ import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-m
 
 import { createFileIncludeResolver } from './preprocess/files.js';
 import { createWebIncludeResolver } from './preprocess/web.js';
+import { createFileLibraryResolver, createWebLibraryResolver } from './preprocess/library-resolvers.js';
 import { preprocessTextAsync, includeBehaviors, type AsyncPreprocessOptions } from './preprocess/index.js';
 import { usesPreprocessor } from './text-preprocessing.js';
 import { validateAutomaticTextAsync } from './text-auto.js';
@@ -49,6 +50,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick validate <file.json|file.ink|file.puml|-> [--json]
   inkstick preprocess <file.ink|file.puml|-> [-o expanded.ink] [--json]
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
+    Use !import to add local or HTTP ZIP/JAR source libraries.
     Use --time-zone NAME for preprocessing and Timing dates (default UTC).
     Use --locale NAME for preprocessing dates and --now MILLISECONDS to set the preprocessing clock.
     Use --random-seed NUMBER to set the preprocessing random stream (default 23).
@@ -384,12 +386,15 @@ async function main(): Promise<void> {
   const sourceOptions = (file: string): AsyncPreprocessOptions => {
     const local = createFileIncludeResolver({ paths: values['include-path'] });
     const web = createWebIncludeResolver();
+    const localLibrary = createFileLibraryResolver({ paths: values['include-path'] });
+    const webLibrary = createWebLibraryResolver();
     return {
       sourceName: file === '-' ? undefined : resolve(file),
       includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
       // The file resolver leaves URL-owned relative paths to the web
       // resolver. Render and export reuse the compiled source snapshot.
       include: request => local(request) ?? web(request),
+      library: request => localLibrary(request) ?? webLibrary(request),
       ...(runtimeFlag && { runtime: {
         timeZone: values['time-zone'], locale: values.locale,
         now: values.now === undefined ? undefined : Number(values.now),

@@ -381,7 +381,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
         if (!statement[2]) return failure(`Missing or malformed argument for !${statement[1]}.`, token, trace);
         if (statement[1] === 'import' && !options.library)
           return failure('This source requires a library resolver.', token, trace, 'text-unsupported',
-            'Set the SDK library option with createFileLibraryResolver(), createMemoryLibraryResolver(archives) or createWebLibraryResolver().');
+            'Pass library:createFileLibraryResolver(), createMemoryLibraryResolver(archives) or createWebLibraryResolver() to the SDK; CLI text commands load local archives.');
         const argument = (yield* interpolate(row, start + statement.indices![2]![0], trace)).map(line => line.raw).join('\n').trim();
         if (statement[1] === 'import') {
           yield* importLibrary(argument, row, trace);

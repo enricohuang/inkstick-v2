@@ -142,3 +142,21 @@ resolver, or their async counterparts with an HTTP resolver. The packet
 example loads a ZIP once, and the output keeps separate `intake` and
 `review` documents. Reusing a library resolver for another compilation gives
 that source packet a fresh search order.
+
+## Use a source library in the CLI
+
+The CLI supplies local and HTTP(S) archive lookups to `preprocess`,
+`compile`, `validate` and `render`. A relative local import starts in the
+including file's directory. Repeat `--include-path DIR` to add library and
+module search directories. An HTTP(S) module resolves its relative archive
+imports from the module's final URL.
+
+```sh
+node dist/cli.js preprocess examples/archive-library/dispatch.ink
+node dist/cli.js compile examples/archive-library/dispatch.ink
+node dist/cli.js render examples/archive-library/dispatch.ink --metadata -o output/archive-dispatch.svg
+```
+
+Metadata retains the authored import and the expanded member text.
+Rendering a canonical model from `compile` consumes that model and needs no
+library resolver.
