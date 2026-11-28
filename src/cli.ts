@@ -28,7 +28,8 @@ import {
 import { exportXmi, xmiDialects } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
-import { encodeSvgExport, exportFormats } from './render/export-format.js';
+import { encodeSvgExport, exportFormats, isTextExportFormat } from './render/export-format.js';
+import { iterateTextDocumentExports, renderText } from './render/text-export.js';
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
 import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding } from './source-codecs.js';
 
@@ -72,7 +73,7 @@ const usage = `Inkstick — declarative UML diagrams
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
-  inkstick render <file.json|file.ink|file.puml|-> [-o file.svg|file.png] [--format svg|png|scxml|xmi] [--scale NUMBER] [--renderer inkstick|excalidraw]
+  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
@@ -654,6 +655,7 @@ async function main(): Promise<void> {
   const format = values.format ?? (values.output ? extname(values.output).slice(1) : 'svg');
   const scxml = command === 'render' && format === 'scxml';
   const xmi = command === 'render' && format === 'xmi';
+  const terminal = isTextExportFormat(format);
   const collectionFlags = [values.document, values.page, values.pages, values.collisions, values['output-dir']];
   const selected = collectionFlags.some(value => value !== undefined);
   const freshness = Boolean(values['skip-fresh'] || values.checkmetadata);
@@ -669,7 +671,7 @@ async function main(): Promise<void> {
     ? validateAutomaticText(source, sourceOptions(input), requestedPacket) : undefined;
   writeSourceLogs(automatic?.logs, values.verbose ?? false);
   const authoredCollection = requestedCollection || automatic?.collection === true;
-  const initial = automatic ?? (command === 'render' && (format === 'png' || format === 'svg') && !authoredCollection
+  const initial = automatic ?? (command === 'render' && (format === 'png' || format === 'svg' || terminal) && !authoredCollection
     ? validate(source) : undefined);
   const collection = authoredCollection || (command === 'render' && initial?.ok && hasAutomaticVisualPages(initial.diagram, format));
   if (values.json && command !== 'validate' && !scxml && !xmi && !collection)
@@ -733,10 +735,17 @@ async function main(): Promise<void> {
     const plan = planDocumentExports(checked.documentSet, options);
     const descriptors = [...plan.descriptors()];
     if (descriptors.length > 1 && target === undefined) {
+      if (terminal && !requestedPacket && automatic?.collection !== true)
+        throw new Error('Multiple text pages need -o PATH; select --page for stdout.');
       throw new Error('Multiple document outputs need -o PATH or --output-dir PATH, or select --document or --page for stdout.');
     }
-    const destinations = new Map(descriptors.map(({ artifact }) => {
+    const destinations = new Map(descriptors.map(({ artifact }, index) => {
       if (values.output && descriptors.length === 1) return [artifact.number, values.output];
+      if (terminal && values.output && !requestedPacket && automatic?.collection !== true) {
+        const extension = extname(values.output);
+        const stem = extension ? values.output.slice(0, -extension.length) : values.output;
+        return [artifact.number, index === 0 ? values.output : stem + '_' + String(index).padStart(3, '0') + extension];
+      }
       if (target === undefined) return [artifact.number, undefined];
       const output = resolve(target, artifact.fileName);
       const local = relative(resolve(target), output);
@@ -745,7 +754,15 @@ async function main(): Promise<void> {
       return [artifact.number, output];
     }));
     for (const row of checked.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
-    if (options.format === 'scxml' || options.format === 'xmi') {
+    if (isTextExportFormat(options.format)) {
+      for await (const result of iterateTextDocumentExports(checked.documentSet, { ...options, format: options.format })) {
+        const path = destinations.get(result.artifact.number);
+        await writeOutput(result.text, path, values.overwrite);
+        for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow'))
+          process.stderr.write(formatDiagnostic(row) + '\n');
+        if (path) process.stderr.write(`Rendered ${result.columns} × ${result.rows} cells → ${path}\n`);
+      }
+    } else if (options.format === 'scxml' || options.format === 'xmi') {
       const settings = { ...options, maxExports: 1000 };
       const results = options.format === 'xmi'
         ? await exportXmiDocuments(checked.documentSet, { ...settings, dialect })
@@ -810,10 +827,18 @@ async function main(): Promise<void> {
     await writeOutput(JSON.stringify(model, null, 2) + '\n', values.output, values.overwrite);
     return;
   }
-  if (format !== 'svg' && format !== 'png')
-    throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
   const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + `.${format}`;
   const output = values.output ?? defaultOutput;
+  if (isTextExportFormat(format)) {
+    const result = await renderText(model, { format });
+    await writeOutput(result.text, output, values.overwrite);
+    for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow'))
+      process.stderr.write(formatDiagnostic(row) + '\n');
+    if (output) process.stderr.write(`Rendered ${result.columns} × ${result.rows} cells → ${output}\n`);
+    return;
+  }
+  if (format !== 'svg' && format !== 'png')
+    throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
   const image = await render(model, { renderer: values.renderer, metadata });
   const scale = values.scale === undefined ? 1 : Number(values.scale);
   const { data, width, height } = encodeSvgExport(image.svg, format, scale);

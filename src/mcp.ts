@@ -14,7 +14,7 @@ import { hasAutomaticVisualPages } from './render/document-exports.js';
 import { renderMcpDocumentSet } from './mcp-document-exports.js';
 import { exportXmi, xmiDialects, structuralXmiFamilies } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
-import { encodeSvgExport, exportFormats } from './render/export-format.js';
+import { encodeSvgExport, exportFormats, isTextExportFormat } from './render/export-format.js';
 import {
   prepareSemanticXmiExportArtifacts, prepareSemanticXmiImportArtifacts, semanticXmiProfiles,
   type SemanticXmiExportArtifacts, type SemanticXmiImportArtifacts,
@@ -43,6 +43,7 @@ import { usesPreprocessor } from './text-preprocessing.js';
 
 import { checkImageFreshness } from './source-freshness.js';
 import { planFreshExports } from './freshness-plan.js';
+import { textExportFormats } from './render/text-export.js';
 
 const preprocessingInput = z.strictObject({
   sourceName: z.string().min(1).max(8000).optional(),
@@ -244,6 +245,10 @@ export function createDiagramServer(): McpServer {
       },
       exports: {
         formats: exportFormats,
+        text: {
+          formats: textExportFormats, units: 'terminal cells', families: diagramTypes,
+          reference: 'docs/terminal-text.md', maxOutputs: 64, maxOutputBytes: 16_000_000,
+        },
         xmi: {
           dialects: xmiDialects, families: ['class', 'object', 'sequence', 'state', ...structuralXmiFamilies],
           coordinates: false, reference: 'docs/drawing-xmi.md',
@@ -368,7 +373,7 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_render', {
-    description: 'Render diagram JSON or compact text to SVG or PNG, or export a semantic drawing carrier in XMI or SCXML.',
+    description: 'Render diagram JSON or compact text to SVG, PNG or terminal cells. Export a semantic drawing carrier in XMI or SCXML.',
     inputSchema: z.strictObject({
       diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
       preprocess: preprocessingInput.optional(),
@@ -395,7 +400,7 @@ export function createDiagramServer(): McpServer {
       const sourceDiagnostics = prepared?.diagnostics ?? [];
       const authoredCollection = prepared?.collection === true || isDocumentSetInput(diagram) || document !== undefined;
       const collectionOptions = { format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions };
-      if (authoredCollection || page !== undefined || pages !== 'auto')
+      if (isTextExportFormat(format) || authoredCollection || page !== undefined || pages !== 'auto')
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, authoredCollection, sourceDiagnostics, logs);
       if (format === 'scxml' || format === 'xmi') {
         const { xml, model, diagnostics: emitted, ...summary } = format === 'xmi'

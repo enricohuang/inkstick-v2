@@ -92,3 +92,16 @@ array. Automatic selection expands Sequence logical pages and keeps a
 standalone Class or other graph whole. Set `pages: 'all'` for physical grids,
 `document` for a named document, or `page` for one selected page. The
 [document-set naming rules](document-sets.md) govern suffixes and collisions.
+
+## CLI and MCP
+
+```sh
+printf 'Loader -> Dispatch: Stage pallet\n' | inkstick render - --format utxt
+inkstick render examples/sequence-page-templates.ink --format atxt --page 2 -o dispatch.atxt
+inkstick render examples/parcel-document-set.puml --format utxt --output-dir output/terminal
+```
+
+With MCP, call `inkstick_render` with `format: "utxt"` or `format: "atxt"`.
+The tool returns UTF-8 text resources and structured dimensions in terminal
+cells. Use `document`, `page` or `pages` to select outputs. MCP limits a request
+to 64 outputs and 16 million UTF-8 bytes.

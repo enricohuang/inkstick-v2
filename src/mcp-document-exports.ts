@@ -6,8 +6,9 @@ import { DiagramError } from './diagnostics.js';
 import { exportScxmlDocuments, exportXmiDocuments } from './export/documents.js';
 import type { XmiDialect } from './export/xmi.js';
 import type { ScxmlProfile } from './export/scxml.js';
-import { renderDocuments, type DocumentExportOptions } from './render/document-exports.js';
-import { encodeSvgExport, type ExportFormat } from './render/export-format.js';
+import { planDocumentExports, renderDocuments, type DocumentExportOptions } from './render/document-exports.js';
+import { encodeSvgExport, isTextExportFormat, type ExportFormat } from './render/export-format.js';
+import { iterateTextDocumentExports, type TextDocumentRenderResult } from './render/text-export.js';
 
 interface CollectionRenderOptions extends DocumentExportOptions {
   format: ExportFormat;
@@ -55,6 +56,47 @@ export async function renderMcpDocumentSet(
           return { type: 'resource' as const, resource: {
             uri: `inkstick://export/${id}/output-${row.artifact.number}.${format}`,
             mimeType: row.mimeType, text: row.xml,
+          } };
+        }),
+      ],
+    };
+  }
+
+  if (isTextExportFormat(format)) {
+    const plan = planDocumentExports(model, options);
+    const count = options.page === undefined ? plan.count : 1;
+    if (count > maxExports) throw new RangeError(
+      `Text document set has ${count} outputs, above maxExports ${maxExports}. Select a document/page.`,
+    );
+    const selected: TextDocumentRenderResult[] = [];
+    let bytes = 0;
+    for await (const output of iterateTextDocumentExports(model, { ...options, format })) {
+      bytes += Buffer.byteLength(output.text);
+      if (bytes > 16_000_000) throw new RangeError('MCP text batches are limited to 16 million bytes. Select fewer pages/documents.');
+      selected.push(output);
+    }
+    const first = selected[0]!;
+    const diagnostics = [...new Map(
+      [...sourceDiagnostics, ...checked.diagnostics, ...selected.flatMap(row => row.diagnostics)]
+        .map(row => [JSON.stringify(row), row]),
+    ).values()];
+    const outputUnits = 'terminal cells';
+    const result = {
+      format, outputUnits, model: authoredCollection ? model : first.model, diagnostics,
+      outputCount: selected.length, totalOutputCount: first.artifact.count, pageCount: first.artifact.count,
+      ...(selected.length === 1 && { width: first.columns, height: first.rows }),
+      outputs: selected.map(({ text: _text, model: _model, diagnostics: _diagnostics, ...output }) => output),
+    };
+    return {
+      structuredContent: { ...result, ...receipts },
+      content: [
+        ...sourceLogContent(logs),
+        { type: 'text' as const, text: JSON.stringify({ format, outputCount: selected.length, outputUnits, diagnostics }) },
+        ...selected.map(row => {
+          const id = createHash('sha256').update(row.text).digest('hex').slice(0, 16);
+          return { type: 'resource' as const, resource: {
+            uri: `inkstick://render/${id}/output-${row.artifact.number}.${format}`,
+            mimeType: row.mimeType, text: row.text,
           } };
         }),
       ],
