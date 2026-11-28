@@ -378,6 +378,72 @@ export interface NativeAuthoringInteraction extends NativeAuthoringNamed {
     readonly after: NativeAuthoringReference;
   })[];
 }
+export type NativeAuthoringTemporalDeclaration =
+  | (NativeAuthoringNamed & {
+      readonly kind: 'time-observation';
+      readonly event: NativeAuthoringReference;
+      readonly firstEvent?: boolean;
+    })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'duration-observation';
+      readonly events: readonly NativeAuthoringReference[];
+      readonly firstEvents?: readonly boolean[];
+    })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'time-expression' | 'duration-expression';
+      readonly expression?: NativeAuthoringInteractionValue;
+      readonly observations?: readonly NativeAuthoringReference[];
+    })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'time-constraint';
+      readonly events: readonly NativeAuthoringReference[];
+      readonly firstEvent?: boolean;
+      readonly interval: NativeAuthoringTemporalInterval;
+    })
+  | (NativeAuthoringNamed & {
+      readonly kind: 'duration-constraint';
+      readonly events: readonly NativeAuthoringReference[];
+      readonly firstEvents?: readonly boolean[];
+      readonly interval: NativeAuthoringTemporalInterval;
+    });
+export interface NativeAuthoringTemporalInterval extends NativeAuthoringNamed {
+  readonly minimum: NativeAuthoringReference;
+  readonly maximum: NativeAuthoringReference;
+}
+export interface NativeAuthoringTimingView {
+  readonly version: 1;
+  readonly unit: string;
+  readonly window: { readonly from: string; readonly to: string };
+  readonly lifelineOrder?: readonly NativeAuthoringReference[];
+  readonly samples: readonly {
+    readonly id: string;
+    readonly element: NativeAuthoringReference;
+    readonly at: string;
+    readonly boundary?: 'start' | 'finish';
+  }[];
+  readonly segments?: readonly {
+    readonly id: string;
+    readonly lifeline: NativeAuthoringReference;
+    readonly invariant: NativeAuthoringReference;
+    readonly from: string;
+    readonly to: string;
+  }[];
+  readonly constraints?: readonly {
+    readonly element: NativeAuthoringReference;
+    readonly from: string;
+    readonly to?: string;
+  }[];
+  readonly observations?: readonly {
+    readonly element: NativeAuthoringReference;
+    readonly from: string;
+    readonly to?: string;
+  }[];
+  readonly messages?: readonly {
+    readonly element: NativeAuthoringReference;
+    readonly send: string;
+    readonly receive: string;
+  }[];
+}
 export type NativeAuthoringDeclaration =
   | NativeAuthoringPackage
   | NativeAuthoringClassifier
@@ -391,7 +457,8 @@ export type NativeAuthoringDeclaration =
   | NativeAuthoringActivity
   | NativeAuthoringStateMachine
   | NativeAuthoringAnyReceiveEvent
-  | NativeAuthoringInteraction;
+  | NativeAuthoringInteraction
+  | NativeAuthoringTemporalDeclaration;
 
 export interface NativeAuthoringEndSelector {
   readonly end: NativeAuthoringReference;
@@ -399,7 +466,8 @@ export interface NativeAuthoringEndSelector {
 }
 export interface NativeAuthoringView {
   readonly id: string;
-  readonly kind: 'class' | 'activity' | 'state' | 'sequence';
+  readonly kind: 'class' | 'activity' | 'state' | 'sequence' | 'timing';
+  readonly timingView?: NativeAuthoringTimingView;
   readonly interactionView?: {
     readonly version: 1;
     readonly lifelineOrder?: readonly NativeAuthoringReference[];

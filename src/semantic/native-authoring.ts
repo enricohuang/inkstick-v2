@@ -3,6 +3,7 @@ import { semanticResourceUriSchema, SemanticDataError } from './resources.js';
 import { SemanticWorkspaceBindings, type UmlAssociationEndSelector, type UmlModelWorkspace } from './workspace.js';
 import { immutableData } from './immutable.js';
 import { NativeAuthoringContext, authoringAliasSchema, authoringId, authoringReferenceSchema } from './native-authoring-context.js';
+import { authorNativeTimingView, authoringTimingViewSchema } from './native-authoring-timing.js';
 import { finishNativeAuthoringProfiles } from './native-authoring-profile-applications.js';
 import { NativeProfileApplicationIndex } from './profile-applications.js';
 import { authorNativeResources } from './native-authoring-resources.js';
@@ -25,7 +26,8 @@ const sequenceIntentSchema = z.strictObject({
 });
 const viewSchema = z.strictObject({
   id: authoringAliasSchema,
-  kind: z.enum(['class', 'activity', 'state', 'sequence']),
+  kind: z.enum(['class', 'activity', 'state', 'sequence', 'timing']),
+  timingView: authoringTimingViewSchema.optional(),
   interactionView: sequenceIntentSchema.optional(),
   title: z.string().max(8000).optional(),
   occurrences: z.array(z.strictObject({
@@ -109,10 +111,16 @@ export function buildNativeUmlWorkspace(
     if (view.interactionView && view.kind !== 'sequence')
       c.fail('malformed-transport', 'native-authoring-interaction-view-family', path + '/interactionView',
         'Explicit interactionView intent needs a Sequence view.');
+    if (view.timingView && view.kind !== 'timing')
+      c.fail('malformed-transport', 'native-authoring-timing-view-family', path + '/timingView',
+        'Explicit timingView intent needs a Timing view.');
     views.push({
       id: view.id, kind: view.kind, ...(view.title === undefined ? {} : { title: view.title }),
       ...(view.interactionView ? {
         interactionView: qualifySequenceIntent(c, view.interactionView, path + '/interactionView'),
+      } : {}),
+      ...(view.timingView ? {
+        timingView: authorNativeTimingView(c, view.timingView, path + '/timingView'),
       } : {}),
       occurrences: view.occurrences.map((occurrence, index) => {
         c.spend();

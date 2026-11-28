@@ -13,6 +13,7 @@ import {
 } from './native-authoring-members.js';
 
 import { authorNativeTemplateBinding } from './native-authoring-templates.js';
+import { authorNativeTiming, nativeTimingAuthoringKinds } from './native-authoring-timing.js';
 import { authorNativeInteraction } from './native-authoring-interaction.js';
 import { authorNativeAnyReceiveEvent, authorNativeStateMachine } from './native-authoring-state.js';
 import { authorNativeActivity } from './native-authoring-activity.js';
@@ -69,7 +70,9 @@ export function authorNativeStructuralDeclarations(
           kind +
           ' is outside the current builder foundation.',
       );
-    if (kind === 'package') {
+    if (nativeTimingAuthoringKinds.has(kind)) {
+      authorNativeTiming(c, raw, owner, scope, p);
+    } else if (kind === 'package') {
       const s = c.parse(packageSchema, raw, p),
         n = c.declare(scope, s.alias, 'Package', p, s.source);
       c.scalar(n, s, ['name', 'visibility']);

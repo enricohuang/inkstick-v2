@@ -133,3 +133,19 @@ projection checks the selected order against the native facts. Refer to
 an Interaction from an InteractionUse and use passive data for guards.
 
 See UML 2.5.1 §§17.2.3.2–4, 17.12.3, 17.12.16 and 17.12.18.
+
+TIMING
+
+    node examples/semantic/parcel-timing-authoring.mjs
+    node examples/semantic/parcel-timing-authoring.mjs --svg > receipt-window.svg
+
+Declare Time or Duration observations and expressions against native
+event identities. A constraint interval refers to its actual minimum
+and maximum expression aliases. Give the Timing view exact decimal
+strings for the window and each sample. Segments explicitly bind a
+StateInvariant and a Lifeline to a pair of sample IDs. Constraint,
+observation and message annotations use those same IDs.
+
+The measured projection uses time relative to the view window and
+retains the exact authored values for captions and bound checks.
+See UML 2.5.1 §§8.6.2, 8.6.4, 8.6.18 and 8.6.21.
