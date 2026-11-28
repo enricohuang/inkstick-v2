@@ -264,6 +264,10 @@ UML 2.2 Infrastructure Specification, §11.9.3 (formal/09-02-04).
 Compact text accepts documented PlantUML spellings for a subset of diagram
 notation. See the [PlantUML Class syntax](https://plantuml.com/class-diagram)
 and [PlantUML Sequence syntax](https://plantuml.com/sequence-diagram).
+The [compact native text guide](docs/native-text-grammar-v1.txt) describes
+the separate native authoring entry point. Its
+[source record](schema/semantic/native-text-sources-v1.json) pins the
+public syntax documentation used for that reader.
 
 Passive constraint expression data follows selected abstract expression forms
 from the [OMG OCL 2.3.1 specification](https://www.omg.org/spec/OCL/2.3.1/About-OCL).

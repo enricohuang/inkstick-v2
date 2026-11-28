@@ -1,0 +1,13 @@
+@startuml
+' Physical labels and native aliases are separate.
+package "Parcel service" as Pickup {
+  interface "Pickup port" as Port
+  class "Parcel locker" as Locker {
+    - capacity : Integer [0..1] = 24 : Integer
+    + allocate(in amount : Integer) : Boolean
+  }
+  class "Parcel ticket" as Ticket
+  Port <|.. Locker as Implements
+  Locker "locker  [1..1]" -- "tickets [0..*]" Ticket : "issues" as Issues
+}
+@enduml

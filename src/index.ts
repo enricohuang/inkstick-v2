@@ -373,3 +373,4 @@ export {
 export { buildNativeUmlWorkspace } from './semantic/native-authoring.js';
 export type * from './semantic/native-authoring-types.js';
 export { reconcileNativeUmlWorkspace } from './semantic/native-authoring-reconcile.js';
+export { compileNativeUmlText, type NativeUmlTextOptions } from './semantic/native-text.js';

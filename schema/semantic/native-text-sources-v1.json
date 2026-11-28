@@ -1,0 +1,14 @@
+{
+  "format": "inkstick.native-text-public-sources",
+  "version": 1,
+  "sources": [
+    {
+      "url": "https://plantuml.com/class-diagram",
+      "acquiredAt": "2026-11-17T13:51:20.221994+00:00",
+      "sha256": "be35b539aaa1b0ce70b99e776ce753ee2a17ff97c42a512cd645f0844199758e",
+      "bytes": 185969,
+      "sections": ["Declarative element", "Relations between classes", "Label on relations", "Defining visibility", "Packages"],
+      "role": "Public structural syntax documentation"
+    }
+  ]
+}

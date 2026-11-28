@@ -1,0 +1,31 @@
+COMPACT NATIVE TEXT
+
+    node examples/semantic/locker-native-text.mjs --workspace > lockers.workspace.json
+    node examples/semantic/locker-native-text.mjs --svg > lockers.svg
+
+Use compileNativeUmlText with umlVersion '2.5.1', kind 'class' and an
+explicit resource URI. The result uses the same native workspace format
+as buildNativeUmlWorkspace. Source spans retain physical line, column and
+offsets. The text scanner and authoring builder share a work allowance.
+
+Use @startuml and @enduml on their own wrapper lines. Newlines and
+semicolons separate statements. An apostrophe begins a line comment.
+Use quoted labels with JSON escapes and explicit local aliases after as.
+A Package can contain declarations. Qualify scoped aliases with ::.
+
+Class, Interface, DataType and Enumeration declarations use class,
+interface, datatype and enum. Member rows use alias : Type, with
+optional visibility, [lower..upper] bounds and literal = value.
+An optional : LiteralType after the value sets its own native Type.
+Operations use parentheses and optional directed parameters.
+
+An ordinary binary Association uses -- and optional quoted captions
+beside each end. An optional : label sets its native name. Use <|--
+or --|> for Generalization and <|.. or ..|> for InterfaceRealization.
+Use as Alias when multiple relationships would share an implicit
+identity. Labels and multiplicities do not select existing aliases.
+
+PlantUML's public Class syntax guide supplies declaration, visibility
+and arrow spellings. The compact reader independently lowers these
+spellings to native elements and references. Supported spellings and
+source provenance are described at https://plantuml.com/class-diagram.
