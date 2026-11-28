@@ -48,7 +48,15 @@ function character([value]: readonly SourceValue[]): string {
   return String.fromCodePoint(point >= 0 && point <= 0x10ffff ? point : 0);
 }
 
+// PlantUML Preprocessing, “Escape function”, and Newline migration.
+// Escape characters are written once. A physical break feeds two rows
+// to the diagram reader with the original per-span source locations.
+// https://plantuml.com/preprocessing
+// https://plantuml.com/newline
 export const scalarBuiltins: ReadonlyMap<string, ScalarBuiltin> = new Map<string, ScalarBuiltin>([
+  ['%dollar', { argumentCount: 0, apply: () => '$' }],
+  ['%percent', { argumentCount: 0, apply: () => '%' }],
+  ['%breakline', { argumentCount: 0, apply: () => '\n' }],
   ['%string', { argumentCount: 1, apply: ([value]) => displayValue(value!) }],
   ['%strlen', { argumentCount: 1, apply: ([value]) => displayValue(value!).length }],
   ['%upper', { argumentCount: 1, apply: ([value]) => displayValue(value!).toUpperCase() }],

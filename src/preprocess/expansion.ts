@@ -52,6 +52,8 @@ export function expandSourceLine(
     copy(copied, offset);
     const display = displayValue(value!);
     const location = sourceSpanLocation(row.origins, offset) ?? row.location;
+    // Scan the authored row only. A generated sigil can display what
+    // looks like a variable or call without starting another expansion.
     append(display, [{ offset: 0, length: display.length, location, fixed: true }], offset);
     if (row.raw.slice(names.lastIndex, names.lastIndex + 2) === '##') names.lastIndex += 2;
     copied = names.lastIndex;

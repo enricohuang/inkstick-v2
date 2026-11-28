@@ -128,6 +128,15 @@ test('MCP preserves numeric scalar evaluation and canonical controls in a render
   assert.deepEqual(extractDiagramMetadata(svg).model, parseText(diagram));
 });
 
+test('MCP expands physical breaks and retains escaped function spelling', async () => {
+  const diagram = 'A -> B: %percent()date(today)%breakline()B --> A: %dollar()done';
+  const response = await call('render', { diagram, format: 'svg', metadata: true });
+  assert.equal(response.isError, undefined);
+  assert.deepEqual(response.structuredContent.model.events.map(event => event.label), ['%date(today)', '$done']);
+  const svg = Buffer.from(response.content[1].resource.blob, 'base64').toString();
+  assert.deepEqual(extractDiagramMetadata(svg).model, parseText(diagram));
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});

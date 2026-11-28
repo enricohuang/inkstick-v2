@@ -106,6 +106,9 @@ and frontend versions.
 Use the [preprocessing string functions](scalar-builtins.md) to extract,
 search and normalize captions before parsing diagrams.
 
+Use the [source escapes](display-controls.md) to write literal variable
+spellings and split authored rows into independent diagram statements.
+
 ## Supply modules to MCP
 
 In `inkstick_validate` or `inkstick_render`, pass `preprocess: { sourceName,
