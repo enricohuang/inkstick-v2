@@ -1,7 +1,7 @@
 import { JsonReadError } from '../json-reader.js';
 import { ExpressionFailure } from './expression-failure.js';
 import { sourceInteger as integer } from './integers.js';
-import { displayValue, JsonInteger, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
+import { boundedSourceJson, displayValue, JsonInteger, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 import { scalarBuiltins } from './scalar-builtins.js';
 import type { ReadSourceResource, SourceWork } from './types.js';
@@ -32,7 +32,7 @@ export function truth(value: SourceValue): boolean {
 
 const sourceFunctions: Readonly<Record<string, number>> = {
   '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%str2json': 1, '%boolval': 1, '%get_variable_value': 1,
-  '%file_exists': 1,
+  '%file_exists': 1, '%load_json': 1,
 };
 
 export const sourceFunctionNames = [...Object.keys(sourceFunctions), ...scalarBuiltins.keys()];
@@ -236,6 +236,19 @@ function* evaluateSourceExpression(
         // This also permits HTTP using the explicit SDK or CLI resolver.
         // https://plantuml.com/preprocessing
         if (name === '%file_exists') return Number(Boolean(yield* readResource(displayValue(value!))));
+        // PlantUML Preprocessing JSON, “Loading data”. The resolver
+        // supplies text, and the same ordered JSON reader keeps number
+        // tokens and duplicate entries intact through the expression.
+        // https://plantuml.com/preprocessing-json
+        if (name === '%load_json') {
+          const resource = (yield* readResource(displayValue(value!), true))!;
+          try {
+            return boundedSourceJson(parseSourceJson(resource.source), at);
+          } catch (error) {
+            if (!(error instanceof JsonReadError)) throw error;
+            throw new ExpressionFailure(error.workLimit ? error.message : 'Included data is not valid JSON.', at, error.workLimit);
+          }
+        }
         if (name === '%str2json') {
           try {
             return parseSourceJson(displayValue(value!));

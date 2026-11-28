@@ -333,6 +333,25 @@ test('CLI terminal rendering handles a remote text module through the shared res
   assert.equal(projected.bytes.toString(), (await renderText(body, { format: 'utxt' })).text);
 });
 
+test('local HTTP module redirects preserve relative JSON data loads in SDK and CLI', async t => {
+  const taps = [];
+  const origin = await server(t, (incoming, outgoing) => {
+    taps.push(incoming.url);
+    if (incoming.url === '/current') outgoing.writeHead(302, { Location: '/release/model.ink' }).end();
+    else if (incoming.url === '/release/model.ink') outgoing.end('!$row = %load_json("routes.json")\nA -> B: $row.lane %size($row)');
+    else if (incoming.url === '/release/routes.json') outgoing.end('{"lane":"old","lane":"West"}');
+    else outgoing.writeHead(404).end();
+  });
+  const source = `!include ${origin}/current`;
+  const cli = await invoke(['compile', '-'], source);
+  assert.equal(cli.status, 0, cli.stderr);
+  const sdk = await compileTextAsync(source, { include: createWebIncludeResolver() });
+  assert.equal(sdk.ok, true, JSON.stringify(sdk.diagnostics));
+  assert.equal(JSON.parse(cli.bytes).events[0].label, sdk.input.events[0].label);
+  assert.equal(sdk.input.events[0].label, 'West 2');
+  assert.deepEqual(taps, Array.from({ length: 2 }, () => ['/current', '/release/model.ink', '/release/routes.json']).flat());
+});
+
 test('the runnable loopback example can select CLI rendering', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'inkstick-web-cli-example-'));
   try {

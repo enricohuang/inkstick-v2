@@ -10,7 +10,7 @@ export type IncludeResolver = (request: IncludeRequest) => IncludeSource | undef
 export type AsyncIncludeResolver = (request: IncludeRequest) =>
   IncludeSource | undefined | PromiseLike<IncludeSource | undefined>;
 export type SourceWork<T> = Generator<IncludeRequest, T, IncludeSource | undefined>;
-export type ReadSourceResource = (target: string) => SourceWork<IncludeSource | undefined>;
+export type ReadSourceResource = (target: string, required?: boolean) => SourceWork<IncludeSource | undefined>;
 
 export interface PreprocessLimits {
   steps: number;

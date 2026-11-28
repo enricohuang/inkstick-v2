@@ -1,4 +1,5 @@
 import { JsonReadError, readJsonWith } from '../json-reader.js';
+import { ExpressionFailure } from './expression-failure.js';
 
 /** RFC 8259 §6 allows decimals and integers beyond JavaScript's exact range.
  * Source display preserves their original spelling and keeps these tokens
@@ -70,6 +71,28 @@ export function parseSourceJson(source: string): SourceValue {
   const parsed = readSourceJson(source);
   if (!/^[ \t\r\n]*$/.test(source.slice(parsed.end))) throw new JsonReadError('Unexpected text after JSON data.', parsed.end);
   return parsed.value;
+}
+
+// Apply the reader's depth bound to derived and externally loaded trees.
+// A shared subtree consumes the data budget for each occurrence.
+export function boundedSourceJson(value: SourceValue, offset: number): SourceValue {
+  let size = 0;
+  const visit = (child: SourceValue, depth: number): void => {
+    if (depth > 40) throw new ExpressionFailure('JSON nesting exceeds 40 levels.', offset, true);
+    size += child instanceof JsonString ? child.text.length : child instanceof JsonNumber ? child.spelling.length : 8;
+    if (size > 200_000) throw new ExpressionFailure('JSON data exceeds 200000 characters.', offset, true);
+    if (Array.isArray(child)) {
+      if (child.length > 25_000) throw new ExpressionFailure('JSON array exceeds 25000 entries.', offset, true);
+      for (const item of child) visit(item, depth + 1);
+    } else if (isJsonObject(child)) {
+      for (const [key, item] of jsonEntries(child)) {
+        size += key.length;
+        visit(item, depth + 1);
+      }
+    }
+  };
+  visit(value, 0);
+  return value;
 }
 
 function jsonText(value: SourceValue): string {

@@ -128,7 +128,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
         'Reduce loops/recursion or pass an explicit larger bounded steps limit.');
   };
   const lookup = (name: string) => variables.get(name);
-  function* readResource(target: string, row: ReaderLine, trace: SourceLocation[]): SourceWork<IncludeSource | undefined> {
+  function* readResource(target: string, row: ReaderLine, trace: SourceLocation[], required = false): SourceWork<IncludeSource | undefined> {
     const token = firstToken(row);
     if (!options.include)
       return failure('This source requires an include resolver.', token, trace, 'text-unsupported',
@@ -145,7 +145,11 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
       return failure(`Cannot read resource ${target}: ${error instanceof Error ? error.message : String(error)}`,
         token, trace, 'text-syntax', 'Check the resource path, archive integrity or resolver.');
     }
-    if (!imported) return;
+    if (!imported) {
+      if (required) return failure(`Include ${target} was not found.`, token, trace, 'text-syntax',
+        'Provide the referenced module through a source catalog, include resolver or imported archive.');
+      return;
+    }
     if (typeof imported.id !== 'string' || !imported.id || typeof imported.source !== 'string')
       return failure('Include resolver returned an invalid source.', token, trace);
     if (imported.source.length > limits.inputCharacters)
@@ -157,7 +161,8 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
     try {
       return yield* expandSourceLine(
         { raw: row.raw.slice(start), location: origin(row, start), origins: sliceSourceSpans(row.origins, start, row.raw.length) },
-        trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime, target => readResource(target, row, trace),
+        trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime,
+        (target, required) => readResource(target, row, trace, required),
       );
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
@@ -169,7 +174,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
     try {
       const defined = (name: string) => lookup(name) !== undefined;
       return yield* evaluateScalar(text, definedOnly ? name => Number(defined(name)) : lookup,
-        () => tick(row, trace), runtime, target => readResource(target, row, trace), defined);
+        () => tick(row, trace), runtime, (target, required) => readResource(target, row, trace, required), defined);
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
       return failure(error.message, origin(row, offset + error.offset), trace,
@@ -294,7 +299,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
         }
         if (!statement) {
           const output = yield* expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime,
-            target => readResource(target, row, trace));
+            (target, required) => readResource(target, row, trace, required));
           for (const expanded of output) {
             outputSize += expanded.raw.length + 1;
             if (outputSize > limits.outputCharacters) {
@@ -316,10 +321,7 @@ function* expand(source: string, options: AsyncPreprocessOptions): SourceWork<Pr
       if (name === undefined) return failure('Unclosed include path.', token, trace);
       const part = /^(.*)!([^!]*)$/.exec(name);
       const target = part?.[1] ?? name, selector = part?.[2];
-      const imported = yield* readResource(target, row, trace);
-      if (!imported) return failure(`Include ${target} was not found.`, token, trace, 'text-syntax',
-        'Provide the referenced module through a source catalog, include resolver or imported archive.');
-      const { id, source } = imported;
+      const { id, source } = (yield* readResource(target, row, trace, true))!;
       const identity = id + '!' + (selector ?? '');
       if (mode === 'include_once' && seen.has(identity)) {
         if (!pinned) return failure(`Include ${id} was already included.`, token, trace, 'text-syntax',

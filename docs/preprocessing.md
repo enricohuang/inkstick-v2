@@ -170,6 +170,20 @@ async SDK entry points use the same expression order, including when a
 resolver suspends the current expression. The CLI supplies its local and
 HTTP resolvers. [PlantUML Preprocessing, Builtin functions](https://plantuml.com/preprocessing)
 
+Use `%load_json(path)` to read a value using the same include resolver.
+The function accepts a JSON object, array or scalar and keeps repeated
+object keys and exact number spellings. Use the result in expressions or
+display it in an [ordered data panel](json-data.md).
+
+```sh
+node examples/preprocess-resource-json.mjs
+```
+
+A missing resource points to the statement that asked for it. Malformed
+JSON points to the call. Input and JSON data budgets still apply, and
+SDK and MCP callers supply the resource text through their resolvers.
+[PlantUML Preprocessing JSON, Loading data](https://plantuml.com/preprocessing-json)
+
 ## Supply modules to MCP
 
 In `inkstick_validate` or `inkstick_render`, pass `preprocess: { sourceName,
