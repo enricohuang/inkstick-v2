@@ -1,4 +1,4 @@
-import type { Canvas } from './canvas.js';
+import type { DrawingSurface } from './canvas.js';
 import { LINE_HEIGHT, escapeXml, wrapMeasured, type TextMetrics } from './text.js';
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -49,7 +49,7 @@ export function frameCaptionBoxes(frame: SequenceFrame, text: TextMetrics): Box[
   ];
 }
 
-export function drawSequenceFrame(canvas: Canvas, frame: SequenceFrame, index: number, main = false): void {
+export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, index: number, main = false): void {
   const { x, y, width, height, headerHeight, tabWidth } = frame;
   const tabBottom = y + headerHeight;
   const key = main ? 'sequence-mainframe' : 'sequence-frame-' + index;
@@ -72,7 +72,7 @@ export function drawSequenceFrame(canvas: Canvas, frame: SequenceFrame, index: n
   });
 }
 
-export function drawSequenceReference(canvas: Canvas, reference: SequenceReference, index: number): void {
+export function drawSequenceReference(canvas: DrawingSurface, reference: SequenceReference, index: number): void {
   const { x, y, width, height, lines, tabWidth } = reference;
   // The referenced Interaction is represented by a passive ref frame
   // spanning its Lifelines in the view. See UML 2.5.1 §17.7.4.

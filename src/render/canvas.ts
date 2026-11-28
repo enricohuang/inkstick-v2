@@ -16,6 +16,9 @@ function seedHash(key: string, initial: number): number {
   return (hash >>> 0) % 2147483646 + 1;
 }
 
+/** Geometry consumed by both the vector renderer and terminal cell surface. */
+export type DrawingSurface = Omit<Canvas, 'svg'>;
+
 export class Canvas {
   private readonly generator = rough.generator();
   private readonly parts: string[] = [];
@@ -45,6 +48,10 @@ export class Canvas {
     this.parts.push(`<g ${attributes}>`);
     draw();
     this.parts.push('</g>');
+  }
+
+  translate(x: number, y: number, draw: () => void): void {
+    this.group(`transform="translate(${x} ${y})"`, draw);
   }
 
   rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false): void {

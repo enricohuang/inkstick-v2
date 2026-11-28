@@ -1,11 +1,11 @@
-import type { Canvas } from './canvas.js';
+import type { DrawingSurface } from './canvas.js';
 
 export const actorGeometry = {
   headY: 15, headRadius: 11, armY: 36, armReach: 23, hipY: 53, footY: 73, labelTop: 79,
 } as const;
 
 /** Stick figure from OMG UML 2.5.1 §18.1.4 and Figure 18.6. */
-export function drawActor(canvas: Canvas, x: number, y: number, id: string): void {
+export function drawActor(canvas: DrawingSurface, x: number, y: number, id: string): void {
   const { headY, headRadius, armY, armReach, hipY, footY } = actorGeometry;
   canvas.ellipse({ x, y: y + headY }, 2 * headRadius, 2 * headRadius, `${id}:head`);
   canvas.line([{ x, y: y + headY + headRadius }, { x, y: y + hipY }], `${id}:torso`);

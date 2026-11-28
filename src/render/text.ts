@@ -12,6 +12,7 @@ export interface TextMetrics {
   readonly embeddedFont: string;
   measure(value: string, size?: number): number;
   baseline(size: number): number;
+  authoredLines?(value: string): string[];
 }
 
 export function xmlVisibleText(value: string): string {
@@ -26,6 +27,7 @@ export function escapeXml(value: string): string {
 }
 
 export function wrapMeasured(value: string, width: number, text: TextMetrics, size = FONT_SIZE): string[] {
+  if (text.authoredLines) return text.authoredLines(value);
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const result: string[] = [];
   for (const paragraph of value.split(/\r\n|\r|\n/)) {

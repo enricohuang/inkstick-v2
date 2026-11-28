@@ -3,8 +3,8 @@ import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../seq
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
-import { Canvas, type Point } from './canvas.js';
-import { documentLayout, paintDocument } from './document.js';
+import { Canvas, type DrawingSurface, type Point } from './canvas.js';
+import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
 import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
@@ -113,7 +113,7 @@ function* messagesIn(events: readonly SequenceEvent[]): Generator<Message> {
   }
 }
 
-function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLayout {
+export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLayout {
   if (diagram.participants.length === 0) {
     if (diagram.mainframe) {
       const frame = measureFrame('sd', diagram.mainframe.label, 12, 12, 360, text);
@@ -487,7 +487,7 @@ function placeLifetimeBands(
   }
 }
 
-function participantHeader(canvas: Canvas, line: Lifeline, y: number, key: string): void {
+function participantHeader(canvas: DrawingSurface, line: Lifeline, y: number, key: string): void {
   const actor = line.participant.kind === 'actor';
   // UML 2.5.1 §17.3.4.1 keeps message geometry on the lifeline center.
   // The actor view extends its header before the measured lifeline begins.
@@ -521,7 +521,7 @@ function captionCenter(
   return nearest ?? middle;
 }
 
-function drawRows(canvas: Canvas, layout: SequenceLayout, text: TextMetrics): void {
+function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetrics): void {
   const byId = new Map(layout.lifelines.map(line => [line.participant.id, line]));
   const spansByParticipant = new Map<string, ExecutionSpan[]>();
   for (const span of layout.executions ?? []) {
@@ -597,11 +597,19 @@ export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceL
   const backend = getRenderingBackend(options.renderer);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed);
+  paintSequence(diagram, layout, document, canvas, backend.text);
+  const { width, height } = document;
+  return { svg: canvas.svg(width, height), width, height, layout, document };
+}
+
+export function paintSequence(
+  diagram: SequenceDiagram, layout: SequenceLayout, document: DocumentLayout, canvas: DrawingSurface, text: TextMetrics,
+): void {
   paintDocument(canvas, diagram, document);
-  canvas.group(`transform="translate(${document.body.x} ${document.body.y})"`, () => {
+  canvas.translate(document.body.x, document.body.y, () => {
     if (layout.mainframe) drawSequenceFrame(canvas, layout.mainframe, -1, true);
     layout.frames?.forEach((frame, index) => drawSequenceFrame(canvas, frame, frame.index ?? index));
-    const captionBoxes = (layout.frames ?? []).flatMap(frame => frameCaptionBoxes(frame, backend.text));
+    const captionBoxes = (layout.frames ?? []).flatMap(frame => frameCaptionBoxes(frame, text));
     for (const line of layout.lifelines) {
       const ranges = line.segments ?? [{ start: line.start, end: line.end }];
       const obstructions = captionBoxes.filter(box => box.x <= line.x && box.x + box.width >= line.x)
@@ -633,7 +641,7 @@ export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceL
           Math.max(6, span.end - span.start), 'sequence-execution-' + (span.index ?? index)));
     });
     layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index));
-    drawRows(canvas, layout, backend.text);
+    drawRows(canvas, layout, text);
     for (const line of layout.lifelines) {
       const id = escapeXml(line.participant.id);
       const headers = line.headers ?? [line.headerY];
@@ -657,6 +665,4 @@ export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceL
       });
     }
   });
-  const { width, height } = document;
-  return { svg: canvas.svg(width, height), width, height, layout, document };
 }

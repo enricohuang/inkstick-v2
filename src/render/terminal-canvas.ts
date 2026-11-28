@@ -1,0 +1,239 @@
+import type { DrawingSurface, Marker, Point } from './canvas.js';
+import type { TextMetrics } from './text.js';
+import { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalCaption, terminalGraphemes, terminalWidth } from './terminal-width.js';
+
+// PlantUML's public ASCII Art guide names atxt and utxt. Both carry UTF-8
+// labels here. The format selection changes the drawing glyphs.
+export const textExportFormats = ['atxt', 'utxt'] as const;
+export type TextExportFormat = typeof textExportFormats[number];
+
+const cellWidth = 10;
+const cellHeight = 16;
+const north = 1, east = 2, south = 4, west = 8;
+const upright = north | south, across = east | west;
+const joints = [' ', '│', '─', '└', '│', '│', '┌', '├', '─', '┘', '─', '┴', '┐', '┤', '┬', '┼'];
+const terminalLines = (value: string) => terminalCaption(value).split(/\r\n|\r|\n/);
+
+export const terminalMetrics: TextMetrics = {
+  family: 'terminal cells',
+  embeddedFont: '',
+  authoredLines: terminalLines,
+  measure: value => terminalLines(value).reduce((width, line) => Math.max(width, terminalWidth(line)), 0) * cellWidth,
+  baseline: () => cellHeight,
+};
+
+interface Cell {
+  stroke: number;
+  solid: boolean;
+  diagonal?: '/' | '\\';
+  symbol?: string;
+  caption?: string;
+  continuation?: boolean;
+}
+
+function enforceExtent(columns: number, rows: number): void {
+  if (columns > maxTerminalColumns || rows > maxTerminalRows || columns * rows > maxTerminalCells)
+    throw new RangeError(`Terminal exports are limited to ${maxTerminalColumns} columns, ${maxTerminalRows} rows and ${maxTerminalCells} cells.`);
+}
+
+export class TerminalCanvas implements DrawingSurface {
+  private readonly rows = new Map<number, Map<number, Cell>>();
+  private origin: Point = { x: 0, y: 0 };
+  private left = Infinity;
+  private right = -Infinity;
+  private top = Infinity;
+  private bottom = -Infinity;
+  readonly reflowed = new Set<string>();
+
+  constructor(private readonly format: TextExportFormat) {}
+
+  private point(point: Point): Point {
+    const x = Math.round((point.x + this.origin.x) / cellWidth);
+    const y = Math.round((point.y + this.origin.y) / cellHeight);
+    if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) ||
+        Math.abs(x) > maxTerminalColumns || Math.abs(y) > maxTerminalRows)
+      throw new RangeError('Terminal coordinates exceed the surface bounds.');
+    return { x, y };
+  }
+
+  private cell(x: number, y: number): Cell {
+    this.left = Math.min(this.left, x);
+    this.right = Math.max(this.right, x);
+    this.top = Math.min(this.top, y);
+    this.bottom = Math.max(this.bottom, y);
+    enforceExtent(this.right - this.left + 1, this.bottom - this.top + 1);
+
+    let row = this.rows.get(y);
+    if (!row) this.rows.set(y, row = new Map());
+    let cell = row.get(x);
+    if (!cell) row.set(x, cell = { stroke: 0, solid: false });
+    return cell;
+  }
+
+  private symbol(point: Point, glyph: string): void {
+    const { x, y } = this.point(point);
+    this.cell(x, y).symbol = glyph;
+  }
+
+  group(_attributes: string, draw: () => void): void { draw(); }
+
+  translate(x: number, y: number, draw: () => void): void {
+    const previous = this.origin;
+    this.origin = { x: previous.x + x, y: previous.y + y };
+    try { draw(); } finally { this.origin = previous; }
+  }
+
+  line(points: Point[], _key: string, dashed = false): void {
+    for (let index = 1; index < points.length; index++) {
+      const from = this.point(points[index - 1]!);
+      const to = this.point(points[index]!);
+      const dx = to.x - from.x, dy = to.y - from.y;
+      enforceExtent(Math.abs(dx) + 1, Math.abs(dy) + 1);
+      const steps = Math.max(Math.abs(dx), Math.abs(dy));
+      let previous = from;
+      for (let step = 1; step <= steps; step++) {
+        const x = Math.round(from.x + dx * step / steps), y = Math.round(from.y + dy * step / steps);
+        const start = this.cell(previous.x, previous.y), end = this.cell(x, y);
+        if (x === previous.x) {
+          start.stroke |= y > previous.y ? south : north;
+          end.stroke |= y > previous.y ? north : south;
+        } else if (y === previous.y) {
+          start.stroke |= x > previous.x ? east : west;
+          end.stroke |= x > previous.x ? west : east;
+        } else {
+          start.diagonal = end.diagonal = (x - previous.x) * (y - previous.y) > 0 ? '\\' : '/';
+        }
+        start.solid ||= !dashed;
+        end.solid ||= !dashed;
+        previous = { x, y };
+      }
+    }
+  }
+
+  arrow(points: Point[], marker: Marker, key: string, dashed?: boolean): void {
+    this.line(points, key, dashed);
+    const tip = points.at(-1);
+    if (!tip || marker === 'none') return;
+    const previous = points.slice(0, -1).reverse().find(point => point.x !== tip.x || point.y !== tip.y);
+    if (!previous) return;
+    const dx = tip.x - previous.x, dy = tip.y - previous.y;
+    const direction = Math.abs(dx) >= Math.abs(dy) ? dx > 0 ? '>' : '<' : dy > 0 ? 'v' : '^';
+    const glyph = marker === 'diamond' ? (this.format === 'utxt' ? '◇' : 'o')
+      : marker === 'diamond-filled' ? (this.format === 'utxt' ? '◆' : '*') : direction;
+    this.symbol(tip, glyph);
+  }
+
+  rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false): void {
+    const right = x + width, bottom = y + height;
+    this.line([{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }, { x, y }], key, dashed);
+  }
+
+  roundedRectangle(x: number, y: number, width: number, height: number, _radius: number, key: string): void {
+    this.rectangle(x, y, width, height, key);
+  }
+
+  inkRectangle(x: number, y: number, width: number, height: number): void {
+    this.rectangle(x, y, width, height, '');
+  }
+
+  ellipse(center: Point, width: number, height: number, key: string, solidInk = false): void {
+    if (width <= 14 && height <= 16) {
+      this.symbol(center, solidInk && this.format === 'utxt' ? '●' : 'o');
+      return;
+    }
+    const left = center.x - width / 2, right = center.x + width / 2;
+    const top = center.y - height / 2, bottom = center.y + height / 2;
+    this.rectangle(left, top, width, height, key);
+    this.symbol({ x: left, y: top }, '/');
+    this.symbol({ x: right, y: top }, '\\');
+    this.symbol({ x: right, y: bottom }, '/');
+    this.symbol({ x: left, y: bottom }, '\\');
+  }
+
+  arc(from: Point, to: Point, _radius: number, key: string): void {
+    this.line([from, to], key);
+  }
+
+  outline(points: Point[], key: string): void {
+    if (points.length) this.line([...points, points[0]!], key);
+  }
+
+  tabbedFrame(x: number, y: number, width: number, height: number, tab: number, key: string): void {
+    this.outline([
+      { x, y }, { x: x + tab, y }, { x: x + tab + 10, y: y + 18 },
+      { x: x + width, y: y + 18 }, { x: x + width, y: y + height }, { x, y: y + height },
+    ], key);
+  }
+
+  visibilityIcon(x: number, y: number, size: number, visibility: 'public' | 'private' | 'protected' | 'package'): void {
+    this.symbol({ x: x + size / 2, y }, { public: '+', private: '-', protected: '#', package: '~' }[visibility]);
+  }
+
+  text(value: string, x: number, top: number, _size?: number, align: 'left' | 'center' | 'right' = 'center'): void {
+    for (const [index, caption] of terminalLines(value).entries()) {
+      const width = terminalWidth(caption);
+      if (!width) continue;
+      enforceExtent(width, 1);
+      const adjustment = align === 'left' ? 0 : align === 'right' ? width : width / 2;
+      const start = this.point({ x: x - adjustment * cellWidth, y: top + index * cellHeight });
+      const band = Array.from({ length: width }, (_, offset) => start.x + offset);
+      // A rounded label origin may lie on its own box border. Move it
+      // inside, then reserve its entire span before placing any graphemes.
+      const current = this.rows.get(start.y);
+      if (band.filter(column => ((current?.get(column)?.stroke ?? 0) & across) !== 0).length > width / 2)
+        start.y++;
+      const occupied = () => band.some(column => {
+        const cell = this.rows.get(start.y)?.get(column);
+        return cell?.caption !== undefined || cell?.continuation;
+      });
+      if (occupied()) {
+        this.reflowed.add(caption);
+        do { start.y++; } while (occupied());
+      }
+      let column = start.x;
+      for (const cluster of terminalGraphemes(caption)) {
+        if (!cluster.width) continue;
+        this.cell(column, start.y).caption = cluster.text;
+        if (cluster.width === 2) this.cell(column + 1, start.y).continuation = true;
+        column += cluster.width;
+      }
+    }
+  }
+
+  private glyph(cell: Cell | undefined, x: number, y: number): string {
+    if (!cell) return ' ';
+    if (cell.continuation) return '';
+    if (cell.caption !== undefined) return cell.caption;
+    if (cell.symbol !== undefined) return cell.symbol;
+    if (!cell.stroke) return cell.diagonal ?? ' ';
+    const horizontal = (cell.stroke & upright) === 0;
+    const vertical = (cell.stroke & across) === 0;
+    if (!cell.solid && (horizontal ? x % 2 === 0 : vertical && y % 2 === 0)) return ' ';
+    return this.format === 'utxt' ? joints[cell.stroke]! : horizontal ? '-' : vertical ? '|' : '+';
+  }
+
+  output(): { text: string; columns: number; rows: number } {
+    const lines: string[] = [];
+    for (let y = this.top; y <= this.bottom; y++) {
+      const row = this.rows.get(y);
+      let line = '';
+      for (let x = this.left; x <= this.right; x++) line += this.glyph(row?.get(x), x, y);
+      lines.push(line.trimEnd());
+    }
+    while (lines.length && !lines[0]) lines.shift();
+    while (lines.length && !lines.at(-1)) lines.pop();
+    const indent = lines.reduce((least, line) => line ? Math.min(least, /^ */.exec(line)![0].length) : least, maxTerminalColumns);
+    const trimmed = lines.filter((line, index) => line || lines[index - 1]).map(line => line.slice(indent));
+    // Compact repeated empty and Lifeline-only bands without removing
+    // a caption, an endpoint or a junction row.
+    for (let index = trimmed.length - 2; index > 0; index--) {
+      if (/^[ │|]*$/.test(trimmed[index]!) && trimmed[index] === trimmed[index - 1] && trimmed[index] === trimmed[index + 1])
+        trimmed.splice(index, 1);
+    }
+    return {
+      text: trimmed.join('\n') + '\n',
+      columns: trimmed.reduce((widest, line) => Math.max(widest, terminalWidth(line)), 0),
+      rows: trimmed.length,
+    };
+  }
+}

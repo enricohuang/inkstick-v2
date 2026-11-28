@@ -1,5 +1,5 @@
 import type { Diagram, DocumentText } from '../model.js';
-import type { Canvas } from './canvas.js';
+import type { DrawingSurface } from './canvas.js';
 import { FONT_SIZE, wrapMeasured, type TextMetrics } from './text.js';
 
 interface TextBlock {
@@ -46,7 +46,7 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   return { width, height: y, body, blocks };
 }
 
-export function paintDocument(canvas: Canvas, diagram: Diagram, document: DocumentLayout): void {
+export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document: DocumentLayout): void {
   for (const block of document.blocks) {
     const size = block.role === 'title' ? 24 : block.role === 'description' ? FONT_SIZE : 14;
     const align = block.role === 'title' ? diagram.titleAlignment : block.alignment ?? 'center';

@@ -18,3 +18,26 @@ One extended grapheme occupies a single span. Wide and fullwidth characters
 and emoji occupy two cells. Ambiguous characters occupy one cell under the
 Western terminal policy. Isolated combining marks occupy zero cells.
 [Unicode UAX #11 §§4.2, 6.2 and 6.3](https://www.unicode.org/reports/tr11/tr11-44.html) · [Unicode UAX #29 §3.1.1](https://www.unicode.org/reports/tr29/tr29-47.html#Grapheme_Cluster_Boundary_Rules) · [Pinned Unicode data and notice](../third_party/unicode/PROVENANCE.md)
+
+## Render a Sequence diagram
+
+```sh
+node examples/terminal-sequence.mjs
+node examples/terminal-sequence.mjs atxt
+```
+
+```js
+import { renderText } from '@inkstick/core';
+
+const result = await renderText('Loader -> Dispatch: Stage pallet\nDispatch --> Loader: Bay assigned');
+process.stdout.write(result.text);
+console.log(result.columns, result.rows, result.model.type);
+```
+
+The default `utxt` format uses Unicode box drawing. `atxt` uses ASCII for
+decorations. Both emit UTF-8 and keep Unicode captions. Terminal output uses
+the Sequence layout's message direction, frame and Lifeline geometry. Color,
+font faces and physical scale have no cell representation. When contours
+overlap a caption, the caption stays visible. Colliding captions can move to
+a nearby row and produce a `terminal-reflow` diagnostic.
+[PlantUML ASCII Art format names](https://plantuml.com/ascii-art)

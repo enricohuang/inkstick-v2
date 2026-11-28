@@ -146,3 +146,7 @@ Terminal cell measurement includes Wide and Fullwidth property ranges from
 the Unicode 17.0.0 Character Database. The original data, full license and
 extraction instructions are recorded in the
 [Unicode data provenance](third_party/unicode/PROVENANCE.md).
+
+The `atxt` and `utxt` format names follow the public
+[PlantUML ASCII Art guide](https://plantuml.com/ascii-art). Cell rendering
+uses Inkstick's own drawing implementation.
