@@ -98,9 +98,10 @@ export function locateDisplayDiagnostic(diagnostic: Diagnostic, sourceMap: Sourc
   if (!detail) return diagnostic;
   const from = sourceMap[`${diagnostic.path}.$display.${detail.line - 1}`] ??
     (detail.line === 1 ? sourceMap[diagnostic.path] : undefined);
+  const { displayColumns, ...position } = from ?? {};
   const code = diagnostic.code === 'rich-text-syntax' ? 'text-syntax' :
     diagnostic.code === 'rich-text-unsupported' ? 'text-unsupported' : diagnostic.code;
   return { ...diagnostic, code, ...(from && {
-    location: { ...from, column: from.column + detail.column - 1 },
+    location: { ...position, line: from.line, column: displayColumns?.[detail.column - 1] ?? from.column + detail.column - 1 },
   }) };
 }

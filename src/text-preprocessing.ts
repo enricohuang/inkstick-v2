@@ -27,7 +27,9 @@ export function readerSource(text: string, options?: AsyncPreprocessOptions): st
 export function expandedLocation(location: SourceLocation, expansion: PreprocessedSource): SourceLocation {
   const row = expansion.lines[location.line - 1];
   if (!row) return location;
-  return sourceSpanLocation(row.origins, location.column - 1) ?? row.location;
+  const actual = sourceSpanLocation(row.origins, location.column - 1) ?? row.location;
+  return location.displayColumns ? { ...actual, displayColumns: location.displayColumns.map(column =>
+    sourceSpanLocation(row.origins, column - 1)?.column ?? actual.column) } : actual;
 }
 
 export function locatePreprocessed(

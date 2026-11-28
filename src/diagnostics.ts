@@ -4,6 +4,8 @@ export interface SourceLocation {
   column: number;
   file?: string;
   expansionTrace?: SourceLocation[];
+  /** Physical columns of decoded UTF-16 units when a caption uses escapes. */
+  displayColumns?: number[];
 }
 
 export interface SourceSpan {

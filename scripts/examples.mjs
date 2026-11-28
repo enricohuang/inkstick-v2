@@ -55,6 +55,7 @@ const examples = new Map([
   ['relationship-reading', 'relationship-reading.ink'],
   ['association-class', 'association-class.json'],
   ['class-json-data', 'class-json-data.json'],
+  ['class-json-source', 'class-json-source.ink'],
   ['association-qualifiers', 'association-qualifiers.json'],
   ['communication', 'communication.json'],
   ['component', 'component.ink'],

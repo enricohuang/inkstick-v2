@@ -84,7 +84,8 @@ Quoted captions map to their canonical Association cardinality or display role a
 
 Object text supports ordinary instance declarations, aliases and literal slot
 rows. An inheritance-style arrow on an instance is a link with display
-notation. See the [Object source example](../examples/object.ink).
+notation. Class and Object source can also declare ordered JSON data with
+multiline object entries. [Object source example](../examples/object.ink) · [Compact JSON source](json-data.md)
 
 Package JSON and the builder support package scopes and nested Class
 children. The measured frame keeps its heading above its contents and routes

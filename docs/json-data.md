@@ -39,3 +39,38 @@ Nested data stays inside measured table rows. Class and Object diagrams
 can link to the whole data node. The same table geometry drives both SVG
 backends and terminal drawing. The diagram's text format also applies to
 table captions. [PlantUML Object Diagram, Display JSON Data on Class or Object diagram](https://plantuml.com/object-diagram)
+
+## Read a compact data declaration
+
+Use `json Payload` with a JSON value beginning on the same line. A quoted
+heading takes an alias, as in `json "Request envelope" as Request`.
+Object entries can span lines. Keep array and scalar roots on one line
+or nest them within the multiline object. Write an empty object across
+two lines. Use double quotes and ordinary JSON escapes in the data.
+
+```sh
+node dist/cli.js compile examples/class-json-source.ink
+node dist/cli.js render examples/class-json-source.ink -o output/class-json-source.svg
+```
+
+`Request::region` in a relationship selects the same whole panel as
+`Request`. This also works for an absent data key. The JSON keys are
+data inside the panel and the source name identifies the UML endpoint.
+Use ordinary package scopes for panels that belong to a Class or Object
+namespace. A declared panel can replace an inferred relationship endpoint.
+Use distinct aliases for separate explicit declarations.
+
+The preprocessor can provide the data value before the JSON declaration
+is read. This example retains both values for `lane`.
+
+```plantuml
+@startuml
+!$draft = {"lane":"East"}
+!$updated = %json_add($draft,"lane","West")
+class Dispatch
+json Routes $updated
+Dispatch --> Routes
+@enduml
+```
+
+[JSON preprocessing functions and runnable examples](preprocessing.md)

@@ -1,6 +1,7 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { Diagram, DocumentLegend, DocumentText } from './model.js';
 import { readInlineDisplay, type InlineDisplay } from './text-display.js';
+import { jsonBodyEnd, readJsonHeader } from './text-json-data.js';
 import { isPageBorderBlock } from './text-page-border.js';
 import { closingReference, readReferenceHeader } from './text-sequence-reference.js';
 import { opensClassifierMembers, type SourceMap } from './text-source.js';
@@ -86,7 +87,9 @@ function closingRole(line: string): Role | undefined {
 export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
   let role: Role | undefined;
   let literal: 'brace' | 'reference' | 'style' | 'timing-note' | undefined;
-  return lines.map(row => {
+  let jsonEnd = -1;
+  return lines.map((row, index) => {
+    if (index <= jsonEnd) return '';
     const text = row.trim();
     if (role) {
       if (closingRole(text) === role || wrapper.test(text)) role = undefined;
@@ -104,6 +107,11 @@ export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
     if (opensClassifierMembers(text) || isPageBorderBlock(text)) literal = 'brace';
     else if (/^<style>\s*$/i.test(text)) literal = 'style';
     else {
+      const json = readJsonHeader(text, { line: index + 1, column: row.length - row.trimStart().length + 1 });
+      if (json && !('issue' in json)) {
+        jsonEnd = jsonBodyEnd(lines, index, json.dataColumn);
+        return row;
+      }
       const reference = readReferenceHeader(text);
       if (reference && 'participants' in reference && !reference.caption) literal = 'reference';
       if (opensTimingNote(text)) literal = 'timing-note';

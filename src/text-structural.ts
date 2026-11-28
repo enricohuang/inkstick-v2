@@ -7,7 +7,7 @@ import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
-import type { SourceMap, TextCompilation } from './text-source.js';
+import { reorderIndexedLocations, type SourceMap, type TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
@@ -16,11 +16,15 @@ import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from
 import { containerKinds } from './registry.js';
 import { readUseCaseDeclaration, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
 import { orderStateNodes, stateTransition } from './text-state.js';
+import { readJsonBody, readJsonHeader } from './text-json-data.js';
+import { mapInlineDisplay } from './text-display.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
 const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'i');
-const endpoint = `(?:${identifier}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
+const simpleEndpoint = `${identifier}(?:::[\\w-]+)?`;
+const dataEndpoint = new RegExp(`^(${identifier})::[\\w-]+$`);
+const endpoint = `(?:${simpleEndpoint}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const circleInterface = new RegExp(`^\\(\\)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))$`, 'id');
 const deploymentDeclaration = new RegExp(`^(node|artifact)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))(?:\\s*<<([^<>]+)>>)?(?:\\s*\\{\\s*(.*))?$`, 'id');
 const elementNames = 'class|object|package|interface|enum|datatype|component|artifact|state';
@@ -29,7 +33,7 @@ const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifi
 const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'id');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'd');
-const leftEndpoint = `(?:${identifier}?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
+const leftEndpoint = `(?:${identifier}?(?:::[\\w-]+?)?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const captionedRelationship = new RegExp(
   `^(?<left>${leftEndpoint})\\s*(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${plainClassArrow})\\s*` +
   `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?` +
@@ -47,6 +51,9 @@ export type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'pack
 
 export function structuralFamily(lines: readonly string[]): StructuralTextFamily | undefined {
   let object = false;
+  let hasJson = false;
+  let hasJsonArray = false;
+  const dataNames = new Set<string>();
   let packages = false;
   let component = false;
   let deployment = false;
@@ -65,6 +72,15 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     if (explicit) {
       const name = explicit[1]?.toLowerCase();
       return name === 'object' || name === 'package' || name === 'component' || name === 'deployment' || name === 'use-case' || name === 'state' ? name : 'class';
+    }
+    const json = readJsonHeader(value, { line: 1, column: 1 });
+    if (json) {
+      hasJson = true;
+      if (!('issue' in json)) {
+        if (value[json.dataColumn] === '[') hasJsonArray = true;
+        for (const segment of json.name.split('.')) dataNames.add(segment);
+      }
+      continue;
     }
     const declaration = declarationHead.exec(value);
     const keyword = declaration?.[1]?.toLowerCase();
@@ -114,6 +130,16 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     if (link?.leftCaption || link?.rightCaption || /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }
+  if (!deployment && !useCase && !component && !object && hasJson) {
+    const joinsImplicitClassifier = lines.some(raw => {
+      const link = structuralRelationship(raw.trim())?.groups;
+      return link && [link.left!, link.right!].some(end => !dataNames.has(dataEndpoint.exec(end)?.[1] ?? end));
+    });
+    // A standalone array root selects the Class reader. An explicit
+    // object declaration still gives the shared data panel its Object view.
+    // PlantUML Object Diagram, “Display JSON Data” https://plantuml.com/object-diagram
+    return joinsImplicitClassifier || interfaceOnly || classArrow || hasJsonArray ? 'class' : 'object';
+  }
   return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : object ? 'object' : packages ? 'package' : classArrow || interfaceOnly ? 'class' : undefined;
 }
 
@@ -137,6 +163,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const sourceNames = new Map<string, string>();
   const stateVertices = new Map<string, string>();
   const stateDeclarations = new Set<number>();
+  const declaredNodes = new Set<number>();
+  const dataAttachments: { id: string; at: SourceLocation }[] = [];
   let nextSourceId = 1;
   let hasHeader = false;
   let umlVersion: string | undefined;
@@ -213,6 +241,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
   const declare = (kind: NodeKind, id: string, isAbstract: boolean, tail: string | undefined, location: SourceLocation, label?: string) => {
     const index = addNode(id, location, label, kind);
+    declaredNodes.add(index);
     const node = nodes[index]!;
     node.kind = kind;
     if (type === 'state' && kind === 'state' && !stateDeclarations.has(index)) {
@@ -330,6 +359,66 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
+    const redeclaration = (id: string, previous: NodeKind | 'json', at: SourceLocation) => fail(
+      `This declaration cannot replace the earlier ${previous} identity of "${id}".`,
+      'Declare the intended kind before its first use, or use a different alias; only compatible classifier kinds can replace one another.',
+      { location: at });
+    const json = !connection && readJsonHeader(value, location);
+    if (json) {
+      if ('issue' in json) return fail(json.issue.message, json.issue.hint!, {
+        location: json.issue.location ?? location, ...(json.issue.code && { code: json.issue.code }),
+      });
+      if (type !== 'class' && type !== 'object') return fail('Inline JSON requires a Class or Object source view.',
+        'Put the data declaration in its own Class or Object diagram.', { code: 'text-unsupported' });
+      const depth = scope.length;
+      const segments = json.name.split('.');
+      const id = segments.at(-1)!;
+      // Qualified JSON names introduce package scopes independently of their
+      // data keys. Existing implicit endpoints can take the declared kind.
+      for (const segment of segments.slice(0, -1)) {
+        const owner = addNode(segment, json.nameAt, undefined, 'package');
+        if (nodes[owner]!.kind !== 'package') return redeclaration(segment, nodes[owner]!.kind, json.nameAt);
+        declaredNodes.add(owner);
+        scope.push({ index: owner, location: json.nameAt });
+      }
+      const previous = ids.get(id);
+      if (previous !== undefined && declaredNodes.has(previous)) {
+        const node = nodes[previous]!;
+        return redeclaration(id, node.objectNotation ?? node.kind, json.nameAt);
+      }
+      const slot = addNode(id, location, json.label?.text ?? (segments.length > 1 ? json.name : undefined), 'object');
+      declaredNodes.add(slot);
+      const key = `nodes.${slot}`;
+      const node = nodes[slot]!;
+      node.kind = 'object';
+      node.objectNotation = 'json';
+      const owner = scope.at(-1);
+      if (owner) {
+        const parent = nodes[owner.index]!;
+        node.parent = parent.id;
+        node.qualifiedName = [...parent.qualifiedName ?? [parent.id], id];
+        expanded.add(owner.index);
+      } else {
+        delete node.parent;
+        delete node.qualifiedName;
+      }
+      scope.length = depth;
+      sourceMap[key] = sourceMap[`${key}.kind`] = sourceMap[`${key}.objectNotation`] = location;
+      sourceMap[`${key}.id`] = json.nameAt;
+      if (json.label) mapInlineDisplay(sourceMap, `${key}.label`, json.label);
+      if (json.stereotype) {
+        node.stereotype = json.stereotype.value;
+        sourceMap[`${key}.stereotype`] = json.stereotype.at;
+      }
+      const data = readJsonBody(lines, index, json.dataColumn, `${key}.jsonData`, sourceMap);
+      if ('issue' in data) return fail(data.issue.message, data.issue.hint!, {
+        location: data.issue.location ?? location, ...(data.issue.code && { code: data.issue.code }),
+      });
+      node.jsonData = data.data;
+      index = data.end;
+      continue;
+    }
+
     const useCase = type === 'use-case' ? readUseCaseDeclaration(value) : undefined;
     if (useCase) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
@@ -397,8 +486,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const [, rawLabel, alias, name] = circle;
       const label = rawLabel?.replace(/\\(["\\])/g, '$1');
       const id = alias ?? name ?? sourceNameId(label!);
+      const prior = ids.get(id);
+      if (prior !== undefined && nodes[prior]!.objectNotation === 'json')
+        return redeclaration(id, 'json', { ...location, column: location.column + (circle.indices![2]?.[0] ?? circle.indices![3]?.[0] ?? 3) });
       const kind = type === 'component' ? 'provided-interface' : 'interface';
       const index = addNode(id, location, label, kind);
+      declaredNodes.add(index);
       const node = nodes[index]!;
       node.kind = kind;
       node.classifierSymbol = 'circle';
@@ -420,6 +513,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (declaration) {
       const label = named?.[3]?.replace(/\\(["\\])/g, '$1');
       const id = named ? declaration[4]! : declaration[3]!;
+      const prior = ids.get(id);
+      if (prior !== undefined && nodes[prior]!.objectNotation === 'json') {
+        const column = (declaration.indices?.[named ? 4 : 3]?.[0] ?? value.indexOf(id));
+        return redeclaration(id, 'json', { ...location, column: location.column + column });
+      }
       const tail = named ? declaration[5] : declaration[4];
       let kind = kindOf(declaration[2]!);
       if (kind === 'interface' && type === 'component') {
@@ -431,9 +529,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (named) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + named.indices![3]![0] };
       continue;
     }
-    const member = memberStatement.exec(value);
+    const member = !connection && memberStatement.exec(value);
     if (member) {
       const index = addNode(member[1]!, location);
+      if (nodes[index]!.objectNotation === 'json') return fail('JSON panels do not accept source description or member rows.',
+        'Put the data in the JSON declaration, or attach a note to the whole node.');
       addMember(index, member[2]!, { ...location, column: location.column + member.indices![2]![0] });
       continue;
     }
@@ -444,14 +544,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const leftName = fields.left!;
       const arrow = fields.arrow!;
       const rightName = fields.right!;
+      const leftData = dataEndpoint.exec(leftName)?.[1], rightData = dataEndpoint.exec(rightName)?.[1];
       const relation = classRelationship(arrow);
       const delimited = (name: string) => name.startsWith('[') || useCaseEndpointKind(name) !== undefined;
       // PlantUML State “Start/End state”. The same token is initial at
       // the semantic source and final at the semantic destination.
       const leftVertex = type === 'state' && leftName === '[*]' ? relation.reverse ? 'final' : 'initial' : undefined;
       const rightVertex = type === 'state' && rightName === '[*]' ? relation.reverse ? 'initial' : 'final' : undefined;
-      const left = leftVertex ? stateVertex(leftVertex) : delimited(leftName) ? sourceNameId(leftName.slice(1, -1)) : leftName;
-      const right = rightVertex ? stateVertex(rightVertex) : delimited(rightName) ? sourceNameId(rightName.slice(1, -1)) : rightName;
+      const left = leftVertex ? stateVertex(leftVertex) : delimited(leftName) ? sourceNameId(leftName.slice(1, -1)) : leftData ?? leftName;
+      const right = rightVertex ? stateVertex(rightVertex) : delimited(rightName) ? sourceNameId(rightName.slice(1, -1)) : rightData ?? rightName;
       // A written keyword caption belongs to this Dependency's view.
       // Only explicit canonical `kind` asserts a Package import or merge.
       const labelAt = columns.label === undefined ? undefined : { ...location, column: location.column + columns.label[0] };
@@ -461,6 +562,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const start = { ...location, column: location.column + columns.left![0] };
       const arrowLocation = { ...location, column: location.column + columns.arrow![0] };
       const end = { ...location, column: location.column + columns.right![0] };
+      if (leftData) dataAttachments.push({ id: leftData, at: start });
+      if (rightData) dataAttachments.push({ id: rightData, at: end });
       for (const [id, name, point, vertex] of [[left, leftName, start, leftVertex], [right, rightName, end, rightVertex]] as const) {
         const bracketed = name.startsWith('[');
         const label = !vertex && delimited(name) ? name.slice(1, -1) : undefined;
@@ -574,6 +677,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       location: parent.location,
     }, lines));
   }
+  const badAttachment = dataAttachments.find(({ id }) => !nodes[ids.get(id)!]?.objectNotation);
+  if (badAttachment) return { ok: false, diagnostics: [withSourceContext({
+    severity: 'error', code: 'text-syntax', path: '$', location: badAttachment.at,
+    message: 'Data endpoint selection requires a JSON panel.',
+    hint: 'Declare the panel with json or connect to the whole node ID.',
+  }, lines)] };
   for (const [index, edge] of edges.entries()) {
     const from = nodes[ids.get(edge.from)!]!;
     const to = nodes[ids.get(edge.to)!]!;
@@ -619,7 +728,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     for (const { end, caption } of captions) assignStructuralEndCaption(edge, end, caption, displayOnly, `edges.${index}`, sourceMap);
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
-  const orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
+  let orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
+  if (nodes.some(node => node.objectNotation === 'json')) {
+    const order = [...declaredNodes, ...nodes.flatMap((_, index) => declaredNodes.has(index) ? [] : [index])];
+    reorderIndexedLocations(sourceMap, 'nodes', order);
+    orderedNodes = order.map(index => nodes[index]!);
+  }
   if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
   const exportOptions = sizing.finish();
   const documentStyle = pageStyles.finish(type, annotations.fields);
