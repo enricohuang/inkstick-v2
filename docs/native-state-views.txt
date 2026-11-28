@@ -38,3 +38,18 @@ with renderer when needed. Try either runnable example.
 
     node examples/semantic/locker-state-machine.mjs --svg --excalidraw
     node examples/semantic/locker-state-machine.mjs --bundle
+
+CLI AND MCP
+
+Save the workspace and select the StateMachine by its qualified identity.
+
+    node examples/semantic/locker-state-machine.mjs --workspace > locker-workspace.json
+    inkstick semantic-render locker-workspace.json --view locker \
+      --state-machine '{"resource":"urn:example:locker-state-machine","ref":"Locker"}' \
+      --region-layout side-by-side --output-dir locker-view --json
+
+In live MCP calls, pass the same workspace, view and stateMachine to
+inkstick_semantic_render. The optional regionLayout and maxStateSteps
+settings use the same values as the SDK. Discover the supported scope
+with semantic-capabilities --state-views or inkstick_notations.stateViews
+under nativeSemantics.

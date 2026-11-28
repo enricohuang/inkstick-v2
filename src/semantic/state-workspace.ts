@@ -24,7 +24,7 @@ export interface NativeStateViewSetProjection {
   readonly work: { readonly maxStateSteps: number; readonly usedStateSteps: number };
   readonly fullModelValidation: false;
 }
-const identitySchema = z.strictObject({
+export const nativeStateIdentitySchema = z.strictObject({
   resource: semanticResourceUriSchema,
   ref: z.string().min(1),
 });
@@ -41,13 +41,13 @@ function invalid(code: string, path: string, message: string): never {
   ]);
 }
 export function parseNativeStateIdentity(input: unknown): UmlModelIdentity {
-  const result = identitySchema.safeParse(input);
+  const result = nativeStateIdentitySchema.safeParse(input);
   if (!result.success) invalid('native-state-options', '/options/stateMachine', result.error.message);
   return immutableData(result.data!);
 }
 export function parseNativeStateSelections(input: unknown): readonly NativeStateViewSelection[] {
   const result = z
-    .array(z.strictObject({ view: z.string().min(1).max(8000), stateMachine: identitySchema }))
+    .array(z.strictObject({ view: z.string().min(1).max(8000), stateMachine: nativeStateIdentitySchema }))
     .min(1)
     .max(64)
     .safeParse(input);
@@ -185,4 +185,37 @@ export class NativeStateWorkspaceRepository {
       this.#install(candidate, revision),
     );
   }
+}
+
+export function getNativeStateViewCapabilities() {
+  return immutableData({
+    version: 1,
+    nativeVersion: '2.5.1',
+    viewKind: 'state',
+    nodeKinds: ['StateMachine', 'Region', 'State', 'FinalState', 'Pseudostate'],
+    pseudostateKinds: ['initial', 'choice', 'junction', 'fork', 'join', 'shallowHistory', 'deepHistory'],
+    transitionKinds: ['external', 'internal', 'local'],
+    orthogonalRegions: true,
+    passiveCaptions: true,
+    atomicWorkspaceSdk: 'NativeStateWorkspaceRepository',
+    projectSdk: 'projectNativeStateView',
+    projectViewsSdk: 'projectNativeStateViews',
+    artifactSdk: 'prepareNativeStateViewArtifacts',
+    cli: 'semantic-render --state-machine QUALIFIED_JSON',
+    capabilityCli: 'semantic-capabilities --state-views',
+    mcp: 'inkstick_semantic_render.stateMachine',
+    limits: {
+      defaultMaxStateSteps: 100000,
+      maximumViewSelections: 64,
+      sharedAcrossSelectedViews: true,
+    },
+    submachineExpansion: false,
+    protocolExecution: false,
+    deferredEventScheduling: false,
+    pssmExecution: false,
+    fullStateMachineValidation: false,
+    fullModelValidation: false,
+    fullUmlConformance: false,
+    reference: 'docs/native-state-views.txt',
+  } as const);
 }

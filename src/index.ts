@@ -314,7 +314,7 @@ export {
 } from './semantic/project-state.js';
 
 export {
-  projectNativeStateViews, NativeStateWorkspaceRepository, type NativeStateViewSelection,
+  projectNativeStateViews, getNativeStateViewCapabilities, NativeStateWorkspaceRepository, type NativeStateViewSelection,
   type NativeStateViewSetOptions, type NativeStateViewSetProjection, type NativeStateWorkspaceOptions,
 } from './semantic/state-workspace.js';
 
