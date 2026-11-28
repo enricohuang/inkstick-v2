@@ -11,6 +11,7 @@ interface SourceEnvelope {
   sourceIdLocation?: SourceLocation;
   outputNameLocation?: SourceLocation;
   definitionHeader?: string;
+  definition?: { id: string; end: SourceLocation };
 }
 interface Marker {
   command: 'start' | 'end';
@@ -30,6 +31,7 @@ interface OpenEnvelope {
   sourceIdColumn?: number;
   outputNameColumn?: number;
   definitionHeader?: string;
+  definitionId?: string;
 }
 
 export function sourceMarker(line: string): { text: string; column: number; prefix?: string } {
@@ -156,6 +158,11 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
           location(line, header.column), 'Use @startuml for UML/flowcharts; the non-UML catalog is excluded.');
       } else {
         open = openEnvelope(header, line, definitionHeader);
+        // PlantUML Sources, “Include with definition identifier (on the
+        // same file)”. Decorated, named, and indented headers are still
+        // receipts. Only the entire bare header declares an import ID.
+        // https://plantuml.com/sources
+        if (definitionHeader !== undefined) open.definitionId = /^@startdef\(id=(.*)\)$/i.exec(text)?.[1];
       }
     } else if (header?.command === 'end') {
       if (!open) continue;
@@ -166,6 +173,7 @@ export function extractSourceEnvelopes(source: string, sourceName?: string) {
         start: location(open.line, open.marker.column),
         lineOffset: open.line - 1,
         ...(open.definitionHeader !== undefined && { definitionHeader: open.definitionHeader }),
+        ...(open.definitionId !== undefined && { definition: { id: open.definitionId, end: location(line, header.column) } }),
         ...(open.sourceId !== undefined ? {
           sourceId: open.sourceId, sourceIdLocation: location(open.line, open.sourceIdColumn!),
         } : {}),

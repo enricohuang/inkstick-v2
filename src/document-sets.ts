@@ -1,4 +1,5 @@
-import { definitionReceipt } from './text-definition-receipt.js';
+import { captureDefinition, definitionReceipt } from './text-definition-receipt.js';
+import { definitionKey, type SourceDefinition } from './preprocess/definitions.js';
 import { locateDisplayDiagnostic } from './display-text.js';
 import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessedSource, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { LibrarySession } from './preprocess/library-session.js';
@@ -51,7 +52,7 @@ export function isDocumentSetInput(input: unknown): boolean {
 
 function* compilePacket(
   source: string, options: AsyncPreprocessOptions,
-): Generator<string, DocumentSetCompilation, PreprocessResult> {
+): Generator<{ source: string; definitions: SourceDefinition[] }, DocumentSetCompilation, PreprocessResult> {
   const sourceMap: SourceMap = {};
   if (source.length > maxTextLength) return { ok: false, sourceMap, diagnostics: compileText(source).diagnostics };
   const { documents, diagnostics } = extractSourceEnvelopes(source, options.sourceName);
@@ -63,12 +64,26 @@ function* compilePacket(
   const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
   const explicit = options.include || options.library || options.definitions || options.includeBehavior || options.limits || options.variables || options.runtime !== undefined ? options : undefined;
+  const definitions = new Map<string, SourceDefinition>();
+  for (const definition of options.definitions ?? []) {
+    const key = definitionKey(definition.id);
+    if (!definitions.has(key)) definitions.set(key, definition);
+  }
 
   let index = 0;
   for (const [envelopeIndex, document] of documents.entries()) {
     const outcome = document.definitionHeader !== undefined || usesPreprocessor(document.source, explicit)
-      ? rootPreprocessed(yield scopedReaderText(document.source, document.lineOffset, lines.length), source, options.sourceName)
+      ? rootPreprocessed(yield {
+        source: scopedReaderText(document.source, document.lineOffset, lines.length), definitions: [...definitions.values()],
+      }, source, options.sourceName)
       : undefined;
+    // Registration follows receipt execution. Even a duplicate receipt
+    // executes, but the first declaration remains the import target.
+    if (document.definition && outcome) {
+      const key = definitionKey(document.definition.id);
+      const expanded = outcome.ok ? outcome.value : outcome.partial;
+      if (expanded && !definitions.has(key)) definitions.set(key, captureDefinition(document.definition, expanded, outcome.ok));
+    }
     if (outcome?.ok === false) {
       logs.push(...(outcome.logs ?? []));
       diagnostics.push(...outcome.diagnostics.map(row => ({ ...row, path: `documents.${index}.diagram` })));
@@ -173,7 +188,7 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
   const libraries = new LibrarySession();
   const packet = compilePacket(source, options);
   let step = packet.next();
-  while (!step.done) step = packet.next(preprocessInSession(step.value, options, libraries));
+  while (!step.done) step = packet.next(preprocessInSession(step.value.source, { ...options, definitions: step.value.definitions }, libraries));
   return step.value;
 }
 
@@ -181,7 +196,7 @@ export async function compileDocumentSetAsync(source: string, options: AsyncPrep
   const libraries = new LibrarySession();
   const packet = compilePacket(source, options);
   let step = packet.next();
-  while (!step.done) step = packet.next(await preprocessInSessionAsync(step.value, options, libraries));
+  while (!step.done) step = packet.next(await preprocessInSessionAsync(step.value.source, { ...options, definitions: step.value.definitions }, libraries));
   return step.value;
 }
 
