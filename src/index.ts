@@ -32,6 +32,7 @@ export {
 } from './render/vdx.js';
 export { iterateVdxDocuments, renderVdxDocuments } from './render/vdx-documents.js';
 export { exportHtml, htmlClassifierKinds, maxHtmlBytes, maxHtmlFiles, type HtmlOptions, type HtmlFile, type HtmlResult } from './export/html.js';
+export { exportHtmlDocuments, iterateHtmlDocuments, type HtmlDocumentOptions, type HtmlDocumentResult } from './export/html-documents.js';
 export { svgToExcalidraw } from './render/excalidraw-scene.js';
 export { iterateExcalidrawDocuments, renderExcalidraw, type ExcalidrawRenderResult } from './render/excalidraw-documents.js';
 export {

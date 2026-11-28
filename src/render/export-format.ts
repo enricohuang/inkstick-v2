@@ -12,7 +12,7 @@ import type { RenderOptions } from './backend.js';
 
 const svgExportFormats = ['svg', 'png', 'map', 'pdf', 'eps', 'eps:text', 'vdx', 'excalidraw', 'latex', 'latex:nopreamble'] as const;
 type SvgExportFormat = typeof svgExportFormats[number];
-export const exportFormats = [...svgExportFormats, 'scxml', 'xmi', ...textExportFormats] as const;
+export const exportFormats = [...svgExportFormats, 'scxml', 'xmi', 'html', ...textExportFormats] as const;
 export type ExportFormat = typeof exportFormats[number];
 // PlantUML EPS Support, https://plantuml.com/eps, names the outline and
 // selectable modes eps and eps:text. They share one physical extension.

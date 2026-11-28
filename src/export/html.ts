@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { authoringMetadata } from '../authoring-context.js';
+import { authoringFamilySource, authoringMetadata } from '../authoring-context.js';
 import { GraphBuilder } from '../builder.js';
 import { validate, validateSource } from '../compile.js';
 import { DiagramError, type Diagnostic } from '../diagnostics.js';
@@ -94,7 +94,10 @@ export async function exportHtml(input: unknown, options: HtmlOptions = {}): Pro
   if (!checked.ok || !checked.diagram) throw new DiagramError(checked.diagnostics, checked.logs);
   const model = checked.diagram;
   const locate = (diagnostics: Diagnostic[]) => source?.locate(diagnostics) ?? diagnostics;
-  if (model.type !== 'class') throw new DiagramError([...checked.diagnostics, ...locate([htmlFamilyError])], checked.logs);
+  if (model.type !== 'class') {
+    const diagnostic = { ...htmlFamilyError, ...authoringFamilySource(model) };
+    throw new DiagramError([...checked.diagnostics, ...locate([diagnostic])], checked.logs);
+  }
   const classifiers = model.nodes.filter(isCatalogClassifier);
   if (classifiers.length + 3 > maxHtmlFiles)
     throw new RangeError(`HTML catalogs are limited to ${maxHtmlFiles} files. Split the Class model into separate documents.`);

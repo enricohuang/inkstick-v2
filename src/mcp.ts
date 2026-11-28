@@ -251,6 +251,8 @@ export function createDiagramServer(): McpServer {
         latex: { reference: 'docs/latex-export.md', formats: ['latex', 'latex:nopreamble'],
           units: 'TeX big points (1/72 inch)', assets: 'Relative PNG resources' },
         vdx: { reference: 'docs/vdx-export.md', format: 'vdx', units: 'Visio inches', geometry: 'Editable paths with scoped PNG islands' },
+        html: { reference: 'docs/html-catalogs.md', families: ['class'], files: 'Classifier pages, index, CSS, and notices',
+          options: ['htmlOverview', 'metadata'], coordinates: false },
         excalidraw: { reference: 'docs/excalidraw-scenes.md', defaultRenderer: 'excalidraw', defaultMetadata: true,
           units: 'physical pixels', elements: 'Grouped paths and editable Excalifont text with local appearance media' },
         eps: { reference: 'docs/eps-export.md', textModes: ['outlines', 'selectable'], units: 'PostScript points (1/72 inch)' },
@@ -382,7 +384,7 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_render', {
-    description: 'Render diagram JSON or compact text to SVG, PNG, editable Excalidraw scenes or terminal cells. Export a semantic drawing carrier in XMI or SCXML.',
+    description: 'Render diagrams to SVG, PNG, editable Excalidraw scenes, offline Class catalogs or terminal cells. Export a drawing carrier in XMI or SCXML.',
     inputSchema: z.strictObject({
       diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
       preprocess: preprocessingInput.optional(),
@@ -390,6 +392,7 @@ export function createDiagramServer(): McpServer {
       renderer: z.enum(rendererNames).optional(),
       scale: z.number().positive().max(8).default(1),
       metadata: z.boolean().optional(),
+      htmlOverview: z.boolean().default(true),
       scxmlProfile: z.enum(scxmlProfiles).default('diagram'),
       xmiDialect: z.enum(xmiDialects).default('star'),
       document: z.union([z.string().min(1), z.number().int().positive()]).optional(),
@@ -398,7 +401,7 @@ export function createDiagramServer(): McpServer {
       collisions: z.enum(['number', 'error', 'overwrite']).default('number'),
     }),
     annotations,
-  }, async ({ diagram, preprocess, format, renderer: requestedRenderer, scale, metadata: requestedMetadata,
+  }, async ({ diagram, preprocess, format, renderer: requestedRenderer, scale, metadata: requestedMetadata, htmlOverview,
     scxmlProfile, xmiDialect, document, page, pages, collisions }) => {
     let logs: SourceLog[] = [];
     try {
@@ -410,8 +413,8 @@ export function createDiagramServer(): McpServer {
       const source = prepared?.diagram ?? diagram;
       const sourceDiagnostics = prepared?.diagnostics ?? [];
       const authoredCollection = prepared?.collection === true || isDocumentSetInput(diagram) || document !== undefined;
-      const collectionOptions = { format, renderer, scale, metadata, scxmlProfile, xmiDialect, document, page, pages, collisions };
-      if (isTextExportFormat(format) || authoredCollection || page !== undefined || pages !== 'auto')
+      const collectionOptions = { format, renderer, scale, metadata, htmlOverview, scxmlProfile, xmiDialect, document, page, pages, collisions };
+      if (format === 'html' || isTextExportFormat(format) || authoredCollection || page !== undefined || pages !== 'auto')
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, authoredCollection, sourceDiagnostics, logs);
       if (format === 'scxml' || format === 'xmi') {
         const { xml, model, diagnostics: emitted, ...summary } = format === 'xmi'

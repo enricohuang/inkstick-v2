@@ -27,6 +27,7 @@ import {
 } from './semantic/semantic-xmi-artifacts.js';
 import { exportXmi, xmiDialects } from './export/xmi.js';
 import { exportScxml, scxmlProfiles } from './export/scxml.js';
+import { exportHtmlDocuments } from './export/html-documents.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
 import { drawingExportOptions, encodeSvgExport, exportExtension, exportFormats, isSvgExportFormat, isTextExportFormat } from './render/export-format.js';
 import { writeRenderArtifact } from './cli-render-output.js';
@@ -74,10 +75,11 @@ const usage = `Inkstick — declarative UML diagrams
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
-  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
+  inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
+    HTML: --html-no-overview. An output named catalog.html creates catalog/index.html.
     Document sets: --document-set, --document ID|NUMBER, --page NUMBER, --pages auto|all|whole,
       --output-dir PATH and --collisions number|error|overwrite.
 `;
@@ -213,6 +215,7 @@ async function main(): Promise<void> {
       'skip-fresh': { type: 'boolean' },
       checkmetadata: { type: 'boolean' },
       'no-metadata': { type: 'boolean' },
+      'html-no-overview': { type: 'boolean' },
       expanded: { type: 'boolean' },
       model: { type: 'boolean' },
       'scxml-profile': { type: 'string' },
@@ -320,7 +323,7 @@ async function main(): Promise<void> {
     const allowed = ['json', 'output', 'overwrite', 'expanded', 'model'];
     if (!input || input === '-' || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
-      throw new Error('extract requires one local SVG or PNG file.');
+      throw new Error('extract requires one local SVG, PNG, or Excalidraw file.');
     if ([values.expanded, values.model, values.json].filter(Boolean).length > 1)
       throw new Error('Choose --expanded, --model or --json for extraction.');
     const record = extractDiagramMetadata(await readLimitedInput(input, maxImageBytes, 'Image'));
@@ -659,6 +662,7 @@ async function main(): Promise<void> {
     writeRenderArtifact(artifact, target, (data, path) => writeOutput(data, path, values.overwrite));
   const scxml = command === 'render' && format === 'scxml';
   const xmi = command === 'render' && format === 'xmi';
+  const html = command === 'render' && format === 'html';
   const terminal = isTextExportFormat(format);
   const collectionFlags = [values.document, values.page, values.pages, values.collisions, values['output-dir']];
   const selected = collectionFlags.some(value => value !== undefined);
@@ -678,7 +682,7 @@ async function main(): Promise<void> {
   const initial = automatic ?? (command === 'render' && (isSvgExportFormat(format) || terminal) && !authoredCollection
     ? validate(source) : undefined);
   const collection = authoredCollection || (command === 'render' && initial?.ok && hasAutomaticVisualPages(initial.diagram, format));
-  if (values.json && command !== 'validate' && !scxml && !xmi && !collection)
+  if (values.json && command !== 'validate' && !scxml && !xmi && !html && !collection)
     throw new Error('The --json option applies to validate and semantic render diagnostics.');
   if (!scxml && values['scxml-profile'] !== undefined) throw new Error('--scxml-profile applies to SCXML.');
   if (!xmi && values['xmi-dialect'] !== undefined) throw new Error('--xmi-dialect applies to XMI.');
@@ -692,6 +696,35 @@ async function main(): Promise<void> {
     page: values.page === undefined ? undefined : Number(values.page),
     document: values.document === undefined || !/^\d+$/.test(values.document) ? values.document : Number(values.document),
   });
+
+  if (html) {
+    const { pages, ...selection } = exportSelection();
+    if (pages === 'all') throw new RangeError('HTML has one classifier catalog per document; visual grids do not split catalogs.');
+    if (values.output && values['output-dir']) throw new Error('Choose -o PATH or --output-dir PATH.');
+    const requestedPath = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.html');
+    const directory = values['output-dir'] ?? (requestedPath && dirname(requestedPath));
+    if (directory === undefined) throw new Error('Linked HTML catalogs need -o PATH or --output-dir PATH for their pages and assets.');
+    const checked = automatic ?? validateDocumentSet(source, { sourceName: input === '-' ? '<stdin>' : input });
+    if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics, checked.logs);
+    const results = await exportHtmlDocuments(checked.documentSet, { ...selection, pages, metadata, renderer: values.renderer,
+      baseName: requestedPath ? basename(requestedPath, extname(requestedPath)) : 'diagram',
+      overrideNames: values.output !== undefined, overview: !values['html-no-overview'] });
+    const target = resolve(directory);
+    const destinations = results.flatMap(catalog => catalog.files.map(file => {
+      const path = resolve(target, file.fileName);
+      const local = relative(target, path);
+      if (!local || local === '..' || local.startsWith('../') || local.startsWith('..\\') || isAbsolute(local))
+        throw new Error('Catalog output must remain inside its requested directory.');
+      return { text: file.text, path };
+    }));
+    // Generate and check all selected catalogs before opening an output.
+    for (const { text, path } of destinations) await writeOutput(text, path, values.overwrite);
+    const emitted = new Map([...checked.diagnostics, ...results.flatMap(result => result.diagnostics)].map(row => [JSON.stringify(row), row]));
+    for (const diagnostic of emitted.values()) process.stderr.write(formatDiagnostic(diagnostic) + '\n');
+    for (const catalog of results) process.stderr.write(
+      `Exported ${catalog.classifierCount} classifiers, ${catalog.files.length} files → ${resolve(target, catalog.artifact.fileName)}\n`);
+    return;
+  }
 
   if (freshness && metadata !== false && (format === 'svg' || format === 'png')) {
     if (values.output && values['output-dir']) throw new Error('Choose -o PATH or --output-dir PATH.');
@@ -778,9 +811,11 @@ async function main(): Promise<void> {
         for (const row of result.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
       }
     } else {
+      const drawing = options.format ?? 'svg';
+      if (!isSvgExportFormat(drawing)) throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
       const scale = values.scale === undefined ? 1 : Number(values.scale);
       for await (const result of iterateDocumentExports(checked.documentSet, options)) {
-        const data = await encodeSvgExport(result.svg, options.format ?? 'svg', scale);
+        const data = await encodeSvgExport(result.svg, drawing, scale);
         const path = destinations.get(result.artifact.number);
         await writeEncoded(data, path);
         const units = data.outputUnits === 'Visio inches' ? ' in' : data.outputUnits === 'TeX big points (1/72 inch)' ? ' pt' : '';

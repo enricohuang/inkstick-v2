@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { validateDocumentSet } from './document-sets.js';
 import { DiagramError } from './diagnostics.js';
 import { exportScxmlDocuments, exportXmiDocuments } from './export/documents.js';
+import { exportHtmlDocuments } from './export/html-documents.js';
 import type { XmiDialect } from './export/xmi.js';
 import type { ScxmlProfile } from './export/scxml.js';
 import { planDocumentExports, renderDocuments, type DocumentExportOptions } from './render/document-exports.js';
@@ -15,6 +16,7 @@ interface CollectionRenderOptions extends DocumentExportOptions {
   format: ExportFormat;
   scale: number;
   metadata?: boolean;
+  htmlOverview?: boolean;
   scxmlProfile: ScxmlProfile;
   xmiDialect: XmiDialect;
 }
@@ -35,6 +37,35 @@ export async function renderMcpDocumentSet(
   const checked = validateDocumentSet(diagram);
   if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics);
   const model = checked.documentSet;
+  if (format === 'html') {
+    if (options.pages === 'all')
+      throw new RangeError('HTML has one classifier catalog per document; visual grids do not split catalogs.');
+    const selected = await exportHtmlDocuments(model, { ...options, pages: options.pages, overview: options.htmlOverview,
+      maxExports, maxBytes: 16_000_000, maxTotalBytes: 16_000_000 });
+    const diagnostics = [...new Map(
+      [...sourceDiagnostics, ...checked.diagnostics, ...selected.flatMap(row => row.diagnostics)].map(row => [JSON.stringify(row), row]),
+    ).values()];
+    const outputs = selected.map(({ files, model: _model, diagnostics: _diagnostics, ...output }) =>
+      ({ ...output, files: files.map(({ text: _text, ...file }) => file) }));
+    const fileCount = selected.reduce((count, row) => count + row.files.length, 0);
+    const result = { format, model: authoredCollection ? model : selected[0]!.model, diagnostics,
+      outputCount: selected.length, totalOutputCount: selected[0]!.artifact.count, fileCount, outputs };
+    return {
+      structuredContent: { ...result, ...receipts },
+      content: [
+        ...sourceLogContent(logs),
+        { type: 'text' as const, text: JSON.stringify({ format, outputCount: selected.length, fileCount, diagnostics }) },
+        ...selected.flatMap(row => {
+          const id = createHash('sha256').update(JSON.stringify(row.files)).digest('hex').slice(0, 16);
+          return row.files.map(({ fileName, mimeType, text }) => ({
+            type: 'resource' as const, resource: {
+              uri: `inkstick://export/${id}/${fileName.split('/').map(encodeURIComponent).join('/')}`, mimeType, text,
+            },
+          }));
+        }),
+      ],
+    };
+  }
   if (format === 'scxml' || format === 'xmi') {
     const kind = format.toUpperCase();
     if (options.pages === 'all')

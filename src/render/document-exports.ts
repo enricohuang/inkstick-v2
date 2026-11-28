@@ -86,22 +86,24 @@ export class DocumentExportPlan {
       throw new RangeError('Document pages must be auto, all or whole.');
     if ((this.#format === 'scxml' || this.#format === 'xmi') && options.pages === 'all')
       throw new RangeError('Semantic exports have one artifact/catalog per document; visual pages cannot split identity.');
+    if (this.#format === 'html' && options.pages === 'all')
+      throw new RangeError('HTML has one classifier catalog per document; visual grids do not split catalogs.');
     if (options.collisions !== undefined && !['number', 'error', 'overwrite'].includes(options.collisions))
       throw new RangeError('Name collisions must use number, error or overwrite.');
     if (options.page !== undefined && options.pages !== undefined && options.pages !== 'auto')
       throw new RangeError('Choose a page number or pages mode, not both.');
 
-    const semantic = this.#format === 'scxml' || this.#format === 'xmi';
+    const wholeDocument = this.#format === 'scxml' || this.#format === 'xmi' || this.#format === 'html';
     const offsets = new Map<string, number>();
     const entries = documents.documents.map((entry, index) => {
       const diagram = entry.diagram;
       const grid = diagram.exportOptions?.pages;
-      const logical = diagram.type === 'sequence' && !semantic ? sequencePageBreaks(diagram.events).length + 1 : 1;
+      const logical = diagram.type === 'sequence' && !wholeDocument ? sequencePageBreaks(diagram.events).length + 1 : 1;
       const templated = diagram.type === 'sequence' && sequenceHasPageTemplates(diagram);
       // In auto mode a standalone text document keeps its full surface.
       // Whole output is also the SVG default until a logical view is required.
       const defaultsWhole = this.#format === 'svg' || this.#format === 'excalidraw' || isTextExportFormat(this.#format);
-      const whole = semantic || options.pages === 'whole' || (defaultsWhole && logical === 1 && !templated &&
+      const whole = wholeDocument || options.pages === 'whole' || (defaultsWhole && logical === 1 && !templated &&
         options.page === undefined && (options.pages ?? 'auto') === 'auto');
       const pages = whole ? 1 : logical * (grid ? grid.columns * grid.rows : 1);
       if (!Number.isSafeInteger(pages) || pages < 1)

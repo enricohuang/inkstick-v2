@@ -1,7 +1,7 @@
 import { locateDisplayDiagnostic } from './display-text.js';
 import { preprocessText, preprocessTextAsync, type AsyncPreprocessOptions, type PreprocessedSource, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { expandedLocation, locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
-import { rememberAuthoring } from './authoring-context.js';
+import { rememberAuthoring, type FamilySource } from './authoring-context.js';
 import { splitStructuralPages } from './text-source-pages.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
 import { z } from 'zod';
@@ -56,7 +56,7 @@ function* compilePacket(
   if (diagnostics.some(row => row.severity === 'error')) return { ok: false, sourceMap, diagnostics };
   const lines = sourceLines(source);
   const entries: DocumentSetTextInput['documents'] = [];
-  const readerSources: { input: string; offset: number; scopedRows: number; scope?: string }[] = [];
+  const readerSources: { input: string; offset: number; scopedRows: number; scope?: string; familySource?: FamilySource }[] = [];
   const expandedDocuments: PreprocessedSource[] = [];
   const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
@@ -113,11 +113,18 @@ function* compilePacket(
       if (document.outputNameLocation) sourceMap[prefix + '.outputName'] = document.outputNameLocation;
       if (!compiled.ok) continue;
       for (const [local, physical] of Object.entries(located.sourceMap)) sourceMap[path(local)] = physical;
+      // A later document consumer can reject a diagram family without
+      // running the reader or invoking its includes a second time.
+      const familyLocation = located.sourceMap.type ?? Object.entries(located.sourceMap)
+        .find(([name]) => /^(?:nodes|participants|events|tracks)\.\d+(?:\.|$)/.test(name))?.[1] ?? located.sourceMap.$;
+      const familyText = familyLocation?.file ? sources.get(familyLocation.file) : source;
+      const familyLine = familyLocation && (familyText === source ? lines : sourceLines(familyText ?? ''))[familyLocation.line - 1];
       const sourcePage = split ? { group: 'source-' + (envelopeIndex + 1), number: pageIndex + 1, count: pages.length } : undefined;
       if (sourcePage) sourceMap[prefix + '.sourcePage'] = planned.start;
       readerSources.push({
         input: page.source, offset: expanded ? 0 : document.lineOffset,
         scopedRows: expanded ? sourceLines(page.source).length : lines.length, scope: document.scope,
+        ...(familyLocation && { familySource: { location: familyLocation, sourceLine: familyLine } }),
       });
       entries.push({
         id, diagram: compiled.input,
@@ -140,7 +147,7 @@ function* compilePacket(
       id, number: index + 1, count: entries.length,
       ...(sourceId !== undefined && { sourceId }), ...(outputName !== undefined && { outputName }),
       ...(sourcePage && { sourcePage }),
-    }, reader.scope);
+    }, reader.scope, reader.familySource);
   }
   return {
     ok: true, input: { version: 1, type: 'document-set', documents: entries },
