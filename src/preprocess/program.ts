@@ -39,18 +39,19 @@ export class ProgramReadError extends SourceReadError {
   }
 }
 
-const callableDeclaration = /^![ \t]*((?:(?:final|unquoted)[ \t]+)*)(function|procedure)(?=\s|$)/;
+const callableDeclaration = /^![ \t]*((?:(?:final|unquoted)[ \t]+)*)(function|procedure|definelong)(?=\s|$)/;
 const command = (row: ReaderLine | undefined) => {
   const text = row?.raw.trim() ?? '';
   if (text === '!end function') return 'endfunction';
   if (text === '!end procedure') return 'endprocedure';
+  if (text === '!end definelong') return 'enddefinelong';
   const callable = callableDeclaration.exec(text)?.[2];
   if (callable) return callable;
   return /^!([A-Za-z][\w]*)(?=\s|$)/.exec(text)?.[1] ?? '';
 };
 const initialCondition = new Set(['if', 'ifdef', 'ifndef']);
 const branchesEnd = ['elseif', 'else', 'endif'];
-const strayClosers = new Set(['else', 'elseif', 'endif', 'endwhile', 'endfor', 'endfunction', 'endprocedure']);
+const strayClosers = new Set(['else', 'elseif', 'endif', 'endwhile', 'endfor', 'endfunction', 'endprocedure', 'enddefinelong', 'enddefine']);
 
 /** PlantUML Preprocessing, “Conditions” and “While loop”.
  * Close lexical blocks before running them. Earlier complete statements
@@ -73,11 +74,14 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
 
   function close(row: ReaderLine, expected: string): void {
     const closer = rows[index];
-    if (!closer || command(closer) !== expected)
+    const name = command(closer);
+    const legacy = expected === 'enddefinelong';
+    if (!closer || (name !== expected && !(legacy && name === 'enddefine')))
       throw new ProgramReadError(`Unclosed preprocessing block; expected !${expected}.`, row);
     const text = closer.raw.trim();
-    const separated = expected === 'endfunction' || expected === 'endprocedure';
-    if (text !== '!' + expected && !(separated && text === '!end ' + expected.slice(3)))
+    const callable = expected === 'endfunction' || expected === 'endprocedure' || legacy;
+    const alias = callable && text === '!end ' + expected.slice(3);
+    if (text !== '!' + expected && !alias && !(legacy && text === '!enddefine'))
       throw new ProgramReadError('Block closer takes no arguments.', closer);
     index++;
   }
@@ -118,12 +122,16 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
    * https://plantuml.com/preprocessing */
   function readCallable(text: string, row: ReaderLine, depth: number): CallableDefinition {
     const declaration = callableDeclaration.exec(text)!;
-    const kind = declaration[2] as 'function' | 'procedure';
+    const declared = declaration[2] as 'function' | 'procedure' | 'definelong';
+    const kind = declared === 'definelong' ? 'macro' : declared;
     const header = /^\s+(\$?[A-Za-z_]\w*)\s*/.exec(text.slice(declaration[0].length));
     if (!header) throw new ProgramReadError('Expected a callable name and parameter list.', row);
     const opening = declaration[0].length + header[0].length;
-    if (text[opening] !== '(') throw new ProgramReadError('Expected a callable parameter list.', row);
-    const { parameters, end } = readParameters(text, row, opening);
+    const hasParameters = text[opening] === '(';
+    if (!hasParameters && kind !== 'macro') throw new ProgramReadError('Expected a callable parameter list.', row);
+    if (!hasParameters && opening < text.length)
+      throw new ProgramReadError('Expected a callable name and parameter list.', row);
+    const { parameters, end } = hasParameters ? readParameters(text, row, opening) : { parameters: [], end: opening };
     const tail = text.slice(end).trim();
     const body: ProgramNode[] = [];
     if (tail) {
@@ -132,13 +140,16 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
       const location = sourceSpanLocation(row.origins, start) ?? row.location;
       body.push({ kind: 'statement', row: { raw: tail, location, origins: sliceSourceSpans(row.origins, start, start + tail.length) } });
     } else {
-      const closer = 'end' + kind;
-      readInto(body, [closer], depth + 1);
+      const closer = 'end' + declared;
+      // PlantUML Preprocessing, “Migration notes”. A long macro is a
+      // normal source block and a zero-argument invocation still has ().
+      // https://plantuml.com/preprocessing
+      readInto(body, kind === 'macro' ? [closer, 'enddefine'] : [closer], depth + 1);
       close(row, closer);
     }
     const flags = declaration[1]!.trim().split(/\s+/);
     return { kind, row, name: header[1]!, parameters, final: flags.includes('final'),
-      unquoted: flags.includes('unquoted'), body };
+      unquoted: kind === 'macro' || flags.includes('unquoted'), body };
   }
 
   function readInto(output: ProgramNode[], endings: readonly string[], depth: number): void {
@@ -176,7 +187,7 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
         readInto(body, ['endwhile'], depth + 1);
         close(row, 'endwhile');
         output.push({ kind: 'while', row, expression: text.slice(6).trim(), body });
-      } else if (name === 'function' || name === 'procedure') {
+      } else if (name === 'function' || name === 'procedure' || name === 'definelong') {
         output.push(readCallable(text, row, depth));
       } else if (name === 'foreach') {
         const body: ProgramNode[] = [];

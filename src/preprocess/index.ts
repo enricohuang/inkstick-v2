@@ -42,7 +42,10 @@ export const preprocessingCapabilities = {
     form: '!procedure ... !endprocedure', invocation: ['standalone source row', 'inline source emission', '%invoke_procedure'],
     reference: 'docs/preprocess-procedures.md',
   },
-  legacyMacros: { form: '!define NAME(PARAMETERS) TEXT', reference: 'docs/preprocess-macros.md' },
+  legacyMacros: {
+    forms: ['!define NAME(PARAMETERS) TEXT', '!definelong ... !enddefinelong'],
+    reference: 'docs/preprocess-macros.md',
+  },
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
   receipts: ['log', 'dump_memory', 'assert'],
