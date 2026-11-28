@@ -1,22 +1,28 @@
 import { rememberAuthoring } from './authoring-context.js';
+import { preprocessText, preprocessTextAsync, type AsyncPreprocessOptions, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
+import { locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
 import { splitStructuralPages } from './text-source-pages.js';
 import { compileStructural, structuralFamily, type StructuralTextFamily } from './text-structural.js';
 import { compileSequence } from './text-sequence.js';
 import { compileWorkflow, workflowFamily } from './text-workflow.js';
 import { extractSourceEnvelopes, locateSourceEnvelope } from './source-wrappers.js';
 import { withSourceContext } from './diagnostics.js';
-import { sourceLines, type TextCompilation } from './text-source.js';
+import { scopedReaderText, sourceLines, type TextCompilation } from './text-source.js';
 
 export { sourceLines, sourceLocation, type SourceMap, type TextDiagramInput, type TextCompilation } from './text-source.js';
 export const maxTextLength = 200_000;
 
-export function compileText(source: string): TextCompilation {
+type TextTransport = ReturnType<typeof extractSourceEnvelopes>;
+type ReadyText = { ok: true; transport: TextTransport; lines: string[] };
+type FailedText = Extract<TextCompilation, { ok: false }>;
+
+function readSingleText(source: string, sourceName?: string): ReadyText | FailedText {
   if (source.length > maxTextLength) {
     return { ok: false, diagnostics: [{
       severity: 'error', code: 'text-size', path: '$', message: `Diagram text exceeds ${maxTextLength} characters.`,
     }] };
   }
-  const transport = extractSourceEnvelopes(source);
+  const transport = extractSourceEnvelopes(source, sourceName);
   if (transport.diagnostics.some(row => row.severity === 'error'))
     return { ok: false, diagnostics: transport.diagnostics };
   const lines = sourceLines(source);
@@ -28,8 +34,17 @@ export function compileText(source: string): TextCompilation {
       location: transport.documents[1]!.start,
     }, lines),
   ] };
+  return { ok: true, transport, lines };
+}
+
+function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult, options?: AsyncPreprocessOptions): TextCompilation {
+  const { transport, lines } = ready;
   const document = transport.documents[0]!;
-  const split = splitStructuralPages(document.source);
+  if (outcome) outcome = rootPreprocessed(outcome, source, options?.sourceName);
+  if (outcome?.ok === false) return { ok: false, diagnostics: [...transport.diagnostics, ...outcome.diagnostics] };
+  const expanded = outcome?.value;
+  const reader = expanded ? readerSource(expanded.source, options) : document.source;
+  const split = splitStructuralPages(reader);
   if (split) {
     const diagnostic = 'error' in split ? split.error : {
       severity: 'error' as const, code: 'text-unsupported', path: '$',
@@ -37,15 +52,42 @@ export function compileText(source: string): TextCompilation {
       hint: 'Use compileDocumentSet/parseDocumentSet and renderDocuments. CLI/MCP collect structural pages automatically.',
       location: split.pages[1]!.start,
     };
-    const located = locateSourceEnvelope({ ok: false, diagnostics: [diagnostic] }, document, lines);
+    const rejected = { ok: false as const, diagnostics: [diagnostic] };
+    const located = expanded ? locatePreprocessed(rejected, expanded, source, options?.sourceName)
+      : locateSourceEnvelope(rejected, document, lines);
     return { ok: false, diagnostics: [...transport.diagnostics, ...located.diagnostics] };
   }
-  const compiled = compileTextBody(document.source);
+  const compiled = compileTextBody(reader);
+  if (expanded) {
+    const located = locatePreprocessed(compiled, expanded, source, options?.sourceName);
+    const diagnostics = [...transport.diagnostics, ...expanded.diagnostics, ...located.diagnostics];
+    if (!compiled.ok) return { ok: false, diagnostics };
+    rememberAuthoring(compiled.input, source, reader, 0, sourceLines(reader).length);
+    return { ...compiled, ...located, diagnostics, preprocessed: expanded };
+  }
   if (compiled.ok) rememberAuthoring(compiled.input, source, document.source, document.lineOffset, lines.length);
   if (!transport.wrapped) return compiled;
   const located = locateSourceEnvelope(compiled, document, lines);
   const diagnostics = [...transport.diagnostics, ...located.diagnostics];
   return compiled.ok ? { ...compiled, sourceMap: located.sourceMap, diagnostics } : { ok: false, diagnostics };
+}
+
+export function compileText(source: string, options?: PreprocessOptions): TextCompilation {
+  const ready = readSingleText(source, options?.sourceName);
+  if (!ready.ok) return ready;
+  const { source: reader, lineOffset } = ready.transport.documents[0]!;
+  const expanded = usesPreprocessor(reader, options)
+    ? preprocessText(scopedReaderText(reader, lineOffset, ready.lines.length), options) : undefined;
+  return lowerText(source, ready, expanded, options);
+}
+
+export async function compileTextAsync(source: string, options?: AsyncPreprocessOptions): Promise<TextCompilation> {
+  const ready = readSingleText(source, options?.sourceName);
+  if (!ready.ok) return ready;
+  const { source: reader, lineOffset } = ready.transport.documents[0]!;
+  const expanded = usesPreprocessor(reader, options)
+    ? await preprocessTextAsync(scopedReaderText(reader, lineOffset, ready.lines.length), options) : undefined;
+  return lowerText(source, ready, expanded, options);
 }
 
 /** Read one body after envelope transport has been resolved. */

@@ -1,5 +1,5 @@
 import type { DiagramMetadata } from './image-metadata.js';
-import { sourceLines } from './text-source.js';
+import { scopedReaderText } from './text-source.js';
 
 type DocumentIdentity = DiagramMetadata['document'];
 interface AuthoringContext {
@@ -18,10 +18,7 @@ export function rememberAuthoring(
     source, document,
     // Blank out other envelopes rather than relocating this one's reader input.
     // Delay padding until export so many documents can share one source packet.
-    expandedSource: () => {
-      const rows = sourceLines(reader);
-      return '\n'.repeat(offset) + rows.join('\n') + '\n'.repeat(Math.max(0, lineCount - offset - rows.length));
-    },
+    expandedSource: () => scopedReaderText(reader, offset, lineCount),
   });
 }
 

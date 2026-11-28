@@ -45,3 +45,24 @@ The pinned policy uses the first wrapped body of a local include and emits
 a warning when it ignores a selector. Explicit subpart selectors remain
 active. [PlantUML Sources, Include with identifier](https://plantuml.com/sources) ·
 [PlantUML Preprocessing, Including files](https://plantuml.com/preprocessing)
+
+## Compile or render with a resolver
+
+Pass the same options to `compileText`, `parseText` or `validate` to expand
+a single diagram before interpreting UML notation. Use `compileTextAsync`,
+`parseTextAsync` or `validateAsync` with a promise-based resolver. For
+rendering, supply a synchronous resolver under `preprocess`. Parse using
+the async entry point first when rendering with a promise-based resolver.
+
+```js
+import { createMemoryIncludeResolver, renderSvg } from '@inkstick/core';
+
+const include = createMemoryIncludeResolver({ 'locker.ink': 'class Locker' });
+const svg = await renderSvg('!include locker.ink\nclass Ticket\nLocker -- Ticket', {
+  preprocess: { include },
+});
+```
+
+Compiler diagnostics identify the original module and include chain. A
+metadata-enabled render preserves the original root source and the
+expanded source consumed during that render.

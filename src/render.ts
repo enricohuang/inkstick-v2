@@ -30,7 +30,7 @@ export interface RenderResult {
 
 export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
   const source = input instanceof GraphBuilder || input instanceof SequenceBuilder || input instanceof TimingBuilder ? input.build() : input;
-  const { ok, diagram, diagnostics } = validate(source);
+  const { ok, diagram, diagnostics } = validate(source, options.preprocess);
   if (!ok || !diagram) throw new DiagramError(diagnostics);
   const renderer = options.renderer ?? 'inkstick';
   const metadata: DiagramMetadata | undefined = options.metadata ? {

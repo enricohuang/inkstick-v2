@@ -1,37 +1,62 @@
 import { DiagramError, withSourceContext, type Diagnostic } from './diagnostics.js';
 import type { Diagram } from './model.js';
-import { compileText, sourceLines, sourceLocation } from './text.js';
+import { compileText, compileTextAsync, sourceLines, sourceLocation, type TextCompilation } from './text.js';
+import type { AsyncPreprocessOptions, PreprocessOptions } from './preprocess/types.js';
 import { validateModel, type ValidationResult } from './validate.js';
 
 /** Share physical source locations with consumers that add semantic diagnostics. */
-export function validateSource(input: string): {
+export function validateSource(input: string, options?: PreprocessOptions) {
+  return validateCompiled(input, compileText(input, options), options?.sourceName);
+}
+
+function validateCompiled(input: string, compiled: TextCompilation, sourceName?: string): {
   result: ValidationResult;
   locate: (diagnostics: readonly Diagnostic[]) => Diagnostic[];
 } {
-  const compiled = compileText(input);
   if (!compiled.ok) return {
     result: { ok: false, diagnostics: compiled.diagnostics },
     locate: diagnostics => [...diagnostics],
   };
   const result = validateModel(compiled.input);
-  const lines = sourceLines(input);
+  const excerpts = new Map<string, string[]>();
   const locate = (diagnostics: readonly Diagnostic[]) => diagnostics.map(diagnostic => {
     const location = diagnostic.location ?? sourceLocation(compiled.sourceMap, diagnostic.path);
-    return withSourceContext({ ...diagnostic, location }, lines);
+    const file = location?.file ?? sourceName ?? '<input>';
+    if (!excerpts.has(file)) excerpts.set(file, sourceLines(compiled.preprocessed?.sources[file] ?? input));
+    return withSourceContext({ ...diagnostic, location,
+      ...(location?.expansionTrace && { expansionTrace: location.expansionTrace }),
+    }, excerpts.get(file)!);
   });
   return { result: { ...result, diagnostics: locate([...compiled.diagnostics, ...result.diagnostics]) }, locate };
 }
 
-export function validate(input: unknown): ValidationResult {
-  return typeof input === 'string' ? validateSource(input).result : validateModel(input);
+export function validate(input: unknown, options?: PreprocessOptions): ValidationResult {
+  return typeof input === 'string' ? validateSource(input, options).result : validateModel(input);
 }
 
-export function parseDiagram(input: unknown): Diagram {
-  const result = validate(input);
+export async function validateAsync(input: unknown, options?: AsyncPreprocessOptions): Promise<ValidationResult> {
+  return typeof input === 'string'
+    ? validateCompiled(input, await compileTextAsync(input, options), options?.sourceName).result
+    : validateModel(input);
+}
+
+function requireDiagram(result: ValidationResult): Diagram {
   if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics);
   return result.diagram;
 }
 
-export function parseText(source: string): Diagram {
-  return parseDiagram(source);
+export function parseDiagram(input: unknown, options?: PreprocessOptions): Diagram {
+  return requireDiagram(validate(input, options));
+}
+
+export async function parseDiagramAsync(input: unknown, options?: AsyncPreprocessOptions): Promise<Diagram> {
+  return requireDiagram(await validateAsync(input, options));
+}
+
+export function parseText(source: string, options?: PreprocessOptions): Diagram {
+  return parseDiagram(source, options);
+}
+
+export function parseTextAsync(source: string, options?: AsyncPreprocessOptions): Promise<Diagram> {
+  return parseDiagramAsync(source, options);
 }

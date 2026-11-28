@@ -1,3 +1,4 @@
+import type { PreprocessOptions } from '../preprocess/types.js';
 import type { Options } from 'roughjs/bin/core.js';
 import { excalidrawTextMetrics, inkstickTextMetrics, type TextMetrics } from './text.js';
 import { generateRoughOptions } from './vendor/excalidraw.js';
@@ -8,6 +9,7 @@ export type RendererName = typeof rendererNames[number];
 export interface RenderOptions {
   renderer?: RendererName;
   metadata?: boolean;
+  preprocess?: PreprocessOptions;
 }
 
 export interface PrimitiveGeometry {
