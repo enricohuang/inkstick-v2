@@ -207,6 +207,12 @@ the link. Use `[[{Tooltip}]]` for a hover hint. Run
 `npm run examples -- class-url-directives`.
 [Class URL directives](../examples/class-url-directives.ink) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+Put a whole-element `[[URL]]` after its name or alias, before the
+member body. A quoted label can contain a separate inline link.
+Class stereotype groups can accompany a whole-element link. Run
+`npm run examples -- class-url-suffixes`.
+[Class URL suffixes](../examples/class-url-suffixes.ink)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

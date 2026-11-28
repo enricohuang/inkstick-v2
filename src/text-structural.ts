@@ -21,7 +21,7 @@ import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { readClassifierLabels } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifiedClassArrow, qualifierCaptionPattern } from './text-qualified-association.js';
 import { isPortDeclaration, portSourceIdentity, portSourceName, readPortDeclaration } from './text-ports.js';
-import { readSourceUrlDirective } from './text-hyperlinks.js';
+import { declarationHyperlinkOpening, readDeclarationHyperlink, readSourceUrlDirective } from './text-hyperlinks.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
@@ -35,6 +35,9 @@ const elementNames = 'class|object|package|interface|enum|datatype|component|art
 const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i');
 const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})`, 'id');
 const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})`, 'id');
+const reverseAliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})\\s+as\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
+const quotedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
+const descriptionOpening = /^(?:node|usecase|actor|rectangle)\s|^(?:\[|\(|:[^:])/i;
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'd');
 const portRelationship = new RegExp(
@@ -66,9 +69,16 @@ function structuralRelationship(value: string): RegExpExecArray | null {
   return captioned?.groups?.leftCaption || captioned?.groups?.rightCaption ? captioned : null;
 }
 
-function structuralDeclaration(value: string) {
+function elementLinkOpening(value: string): number | undefined {
+  if (value.includes('[[') && (declarationHead.test(value) || descriptionOpening.test(value)))
+    return declarationHyperlinkOpening(value);
+}
+
+function structuralDeclaration(value: string, linked = false) {
   const named = aliasedElement.exec(value);
-  const match = named ?? bareElement.exec(value);
+  const reverse = linked ? reverseAliasedElement.exec(value) : null;
+  const quoted = linked && !named && !reverse ? quotedElement.exec(value) : null;
+  const match = named ?? reverse ?? quoted ?? bareElement.exec(value);
   if (!match) return;
   const kind = match[2]!.toLowerCase();
   const labels = ['class', 'object', 'interface', 'enum', 'datatype'].includes(kind)
@@ -76,15 +86,28 @@ function structuralDeclaration(value: string) {
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? match[0].length;
   const suffix = value.slice(end).trimStart();
+  const unquotedAlias = linked && !named && !reverse && !quoted ? /^as\s+\S/.exec(suffix) : null;
+  if (unquotedAlias) return { issue: {
+    offset: value.length - suffix.length + unquotedAlias[0].length - 1,
+    message: 'This declaration needs one quoted display name.',
+    hint: 'Quote either the display name or the name in the reverse alias form.',
+  } };
   if (suffix && suffix[0] !== '{') {
     if (labels?.groups.length) return { issue: { offset: value.length - suffix.length, message: 'Unexpected text after the stereotype group.' } };
     return;
   }
   const nameSlot = named ? 4 : 3;
+  const labelSlot = reverse ? 4 : named || quoted ? 3 : undefined;
+  const label = labelSlot === undefined ? undefined : match[labelSlot]?.replace(/\\(["\\])/g, '$1');
+  if (linked && label === '') return { issue: {
+    offset: match.indices![labelSlot!]![0] - 1,
+    message: 'Element names cannot be empty.',
+    hint: 'Use a nonempty display name.',
+  } };
   return {
-    kind, id: match[nameSlot]!, nameColumn: match.indices![nameSlot]![0],
+    kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label: named?.[3]?.replace(/\\(["\\])/g, '$1'), labelColumn: named?.indices![3]?.[0], groups: labels?.groups ?? [],
+    label, labelColumn: labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0], groups: labels?.groups ?? [],
   };
 }
 
@@ -124,6 +147,8 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       continue;
     }
     const declaration = declarationHead.exec(value);
+    const opening = elementLinkOpening(value);
+    const declarationPrefix = opening === undefined ? value : value.slice(0, opening).trimEnd();
     const keyword = declaration?.[1]?.toLowerCase();
     if (keyword && ['class', 'enum', 'datatype'].includes(keyword)) return 'class';
     if (keyword === 'state') return 'state';
@@ -131,11 +156,11 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       interfaceOnly = true;
       continue;
     }
-    if (deploymentDeclaration.test(value)) {
+    if (deploymentDeclaration.test(declarationPrefix)) {
       deployment = true;
       continue;
     }
-    if (readUseCaseDeclaration(value)?.kind === 'usecase') {
+    if (readUseCaseDeclaration(declarationPrefix)?.kind === 'usecase') {
       useCase = true;
       continue;
     }
@@ -155,7 +180,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // outgoing messages” (https://plantuml.com/sequence-diagram).
     if (/^\[(?:-{1,2}>{1,2}|<{1,2}-{1,2})\]$/.test(value) && (sequenceContext ??= lines.some(line =>
       /^\s*(?:participant|alt|opt|loop|par|break|critical|ref\s+over)(?:\s|$)/i.test(line)))) continue;
-    if (keyword === 'component' || componentDeclaration.test(value) || link?.left?.startsWith('[') || link?.right?.startsWith('[')) {
+    if (keyword === 'component' || componentDeclaration.test(declarationPrefix) || link?.left?.startsWith('[') || link?.right?.startsWith('[')) {
       component = true;
       continue;
     }
@@ -321,7 +346,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
   for (let index = 0; index < lines.length; index++) {
     const raw = lines[index]!;
-    const value = raw.trim();
+    let value = raw.trim();
     if (!value || (!body && value.startsWith("'"))) continue;
     const location = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
     const fail = (message: string, hint: string, details: Partial<Diagnostic> = {}): TextCompilation => ({
@@ -508,6 +533,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
+    const opening = !connection && !member ? elementLinkOpening(value) : undefined;
+    const elementUrl = opening === undefined ? undefined
+      : readDeclarationHyperlink(value, opening, offset => ({ ...location, column: location.column + offset }));
+    if (elementUrl && 'issue' in elementUrl) return fail(elementUrl.issue.message, elementUrl.issue.hint, elementUrl.issue);
+    if (elementUrl) value = elementUrl.statement;
+    const bindElementLink = (index: number) => {
+      if (!elementUrl) return;
+      nodes[index]!.link = elementUrl.link;
+      sourceMap[`nodes.${index}.link`] = elementUrl.location;
+    };
     const redeclaration = (id: string, previous: NodeKind | 'json', at: SourceLocation) => fail(
       `This declaration cannot replace the earlier ${previous} identity of "${id}".`,
       'Declare the intended kind before its first use, or use a different alias; only compatible classifier kinds can replace one another.',
@@ -579,6 +614,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (useCase) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
       const index = declare(useCase.kind, id, false, useCase.tail, location, useCase.label);
+      bindElementLink(index);
       if (useCase.label !== undefined) {
         const at = { ...location, column: location.column + useCase.offset };
         sourceMap[`nodes.${index}.label`] = at;
@@ -608,6 +644,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const environment = keyword!.toLowerCase() === 'node' && stereotype === 'executionEnvironment';
       const kind = keyword!.toLowerCase() === 'artifact' ? 'artifact' : environment ? 'execution-environment' : 'device';
       const index = declare(kind, id, false, tail, location, label);
+      bindElementLink(index);
       const node = nodes[index]!;
       const labelColumns = deployed.indices![2];
       if (label && labelColumns) {
@@ -630,7 +667,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (bracket) {
       const label = bracket[1]!;
       const id = bracket[2] ?? sourceNameId(label);
-      declare('component', id, false, bracket[3], location, label);
+      bindElementLink(declare('component', id, false, bracket[3], location, label));
       if (id !== label && !bracket[2]) nodes[ids.get(id)!]!.qualifiedName ??= [label];
       continue;
     }
@@ -647,6 +684,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         return redeclaration(id, 'json', { ...location, column: location.column + (circle.indices![2]?.[0] ?? circle.indices![3]?.[0] ?? 3) });
       const kind = type === 'component' ? 'provided-interface' : 'interface';
       const index = addNode(id, location, label, kind);
+      bindElementLink(index);
       declaredNodes.add(index);
       const node = nodes[index]!;
       node.kind = kind;
@@ -664,13 +702,17 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       continue;
     }
-    const declaration = structuralDeclaration(value);
-    if (declaration?.issue) return fail(declaration.issue.message, 'Write one or more <<label>> groups before the member body.', {
-      location: { ...location, column: location.column + declaration.issue.offset },
-      ...(declaration.issue.unsupported && { code: 'text-unsupported' }),
-    });
+    const declaration = structuralDeclaration(value, elementUrl !== undefined);
+    if (declaration?.issue) {
+      const { issue } = declaration;
+      return fail(issue.message, 'hint' in issue ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
+        location: { ...location, column: location.column + issue.offset },
+        ...('unsupported' in issue && issue.unsupported && { code: 'text-unsupported' }),
+      });
+    }
     if (declaration) {
-      const { id, label, labelColumn, nameColumn, tail, groups } = declaration;
+      const { label, labelColumn, nameColumn, tail, groups } = declaration;
+      const id = declaration.quotedIdentity ? sourceNameId(declaration.id) : declaration.id;
       if (portNames.has(id)) return fail(`Element alias "${id}" conflicts with a port alias.`,
         'Use a distinct alias or an explicit qualified element name.', { location: { ...location, column: location.column + nameColumn } });
       const prior = ids.get(id);
@@ -683,8 +725,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           'Use a class interface view for contract members.', { code: 'text-unsupported' });
         kind = 'provided-interface';
       }
-      const index = declare(kind, id, declaration.abstract, tail, location, label);
+      const display = type === 'package' && kind === 'package' && label !== undefined && !declaration.quotedIdentity ? id : label;
+      const index = declare(kind, id, declaration.abstract, tail, location, display);
+      bindElementLink(index);
       if (labelColumn !== undefined) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + labelColumn };
+      if (declaration.quotedIdentity && id !== declaration.id) {
+        const node = nodes[index]!;
+        node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], declaration.id];
+        sourceMap[`nodes.${index}.qualifiedName`] = { ...location, column: location.column + nameColumn };
+      }
       if (groups.length) {
         const node = nodes[index]!;
         const key = `nodes.${index}`;

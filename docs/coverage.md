@@ -42,6 +42,8 @@ Classifiers and Objects can carry [ordered stereotype labels](../examples/classi
 after their source name or alias.
 Compact [URL directives](../examples/class-url-directives.ink) link
 an earlier declaration or reference and record the updating source location.
+[Declaration URL suffixes](../examples/class-url-suffixes.ink) provide
+the whole-element link on the declaration itself.
 
 Sequence text supports participant declarations and aliases, implicit participants,
 and ordinary synchronous, asynchronous and reply arrows. See

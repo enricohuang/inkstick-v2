@@ -78,3 +78,35 @@ export function readSourceUrlDirective(value: string, at: SourceColumn):
   if (tail) return fail(value.length - tail.length, `Unexpected text "${tail}".`, 'End the URL directive after the hyperlink.');
   return { target: token, targetAt: at(start), link: parsed.link, linkAt: at(linkStart) };
 }
+
+/** PlantUML “Using Hyperlinks”, Hyperlinks in class diagrams. A declaration
+ * suffix belongs to the whole element. Links inside a delimited caption
+ * remain display markup. A member body introduces its own text grammar.
+ * https://plantuml.com/link */
+export function declarationHyperlinkOpening(value: string): number | undefined {
+  const tokens = /"(?:[^"\\]|\\.)*"|<<.*?>>|\[(?!\[)[^\[\]]*\]|\([^()]*\)|^:[^:]+:|<<|"|\[\[|\{/g;
+  for (const match of value.matchAll(tokens)) {
+    const token = match[0];
+    if (token === '{' || token === '"' || token === '<<') return;
+    if (token !== '[[') continue;
+    const prior = value[match.index - 1];
+    if (!prior || /[\s"\]>):]/.test(prior)) return match.index;
+    return;
+  }
+}
+
+export function readDeclarationHyperlink(value: string, start: number, at: SourceColumn) {
+  const parsed = readSourceHyperlink(value, start, at);
+  if ('issue' in parsed) return parsed;
+  const tail = value.slice(parsed.end).trimStart();
+  const after = value.length - tail.length;
+  const duplicate = declarationHyperlinkOpening(tail);
+  if (duplicate !== undefined) return hyperlinkIssue(at, after + duplicate,
+    'A declaration has two element links.', 'Supply one whole-element URL suffix.');
+  if (tail && tail[0] !== '{' && !tail.startsWith('<<')) return hyperlinkIssue(at, after,
+    `Unexpected text "${tail}".`, 'Put the URL after the source name or alias and before the member body.');
+  // Parse the remainder with the usual declaration grammar. Padding
+  // retains offsets for any later stereotype or open member body.
+  const statement = (value.slice(0, start) + ' '.repeat(parsed.end - start) + value.slice(parsed.end)).trimEnd();
+  return { statement, location: at(start), link: parsed.link };
+}
