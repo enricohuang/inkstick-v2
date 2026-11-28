@@ -50,6 +50,7 @@ const usage = `Inkstick — declarative UML diagrams
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
     Use --time-zone NAME for preprocessing and Timing dates (default UTC).
     Use --locale NAME for preprocessing dates and --now MILLISECONDS to set the preprocessing clock.
+    Use --random-seed NUMBER to set the preprocessing random stream (default 23).
     Use -DNAME=VALUE for an initial string and --verbose to print memory receipts.
   inkstick extract <file.svg|file.png|file.excalidraw> [-o source.ink] [--expanded|--model|--json]
   inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
@@ -213,6 +214,7 @@ async function main(): Promise<void> {
       'time-zone': { type: 'string' },
       locale: { type: 'string' },
       now: { type: 'string' },
+      'random-seed': { type: 'string' },
       define: { type: 'string', short: 'D', multiple: true },
       verbose: { type: 'boolean', short: 'v' },
       format: { type: 'string' },
@@ -368,7 +370,7 @@ async function main(): Promise<void> {
     }
     return;
   }
-  const runtimeFlags = ['time-zone', 'locale', 'now'] as const;
+  const runtimeFlags = ['time-zone', 'locale', 'now', 'random-seed'] as const;
   const runtimeFlag = runtimeFlags.find(flag => values[flag] !== undefined);
   const localPreprocess = values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
     values.define !== undefined || runtimeFlag !== undefined;
@@ -382,6 +384,7 @@ async function main(): Promise<void> {
     ...(runtimeFlag && { runtime: {
       timeZone: values['time-zone'], locale: values.locale,
       now: values.now === undefined ? undefined : Number(values.now),
+      seed: values['random-seed'] === undefined ? undefined : Number(values['random-seed']),
     } }),
     ...(values.define && { variables: Object.fromEntries(values.define.map(definition => {
       const equals = definition.indexOf('=');

@@ -89,6 +89,17 @@ test('MCP expands clock calls with the same injected locale and instant as the S
   assert.equal(response.structuredContent.model.events[0].label, '1710064800 Sonntag 06:00:00.123');
 });
 
+test('MCP uses the supplied seed for integer sampling and preserves its diagnostics', async () => {
+  const diagram = 'A -> B: %random(1, %intval("12") + 1)';
+  const runtime = { seed: 91 };
+  const result = await call('render', { diagram, format: 'svg', preprocess: { runtime } });
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(result.structuredContent.model, parseText(diagram, { runtime }));
+  const invalid = await call('validate', { diagram: 'A -> B: %random("12")', preprocess: { runtime } });
+  assert.equal(invalid.structuredContent.ok, false);
+  assert.match(invalid.structuredContent.diagnostics[0].message, /%intval/);
+});
+
 test('structural pages can come from a module and output selection keeps original identity', async () => {
   const source='!include views.ink';
   const first=await call('render',{diagram:source,format:'svg',preprocess:supplied});

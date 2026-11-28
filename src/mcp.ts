@@ -53,6 +53,7 @@ const preprocessingInput = z.strictObject({
   variables: z.record(z.string().min(1).max(8000), z.json()).optional(),
   runtime: z.strictObject({
     now: z.number().int().min(-8_640_000_000_000_000).max(8_640_000_000_000_000).optional(),
+    seed: z.number().int().min(1).max(2_147_483_647).optional(),
     locale: z.string().max(256).optional(), timeZone: z.string().max(256).optional(),
   }).optional(),
 });

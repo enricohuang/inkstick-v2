@@ -364,6 +364,9 @@ and legacy display syntax. [PlantUML Creole](https://plantuml.com/creole)
 East Asian Width data under the Unicode License v3, with a Western policy for
 ambiguous characters. [Pinned data and notice](third_party/unicode/PROVENANCE.md)
 
+Preprocessing integer conversion uses Unicode 15.0.0 decimal digits.
+[Pinned decimal data and notice](third_party/unicode/DECIMAL-DIGITS.md)
+
 The default renderer uses Kalam by Indian Type Foundry. See the full
 [third-party notices](THIRD_PARTY_NOTICES.md) for sources and licenses.
 

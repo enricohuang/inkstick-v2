@@ -171,6 +171,13 @@ The `atxt` and `utxt` format names follow the public
 [PlantUML ASCII Art guide](https://plantuml.com/ascii-art). Cell rendering
 uses Inkstick's own drawing implementation.
 
+## Unicode decimal digits
+
+Preprocessing integer conversion uses the Basic Multilingual Plane
+decimal digit blocks from the Unicode 15.0.0 Character Database. The
+source data and extraction are recorded with the complete notice.
+[Pinned decimal data](third_party/unicode/DECIMAL-DIGITS.md) · [Unicode License v3](third_party/unicode/LICENSE.txt)
+
 ## Inkstick Mono
 
 The bundled Inkstick Mono is derived from IBM Plex Mono Regular. Copyright

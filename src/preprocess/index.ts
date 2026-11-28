@@ -3,7 +3,7 @@ import { sourceLines } from '../text-source.js';
 import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { expandSourceLine } from './expansion.js';
-import { evaluateScalar, ExpressionFailure, truth } from './scalar-expression.js';
+import { evaluateScalar, ExpressionFailure, sourceFunctionNames, truth } from './scalar-expression.js';
 import { readProgram, type ProgramNode } from './program.js';
 import { PreprocessRuntime, runtimeBuiltinNames } from './runtime.js';
 import { displayValue } from './json-values.js';
@@ -29,7 +29,7 @@ export const preprocessingCapabilities = {
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
   control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
-  builtins: [...runtimeBuiltinNames],
+  builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
   receipts: ['log', 'dump_memory', 'assert'],
   limits: { defaults, maximum },
   reference: 'docs/preprocessing.md',

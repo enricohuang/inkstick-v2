@@ -1,5 +1,7 @@
-import { displayValue, type SourceValue } from './json-values.js';
-import { ExpressionFailure } from './scalar-expression.js';
+import { JsonReadError } from '../json-reader.js';
+import { ExpressionFailure } from './expression-failure.js';
+import { maximumSourceInteger, minimumSourceInteger } from './integers.js';
+import { displayValue, parseSourceJson, type SourceValue } from './json-values.js';
 import type { PreprocessValue } from './types.js';
 
 const namePattern = /^\$?[A-Za-z_]\w*$/;
@@ -12,15 +14,29 @@ export class VariableScope {
   constructor(input: Readonly<Record<string, PreprocessValue>> = {}) {
     for (const [name, value] of Object.entries(input)) {
       if (!namePattern.test(name)) throw new ExpressionFailure('Invalid initial variable name.', 0);
-      let snapshot: PreprocessValue;
+      let supplied: PreprocessValue;
+      let encoded: string;
       try {
-        snapshot = structuredClone(value);
-        if (typeof snapshot === 'number' && !Number.isFinite(snapshot)) throw new TypeError('Non-finite number');
-        if (typeof JSON.stringify(snapshot) !== 'string') throw new TypeError('Invalid JSON value');
+        supplied = structuredClone(value);
+        if (typeof supplied === 'number' && !Number.isFinite(supplied)) throw new TypeError('Non-finite number');
+        encoded = JSON.stringify(supplied);
+        if (typeof encoded !== 'string') throw new TypeError('Invalid JSON value');
       } catch {
         throw new ExpressionFailure('Initial variables require finite, acyclic JSON data.', 0);
       }
-      this.set(name, snapshot);
+      // A top-level signed integer behaves like a direct assignment.
+      // Numbers inside a supplied object or array keep JSON provenance.
+      if (typeof supplied === 'number' && Number.isInteger(supplied) &&
+          supplied >= minimumSourceInteger && supplied <= maximumSourceInteger) {
+        this.set(name, supplied);
+        continue;
+      }
+      try {
+        this.set(name, parseSourceJson(encoded));
+      } catch (error) {
+        if (!(error instanceof JsonReadError)) throw error;
+        throw new ExpressionFailure(error.message, 0, error.workLimit);
+      }
     }
   }
 

@@ -1,5 +1,6 @@
 import { JsonReadError } from '../json-reader.js';
 import { ExpressionFailure } from './expression-failure.js';
+import { parseSourceInteger, sourceInteger as integer } from './integers.js';
 import { displayValue, JsonNumber, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 
@@ -27,15 +28,11 @@ export function truth(value: SourceValue): boolean {
 
 const sourceFunctions: Readonly<Record<string, number>> = {
   '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%str2json': 1, '%boolval': 1, '%get_variable_value': 1,
+  '%intval': 1,
 };
 
+export const sourceFunctionNames = Object.keys(sourceFunctions);
 export const isSourceFunction = (name: string): boolean => isRuntimeFunction(name) || Object.hasOwn(sourceFunctions, name);
-
-function integer(value: number, offset: number): number {
-  if (!Number.isInteger(value) || value < -2_147_483_648 || value > 2_147_483_647)
-    throw new ExpressionFailure('Integer is outside the signed 32-bit preprocessing range.', offset);
-  return value || 0;
-}
 
 function binary(op: Operator, left: SourceValue, right: SourceValue, offset: number): SourceValue {
   if (op === '&&' || op === '||') return Number(op === '&&' ? truth(left) && truth(right) : truth(left) || truth(right));
@@ -209,6 +206,7 @@ function evaluateSourceExpression(
         if (args.length !== sourceFunctions[name])
           throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
         const value = args[0] && evaluate(args[0]);
+        if (name === '%intval') return parseSourceInteger(displayValue(value!), at);
         if (name === '%str2json') {
           try {
             return parseSourceJson(displayValue(value!));

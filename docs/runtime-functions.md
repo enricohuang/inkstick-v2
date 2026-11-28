@@ -1,4 +1,4 @@
-# Preprocessing clock and calendar
+# Preprocessing runtime functions
 
 `%now()` returns signed 32-bit epoch seconds. It uses the same clock sample
 as every implicit `%date()` call in that expansion, including calls in
@@ -40,3 +40,25 @@ two-zone example.
 The explicit seconds argument takes an authored integer. Strings and
 JSON numbers use epoch zero. Express seconds as an integer literal,
 `%now()`, an assigned integer, or integer arithmetic.
+
+## Seeded sampling
+
+`%random()` returns zero or one. With one argument it samples from zero
+up to the exclusive maximum. With two it uses the given minimum and
+exclusive maximum. The interval width must be positive and at most
+2,147,483,647. Convert a string or JSON number to an authored integer
+with `%intval(value)`. Its decimal syntax allows an ASCII sign and
+Unicode Basic Multilingual Plane decimal digits.
+[PlantUML Preprocessing](https://plantuml.com/preprocessing) · [Unicode decimal data](../third_party/unicode/DECIMAL-DIGITS.md)
+
+Set `runtime.seed` or CLI `--random-seed` to reproduce the random stream.
+An expansion and its includes share a single stream. Independent
+documents reset it from the supplied seed, which defaults to 23.
+
+```sh
+npm run examples -- runtime-sampling
+node dist/cli.js compile examples/runtime-sampling.ink --random-seed 91
+```
+
+The [inspection slots](../examples/runtime-sampling.ink) example samples
+four times. Each draw is independent, so a slot can appear more than once.

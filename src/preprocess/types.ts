@@ -21,6 +21,8 @@ export type PreprocessValue = string | number | boolean | null | PreprocessValue
 export interface PreprocessRuntimeOptions extends CalendarOptions {
   /** Epoch milliseconds sampled once per expansion when omitted. */
   now?: number;
+  /** Independent seeded stream, reset at each source document. */
+  seed?: number;
 }
 
 export interface PreprocessOptions {
