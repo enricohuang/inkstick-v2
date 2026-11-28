@@ -2,7 +2,8 @@ import { createRequire } from 'node:module';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
 import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
-import type { TextFormat } from '../model.js';
+import { svgBackgroundPaint } from './svg-background-paint.js';
+import type { BackgroundPaint, TextFormat } from '../model.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { richSvg } from './rich-svg.js';
 
@@ -26,7 +27,9 @@ export class Canvas {
   private readonly parts: string[] = [];
   private readonly usedFaces = new Map<string, TextMetrics>();
 
-  constructor(private readonly backend: RenderingBackend, private readonly seed: number) {}
+  constructor(
+    private readonly backend: RenderingBackend, private readonly seed: number, private readonly pageBackground?: BackgroundPaint,
+  ) {}
 
   private options(key: string, geometry: PrimitiveGeometry, paint: Options = {}): Options {
     return this.backend.roughOptions({
@@ -185,10 +188,12 @@ export class Canvas {
   svg(width: number, height: number): string {
     // Embedding the measured font makes the layout portable across viewers.
     const { family, embeddedFont } = this.backend.text;
+    const surface = svgBackgroundPaint(this.pageBackground ?? paper.background);
+    const definitions = surface.definition ? `<defs>${surface.definition}</defs>\n` : '';
     const extra = [...this.usedFaces.values()].map(face =>
       `@font-face{font-family:'${face.family}';src:url(data:font/ttf;base64,${face.embeddedFont}) format('truetype')}`).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
       `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}${extra}</style>\n` +
-      `<rect width="100%" height="100%" fill="${paper.background}"/>\n${this.parts.join('\n')}\n</svg>\n`;
+      definitions + `<rect width="100%" height="100%" fill="${surface.fill}"/>\n${this.parts.join('\n')}\n</svg>\n`;
   }
 }

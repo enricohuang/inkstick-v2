@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Warehouse handoff",
+  "pageStyle": {
+    "background": {
+      "kind": "linear-gradient",
+      "from": "#eef6ff",
+      "to": "#d4eadb",
+      "direction": "diagonal-down"
+    }
+  },
+  "nodes": [
+    { "id": "Parcel", "kind": "class" },
+    { "id": "Receipt", "kind": "class" }
+  ],
+  "edges": [
+    { "from": "Parcel", "to": "Receipt", "kind": "association", "label": "produces" }
+  ]
+}

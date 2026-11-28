@@ -290,6 +290,8 @@ exports vector paths and bundled glyph outlines at print size. The [PDF example]
 combines measured vector views with embedded fonts. The [Visio XML example](docs/vdx-export.md)
 exports editable paths at the measured drawing size. The [TikZ example](docs/latex-export.md)
 exports measured paths for a standalone TeX file or an embedded picture.
+The [page background example](docs/page-backgrounds.md) sets shared literal
+and gradient paints from canonical JSON.
 
 ## Attribution
 

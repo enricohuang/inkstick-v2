@@ -618,7 +618,7 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
 export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceLayout, options: RenderOptions = {}) {
   const backend = getRenderingBackend(options.renderer, diagram.textFormat);
   const document = documentLayout(diagram, layout, backend.text);
-  const canvas = new Canvas(backend, diagram.seed);
+  const canvas = new Canvas(backend, diagram.seed, diagram.pageStyle?.background);
   paintSequence(diagram, layout, document, canvas, backend.text);
   const { width, height } = document;
   return { svg: canvas.svg(width, height), width, height, layout, document };

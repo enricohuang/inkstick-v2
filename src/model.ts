@@ -191,6 +191,20 @@ export const ColorSchema = z.union([
   z.string().regex(/^#(?:[0-9a-fA-F]|[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/,
     'Use a lowercase CSS color name or #RGB, #RRGGBB, #RRGGBBAA, or a one-digit gray shorthand.'),
 ]);
+export const LinearGradientSchema = z.strictObject({
+  kind: z.literal('linear-gradient'),
+  from: ColorSchema,
+  to: ColorSchema,
+  direction: z.enum(['horizontal', 'vertical', 'diagonal-down', 'diagonal-up']),
+}).meta({ id: 'LinearGradient' });
+export type LinearGradient = z.infer<typeof LinearGradientSchema>;
+export const BackgroundPaintSchema = z.union([ColorSchema, LinearGradientSchema]).meta({ id: 'BackgroundPaint' });
+export type BackgroundPaint = z.infer<typeof BackgroundPaintSchema>;
+export const PageStyleSchema = z.strictObject({
+  background: BackgroundPaintSchema.optional(),
+}).meta({ id: 'PageStyle' });
+export type PageStyle = z.infer<typeof PageStyleSchema>;
+
 export const ExportPagesSchema = z.strictObject({
   columns: z.number().int().positive().max(2147483647),
   rows: z.number().int().positive().max(2147483647),
@@ -226,6 +240,7 @@ const common = {
   theme: z.literal('paper').default('paper'),
   seed: z.number().int().min(1).max(2147483647).default(23),
   exportOptions: ExportOptionsSchema.optional(),
+  pageStyle: PageStyleSchema.optional(),
 };
 
 export const GraphSchema = z.strictObject({

@@ -361,7 +361,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const backend = getRenderingBackend(options.renderer, diagram.textFormat);
   const layout = await placeGraph(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
-  const canvas = new Canvas(backend, diagram.seed);
+  const canvas = new Canvas(backend, diagram.seed, diagram.pageStyle?.background);
   paintGraph(diagram, layout, document, canvas);
   const { width, height } = document;
   return { svg: canvas.svg(width, height), width, height, layout, document };

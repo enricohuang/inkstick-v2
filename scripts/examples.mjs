@@ -8,6 +8,7 @@ const examples = new Map([
   ['activity-swimlanes', 'activity-swimlanes.json'],
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],
+  ['page-background', 'page-background.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

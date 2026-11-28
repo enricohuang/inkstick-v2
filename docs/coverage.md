@@ -203,3 +203,6 @@ editable vector paths, bundled glyph outlines and opt-in source metadata.
 
 [LaTeX and TikZ export](latex-export.md) emits physical vector paths and
 bundled outlined glyphs in a standalone document or embeddable picture.
+
+[Page backgrounds](page-backgrounds.md) accept literal colors or two-stop
+gradients across every canonical family, including alpha stops and tiles.

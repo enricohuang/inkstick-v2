@@ -431,3 +431,7 @@ logical pages and physical tiles. CLI and `inkstick_render` accept
 `format: "latex"` for a standalone document and `"latex:nopreamble"`
 for an embeddable picture. Keep the TeX resource and its returned PNG
 files at the declared relative locations. [LaTeX guide](latex-export.md)
+
+Set `pageStyle.background` to change the full page surface. Use a CSS color
+or a two-stop `linear-gradient` with a direction and two colors. See the
+[page background example](page-backgrounds.md).
