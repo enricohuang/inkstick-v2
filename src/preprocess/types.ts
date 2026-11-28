@@ -2,6 +2,7 @@ import type { Diagnostic, SourceLocation, SourceSpan, SourceLog } from '../diagn
 import type { CalendarOptions } from '../calendar.js';
 import type { SourceLibrary } from './archive-library.js';
 import type { AsyncLibraryResolver, LibraryResolver } from './library-resolvers.js';
+import type { SourceValue } from './json-values.js';
 
 export const includeBehaviors = ['documented', 'plantuml-1.2026.8'] as const;
 export type IncludeBehavior = typeof includeBehaviors[number];
@@ -16,9 +17,12 @@ export type SourceRequest = IncludeRequest | LibraryRequest;
 export type SourceResource = IncludeSource | SourceLibrary;
 export type SourceWork<T> = Generator<SourceRequest, T, SourceResource | undefined>;
 export type ReadSourceResource = (target: string, required?: boolean) => SourceWork<IncludeSource | undefined>;
+export type BoundSourceFunction = (args: readonly SourceValue[]) => SourceWork<SourceValue>;
 export interface SourceResourceContext {
   file?: string;
   read: ReadSourceResource;
+  hasFunction: (name: string) => boolean;
+  bindFunction: (name: string, argumentCount: number, at: number) => BoundSourceFunction | undefined;
 }
 
 export interface PreprocessLimits {

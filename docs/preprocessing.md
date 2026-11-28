@@ -335,6 +335,11 @@ node dist/cli.js compile examples/preprocess-json-patch.ink
 
 [PlantUML Preprocessing JSON, %json_set and %json_merge](https://plantuml.com/preprocessing-json)
 
+## Reuse computed values
+
+Use [return functions](preprocess-functions.md) to reuse an expression
+with positional arguments across statements in the same source envelope.
+
 ## Check and inspect preprocessing
 
 Use `!assert CONDITION` or `!assert CONDITION : MESSAGE_EXPRESSION` to

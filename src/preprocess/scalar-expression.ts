@@ -227,8 +227,13 @@ function* evaluateSourceExpression(
             throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
           return scalar.apply(yield* evaluateArguments(args), at);
         }
-        if (!isSourceFunction(name))
-          throw new ExpressionFailure(`Unknown preprocessing function ${name}.`, at);
+        if (!isSourceFunction(name)) {
+          if (!context.hasFunction(name))
+            throw new ExpressionFailure(`Preprocessing function ${name} is not implemented or defined.`, at, true);
+          const call = context.bindFunction(name, args.length, at);
+          if (!call) throw new ExpressionFailure(`No matching ${name} signature for these arguments.`, at);
+          return yield* call(yield* evaluateArguments(args));
+        }
         if (args.length !== sourceFunctions[name])
           throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
         const value = args[0] && (yield* evaluate(args[0]));

@@ -29,19 +29,29 @@ export function* expandSourceLine(
   let copied = 0;
   const names = /[\$%]?[A-Za-z_]\w*/g;
   for (let token = names.exec(row.raw); token; token = names.exec(row.raw)) {
-    const name = token[0];
+    let name = token[0];
     if (token.index > 0 && !/^[\$%]/.test(name) && /[\w$%]/.test(row.raw[token.index - 1]!)) continue;
     let offset = token.index;
     let value = lookup(name);
-    const call = isSourceFunction(name) && row.raw[names.lastIndex] === '(';
+    const tight = row.raw[names.lastIndex] === '(';
+    let call = tight && (isSourceFunction(name) || context.hasFunction(name));
     if (value === undefined && !call && /^[\$%]/.test(name)) {
-      value = lookup(name.slice(1));
-      offset++;
+      const bare = name.slice(1);
+      value = lookup(bare);
+      const bareCall = tight && context.hasFunction(bare);
+      if (value !== undefined || bareCall) {
+        name = bare;
+        offset++;
+        call = bareCall;
+      }
     }
     if (value === undefined && !call) continue;
     if (call || value !== null && typeof value === 'object' && !(value instanceof JsonString || value instanceof JsonInteger)) {
       try {
-        const reference = yield* evaluateSourceReference(row.raw.slice(offset), lookup, step, runtime, context);
+        const reference = yield* evaluateSourceReference(row.raw.slice(offset), lookup, step, runtime, {
+          ...context,
+          bindFunction: (name, count, at) => context.bindFunction(name, count, offset + at),
+        });
         value = reference.value;
         names.lastIndex = offset + reference.end;
       } catch (error) {

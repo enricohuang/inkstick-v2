@@ -11,7 +11,7 @@ export class VariableScope {
   #size = 0;
   #work = 0;
 
-  constructor(input: Readonly<Record<string, PreprocessValue>> = {}) {
+  constructor(input: Readonly<Record<string, PreprocessValue>> = {}, private readonly global?: VariableScope) {
     for (const [name, value] of Object.entries(input)) {
       if (!namePattern.test(name)) throw new ExpressionFailure('Invalid initial variable name.', 0);
       let supplied: PreprocessValue;
@@ -40,15 +40,27 @@ export class VariableScope {
     }
   }
 
-  get(name: string): SourceValue | undefined {
-    return this.#values.get(name)?.value;
+  /** A called function can see globals and its own parameters. Its caller's
+   * local parameters stay in the caller, even during a recursive call.
+   * PlantUML Preprocessing, “Local variables”. https://plantuml.com/preprocessing */
+  frame(): VariableScope {
+    return new VariableScope({}, this.global ?? this);
   }
 
-  set(name: string, value: SourceValue): void {
+  get(name: string): SourceValue | undefined {
+    return this.#values.has(name) ? this.#values.get(name)!.value : this.global?.get(name);
+  }
+
+  set(name: string, value: SourceValue, mode?: string): void {
+    if (this.global && (mode === 'global' || (mode !== 'local' && !this.#values.has(name) && this.global.#values.has(name)))) {
+      this.global.set(name, value);
+      return;
+    }
     const characters = displayValue(value).length;
     if (characters > 200_000) throw new ExpressionFailure('Variable data exceeds 200000 characters.', 0, true);
-    this.#work += characters;
-    if (this.#work > 10_000_000) throw new ExpressionFailure('Cumulative variable data exceeds 10000000 characters.', 0, true);
+    const budget = this.global ?? this;
+    budget.#work += characters;
+    if (budget.#work > 10_000_000) throw new ExpressionFailure('Cumulative variable data exceeds 10000000 characters.', 0, true);
     const previous = this.#values.get(name);
     if (!previous && this.#values.size >= 1000) throw new ExpressionFailure('Variable scope exceeds 1000 entries.', 0, true);
     const size = this.#size - (previous?.characters ?? 0) + characters;
@@ -58,10 +70,13 @@ export class VariableScope {
   }
 
   describe(): string[] {
-    return [...this.#values.keys()].sort().map(name => `global ${name} = ${displayValue(this.#values.get(name)!.value)}`);
+    const scope = this.global ? 'local' : 'global';
+    const own = [...this.#values.keys()].sort().map(name => `${scope} ${name} = ${displayValue(this.#values.get(name)!.value)}`);
+    return this.global ? [...this.global.describe(), ...own] : own;
   }
 
   delete(name: string): void {
+    this.global?.delete(name);
     this.#size -= this.#values.get(name)?.characters ?? 0;
     this.#values.delete(name);
   }

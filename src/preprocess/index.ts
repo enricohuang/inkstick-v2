@@ -4,9 +4,9 @@ import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } fr
 import { IncludeSelectionError, selectIncludedSource } from './includes.js';
 import { expandSourceLine } from './expansion.js';
 import { evaluateScalar, ExpressionFailure, sourceFunctionNames, truth } from './scalar-expression.js';
-import { readProgram, type ProgramNode } from './program.js';
+import { readProgram, type ProgramNode, type ReturnFunction } from './program.js';
 import { PreprocessRuntime, runtimeBuiltinNames } from './runtime.js';
-import { displayValue } from './json-values.js';
+import { displayValue, type SourceValue } from './json-values.js';
 import { VariableScope } from './variables.js';
 import { webIncludeLimits } from './web.js';
 import { ArchiveError, archiveLimits } from '../archive.js';
@@ -33,6 +33,7 @@ export const preprocessingCapabilities = {
   includes: ['include', 'includeurl', 'include_once', 'include_many', 'includesub'],
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
   control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
+  functions: { forms: ['!function ... !endfunction', 'inline !return'], scope: 'independent local frame' },
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
   receipts: ['log', 'dump_memory', 'assert'],
@@ -59,6 +60,9 @@ class PreprocessFailure extends Error {
 }
 
 class AsyncResolverRequired extends Error {}
+class FunctionReturn {
+  constructor(readonly value: SourceValue) {}
+}
 
 const firstToken = ({ raw, location }: ReaderLine): SourceLocation => ({
   ...location, column: location.column + raw.length - raw.trimStart().length,
@@ -118,6 +122,8 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
   const diagnostics: Diagnostic[] = [];
   const logs: PreprocessedSource['logs'] = [];
   let variables: VariableScope;
+  const functions = new Map<string, ReturnFunction>();
+  let activeFunction: ReturnFunction | undefined;
   let runtime: PreprocessRuntime;
   const seen = new Set<string>();
   const pinned = options.includeBehavior === 'plantuml-1.2026.8';
@@ -213,16 +219,52 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     }
   }
 
-  const resourceContext = (row: ReaderLine, trace: SourceLocation[]): SourceResourceContext => ({
+  /** PlantUML Preprocessing, “Return function” and “Local variables”.
+   * The interpreter suspends at a resource lookup even inside a call. Keep
+   * the active frame and return to its exact caller after completion.
+   * https://plantuml.com/preprocessing */
+  function* invoke(
+    definition: ReturnFunction, args: readonly SourceValue[], row: ReaderLine, trace: SourceLocation[], at: number,
+  ): SourceWork<SourceValue> {
+    tick(row, trace);
+    const caller = origin(row, at);
+    if (trace.length >= limits.callDepth)
+      return failure('Preprocessing call depth exceeded.', caller, trace, 'text-unsupported',
+        'Remove recursive call cycles or reduce call depth.');
+    const callTrace = [...trace, caller];
+    const callingScope = variables;
+    const callingFunction = activeFunction;
+    variables = variables.frame();
+    activeFunction = definition;
+    try {
+      for (const [index, name] of definition.parameters.entries()) variables.set(name, args[index]!, 'local');
+      yield* execute(definition.body, callTrace);
+    } catch (error) {
+      if (error instanceof FunctionReturn) return error.value;
+      throw error;
+    } finally {
+      variables = callingScope;
+      activeFunction = callingFunction;
+    }
+    return failure(`Function ${definition.name} reached its end without !return.`, firstToken(definition.row), callTrace);
+  }
+
+  const resourceContext = (row: ReaderLine, trace: SourceLocation[], start = 0): SourceResourceContext => ({
     file: row.location.file,
     read: (target, required) => readResource(target, row, trace, required),
+    hasFunction: name => functions.has(name),
+    bindFunction: (name, count, at) => {
+      const definition = functions.get(name);
+      if (definition?.parameters.length !== count) return;
+      return args => invoke(definition, args, row, trace, start + at);
+    },
   });
 
   function* interpolate(row: ReaderLine, start: number, trace: SourceLocation[]) {
     try {
       return yield* expandSourceLine(
         { raw: row.raw.slice(start), location: origin(row, start), origins: sliceSourceSpans(row.origins, start, row.raw.length) },
-        trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime, resourceContext(row, trace),
+        trace, lookup, limits.outputCharacters, () => tick(row, trace), runtime, resourceContext(row, trace, start),
       );
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
@@ -233,8 +275,8 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
   function* evaluate(row: ReaderLine, text: string, offset: number, trace: SourceLocation[], definedOnly = false) {
     try {
       const defined = (name: string) => lookup(name) !== undefined;
-      return yield* evaluateScalar(text, definedOnly ? name => Number(defined(name)) : lookup,
-        () => tick(row, trace), runtime, resourceContext(row, trace), defined);
+      return yield* evaluateScalar(text, definedOnly ? name => Number(defined(name) || functions.has(name)) : lookup,
+        () => tick(row, trace), runtime, resourceContext(row, trace, offset), defined);
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
       return failure(error.message, origin(row, offset + error.offset), trace,
@@ -272,6 +314,12 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     for (const node of nodes) {
       const { row } = node, token = firstToken(row);
       tick(row, trace);
+      if (node.kind === 'function') {
+        if (!functions.has(node.name) && functions.size >= 1000)
+          return failure('Callable registry exceeds 1000 names.', token, trace, 'text-unsupported');
+        functions.set(node.name, node);
+        continue;
+      }
       if (node.kind === 'conditional') {
         if (node.implicit) warn('text-if-end', 'The diagram envelope closes this preprocessing conditional implicitly.',
           'Add !endif before @enduml for an explicit balanced block.', token, trace);
@@ -310,7 +358,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       }
       const trimmed = row.raw.trim();
       const start = row.raw.length - row.raw.trimStart().length;
-      const assignment = /^!\s*(?:(?:global|local)\s+)?(\$?[A-Za-z_]\w*)\s*(\?=|=)(?!=)\s*(.*)$/ds.exec(trimmed);
+      const assignment = /^!\s*(?:(global|local)\s+)?(\$?[A-Za-z_]\w*)\s*(\?=|=)(?!=)\s*(.*)$/ds.exec(trimmed);
       const definition = /^!define\s+(\$?[A-Za-z_]\w*)(?![\w(])(.*)$/d.exec(trimmed);
       const undefine = /^!undef\s+(\$?[A-Za-z_]\w*)$/.exec(trimmed);
       const log = /^!log(?![A-Za-z0-9_])\s*(.*)$/d.exec(trimmed);
@@ -324,9 +372,9 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       let name: string | undefined;
       try {
         if (assignment) {
-          const [, key, operator, value] = assignment;
+          const [, mode, key, operator, value] = assignment;
           if (operator === '?=' && lookup(key!) !== undefined) continue;
-          variables.set(key!, yield* evaluate(row, value!, start + assignment.indices![3]![0], trace));
+          variables.set(key!, yield* evaluate(row, value!, start + assignment.indices![4]![0], trace), mode);
           continue;
         }
         // PlantUML Preprocessing, “Including Subpart”. A whole document
@@ -338,11 +386,17 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
           continue;
         }
         if (trimmed === '!endsub') continue;
+        if (/^!return(?![A-Za-z0-9_])/.test(trimmed)) {
+          if (!activeFunction) return failure('!return is only valid in a return function.', token, trace);
+          const expression = trimmed.slice(7).trim();
+          throw new FunctionReturn(yield* evaluate(row, expression, expressionStart(row, expression), trace));
+        }
         if (definition) {
-          variables.set(definition[1]!, definition[2]!.trimStart());
+          variables.set(definition[1]!, definition[2]!.trimStart(), 'global');
           continue;
         }
         if (undefine) {
+          functions.delete(undefine[1]!);
           variables.delete(undefine[1]!);
           continue;
         }
@@ -367,6 +421,11 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
           continue;
         }
         if (!statement) {
+          if (activeFunction) {
+            if (trimmed && !trimmed.startsWith('//'))
+              return failure('Return functions cannot emit diagram text.', token, []);
+            continue;
+          }
           const output = yield* expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace),
             runtime, resourceContext(row, trace));
           for (const expanded of output) {

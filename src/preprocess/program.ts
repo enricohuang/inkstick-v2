@@ -1,4 +1,4 @@
-import { sourceSpanLocation } from '../diagnostics.js';
+import { sliceSourceSpans, sourceSpanLocation } from '../diagnostics.js';
 import { logicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 
 interface Branch {
@@ -8,8 +8,17 @@ interface Branch {
   body: ProgramNode[];
 }
 
+export interface ReturnFunction {
+  kind: 'function';
+  row: ReaderLine;
+  name: string;
+  parameters: string[];
+  body: ProgramNode[];
+}
+
 export type ProgramNode =
   | { kind: 'statement'; row: ReaderLine }
+  | ReturnFunction
   | { kind: 'conditional'; row: ReaderLine; branches: Branch[]; implicit: boolean }
   | { kind: 'while'; row: ReaderLine; expression: string; body: ProgramNode[] }
   | { kind: 'foreach'; row: ReaderLine; name: string; expression: string; body: ProgramNode[] };
@@ -21,10 +30,14 @@ export class ProgramReadError extends SourceReadError {
   }
 }
 
-const command = (row: ReaderLine | undefined) => /^!([A-Za-z][\w]*)(?=\s|$)/.exec(row?.raw.trim() ?? '')?.[1] ?? '';
+const command = (row: ReaderLine | undefined) => {
+  const text = row?.raw.trim() ?? '';
+  if (text === '!end function') return 'endfunction';
+  return /^!([A-Za-z][\w]*)(?=\s|$)/.exec(text)?.[1] ?? '';
+};
 const initialCondition = new Set(['if', 'ifdef', 'ifndef']);
 const branchesEnd = ['elseif', 'else', 'endif'];
-const strayClosers = new Set(['else', 'elseif', 'endif', 'endwhile', 'endfor']);
+const strayClosers = new Set(['else', 'elseif', 'endif', 'endwhile', 'endfor', 'endfunction']);
 
 /** PlantUML Preprocessing, “Conditions” and “While loop”.
  * Close lexical blocks before running them. Earlier complete statements
@@ -49,8 +62,37 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
     const closer = rows[index];
     if (!closer || command(closer) !== expected)
       throw new ProgramReadError(`Unclosed preprocessing block; expected !${expected}.`, row);
-    if (closer.raw.trim() !== '!' + expected) throw new ProgramReadError('Block closer takes no arguments.', closer);
+    const text = closer.raw.trim();
+    if (text !== '!' + expected && !(expected === 'endfunction' && text === '!end function'))
+      throw new ProgramReadError('Block closer takes no arguments.', closer);
     index++;
+  }
+
+  /** PlantUML Preprocessing, “Return function”. An inline !return
+   * is a body row at its authored columns, just like a block body.
+   * https://plantuml.com/preprocessing */
+  function readFunction(text: string, row: ReaderLine, depth: number): ReturnFunction {
+    const header = /^!function\s+(\$?[A-Za-z_]\w*)\s*(\([^)]*\))?(.*)$/d.exec(text);
+    if (!header) throw new ProgramReadError('Invalid callable declaration.', row);
+    if (!header[2]) throw new ProgramReadError('Expected a callable parameter list.', row);
+    const list = header[2].slice(1, -1).trim();
+    const parameters = list ? list.split(',').map(parameter => parameter.trim()) : [];
+    if (parameters.some(parameter => !/^\$?[A-Za-z_]\w*$/.test(parameter)))
+      throw new ProgramReadError('Expected a parameter name.', row);
+    if (parameters.length > 64) throw new ProgramReadError('Call exceeds 64 arguments.', row, true);
+    if (new Set(parameters).size !== parameters.length) throw new ProgramReadError('Duplicate parameter name.', row);
+    const tail = header[3]!.trim();
+    const body: ProgramNode[] = [];
+    if (tail) {
+      if (!/^!return\s/.test(tail)) throw new ProgramReadError('Only a return function can use an inline !return.', row);
+      const start = row.raw.lastIndexOf(tail);
+      const location = sourceSpanLocation(row.origins, start) ?? row.location;
+      body.push({ kind: 'statement', row: { raw: tail, location, origins: sliceSourceSpans(row.origins, start, start + tail.length) } });
+    } else {
+      readInto(body, ['endfunction'], depth + 1);
+      close(row, 'endfunction');
+    }
+    return { kind: 'function', row, name: header[1]!, parameters, body };
   }
 
   function readInto(output: ProgramNode[], endings: readonly string[], depth: number): void {
@@ -88,6 +130,8 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
         readInto(body, ['endwhile'], depth + 1);
         close(row, 'endwhile');
         output.push({ kind: 'while', row, expression: text.slice(6).trim(), body });
+      } else if (name === 'function') {
+        output.push(readFunction(text, row, depth));
       } else if (name === 'foreach') {
         const body: ProgramNode[] = [];
         readInto(body, ['endfor'], depth + 1);
