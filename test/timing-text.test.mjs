@@ -159,3 +159,66 @@ test('unknown selectors and forward anchors identify the command that failed', (
     assert.deepEqual(result.diagnostics[0].location, { line: 2, column: 3 });
   }
 });
+
+test('message offsets share the cursor but neither endpoint moves it', () => {
+  const source = text('robust A', 'robust B', '@-2', 'A@+2 -> B@+4 : Request', 'A is Send', '@+8');
+  const diagram = parseText(source);
+  assert.deepEqual(diagram.messages, [{ from: { track: 'A', at: 0 }, to: { track: 'B', at: 2 }, label: 'Request' }]);
+  assert.equal(diagram.tracks[0].initial, 'Send');
+  assert.equal(diagram.startTime, -2);
+  assert.equal(diagram.duration, 8);
+});
+
+test('constraints resolve the target offset from their first endpoint', () => {
+  const source = text('robust A', 'robust B', '@B', '@2', 'A@-2<->@+7:{Wait}', '@-1 <-> @+6 : selected');
+  const diagram = parseText(source);
+  assert.deepEqual(diagram.constraints, [
+    { from: { track: 'A', at: -2 }, to: { track: 'A', at: 5 }, label: '{Wait}' },
+    { from: { track: 'B', at: -1 }, to: { track: 'B', at: 5 }, label: 'selected' },
+  ]);
+  assert.equal(diagram.startTime, -2);
+  assert.equal(diagram.duration, 7);
+});
+
+test('endpoint times expand the domain without manufacturing ruler ticks', () => {
+  const source = text('robust A', 'robust "Recipient" as B.two', 'manual time-axis', '@1 as :ready', 'A@-3->B.two@:ready+4:handoff');
+  const diagram = parseText(source);
+  assert.equal(diagram.startTime, -3);
+  assert.equal(diagram.duration, 8);
+  assert.deepEqual(diagram.timeTicks, [{ at: 1, label: 'ready' }]);
+  assert.equal(diagram.messages[0].to.track, diagram.tracks[1].id);
+});
+
+test('message endpoints and caption rows retain authored source columns', () => {
+  const source = text('robust A', 'robust B', '  A@0->B@+4:handoff\\ncomplete');
+  const result = compileText(source);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.sourceMap['messages.0.from.at'], { line: 3, column: 5 });
+  assert.deepEqual(result.sourceMap['messages.0.to.track'], { line: 3, column: 8 });
+  assert.deepEqual(result.sourceMap['messages.0.label.$display.1'], { line: 3, column: 22 });
+});
+
+test('invalid message heads and undeclared message ends report their own token', () => {
+  for (const [row, code, column] of [['A <- B', 'text-unsupported', 3], ['A -> Missing', 'text-syntax', 6],
+    ['A@next -> B : unknown time', 'text-syntax', 3]]) {
+    const result = compileText(text('robust A', 'robust B', row));
+    assert.equal(result.ok, false);
+    assert.equal(result.diagnostics[0].code, code);
+    assert.deepEqual(result.diagnostics[0].location, { line: 3, column });
+  }
+});
+
+test('the handoff example draws point arrows, duration lines, and a same-instant return', async () => {
+  const source = await readFile(new URL('../examples/timing-handoff.ink', import.meta.url), 'utf8');
+  assert.equal(parseText(source).messages.length, 3);
+  for (const renderer of ['inkstick', 'excalidraw']) {
+    const { layout, svg } = await render(source, { renderer });
+    assert.equal(layout.constraints.length, 1);
+    const loop = layout.messages[2];
+    assert.deepEqual(loop.from, loop.to);
+    assert.equal(loop.route.length, 5);
+    assert.ok(loop.route[1].x > loop.from.x && loop.route[3].y > loop.to.y);
+    assert.match(svg, /data-timing-message="2"/);
+    assert.match(svg, /data-timing-constraint="0"/);
+  }
+});

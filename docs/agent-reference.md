@@ -237,6 +237,14 @@ Point annotations use `{ "track": "id", "at": 3 }` endpoints. Use `messages` for
 cross-track arrows and `constraints` for duration captions. Run
 `npm run examples -- timing` for the [elevator timeline](../examples/timing.json).
 
+In compact source, `gate -> inspect@+1.5 : Check reset` sends a message from
+the current time to an offset on another track. For a duration on one track,
+write `gate@0 <-> @+8 : Reset window`. The second point in this constraint is
+eight units after its first point. A message uses the shared cursor for each
+relative endpoint. Both commands leave the shared cursor where it was.
+Run `npm run examples -- timing-handoff` for the
+[interlock handoff](../examples/timing-handoff.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

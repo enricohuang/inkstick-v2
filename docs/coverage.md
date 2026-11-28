@@ -177,6 +177,10 @@ tracks and define their state changes a track at a time. The ruler can show just
 the authored points or be hidden.
 [Backup pump handoff](../examples/timing-anchors.ink)
 
+Compact messages and same-track duration constraints use absolute or relative
+track endpoints. A message can return to its own track at the same instant.
+[Interlock handoff](../examples/timing-handoff.ink)
+
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer
 measures the captions and stacks intersecting labels when needed.

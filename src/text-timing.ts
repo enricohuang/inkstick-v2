@@ -7,21 +7,21 @@ import { TextPageStyles } from './text-page-style.js';
 import { opensClassifierMembers, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
 import { structuralDisplay } from './text-structural-ends.js';
 import { isTimingCoordinate, TextTimingCoordinates, timingAnchor } from './text-timing-coordinates.js';
+import { readTimingLink, timingTrackReference } from './text-timing-links.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 
 const modeWords = 'robust|concise|rectangle|binary|analog|clock';
 const signalHead = new RegExp('^(?:compact\\s+)?(?:' + modeWords + ')(?:\\s+(?![\\s<.>:\\[-]).*|$)', 'i');
 export const timingHeader = /^diagram\s+timing$/i;
 const displayToken = /"(?:[^"\\]|\\.)*"/.source;
-const trackReference = /[\p{L}_][\p{L}\p{N}_.-]*/u.source;
-const aliasToken = '(?:' + trackReference + '|\\d+(?:\\.\\d+)?)';
+const aliasToken = '(?:' + timingTrackReference + '|\\d+(?:\\.\\d+)?)';
 const trackDeclaration = new RegExp('^(compact\\s+)?(' + modeWords + ')\\s+(' + displayToken + '|' + aliasToken +
   ')(?:\\s+as\\s+(' + aliasToken + '))?$', 'diu');
 const assignment = /^(\S+)\s+is(?:\s+(.*))?$/di;
 const catalog = new RegExp('^(' + aliasToken + ')\\s+has\\s+(.*)$', 'diu');
 const catalogCaption = new RegExp('^(' + displayToken + ')\\s+as\\s+([^\\s,]+)$', 'di');
 const wholeDisplay = new RegExp('^' + displayToken + '$');
-const trackSelection = new RegExp('^@(' + trackReference + ')$', 'u');
+const trackSelection = new RegExp('^@(' + timingTrackReference + ')$', 'u');
 const cursorStatement = new RegExp('^@(\\S+)(?:\\s+as\\s+:(' + timingAnchor + '))?$', 'iu');
 const normalizedId = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const nonnegativeDecimal = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
@@ -180,6 +180,10 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
       continue;
     }
 
+    const link = readTimingLink(value, at, coordinates, selected, name => tracks.has(name), input, map);
+    if (link === 'handled') continue;
+    if (link) return fail(link.message, link.hint, link.code, { ...at, column: at.column + link.index });
+
     const selection = trackSelection.exec(value);
     if (selection) {
       if (!tracks.has(selection[1]!)) return fail(unknownTrack(selection[1]!), trackHint);
@@ -326,5 +330,11 @@ function lowerTracks(drafts: Map<string, TrackDraft>, input: TimingText, map: So
       if (caption) mapDisplay(map, path + '.states.' + index, caption);
     });
     input.tracks.push(track);
+  }
+  for (const links of [input.constraints, input.messages]) {
+    for (const link of links ?? []) {
+      link.from.track = drafts.get(link.from.track)!.track.id;
+      link.to.track = drafts.get(link.to.track)!.track.id;
+    }
   }
 }

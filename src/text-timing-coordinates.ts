@@ -5,9 +5,14 @@ const decimal = /(?:\d+(?:\.\d+)?|\.\d+)/.source;
 const number = new RegExp('^[+-]?' + decimal + '$');
 export const timingAnchor = /[\p{L}\p{N}_.]+/u.source;
 const anchored = new RegExp('^:(' + timingAnchor + ')([+-]' + decimal + ')?$', 'u');
+const coordinatePrefix = new RegExp('^(?::' + timingAnchor + '(?:[+-]' + decimal + ')?|[+-]?' + decimal + ')', 'u');
 
 export function isTimingCoordinate(value: string): boolean {
   return number.test(value) || anchored.test(value);
+}
+
+export function timingCoordinatePrefix(value: string): string | undefined {
+  return coordinatePrefix.exec(value)?.[0];
 }
 
 type CoordinateError = { code: 'text-syntax' | 'text-unsupported'; message: string; hint: string };

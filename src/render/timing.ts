@@ -33,6 +33,7 @@ interface TimingCaption {
   lines: string[];
   x: number;
   y: number;
+  route?: Point[];
 }
 
 interface TimingNoteLayout {
@@ -99,6 +100,14 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     list.push({ note, index });
     notesByTrack.set(note.track, list);
   }
+  const sameTrackMessages = new Map<string, number[]>();
+  for (const [index, event] of diagram.messages.entries()) {
+    if (event.from.track !== event.to.track) continue;
+    const list = sameTrackMessages.get(event.from.track) ?? [];
+    list.push(index);
+    sameTrackMessages.set(event.from.track, list);
+  }
+  const messageLoops = new Map<number, { y: number; lines: string[] }>();
   const notes: TimingNoteLayout[] = [];
   const notesFor = (track: string, position: TimingNote['position']) => {
     const boxes = (notesByTrack.get(track) ?? []).filter(item => item.note.position === position).map(({ note, index }) => {
@@ -147,6 +156,12 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
       box.anchor.y = valueY(timingValueAt(track, box.note.at), stateY, center);
       notes.push(box);
     }
+    for (const message of sameTrackMessages.get(track.id) ?? []) {
+      const label = diagram.messages[message]!.label;
+      const lines = label ? wrapMeasured(label, 160, text, 15) : [];
+      messageLoops.set(message, { y: y + 8, lines });
+      y += lines.length * LINE_HEIGHT + 26;
+    }
     const bottom = y;
     y += 28;
     return { id: track.id, top, bottom, caption, states, stateY, points, intervals, center,
@@ -174,7 +189,19 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     y = lineY + 14;
     return { ...band, y: lineY };
   });
-  const messages = diagram.messages.map(message => measureCaption(message, 160));
+  const messages = diagram.messages.map((message, index): TimingCaption => {
+    const loop = messageLoops.get(index);
+    if (!loop) return measureCaption(message, 160);
+    const from = point(message.from), to = point(message.to);
+    const floor = loop.y + loop.lines.length * LINE_HEIGHT + 8;
+    const sameInstant = from.x === to.x;
+    // A return to the same track needs room for its arrowhead even when
+    // both events occupy the same instant on the UML Timing axis.
+    const route = sameInstant
+      ? [from, { x: from.x + 32, y: from.y }, { x: from.x + 32, y: floor }, { x: to.x, y: floor }, to]
+      : [from, { x: from.x, y: floor }, { x: to.x, y: floor }, to];
+    return { from, to, route, lines: loop.lines, x: sameInstant ? from.x + 16 : (from.x + to.x) / 2, y: loop.y };
+  });
   const fractions = diagram.duration === 0 ? [0] : [0, 0.25, 0.5, 0.75, 1];
   const formatter = new Intl.NumberFormat('en', { maximumSignificantDigits: 10, useGrouping: false, notation: 'compact' });
   const automatic: TimingTick[] = fractions.map(fraction => ({
@@ -287,9 +314,9 @@ export function paintTiming(
       });
     }
     // UML 2.5.1 §17.11.1.1 places a message's endpoints on the corresponding lifelines.
-    for (const [index, { from, to, lines, x, y }] of layout.messages.entries()) {
+    for (const [index, { from, to, lines, x, y, route }] of layout.messages.entries()) {
       canvas.group(`data-timing-message="${index}"`, () => {
-        canvas.arrow([from, to], 'open', `timing:message:${index}`);
+        canvas.arrow(route ?? [from, to], 'triangle-filled', `timing:message:${index}`);
         lines.forEach((line, lineIndex) => canvas.text(line, x, y + lineIndex * LINE_HEIGHT, 15));
       });
     }
