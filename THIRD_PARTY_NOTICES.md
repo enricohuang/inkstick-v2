@@ -139,3 +139,10 @@ the original hash and the hash of a local transport repair that escapes
 one ampersand. The package includes these hashes and independently written
 TypeScript for the supported literal subset.
 [Normative Semantics model](https://www.omg.org/spec/FUML/20180501/fUML_Semantics.xmi)
+
+## Unicode East Asian Width
+
+Terminal cell measurement includes Wide and Fullwidth property ranges from
+the Unicode 17.0.0 Character Database. The original data, full license and
+extraction instructions are recorded in the
+[Unicode data provenance](third_party/unicode/PROVENANCE.md).

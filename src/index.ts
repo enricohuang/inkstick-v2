@@ -17,6 +17,7 @@ export { getRenderingBackend, rendererNames, type RendererName, type RenderOptio
 export type { DocumentLayout } from './render/document.js';
 export { layoutSequence, type SequenceLayout, type SequencePageBoundary, type SequencePageWindow } from './render/sequence.js';
 export { svgToPng } from './render/png.js';
+export { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalWidth } from './render/terminal-width.js';
 export { exportFormats, type ExportFormat } from './render/export-format.js';
 export {
   decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding,
