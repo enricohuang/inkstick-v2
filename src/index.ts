@@ -19,7 +19,8 @@ export { layoutSequence, type SequenceLayout, type SequencePageBoundary, type Se
 export { svgToPng } from './render/png.js';
 export { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalWidth } from './render/terminal-width.js';
 export {
-  iterateTextPages, renderText, renderTextPage, renderTextPages, textExportFormats,
+  iterateTextDocumentExports, iterateTextPages, renderText, renderTextDocuments, renderTextPage, renderTextPages,
+  textExportFormats, type TextDocumentExportOptions, type TextDocumentRenderResult,
   type TextExportFormat, type TextPage, type TextRenderOptions, type TextRenderResult,
 } from './render/text-export.js';
 export { exportFormats, type ExportFormat } from './render/export-format.js';

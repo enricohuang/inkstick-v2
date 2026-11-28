@@ -4,6 +4,7 @@ import { DiagramError, type Diagnostic } from '../diagnostics.js';
 import type { Diagram, SequenceDiagram } from '../model.js';
 import { sequenceHasPageTemplates, sequencePageDiagram } from '../sequence-pages.js';
 import type { RenderOptions } from './backend.js';
+import { planDocumentExports, type DocumentArtifact, type DocumentExportOptions, type DocumentExportPlan, type SourceDocumentIdentity } from './document-exports.js';
 import { documentLayout } from './document.js';
 import { planExportPages } from './export-pages.js';
 import { paintGraph, placeGraph } from './graph.js';
@@ -94,7 +95,7 @@ async function prepareDrawing(diagram: Diagram, format: TextExportFormat): Promi
     drawing(diagram, layout, format, (canvas, document) => paintGraph(diagram, layout, document, canvas)) };
 }
 
-export async function prepareTextScene(input: unknown, options: TextRenderOptions) {
+async function prepareTextScene(input: unknown, options: TextRenderOptions) {
   const format = options.format ?? 'utxt';
   if (!textExportFormats.includes(format)) throw new RangeError('Text export format must be atxt or utxt.');
   const source = input instanceof GraphBuilder || input instanceof SequenceBuilder || input instanceof TimingBuilder ? input.build() : input;
@@ -174,4 +175,45 @@ export async function renderTextPages(
     `Text export has ${scene.count} pages, above maxPages ${maximum}. Stream iterateTextPages or select renderTextPage.`,
   );
   return Array.from({ length: scene.count }, (_, index) => scene.page(index + 1));
+}
+
+
+export type TextDocumentExportOptions = Omit<DocumentExportOptions, 'format'> & TextRenderOptions;
+export type TextDocumentRenderResult = TextRenderResult & {
+  sourceDocument: SourceDocumentIdentity;
+  artifact: DocumentArtifact;
+};
+
+async function* renderTextPlan(plan: DocumentExportPlan, options: TextDocumentExportOptions): AsyncGenerator<TextDocumentRenderResult> {
+  plan.preflight();
+  let active: { id: string; scene: Awaited<ReturnType<typeof prepareTextScene>> } | undefined;
+  for (const { sourceDocument, artifact, page } of plan.descriptors()) {
+    const { id } = sourceDocument;
+    if (active?.id !== id) {
+      active = { id, scene: await prepareTextScene(plan.entry(id).diagram, options) };
+    }
+    const rendered = page === undefined ? active.scene.whole() : active.scene.page(page);
+    yield { ...rendered, sourceDocument, artifact };
+  }
+}
+
+export async function* iterateTextDocumentExports(
+  input: unknown, options: TextDocumentExportOptions = {},
+): AsyncGenerator<TextDocumentRenderResult> {
+  yield* renderTextPlan(planDocumentExports(input, { ...options, format: options.format ?? 'utxt' }), options);
+}
+
+export async function renderTextDocuments(
+  input: unknown, options: TextDocumentExportOptions & { maxExports?: number } = {},
+): Promise<TextDocumentRenderResult[]> {
+  const plan = planDocumentExports(input, { ...options, format: options.format ?? 'utxt' });
+  const count = options.page === undefined ? plan.count : 1;
+  const maximum = options.maxExports ?? 256;
+  if (!Number.isSafeInteger(maximum) || maximum < 1) throw new RangeError('maxExports must be a positive safe integer.');
+  if (count > maximum) throw new RangeError(
+    `Text document set has ${count} outputs, above maxExports ${maximum}. Stream iterateTextDocumentExports or select a document/page.`,
+  );
+  const outputs: TextDocumentRenderResult[] = [];
+  for await (const output of renderTextPlan(plan, options)) outputs.push(output);
+  return outputs;
 }

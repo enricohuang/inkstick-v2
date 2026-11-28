@@ -7,6 +7,10 @@ import { render, renderPageFromResult, type RenderResult } from '../render.js';
 import type { PageRenderResult } from './export-pages.js';
 import type { RenderOptions } from './backend.js';
 import { exportFormats, type ExportFormat } from './export-format.js';
+import { textExportFormats, type TextExportFormat } from './terminal-canvas.js';
+
+const documentFormats = [...exportFormats, ...textExportFormats] as const;
+type DocumentFormat = ExportFormat | TextExportFormat;
 
 export interface SourceDocumentIdentity {
   id: string;
@@ -17,7 +21,7 @@ export interface SourceDocumentIdentity {
   sourcePage?: SourcePage;
 }
 export interface DocumentExportOptions extends RenderOptions, Pick<DocumentSetTextOptions, 'sourceName'> {
-  format?: ExportFormat;
+  format?: DocumentFormat;
   pages?: 'auto' | 'all' | 'whole';
   document?: number | string;
   page?: number;
@@ -29,7 +33,7 @@ export interface DocumentArtifact {
   number: number;
   count: number;
   fileName: string;
-  format: ExportFormat;
+  format: DocumentFormat;
 }
 export interface DocumentExportDescriptor {
   sourceDocument: SourceDocumentIdentity;
@@ -64,7 +68,7 @@ const suffix = (number: number) => number === 0 ? '' : '_' + String(number).padS
 
 /** Sequence page breaks request image views. PNG also defaults to the grid. */
 export function hasAutomaticVisualPages(diagram: Diagram | undefined, format: string): boolean {
-  if (!diagram || (format !== 'svg' && format !== 'png')) return false;
+  if (!diagram || !['svg', 'png', ...textExportFormats].includes(format)) return false;
   if (diagram.type === 'sequence' && (sequencePageBreaks(diagram.events).length || sequenceHasPageTemplates(diagram))) return true;
   const grid = diagram.exportOptions?.pages;
   return format === 'png' && grid !== undefined && (grid.columns > 1 || grid.rows > 1);
@@ -74,13 +78,13 @@ export function hasAutomaticVisualPages(diagram: Diagram | undefined, format: st
 export class DocumentExportPlan {
   readonly count: number;
   readonly #selected: SelectedDocument[];
-  readonly #format: ExportFormat;
+  readonly #format: DocumentFormat;
   readonly #runs: NamingRun[];
 
   constructor(readonly documents: DocumentSet, readonly options: DocumentExportOptions = {}) {
     this.#format = options.format ?? 'svg';
-    if (!exportFormats.includes(this.#format))
-      throw new RangeError('Document format must be ' + exportFormats.join(', ') + '.');
+    if (!documentFormats.includes(this.#format))
+      throw new RangeError('Document format must be ' + documentFormats.join(', ') + '.');
     if (options.pages !== undefined && !['auto', 'all', 'whole'].includes(options.pages))
       throw new RangeError('Document pages must be auto, all or whole.');
     if ((this.#format === 'scxml' || this.#format === 'xmi') && options.pages === 'all')
@@ -97,7 +101,10 @@ export class DocumentExportPlan {
       const grid = diagram.exportOptions?.pages;
       const logical = diagram.type === 'sequence' && !semantic ? sequencePageBreaks(diagram.events).length + 1 : 1;
       const templated = diagram.type === 'sequence' && sequenceHasPageTemplates(diagram);
-      const whole = semantic || options.pages === 'whole' || (this.#format === 'svg' && logical === 1 && !templated &&
+      // In auto mode a standalone text document keeps its full surface.
+      // Whole output is also the SVG default until a logical view is required.
+      const defaultsWhole = this.#format === 'svg' || this.#format === 'atxt' || this.#format === 'utxt';
+      const whole = semantic || options.pages === 'whole' || (defaultsWhole && logical === 1 && !templated &&
         options.page === undefined && (options.pages ?? 'auto') === 'auto');
       const pages = whole ? 1 : logical * (grid ? grid.columns * grid.rows : 1);
       if (!Number.isSafeInteger(pages) || pages < 1)

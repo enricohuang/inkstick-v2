@@ -78,3 +78,17 @@ positions, numbering and active lifetimes. Each view resolves its own page
 title, header and footer. Explicit page grids visit rows down each column
 and cut at cell boundaries. A glyph that spans a grid cut is omitted from
 both tiles. Output reports selected page identity and terminal dimensions.
+
+## Export a named document set
+
+```sh
+node examples/terminal-documents.mjs
+```
+
+Use `iterateTextDocumentExports(source, { format: 'atxt' })` to stream named
+artifacts. Each result includes the canonical source document identity, an
+artifact name and its terminal text. Use `renderTextDocuments` for a bounded
+array. Automatic selection expands Sequence logical pages and keeps a
+standalone Class or other graph whole. Set `pages: 'all'` for physical grids,
+`document` for a named document, or `page` for one selected page. The
+[document-set naming rules](document-sets.md) govern suffixes and collisions.
