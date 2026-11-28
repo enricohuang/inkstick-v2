@@ -1,4 +1,5 @@
 import { TextPageStyles } from './text-page-style.js';
+import { hasDocumentAnnotations } from './document-annotations.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { closingReference, outsideReferenceBodies, participantIdentifier, readReferenceHeader } from './text-sequence-reference.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
@@ -85,6 +86,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   let ignoreNewpages = false;
   let opening: number | undefined;
   let closing: number | undefined;
+  let presentation: SourceLocation | undefined;
+  const recordPresentation = (location: SourceLocation) => {
+    if (opening !== undefined) presentation ??= location;
+  };
 
   const add = (id: string, location: SourceLocation, label?: string, kind?: Participant['kind']) => {
     const index = ids.get(id);
@@ -135,16 +140,20 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       continue;
     }
 
-
-    if (sizing.read(line, location)) continue;
+    if (sizing.read(line, location)) {
+      recordPresentation(location);
+      continue;
+    }
     const styleEnd = pageStyles.readBlock(index, location);
     if (styleEnd !== undefined) {
       if (pageStyles.error) return { ok: false, diagnostics: [...pageStyles.diagnostics, pageStyles.error] };
+      recordPresentation(location);
       index = styleEnd;
       continue;
     }
     if (!match && pageStyles.read(line, location)) {
       if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
+      recordPresentation(location);
       continue;
     }
     const annotationEnd = !match ? annotations.read(index, location) : undefined;
@@ -389,6 +398,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         hint: 'Remove the blank rows between @startuml and @enduml, or add diagram content. JSON/builders can use emptyView: true.',
       }, lines)],
     };
+    // PlantUML Common commands and Skinparam. A successfully read style
+    // or output size can fill an otherwise empty canvas. Use the first
+    // presentation row for navigation and keep visible headings separate.
+    // https://plantuml.com/commons
+    // https://plantuml.com/skinparam
+    else if (presentation && !ignoreNewpages && !mainframe.fields.mainframe && !hasDocumentAnnotations(annotations.fields))
+      sourceMap.emptyView = presentation;
   }
   return {
     ok: true, input: { version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,

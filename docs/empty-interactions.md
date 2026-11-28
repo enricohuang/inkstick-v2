@@ -22,3 +22,19 @@ interaction content. Ordinary annotations such as a title still form a
 valid document-only view through the existing annotation rules.
 
 [PlantUML Sources, wrapper syntax](https://plantuml.com/sources)
+
+## Apply presentation to an empty canvas
+
+```sh
+node dist/cli.js render examples/source-empty-presentation.ink \
+  --document CANVAS --metadata -o output/empty-presentation.svg
+```
+
+A closed envelope with supported page styles or output sizing can also
+produce an empty Sequence view. The example sets the page paint and bounds
+its output width. Blank lines around a valid presentation command are
+allowed. The first presentation command supplies the source location.
+Malformed styles and output sizes retain their diagnostics.
+
+[PlantUML Common commands, Zoom or Scale](https://plantuml.com/commons)
+[PlantUML Skinparam, Changing colors](https://plantuml.com/skinparam)
