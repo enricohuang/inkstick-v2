@@ -1415,6 +1415,25 @@
             "additionalProperties": false
           }
         },
+        "scale": {
+          "type": "object",
+          "properties": {
+            "units": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "pixels": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 2000
+            }
+          },
+          "required": [
+            "units",
+            "pixels"
+          ],
+          "additionalProperties": false
+        },
         "compact": {
           "type": "boolean"
         },

@@ -258,6 +258,12 @@ In JSON use `highlights` with `from`, `to`, and optional `label` and `style`.
 Run `npm run examples -- timing-windows` for the
 [pump acceptance windows](../examples/timing-windows.ink).
 
+`scale 5 as 70 pixels` assigns 70 plot pixels to five timing units and
+places automatic ruler ticks every five units from the window start.
+The export sizing directive `scale 1.5` still scales the finished diagram.
+Run `npm run examples -- timing-scale` for the
+[bearing test phase](../examples/timing-scale.ink).
+
 For a Class, Interface, Enumeration or DataType box, use
 `templateParameters` for ordered display labels. Set `templateDisplay` to
 `inline` to attach the signature to the name. A node can override the

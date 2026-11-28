@@ -378,3 +378,58 @@ test('the runnable highlight example paints ordered underlays and measures inter
   assert.notEqual(layout.highlights[0].label.y, layout.highlights[1].label.y);
   assert.ok(layout.highlights.every(mark => mark.label.y < layout.tracks[0].top));
 });
+
+test('read and render the explicit Timing scale independently of export sizing', async () => {
+  const source = text('robust A', 'scale 100 as 50 pixels', 'scale 1.5', '@0', 'A is Starting', '@1000');
+  const model = parseText(source);
+  assert.deepEqual(model.scale, { units: 100, pixels: 50 });
+  assert.equal(model.exportOptions.scale, 1.5);
+  const { layout, export: finished } = await render(source);
+  assert.equal(layout.plotWidth, 500);
+  assert.equal(layout.scale, .5);
+  assert.equal(finished.factor, 1.5);
+  assert.deepEqual(layout.ticks.map(tick => tick.label), ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000']);
+});
+
+test('ruler-scale steps originate at the negative authored start in both renderers', async () => {
+  const source = await readFile(new URL('../examples/timing-scale.ink', import.meta.url), 'utf8');
+  for (const renderer of ['inkstick', 'excalidraw']) {
+    const { layout } = await render(source, { renderer });
+    assert.equal(layout.startTime, -5);
+    assert.equal(layout.plotWidth, 350);
+    assert.deepEqual(layout.ticks.map(({ at, x }) => [at, x - layout.xOrigin]),
+      [[-5, 0], [0, 70], [5, 140], [10, 210], [15, 280], [20, 350]]);
+  }
+});
+
+test('decimal scale counts include the last in-range tick and snapshots retain width', async () => {
+  const source = text('robust A', 'scale 0.1 as 20 pixels', '@0', 'A is Early', '@0.3');
+  const { layout } = await render(source);
+  assert.deepEqual(layout.ticks.map(tick => tick.label), ['0', '0.1', '0.2', '0.3']);
+  assert.ok(Math.abs(layout.plotWidth - 60) < 1e-12);
+  const snapshot = await render(text('robust A', 'scale 5 as 100 pixels', '@-3', 'A is Early'));
+  assert.equal(snapshot.layout.plotWidth, 32);
+  assert.deepEqual(snapshot.layout.ticks.map(tick => tick.at), [-3]);
+});
+
+test('canonical and compact scale budgets constrain pixel width and automatic ticks separately', () => {
+  const max = text('robust A', 'scale 1 as 100 pixels', '@0', '@100000');
+  const rejected = validate(max);
+  assert.equal(rejected.ok, false);
+  assert.deepEqual(rejected.diagnostics.map(({ code, path, location }) => [code, path, location.line]), [
+    ['timing-budget', 'scale', 2], ['timing-budget', 'scale.units', 2],
+  ]);
+  const manual = validate(text('robust A', 'manual time-axis', 'scale 1 as 0.01 pixels', '@0', '@100000'));
+  assert.equal(manual.ok, true);
+  assert.deepEqual(manual.diagram.timeTicks, [{ at: 0 }, { at: 100000 }]);
+});
+
+test('duplicate Timing scales and invalid units are located at the Timing command', () => {
+  const duplicate = validate(text('robust A', 'scale 10 as 50 pixels', 'scale 20 as 50 pixels'));
+  assert.equal(duplicate.ok, false);
+  assert.equal(duplicate.diagnostics[0].location.line, 3);
+  const zero = validate(text('robust A', '  scale 0 as 50 pixels', '@5'));
+  assert.equal(zero.ok, false);
+  assert.equal(zero.diagnostics[0].path, 'scale.units');
+  assert.deepEqual(zero.diagnostics[0].location, { line: 2, column: 3 });
+});

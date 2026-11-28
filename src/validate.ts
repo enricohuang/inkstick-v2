@@ -545,6 +545,14 @@ function validateTiming(diagram: TimingDiagram, add: (code: string, path: string
   if (diagram.duration > 0 && !Number.isFinite(20000 / diagram.duration)) {
     add('timing-budget', 'duration', 'Time range is too small to render reliably.');
   }
+  if (diagram.scale) {
+    const steps = diagram.duration / diagram.scale.units;
+    if (steps * diagram.scale.pixels > 20000)
+      add('timing-budget', 'scale', 'Explicit timing scale exceeds 20000 pixels.');
+    if (diagram.timeAxis !== 'manual' && diagram.timeAxis !== 'hidden' && steps > 1998)
+      add('timing-budget', 'scale.units', 'The automatic time axis exceeds 2000 ticks.',
+        'Increase the scale units or use a manual/hidden time axis.');
+  }
   const checkTime = (at: number, path: string) => {
     if (at < from || at > to) {
       add('time-range', path, 'Coordinate lies outside the timing window.',

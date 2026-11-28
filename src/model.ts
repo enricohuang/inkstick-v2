@@ -500,6 +500,7 @@ export const TimingSchema = z.strictObject({
   unit: text.default('ms'),
   timeAxis: z.enum(['visible', 'hidden', 'manual']).optional(),
   timeTicks: z.array(TimingTickSchema).optional(),
+  scale: z.strictObject({ units: z.number().positive(), pixels: z.number().positive().max(2000) }).optional(),
   compact: z.boolean().optional(),
   tracks: z.array(TimingTrackSchema).min(1),
   constraints: z.array(z.strictObject({ from: TimingPointSchema, to: TimingPointSchema, label: text })).default([]),

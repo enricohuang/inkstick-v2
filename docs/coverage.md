@@ -189,6 +189,10 @@ Timing highlights can label and paint a period across all tracks. An
 instant highlight marks a single boundary.
 [Pump acceptance windows](../examples/timing-windows.ink)
 
+Explicit Timing scale ties plot width and automatic ruler intervals to
+time units. Export sizing applies independently.
+[Bearing test phase](../examples/timing-scale.ink)
+
 Timing notes anchor to authored track and time points. Manual ruler ticks
 can use exact labels independent of their plotted coordinates. The renderer
 measures the captions and stacks intersecting labels when needed.

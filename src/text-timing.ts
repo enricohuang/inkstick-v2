@@ -27,6 +27,7 @@ const trackSelection = new RegExp('^@(' + timingTrackReference + ')$', 'u');
 const cursorStatement = new RegExp('^@(\\S+)(?:\\s+as\\s+:(' + timingAnchor + '))?$', 'iu');
 const normalizedId = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const nonnegativeDecimal = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+const timingScale = /^scale\s+(\d+(?:\.\d+)?)\s+as\s+(\d+(?:\.\d+)?)\s+pixels$/i;
 
 export function timingFamily(lines: readonly string[], statement = signalHead): boolean {
   let members = false;
@@ -119,6 +120,16 @@ export function compileTiming(lines: readonly string[]): TextCompilation {
     }
     if (/^mode\s+compact$/i.test(value)) {
       input.compact = true;
+      continue;
+    }
+    const scale = timingScale.exec(value);
+    if (scale) {
+      if (input.scale) return fail('Duplicate scale declaration.', 'Keep a single Timing units-to-pixels scale.');
+      // PlantUML Timing, “Setting scale”, maps time intervals to plot pixels.
+      // The common export scaler still applies to the completed sheet.
+      // https://plantuml.com/timing-diagram#setting-scale
+      input.scale = { units: Number(scale[1]), pixels: Number(scale[2]) };
+      map.scale = at;
       continue;
     }
     const field = /^(duration|unit)\s+(.*)$/d.exec(value);
