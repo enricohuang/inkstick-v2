@@ -212,6 +212,26 @@ node dist/cli.js compile examples/preprocess-json-history.ink
 
 [PlantUML Preprocessing JSON, %json_add and %json_remove](https://plantuml.com/preprocessing-json)
 
+### Replace, patch and merge
+
+`%json_set(object, key, value)` replaces the last matching entry in place
+or appends a missing key. `%json_set(array, index, value)` replaces an
+existing item with the same source-integer index policy as removal.
+The two-argument form `%json_set(object, patch)` updates nested fields
+when both values are objects and keeps fields absent from the patch.
+Other two-argument combinations keep the first value.
+
+`%json_merge(first, second)` replaces whole fields in an object or
+concatenates two arrays. Merging an object with an array keeps the first
+container. Two JSON scalars keep the first value. A container paired with
+a scalar produces a source error. Both inputs remain available unchanged.
+
+```sh
+node dist/cli.js compile examples/preprocess-json-patch.ink
+```
+
+[PlantUML Preprocessing JSON, %json_set and %json_merge](https://plantuml.com/preprocessing-json)
+
 ## Check and inspect preprocessing
 
 Use `!assert CONDITION` or `!assert CONDITION : MESSAGE_EXPRESSION` to

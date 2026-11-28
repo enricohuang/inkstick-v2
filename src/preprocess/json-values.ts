@@ -38,8 +38,8 @@ export class JsonInteger {
 }
 
 export type SourceValue = string | number | boolean | null | JsonNumber | JsonString | JsonInteger | SourceValue[] | JsonObject;
-type JsonObject = { [name: string]: SourceValue };
-type JsonEntry = readonly [name: string, value: SourceValue];
+export type JsonObject = { [name: string]: SourceValue };
+export type JsonEntry = readonly [name: string, value: SourceValue];
 
 const ordered = new WeakMap<object, readonly JsonEntry[]>();
 

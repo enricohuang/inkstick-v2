@@ -136,6 +136,16 @@ test('MCP edits explicitly supplied JSON and preserves its previous values', asy
   assert.equal(answer.structuredContent.model.events[0].label, 'east west east');
 });
 
+test('MCP distinguishes a recursive JSON patch from a whole-field merge', async () => {
+  const diagram = '!$patch = {"site":{"shift":"night"}}\n!$recursive = %json_set($data,$patch)\n' +
+    '!$shallow = %json_merge($data,$patch)\nA -> B: %size($recursive.site) %size($shallow.site)';
+  const variables = { $data: { site: { lane: 'north', shift: 'day' } } };
+  const answer = await call('render', { diagram, format: 'svg', preprocess: { variables } });
+  assert.equal(answer.isError, undefined);
+  assert.deepEqual(answer.structuredContent.model, parseText(diagram, { variables }));
+  assert.equal(answer.structuredContent.model.events[0].label, '2 1');
+});
+
 test('MCP preserves numeric scalar evaluation and canonical controls in a rendered model', async () => {
   const diagram = 'A -> B: %hex2dec("ａ") %ord(%chr(129517)) west%chr(0)east';
   const answer = await call('render', { diagram, format: 'svg', metadata: true });

@@ -1,7 +1,7 @@
 import { ExpressionFailure } from './expression-failure.js';
 import { sourceDisplayControls } from '../text-display.js';
 import { integerOrZero, parseSourceInteger } from './integers.js';
-import { appendJson, removeJson } from './json-edits.js';
+import { appendJson, mergeJson, removeJson, setJson } from './json-edits.js';
 import { displayValue, isJsonObject, jsonEntries, JsonInteger, JsonNumber, JsonString, type SourceValue } from './json-values.js';
 
 type ScalarBuiltin = {
@@ -111,4 +111,6 @@ export const scalarBuiltins: ReadonlyMap<string, ScalarBuiltin> = new Map<string
   ['%json_key_exists', { argumentCount: 2, apply: jsonKeyExists }],
   ['%json_add', { argumentCount: [2, 3], apply: appendJson }],
   ['%json_remove', { argumentCount: 2, apply: removeJson }],
+  ['%json_set', { argumentCount: [2, 3], apply: setJson }],
+  ['%json_merge', { argumentCount: 2, apply: mergeJson }],
 ]);

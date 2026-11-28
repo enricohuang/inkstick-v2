@@ -20,8 +20,8 @@
 
 Compact source can reuse [explicit modules](preprocessing.md) across diagram
 families. JSON preprocessing preserves authored entries and duplicates when
-counting, listing, appending or removing keys, and retains explicit scalar
-types in data.
+counting, listing and editing keys. It retains explicit scalar types and
+authored order through patches and merges.
 The preprocessor carries physical source and include locations
 into the compiler. Canonical JSON carries the resulting UML elements.
 

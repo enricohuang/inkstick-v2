@@ -1,5 +1,8 @@
 import { ExpressionFailure } from './expression-failure.js';
-import { displayValue, isJsonObject, jsonEntries, jsonObject, JsonInteger, JsonNumber, JsonString, type SourceValue } from './json-values.js';
+import {
+  displayValue, isJsonObject, jsonEntries, jsonObject, JsonInteger, JsonNumber, JsonString,
+  type JsonEntry, type JsonObject, type SourceValue,
+} from './json-values.js';
 
 function requireJson(value: SourceValue, offset: number): SourceValue {
   if (typeof value === 'string' || typeof value === 'number')
@@ -11,6 +14,10 @@ function requireJson(value: SourceValue, offset: number): SourceValue {
 function dataValue(value: SourceValue): SourceValue {
   if (typeof value === 'number') return new JsonInteger(value);
   return typeof value === 'string' ? new JsonString(value) : value;
+}
+
+function sourceIndex(selector: SourceValue | undefined, length: number): selector is number {
+  return typeof selector === 'number' && selector >= 0 && selector < length;
 }
 
 // Apply the JSON reader's depth bound to derived trees too. Edits can share
@@ -55,7 +62,7 @@ export function appendJson(args: readonly SourceValue[], offset: number): Source
  * https://plantuml.com/preprocessing-json */
 export function removeJson([target, selector]: readonly SourceValue[], offset: number): SourceValue {
   const data = requireJson(target!, offset);
-  if (Array.isArray(data)) return boundedResult(typeof selector === 'number' && selector >= 0 && selector < data.length
+  if (Array.isArray(data)) return boundedResult(sourceIndex(selector, data.length)
     ? data.filter((_, index) => index !== selector) : data, offset);
   if (!isJsonObject(data)) return boundedResult(data, offset);
   const key = displayValue(selector!);
@@ -65,4 +72,54 @@ export function removeJson([target, selector]: readonly SourceValue[], offset: n
       return boundedResult(jsonObject([...entries.slice(0, index), ...entries.slice(index + 1)]), offset);
   }
   return boundedResult(data, offset);
+}
+
+// Index the last authored occurrence, so a replacement keeps its position
+// and earlier duplicates. Updates advance this index as new keys arrive.
+function updateObject(object: JsonObject, updates: readonly JsonEntry[], recursive: boolean): JsonObject {
+  if (!updates.length) return object;
+  const rows = [...jsonEntries(object)];
+  const latest = new Map<string, number>();
+  for (const [index, [key]] of rows.entries()) latest.set(key, index);
+  for (const [key, value] of updates) {
+    const index = latest.get(key);
+    if (index === undefined) {
+      latest.set(key, rows.length);
+      rows.push([key, value]);
+    } else {
+      const previous = rows[index]![1];
+      const next = recursive && isJsonObject(previous) && isJsonObject(value)
+        ? updateObject(previous, jsonEntries(value), true) : value;
+      rows[index] = [key, next];
+    }
+  }
+  return jsonObject(rows);
+}
+
+/** PlantUML Preprocessing JSON, “%json_set”. The two-argument form
+ * preserves untouched fields by descending only into pairs of objects.
+ * The three-argument form replaces the selected field as a whole.
+ * https://plantuml.com/preprocessing-json */
+export function setJson([target, selector, value]: readonly SourceValue[], offset: number): SourceValue {
+  const data = requireJson(target!, offset);
+  if (value === undefined) return boundedResult(isJsonObject(data) && isJsonObject(selector!)
+    ? updateObject(data, jsonEntries(selector), true) : data, offset);
+  if (Array.isArray(data)) return boundedResult(sourceIndex(selector, data.length)
+    ? data.map((item, index) => index === selector ? dataValue(value) : item) : data, offset);
+  if (!isJsonObject(data)) return boundedResult(data, offset);
+  return boundedResult(updateObject(data, [[displayValue(selector!), dataValue(value)]], false), offset);
+}
+
+/** PlantUML Preprocessing JSON, “%json_merge”. Arrays concatenate in
+ * source order. On objects the right-hand entry replaces the whole field.
+ * https://plantuml.com/preprocessing-json */
+export function mergeJson([first, second]: readonly SourceValue[], offset: number): SourceValue {
+  const left = requireJson(first!, offset), right = requireJson(second!, offset);
+  if (Array.isArray(left) && Array.isArray(right)) return boundedResult([...left, ...right], offset);
+  const leftObject = isJsonObject(left), rightObject = isJsonObject(right);
+  if (leftObject && rightObject) return boundedResult(updateObject(left, jsonEntries(right), false), offset);
+  if ((leftObject || Array.isArray(left)) !== (rightObject || Array.isArray(right)))
+    throw new ExpressionFailure('Cannot merge a JSON container with a scalar.', offset, false,
+      'Merge two objects or two arrays; unlike container types preserve the first argument.');
+  return boundedResult(left, offset);
 }
