@@ -52,6 +52,7 @@ export class VariableScope {
   }
 
   set(name: string, value: SourceValue, mode?: string): void {
+    if (!namePattern.test(name)) throw new ExpressionFailure('Invalid variable name.', 0);
     if (this.global && (mode === 'global' || (mode !== 'local' && !this.#values.has(name) && this.global.#values.has(name)))) {
       this.global.set(name, value);
       return;

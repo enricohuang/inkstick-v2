@@ -5,7 +5,7 @@ import { sourceInteger as integer } from './integers.js';
 import { boundedSourceJson, displayValue, JsonInteger, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 import { scalarBuiltins } from './scalar-builtins.js';
-import type { SourceResourceContext, SourceWork } from './types.js';
+import type { SourceCallArgument, SourceResourceContext, SourceWork } from './types.js';
 
 export { ExpressionFailure } from './expression-failure.js';
 
@@ -37,9 +37,10 @@ const sourceFunctions: Readonly<Record<string, number>> = {
   '%file_exists': 1, '%load_json': 1, '%filename': 0, '%dirpath': 0,
 };
 
-export const sourceFunctionNames = [...Object.keys(sourceFunctions), ...scalarBuiltins.keys()];
+const reflectedFunctions = new Set(['%call_user_func', '%set_variable_value']);
+export const sourceFunctionNames = [...Object.keys(sourceFunctions), ...reflectedFunctions, ...scalarBuiltins.keys()];
 export const isSourceFunction = (name: string): boolean =>
-  isRuntimeFunction(name) || Object.hasOwn(sourceFunctions, name) || scalarBuiltins.has(name);
+  isRuntimeFunction(name) || Object.hasOwn(sourceFunctions, name) || reflectedFunctions.has(name) || scalarBuiltins.has(name);
 
 function arithmeticInteger(value: SourceValue): number | undefined {
   if (typeof value === 'number') return value;
@@ -215,6 +216,12 @@ function* evaluateSourceExpression(
     return values;
   }
 
+  function* callUserFunction(name: string, args: readonly SourceCallArgument[], at: number): SourceWork<SourceValue> {
+    const call = context.bindFunction(name, args, at);
+    if (typeof call === 'string') throw new ExpressionFailure(call, at);
+    return yield* call();
+  }
+
   function* evaluate(node: ScalarNode): SourceWork<SourceValue> {
     step();
     switch (node.kind) {
@@ -224,6 +231,8 @@ function* evaluateSourceExpression(
       }
       case 'call': {
         const { name, args, at } = node;
+        if (isSourceFunction(name) && args.some(argument => argument.name !== undefined))
+          throw new ExpressionFailure('Builtin calls do not take keyword arguments.', at);
         if (isRuntimeFunction(name)) return runtime.evaluate(name, yield* evaluateArguments(args), at);
         const scalar = scalarBuiltins.get(name);
         if (scalar) {
@@ -233,15 +242,33 @@ function* evaluateSourceExpression(
             throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
           return scalar.apply(yield* evaluateArguments(args), at);
         }
+        // PlantUML Preprocessing, “Dynamic invocation” and “Builtin
+        // functions”. Dynamic invocation receives values that have already
+        // been computed in the caller, then uses the normal signature binder.
+        // https://plantuml.com/preprocessing
+        if (name === '%call_user_func') {
+          const [target, ...values] = yield* evaluateArguments(args);
+          return yield* callUserFunction(target === undefined ? '' : displayValue(target),
+            values.map(value => ({ read: function* () { return value; } })), at);
+        }
+        if (name === '%set_variable_value') {
+          const values = yield* evaluateArguments(args);
+          if (values.length !== 2) throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
+          try {
+            context.setGlobal(displayValue(values[0]!), values[1]!);
+          } catch (error) {
+            if (!(error instanceof ExpressionFailure)) throw error;
+            throw new ExpressionFailure(error.message, at, error.limit, error.hint);
+          }
+          return '';
+        }
         if (!isSourceFunction(name)) {
           if (!context.hasFunction(name))
             throw new ExpressionFailure(`Preprocessing function ${name} is not implemented or defined.`, at, true);
-          const call = context.bindFunction(name, args.map(argument => ({
+          return yield* callUserFunction(name, args.map(argument => ({
             name: argument.name,
             read: () => evaluate(argument.value),
           })), at);
-          if (typeof call === 'string') throw new ExpressionFailure(call, at);
-          return yield* call();
         }
         if (args.length !== sourceFunctions[name])
           throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);

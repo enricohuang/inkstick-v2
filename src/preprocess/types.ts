@@ -26,6 +26,7 @@ export interface SourceResourceContext {
   file?: string;
   read: ReadSourceResource;
   hasFunction: (name: string) => boolean;
+  setGlobal: (name: string, value: SourceValue) => void;
   bindFunction: (name: string, args: readonly SourceCallArgument[], at: number) => BoundSourceFunction | string;
 }
 

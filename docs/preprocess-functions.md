@@ -72,3 +72,22 @@ node dist/cli.js compile examples/preprocess-final-functions.ink
 The per-arity rule was checked with PlantUML MIT 1.2026.8 using
 `-preproc`. [PlantUML 1.2026.8 release](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8) ·
 [PlantUML Preprocessing, %function_exists](https://plantuml.com/preprocessing)
+
+## Invoke a function by its name
+
+Use `%call_user_func(NAME, ARGS...)` when an expression selects which user
+function to call. The arguments are first evaluated in the caller, then
+bound as positional values. The selected function can still supply defaults
+and choose the shortest matching overload.
+
+Use `%set_variable_value(NAME, VALUE)` to write a global variable when its
+name comes from an expression. It returns an empty string, and the assigned
+value keeps its preprocessing type. `%get_variable_value(NAME)` reads the
+visible variable. A local value with the same name still shadows the global.
+
+```sh
+node dist/cli.js preprocess examples/preprocess-indirect-functions.ink
+node dist/cli.js compile examples/preprocess-indirect-functions.ink
+```
+
+[PlantUML Preprocessing, Dynamic invocation and %set_variable_value](https://plantuml.com/preprocessing)

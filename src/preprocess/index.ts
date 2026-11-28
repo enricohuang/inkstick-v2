@@ -289,6 +289,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     file: row.location.file,
     read: (target, required) => readResource(target, row, trace, required),
     hasFunction: name => functions.has(name),
+    setGlobal: (name, value) => variables.set(name, value, 'global'),
     bindFunction: (name, args, at) => bindFunction(name, args, row, trace, start + at),
   });
 
