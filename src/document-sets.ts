@@ -1,3 +1,4 @@
+import { locateDisplayDiagnostic } from './display-text.js';
 import { preprocessText, preprocessTextAsync, type AsyncPreprocessOptions, type PreprocessedSource, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { expandedLocation, locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
 import { rememberAuthoring } from './authoring-context.js';
@@ -224,7 +225,8 @@ export function validateCompiledPacket(input: unknown, compiled?: DocumentSetCom
   }
 
   const excerpts = new Map<string, string[]>();
-  const located = compiled ? diagnostics.map(row => {
+  const located = compiled ? diagnostics.map(diagnostic => {
+    const row = locateDisplayDiagnostic(diagnostic, compiled.sourceMap);
     const location = row.location ?? sourceLocation(compiled.sourceMap, row.path);
     const key = location?.file ?? '<input>';
     if (!excerpts.has(key)) excerpts.set(key, sourceLines(compiled.sources[key] ?? compiled.source));

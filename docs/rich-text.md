@@ -45,3 +45,12 @@ Labels retain their authored markup in the model. The SVG and PNG renderers
 use the same font metrics to position and paint inline spans. SVG link
 targets and tooltips belong to the caption that carries them. The default
 `textFormat: "plain"` preserves markup characters literally.
+
+Compact source selects Creole when it detects formatting on a display
+caption. A malformed tag or unsupported target in that caption produces a
+diagnostic at the source location. Explicit canonical Creole reports the
+canonical path and the line and column within the caption.
+
+```sh
+inkstick render examples/rich-sequence.ink -o parcel-audit.svg
+```

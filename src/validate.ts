@@ -1,5 +1,6 @@
 import type { SourceLog } from './diagnostics.js';
 import { transferAuthoring } from './authoring-context.js';
+import { richDisplayDiagnostics } from './display-text.js';
 import { interfaceRealizationClient } from './realizations.js';
 import { messageLifecycle } from './sequence-messages.js';
 import { sequenceControlDiagnostics } from './sequence-controls.js';
@@ -51,8 +52,13 @@ export function validateModel(input: unknown): ValidationResult {
       hint: 'Use a diagram family available for this edition, or select an explicit supported UML version.',
     }],
   };
-  if (diagram.type === 'sequence') return validateSequence(diagram, backend);
-  const diagnostics: Diagnostic[] = [];
+  const diagnostics = richDisplayDiagnostics(diagram);
+  if (diagram.type === 'sequence') {
+    const result = validateSequence(diagram, backend);
+    return diagnostics.length
+      ? { ...result, ok: false, diagnostics: [...diagnostics, ...result.diagnostics] }
+      : result;
+  }
   const add = (code: string, path: string, message: string, hint?: string) => {
     diagnostics.push({ severity: 'error', code, path, message, ...(hint && { hint }) });
   };

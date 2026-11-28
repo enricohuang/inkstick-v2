@@ -1,4 +1,5 @@
 import { rememberAuthoring } from './authoring-context.js';
+import { selectsCreole } from './display-text.js';
 import { preprocessText, preprocessTextAsync, type AsyncPreprocessOptions, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
 import { splitStructuralPages } from './text-source-pages.js';
@@ -98,9 +99,10 @@ export async function compileTextAsync(source: string, options?: AsyncPreprocess
 /** Read one body after envelope transport has been resolved. */
 export function compileTextBody(source: string, pageFamily?: StructuralTextFamily): TextCompilation {
   const lines = sourceLines(source);
-  if (pageFamily) return compileStructural(lines, pageFamily, true);
-  const workflow = workflowFamily(lines);
-  if (workflow) return compileWorkflow(lines, workflow);
-  const family = structuralFamily(lines);
-  return family ? compileStructural(lines, family) : compileSequence(lines);
+  const workflow = pageFamily ? undefined : workflowFamily(lines);
+  const family = pageFamily ?? (workflow ? undefined : structuralFamily(lines));
+  const result = family ? compileStructural(lines, family, Boolean(pageFamily)) :
+    workflow ? compileWorkflow(lines, workflow) : compileSequence(lines);
+  if (result.ok && selectsCreole(result.input)) result.input.textFormat = 'creole';
+  return result;
 }

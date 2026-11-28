@@ -21,7 +21,7 @@ const deploymentDeclaration = new RegExp(`^(node|artifact)\\s+(?:"((?:[^"\\\\]|\
 const elementNames = 'class|object|package|interface|enum|datatype|component|artifact|state';
 const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i');
 const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
-const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'i');
+const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'id');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(${endpoint})\\s+(${plainClassArrow})\\s+(${endpoint})(?:\\s*:\\s*(.+))?$`, 'd');
 
@@ -384,7 +384,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           'Use a class interface view for contract members.', { code: 'text-unsupported' });
         kind = 'provided-interface';
       }
-      declare(kind, id, declaration[1] !== undefined, tail, location, label);
+      const index = declare(kind, id, declaration[1] !== undefined, tail, location, label);
+      if (named) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + named.indices![3]![0] };
       continue;
     }
     const member = memberStatement.exec(value);

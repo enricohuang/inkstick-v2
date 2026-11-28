@@ -1,3 +1,4 @@
+import { locateDisplayDiagnostic } from './display-text.js';
 import { DiagramError, withSourceContext, type Diagnostic } from './diagnostics.js';
 import type { Diagram } from './model.js';
 import { compileText, compileTextAsync, sourceLines, sourceLocation, type TextCompilation } from './text.js';
@@ -19,7 +20,8 @@ function validateCompiled(input: string, compiled: TextCompilation, sourceName?:
   };
   const result = validateModel(compiled.input);
   const excerpts = new Map<string, string[]>();
-  const locate = (diagnostics: readonly Diagnostic[]) => diagnostics.map(diagnostic => {
+  const locate = (diagnostics: readonly Diagnostic[]) => diagnostics.map(row => {
+    const diagnostic = locateDisplayDiagnostic(row, compiled.sourceMap);
     const location = diagnostic.location ?? sourceLocation(compiled.sourceMap, diagnostic.path);
     const file = location?.file ?? sourceName ?? '<input>';
     if (!excerpts.has(file)) excerpts.set(file, sourceLines(compiled.preprocessed?.sources[file] ?? input));

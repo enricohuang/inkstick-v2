@@ -7,7 +7,7 @@ import type { SourceMap, TextCompilation } from './text-source.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const declaration = new RegExp(`^(participant|actor)\\s+(${identifier})$`, 'i');
-const alias = new RegExp(`^(participant|actor)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'i');
+const alias = new RegExp(`^(participant|actor)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'id');
 const signal = new RegExp(`^(${identifier}?)\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${identifier})(?:\\s*:\\s*(.*))?$`, 'd');
 
 export function compileSequence(lines: readonly string[]): TextCompilation {
@@ -94,7 +94,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     // while the ID and every message endpoint still identify a lifeline.
     const aliased = alias.exec(line);
     if (aliased) {
-      add(aliased[3]!, location, aliased[2]!.replace(/\\(["\\])/g, '$1'), aliased[1]!.toLowerCase() as Participant['kind']);
+      const id = aliased[3]!;
+      add(id, location, aliased[2]!.replace(/\\(["\\])/g, '$1'), aliased[1]!.toLowerCase() as Participant['kind']);
+      sourceMap[`participants.${ids.get(id)!}.label`] = { ...location, column: location.column + aliased.indices![2]![0] };
       continue;
     }
     const named = declaration.exec(line);

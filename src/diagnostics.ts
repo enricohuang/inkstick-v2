@@ -53,6 +53,7 @@ export interface Diagnostic {
   location?: SourceLocation;
   endLocation?: SourceLocation;
   sourceLine?: string;
+  textLocation?: { line: number; column: number };
   expected?: string[];
   expansionTrace?: SourceLocation[];
 }

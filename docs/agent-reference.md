@@ -373,3 +373,6 @@ resolved resource IDs and semantic ownership are required.
 Set `textFormat: "creole"` on JSON or a JavaScript builder to format display
 captions for SVG and PNG. Keep authored markup out of stable IDs, endpoint
 references and kinds. See [inline display syntax](rich-text.md).
+
+Compact source detects Creole markers on display captions. Resolve
+`text-syntax` and `text-unsupported` diagnostics at the marked token.
