@@ -40,8 +40,9 @@ import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-m
 import { createFileIncludeResolver } from './preprocess/files.js';
 import { createWebIncludeResolver } from './preprocess/web.js';
 import { createFileLibraryResolver, createWebLibraryResolver } from './preprocess/library-resolvers.js';
-import { preprocessTextAsync, includeBehaviors, type AsyncPreprocessOptions } from './preprocess/index.js';
+import { preprocessTextAsync, includeBehaviors, type AsyncPreprocessOptions, type IncludeSource } from './preprocess/index.js';
 import { usesPreprocessor } from './text-preprocessing.js';
+import { configurationLimits } from './preprocess/configurations.js';
 import { validateAutomaticTextAsync } from './text-auto.js';
 import { renderFreshFiles } from './cli-source-freshness.js';
 
@@ -51,6 +52,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick preprocess <file.ink|file.puml|-> [-o expanded.ink] [--json]
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
     Use !import to add local or HTTP ZIP/JAR source libraries.
+    Use repeatable --config PATH (or -config PATH) for ordered source configurations.
     Use --time-zone NAME for preprocessing and Timing dates (default UTC).
     Use --locale NAME for preprocessing dates and --now MILLISECONDS to set the preprocessing clock.
     Use --random-seed NUMBER to set the preprocessing random stream (default 23).
@@ -108,6 +110,31 @@ async function readLimitedInput(input: string, maximum: number, subject: string)
     chunks.push(chunk);
   }
   return Buffer.concat(chunks, length);
+}
+
+/** PlantUML Command line, “Configuration File”. Snapshot explicit local
+ * UTF-8 inputs before preprocessing. Include lookup still uses the root.
+ * https://plantuml.com/command-line */
+async function readCliConfigurations(paths: readonly string[] | undefined): Promise<IncludeSource[] | undefined> {
+  if (!paths?.length) return;
+  if (paths.length > configurationLimits.fragments) throw new Error('Configurations require at most 1000 fragments.');
+  const settings: IncludeSource[] = [];
+  let characters = 0;
+  for (const path of paths) {
+    const id = resolve(path);
+    const bytes = await readLimitedInput(id, 4 * configurationLimits.fragmentCharacters, 'Configuration ' + id);
+    let source: string;
+    try {
+      source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch {
+      throw new Error(`Configuration ${id} must contain valid UTF-8 source.`);
+    }
+    characters += source.length;
+    if (source.length > configurationLimits.fragmentCharacters || characters > 1_000_000)
+      throw new Error(`Configuration ${id} exceeds the fragment/input character budget.`);
+    settings.push({ id, source });
+  }
+  return settings;
 }
 
 async function readSourceText(input: string, strictUtf8 = false): Promise<string> {
@@ -202,10 +229,10 @@ const nativeNumber = (value: string | undefined) => value === undefined ? undefi
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const positionalOnly = argv.indexOf('--');
-  // PlantUML command-line “checkmetadata” also uses a single-dash spelling.
+  // PlantUML Command line documents single-dash compatibility spellings.
   // https://plantuml.com/command-line
-  const args = argv.map((token, index) => token === '-checkmetadata' &&
-    (positionalOnly === -1 || index < positionalOnly) ? '--checkmetadata' : token);
+  const aliases = new Map([['-checkmetadata', '--checkmetadata'], ['-config', '--config']]);
+  const args = argv.map((token, index) => positionalOnly === -1 || index < positionalOnly ? aliases.get(token) ?? token : token);
   const { values, positionals } = parseArgs({
     args, allowPositionals: true,
     options: {
@@ -215,6 +242,7 @@ async function main(): Promise<void> {
       encoding: { type: 'string' },
       'include-path': { type: 'string', multiple: true },
       'include-behavior': { type: 'string' },
+      config: { type: 'string', multiple: true },
       'time-zone': { type: 'string' },
       locale: { type: 'string' },
       now: { type: 'string' },
@@ -379,17 +407,19 @@ async function main(): Promise<void> {
   const runtimeFlags = ['time-zone', 'locale', 'now', 'random-seed', 'env', 'runtime-version'] as const;
   const runtimeFlag = runtimeFlags.find(flag => values[flag] !== undefined);
   const localPreprocess = values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
-    values.define !== undefined || runtimeFlag !== undefined;
+    values.config !== undefined || values.define !== undefined || runtimeFlag !== undefined;
   if (localPreprocess && !['preprocess', 'compile', 'validate', 'render'].includes(command))
-    throw new Error(runtimeFlag ? '--' + runtimeFlag + ' applies to preprocess, compile, validate and render.'
-      : 'Include options apply to preprocess, compile, validate and render.');
-  const sourceOptions = (file: string): AsyncPreprocessOptions => {
+    throw new Error(values.config ? '--config applies to preprocess, compile, validate and render.'
+      : runtimeFlag ? '--' + runtimeFlag + ' applies to preprocess, compile, validate and render.'
+        : 'Include options apply to preprocess, compile, validate and render.');
+  const sourceOptions = async (file: string): Promise<AsyncPreprocessOptions> => {
     const local = createFileIncludeResolver({ paths: values['include-path'] });
     const web = createWebIncludeResolver();
     const localLibrary = createFileLibraryResolver({ paths: values['include-path'] });
     const webLibrary = createWebLibraryResolver();
     return {
       sourceName: file === '-' ? undefined : resolve(file),
+      configurations: await readCliConfigurations(values.config),
       includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
       // The file resolver leaves URL-owned relative paths to the web
       // resolver. Render and export reuse the compiled source snapshot.
@@ -413,11 +443,13 @@ async function main(): Promise<void> {
     };
   };
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior', 'define', 'verbose', ...runtimeFlags];
+    const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior', 'config', 'define', 'verbose', ...runtimeFlags];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
-    const checked = await preprocessTextAsync(await readSourceText(input), sourceOptions(input));
+    const authored = values.config ? await readSource(input) : await readSourceText(input);
+    if (typeof authored !== 'string') throw new Error('--config requires text input.');
+    const checked = await preprocessTextAsync(authored, await sourceOptions(input));
     writeSourceLogs(checked.ok ? checked.value.logs : checked.logs, values.verbose ?? false, true);
     if (!checked.ok) throw new DiagramError(checked.diagnostics, checked.logs);
     const { source, diagnostics, logs } = checked.value;
@@ -709,12 +741,13 @@ async function main(): Promise<void> {
     throw new Error('Document selection and artifact options apply to render.');
   const source = await readSource(input);
   if (localPreprocess && typeof source !== 'string')
-    throw new Error(runtimeFlag ? '--' + runtimeFlag + ' requires text input.' : 'Include options require text input.');
+    throw new Error(values.config ? '--config requires text input.'
+      : runtimeFlag ? '--' + runtimeFlag + ' requires text input.' : 'Include options require text input.');
   const requestedPacket = Boolean(values['document-set'] || values.document !== undefined ||
     values['output-dir'] !== undefined || isDocumentSetInput(source));
   const requestedCollection = requestedPacket || selected;
   const automatic = typeof source === 'string' && (localPreprocess || usesPreprocessor(source))
-    ? await validateAutomaticTextAsync(source, sourceOptions(input), requestedPacket) : undefined;
+    ? await validateAutomaticTextAsync(source, await sourceOptions(input), requestedPacket) : undefined;
   writeSourceLogs(automatic?.logs, values.verbose ?? false);
   const authoredCollection = requestedCollection || automatic?.collection === true;
   const initial = automatic ?? (command === 'render' && (isSvgExportFormat(format) || terminal) && !authoredCollection

@@ -52,3 +52,24 @@ from original source. Source diagnostics point to the physical file that
 contains the instruction.
 
 [PlantUML Sources, File naming and embedded diagrams](https://plantuml.com/sources)
+
+## Use local files from the CLI
+
+```sh
+node dist/cli.js compile examples/configured-source/dispatch.ink \
+  --config examples/configured-source/defaults.cfg
+node dist/cli.js render examples/configured-source/dispatch.ink \
+  --config examples/configured-source/panels.cfg --output-dir output/dispatch
+```
+
+The first command sets a message and page paint from a configuration
+fragment. The second renders `dispatch-summary.svg` and
+`dispatch-handoff.svg` from two configured envelopes. Repeat `--config PATH`
+to replay files in order. `-config PATH` also works. File paths resolve
+from the current working directory. Relative imports in the loaded files
+resolve from the diagram's directory.
+
+`preprocess --json` shows emitted rows and source logs. `validate --json`
+reports the physical configuration file and line for errors. Use
+`--skip-fresh` to reuse an image when its effective configured model and
+render settings still match.
