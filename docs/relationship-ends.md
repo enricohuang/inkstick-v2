@@ -26,3 +26,27 @@ The SVG renderers place the labels beside their measured route. Class catalogs
 list both cardinalities on the relationship row.
 [Association example](../examples/relationship-ends.ink) ·
 [Class catalog walkthrough](html-catalogs.md)
+
+## Paired display labels
+
+For two labels on the same end, write a quoted primary caption followed
+immediately by a slash and secondary caption. Quote the secondary caption
+when it contains spaces. Use `""` for an empty secondary caption.
+
+```plantuml
+class Catalogue
+class Entry
+Catalogue "1"/catalogue --> "0..*"/"ordered entries" Entry
+```
+
+Class, Object, and Package source accept the pair as two display strings.
+The canonical `sourceEndLabels` and `targetEndLabels` fields retain their
+`primary` and `secondary` order. The renderer positions the two parts
+on opposite sides of the route. Use `\n` inside a pair for a display line break.
+[PlantUML role label to associations](https://plantuml.com/class-diagram#role-label-to-associations)
+
+```sh
+npm run examples -- relationship-paired-ends
+```
+
+[Paired caption example](../examples/relationship-paired-ends.ink)

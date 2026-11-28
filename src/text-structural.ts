@@ -10,6 +10,7 @@ import type { DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
+import { assignStructuralEndCaption, endCaptionPattern, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { containerKinds } from './registry.js';
 import { readUseCaseDeclaration, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
@@ -27,10 +28,10 @@ const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifi
 const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})(?:\\s*\\{\\s*(.*))?$`, 'id');
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})(?:\\s*:\\s*(?<label>.+))?$`, 'd');
-const quotedEnd = String.raw`"(?:[^"\\]|\\.)*"`;
 const leftEndpoint = `(?:${identifier}?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const captionedRelationship = new RegExp(
-  `^(?<left>${leftEndpoint})\\s*(?<leftCaption>${quotedEnd})?\\s*(?<arrow>${plainClassArrow})\\s*(?<rightCaption>${quotedEnd})?\\s*` +
+  `^(?<left>${leftEndpoint})\\s*(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${plainClassArrow})\\s*` +
+  `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?` +
   `(?<right>${endpoint})(?:\\s*:\\s*(?<label>.+))?$`, 'd',
 );
 
@@ -125,7 +126,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const descriptionReader = ['component', 'deployment', 'use-case', 'package'].includes(type);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
-  const endCaptions = new Map<number, { end: 'source' | 'target'; text: string; location: SourceLocation }[]>();
+  const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
   const scope: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
   const componentStyles: ComponentStyleRule[] = [];
@@ -499,9 +500,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         const token = fields[field];
         if (token === undefined) continue;
         const point = { ...location, column: location.column + columns[field]![0] };
-        if (token.length === 2) return fail('Element names cannot be empty.', 'Supply a nonempty quoted end caption.', { location: point });
-        const text = token.slice(1, -1).replace(/\\(["\\])/g, '$1');
-        captions.push({ end, text, location: point });
+        const caption = readStructuralEndCaption(token, point);
+        if ('error' in caption) return fail(caption.error.message, caption.error.hint, { location: caption.error.location });
+        if ('primary' in caption && !['class', 'object', 'package'].includes(type))
+          return fail('This source family does not accept paired end role captions.',
+            'Use paired captions in a Class, Object or Package view, or use one quoted caption per end here.', { location: point });
+        captions.push({ end, caption });
       }
       if (captions.length) endCaptions.set(edges.length, captions);
       const key = `edges.${edges.length}`;
@@ -601,11 +605,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // https://plantuml.com/class-diagram#label-on-relations
     const displayOnly = ['dependency', 'realization', 'generalization'].includes(edge.linkNotation ?? edge.kind) ||
       (type === 'package' && (nodes[ids.get(edge.from)!]?.kind === 'package' || nodes[ids.get(edge.to)!]?.kind === 'package'));
-    for (const { end, text, location } of captions) {
-      const field = !displayOnly && !text.includes('/') && /^[0-9*]/.test(text) ? `${end}Multiplicity` as const : `${end}Role` as const;
-      edge[field] = text;
-      sourceMap[`edges.${index}.${field}`] = location;
-    }
+    for (const { end, caption } of captions) assignStructuralEndCaption(edge, end, caption, displayOnly, `edges.${index}`, sourceMap);
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   const orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
