@@ -1,3 +1,4 @@
+import { rememberAuthoring } from './authoring-context.js';
 import { splitStructuralPages } from './text-source-pages.js';
 import { z } from 'zod';
 import { compileText, compileTextBody, maxTextLength, sourceLines, sourceLocation, type SourceMap, type TextDiagramInput } from './text.js';
@@ -49,6 +50,7 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
   if (diagnostics.some(row => row.severity === 'error')) return { ok: false, sourceMap, diagnostics };
   const lines = sourceLines(source);
   const entries: DocumentSetTextInput['documents'] = [];
+  const readerSources: { input: string; offset: number }[] = [];
 
   let index = 0;
   for (const [envelopeIndex, document] of documents.entries()) {
@@ -78,6 +80,7 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
       for (const [local, physical] of Object.entries(located.sourceMap)) sourceMap[path(local)] = physical;
       const sourcePage = split ? { group: 'source-' + (envelopeIndex + 1), number: pageIndex + 1, count: pages.length } : undefined;
       if (sourcePage) sourceMap[prefix + '.sourcePage'] = planned.start;
+      readerSources.push({ input: page.source, offset: document.lineOffset });
       entries.push({
         id, diagram: compiled.input,
         ...(document.sourceId === undefined ? {} : { sourceId: document.sourceId }),
@@ -91,6 +94,15 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
     message: 'This source exceeds the 1000-document collection budget.', hint: 'Split it into smaller document sets.',
   }, lines));
   if (diagnostics.some(row => row.severity === 'error')) return { ok: false, sourceMap, diagnostics };
+  for (const [index, entry] of entries.entries()) {
+    const { id, sourceId, outputName, sourcePage } = entry;
+    const reader = readerSources[index]!;
+    rememberAuthoring(entry.diagram, source, reader.input, reader.offset, lines.length, {
+      id, number: index + 1, count: entries.length,
+      ...(sourceId !== undefined && { sourceId }), ...(outputName !== undefined && { outputName }),
+      ...(sourcePage && { sourcePage }),
+    });
+  }
   return {
     ok: true, input: { version: 1, type: 'document-set', documents: entries },
     source, sources: { [options.sourceName ?? '<input>']: source }, sourceMap, diagnostics,

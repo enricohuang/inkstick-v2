@@ -1,3 +1,4 @@
+import { extractDiagramMetadata, withSvgMetadata } from '../image-metadata.js';
 import { posix } from 'node:path';
 import { parseDocumentSet, type DocumentSetTextOptions } from '../document-sets.js';
 import type { Diagram, DocumentEntry, DocumentSet, SourcePage } from '../model.js';
@@ -237,7 +238,11 @@ async function* renderPlan(plan: DocumentExportPlan): AsyncGenerator<DocumentRen
       image = await render(plan.entry(id).diagram, plan.options);
     }
     const output = page === undefined ? image! : renderPageFromResult(image!, page);
-    yield { ...output, sourceDocument, artifact };
+    const metadata = plan.options.metadata ? extractDiagramMetadata(output.svg) : undefined;
+    yield {
+      ...output, ...(metadata && { svg: withSvgMetadata(output.svg, { ...metadata, document: sourceDocument }) }),
+      sourceDocument, artifact,
+    };
   }
 }
 

@@ -1,3 +1,4 @@
+import { extractDiagramMetadata, withPngMetadata } from '../image-metadata.js';
 import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
 import { excalifontPath, fontPath } from './text.js';
@@ -22,5 +23,8 @@ export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer 
     fitTo: { mode: 'zoom', value: scale },
   }).render().asPng());
   const dpi = svg.match(/<svg\b[^>]*\sdata-export-dpi="([\d.eE+-]+)"/)?.[1];
-  return dpi === undefined ? bytes : withPngDensity(bytes, Number(dpi) * scale);
+  const sized = dpi === undefined ? bytes : withPngDensity(bytes, Number(dpi) * scale);
+  const metadata = svg.includes('inkstick-source') || svg.includes('<?plantuml-src') || /<!--\s*SRC=\[/.test(svg)
+    ? extractDiagramMetadata(svg) : undefined;
+  return metadata ? withPngMetadata(sized, metadata) : sized;
 }

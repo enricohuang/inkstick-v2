@@ -1,3 +1,4 @@
+import { rememberAuthoring } from './authoring-context.js';
 import { splitStructuralPages } from './text-source-pages.js';
 import { compileStructural, structuralFamily, type StructuralTextFamily } from './text-structural.js';
 import { compileSequence } from './text-sequence.js';
@@ -39,8 +40,9 @@ export function compileText(source: string): TextCompilation {
     const located = locateSourceEnvelope({ ok: false, diagnostics: [diagnostic] }, document, lines);
     return { ok: false, diagnostics: [...transport.diagnostics, ...located.diagnostics] };
   }
-  if (!transport.wrapped) return compileTextBody(source);
   const compiled = compileTextBody(document.source);
+  if (compiled.ok) rememberAuthoring(compiled.input, source, document.source, document.lineOffset, lines.length);
+  if (!transport.wrapped) return compiled;
   const located = locateSourceEnvelope(compiled, document, lines);
   const diagnostics = [...transport.diagnostics, ...located.diagnostics];
   return compiled.ok ? { ...compiled, sourceMap: located.sourceMap, diagnostics } : { ok: false, diagnostics };

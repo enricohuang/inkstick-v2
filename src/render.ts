@@ -1,3 +1,5 @@
+import { authoringMetadata } from './authoring-context.js';
+import { withSvgMetadata, type DiagramMetadata } from './image-metadata.js';
 import { GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import type { RenderOptions, RendererName } from './render/backend.js';
@@ -30,12 +32,16 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
   const source = input instanceof GraphBuilder || input instanceof SequenceBuilder || input instanceof TimingBuilder ? input.build() : input;
   const { ok, diagram, diagnostics } = validate(source);
   if (!ok || !diagram) throw new DiagramError(diagnostics);
+  const renderer = options.renderer ?? 'inkstick';
+  const metadata: DiagramMetadata | undefined = options.metadata ? {
+    version: 1, producer: 'inkstick', model: structuredClone(diagram), renderer, ...authoringMetadata(diagram),
+  } : undefined;
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options);
   const sized = sizeExport(image, diagram.exportOptions);
   const pages = diagram.exportOptions?.pages;
   const result: RenderResult = {
-    ...sized, renderer: options.renderer ?? 'inkstick', diagnostics,
+    ...sized, ...(metadata && { svg: withSvgMetadata(sized.svg, metadata) }), renderer, diagnostics,
     ...(pages && { pagination: planExportPages(sized.width, sized.height, pages) }),
   };
   if (diagram.type === 'sequence') {
@@ -47,7 +53,9 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
       const view = sequencePageDiagram(diagram, index + 1, count, title);
       const pageImage = sizeExport(renderSequenceLayout(view, layout, options), diagram.exportOptions);
       return {
-        image: { ...pageImage, renderer: result.renderer, diagnostics },
+        image: {
+          ...pageImage, ...(metadata && { svg: withSvgMetadata(pageImage.svg, metadata) }), renderer, diagnostics,
+        },
         logical: { ...window, ...(view.title && { title: view.title }), units: 'whole-interaction logical SVG units' },
       };
     }, pages);

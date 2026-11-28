@@ -7,6 +7,7 @@ export type RendererName = typeof rendererNames[number];
 
 export interface RenderOptions {
   renderer?: RendererName;
+  metadata?: boolean;
 }
 
 export interface PrimitiveGeometry {

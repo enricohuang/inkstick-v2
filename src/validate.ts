@@ -1,3 +1,4 @@
+import { transferAuthoring } from './authoring-context.js';
 import { interfaceRealizationClient } from './realizations.js';
 import { messageLifecycle } from './sequence-messages.js';
 import { sequenceControlDiagnostics } from './sequence-controls.js';
@@ -38,6 +39,7 @@ export function validateModel(input: unknown): ValidationResult {
   }
 
   const diagram = parsed.data;
+  transferAuthoring(input, diagram);
   const backend = getUmlBackend(diagram.umlVersion);
   if (!backend.profile.diagramTypes.includes(diagram.type)) return {
     ok: false, diagram,

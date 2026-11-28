@@ -29,3 +29,24 @@ text, the reader returns the two source envelopes.
 Image data is limited to 128,000,000 bytes. Text records and decompressed
 payloads are limited to 8,000,000 bytes. The SDK reports malformed,
 unsupported, missing or oversized source through `ImageMetadataError`.
+
+## Attach source while rendering
+
+`render`, `renderSvg`, `renderPng`, the page APIs and document exports
+accept `{ metadata: true }`. Plain exports omit source by default.
+
+```js
+import { renderPng, extractDiagramMetadata } from '@inkstick/core';
+
+const image = await renderPng('Desk -> Locker: Scan ticket', { metadata: true });
+const record = extractDiagramMetadata(image);
+console.log(record.source);
+```
+
+Compiled models retain source in memory, outside their JSON representation.
+The original source preserves its byte-order mark and line endings. The
+expanded source contains the normalized input for the chosen reader.
+A structured or JSON copy carries its canonical model alone. A page image
+retains its complete source and model. Named document exports carry their
+document identity and the original source packet. SVG-to-PNG conversion
+preserves the source record and explicit pixel density.
