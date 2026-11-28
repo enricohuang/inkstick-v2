@@ -26,3 +26,26 @@ The legacy Association and Classifier roles are defined by UML 1.4
 §§2.5.2.3, 2.5.2.5 and 2.5.2.10. PlantUML documents the classifier-only,
 StarUML and ArgoUML dialect names and their respective use cases.
 [OMG UML 1.4](https://www.omg.org/spec/UML/1.4/PDF) · [PlantUML XMI](https://plantuml.com/xmi)
+
+## Sequence carriers
+
+```sh
+node examples/drawing-sequence-xmi.mjs > pickup.xmi
+node examples/drawing-sequence-xmi.mjs --argo > pickup-collaboration.xmi
+```
+
+`standard`, `star` and `script` emit a UML 2.4.1 Interaction under
+XMI 2.1. They retain known lifelines, message ends, combination operands,
+opaque guards and complete same-scope execution pairs. A found or lost
+message has a single known end. A displayed boundary has no Gate identity.
+Anchors, reference captions and view-only frames remain passive data.
+
+`argo` emits a UML 1.4 Collaboration under XMI 1.2. It represents
+participants through ClassifierRoles and messages through role and
+action references. Fragments flatten to messages in source order.
+Predecessor assertions apply to unfragmented sequences.
+
+See UML 1.4 §§2.10.2.3–2.10.2.4, 2.10.2.6 and 2.10.2.8, UML 2.4.1
+Superstructure §§14.3.2–14.3.3, 14.3.7 and 14.3.17–14.3.21, and
+XMI 2.1 §§4.5.3 and 6.4.
+[OMG UML 1.4](https://www.omg.org/spec/UML/1.4/PDF) · [OMG UML 2.4.1 Superstructure](https://www.omg.org/spec/UML/2.4.1/Superstructure/PDF) · [OMG XMI 2.1](https://www.omg.org/spec/XMI/2.1/PDF)

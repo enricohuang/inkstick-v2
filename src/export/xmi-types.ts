@@ -1,11 +1,15 @@
 import type { Diagnostic } from '../diagnostics.js';
-import type { GraphDiagram } from '../model.js';
+import type { Diagram, GraphDiagram, SequenceDiagram } from '../model.js';
 
 export const xmiDialects = ['standard', 'star', 'argo', 'script'] as const;
 export type XmiDialect = (typeof xmiDialects)[number];
 
 export const legacyXmiUmlNamespace = 'href://org.omg/UML/1.3';
 export const inkstickXmiNamespace = 'urn:inkstick:xmi:1';
+export const modernXmiUmlNamespace = 'http://www.omg.org/spec/UML/20110701';
+export const modernXmiNamespace = 'http://schema.omg.org/spec/XMI/2.1';
+export const sequenceXmiUmlNamespace = modernXmiUmlNamespace;
+export const sequenceXmiNamespace = modernXmiNamespace;
 export const maxXmiBytes = 16_000_000;
 export const maxXmiDepth = 256;
 
@@ -14,13 +18,16 @@ export interface XmiOptions {
   metadata?: boolean;
 }
 
-interface ClassCarrierResult {
+interface XmiBase<Model extends Diagram> {
   xml: string;
   format: 'xmi';
   mimeType: 'application/vnd.xmi+xml';
   dialect: XmiDialect;
-  model: GraphDiagram;
+  model: Model;
   diagnostics: Diagnostic[];
+}
+
+interface ClassCarrierResult extends XmiBase<GraphDiagram> {
   serialization: { xmiVersion: '1.1'; umlVersion: '1.4' };
   classifierCount: number;
   relationshipCount: number;
@@ -36,7 +43,17 @@ export interface ObjectXmiResult extends ClassCarrierResult {
 }
 
 export type GraphXmiResult = ClassXmiResult | ObjectXmiResult;
-export type XmiResult = GraphXmiResult;
+export interface SequenceXmiResult extends XmiBase<SequenceDiagram> {
+  family: 'sequence';
+  serialization: { xmiVersion: '1.2'; umlVersion: '1.4' } | { xmiVersion: '2.1'; umlVersion: '2.4.1' };
+  participantCount: number;
+  messageCount: number;
+  occurrenceCount: number;
+  fragmentCount: number;
+  executionCount: number;
+}
+
+export type XmiResult = GraphXmiResult | SequenceXmiResult;
 
 type IdentitySpace = 'node' | 'edge' | 'member' | 'participant' | 'event' | 'occurrence' | 'operand' |
   'guard' | 'expression' | 'execution' | 'base' | 'action' | 'region' | 'behavior';
