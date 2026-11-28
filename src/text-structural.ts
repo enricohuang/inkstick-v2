@@ -1,12 +1,11 @@
 import { TextPageStyles } from './text-page-style.js';
-import { TextDocumentSupplements } from './text-document-supplements.js';
+import { TextDocumentAnnotations } from './text-document-annotations.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
-import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DocumentText, DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
+import type { DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
@@ -107,7 +106,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
   const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings });
-  const supplements = new TextDocumentSupplements(lines, sourceMap);
+  const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const scope: { index: number; location: SourceLocation }[] = [];
@@ -122,8 +121,6 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   let nextSourceId = 1;
   let hasHeader = false;
   let umlVersion: string | undefined;
-  let title: string | undefined;
-  const margins: { header?: DocumentText; footer?: DocumentText } = {};
   let mixingDirective: SourceLocation | undefined;
   let body: { index: number; location: SourceLocation } | undefined;
   const defaultKind: NodeKind = type === 'deployment' ? 'device' : type === 'use-case' ? 'usecase' : type;
@@ -286,20 +283,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       continue;
     }
-    const margin = scope.length === 0 && !relationship.test(value) ? readDocumentMargin(value, location, sourceMap) : undefined;
-    if (margin) { margins[margin.kind] = margin.block; continue; }
-    const supplement = scope.length === 0 && !relationship.test(value) ? supplements.read(index, location) : undefined;
-    if (supplement !== undefined) {
-      if (supplements.error) return { ok: false, diagnostics: [supplements.error] };
-      index = supplement;
-      continue;
-    }
-    // PlantUML Common commands “Title” applies to the current sheet.
-    // https://plantuml.com/commons
-    const heading = scope.length === 0 && !relationship.test(value) && /^title\s+(.+)$/id.exec(value);
-    if (heading) {
-      title = heading[1]!;
-      sourceMap.title = { ...location, column: location.column + heading.indices![1]![0] };
+    const annotationEnd = !relationship.test(value) ? annotations.read(index, location) : undefined;
+    if (annotationEnd !== undefined) {
+      if (annotations.error) return { ok: false, diagnostics: [annotations.error] };
+      index = annotationEnd;
       continue;
     }
     const style = readComponentStyle(lines, index);
@@ -581,8 +568,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   const placement = lowerLegacyImplementationPlacement({
-    version: 1 as const, type, nodes: orderedNodes, edges, ...margins, ...supplements.fields, ...documentStyle, ...(exportOptions && { exportOptions }),
-    ...(umlVersion !== undefined && { umlVersion }), ...(title !== undefined && { title }),
+    version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...documentStyle, ...(exportOptions && { exportOptions }),
+    ...(umlVersion !== undefined && { umlVersion }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });
   for (const { edge, node } of placement.appended) {

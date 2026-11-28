@@ -1,5 +1,5 @@
 import { outsideReferenceBodies } from './text-sequence-reference.js';
-import { outsideDocumentSupplements } from './text-document-supplements.js';
+import { outsideDocumentAnnotations } from './text-document-annotations.js';
 import { isPageStyleDirective, outsidePageStyleBlocks } from './text-page-style.js';
 import { isExportSizingDirective } from './text-export-size.js';
 import type { Diagnostic, SourceLocation } from './diagnostics.js';
@@ -32,7 +32,7 @@ const description = (family: StructuralTextFamily) =>
 export function splitStructuralPages(source: string): SplitPages | undefined {
   if (!/newpage/i.test(source)) return undefined;
   const rows = sourceLines(source);
-  const detection = outsideReferenceBodies(outsidePageStyleBlocks(outsideDocumentSupplements(rows)));
+  const detection = outsideReferenceBodies(outsidePageStyleBlocks(outsideDocumentAnnotations(rows)));
   if (workflowFamily(detection)) return undefined;
   const boundaries: number[] = [];
   let members = false;

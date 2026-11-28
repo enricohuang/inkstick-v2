@@ -1,11 +1,10 @@
 import { TextPageStyles } from './text-page-style.js';
 import { closingReference, outsideReferenceBodies, participantIdentifier, readReferenceHeader } from './text-sequence-reference.js';
-import { readDocumentMargin } from './text-document-margins.js';
-import { outsideDocumentSupplements, TextDocumentSupplements } from './text-document-supplements.js';
+import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, type DocumentText, type MessageEndpoint, type Participant, type SequenceEventInput } from './model.js';
+import { fragmentOperators, type MessageEndpoint, type Participant, type SequenceEventInput } from './model.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 
@@ -31,7 +30,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const frames: SourceFrame[] = [];
   const ids = new Map<string, number>();
   const reservedIds = new Set<string>();
-  for (const raw of outsideReferenceBodies(outsideDocumentSupplements(lines))) {
+  for (const raw of outsideReferenceBodies(outsideDocumentAnnotations(lines))) {
     const line = raw.trim();
     const actor = declaration.exec(line)?.[2] ?? alias.exec(line)?.[3];
     if (actor) reservedIds.add(actor);
@@ -61,7 +60,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap, true);
   const pageStyles = new TextPageStyles(lines, sourceMap);
-  const supplements = new TextDocumentSupplements(lines, sourceMap);
+  const annotations = new TextDocumentAnnotations(lines, sourceMap);
 
   const append = (event: SequenceEventInput, location: SourceLocation): string => {
     const frame = frames.at(-1);
@@ -75,8 +74,6 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     return path;
   };
   let umlVersion: string | undefined;
-  let title: string | undefined;
-  const margins: { header?: DocumentText; footer?: DocumentText } = {};
   let ignoreNewpages = false;
   let envelope: 'none' | 'open' | 'closed' = 'none';
 
@@ -132,12 +129,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       continue;
     }
-    const margin = !match ? readDocumentMargin(line, location, sourceMap) : undefined;
-    if (margin) { margins[margin.kind] = margin.block; continue; }
-    const supplement = !match ? supplements.read(index, location) : undefined;
-    if (supplement !== undefined) {
-      if (supplements.error) return { ok: false, diagnostics: [supplements.error] };
-      index = supplement;
+    const annotationEnd = !match ? annotations.read(index, location) : undefined;
+    if (annotationEnd !== undefined) {
+      if (annotations.error) return { ok: false, diagnostics: [annotations.error] };
+      index = annotationEnd;
       continue;
     }
 
@@ -157,13 +152,6 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       continue;
     }
-    const heading = !match && /^title\s+(.+)$/id.exec(line);
-    if (heading) {
-      title = heading[1]!.replace(/\\n/g, '\n');
-      sourceMap.title = { ...location, column: location.column + heading.indices![1]![0] };
-      continue;
-    }
-
     // PlantUML Sequence “Declaring participant” uses the actor silhouette
     // while the ID and every message endpoint still identify a lifeline.
     const aliased = alias.exec(line);
@@ -327,7 +315,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }, lines)));
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...supplements.fields, ...documentStyle, ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
+    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...annotations.fields, ...documentStyle, ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
     sourceMap, diagnostics, sourceStyleFamily: 'sequence',
   };
 }

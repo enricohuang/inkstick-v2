@@ -4,7 +4,7 @@ import { isPageBorderBlock } from './text-page-border.js';
 import { closingReference, readReferenceHeader } from './text-sequence-reference.js';
 import { opensClassifierMembers, type SourceMap } from './text-source.js';
 
-type Role = 'caption' | 'legend';
+type Role = 'title' | 'header' | 'footer' | 'caption' | 'legend';
 interface Opening {
   role: Role;
   alignment: DocumentText['alignment'];
@@ -12,24 +12,26 @@ interface Opening {
   value?: { text: string; column: number };
   error?: { message: string; column: number };
 }
-const command = /^(?:(left|center|right)\s+)?(caption|legend)(?=$|[\s:])/i;
-const closer = /^end\s*(caption|legend)$/i;
+const command = /^(?:(left|center|right)\s+)?(title|header|footer|caption|legend)(?=$|[\s:])/i;
+const closer = /^end\s*(title|header|footer|caption|legend)$/i;
 const wrapper = /^@enduml(?:\s|$)/i;
 
-/** PlantUML “Common commands”, caption and legend examples. Only an
- * exact placement phrase opens a legend body. A colon introduces a
- * literal inline caption even when it spells a placement phrase.
+/** PlantUML “Common commands”, Title, Footer and header, and Legend.
+ * Only an exact placement phrase opens a legend body; a colon makes
+ * the following phrase literal. Alignment prefixes belong to margins.
  * https://plantuml.com/commons */
 function opening(statement: string): Opening | undefined {
   const match = command.exec(statement);
   if (!match) return;
   const role = match[2]!.toLowerCase() as Role;
-  const result: Opening = { role, alignment: 'center', position: 'bottom' };
+  const margin = role === 'header' || role === 'footer';
+  const alignment = match[1]?.toLowerCase() as DocumentText['alignment'] | undefined;
+  const result: Opening = { role, alignment: alignment ?? (role === 'header' ? 'right' : 'center'), position: 'bottom' };
   const tail = statement.slice(match[0].length);
   let text = tail.trimStart(), column = statement.length - text.length;
   // These words are also legal participant or graph-end identities.
   if (/^(?:[-.]+[<>]|<[-.|]|\|[-.]|[ox*}][-.])/.test(text)) return;
-  if (match[1]) return { ...result, error: { message: `Alignment before ${role} is not valid.`, column: 0 } };
+  if (alignment && !margin) return { ...result, error: { message: `Alignment before ${role} is not valid.`, column: 0 } };
   const literal = text.startsWith(':');
   if (literal) {
     text = text.slice(1).trimStart();
@@ -57,7 +59,7 @@ function closingRole(line: string): Role | undefined {
 
 /** Class members and reference bodies own their literal rows. Mask only
  * document metadata here, preserving physical rows for later diagnostics. */
-export function outsideDocumentSupplements(lines: readonly string[]): string[] {
+export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
   let role: Role | undefined;
   let literal: 'brace' | 'reference' | 'style' | undefined;
   return lines.map(row => {
@@ -87,8 +89,8 @@ export function outsideDocumentSupplements(lines: readonly string[]): string[] {
   });
 }
 
-export class TextDocumentSupplements {
-  readonly fields: { caption?: DocumentText; legend?: DocumentLegend } = {};
+export class TextDocumentAnnotations {
+  readonly fields: { title?: string; header?: DocumentText; footer?: DocumentText; caption?: DocumentText; legend?: DocumentLegend } = {};
   error?: Diagnostic;
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap) {}
@@ -98,11 +100,11 @@ export class TextDocumentSupplements {
     const open = opening(statement);
     if (!open) {
       if (!closingRole(statement)) return;
-      return this.fail(index, 'Unexpected metadata block closer.', location, 'Close only an open caption or legend block.');
+      return this.fail(index, 'Unexpected metadata block closer.', location, 'Close only an open document text block.');
     }
     if (open.error) return this.fail(index, open.error.message, {
       ...location, column: location.column + open.error.column,
-    }, 'Put display text after caption or use a legend placement such as legend top right.');
+    }, `Use ${open.role} followed by display text, or open a multiline block.`);
 
     const rows: { text: string; at: SourceLocation }[] = [];
     let end = index;
@@ -125,19 +127,26 @@ export class TextDocumentSupplements {
       if (!rows.length) return this.fail(index, `${open.role} needs display text.`, location, 'Include at least one display row.');
     }
 
-    const path = `${open.role}.text`;
-    const oldRows = this.fields[open.role]?.text.split('\n').length ?? 0;
+    const path = open.role === 'title' ? 'title' : `${open.role}.text`;
+    const previous = this.fields[open.role];
+    const oldRows = (typeof previous === 'string' ? previous : previous?.text)?.split('\n').length ?? 0;
     for (let offset = 0; offset < oldRows; offset++) delete this.map[`${path}.$display.${offset}`];
     for (const [offset, row] of rows.entries()) this.map[`${path}.$display.${offset}`] = row.at;
-    this.map[open.role] = this.map[`${open.role}.alignment`] = location;
+    this.map[open.role] = location;
+    const content = rows.map(row => row.text).join('\n');
+    if (open.role === 'title') {
+      this.fields.title = content;
+      return end;
+    }
+    this.map[`${open.role}.alignment`] = location;
     // The block field starts at its first physical row. Display entries
     // locate tokens within that row after removing source indentation.
     this.map[path] = open.value ? rows[0]!.at : { ...rows[0]!.at, column: 1 };
-    const block = { text: rows.map(row => row.text).join('\n'), alignment: open.alignment };
+    const block = { text: content, alignment: open.alignment };
     if (open.role === 'legend') {
       this.fields.legend = { ...block, position: open.position };
       this.map['legend.position'] = location;
-    } else this.fields.caption = block;
+    } else this.fields[open.role] = block;
     return end;
   }
 

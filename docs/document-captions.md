@@ -42,3 +42,16 @@ when it matches a placement keyword. [PlantUML common commands](https://plantuml
 ```sh
 npm run examples -- document-captions-source
 ```
+
+Compact `title`, `header`, and `footer` also accept inline text or
+multiline blocks. Close each block with `end title`, `end header`, or
+`end footer`. Headers default to right alignment and footers default
+to center. An alignment goes before the header or footer keyword, as
+in `left header Incoming stock`. A later declaration replaces the
+entire field, including its alignment. The
+[document example](../examples/document-annotations.ink) uses all five
+text fields around a Class drawing.
+
+```sh
+npm run examples -- document-annotations
+```
