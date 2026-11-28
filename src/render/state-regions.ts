@@ -1,11 +1,11 @@
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
 import type { Direction, GraphDiagram } from '../model.js';
 import type { Point } from './canvas.js';
-import { edgeLabel } from './edges.js';
+import { measureRelationshipName } from './relationship-labels.js';
 import type { GraphLayout, PlacedEdge, PlacedEdgeLabel, PlacedNode } from './graph.js';
 import { memberCompartmentHeight } from './members.js';
 import { expanded, overlaps, routeOrthogonal, simplifyRoute, type Rectangle } from './orthogonal-routing.js';
-import { LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import type { TextMetrics } from './text.js';
 import { fitWorkflowEnds } from './workflow.js';
 
 type Measure = Pick<PlacedNode, 'node' | 'width' | 'height' | 'headerHeight' | 'header' | 'compartments'>;
@@ -26,11 +26,9 @@ export async function placeStateRegions(
   const byId = new Map(measurements.map(item => [item.node.id, item]));
   const childrenOf = new Map<string | undefined, Measure[]>();
   const edgeCaptions = diagram.edges.map(edge => {
-    const lines = wrapMeasured(edgeLabel(edge), 200, text, 15).filter(Boolean);
-    return lines.length ? {
-      text: lines.join('\n'),
-      width: Math.max(...lines.map(line => text.measure(line, 15))) + 12,
-      height: lines.length * LINE_HEIGHT,
+    const caption = measureRelationshipName(edge, text, 200, 12, true);
+    return caption ? {
+      text: caption.lines.join('\n'), width: caption.width, height: caption.height,
       layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
     } : undefined;
   });
@@ -186,11 +184,10 @@ function routeStateTransitions(
       }
     }
     if (!points) throw new Error(`Layout could not route State transition from "${edge.from}" to "${edge.to}".`);
-    const lines = wrapMeasured(edgeLabel(edge), 200, text, 15).filter(Boolean);
+    const measures = measureRelationshipName(edge, text, 200, 12, true);
     const labels: PlacedEdgeLabel[] = [];
-    if (lines.length) {
-      const width = Math.max(...lines.map(line => text.measure(line, 15))) + 12;
-      const height = lines.length * LINE_HEIGHT;
+    if (measures) {
+      const { width, height } = measures;
       const segments = points.slice(1).map((point, index) => ({ a: points![index]!, b: point }));
       segments.sort((a, b) => length(b.a, b.b) - length(a.a, a.b));
       const placements = segments.flatMap(({ a, b }) => [0.5, 0.25, 0.75].flatMap(fraction => {
@@ -204,7 +201,7 @@ function routeStateTransitions(
       const available = (position: Point) => position.x >= 0 && position.y >= 0 &&
         !occupied.some(box => overlaps({ ...position, width, height }, box));
       const chosen = placements.find(available) ?? { x: size.width + 15, y: 40 };
-      const label: PlacedEdgeLabel = { ...chosen, lines, width, height, position: 'center' };
+      const label: PlacedEdgeLabel = { ...chosen, ...measures, position: 'center' };
       captions.push(expanded(label, 6));
       labels.push(label);
       size.width = Math.max(size.width, label.x + width + 15);

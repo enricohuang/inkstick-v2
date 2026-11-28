@@ -20,6 +20,7 @@ export interface StructuralDisplay {
   text: string;
   location: SourceLocation;
   rows: SourceLocation[];
+  columns: number[][];
 }
 
 export type StructuralEndCaption = { location: SourceLocation } & (
@@ -34,7 +35,8 @@ export function structuralDisplay(token: string, at: SourceLocation, quotedPart 
   const raw = quotedPart ? token.slice(1, -1) : token;
   const location = { ...at, column: at.column + Number(quotedPart) };
   let text = '';
-  const columns: (number | undefined)[] = [undefined];
+  const columns: number[][] = [[]];
+  let carriage = false;
   for (let index = 0; index < raw.length; index++) {
     let column = location.column + index;
     let value = raw[index]!;
@@ -50,10 +52,12 @@ export function structuralDisplay(token: string, at: SourceLocation, quotedPart 
       }
     }
     text += value;
-    if (/[\r\n]/.test(value)) columns.push(undefined);
-    else columns[columns.length - 1] ??= column;
+    if (value === '\r' || value === '\n') {
+      if (!(carriage && value === '\n')) columns.push([]);
+    } else columns.at(-1)!.push(column);
+    carriage = value === '\r';
   }
-  return { text, location, rows: columns.map(column => ({ ...location, column: column ?? location.column })) };
+  return { text, location, columns, rows: columns.map(row => ({ ...location, column: row[0] ?? location.column })) };
 }
 
 export function readStructuralEndCaption(token: string, location: SourceLocation): StructuralEndCaption | Refusal {

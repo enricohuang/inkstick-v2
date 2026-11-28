@@ -8,7 +8,8 @@ import { getRenderingBackend, type RenderOptions } from './backend.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
-import { edgeLabel, edgeViewNotation } from './edges.js';
+import { edgeViewNotation } from './edges.js';
+import { drawRelationshipName, measureRelationshipName } from './relationship-labels.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
@@ -252,16 +253,12 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
   }
   // ELK ids are private to the layout pass. Reversal for placement must
   // never swap the model's specific and general endpoints.
-  const captions = diagram.edges.map(edge => {
-    const label = edgeLabel(edge);
-    return label ? wrapMeasured(label, 220, text, 15) : [];
-  });
+  const captions = diagram.edges.map(edge => measureRelationshipName(edge, text));
   const associationClassRoutesByIndex = associationClassRoutes(diagram, ids, root, graphNodes);
   root.edges = diagram.edges.flatMap((edge, index): ElkExtendedEdge[] => {
-    const lines = captions[index]!;
-    const labels = lines.length ? [{
-      text: lines.join('\n'), width: Math.max(...lines.map(line => text.measure(line, 15))) + 12,
-      height: lines.length * LINE_HEIGHT,
+    const caption = captions[index];
+    const labels = caption ? [{
+      text: caption.lines.join('\n'), width: caption.width, height: caption.height,
       layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
     }] : undefined;
     const endpoint = (end: 'from' | 'to') => {
@@ -315,7 +312,7 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     // even for edges it returns in the root edges array.
     const offset = positions.get(placed.edge.container ?? '')?.point ?? placed.scope;
     const labels = (placed.edge.labels ?? []).map(label => ({
-      lines: captions[index]!, x: (label.x ?? 0) + offset.x, y: (label.y ?? 0) + offset.y,
+      lines: captions[index]!.lines, x: (label.x ?? 0) + offset.x, y: (label.y ?? 0) + offset.y,
       width: label.width ?? 0, height: label.height ?? 0, position: 'center' as const,
     }));
     const points = edgePoints(placed.edge, offset);
@@ -483,13 +480,14 @@ export function paintGraph(
     for (const dot of layout.ownershipDots ?? []) {
       drawOwnershipDot(canvas, dot, diagram.edges[dot.edgeIndex]!);
     }
-    for (const [index, { edge, labels }] of layout.edges.entries()) {
-      for (const label of labels) {
+    for (const [index, placed] of layout.edges.entries()) {
+      for (const label of placed.labels) {
         const paint = () => label.lines.forEach((line, row) => {
           canvas.text(line, label.x + label.width / 2, label.y + row * LINE_HEIGHT, 15);
         });
-        if (label.position === 'center') paint();
-        else canvas.group(`data-edge-label="${label.position}" data-label-edge="${escapeXml(edge.id ?? String(index))}"`, paint);
+        const key = placed.edge.id ?? String(index);
+        if (label.position === 'center') drawRelationshipName(canvas, placed, label, key);
+        else canvas.group(`data-edge-label="${label.position}" data-label-edge="${escapeXml(key)}"`, paint);
       }
     }
   });

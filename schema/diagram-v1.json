@@ -645,6 +645,13 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "labelDirection": {
+                "type": "string",
+                "enum": [
+                  "source",
+                  "target"
+                ]
+              },
               "showKindLabel": {
                 "type": "boolean"
               },

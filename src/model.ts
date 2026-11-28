@@ -145,6 +145,8 @@ export const EdgeSchema = z.strictObject({
   to: endpoint,
   kind: z.enum(relationKinds),
   label: text.optional(),
+  /** Name-reading symbol relative to the canonical relationship ends. */
+  labelDirection: z.enum(['source', 'target']).optional(),
   showKindLabel: z.boolean().optional(),
   guard: text.optional(),
   guardDisplay: z.enum(['brackets', 'plain', 'hidden']).optional(),

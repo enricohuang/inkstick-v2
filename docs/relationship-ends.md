@@ -72,3 +72,18 @@ npm run examples -- relationship-colon-labels
 ```
 
 [Colon caption example](../examples/relationship-colon-labels.ink)
+
+## Name-reading triangle
+
+A separate `<` or `>` before or after the first caption row indicates
+which way to read the relationship name. A marker may appear by itself.
+In canonical JSON, `labelDirection: "source"` or `"target"` selects the
+semantic end. The renderer fits the triangle beside the measured name,
+following the nearby route segment. Association navigation and arrowheads
+keep their own meaning. [PlantUML label on relations](https://plantuml.com/class-diagram#label-on-relations)
+
+```sh
+npm run examples -- relationship-reading
+```
+
+[Name-reading example](../examples/relationship-reading.ink)

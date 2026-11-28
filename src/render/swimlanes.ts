@@ -1,8 +1,8 @@
 import type { Direction, GraphDiagram } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
-import { edgeLabel } from './edges.js';
+import { measureRelationshipName } from './relationship-labels.js';
 import type { GraphLayout, PlacedEdge, PlacedNode } from './graph.js';
-import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 import { fitWorkflowEnds } from './workflow.js';
 
 export type SwimlaneMeasurement = Pick<PlacedNode, 'node' | 'width' | 'height' | 'header' | 'headerHeight' | 'compartments'>;
@@ -60,9 +60,8 @@ export function placeSwimlanes(
   const routes = diagram.edges.map((edge): Route => {
     const from = ranksOf(edge.from), to = ranksOf(edge.to);
     const sign = Math.sign(to - from) || (direction === 'up' || direction === 'left' ? -1 : 1);
-    const lines = wrapMeasured(edgeLabel(edge), 220, text, 15).filter(Boolean);
-    const labelWidth = Math.max(0, ...lines.map(line => text.measure(line, 15))) + 8;
-    const labelHeight = lines.length * LINE_HEIGHT;
+    const caption = measureRelationshipName(edge, text, 220, 8, true);
+    const lines = caption?.lines ?? [], labelWidth = caption?.width ?? 8, labelHeight = caption?.height ?? 0;
     if (lines.length) {
       const lane = byId.get(edge.from)!.node.parent!;
       const required = (columns ? labelWidth : labelHeight) + 16;

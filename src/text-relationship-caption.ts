@@ -6,6 +6,7 @@ interface RelationshipCaption {
   left?: StructuralDisplay;
   right?: StructuralDisplay;
   semanticText: string;
+  direction?: { end: 'source' | 'target'; location: SourceLocation };
 }
 
 /** PlantUML “Label on relations” puts the relationship name after the
@@ -52,9 +53,38 @@ export function readRelationshipCaption(raw: string, location: SourceLocation, s
     }
   }
   const label = display(start, end);
+  const direction = readNameDirection(label);
   const semanticText = keywordText ?? label.text;
-  label.text = label.text.replace(/\r\n?/g, '\n')
+  label.text = label.text
     .replace(/\[\[[^\]\r\n]*\]\]|<\/?[a-z][^<>]*>|<<([^<>\r\n]+)>>/gi,
       (token, stereotype: string | undefined) => stereotype === undefined ? token : '«' + (stereotype.trim() || ' ') + '»');
-  return { label, semanticText, ...(left && { left }), ...(right && { right }) };
+  return { label, semanticText, ...(left && { left }), ...(right && { right }), ...(direction && { direction }) };
+}
+
+/** PlantUML “Label on relations” uses a separated < or > beside the
+ * name. Later display rows remain literal. Direction is lexical at
+ * this point and is mapped to the owning edge's semantic ends.
+ * https://plantuml.com/class-diagram#label-on-relations */
+function readNameDirection(display: StructuralDisplay): RelationshipCaption['direction'] {
+  const rows = display.text.split(/\r\n|\r|\n/);
+  const first = rows[0]!;
+  const initial = first[0], final = first.at(-1);
+  const isMarker = (value: string | undefined) => value === '<' || value === '>';
+  let index: number | undefined;
+  if (isMarker(initial) && (first.length === 1 || /\s/.test(first[1]!))) index = 0;
+  else if (isMarker(final) && first.length > 1 && /\s/.test(first.at(-2)!)) index = first.length - 1;
+  if (index === undefined) {
+    display.text = rows.join('\n');
+    return;
+  }
+  const location = { ...display.location, column: display.columns[0]![index] ?? display.location.column + index };
+  const end = first[index] === '>' ? 'target' : 'source';
+  const withoutMarker = first.slice(0, index) + first.slice(index + 1);
+  const leading = withoutMarker.length - withoutMarker.trimStart().length;
+  rows[0] = withoutMarker.trim();
+  const columns = display.columns[0]!;
+  columns.splice(index, 1);
+  display.rows[0] = { ...display.location, column: columns[leading] ?? display.location.column };
+  display.text = rows.join('\n');
+  return { end, location };
 }

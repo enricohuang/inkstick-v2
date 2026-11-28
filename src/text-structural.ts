@@ -502,6 +502,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         }
       }
       const { reverse, direction } = relation;
+      const readingEnd = caption?.direction?.end;
+      const labelDirection = readingEnd === undefined ? undefined :
+        reverse ? readingEnd === 'source' ? 'target' : 'source' : readingEnd;
       const captions = [];
       for (const [field, end] of [['leftCaption', reverse ? 'target' : 'source'], ['rightCaption', reverse ? 'source' : 'target']] as const) {
         const token = fields[field];
@@ -522,6 +525,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         from: reverse ? right : left,
         to: reverse ? left : right,
         kind, ...(label !== undefined && { label }), ...(line && { style: { line } }), ...transition,
+        ...(labelDirection && { labelDirection }),
         ...(showKindLabel !== undefined && { showKindLabel }),
         layout: { direction, priority: 'normal' },
       });
@@ -530,6 +534,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[`${key}.to`] = reverse ? start : end;
       if (caption) mapStructuralDisplay(sourceMap, `${key}.label`, caption.label);
       else if (labelAt) sourceMap[`${key}.label`] = labelAt;
+      if (caption?.direction) sourceMap[`${key}.labelDirection`] = caption.direction.location;
       if (type === 'state') for (const field of ['trigger', 'guard', 'effect']) sourceMap[`${key}.${field}`] = location;
       sourceMap[`${key}.layout`] = sourceMap[`${key}.layout.direction`] = sourceMap[`${key}.layout.priority`] = arrowLocation;
       continue;
