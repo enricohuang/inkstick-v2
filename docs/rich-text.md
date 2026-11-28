@@ -60,3 +60,16 @@ For example, a plain diagram can use a bold header while preserving literal
 asterisks on its nodes. Title and margin blocks reserve space for tall spans.
 Terminal exports print the readable captions and retain the original strings
 in their canonical models.
+
+## Structured captions
+
+Use `parseRichDocument` to inspect headings, lists, rules, and fenced code.
+`richDocumentPlainText` extracts their printable content. The AST reports
+zero-based source row indices. Numbered lists retain their counters across
+ordinary paragraphs. A `<code>` fence on its own line preserves the spelling
+and indentation of the enclosed text.
+[PlantUML Creole block syntax](https://plantuml.com/creole)
+
+```sh
+node examples/rich-blocks.mjs
+```

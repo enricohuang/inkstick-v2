@@ -160,15 +160,24 @@ function sameStyle(left: RichStyle, right: RichStyle): boolean {
   return keys.length === Object.keys(right).length && keys.every(key => left[key] === right[key]);
 }
 
+export interface RichTextContext {
+  style: RichStyle;
+  stack: { name: string; previous: RichStyle }[];
+}
+
+export function createRichTextContext(): RichTextContext {
+  return { style: {}, stack: [] };
+}
+
 /** PlantUML Creole, “Emphasized text”, “Escape character”, “Special characters”
  * and “Legacy HTML” document these inline forms. See https://plantuml.com/creole. */
-export function parseRichText(source: string): RichText {
+export function parseRichText(source: string, context: RichTextContext = createRichTextContext()): RichText {
   const runs: RichRun[] = [];
-  const stack: { name: string; previous: RichStyle }[] = [];
+  const { stack } = context;
   const decimals = /&#(\d+);/y;
   const lastLinkEnd = source.lastIndexOf(']]');
   let marked = false;
-  let style: RichStyle = {};
+  let style = context.style;
   let lastStyle: RichStyle | undefined;
   const append = (value: string, formatting = style) => {
     if (!value) return;
@@ -292,6 +301,7 @@ export function parseRichText(source: string): RichText {
     append(character);
     index++;
   }
+  context.style = style;
   return { runs, marked };
 }
 
