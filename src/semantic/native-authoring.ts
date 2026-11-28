@@ -1,0 +1,109 @@
+import { z } from 'zod';
+import { semanticResourceUriSchema, SemanticDataError } from './resources.js';
+import { SemanticWorkspaceBindings, type UmlModelWorkspace } from './workspace.js';
+import { immutableData } from './immutable.js';
+import { NativeAuthoringContext, authoringAliasSchema, authoringId, authoringReferenceSchema } from './native-authoring-context.js';
+import { authorNativeResources } from './native-authoring-resources.js';
+import type {
+  NativeUmlResourcesDeclaration, NativeUmlWorkspaceDeclaration, NativeUmlAuthoringOptions, NativeUmlAuthoringResult,
+} from './native-authoring-types.js';
+
+export type * from './native-authoring-types.js';
+
+const viewSchema = z.strictObject({
+  id: authoringAliasSchema,
+  kind: z.literal('class'),
+  title: z.string().max(8000).optional(),
+  occurrences: z.array(z.strictObject({
+    alias: authoringAliasSchema,
+    element: authoringReferenceSchema,
+    parent: authoringAliasSchema.optional(),
+    hidden: z.boolean().optional(),
+  })).max(10000),
+});
+const resourceSchema = z.strictObject({
+  resource: semanticResourceUriSchema,
+  name: z.string().max(8000).optional(),
+  modelAlias: authoringAliasSchema.optional(),
+  declarations: z.array(z.unknown()).max(10000),
+});
+const sharedOptions = {
+  umlVersion: z.literal('2.5.1'),
+  primitiveTypes: z.boolean().optional(),
+  views: z.array(viewSchema).max(64).optional(),
+};
+const specification = resourceSchema.extend(sharedOptions);
+const resourcesSpecification = z.strictObject({
+  ...sharedOptions, resources: z.array(resourceSchema).min(1).max(64),
+});
+
+/** Lower typed authoring declarations into the canonical native workspace. */
+export function buildNativeUmlWorkspace(
+  input: NativeUmlWorkspaceDeclaration | NativeUmlResourcesDeclaration,
+  options: NativeUmlAuthoringOptions = {},
+): NativeUmlAuthoringResult {
+  const c = new NativeAuthoringContext(options);
+  c.passive(input);
+  const spec = c.parse(z.union([specification, resourcesSpecification]), input, '');
+  const resources = authorNativeResources(
+    c, 'resources' in spec ? spec.resources : [spec], 'resources' in spec, spec.primitiveTypes,
+  );
+  const views: UmlModelWorkspace['views'][number][] = [];
+  const seen = new Set<string>();
+  for (const [index, view] of (spec.views ?? []).entries()) {
+    const path = '/views/' + index;
+    if (seen.has(view.id)) c.fail('invalid-model', 'native-authoring-view-duplicate', path + '/id', 'View IDs must be unique.');
+    seen.add(view.id);
+    const aliases = new Set<string>();
+    for (const occurrence of view.occurrences) {
+      if (aliases.has(occurrence.alias))
+        c.fail('invalid-model', 'native-authoring-occurrence-duplicate', path + '/occurrences',
+          'Occurrence aliases must be unique in each view.');
+      aliases.add(occurrence.alias);
+    }
+    views.push({
+      id: view.id, kind: view.kind, ...(view.title === undefined ? {} : { title: view.title }),
+      occurrences: view.occurrences.map((occurrence, index) => {
+        c.spend();
+        const location = path + '/occurrences/' + index;
+        if (occurrence.parent !== undefined && !aliases.has(occurrence.parent))
+          c.fail('invalid-model', 'native-authoring-occurrence-parent', location + '/parent',
+            'The parent needs an actual occurrence alias in this view.');
+        return {
+          id: authoringId([view.id, occurrence.alias], 'v'),
+          element: c.resolve(occurrence.element, [], location + '/element').element,
+          ...(occurrence.hidden === undefined ? {} : { hidden: occurrence.hidden }),
+          ...(occurrence.parent === undefined ? {} : { parent: authoringId([view.id, occurrence.parent], 'v') }),
+        };
+      }),
+    });
+  }
+  let workspace: UmlModelWorkspace = {
+    format: 'inkstick.uml-workspace', version: 1,
+    model: { format: 'inkstick.uml-model', version: 1, umlVersion: spec.umlVersion, resources },
+    views,
+  };
+  try {
+    workspace = new SemanticWorkspaceBindings(workspace, {
+      maxReferenceFacts: options.maxReferenceFacts,
+      maxClassifierSteps: options.maxClassifierSteps,
+      maxTemplateBindings: options.maxTemplateBindings,
+    }).document;
+  } catch (error) {
+    if (!(error instanceof SemanticDataError)) throw error;
+    throw new SemanticDataError(error.diagnostics.map(diagnostic => {
+      const origin = c.origins.find(row =>
+        row.element.resource === diagnostic.resourceUri && row.element.ref === diagnostic.elementId);
+      return origin ? {
+        ...diagnostic,
+        hint: diagnostic.hint + ' Authoring declaration:' + origin.path,
+        ...(origin.source ? { source: origin.source } : {}),
+      } : diagnostic;
+    }));
+  }
+  return immutableData({
+    format: 'inkstick.native-authoring-result', version: 1, workspace,
+    aliases: c.aliases, origins: c.origins,
+    work: { maxAuthoringSteps: c.max, usedAuthoringSteps: c.used }, fullModelValidation: false,
+  });
+}

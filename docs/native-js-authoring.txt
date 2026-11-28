@@ -1,0 +1,21 @@
+TYPED NATIVE AUTHORING
+
+    node examples/semantic/locker-authoring.mjs
+    node examples/semantic/locker-authoring.mjs --workspace > locker.workspace.json
+    node examples/semantic/locker-authoring.mjs --svg > locker.svg
+
+Use buildNativeUmlWorkspace with a UML 2.5.1 declaration and a resource URI.
+Declare Models, Packages, Classifiers, members and relationships through
+named aliases. A nested name such as Pickup::Locker denotes a qualified
+authoring path. Specify a resource as well when separate resources use
+the same alias. References can point forward to another declaration.
+
+Set primitiveTypes to true to load the dated native PrimitiveTypes
+library in the authoring scope. Use exact integer and decimal strings
+for literal values and multiplicities. The result contains the canonical
+workspace, aliases and source origins. Moving a declaration within its
+own list or editing a caption preserves its qualified identity.
+
+The UML 2.5.1 reference for Classifier Generalization is §9.2.3.2.
+Literal multiplicity roles follow §7.5.3.2 and the normative UML XMI.
+https://www.omg.org/spec/UML/2.5.1/PDF

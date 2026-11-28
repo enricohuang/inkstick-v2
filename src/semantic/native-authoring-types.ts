@@ -1,0 +1,154 @@
+import type { UmlModelIdentity } from './ownership.js';
+import type { UmlModelWorkspace } from './workspace.js';
+
+export interface NativeAuthoringSource {
+  readonly name?: string;
+  readonly offset?: number;
+  readonly line?: number;
+  readonly column?: number;
+  readonly endOffset?: number;
+}
+export type NativeAuthoringReference =
+  | string
+  | { readonly alias: string; readonly resource?: string };
+export interface NativeAuthoringNamed {
+  readonly alias: string;
+  readonly name?: string;
+  readonly source?: NativeAuthoringSource;
+}
+export type NativeAuthoringLiteral = (
+  | { readonly kind: 'String'; readonly value: string }
+  | { readonly kind: 'Boolean'; readonly value: boolean }
+  | { readonly kind: 'Integer' | 'Real'; readonly value: string }
+  | { readonly kind: 'UnlimitedNatural'; readonly value: string }
+  | { readonly kind: 'Null' }
+) & { readonly type?: NativeAuthoringReference; readonly source?: NativeAuthoringSource };
+export interface NativeAuthoringEnumerationDefault {
+  readonly kind: 'Enumeration';
+  readonly literal: NativeAuthoringReference;
+  readonly type?: NativeAuthoringReference;
+  readonly source?: NativeAuthoringSource;
+}
+export interface NativeAuthoringTyped extends NativeAuthoringNamed {
+  readonly type?: NativeAuthoringReference;
+  readonly lower?: string | number;
+  readonly upper?: string | number;
+  readonly isOrdered?: boolean;
+  readonly isUnique?: boolean;
+  readonly default?: NativeAuthoringLiteral | NativeAuthoringEnumerationDefault;
+}
+export interface NativeAuthoringAttribute extends NativeAuthoringTyped {
+  readonly visibility?: 'public' | 'private' | 'protected' | 'package';
+  readonly isStatic?: boolean;
+  readonly isReadOnly?: boolean;
+  readonly isDerived?: boolean;
+  readonly isDerivedUnion?: boolean;
+  readonly isLeaf?: boolean;
+  readonly subsets?: readonly NativeAuthoringReference[];
+  readonly redefines?: readonly NativeAuthoringReference[];
+}
+export interface NativeAuthoringParameter extends NativeAuthoringTyped {
+  readonly direction?: 'in' | 'out' | 'inout' | 'return';
+  readonly isStream?: boolean;
+  readonly isException?: boolean;
+  readonly effect?: 'create' | 'read' | 'update' | 'delete';
+}
+export interface NativeAuthoringOperation extends NativeAuthoringNamed {
+  readonly visibility?: NativeAuthoringAttribute['visibility'];
+  readonly isStatic?: boolean;
+  readonly isAbstract?: boolean;
+  readonly isQuery?: boolean;
+  readonly isLeaf?: boolean;
+  readonly redefines?: readonly NativeAuthoringReference[];
+  readonly parameters?: readonly NativeAuthoringParameter[];
+}
+export interface NativeAuthoringClassifier extends NativeAuthoringNamed {
+  readonly kind: 'class' | 'interface' | 'datatype' | 'primitive-type' | 'enumeration';
+  readonly visibility?: NativeAuthoringAttribute['visibility'];
+  readonly isAbstract?: boolean;
+  readonly isLeaf?: boolean;
+  readonly isFinalSpecialization?: boolean;
+  readonly attributes?: readonly NativeAuthoringAttribute[];
+  readonly operations?: readonly NativeAuthoringOperation[];
+  readonly literals?: readonly NativeAuthoringNamed[];
+}
+export interface NativeAuthoringPackage extends NativeAuthoringNamed {
+  readonly kind: 'package';
+  readonly visibility?: NativeAuthoringAttribute['visibility'];
+  readonly declarations?: readonly NativeAuthoringDeclaration[];
+}
+export interface NativeAuthoringGeneralization extends NativeAuthoringNamed {
+  readonly kind: 'generalization';
+  readonly specific: NativeAuthoringReference;
+  readonly general: NativeAuthoringReference;
+}
+export interface NativeAuthoringRealization extends NativeAuthoringNamed {
+  readonly kind: 'interface-realization';
+  readonly implementing: NativeAuthoringReference;
+  readonly contract: NativeAuthoringReference;
+}
+export type NativeAuthoringDeclaration =
+  | NativeAuthoringPackage
+  | NativeAuthoringClassifier
+  | NativeAuthoringGeneralization
+  | NativeAuthoringRealization;
+
+export interface NativeAuthoringView {
+  readonly id: string;
+  readonly kind: 'class';
+  readonly title?: string;
+  readonly occurrences: readonly {
+    readonly alias: string;
+    readonly element: NativeAuthoringReference;
+    readonly parent?: string;
+    readonly hidden?: boolean;
+  }[];
+}
+export interface NativeUmlWorkspaceDeclaration {
+  readonly umlVersion: '2.5.1';
+  readonly resource: string;
+  readonly name?: string;
+  readonly modelAlias?: string;
+  /** Explicitly load the existing dated native primitive library and its aliases. */
+  readonly primitiveTypes?: boolean;
+  readonly declarations: readonly NativeAuthoringDeclaration[];
+  readonly views?: readonly NativeAuthoringView[];
+}
+export interface NativeUmlResourcesDeclaration {
+  readonly umlVersion: '2.5.1';
+  readonly primitiveTypes?: boolean;
+  readonly resources: readonly Omit<
+    NativeUmlWorkspaceDeclaration,
+    'umlVersion' | 'primitiveTypes' | 'views'
+  >[];
+  readonly views?: readonly NativeAuthoringView[];
+}
+export interface NativeUmlAuthoringOptions {
+  readonly maxAuthoringSteps?: number;
+  readonly maxReferenceFacts?: number;
+  readonly maxClassifierSteps?: number;
+  readonly maxTemplateBindings?: number;
+  readonly sourceName?: string;
+}
+export interface NativeAuthoringBinding {
+  readonly alias: string;
+  readonly element: UmlModelIdentity;
+  readonly metaclass: string;
+  readonly path: string;
+  readonly source?: NativeAuthoringSource;
+}
+export interface NativeAuthoringOrigin {
+  readonly element: UmlModelIdentity;
+  readonly path: string;
+  readonly role?: string;
+  readonly source?: NativeAuthoringSource;
+}
+export interface NativeUmlAuthoringResult {
+  readonly format: 'inkstick.native-authoring-result';
+  readonly version: 1;
+  readonly workspace: UmlModelWorkspace;
+  readonly aliases: readonly NativeAuthoringBinding[];
+  readonly origins: readonly NativeAuthoringOrigin[];
+  readonly work: { readonly maxAuthoringSteps: number; readonly usedAuthoringSteps: number };
+  readonly fullModelValidation: false;
+}
