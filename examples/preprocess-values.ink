@@ -1,6 +1,6 @@
 @startuml
 !$locker ?= "Parcel locker"
-!$slots = 2 * (3 + 1)
+!$slots ?= 2 * (3 + 1)
 !assert $slots > 0 : "At least one compartment is required"
 !log Preparing $slots compartments
 !dump_memory before rendering
