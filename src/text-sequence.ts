@@ -1,3 +1,4 @@
+import { TextPageBackgrounds } from './text-page-background.js';
 import { closingReference, outsideReferenceBodies, participantIdentifier, readReferenceHeader } from './text-sequence-reference.js';
 import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
@@ -58,6 +59,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   };
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap, true);
+  const backgrounds = new TextPageBackgrounds(lines, sourceMap);
 
   const append = (event: SequenceEventInput, location: SourceLocation): string => {
     const frame = frames.at(-1);
@@ -118,6 +120,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
 
 
     if (sizing.read(line, location)) continue;
+    if (!match && backgrounds.read(line, location)) {
+      if (backgrounds.error) return { ok: false, diagnostics: [backgrounds.error] };
+      continue;
+    }
     const margin = !match ? readDocumentMargin(line, location, sourceMap) : undefined;
     if (margin) { margins[margin.kind] = margin.block; continue; }
 
@@ -305,7 +311,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       hint: 'Add an explicit end for each open visual block before appending more messages.',
     }, lines)));
   return {
-    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
+    ok: true, input: { version: 1, type: 'sequence', participants: nodes, events, ...margins, ...(backgrounds.rules.length && { styleRules: backgrounds.rules }), ...(title !== undefined && { title }), ...(exportOptions && { exportOptions }), ...(umlVersion !== undefined && { umlVersion }) },
     sourceMap, diagnostics, sourceStyleFamily: 'sequence',
   };
 }

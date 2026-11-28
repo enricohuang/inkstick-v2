@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { colorHex } from '../colors.js';
-import type { BackgroundPaint, LinearGradient } from '../model.js';
+import type { BackgroundPaint, Diagram, LinearGradient } from '../model.js';
 
 const axes: Record<LinearGradient['direction'], [string, string, string, string]> = {
   horizontal: ['0%', '50%', '100%', '50%'],
@@ -30,4 +30,19 @@ export function svgBackgroundPaint(paint: BackgroundPaint): { fill: string; defi
   return { fill: `url(#${id})`, definition:
     `<linearGradient id="${id}" gradientUnits="objectBoundingBox" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">` +
     stop(from, 0) + stop(to, 100) + '</linearGradient>' };
+}
+
+/** Source-order skin rules share a page target. Specificity rules outrank
+ * those legacy rules, and explicit canonical paint overrides either form. */
+export function pageBackground(diagram: Pick<Diagram, 'type' | 'pageStyle' | 'styleRules'>): BackgroundPaint | undefined {
+  if (diagram.pageStyle?.background !== undefined) return diagram.pageStyle.background;
+  let background: BackgroundPaint | undefined, rank = -1;
+  for (const { selector, style } of diagram.styleRules ?? []) {
+    if (selector.diagram && selector.diagram !== diagram.type) continue;
+    const next = selector.cascade === 'source-order' ? 0 : 1;
+    if (next < rank || style.background === undefined) continue;
+    background = style.background;
+    rank = next;
+  }
+  return background;
 }

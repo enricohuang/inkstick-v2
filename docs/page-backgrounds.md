@@ -33,6 +33,19 @@ inkstick render examples/page-background.json --format latex --output-dir output
 (cd output/gradient-tex && pdflatex -no-shell-escape page-background.tex)
 ```
 
+For compact source, use the [page paint example](../examples/page-background.ink).
+
+```plantuml
+skinparam BackgroundColor #edf5ff/#d8ece0
+class Parcel
+```
+
+The source separators `|`, `-`, `/`, and `\` select horizontal,
+vertical, diagonal-down, and diagonal-up respectively. Each declaration
+becomes an ordered page rule. The last matching skin rule paints the page,
+and an explicit canonical `pageStyle.background` overrides the rules.
+[PlantUML Choosing colors, Color gradient](https://plantuml.com/color)
+
 Builders accept the same canonical `pageStyle` option when constructing a
 diagram. A literal page background also works when the output needs a
 transparent canvas. The exported model retains the authored paint.

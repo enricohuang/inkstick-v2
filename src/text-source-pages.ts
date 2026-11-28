@@ -1,4 +1,5 @@
 import { outsideReferenceBodies } from './text-sequence-reference.js';
+import { isPageBackgroundDirective } from './text-page-background.js';
 import { isExportSizingDirective } from './text-export-size.js';
 import type { Diagnostic, SourceLocation } from './diagnostics.js';
 import { structuralFamily, type StructuralTextFamily } from './text-structural.js';
@@ -53,7 +54,7 @@ export function splitStructuralPages(source: string): SplitPages | undefined {
   const first = families.find(family => family !== undefined);
   const structuralOnly = rows.every(row => {
     const text = row.trim();
-    return !text || text.startsWith("'") || wrapper.test(text) || pageMarker(text) || edition.test(text) || isExportSizingDirective(text);
+    return !text || text.startsWith("'") || wrapper.test(text) || pageMarker(text) || edition.test(text) || isExportSizingDirective(text) || isPageBackgroundDirective(text);
   });
   if (!first && !structuralOnly) return undefined;
   const error = (index: number, code: 'text-syntax' | 'text-unsupported', message: string, hint: string): SplitPages => ({

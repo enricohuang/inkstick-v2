@@ -9,6 +9,7 @@ const examples = new Map([
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],
   ['page-background', 'page-background.json'],
+  ['page-background-text', 'page-background.ink'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
   ['association-class', 'association-class.json'],

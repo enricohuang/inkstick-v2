@@ -1,3 +1,4 @@
+import { pageBackground } from './svg-background-paint.js';
 import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent } from '../model.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
@@ -618,7 +619,7 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
 export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceLayout, options: RenderOptions = {}) {
   const backend = getRenderingBackend(options.renderer, diagram.textFormat);
   const document = documentLayout(diagram, layout, backend.text);
-  const canvas = new Canvas(backend, diagram.seed, diagram.pageStyle?.background);
+  const canvas = new Canvas(backend, diagram.seed, pageBackground(diagram));
   paintSequence(diagram, layout, document, canvas, backend.text);
   const { width, height } = document;
   return { svg: canvas.svg(width, height), width, height, layout, document };

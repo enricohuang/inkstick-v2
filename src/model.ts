@@ -205,6 +205,17 @@ export const PageStyleSchema = z.strictObject({
 }).meta({ id: 'PageStyle' });
 export type PageStyle = z.infer<typeof PageStyleSchema>;
 
+export const StyleSelectorSchema = z.strictObject({
+  target: z.literal('page'),
+  cascade: z.enum(['specificity', 'source-order']).optional(),
+  diagram: z.enum(diagramTypes).optional(),
+});
+export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
+export const StyleRuleSchema = z.strictObject({
+  selector: StyleSelectorSchema, style: PageStyleSchema,
+}).meta({ id: 'StyleRule' });
+export type StyleRule = z.infer<typeof StyleRuleSchema>;
+
 export const ExportPagesSchema = z.strictObject({
   columns: z.number().int().positive().max(2147483647),
   rows: z.number().int().positive().max(2147483647),
@@ -241,6 +252,7 @@ const common = {
   seed: z.number().int().min(1).max(2147483647).default(23),
   exportOptions: ExportOptionsSchema.optional(),
   pageStyle: PageStyleSchema.optional(),
+  styleRules: z.array(StyleRuleSchema).optional(),
 };
 
 export const GraphSchema = z.strictObject({

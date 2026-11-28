@@ -1,3 +1,4 @@
+import { pageBackground } from './svg-background-paint.js';
 import type { TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
 import { timingIntervals, timingStateLabel, timingValueAt, timingWindow, type TimingInterval } from '../timing.js';
 import { getRenderingBackend, type RenderOptions } from './backend.js';
@@ -232,7 +233,7 @@ export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}
   const backend = getRenderingBackend(options.renderer, diagram.textFormat);
   const layout = measureTiming(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
-  const canvas = new Canvas(backend, diagram.seed, diagram.pageStyle?.background);
+  const canvas = new Canvas(backend, diagram.seed, pageBackground(diagram));
   paintTiming(diagram, layout, document, canvas);
   return { svg: canvas.svg(document.width, document.height), width: document.width, height: document.height, document, layout };
 }

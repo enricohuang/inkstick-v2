@@ -70,6 +70,12 @@
         "pageStyle": {
           "$ref": "#/$defs/PageStyle"
         },
+        "styleRules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StyleRule"
+          }
+        },
         "type": {
           "type": "string",
           "enum": [
@@ -1030,6 +1036,12 @@
         "pageStyle": {
           "$ref": "#/$defs/PageStyle"
         },
+        "styleRules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StyleRule"
+          }
+        },
         "type": {
           "type": "string",
           "const": "sequence"
@@ -1174,6 +1186,12 @@
         },
         "pageStyle": {
           "$ref": "#/$defs/PageStyle"
+        },
+        "styleRules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StyleRule"
+          }
         },
         "type": {
           "type": "string",
@@ -2487,6 +2505,59 @@
         "from",
         "to",
         "direction"
+      ],
+      "additionalProperties": false
+    },
+    "StyleRule": {
+      "type": "object",
+      "properties": {
+        "selector": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "const": "page"
+            },
+            "cascade": {
+              "type": "string",
+              "enum": [
+                "specificity",
+                "source-order"
+              ]
+            },
+            "diagram": {
+              "type": "string",
+              "enum": [
+                "class",
+                "object",
+                "component",
+                "composite-structure",
+                "package",
+                "deployment",
+                "use-case",
+                "profile",
+                "activity",
+                "state",
+                "communication",
+                "interaction-overview",
+                "flowchart",
+                "sequence",
+                "timing"
+              ]
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "style": {
+          "$ref": "#/$defs/PageStyle"
+        }
+      },
+      "required": [
+        "selector",
+        "style"
       ],
       "additionalProperties": false
     },
