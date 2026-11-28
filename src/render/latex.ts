@@ -3,7 +3,7 @@ import { decimalNumber } from './decimal-number.js';
 import { svgBundledFontNotices } from './svg-fonts.js';
 import type { Segment } from './svg-path.js';
 import { svgPrintViewport } from './svg-print-viewport.js';
-import type { Box, Point } from './svg-scene.js';
+import type { Box, Matrix, Point } from './svg-scene.js';
 import { svgVectorScene, type SceneColor, type VectorPath } from './svg-vector-scene.js';
 
 export const maxLatexPagePoints = 14_400;
@@ -60,6 +60,17 @@ function pathCode(path: readonly Segment[], coordinates: (position: Point) => Po
   }).join('\n');
 }
 
+// PGF/TikZ Manual §108.4 distinguishes canvas transforms. Applying the
+// matrix to the canvas carries the line weight, pen shape and dash phase
+// along with the points through nonuniform scale or a reflected viewBox.
+// https://tikz.dev/base-transformations#sec-108.4
+function canvas(matrix: Matrix, distanceUnit = 1): string {
+  const [a, b, c, d, x, y] = matrix;
+  const transform = '\\pgftransformcm' + [a, b, c, d].map(value => argument(n(value))).join('') +
+    argument(point([x * distanceUnit, y * distanceUnit]));
+  return '\\begin{pgflowlevelscope}' + argument(transform);
+}
+
 function record(name: string, value: string): string {
   const bytes = Buffer.from(value);
   const lines = bytes.toString('hex').match(/.{1,120}/g) ?? [];
@@ -92,7 +103,7 @@ function strokeParameters(paint: VectorPath['paint'], scale: number): string {
 export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult {
   if (options.preamble !== undefined && typeof options.preamble !== 'boolean') throw new TypeError('LaTeX preamble must be boolean.');
   const view = svgLatexViewport(svg);
-  const scene = svgVectorScene(svg, { width: view.svgWidth, height: view.svgHeight }, { rasterScale: 2 });
+  const scene = svgVectorScene(svg, { width: view.svgWidth, height: view.svgHeight }, { rasterScale: 2, nativeGeometry: true });
   const metadata = extractDiagramMetadata(svg);
   const { root } = scene;
   const title = root.getElementsByTagName('title')[0]?.textContent ?? 'Inkstick diagram';
@@ -121,28 +132,34 @@ export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult
   // painting. Stroke outliers never change its size in a TeX document.
   // https://tikz.dev/base-actions
   const bounds = '\\pgfpathrectangle' + argument(point([0, 0])) + argument(point([view.width, view.height]));
-  add('\\begin{tikzpicture}', bounds, '\\pgfusepath{use as bounding box}',
-    '\\begin{pgfinterruptboundingbox}', '\\begin{pgfscope}', bounds, '\\pgfusepath{clip}');
   const scale = 72 / view.dpi;
+  const unit = Math.min(1, 14_000 / Math.max(view.svgWidth, view.svgHeight));
+  const local = ([x, y]: Point): Point => [x * unit, y * unit];
+  add('\\begin{tikzpicture}', bounds, '\\pgfusepath{use as bounding box}',
+    '\\begin{pgfinterruptboundingbox}', '\\begin{pgfscope}', bounds, '\\pgfusepath{clip}',
+    canvas([scale / unit, 0, 0, -scale / unit, 0, view.height]));
   for (const operation of scene.operations) {
     if (operation.kind === 'image' || (operation.paint.fill && 'direction' in operation.paint.fill))
       throw new Error('This LaTeX scene needs an appearance asset.');
     const { paint, path } = operation;
     const fill = paint.fill && 'hex' in paint.fill ? paint.fill : null;
-    const ink = pathCode(path, ([x, y]) => [x * scale, view.height - y * scale]);
+    const ink = pathCode(path, local);
     const order = paint.strokeFirst ? ['stroke', 'fill'] as const : ['fill', 'stroke'] as const;
     add('\\begin{pgfscope}');
+    for (const clip of operation.clips)
+      add(clip.rule === 'evenodd' ? '\\pgfseteorule' : '\\pgfsetnonzerorule', pathCode(clip.path, local), '\\pgfusepath{clip}');
+    add(canvas(operation.matrix, unit));
     for (const kind of order) {
       const color = kind === 'fill' ? fill : paint.stroke;
       if (!color?.alpha || (kind === 'stroke' && !paint.width)) continue;
       add(paintColor(color, kind), paint.fillRule === 'evenodd' ? '\\pgfseteorule' : '\\pgfsetnonzerorule');
-      if (kind === 'stroke') add(strokeParameters(paint, scale));
+      if (kind === 'stroke') add(strokeParameters(paint, unit));
       add(ink, `\\pgfusepath{${kind}}`);
       pathCount++;
     }
-    add('\\end{pgfscope}');
+    add('\\end{pgflowlevelscope}', '\\end{pgfscope}');
   }
-  add('\\end{pgfscope}', '\\end{pgfinterruptboundingbox}', '\\end{tikzpicture}');
+  add('\\end{pgflowlevelscope}', '\\end{pgfscope}', '\\end{pgfinterruptboundingbox}', '\\end{tikzpicture}');
   if (standalone) add('\\end{document}');
   return { tex: output.join('\n') + '\n', assets: [], fallbacks: [], width: view.width, height: view.height,
     units: view.units, pathCount, glyphCount: scene.textGlyphCount, linkCount: 0 };

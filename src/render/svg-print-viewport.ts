@@ -9,7 +9,9 @@ export function svgExportPixels(svg: string) {
 export function svgPrintViewport(svg: string, format: 'EPS' | 'PDF' | 'LaTeX', maximum: number) {
   const { svgWidth, svgHeight, dpi } = svgExportPixels(svg);
   const width = svgWidth * 72 / dpi, height = svgHeight * 72 / dpi;
-  if (![dpi, width, height].every(value => Number.isFinite(value) && value > 0) || width > maximum || height > maximum)
-    throw new RangeError(`${format} pages need positive finite dimensions up to ${maximum} points per side. Use page tiles or reduce the model export scale.`);
+  if (![dpi, width, height].every(value => Number.isFinite(value) && value > 0) || width > maximum || height > maximum) {
+    const units = format === 'LaTeX' ? 'big points' : 'points';
+    throw new RangeError(`${format} pages need positive finite dimensions up to ${maximum} ${units} per side. Use page tiles or reduce the model export scale.`);
+  }
   return { width, height, dpi, svgWidth, svgHeight };
 }

@@ -27,6 +27,13 @@ points (`bp`, 1/72 inch). The picture clips to those dimensions.
 Bundled glyphs preserve the selected style without host fonts. Its
 comments carry full font notices and opt-in canonical source metadata.
 
+The [clipped artwork example](../examples/print-tex-clips.mjs) preserves
+even-odd clip paths and nested viewports. It also shows a nonuniformly
+scaled pen. Run `node examples/print-tex-clips.mjs > loading-lane.tex`
+and compile it like the Class example. The pen transforms with its path,
+including its caps, dash phase, and joins.
+[PGF/TikZ Manual, §108.4 Canvas Transformations](https://tikz.dev/base-transformations#sec-108.4)
+
 The supported output modes follow the public PlantUML LaTeX syntax reference.
 Geometry follows the standard PGF path and paint interfaces.
 [PlantUML LaTeX support](https://plantuml.com/latex) · [PGF/TikZ Manual, §§102 and 104](https://tikz.dev/base-paths)

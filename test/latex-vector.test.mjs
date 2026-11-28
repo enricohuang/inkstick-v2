@@ -38,13 +38,15 @@ test('Standalone and embeddable TeX modes carry the same portable drawing', () =
   assert.throws(() => svgToLatex(source, { preamble: 'no' }), /boolean/);
 });
 
-test('TeX cubic operands use physical positions and reflect the SVG baseline axis', () => {
+test('TeX cubic path stays local while the page and scope matrices carry its position', () => {
   const drawing = svgToLatex(frame('<g transform="translate(10 20)"><path d="M10 80C20 10 100 10 120 80Z" fill="none" stroke="red" stroke-width="2"/></g>'));
   assert.equal(drawing.pathCount, 1);
-  assert.match(drawing.tex, /\\pgfpathmoveto\{\\pgfpoint\{15bp\}\{33bp\}\}/);
-  assert.match(drawing.tex, /\\pgfpathcurveto\{\\pgfpoint\{22\.5bp\}\{85\.5bp\}\}\{\\pgfpoint\{82\.5bp\}\{85\.5bp\}\}\{\\pgfpoint\{97\.5bp\}\{33bp\}\}/);
+  assert.ok(drawing.tex.includes('\\pgftransformcm{0.75}{0}{0}{-0.75}{\\pgfpoint{0bp}{108bp}}'));
+  assert.ok(drawing.tex.includes('\\pgftransformcm{1}{0}{0}{1}{\\pgfpoint{10bp}{20bp}}'));
+  assert.match(drawing.tex, /\\pgfpathmoveto\{\\pgfpoint\{10bp\}\{80bp\}\}/);
+  assert.match(drawing.tex, /\\pgfpathcurveto\{\\pgfpoint\{20bp\}\{10bp\}\}\{\\pgfpoint\{100bp\}\{10bp\}\}\{\\pgfpoint\{120bp\}\{80bp\}\}/);
   assert.match(drawing.tex, /\\pgfpathclose/);
-  assert.match(drawing.tex, /\\pgfsetlinewidth\{1\.5bp\}/);
+  assert.match(drawing.tex, /\\pgfsetlinewidth\{2bp\}/);
 });
 
 test('TeX preserves paint order, odd dash repetition, joins and independent alpha', () => {
@@ -56,7 +58,7 @@ test('TeX preserves paint order, odd dash repetition, joins and independent alph
   assert.match(tex, /\\pgfsetrectcap/);
   assert.match(tex, /\\pgfsetbeveljoin/);
   assert.match(tex, /\\pgfsetfillopacity\{0\.50196078\}/);
-  assert.match(tex, /\\pgfsetdash\{\{3bp\}\{1\.5bp\}\{0\.75bp\}\{3bp\}\{1\.5bp\}\{0\.75bp\}\}\{1\.5bp\}/);
+  assert.match(tex, /\\pgfsetdash\{\{4bp\}\{2bp\}\{1bp\}\{4bp\}\{2bp\}\{1bp\}\}\{2bp\}/);
 });
 
 test('Bundled measured lettering has outlined glyphs in both styles', async () => {
