@@ -7,21 +7,62 @@ type ProseRows = (runs: RichRun[], size?: number, width?: number) => RichLine[];
 const cellPadding = 8;
 const treeIndent = 16;
 
-function tableRows(table: RichTable, shape: Shape): RichLine[] {
+/** PlantUML “Creole”, Table. A column's minimum protects its glyphs and
+ * bounded word width. Once each column gets that share, divide the rest
+ * in proportion to how much each could still grow to its natural width.
+ * https://plantuml.com/creole */
+function fittedColumns(table: RichTable, width: number, size: number, shape: Shape, proseRows: ProseRows): number[] {
+  const count = Math.max(0, ...table.rows.map(row => row.cells.length));
+  const natural = Array<number>(count).fill(24);
+  const minimum = Array<number>(count).fill(24);
+  const inset = cellPadding * 2;
+  for (const { cells } of table.rows) {
+    cells.forEach((cell, index) => {
+      const rows = proseRows(cell.runs, size, Infinity);
+      natural[index] = Math.max(natural[index]!, ...rows.map(row => row.width + inset));
+      for (const run of cell.runs) {
+        for (const glyph of run.text) {
+          // PlantUML “Creole”, Links, uses the target when a link has no
+          // visible label. An isolated whitespace probe has that width.
+          const label = glyph.trim() ? glyph : run.style.href ?? glyph;
+          minimum[index] = Math.max(minimum[index]!, shape([{ ...run, text: label }]).width + inset);
+        }
+        for (const word of run.text.split(/\s+/)) {
+          const label = word || run.style.href || '';
+          const wordWidth = shape([{ ...run, text: label }]).width + inset;
+          minimum[index] = Math.max(minimum[index]!, Math.min(120, wordWidth));
+        }
+      }
+    });
+  }
+  const lower = minimum.map((value, index) => Math.min(value, natural[index]!));
+  const preferredWidth = natural.reduce((sum, value) => sum + value, 0);
+  const floorWidth = lower.reduce((sum, value) => sum + value, 0);
+  if (preferredWidth <= floorWidth) return natural;
+  const available = Math.max(floorWidth, Math.min(width, preferredWidth));
+  const fraction = (available - floorWidth) / (preferredWidth - floorWidth);
+  return natural.map((value, index) => lower[index]! + fraction * (value - lower[index]!));
+}
+
+function tableRows(table: RichTable, shape: Shape, size: number, proseRows: ProseRows, wrapWidth: number): RichLine[] {
+  const widths = wrapWidth ? fittedColumns(table, wrapWidth, size, shape, proseRows) : [];
   const source = table.rows.map(row => ({
-    source: row, cells: row.cells.map(cell => ({ cell, ink: shape(cell.runs) })),
+    source: row, cells: row.cells.map((cell, column) => ({ cell,
+      rows: wrapWidth ? proseRows(cell.runs, size, Math.max(1, widths[column]! - cellPadding * 2)) : [shape(cell.runs)],
+    })),
   }));
-  const widths: number[] = [];
   // Measure all source rows once to establish one column grid, including
   // the empty cells contributed by a ragged continuation.
-  for (const { cells } of source) {
-    for (const [index, { ink }] of cells.entries()) {
-      widths[index] = Math.max(widths[index] ?? 0, 36, Math.ceil(ink.width) + cellPadding * 2);
+  if (!wrapWidth) {
+    for (const { cells } of source) {
+      for (const [index, { rows }] of cells.entries()) {
+        widths[index] = Math.max(widths[index] ?? 0, 36, Math.ceil(rows[0]!.width) + cellPadding * 2);
+      }
     }
   }
   const width = widths.reduce((sum, dimension) => sum + dimension, 0);
   return source.map(({ source: row, cells }, rowIndex) => {
-    const height = Math.max(26, ...cells.map(({ ink }) => ink.height)) + cellPadding;
+    const height = Math.max(26, ...cells.map(({ rows }) => rows.reduce((sum, ink) => sum + ink.height, 0))) + cellPadding;
     const strokes: RichPrimitive[] = [];
     const fills: RichPrimitive[] = [];
     const runs: RichLine['runs'] = [];
@@ -31,11 +72,14 @@ function tableRows(table: RichTable, shape: Shape): RichLine[] {
       const fill = measured?.cell.background ?? row.background;
       if (fill) fills.push({ kind: 'rect', x, y: 0, width: column, height, fill });
       if (measured) {
-        const { cell, ink } = measured;
-        const offset = cell.alignment === 'right' ? column - cellPadding - ink.width :
-          cell.alignment === 'center' ? (column - ink.width) / 2 : cellPadding;
-        const lead = (height - ink.height) / 2;
-        runs.push(...ink.runs.map(run => ({ ...run, x: run.x + x + offset, baseline: run.baseline + lead })));
+        const { cell, rows } = measured;
+        let top = wrapWidth ? cellPadding / 2 : (height - rows[0]!.height) / 2;
+        for (const ink of rows) {
+          const offset = cell.alignment === 'right' ? column - cellPadding - ink.width :
+            cell.alignment === 'center' ? (column - ink.width) / 2 : cellPadding;
+          runs.push(...ink.runs.map(run => ({ ...run, x: run.x + x + offset, baseline: run.baseline + top })));
+          top += ink.height;
+        }
       }
       strokes.push({ kind: 'line', x1: x, y1: 0, x2: x, y2: height, stroke: table.border });
       x += column;
@@ -197,7 +241,7 @@ export function placeRichBlocks(
           return (wrapWidth ? proseRows(runs) : [shape(runs)]).map(row => ({ ...row, kind: 'code' }));
         }));
       case 'table':
-        return tableRows(block, shape);
+        return tableRows(block, shape, size, proseRows, wrapWidth);
     }
   };
   if (!wrapWidth) return document.blocks.flatMap(placeBlock);

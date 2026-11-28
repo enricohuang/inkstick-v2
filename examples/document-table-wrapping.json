@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Container handoff inventory",
+  "legend": {
+    "text": "<#aliceblue,#navy>|=Container|=Inspection decision|\n|North loading bay pickup|<#honeydew>Keep at the dispatch station|\n|West storage transfer|<#lemonchiffon>Check the seal before loading|\n|No incoming labels recorded|",
+    "textFormat": "creole",
+    "style": { "text": { "wrapWidth": 262 }, "padding": 12 },
+    "frameStyle": { "color": "#3e7180", "background": "#f4f7f8" }
+  },
+  "nodes": []
+}

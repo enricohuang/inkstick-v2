@@ -126,3 +126,15 @@ includes both solid and dotted labels. [PlantUML Creole, Code and Horizontal lin
 ```sh
 npm run examples -- document-code-wrapping
 ```
+
+Table cells wrap inside one measured column grid. A narrow width can
+still produce a wider table when its columns need room for glyphs or
+words. Ragged rows retain the full grid, and cell fills and alignment
+continue to apply to every wrapped line.
+[PlantUML Creole, Table](https://plantuml.com/creole)
+
+```sh
+npm run examples -- document-table-wrapping
+```
+
+[Table example](../examples/document-table-wrapping.json)

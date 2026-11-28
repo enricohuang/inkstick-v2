@@ -159,7 +159,9 @@ function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: num
     results.push(grouped(line));
     line = [];
   };
-  const fit = (groups: RichRun[]) => placeLine(grouped(groups), font, size, defaults).width <= width;
+  // Subtracting column padding can lose a fraction at an exact measured
+  // boundary. Keep a word that fits to within font-advance precision.
+  const fit = (groups: RichRun[]) => placeLine(grouped(groups), font, size, defaults).width <= width + 1e-6;
   const emitWord = () => {
     if (!word.length) return;
     const join = line.length && separator ? [separator] : [];

@@ -217,7 +217,7 @@ outline around the full sheet in every canonical family.
 annotations outside the drawing and repeat them across Sequence views.
 Their [canonical styles](document-frame-paints.md) support frame patterns,
 conditional text colors, box insets and measured wrapping of prose,
-headings, lists, trees, fenced code and rule labels.
+headings, lists, trees, fenced code, rule labels and table cells.
 
 [Document mainframes](mainframes.md) add a measured frame and tab
 around the family drawing with body-local coordinates.
