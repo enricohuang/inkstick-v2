@@ -340,7 +340,8 @@ node dist/cli.js compile examples/preprocess-json-patch.ink
 Use [return functions](preprocess-functions.md) to reuse an expression
 with positional arguments across statements in the same source envelope.
 Use [procedures](preprocess-procedures.md) to emit multiple diagram rows from
-a shared body.
+a shared body. [Legacy text macros](preprocess-macros.md) support function-like
+`!define` source.
 
 ## Check and inspect preprocessing
 

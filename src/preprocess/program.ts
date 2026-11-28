@@ -16,7 +16,7 @@ export interface FunctionParameter {
 }
 
 export interface CallableDefinition {
-  kind: 'function' | 'procedure';
+  kind: 'function' | 'procedure' | 'macro';
   row: ReaderLine;
   name: string;
   parameters: FunctionParameter[];
@@ -26,7 +26,7 @@ export interface CallableDefinition {
 }
 
 export type ProgramNode =
-  | { kind: 'statement'; row: ReaderLine }
+  | { kind: 'statement' | 'literal'; row: ReaderLine }
   | CallableDefinition
   | { kind: 'conditional'; row: ReaderLine; branches: Branch[]; implicit: boolean }
   | { kind: 'while'; row: ReaderLine; expression: string; body: ProgramNode[] }
@@ -118,7 +118,7 @@ export function readProgram(source: readonly PhysicalLine[]): { nodes: ProgramNo
    * https://plantuml.com/preprocessing */
   function readCallable(text: string, row: ReaderLine, depth: number): CallableDefinition {
     const declaration = callableDeclaration.exec(text)!;
-    const kind = declaration[2] as CallableDefinition['kind'];
+    const kind = declaration[2] as 'function' | 'procedure';
     const header = /^\s+(\$?[A-Za-z_]\w*)\s*/.exec(text.slice(declaration[0].length));
     if (!header) throw new ProgramReadError('Expected a callable name and parameter list.', row);
     const opening = declaration[0].length + header[0].length;

@@ -4,7 +4,7 @@ import { displayValue, JsonInteger, JsonString, type SourceValue } from './json-
 import { evaluateSourceReference, ExpressionFailure, isSourceFunction } from './scalar-expression.js';
 import type { PreprocessRuntime } from './runtime.js';
 import type { ReaderLine } from './source.js';
-import type { ExpandedLine, SourceResourceContext, SourceWork } from './types.js';
+import type { ExpandedLine, SourceEmission, SourceResourceContext, SourceWork } from './types.js';
 
 /** A substituted value occupies the source position of its token, even
  * when it adds UTF-16 columns or crosses several output lines. */
@@ -47,15 +47,15 @@ export function* expandSourceLine(
       }
     }
     if (value === undefined && !call) continue;
-    const emission: { lines?: ExpandedLine[] } = {};
+    const emission: { source?: SourceEmission } = {};
     if (call || value !== null && typeof value === 'object' && !(value instanceof JsonString || value instanceof JsonInteger)) {
       try {
         const source = row.raw.slice(offset);
         const indirectProcedure = name === '%invoke_procedure';
         const written = call && (indirectProcedure || context.hasFunction(name))
           ? scanCallArguments(source, names.lastIndex - offset) : undefined;
-        const inline = written && (indirectProcedure || context.selectsProcedure(name, written.args));
-        const collect = (output: ExpandedLine[]) => { emission.lines = output; };
+        const inline = written && (indirectProcedure || context.selectsSourceEmitter(name, written.args));
+        const collect = (generated: SourceEmission) => { emission.source = generated; };
         // Keep the suffix outside an emitting procedure's reference. Text
         // after the call belongs to the last generated row, including dots
         // or brackets that would be access operators in a value expression.
@@ -78,11 +78,23 @@ export function* expandSourceLine(
       }
     }
     copy(copied, offset);
-    if (emission.lines) {
-      if (!emission.lines.length) context.warnEmptyProcedure(offset);
-      for (const [index, line] of emission.lines.entries()) {
+    if (emission.source) {
+      const { kind, lines } = emission.source;
+      if (kind === 'procedure' && !lines.length) context.warnEmptyProcedure(offset);
+      for (const [index, line] of lines.entries()) {
         if (index) append('\n', [], offset);
         append(line.raw, line.origins ?? [{ offset: 0, length: line.raw.length, location: line.location }], offset);
+      }
+      // Legacy text macros resume scanning only after a one-row expansion.
+      // A multiline macro has already supplied the complete remainder.
+      if (kind === 'macro') {
+        if (lines.length <= 1) {
+          copied = names.lastIndex;
+          continue;
+        }
+        if (row.raw.slice(names.lastIndex).trim()) context.warnMacroTail(names.lastIndex);
+        copied = row.raw.length;
+        break;
       }
       // PlantUML Preprocessing, “Void procedure”. Preserve the caller's
       // remainder after splicing the emitted rows. A later sigil in that

@@ -16,7 +16,7 @@ import { LibrarySession } from './library-session.js';
 import { maxLibraries, maxLibraryBytes } from './library-resolvers.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeSource,
   type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult,
-  type ExpandedLine, type SourceCallArgument, type SourceResource, type SourceResourceContext, type SourceWork } from './types.js';
+  type ExpandedLine, type SourceCallArgument, type SourceEmission, type SourceResource, type SourceResourceContext, type SourceWork } from './types.js';
 
 export { includeBehaviors } from './types.js';
 export type {
@@ -42,6 +42,7 @@ export const preprocessingCapabilities = {
     form: '!procedure ... !endprocedure', invocation: ['standalone source row', 'inline source emission', '%invoke_procedure'],
     reference: 'docs/preprocess-procedures.md',
   },
+  legacyMacros: { form: '!define NAME(PARAMETERS) TEXT', reference: 'docs/preprocess-macros.md' },
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
   builtins: [...sourceFunctionNames, ...runtimeBuiltinNames],
   receipts: ['log', 'dump_memory', 'assert'],
@@ -71,7 +72,7 @@ class AsyncResolverRequired extends Error {}
 class FunctionReturn {
   constructor(readonly value: SourceValue) {}
 }
-type CallResult = { kind: 'value'; value: SourceValue } | { kind: 'rows'; output: ExpandedLine[] };
+type CallResult = { kind: 'value'; value: SourceValue } | { kind: 'rows'; source: SourceEmission };
 
 const firstToken = ({ raw, location }: ReaderLine): SourceLocation => ({
   ...location, column: location.column + raw.length - raw.trimStart().length,
@@ -269,7 +270,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       activeCallable = definition;
       const output: ExpandedLine[] = [];
       yield* execute(definition.body, callTrace, output);
-      if (definition.kind === 'procedure') return { kind: 'rows', output };
+      if (definition.kind !== 'function') return { kind: 'rows', source: { kind: definition.kind, lines: output } };
     } catch (error) {
       if (error instanceof FunctionReturn) return { kind: 'value', value: error.value };
       throw error;
@@ -298,20 +299,20 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
 
   function bindSourceCall(
     name: string, args: readonly SourceCallArgument[], row: ReaderLine, trace: SourceLocation[], at: number,
-    emit: (output: ExpandedLine[]) => void, procedureOnly = false,
+    emit: (source: SourceEmission) => void, emitterOnly = false,
   ) {
     const match = bindCallable(name, args);
     if (typeof match === 'string') return { message: match };
-    if (procedureOnly && match.definition.kind !== 'procedure')
+    if (emitterOnly && match.definition.kind === 'function')
       return { message: '%invoke_procedure requires a source-emitting procedure.', hint: 'Use %call_user_func for a return function.' };
     return function* () {
       const returning = activeCallable?.kind === 'function';
       const result = yield* invoke(match.definition, match.bound, row, trace, at);
       if (result.kind === 'value') return result.value;
-      if (returning && result.output.length)
+      if (returning && result.source.lines.length)
         return failure('Return functions cannot emit diagram text.', origin(row, at), trace, 'text-syntax',
           'Use a procedure for generated source; return an expression from !function.');
-      emit(result.output);
+      emit(result.source);
       return '';
     };
   }
@@ -322,15 +323,18 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     hasFunction: name => functions.has(name),
     setGlobal: (name, value) => variables.set(name, value, 'global'),
     hasUnquotedFunction: name => functions.get(name)?.some(definition => definition.unquoted) ?? false,
-    selectsProcedure(name, args) {
-      if (!functions.get(name)?.some(definition => definition.kind === 'procedure')) return false;
+    selectsSourceEmitter(name, args) {
+      if (!functions.get(name)?.some(definition => definition.kind !== 'function')) return false;
       const match = bindCallable(name, args);
-      return typeof match !== 'string' && match.definition.kind === 'procedure';
+      return typeof match !== 'string' && match.definition.kind !== 'function';
     },
-    bindSourceCall: (name, args, at, emit, procedureOnly) => bindSourceCall(name, args, row, trace, start + at, emit, procedureOnly),
+    bindSourceCall: (name, args, at, emit, emitterOnly) => bindSourceCall(name, args, row, trace, start + at, emit, emitterOnly),
     warnEmptyProcedure: at => warn('preprocess-inline-empty',
       'This inline procedure emits no rows; Inkstick preserves the surrounding text rather than the pinned native stream-reordering defect.',
       'Keep side-effect-only procedure calls on their own line for portable source.', origin(row, start + at), trace),
+    warnMacroTail: at => warn('preprocess-inline-macro-tail',
+      'A multiline legacy macro discards the remainder of its caller line.',
+      'Put following source on a separate line, or use a modern procedure.', origin(row, start + at), trace),
     *expandArgument(from, to) {
       try {
         const expanded = yield* interpolate(row, start + from, trace, start + to);
@@ -417,14 +421,14 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     const prefix = /^([\$%]?[A-Za-z_]\w*)\(/.exec(row.raw.slice(start));
     const name = prefix?.[1];
     const indirectProcedure = name === '%invoke_procedure';
-    if (!name || (!indirectProcedure && !functions.get(name)?.some(definition => definition.kind === 'procedure'))) return false;
+    if (!name || (!indirectProcedure && !functions.get(name)?.some(definition => definition.kind !== 'function'))) return false;
     const written = scanCallArguments(row.raw, start + prefix[0].length - 1);
     if (row.raw.slice(written.end).trim()) return false;
 
     const context = resourceContext(row, trace, start);
     const bindExpression = context.bindFunction;
     let generated: ExpandedLine[] | undefined;
-    const collect = (expanded: ExpandedLine[]) => { generated = expanded; };
+    const collect = (source: SourceEmission) => { generated = source.lines; };
     if (indirectProcedure)
       context.bindIndirectProcedure = (target, args) => context.bindSourceCall(target, args, 0, collect, true);
     context.bindFunction = (target, args, at, indirect) => {
@@ -450,6 +454,44 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     return true;
   }
 
+  function registerCallable(node: CallableDefinition, trace: SourceLocation[]): void {
+    if (!functions.has(node.name) && functions.size >= 1000)
+      return failure('Callable registry exceeds 1000 names.', firstToken(node.row), trace, 'text-unsupported');
+    const signatures = functions.get(node.name) ?? [];
+    const previous = signatures.findIndex(signature => signature.parameters.length === node.parameters.length);
+    // PlantUML MIT 1.2026.8, observed with -preproc. Final protects
+    // this arity while overloads with other parameter counts remain available.
+    // https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
+    if (signatures[previous]?.final)
+      return failure(`Final function ${node.name} cannot be redefined.`, firstToken(node.row), trace);
+    if (previous === -1) {
+      signatures.push(node);
+      // Broad signatures with defaults follow exact shorter overloads.
+      signatures.sort((left, right) => left.parameters.length - right.parameters.length);
+    } else {
+      signatures[previous] = node;
+    }
+    functions.set(node.name, signatures);
+  }
+
+  function* emitAuthoredLine(row: ReaderLine, text: string, start: number, trace: SourceLocation[], output: ExpandedLine[]) {
+    try {
+      if (yield* standaloneCall(row, start, trace, output)) return;
+      if (activeCallable?.kind === 'function') {
+        if (text && !text.startsWith('//'))
+          return failure('Return functions cannot emit diagram text.', firstToken(row), []);
+        return;
+      }
+      const expanded = yield* expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace),
+        runtime, resourceContext(row, trace));
+      emitRows(expanded, output);
+    } catch (error) {
+      if (!(error instanceof ExpressionFailure)) throw error;
+      return failure(error.message, origin(row, error.offset), trace,
+        error.limit ? 'text-unsupported' : 'text-syntax', error.hint);
+    }
+  }
+
   function* visit(rows: PhysicalLine[], trace: SourceLocation[], output = lines): SourceWork<void> {
     const { nodes, error } = readProgram(rows);
     yield* execute(nodes, trace, output);
@@ -465,24 +507,12 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
     for (const node of nodes) {
       const { row } = node, token = firstToken(row);
       tick(row, trace);
-      if (node.kind === 'function' || node.kind === 'procedure') {
-        if (!functions.has(node.name) && functions.size >= 1000)
-          return failure('Callable registry exceeds 1000 names.', token, trace, 'text-unsupported');
-        const signatures = functions.get(node.name) ?? [];
-        const previous = signatures.findIndex(signature => signature.parameters.length === node.parameters.length);
-        // PlantUML MIT 1.2026.8, observed with -preproc. Final protects
-        // this arity while overloads with other parameter counts remain available.
-        // https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
-        if (signatures[previous]?.final)
-          return failure(`Final function ${node.name} cannot be redefined.`, token, trace);
-        if (previous === -1) {
-          signatures.push(node);
-          // Broad signatures with defaults follow exact shorter overloads.
-          signatures.sort((left, right) => left.parameters.length - right.parameters.length);
-        } else {
-          signatures[previous] = node;
-        }
-        functions.set(node.name, signatures);
+      if (node.kind === 'function' || node.kind === 'procedure' || node.kind === 'macro') {
+        registerCallable(node, trace);
+        continue;
+      }
+      if (node.kind === 'literal') {
+        yield* emitAuthoredLine(row, row.raw.trim(), row.raw.length - row.raw.trimStart().length, trace, output);
         continue;
       }
       if (node.kind === 'conditional') {
@@ -524,6 +554,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       const trimmed = row.raw.trim();
       const start = row.raw.length - row.raw.trimStart().length;
       const assignment = /^!\s*(?:(global|local)\s+)?(\$?[A-Za-z_]\w*)\s*(\?=|=)(?!=)\s*(.*)$/ds.exec(trimmed);
+      const macro = /^!define\s+(\$?[A-Za-z_]\w*)\(/.exec(trimmed);
       const definition = /^!define\s+(\$?[A-Za-z_]\w*)(?![\w(])(.*)$/d.exec(trimmed);
       const undefine = /^!undef\s+(\$?[A-Za-z_]\w*)$/.exec(trimmed);
       const log = /^!log(?![A-Za-z0-9_])\s*(.*)$/d.exec(trimmed);
@@ -557,6 +588,27 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
           const expression = trimmed.slice(7).trim();
           throw new FunctionReturn(yield* evaluate(row, expression, expressionStart(row, expression), trace));
         }
+        if (macro) {
+          const { args, end } = scanCallArguments(row.raw, start + macro[0].length - 1);
+          const names = args.map(argument => argument.text);
+          if (args.some(argument => argument.name !== undefined || !/^\$?[A-Za-z_]\w*$/.test(argument.text)) ||
+              new Set(names).size !== names.length)
+            return failure('Expected unique macro parameter names.', token, trace);
+          const tail = row.raw.slice(end);
+          const bodyStart = end + tail.length - tail.trimStart().length;
+          const raw = tail.trim();
+          // PlantUML Preprocessing, “Migration notes”. A legacy one-row
+          // macro expands its authored body as text, even when it starts
+          // with a directive spelling. https://plantuml.com/preprocessing
+          tick(row, trace);
+          registerCallable({
+            kind: 'macro', row, name: macro[1]!, final: false, unquoted: true, parameters: names.map(name => ({ name })),
+            body: [{ kind: 'literal', row: {
+              raw, location: origin(row, bodyStart), origins: sliceSourceSpans(row.origins, bodyStart, bodyStart + raw.length),
+            } }],
+          }, trace);
+          continue;
+        }
         if (definition) {
           variables.set(definition[1]!, definition[2]!.trimStart(), 'global');
           continue;
@@ -587,15 +639,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
           continue;
         }
         if (!statement) {
-          if (yield* standaloneCall(row, start, trace, output)) continue;
-          if (activeCallable?.kind === 'function') {
-            if (trimmed && !trimmed.startsWith('//'))
-              return failure('Return functions cannot emit diagram text.', token, []);
-            continue;
-          }
-          const expanded = yield* expandSourceLine(row, trace, lookup, limits.outputCharacters, () => tick(row, trace),
-            runtime, resourceContext(row, trace));
-          emitRows(expanded, output);
+          yield* emitAuthoredLine(row, trimmed, start, trace, output);
           continue;
         }
         if (!statement[2]) return failure(`Missing or malformed argument for !${statement[1]}.`, token, trace);

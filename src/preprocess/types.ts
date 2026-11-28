@@ -23,18 +23,23 @@ export interface SourceCallArgument {
 }
 export type BoundSourceFunction = () => SourceWork<SourceValue>;
 export interface SourceCallIssue { message: string; hint?: string }
+export interface SourceEmission {
+  kind: 'procedure' | 'macro';
+  lines: ExpandedLine[];
+}
 export interface SourceResourceContext {
   file?: string;
   read: ReadSourceResource;
   hasFunction: (name: string) => boolean;
   setGlobal: (name: string, value: SourceValue) => void;
   hasUnquotedFunction: (name: string) => boolean;
-  selectsProcedure: (name: string, args: readonly { name?: string }[]) => boolean;
+  selectsSourceEmitter: (name: string, args: readonly { name?: string }[]) => boolean;
   bindSourceCall: (
-    name: string, args: readonly SourceCallArgument[], at: number, emit: (lines: ExpandedLine[]) => void, procedureOnly?: boolean,
+    name: string, args: readonly SourceCallArgument[], at: number, emit: (source: SourceEmission) => void, emitterOnly?: boolean,
   ) => BoundSourceFunction | SourceCallIssue;
   bindIndirectProcedure?: (name: string, args: readonly SourceCallArgument[]) => BoundSourceFunction | SourceCallIssue;
   warnEmptyProcedure: (at: number) => void;
+  warnMacroTail: (at: number) => void;
   expandArgument: (start: number, end: number) => SourceWork<string>;
   bindFunction: (name: string, args: readonly SourceCallArgument[], at: number, indirect?: boolean) =>
     BoundSourceFunction | SourceCallIssue;
