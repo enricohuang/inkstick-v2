@@ -1,3 +1,4 @@
+import { outsideReferenceBodies } from './text-sequence-reference.js';
 import { isExportSizingDirective } from './text-export-size.js';
 import type { Diagnostic, SourceLocation } from './diagnostics.js';
 import { structuralFamily, type StructuralTextFamily } from './text-structural.js';
@@ -30,10 +31,11 @@ const description = (family: StructuralTextFamily) =>
 export function splitStructuralPages(source: string): SplitPages | undefined {
   if (!/newpage/i.test(source)) return undefined;
   const rows = sourceLines(source);
-  if (workflowFamily(rows)) return undefined;
+  const detection = outsideReferenceBodies(rows);
+  if (workflowFamily(detection)) return undefined;
   const boundaries: number[] = [];
   let members = false;
-  for (const [index, raw] of rows.entries()) {
+  for (const [index, raw] of detection.entries()) {
     const row = raw.trim();
     if (members) {
       if (row === '}') members = false;
@@ -46,7 +48,8 @@ export function splitStructuralPages(source: string): SplitPages | undefined {
 
   const bounds = [-1, ...boundaries, rows.length];
   const sections = bounds.slice(0, -1).map((start, index) => rows.slice(start + 1, bounds[index + 1]));
-  const families = sections.map(section => structuralFamily(section));
+  const families = bounds.slice(0, -1).map((start, index) =>
+    structuralFamily(detection.slice(start + 1, bounds[index + 1])));
   const first = families.find(family => family !== undefined);
   const structuralOnly = rows.every(row => {
     const text = row.trim();

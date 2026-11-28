@@ -177,3 +177,6 @@ SVG and PNG use the shared measured runs for both rendering styles.
 Compact [Sequence branches](../examples/sequence-branches.ink) lower into
 canonical CombinedFragments and ordered operands. Explicit page breaks
 inside operands retain their positions.
+
+Compact [Sequence reference frames](../examples/sequence-references.ink)
+retain their Lifeline selectors, caption text and nested source position.

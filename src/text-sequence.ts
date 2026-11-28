@@ -1,3 +1,4 @@
+import { closingReference, outsideReferenceBodies, participantIdentifier, readReferenceHeader } from './text-sequence-reference.js';
 import { readDocumentMargin } from './text-document-margins.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
@@ -6,7 +7,8 @@ import { fragmentOperators, type DocumentText, type Participant, type SequenceEv
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 
-const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
+const identifier = participantIdentifier;
+const validIdentifier = new RegExp('^' + identifier + '$');
 const declaration = new RegExp(`^(participant|actor)\\s+(${identifier})$`, 'i');
 const alias = new RegExp(`^(participant|actor)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'id');
 const signal = new RegExp(`^(${identifier}?)\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${identifier})(?:\\s*:\\s*(.*))?$`, 'd');
@@ -26,6 +28,34 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const events: SequenceEventInput[] = [];
   const frames: SourceFrame[] = [];
   const ids = new Map<string, number>();
+  const reservedIds = new Set<string>();
+  for (const raw of outsideReferenceBodies(lines)) {
+    const line = raw.trim();
+    const actor = declaration.exec(line)?.[2] ?? alias.exec(line)?.[3];
+    if (actor) reservedIds.add(actor);
+    const send = signal.exec(line);
+    if (send) {
+      reservedIds.add(send[1]!);
+      reservedIds.add(send[3]!);
+    }
+    const header = readReferenceHeader(line);
+    if (header && 'participants' in header)
+      for (const participant of header.participants)
+        if (validIdentifier.test(participant.name)) reservedIds.add(participant.name);
+  }
+  const generatedIds = new Map<string, string>();
+  let generatedCount = 0;
+  const participantId = (display: string) => {
+    if (validIdentifier.test(display)) return display;
+    const prior = generatedIds.get(display);
+    if (prior !== undefined) return prior;
+    // Reserve IDs written later in source before assigning a display-only
+    // name. Each occurrence of that same display name retains the alias.
+    let id: string;
+    do { id = '_participant_' + ++generatedCount; } while (reservedIds.has(id));
+    generatedIds.set(display, id);
+    return id;
+  };
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap, true);
 
@@ -58,7 +88,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     nodes.push({ id, ...(label !== undefined && { label }), kind: kind ?? 'participant' });
   };
 
-  for (const [index, raw] of lines.entries()) {
+  for (let index = 0; index < lines.length; index++) {
+    const raw = lines[index]!;
     const line = raw.trim();
     if (!line || line.startsWith("'")) continue;
     const location = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
@@ -128,6 +159,44 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
 
     if (!signal.test(line)) {
+      const reference = readReferenceHeader(line);
+      if (reference) {
+        if ('message' in reference) return fail(reference.message, reference.hint, {
+          location: { ...location, column: location.column + reference.column },
+        });
+        const over = reference.participants.map(participant => participantId(participant.name));
+        let label = reference.caption?.text;
+        const start = index + 1;
+        if (label === undefined) {
+          let closing = start;
+          while (closing < lines.length && !closingReference(lines[closing]!)) closing++;
+          if (closing === lines.length)
+            return fail('Unclosed ref; add end ref.', 'Add end ref after the body.');
+          label = lines.slice(start, closing).map(row => row.trim()).join('\n');
+          index = closing;
+        }
+        const path = append({ type: 'reference', over, label }, location);
+        sourceMap[path + '.over'] = location;
+        for (const [position, participant] of reference.participants.entries()) {
+          const at = { ...location, column: location.column + participant.column };
+          const id = over[position]!;
+          const caption = participant.quoted && !ids.has(id) ? participant.name : undefined;
+          add(id, at, caption);
+          if (caption) sourceMap[`participants.${ids.get(id)!}.label`] = { ...at, column: at.column + 1 };
+          sourceMap[`${path}.over.${position}`] = at;
+        }
+        if (reference.caption) {
+          sourceMap[path + '.label'] = { ...location, column: location.column + reference.caption.column };
+        } else {
+          for (let row = start; row < index; row++) {
+            const raw = lines[row]!;
+            const at = { line: row + 1, column: raw.length - raw.trimStart().length + 1 };
+            sourceMap[`${path}.label.$display.${row - start}`] = at;
+            sourceMap[path + '.label'] ??= at;
+          }
+        }
+        continue;
+      }
       const open = openFrame.exec(line);
       if (open) {
         if (frames.length >= 20) return fail('Combined fragments may nest at most 20 levels.',

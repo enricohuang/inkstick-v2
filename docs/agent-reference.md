@@ -382,3 +382,8 @@ Group Sequence messages with `alt`, `opt`, `loop`, `par`, `break` or
 operand and close each nested fragment with `end`. Extra regions in an
 operator restricted to one operand are retained as a passive view and
 produce a warning. [Sequence branches](../examples/sequence-branches.ink) · [PlantUML Grouping message](https://plantuml.com/sequence-diagram)
+
+Use `ref over A, B: Label` for a passive reference spanning those
+Lifelines. For several display lines, put the caption below the opener
+and terminate it with `end ref`. Quote a Lifeline name with spaces.
+[Sequence references](../examples/sequence-references.ink) · [PlantUML Reference](https://plantuml.com/sequence-diagram)
