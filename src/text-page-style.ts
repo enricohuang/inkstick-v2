@@ -54,6 +54,10 @@ function marginValue(value: string): BoxSpacing | undefined {
   return second === undefined ? top : { top: top!, right: second, bottom: bottom!, left: left! };
 }
 
+function annotationsForRole(role: AnnotationRole | 'root', scoped: boolean): readonly AnnotationRole[] {
+  return role === 'root' ? scoped ? ['legend'] : annotationRoles : [role];
+}
+
 export class TextPageStyles {
   readonly rules: StyleRule[] = [];
   readonly diagnostics: Diagnostic[] = [];
@@ -174,12 +178,8 @@ export class TextPageStyles {
     const key = property[1]!, value = property[2]!;
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
-    if (role === 'root' && (!parents.length || family)) {
-      this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
-      return;
-    }
-    if (annotationRole(role)) {
-      if (parents.length && (!family || role !== 'legend')) {
+    if ((role === 'root' && (!parents.length || family)) || annotationRole(role)) {
+      if (role !== 'root' && parents.length && (!family || role !== 'legend')) {
         this.warning(`Style ${scopes.join(' ')} ${key} has no metadata effect in this scope.`, location);
         return;
       }
@@ -193,10 +193,10 @@ export class TextPageStyles {
         if (warning) this.warning(warning, location);
         this.recordAnnotationText(role, text, location, valueLocation, family);
       } else if (property === 'maximumwidth') {
-        if (role === 'legend') {
+        if (role === 'legend' || role === 'root') {
           const { width, warning } = annotationWidth(value);
           if (warning) this.warning(warning, location);
-          this.pendingWidths.push({ width, location, valueLocation, family });
+          this.pendingWidths.push({ width, location, valueLocation, family: this.textRuleScopes(role, family) });
         } else this.warning(`Style ${scopes.join(' ')} ${key} has no annotation wrapping effect. Use MaximumWidth on a legend.`, location);
       } else this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
       return;
@@ -238,7 +238,7 @@ export class TextPageStyles {
       return;
     }
     if (parsed.warning) this.warning(parsed.warning, location);
-    const roles = role === 'root' ? family ? ['legend'] as const : annotationRoles : [role];
+    const roles = annotationsForRole(role, Boolean(family));
     for (const diagram of family ?? [undefined]) {
       const pageBackground = role === 'root' ? parsed.style.background : undefined;
       if (pageBackground !== undefined) this.recordBackground(pageBackground, parsed.stopOffsets, location, valueLocation, [diagram]);
@@ -268,7 +268,7 @@ export class TextPageStyles {
     });
   }
 
-  private assignAnnotationTypography(target: AnnotationRole, property: 'fontcolor' | 'fontstyle' | 'fontsize', value: string, location: SourceLocation,
+  private assignAnnotationTypography(target: AnnotationRole | 'root', property: 'fontcolor' | 'fontstyle' | 'fontsize', value: string, location: SourceLocation,
     valueLocation: SourceLocation, family?: readonly DiagramType[]): void {
     let text: TextStyle;
     let overflow = false;
@@ -294,15 +294,23 @@ export class TextPageStyles {
     if (overflow) this.overflowingFontSizes.set(location, generated);
   }
 
-  private recordAnnotationText(target: AnnotationRole, text: TextStyle, location: SourceLocation,
+  private textRuleScopes(role: AnnotationRole | 'root', family: readonly DiagramType[] | undefined): readonly DiagramType[] | undefined {
+    // A scoped root reaches its legend through both family and root
+    // selectors. Preserve each emitted source-ordered text rule.
+    return role === 'root' && family ? family.flatMap(family => [family, family]) : family;
+  }
+
+  private recordAnnotationText(role: AnnotationRole | 'root', text: TextStyle, location: SourceLocation,
     valueLocation: SourceLocation, family?: readonly DiagramType[]): StyleRule[] {
     const generated = [];
-    for (const diagram of family ?? [undefined]) {
-      const rule: StyleRule = { selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style: { text } };
-      const path = this.recordRule(rule, location);
-      generated.push(rule);
-      this.map[`${path}.style.text`] = valueLocation;
-      for (const field of Object.keys(text)) this.map[`${path}.style.text.${field}`] = valueLocation;
+    for (const diagram of this.textRuleScopes(role, family) ?? [undefined]) {
+      for (const target of annotationsForRole(role, Boolean(family))) {
+        const rule: StyleRule = { selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style: { text } };
+        const path = this.recordRule(rule, location);
+        generated.push(rule);
+        this.map[`${path}.style.text`] = valueLocation;
+        for (const field of Object.keys(text)) this.map[`${path}.style.text.${field}`] = valueLocation;
+      }
     }
     return generated;
   }
@@ -336,7 +344,7 @@ export class TextPageStyles {
    * before constructing canonical annotation fields.
    * https://plantuml.com/style-evolution
    * https://www.w3.org/TR/CSS2/box.html#margin-properties */
-  private assignAnnotationSpacing(target: AnnotationRole, property: 'padding' | 'margin', raw: string,
+  private assignAnnotationSpacing(role: AnnotationRole | 'root', property: 'padding' | 'margin', raw: string,
     location: SourceLocation, valueLocation: SourceLocation, family?: readonly DiagramType[]): void {
     const token = /^"[^"]*"$/.test(raw) ? raw.slice(1, -1).trim() : raw;
     const spacing = marginValue(token);
@@ -347,11 +355,15 @@ export class TextPageStyles {
         hint: 'Use one to four integer distances no larger than 2147483647.' }, this.lines);
       return;
     }
+    const distance = spacing ?? 0;
     for (const diagram of family ?? [undefined]) {
-      const style = property === 'padding' ? { padding: spacing ?? 0 } : { margin: spacing ?? 0 };
-      const path = this.recordRule({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style }, location);
-      this.map[`${path}.style.${property}`] = valueLocation;
+      for (const target of annotationsForRole(role, Boolean(family))) {
+        const style = property === 'padding' ? { padding: distance } : { margin: distance };
+        const path = this.recordRule({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style }, location);
+        this.map[`${path}.style.${property}`] = valueLocation;
+      }
     }
+    if (role === 'root' && property === 'margin' && !family) this.recordMargin(distance, location, valueLocation);
   }
 
   private assignBackground(value: string, literalHex: boolean, location: SourceLocation, valueLocation: SourceLocation,
@@ -386,7 +398,10 @@ export class TextPageStyles {
       }, this.lines);
       return;
     }
-    let spacing = margin ?? 0;
+    this.recordMargin(margin ?? 0, location, valueLocation);
+  }
+
+  private recordMargin(spacing: BoxSpacing, location: SourceLocation, valueLocation: SourceLocation): void {
     // The compact Activity/Flowchart dialect uses half the authored
     // document distances. Canonical input remains in logical pixels.
     if (this.options.workflowMargin) {

@@ -258,3 +258,16 @@ npm run examples -- document-root-paint
 ```
 
 [Root paint example](../examples/document-root-paint.ink)
+
+Global `root` text properties can set typography or spacing for the
+ordinary annotations. Root `Margin` also sets the outer sheet margin.
+In compact Activity and Flowchart source, the sheet uses half the
+authored margin and annotation boxes use the full distance. Family
+roots supply their legend defaults. Direct role declarations can
+override individual fields in source order.
+
+```sh
+npm run examples -- document-root-type
+```
+
+[Root typography and spacing example](../examples/document-root-type.ink)

@@ -40,6 +40,7 @@ const examples = new Map([
   ['document-spacing-source', 'document-spacing-source.ink'],
   ['document-wrap-source', 'document-wrap-source.ink'],
   ['document-root-paint', 'document-root-paint.ink'],
+  ['document-root-type', 'document-root-type.ink'],
   ['document-notices', 'document-notices.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
