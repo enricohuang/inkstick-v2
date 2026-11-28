@@ -9,6 +9,14 @@
       "bytes": 185969,
       "sections": ["Declarative element", "Relations between classes", "Label on relations", "Defining visibility", "Packages"],
       "role": "Public structural syntax documentation"
+    },
+    {
+      "url": "https://plantuml.com/sequence-diagram",
+      "acquiredAt": "2026-11-17T13:51:20.221994+00:00",
+      "sha256": "848ac189f1f2c3f8ef2dcfed3e49d3bf2208687e0400005cdc2bcf84a61da660",
+      "bytes": 193938,
+      "sections": ["Basic Examples", "Declaring participant", "Change arrow style", "Grouping message"],
+      "role": "Public interaction syntax documentation"
     }
   ]
 }

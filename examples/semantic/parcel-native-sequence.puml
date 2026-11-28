@@ -1,0 +1,14 @@
+@startuml
+participant "Barcode scanner" as Scanner
+participant "Parcel registry" as Registry
+participant "Pickup desk" as Desk
+Scanner -> Registry : "Register parcel" as request
+alt "barcode readable" as registered
+  Registry --> Scanner : "Return receipt" as receipt
+  opt "collection scheduled" as scheduled
+    Registry ->> Desk : "Notify pickup desk" as notify
+  end
+else "needs manual entry"
+  Registry --> Scanner : "Request label entry" as retry
+end
+@enduml

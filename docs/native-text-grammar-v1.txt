@@ -29,3 +29,25 @@ PlantUML's public Class syntax guide supplies declaration, visibility
 and arrow spellings. The compact reader independently lowers these
 spellings to native elements and references. Supported spellings and
 source provenance are described at https://plantuml.com/class-diagram.
+
+SEQUENCE TEXT
+
+    node examples/semantic/parcel-native-sequence.mjs --workspace > intake.workspace.json
+    node examples/semantic/parcel-native-sequence.mjs --svg > intake.svg
+
+Choose kind 'sequence'. Declare each participant with a label and an
+explicit alias. Use -> for synchronous calls, --> for replies and ->>
+for asynchronous calls in this dialect. A message label follows :.
+Append as Alias to give the Message a stable authored identity.
+
+Use alt, opt, loop or par and close the block with end. An alt or par
+block may contain else operands. A guard is passive text. A fragment
+can carry an explicit alias. Each Message has separate native send and
+receive records in its operand. Source order supplies the selected
+scope linearizations for the view.
+
+Participant, arrow and grouping spellings refer to PlantUML's public
+Sequence syntax guide at https://plantuml.com/sequence-diagram.
+Message and occurrence identities follow UML 2.5.1 §§17.2.3.2–3 and
+17.12.18. The mapping of each compact arrow to a MessageSort is part
+of this native dialect.

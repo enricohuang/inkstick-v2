@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseNativeSequenceText } from './native-text-sequence.js';
 import { NativeAuthoringContext } from './native-authoring-context.js';
 import { NativeTextContext } from './native-text-context.js';
 import {
@@ -13,7 +14,7 @@ import type {
 } from './native-authoring-types.js';
 export interface NativeUmlTextOptions extends NativeUmlAuthoringOptions {
   readonly umlVersion: '2.5.1';
-  readonly kind: 'class';
+  readonly kind: 'class' | 'sequence';
   readonly resource: string;
   readonly primitiveTypes?: boolean;
   readonly viewId?: string;
@@ -22,7 +23,7 @@ export interface NativeUmlTextOptions extends NativeUmlAuthoringOptions {
 const count = z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional();
 const optionsSchema = z.strictObject({
   umlVersion: z.literal('2.5.1'),
-  kind: z.literal('class'),
+  kind: z.enum(['class', 'sequence']),
   resource: semanticResourceUriSchema,
   primitiveTypes: z.boolean().optional(),
   viewId: z.string().min(1).optional(),
@@ -77,7 +78,9 @@ function prepareNativeText(text: string, options: NativeUmlTextOptions) {
       'Native text exceeds1000000characters.',
     );
   const p = new NativeTextContext(text, c, o.sourceName),
-    lowered = parseNativeStructuralText(p, o.viewId ?? 'main'),
+    lowered = o.kind === 'class'
+      ? parseNativeStructuralText(p, o.viewId ?? 'main')
+      : parseNativeSequenceText(p, o.viewId ?? 'main', o.name),
     remaining = c.max - c.used;
   if (remaining < 1) c.spend();
   const specification = {
@@ -101,7 +104,7 @@ function textNativeSettings(o: NativeUmlTextOptions, remaining: number) {
     }).filter(([, value]) => value !== undefined),
   );
 }
-/** Compile the explicit native structural text dialect into the canonical workspace. */
+/** Compile the explicit native Class or Sequence text dialect into the canonical workspace. */
 export function compileNativeUmlText(
   text: string,
   options: NativeUmlTextOptions,
