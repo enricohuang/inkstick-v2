@@ -1,0 +1,30 @@
+# Document frame paints
+
+Use `titleFrameStyle` for the title box and `frameStyle` inside a
+header, footer, caption, or legend. A frame can have a background,
+a perimeter color or two-stop stroke gradient, a width, and a
+custom dash pattern. The text keeps its own styling.
+
+```json
+{
+  "title": "Inbound inspection",
+  "titleFrameStyle": { "background": "aliceblue", "color": "#2d5870", "width": 3 },
+  "legend": {
+    "text": "Solid lines show ownership.",
+    "frameStyle": { "color": "#755d2a", "line": "dashed" }
+  }
+}
+```
+
+Visible backgrounds and scalar perimeter colors reserve room around
+the annotation. A width, dash pattern, or stroke gradient can adjust
+an existing outline. Legends have an outline by default. Use width
+zero to hide the outline while retaining the frame’s dimensions.
+An explicit `fill: "none"` suppresses the background.
+
+Build and render the [annotated Class example](../examples/document-frame-paints.json).
+
+```sh
+npm run build
+npm run examples -- document-frame-paints
+```

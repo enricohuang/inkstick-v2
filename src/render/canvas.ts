@@ -4,7 +4,8 @@ import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
 import { svgBackgroundPaint } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
-import type { BackgroundPaint, TextFormat } from '../model.js';
+import { documentFramePaint } from './document-frame.js';
+import type { BackgroundPaint, FrameStyle, TextFormat } from '../model.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { richSvg } from './rich-svg.js';
 
@@ -72,11 +73,9 @@ export class Canvas {
 
   pageOutline(border: PageBorderLayout, _sheetWidth: number, _sheetHeight: number): void {
     const { x, y, width, height, style } = border;
-    const paint = svgBackgroundPaint(style.strokeGradient ?? style.color);
-    if (paint.definition) this.paintDefinitions.add(paint.definition);
     const dash = pageBorderDash(style);
     const options = this.options('document:page-border', { type: 'rectangle', width, height }, {
-      stroke: paint.fill, roughness: style.roughness, strokeWidth: style.width, strokeLineDash: dash,
+      stroke: this.paint(style.strokeGradient ?? style.color), roughness: style.roughness, strokeWidth: style.width, strokeLineDash: dash,
       disableMultiStroke: Boolean(dash),
     });
     // Explicit widths define the inset. Restore them after backend
@@ -87,11 +86,33 @@ export class Canvas {
     this.group('data-page-border="true"', () => this.draw(outline));
   }
 
-  legendFrame(x: number, y: number, width: number, height: number): void {
-    const stroke = this.backend.id === 'excalidraw' ? '#343a40' : '#566478';
-    this.draw(this.generator.rectangle(x, y, width, height, this.options('document:legend', {
-      type: 'rectangle', width, height,
-    }, { stroke })));
+  /** SVG 2 §§13.4–13.5 keep fill and perimeter paint independent.
+   * Reserve the text aperture once, then paint its underlay and outline.
+   * https://www.w3.org/TR/SVG2/painting.html#StrokeProperties */
+  documentFrame(x: number, y: number, width: number, height: number, role: string, style: FrameStyle = {}): void {
+    const key = `document:${role}`;
+    const geometry = { type: 'rectangle' as const, width, height };
+    const { stroke, fill } = documentFramePaint(style, role === 'legend', this.backend.id);
+    if (fill !== undefined) {
+      this.draw(this.generator.rectangle(x, y, width, height, this.options(key + ':fill', geometry, {
+        fill: this.paint(fill), fillStyle: 'solid', roughness: 0, stroke: 'none', strokeWidth: 0,
+      })));
+    }
+    if (stroke === undefined) return;
+    const dash = pageBorderDash(style);
+    const pen = this.options(key, geometry, {
+      stroke: this.paint(stroke), roughness: style.roughness ?? 1,
+      strokeWidth: style.width ?? (style.line === 'bold' ? 4 : this.backend.strokeWidth), strokeLineDash: dash,
+    });
+    this.draw(this.generator.rectangle(x, y, width, height, {
+      ...pen, ...(style.width !== undefined && { strokeWidth: style.width }), ...(style.dash && { strokeLineDash: dash }),
+    }));
+  }
+
+  private paint(value: BackgroundPaint): string {
+    const paint = svgBackgroundPaint(value);
+    if (paint.definition) this.paintDefinitions.add(paint.definition);
+    return paint.fill;
   }
 
   inkRectangle(x: number, y: number, width: number, height: number, radius: number): void {
@@ -214,13 +235,12 @@ export class Canvas {
   svg(width: number, height: number): string {
     // Embedding the measured font makes the layout portable across viewers.
     const { family, embeddedFont } = this.backend.text;
-    const surface = svgBackgroundPaint(this.pageBackground ?? paper.background);
-    if (surface.definition) this.paintDefinitions.add(surface.definition);
+    const surface = this.paint(this.pageBackground ?? paper.background);
     const definitions = this.paintDefinitions.size ? `<defs>${[...this.paintDefinitions].join('')}</defs>\n` : '';
     const extra = [...this.usedFaces.values()].map(face =>
       `@font-face{font-family:'${face.family}';src:url(data:font/ttf;base64,${face.embeddedFont}) format('truetype')}`).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
       `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}${extra}</style>\n` +
-      definitions + `<rect width="100%" height="100%" fill="${surface.fill}"/>\n${this.parts.join('\n')}\n</svg>\n`;
+      definitions + `<rect width="100%" height="100%" fill="${surface}"/>\n${this.parts.join('\n')}\n</svg>\n`;
   }
 }

@@ -1,7 +1,8 @@
-import type { Diagram, DocumentText, TextFormat } from '../model.js';
+import type { Diagram, DocumentText, FrameStyle, TextFormat } from '../model.js';
 import { pageInsets, resolvePageStyle } from './page-style.js';
 import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
 import { drawMainframe, measureMainframe, type MainframeLayout } from './mainframe.js';
+import { hasDocumentFrame } from './document-frame.js';
 import type { DrawingSurface } from './canvas.js';
 import { FONT_SIZE, measureCaptionRows, textMetricsFor, wrapMeasured, type TextMetrics } from './text.js';
 
@@ -11,6 +12,8 @@ interface TextBlock {
   textAlignment?: DocumentText['textAlignment'];
   padding?: number;
   fontSize?: number;
+  framed?: boolean;
+  frameStyle?: FrameStyle;
   textFormat?: TextFormat;
   rowHeights?: number[];
   structured?: boolean;
@@ -33,12 +36,15 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   const fontSize = role === 'title' ? 28 : role === 'header' || role === 'footer' ? 14 : 16;
   const minimumRow = role === 'title' ? 41 : 26;
   const rows = measureCaptionRows(block.text, Infinity, metrics, fontSize);
-  const padding = role === 'legend' ? 16 : 0;
+  const framed = role === 'legend' || hasDocumentFrame(block.frameStyle);
+  const padding = framed ? 16 : 0;
   const rowHeights = rows.map(row => Math.max(minimumRow, row.height ?? 0));
   const width = Math.ceil(2 * padding + Math.max(0, ...rows.map(row => row.width ?? metrics.measure(row.text, fontSize))));
   return {
-    role, width, padding, fontSize, rowHeights, lines: rows.map(row => row.text), height: 2 * padding + rowHeights.reduce((total, height) => total + height, 0),
+    role, width, padding, fontSize, framed, rowHeights, lines: rows.map(row => row.text),
+    height: 2 * padding + rowHeights.reduce((total, height) => total + height, 0),
     alignment: block.alignment, textAlignment: block.textAlignment ?? (role === 'legend' ? 'left' : block.alignment),
+    ...(block.frameStyle && { frameStyle: block.frameStyle }),
     ...(block.textFormat && { textFormat: block.textFormat }),
     ...(rows.some(row => row.structured) && { structured: true }),
   };
@@ -62,10 +68,12 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   // A metadata-only sheet derives its entire footprint from the text
   // boxes. The empty body does not contribute an arbitrary minimum.
   const textOnly = bodyWidth === 0 && bodyHeight === 0;
-  const title = diagram.title ? { text: diagram.title, alignment: diagram.titleAlignment } : undefined;
-  const headerBox = textOnly ? measureDocumentBox('header', diagram.header, text) : undefined;
-  const titleBox = textOnly ? measureDocumentBox('title', title, text) : undefined;
-  const footerBox = textOnly ? measureDocumentBox('footer', diagram.footer, text) : undefined;
+  const title = diagram.title ? { text: diagram.title, alignment: diagram.titleAlignment, frameStyle: diagram.titleFrameStyle } : undefined;
+  const intoBox = (role: 'header' | 'title' | 'footer', field: DocumentText | undefined) =>
+    textOnly || hasDocumentFrame(field?.frameStyle) ? measureDocumentBox(role, field, text) : undefined;
+  const headerBox = intoBox('header', diagram.header);
+  const titleBox = intoBox('title', title);
+  const footerBox = intoBox('footer', diagram.footer);
   const caption = measureDocumentBox('caption', diagram.caption, text);
   const legend = measureDocumentBox('legend', diagram.legend, text);
   const measured = [headerBox, titleBox, footerBox, caption, legend].filter(block => block !== undefined);
@@ -111,14 +119,14 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   };
   const topLegend = diagram.legend?.position === 'top';
   const above = [
-    textOnly ? positionBox(headerBox) : margin('header', diagram.header),
-    textOnly ? positionBox(titleBox) : measure('title', diagram.title, 24),
+    headerBox ? positionBox(headerBox) : margin('header', diagram.header),
+    titleBox ? positionBox(titleBox) : measure('title', diagram.title, 24),
     measure('description', diagram.description, FONT_SIZE),
     topLegend ? positionBox(legend) : undefined,
   ].filter(block => block !== undefined);
   const below = [
     topLegend ? undefined : positionBox(legend), positionBox(caption),
-    textOnly ? positionBox(footerBox) : margin('footer', diagram.footer),
+    footerBox ? positionBox(footerBox) : margin('footer', diagram.footer),
   ].filter(block => block !== undefined);
   const blocks: TextBlock[] = [];
   let y = outer;
@@ -157,21 +165,19 @@ export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document
   if (document.pageBorder) canvas.pageOutline(document.pageBorder, document.width, document.height);
   if (document.mainframe) drawMainframe(canvas, document.mainframe, diagram.type);
   for (const block of document.blocks) {
-    const framed = block.role === 'legend';
-    const supplement = framed || block.role === 'caption';
     const size = block.fontSize ?? (block.role === 'title' ? 24 : block.role === 'description' ? FONT_SIZE : 14);
     const align = block.role === 'title' ? diagram.titleAlignment : block.textAlignment ?? block.alignment ?? 'center';
     const padding = block.padding ?? 0;
     const x = align === 'left' ? block.x + padding : align === 'right' ? block.x + block.width - padding : block.x + block.width / 2;
     const draw = () => {
-      if (framed) canvas.legendFrame(block.x, block.y, block.width, block.height);
+      if (block.framed) canvas.documentFrame(block.x, block.y, block.width, block.height, block.role, block.frameStyle);
       let y = block.y + (block.fontSize !== undefined ? padding : 8);
       block.lines.forEach((line, index) => {
         canvas.text(line, x, y, size, align, { textFormat: block.textFormat, structured: block.structured });
         y += block.rowHeights?.[index] ?? size + 9;
       });
     };
-    if (supplement) canvas.group(`data-document-block="${block.role}"`, draw);
+    if (block.framed || block.role === 'caption') canvas.group(`data-document-block="${block.role}"`, draw);
     else draw();
   }
 }

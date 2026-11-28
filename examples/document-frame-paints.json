@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "class",
+  "seed": 41,
+  "title": "Inbound inspection",
+  "titleFrameStyle": {
+    "background": { "kind": "linear-gradient", "from": "aliceblue", "to": "lavender", "direction": "horizontal" },
+    "color": "#2d5870",
+    "width": 3,
+    "dash": [6, 3]
+  },
+  "legend": {
+    "text": "Solid lines show ownership.",
+    "frameStyle": { "color": "#755d2a", "background": "cornsilk", "width": 2 }
+  },
+  "nodes": [{ "id": "Manifest", "kind": "class" }, { "id": "Container", "kind": "class" }],
+  "edges": [{ "from": "Manifest", "to": "Container", "kind": "composition" }]
+}

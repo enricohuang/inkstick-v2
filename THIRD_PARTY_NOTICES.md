@@ -59,6 +59,12 @@ adapts `packages/element/src/shape.ts` and
 The adapter takes measured primitives and leaves UML endpoints to the diagram
 renderer.
 
+Frame outlines in the Excalidraw style use selected Open Color shades from
+`COLOR_PALETTE` in `packages/common/src/colors.ts` at the same revision.
+Open Color copyright © 2016 heeyeun. Its MIT text and exact sources are
+included with the selected shades.
+[Open Color license](third_party/open-color/LICENSE) · [Palette provenance](third_party/open-color/provenance.json)
+
 Excalifont copyright © 2024 Excalidraw. Original designers are Your Own Font
 Foundry (Virgil) and Ján Filípek / DizajnDesign (Excalifont modifications).
 Inkstick Excalifont merges the original WOFF2 subsets as a TTF for headless

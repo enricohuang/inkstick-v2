@@ -65,3 +65,6 @@ ordinary drawings.
 ```sh
 npm run examples -- document-cover
 ```
+
+[Document frame paints](document-frame-paints.md) set fills and strokes
+independently of the annotation text.

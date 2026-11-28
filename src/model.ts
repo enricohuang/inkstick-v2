@@ -223,6 +223,13 @@ export const PageBorderSchema = z.strictObject({
 }).meta({ id: 'PageBorder' });
 export type PageBorder = z.infer<typeof PageBorderSchema>;
 
+/** Paint for a measured document frame, independent of its lettering. */
+export const FrameStyleSchema = PageBorderSchema.extend({
+  background: BackgroundPaintSchema.optional(),
+  fill: z.enum(['solid', 'none']).optional(),
+}).meta({ id: 'FrameStyle' });
+export type FrameStyle = z.infer<typeof FrameStyleSchema>;
+
 const PagePaintSchema = z.strictObject({
   background: BackgroundPaintSchema.optional(), margin: BoxSpacingSchema.optional(),
 });
@@ -264,6 +271,7 @@ const textAlignment = z.enum(['left', 'center', 'right']);
 export const DocumentTextSchema = z.strictObject({
   text, alignment: textAlignment.default('center'), textAlignment: textAlignment.optional(),
   textFormat: displayTextFormat.optional(),
+  frameStyle: FrameStyleSchema.optional(),
 }).meta({ id: 'DocumentText' });
 export type DocumentText = z.infer<typeof DocumentTextSchema>;
 export const DocumentLegendSchema = DocumentTextSchema.extend({
@@ -282,6 +290,7 @@ const common = {
   description: text.default(''),
   textFormat: displayTextFormat.default('plain'),
   titleAlignment: textAlignment.default('center'),
+  titleFrameStyle: FrameStyleSchema.optional(),
   header: DocumentTextSchema.extend({ alignment: textAlignment.default('right') }).optional(),
   footer: DocumentTextSchema.optional(),
   caption: DocumentTextSchema.optional(),

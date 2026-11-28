@@ -1,8 +1,9 @@
-import type { TextFormat } from '../model.js';
+import type { FrameStyle, TextFormat } from '../model.js';
 import { parseRichDocument } from '../rich-blocks.js';
 import type { RichRun } from '../rich-text.js';
 import type { DrawingSurface, Marker, Point } from './canvas.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
+import { documentFramePaint, visibleFrameStroke } from './document-frame.js';
 import type { TextMetrics } from './text.js';
 import { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalCaption, terminalGraphemes, terminalWidth } from './terminal-width.js';
 
@@ -16,6 +17,8 @@ const cellHeight = 16;
 const north = 1, east = 2, south = 4, west = 8;
 const upright = north | south, across = east | west;
 const joints = [' ', '│', '─', '└', '│', '│', '┌', '├', '─', '┘', '─', '┴', '┐', '┤', '┬', '┼'];
+const hasDashGap = (dash: readonly number[] | undefined) =>
+  dash?.some((length, index) => length > 0 && (dash.length % 2 !== 0 || index % 2 !== 0));
 function structuredCaption(value: string): string {
   const content = (runs: RichRun[]) => runs.map(run => run.text).join('');
   return parseRichDocument(value).blocks.flatMap(block => {
@@ -166,13 +169,13 @@ export class TerminalCanvas implements DrawingSurface {
     // stroke center can otherwise add a column just beyond the viewport.
     const width = Math.max(0, (Math.ceil(sheetWidth / cellWidth) - 1) * cellWidth);
     const height = Math.max(0, (Math.ceil(sheetHeight / cellHeight) - 1) * cellHeight);
-    const dash = pageBorderDash(border.style);
-    const dashed = dash?.some((length, index) => length > 0 && (dash.length % 2 !== 0 || index % 2 !== 0));
-    this.rectangle(0, 0, width, height, 'document:page-border', dashed);
+    this.rectangle(0, 0, width, height, 'document:page-border', hasDashGap(pageBorderDash(border.style)));
   }
 
-  legendFrame(x: number, y: number, width: number, height: number): void {
-    this.rectangle(x, y, width, height, 'document:legend');
+  documentFrame(x: number, y: number, width: number, height: number, role: string, style: FrameStyle = {}): void {
+    if (visibleFrameStroke(documentFramePaint(style, role === 'legend', 'inkstick').stroke)) {
+      this.rectangle(x, y, width, height, 'document:' + role, hasDashGap(pageBorderDash(style)));
+    }
   }
 
   roundedRectangle(x: number, y: number, width: number, height: number, _radius: number, key: string): void {
