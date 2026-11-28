@@ -24,7 +24,7 @@ export function drawFocusContext(canvas: DrawingSurface, owners: readonly string
  * WAI-ARIA APG, Button Pattern, specifies the keyboard and toggle state.
  * https://www.w3.org/WAI/ARIA/apg/patterns/button/ */
 const runtime = String.raw`(() => {
-  const roots = 'svg[data-inkstick-interactive]';
+  const roots = 'svg[data-inkstick-interactive]:not([data-inkstick-interactive="sequence"])';
   const nodeSelector = '[data-svg-focus-node]';
 
   function initialize(root) {

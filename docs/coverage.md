@@ -52,7 +52,8 @@ exported drawing separately from its visible heading.
 [Responsive SVG dimensions](svg-responsive.md) preserve measured sizing
 for image and print consumers. [Hover strokes](svg-hover.md) provide
 browser feedback on drawn paths. [Graph focus](svg-graph-focus.md)
-highlights immediate neighbors in a browser.
+highlights immediate neighbors in a browser. A [Sequence header control](svg-sequence-follow.md)
+keeps the initial participant band visible when scrolling.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

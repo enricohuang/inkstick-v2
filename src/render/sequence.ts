@@ -10,6 +10,7 @@ import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
 import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
+import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 
 type Fragment = Extract<SequenceEvent, { type: 'fragment' }>;
 export interface SequencePageBoundary { y: number; title?: string }
@@ -94,6 +95,8 @@ export interface SequenceLayout {
 }
 
 const messageFont = 15;
+const firstHeaderY = 32;
+const headerInset = (frame?: SequenceFrame) => frame ? frame.headerHeight + 16 : 0;
 const margin = 64;
 const border = 32;
 const externalDistance = (width: number) => Math.max(100, width + 60);
@@ -137,7 +140,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     const captions = measureCaptionRows(participant.label ?? participant.id, 220, text);
     const label = captions.map(row => row.text);
     const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + 30));
-    const headerY = 32;
+    const headerY = firstHeaderY;
     const headerHeight = captionRowsHeight(captions) + (participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22);
     return {
       participant, width, headerY, headerHeight, label, x: 0, start: headerY + headerHeight, end: 0,
@@ -206,12 +209,12 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const width = Math.ceil(previousWidth + leftSpace + rightSpace);
 
   const frame = diagram.mainframe ? measureFrame('sd', diagram.mainframe.label, 12, 12, width - 24, text) : undefined;
-  const headerOffset = frame ? frame.headerHeight + 16 : 0;
+  const headerOffset = headerInset(frame);
   for (const line of lifelines) {
     line.headerY += headerOffset;
     line.start += headerOffset;
   }
-  const defaultHeaderY = 32 + headerOffset;
+  const defaultHeaderY = firstHeaderY + headerOffset;
   const maximumHeaderHeight = Math.max(...lifelines.map(line => line.headerHeight));
   const rows: SequenceLayout['rows'] = [];
   const executions: ExecutionSpan[] = [];
@@ -639,13 +642,17 @@ export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceL
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background);
   paintSequence(diagram, layout, document, canvas, backend.text);
   const { width, height } = document;
-  return { svg: canvas.svg(width, height), width, height, layout, document };
+  const drawing = canvas.svg(width, height);
+  const svg = diagram.exportOptions?.svg?.interactive ? addSequenceHeaderFollow(drawing, backend.ink) : drawing;
+  return { svg, width, height, layout, document };
 }
 
 export function paintSequence(
   diagram: SequenceDiagram, layout: SequenceLayout, document: DocumentLayout, canvas: DrawingSurface, text: TextMetrics,
 ): void {
   paintDocument(canvas, diagram, document);
+  const interactive = diagram.exportOptions?.svg?.interactive === true;
+  const initialHeaderY = layout.defaultHeaderY ?? firstHeaderY + headerInset(layout.mainframe);
   canvas.translate(document.body.x, document.body.y, () => {
     if (layout.mainframe) drawSequenceFrame(canvas, layout.mainframe, -1, true);
     layout.frames?.forEach((frame, index) => drawSequenceFrame(canvas, frame, frame.index ?? index));
@@ -685,8 +692,13 @@ export function paintSequence(
     for (const line of layout.lifelines) {
       const id = escapeXml(line.participant.id);
       const headers = line.headers ?? [line.headerY];
-      headers.forEach((y, index) => canvas.group(`data-participant="${id}"`, () =>
-        participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`, text)));
+      headers.forEach((y, index) => {
+        // Header positions and per-page lifetime projection come from the
+        // same measured rows that were selected for the static drawing.
+        const follow = interactive ? ` data-svg-header="${y}"${y === initialHeaderY ? ' data-svg-header-initial="true"' : ''}` : '';
+        canvas.group(`data-participant="${id}"${follow}`, () =>
+          participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`, text));
+      });
       if (layout.footboxY !== undefined && line.end === layout.footboxY) {
         const y = layout.footboxY;
         canvas.group(`data-footbox="${id}"`, () => participantHeader(canvas, line, y, `${id}:footbox`, text));
