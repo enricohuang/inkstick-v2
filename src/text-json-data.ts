@@ -2,6 +2,8 @@ import type { Diagnostic, SourceLocation } from './diagnostics.js';
 import type { JsonData } from './json-data.js';
 import { JsonReadError, readJsonWith } from './json-reader.js';
 import { readInlineDisplay, type InlineDisplay } from './text-display.js';
+import { backgroundValue } from './text-colors.js';
+import type { BackgroundPaint } from './model.js';
 import type { SourceMap } from './text-source.js';
 
 const name = /^[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*/;
@@ -15,6 +17,7 @@ interface JsonHeader {
   nameAt: SourceLocation;
   label?: InlineDisplay;
   stereotype?: { value: string; at: SourceLocation };
+  background?: { value: BackgroundPaint; at: SourceLocation; stops?: [number, number] };
   dataColumn: number;
 }
 
@@ -55,10 +58,30 @@ export function readJsonHeader(statement: string, location: SourceLocation): Jso
     cursor += marker[0].length;
     skip();
   }
-  if (tail().startsWith('#')) return fail('Inline JSON background paint is not available in compact source.',
-    'Remove the paint clause to keep the ordered data table.', 'text-unsupported');
+  let background: JsonHeader['background'];
+  const paint = /^#[^\s{]*/.exec(tail())?.[0];
+  if (paint) {
+    // PlantUML Colors, “Color gradient”. A data declaration takes one
+    // background value; its named/hex stops share the document reader.
+    // https://plantuml.com/color
+    if (paint.startsWith('##')) return fail('Compact ## border syntax requires a class-style declaration.',
+      'Use semicolon line:COLOR and line.dashed/bold/dotted on this shape; ordinary object declarations use simple backgrounds and canonical styles.');
+    if (paint.includes(';')) return fail('Object declarations do not accept semicolon paint in the checked source dialect.',
+      'Use a simple object background or canonical style/header fields; map declarations support the property form.');
+    const secondHash = /[-|/\\]#/.exec(paint);
+    if (secondHash) return { issue: {
+      message: 'Use one leading # and no spaces inside this gradient.', hint: 'Use a CSS color or exactly two gradient stops.',
+      location: { ...at(), column: at().column + secondHash.index + 1 },
+    } };
+    const parsed = backgroundValue(paint, false);
+    if ('message' in parsed) return fail('This background color is not implemented.',
+      'Use a CSS color name or RGB/RGBA hex value.', 'text-unsupported');
+    background = { value: parsed.paint, at: at(), stops: parsed.stopOffsets };
+    cursor += paint.length;
+    skip();
+  }
   if (cursor === statement.length) return fail('JSON data must begin on the declaration line.');
-  return { name: id!, nameAt, label, stereotype, dataColumn: at().column - 1 };
+  return { name: id!, nameAt, label, stereotype, background, dataColumn: at().column - 1 };
 }
 
 /** Classify source rows without running the JSON grammar twice. Quotes and

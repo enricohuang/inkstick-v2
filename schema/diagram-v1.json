@@ -232,6 +232,22 @@
                   "conditionStyle": {
                     "type": "string",
                     "const": "inside"
+                  },
+                  "background": {
+                    "$ref": "#/$defs/BackgroundPaint"
+                  },
+                  "fill": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "hachure",
+                      "cross-hatch",
+                      "dots",
+                      "zigzag",
+                      "dashed",
+                      "zigzag-line",
+                      "none"
+                    ]
                   }
                 },
                 "additionalProperties": false

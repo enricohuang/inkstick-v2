@@ -72,7 +72,12 @@ export class Canvas {
     this.group(`transform="translate(${x} ${y})"`, draw);
   }
 
-  rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false): void {
+  rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false,
+    paint?: Pick<FrameStyle, 'background' | 'fill'>): void {
+    if (paint) {
+      this.frameAt(x, y, width, height, `${key}:box`, { ...paint, color: this.backend.ink }, false);
+      return;
+    }
     const style: Options = {
       fill: paper.node, fillStyle: 'solid',
       ...(dashed && { strokeLineDash: [6, 5], disableMultiStroke: true }),
@@ -99,9 +104,12 @@ export class Canvas {
    * Reserve the text aperture once, then paint its underlay and outline.
    * https://www.w3.org/TR/SVG2/painting.html#StrokeProperties */
   documentFrame(x: number, y: number, width: number, height: number, role: string, style: FrameStyle = {}): void {
-    const key = `document:${role}`;
+    this.frameAt(x, y, width, height, `document:${role}`, style, role === 'legend');
+  }
+
+  private frameAt(x: number, y: number, width: number, height: number, key: string, style: FrameStyle, legend: boolean): void {
     const geometry = { type: 'rectangle' as const, width, height };
-    const { stroke, fill, hatch } = documentFramePaint(style, role === 'legend', this.backend.id);
+    const { stroke, fill, hatch } = documentFramePaint(style, legend, this.backend.id);
     if (fill !== undefined) {
       this.draw(this.generator.rectangle(x, y, width, height, this.options(key + ':fill', geometry, {
         fill: this.paint(fill), fillStyle: 'solid', roughness: 0, stroke: 'none', strokeWidth: 0,

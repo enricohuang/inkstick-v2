@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "title": "Manifest label",
+  "seed": 47,
+  "nodes": [
+    {
+      "id": "Manifest",
+      "kind": "object",
+      "label": "Departure record",
+      "objectNotation": "json",
+      "style": { "background": "lightyellow", "fill": "hachure" },
+      "jsonData": {
+        "type": "object",
+        "entries": [
+          { "key": "stops", "value": { "type": "number", "value": "4" } },
+          { "key": "status", "value": { "type": "string", "value": "Confirmed" } }
+        ]
+      }
+    }
+  ]
+}

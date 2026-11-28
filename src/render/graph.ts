@@ -524,7 +524,12 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
     if (node.node.kind === 'state') canvas.roundedRectangle(node.x, node.y, node.width, node.height, 14, node.node.id);
     else {
       const body = classifierBody(node);
-      canvas.rectangle(node.x, body.y, body.width, body.height, node.node.id);
+      const paint = node.node.style;
+      // SVG 2 §§13.4–13.5 separate the node's background from the
+      // outline and the dividers drawn at the measured table positions.
+      // https://www.w3.org/TR/SVG2/painting.html
+      canvas.rectangle(node.x, body.y, body.width, body.height, node.node.id, false,
+        paint?.background !== undefined || paint?.fill !== undefined ? paint : undefined);
     }
     const bodyWidth = classifierBody(node).width;
     let headerTop = node.y + (node.template?.height ?? 0) + 11;

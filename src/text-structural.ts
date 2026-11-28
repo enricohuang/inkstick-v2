@@ -410,6 +410,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         node.stereotype = json.stereotype.value;
         sourceMap[`${key}.stereotype`] = json.stereotype.at;
       }
+      if (json.background) {
+        const { value, at, stops } = json.background;
+        node.style = { background: value };
+        sourceMap[`${key}.style`] = sourceMap[`${key}.style.background`] = at;
+        if (stops) for (const [index, field] of ['from', 'to'].entries())
+          sourceMap[`${key}.style.background.${field}`] = { ...at, column: at.column + stops[index]! };
+      }
       const data = readJsonBody(lines, index, json.dataColumn, `${key}.jsonData`, sourceMap);
       if ('issue' in data) return fail(data.issue.message, data.issue.hint!, {
         location: data.issue.location ?? location, ...(data.issue.code && { code: data.issue.code }),

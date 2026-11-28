@@ -56,6 +56,8 @@ const examples = new Map([
   ['association-class', 'association-class.json'],
   ['class-json-data', 'class-json-data.json'],
   ['class-json-source', 'class-json-source.ink'],
+  ['json-panel-paint', 'json-panel-paint.ink'],
+  ['json-panel-pattern', 'json-panel-pattern.json'],
   ['association-qualifiers', 'association-qualifiers.json'],
   ['communication', 'communication.json'],
   ['component', 'component.ink'],

@@ -74,3 +74,20 @@ Dispatch --> Routes
 ```
 
 [JSON preprocessing functions and runnable examples](preprocessing.md)
+
+## Color a data panel
+
+Put a color such as `#aliceblue` before the JSON value. A gradient such as
+`#lightblue|lightyellow` gives the same panel a two-color background.
+The compact header accepts one background clause after any stereotype.
+Canonical JSON and the builder also accept `style.background` and
+`style.fill` to specify a solid color or a seeded pattern.
+
+```sh
+node dist/cli.js render examples/json-panel-paint.ink -o output/json-panel-paint.svg
+node dist/cli.js render examples/json-panel-pattern.json -o output/json-panel-pattern.png
+```
+
+Background painting shares the measured panel outline. Key and value
+dividers follow the table layout in SVG, image and terminal exports.
+[PlantUML Colors](https://plantuml.com/color) · [SVG 2 §13, Painting](https://www.w3.org/TR/SVG2/painting.html)

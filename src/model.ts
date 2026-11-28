@@ -57,7 +57,11 @@ export type VisibilityIcons = z.infer<typeof VisibilityIconsSchema>;
 
 export const componentStyles = ['uml1', 'uml2', 'rectangle'] as const;
 export type ComponentStyle = typeof componentStyles[number];
-const nodeStyle = z.strictObject({ componentStyle: z.enum(componentStyles).optional(), conditionStyle: z.literal('inside').optional() });
+const nodeStyle = z.strictObject({
+  componentStyle: z.enum(componentStyles).optional(), conditionStyle: z.literal('inside').optional(),
+  background: z.lazy(() => BackgroundPaintSchema).optional(),
+  fill: z.lazy(() => FrameStyleSchema.shape.fill.unwrap()).optional(),
+});
 
 export const PortSchema = z.strictObject({
   id, label: text.optional(), side: z.enum(['north', 'east', 'south', 'west']).default('east'),
