@@ -56,6 +56,18 @@ npm run examples -- document-typography
 
 [Typography example](../examples/document-typography.json)
 
+Set `text.weight` to an integer from 100 through 900. Bundled regular
+faces use a measured stroke for weights above 400. A `bold` shortcut in
+the same declaration takes precedence. Later rules or inline emphasis
+can replace the weight while retaining the other text settings.
+[CSS Fonts Level 4 §2.2](https://www.w3.org/TR/css-fonts-4/#font-weight-prop)
+
+```sh
+npm run examples -- document-weights
+```
+
+[Font weight example](../examples/document-weights.json)
+
 A `conditional-color` selects `light` lettering on a light background
 and `dark` lettering on a dark background. Each branch is a literal
 color. The lettering uses its frame’s background when present. A fully

@@ -1,4 +1,5 @@
 import type { DocumentText, FrameStyle, Style, StyleRule } from '../model.js';
+import { withTextAppearance } from '../text-appearance.js';
 
 type Annotation = 'title' | 'header' | 'footer' | 'caption' | 'legend' | 'notice';
 
@@ -10,7 +11,7 @@ function mergeStyles(styles: readonly (Style | undefined)[]): Style | undefined 
     if (fields.line !== undefined && fields.dash === undefined) delete result.dash;
     if (fields.dash !== undefined && fields.line === undefined) delete result.line;
     Object.assign(result, Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)));
-    if (text) result.text = { ...result.text, ...Object.fromEntries(Object.entries(text).filter(([, value]) => value !== undefined)) };
+    if (text) result.text = withTextAppearance(result.text, text);
   }
   return Object.keys(result).length ? result : undefined;
 }

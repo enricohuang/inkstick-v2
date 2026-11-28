@@ -2,6 +2,7 @@ import { hasRichBlock, parseRichDocument } from '../rich-blocks.js';
 import { placeRichBlocks } from './rich-block-layout.js';
 import type { TextFormat } from '../model.js';
 import { escapeRichLiteral, parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
+import { fontStrokeWidth, withTextAppearance } from '../text-appearance.js';
 import { FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, type TextMetrics } from './text.js';
 
 interface PlacedRun extends RichRun {
@@ -52,14 +53,14 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
   let x = 0;
   let baseline = base.baseline(size);
   const placed = runs.map(run => {
-    const style = { ...defaults, ...run.style };
+    const style = withTextAppearance(defaults, run.style);
     // The surrounding document color follows text runs. An inline
     // hyperlink keeps its own default ink unless the span colors it.
     if (run.style.href && run.style.color === undefined) delete style.color;
     const face = style.font === 'mono' ? monoTextMetrics() : base;
     const fontSize = (style.size ?? size) * (style.script ? .8 : 1);
     const shift = style.script === 'sup' ? -size * .4 : style.script === 'sub' ? size * .2 : 0;
-    const stroke = style.bold ? fontSize * .045 : 0;
+    const stroke = fontStrokeWidth(style, fontSize);
     const width = face.measure(run.text, fontSize) + stroke + (style.italic ? .22 * fontSize : 0);
     const entry = { ...run, style, width, x, size: fontSize, baseline: shift, face, stroke };
     x += width;

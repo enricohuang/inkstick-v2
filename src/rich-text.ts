@@ -2,6 +2,7 @@ import { colorHex } from './colors.js';
 import { HyperlinkError, parseInlineLink } from './hyperlinks.js';
 
 export interface RichStyle {
+  weight?: number;
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;

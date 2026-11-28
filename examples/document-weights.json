@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Crate verification",
+  "titleStyle": { "text": { "weight": 900, "size": 28, "color": "navy" } },
+  "notices": [
+    { "text": "Keep the **inspection seal** until the release is signed.", "textFormat": "creole", "alignment": "left", "style": { "text": { "weight": 500, "wrapWidth": 283 } } },
+    { "text": "STATUS / RELEASED", "alignment": "left", "style": { "padding": 9, "text": { "font": "mono", "weight": 650 } }, "frameStyle": { "background": "#edf5f7", "color": "#3e7180" } }
+  ],
+  "nodes": []
+}

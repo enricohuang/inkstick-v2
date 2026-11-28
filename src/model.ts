@@ -246,6 +246,7 @@ export const TextStyleSchema = z.strictObject({
   size: z.number().nonnegative().max(2147483647).optional(),
   bold: z.boolean().optional(),
   italic: z.boolean().optional(),
+  weight: z.number().int().min(100).max(900).optional(),
   font: FontNameSchema.optional(),
   alignment: TextAlignmentSchema.optional(),
   wrapWidth: z.number().nonnegative().optional(),

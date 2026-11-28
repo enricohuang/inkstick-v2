@@ -24,6 +24,7 @@ const examples = new Map([
   ['document-frame-paints', 'document-frame-paints.json'],
   ['document-frame-patterns', 'document-frame-patterns.json'],
   ['document-typography', 'document-typography.json'],
+  ['document-weights', 'document-weights.json'],
   ['document-contrast', 'document-contrast.json'],
   ['document-spacing', 'document-spacing.json'],
   ['document-wrapping', 'document-wrapping.json'],

@@ -51,7 +51,7 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   const fontSize = metrics.terminal && (style || role === 'notice') ? 16 : style?.size ?? ordinarySize;
   const minimumRow = Math.max(26, Math.ceil(fontSize * 1.45));
   const typography: RichStyle | undefined = (style || legacyFrame.color) && !metrics.terminal ? {
-    font: style?.font && fontFamily(style.font, 0), bold: style?.bold, italic: style?.italic,
+    font: style?.font && fontFamily(style.font, 0), bold: style?.bold, italic: style?.italic, weight: style?.weight,
   } : undefined;
   const structured = typography && metrics.richBlock?.(block.text, fontSize, typography, style?.wrapWidth);
   const wrapped = typography && style?.wrapWidth !== undefined && !structured
