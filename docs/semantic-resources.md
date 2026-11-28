@@ -326,6 +326,11 @@ node examples/semantic/catalogue-template-composition.mjs
 
 ## Native Profile declarations
 
+Use `getNativeProfileCapabilities()` or `inkstick semantic-capabilities --json`
+to inspect Profile carriers, workflow options and source pins.
+The stdio tool `inkstick_notations` exposes the same report under
+`nativeSemantics.profiles`.
+
 `createNativeUmlProfile()` creates flat Profile declarations with Class or
 Property Extensions, primitive or enumeration tags, and literal defaults.
 Load `nativeProfileLibraries().resources` alongside its output to resolve the

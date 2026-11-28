@@ -82,6 +82,7 @@ export {
 } from './semantic/profile-applications.js';
 export { NativeOwnershipRepository, NativeOwnershipTransaction } from './semantic/native-repository.js';
 export { NativeProfileRepository } from './semantic/profile-repository.js';
+export { getNativeProfileCapabilities, nativeProfileSources } from './semantic/profile-capabilities.js';
 export { editNativeProfiles, nativeProfileEditRequestSchema, type NativeProfileEditRequest, type NativeProfileEditResult } from './semantic/profile-edits.js';
 export { parseNativeProfileDisplay, type NativeProfileDisplay, type NativeProfileCaptionBinding } from './semantic/profile-captions.js';
 export { nativeStructuralTypeOptionsSchema, parseNativeStructuralTypeOptions, type NativeStructuralTypeBinding, type NativeStructuralTypeKind } from './semantic/structural-types.js';

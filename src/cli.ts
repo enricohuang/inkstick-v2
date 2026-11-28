@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import {
   DiagramError, DiagramSchema, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
-  authorNativeUmlRequest, getNativeUmlAuthoringCapabilities, getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
+  authorNativeUmlRequest, getNativeUmlAuthoringCapabilities, getNativeProfileCapabilities, getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
   prepareNativeSemanticViewArtifacts, prepareNativeStaticValidationArtifacts, render, rendererNames, validate,
   type NativeStaticValidationOptions,
 } from './index.js';
@@ -241,7 +241,7 @@ async function main(): Promise<void> {
       : values['timing-views'] ? timingViews
       : values['static-validation-capabilities'] ? staticValidation
       : values['structural-umldi-capabilities'] ? structuralUmlDi
-      : { authoring, classViews, activityViews, stateViews, sequenceViews, timingViews, staticValidation, structuralUmlDi, modelInterchangeProfiles: semanticXmiProfiles };
+      : getNativeProfileCapabilities();
     process.stdout.write(JSON.stringify(capabilities, null, 2) + '\n');
     return;
   }

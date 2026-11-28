@@ -1,3 +1,4 @@
+import { getNativeProfileCapabilities } from './semantic/profile-capabilities.js';
 import { getNativeUmlAuthoringCapabilities } from './semantic/native-authoring.js';
 import { registerNativeAuthoringTool } from './semantic/native-authoring-tool.js';
 import { createHash } from 'node:crypto';
@@ -94,6 +95,7 @@ export function createDiagramServer(): McpServer {
     version: 1,
     nativeSemantics: {
       authoring: getNativeUmlAuthoringCapabilities(),
+      profiles: getNativeProfileCapabilities(),
       classViews: getNativeClassViewCapabilities(),
       activityViews: getNativeActivityViewCapabilities(),
       stateViews: getNativeStateViewCapabilities(),
