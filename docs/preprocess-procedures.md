@@ -44,3 +44,21 @@ A zero-row inline procedure preserves the surrounding text and reports
 logging when the call has no diagram rows.
 
 [PlantUML Preprocessing, Void procedure](https://plantuml.com/preprocessing)
+
+## Invoke a procedure by its name
+
+Use `%invoke_procedure(NAME, ARGS...)` when an expression selects a
+procedure. The name and arguments are evaluated once in the caller.
+The chosen procedure receives those argument values positionally and
+uses its normal overload and default rules.
+
+Use the invocation on its own row or within diagram text. Inline calls
+keep the same prefix, suffix and source-location behavior as direct
+procedure calls. Use `%call_user_func` when you need a return value.
+
+```sh
+node dist/cli.js preprocess examples/preprocess-indirect-procedures.ink
+node dist/cli.js compile examples/preprocess-indirect-procedures.ink
+```
+
+[PlantUML Preprocessing, Dynamic invocation](https://plantuml.com/preprocessing)

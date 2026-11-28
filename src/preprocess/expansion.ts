@@ -51,8 +51,11 @@ export function* expandSourceLine(
     if (call || value !== null && typeof value === 'object' && !(value instanceof JsonString || value instanceof JsonInteger)) {
       try {
         const source = row.raw.slice(offset);
-        const written = call && context.hasFunction(name) ? scanCallArguments(source, names.lastIndex - offset) : undefined;
-        const inline = written && context.selectsProcedure(name, written.args);
+        const indirectProcedure = name === '%invoke_procedure';
+        const written = call && (indirectProcedure || context.hasFunction(name))
+          ? scanCallArguments(source, names.lastIndex - offset) : undefined;
+        const inline = written && (indirectProcedure || context.selectsProcedure(name, written.args));
+        const collect = (output: ExpandedLine[]) => { emission.lines = output; };
         // Keep the suffix outside an emitting procedure's reference. Text
         // after the call belongs to the last generated row, including dots
         // or brackets that would be access operators in a value expression.
@@ -60,9 +63,11 @@ export function* expandSourceLine(
           ...context,
           bindFunction: (target, args, at, indirect) => {
             if (inline && target === name && at === 0 && !indirect)
-              return context.bindSourceCall(target, args, offset, output => { emission.lines = output; });
+              return context.bindSourceCall(target, args, offset, collect);
             return context.bindFunction(target, args, offset + at, indirect);
           },
+          bindIndirectProcedure: indirectProcedure
+            ? (target, args) => context.bindSourceCall(target, args, offset, collect, true) : undefined,
           expandArgument: (start, end) => context.expandArgument(offset + start, offset + end),
         });
         value = reference.value;

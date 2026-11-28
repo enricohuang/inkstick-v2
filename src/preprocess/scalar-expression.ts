@@ -6,7 +6,7 @@ import { boundedSourceJson, displayValue, JsonInteger, JsonNumber, JsonString, p
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 import { scalarBuiltins } from './scalar-builtins.js';
 import { scanCallArguments, type AuthoredArgument } from './call-arguments.js';
-import type { SourceCallArgument, SourceResourceContext, SourceWork } from './types.js';
+import type { BoundSourceFunction, SourceCallArgument, SourceCallIssue, SourceResourceContext, SourceWork } from './types.js';
 
 export { ExpressionFailure } from './expression-failure.js';
 
@@ -39,7 +39,7 @@ const sourceFunctions: Readonly<Record<string, number>> = {
   '%file_exists': 1, '%load_json': 1, '%filename': 0, '%dirpath': 0,
 };
 
-const reflectedFunctions = new Set(['%call_user_func', '%set_variable_value']);
+const reflectedFunctions = new Set(['%call_user_func', '%invoke_procedure', '%set_variable_value']);
 export const sourceFunctionNames = [...Object.keys(sourceFunctions), ...reflectedFunctions, ...scalarBuiltins.keys()];
 export const isSourceFunction = (name: string): boolean =>
   isRuntimeFunction(name) || Object.hasOwn(sourceFunctions, name) || reflectedFunctions.has(name) || scalarBuiltins.has(name);
@@ -224,10 +224,16 @@ function* evaluateSourceExpression(
   }
 
   function* callUserFunction(name: string, args: readonly SourceCallArgument[], at: number, indirect = false): SourceWork<SourceValue> {
-    const call = context.bindFunction(name, args, at, indirect);
+    return yield* executeBound(context.bindFunction(name, args, at, indirect), at);
+  }
+
+  function* executeBound(call: BoundSourceFunction | SourceCallIssue, at: number): SourceWork<SourceValue> {
     if (typeof call !== 'function') throw new ExpressionFailure(call.message, at, false, call.hint);
     return yield* call();
   }
+
+  const positionalValues = (values: SourceValue[]): SourceCallArgument[] =>
+    values.map(value => ({ read: function* () { return value; } }));
 
   /** Only the selected unquoted signature permits display text. Try
    * expression syntax first so numbers, variables and JSON stay typed.
@@ -289,7 +295,18 @@ function* evaluateSourceExpression(
         if (name === '%call_user_func') {
           const [target, ...values] = yield* evaluateArguments(args);
           return yield* callUserFunction(target === undefined ? '' : displayValue(target),
-            values.map(value => ({ read: function* () { return value; } })), at, true);
+            positionalValues(values), at, true);
+        }
+        if (name === '%invoke_procedure') {
+          const [target, ...values] = yield* evaluateArguments(args);
+          // Only the outer call of a source row or inline splice can emit.
+          // PlantUML Preprocessing, “Dynamic invocation”.
+          // https://plantuml.com/preprocessing
+          if (!context.bindIndirectProcedure || at !== 0)
+            throw new ExpressionFailure('A procedure invocation cannot be used as an expression value.', at, false,
+              'Invoke it in source text; use !function with !return for an expression value.');
+          if (target === undefined) throw new ExpressionFailure('Expected a procedure name.', at);
+          return yield* executeBound(context.bindIndirectProcedure(displayValue(target), positionalValues(values)), at);
         }
         if (name === '%set_variable_value') {
           const values = yield* evaluateArguments(args);

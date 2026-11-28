@@ -39,7 +39,7 @@ export const preprocessingCapabilities = {
     scope: 'independent local frame', final: 'per signature arity', unquoted: true, reference: 'docs/preprocess-functions.md',
   },
   procedures: {
-    form: '!procedure ... !endprocedure', invocation: ['standalone source row', 'inline source emission'],
+    form: '!procedure ... !endprocedure', invocation: ['standalone source row', 'inline source emission', '%invoke_procedure'],
     reference: 'docs/preprocess-procedures.md',
   },
   predicates: ['%true', '%false', '%not', '%variable_exists', '%boolval'],
@@ -298,10 +298,12 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
 
   function bindSourceCall(
     name: string, args: readonly SourceCallArgument[], row: ReaderLine, trace: SourceLocation[], at: number,
-    emit: (output: ExpandedLine[]) => void,
+    emit: (output: ExpandedLine[]) => void, procedureOnly = false,
   ) {
     const match = bindCallable(name, args);
     if (typeof match === 'string') return { message: match };
+    if (procedureOnly && match.definition.kind !== 'procedure')
+      return { message: '%invoke_procedure requires a source-emitting procedure.', hint: 'Use %call_user_func for a return function.' };
     return function* () {
       const returning = activeCallable?.kind === 'function';
       const result = yield* invoke(match.definition, match.bound, row, trace, at);
@@ -325,7 +327,7 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
       const match = bindCallable(name, args);
       return typeof match !== 'string' && match.definition.kind === 'procedure';
     },
-    bindSourceCall: (name, args, at, emit) => bindSourceCall(name, args, row, trace, start + at, emit),
+    bindSourceCall: (name, args, at, emit, procedureOnly) => bindSourceCall(name, args, row, trace, start + at, emit, procedureOnly),
     warnEmptyProcedure: at => warn('preprocess-inline-empty',
       'This inline procedure emits no rows; Inkstick preserves the surrounding text rather than the pinned native stream-reordering defect.',
       'Keep side-effect-only procedure calls on their own line for portable source.', origin(row, start + at), trace),
@@ -412,18 +414,22 @@ function* expand(source: string, options: AsyncPreprocessOptions, libraries: Lib
    * arguments so the procedure itself is evaluated once.
    * https://plantuml.com/preprocessing */
   function* standaloneCall(row: ReaderLine, start: number, trace: SourceLocation[], output: ExpandedLine[]): SourceWork<boolean> {
-    const prefix = /^(\$?[A-Za-z_]\w*)\(/.exec(row.raw.slice(start));
+    const prefix = /^([\$%]?[A-Za-z_]\w*)\(/.exec(row.raw.slice(start));
     const name = prefix?.[1];
-    if (!name || !functions.get(name)?.some(definition => definition.kind === 'procedure')) return false;
+    const indirectProcedure = name === '%invoke_procedure';
+    if (!name || (!indirectProcedure && !functions.get(name)?.some(definition => definition.kind === 'procedure'))) return false;
     const written = scanCallArguments(row.raw, start + prefix[0].length - 1);
     if (row.raw.slice(written.end).trim()) return false;
 
     const context = resourceContext(row, trace, start);
     const bindExpression = context.bindFunction;
     let generated: ExpandedLine[] | undefined;
+    const collect = (expanded: ExpandedLine[]) => { generated = expanded; };
+    if (indirectProcedure)
+      context.bindIndirectProcedure = (target, args) => context.bindSourceCall(target, args, 0, collect, true);
     context.bindFunction = (target, args, at, indirect) => {
       if (target !== name || at !== 0 || indirect) return bindExpression(target, args, at, indirect);
-      return context.bindSourceCall(target, args, at, expanded => { generated = expanded; });
+      return context.bindSourceCall(target, args, at, collect);
     };
 
     let value: SourceValue;
