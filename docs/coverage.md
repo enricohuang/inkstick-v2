@@ -56,6 +56,7 @@ highlights immediate neighbors in a browser. A [Sequence header control](svg-seq
 keeps the initial participant band visible when scrolling.
 [Text width samples](svg-text-widths.md) reserve space in the active font.
 [CJK captions](cjk-text.md) use bundled subsets in both visual renderers.
+[Static font snapshots](font-snapshots.md) capture explicitly supplied TTF and OpenType CFF faces with their legal notices.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

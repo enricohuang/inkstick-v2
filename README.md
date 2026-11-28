@@ -380,6 +380,8 @@ an IBM Plex Mono derivative distributed with its [SIL license](assets/fonts/Mono
 [Chinese, Japanese, and Korean captions](docs/cjk-text.md) use the
 [Inkstick CJK subsets](docs/cjk-font-assets.md) derived from Xiaolai SC
 and distributed with its [SIL license](third_party/xiaolai/LICENSE).
+Use [the static font snapshot SDK](docs/font-snapshots.md) to capture
+local font files with their legal notices.
 
 The Excalidraw renderer uses attributed drawing and metric adaptations and an
 Excalifont derivative under its own [font license](assets/fonts/Excalifont-OFL.txt).

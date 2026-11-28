@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { namedColorNames } from './colors.js';
+import { FontNameSchema } from './fonts.js';
 import { JsonDataSchema } from './json-data.js';
 import { TextWidthsSchema } from './text-widths.js';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
@@ -248,9 +249,6 @@ export const ConditionalTextColorSchema = z.strictObject({
 }).meta({ id: 'ConditionalTextColor' });
 export const TextColorSchema = z.union([ColorSchema, ConditionalTextColorSchema]).meta({ id: 'TextColor' });
 export type TextColor = z.infer<typeof TextColorSchema>;
-const FontNameSchema = z.string().min(1).max(200)
-  .refine(value => value.trim() === value && !/[\x00-\x1f\x7f<>]/.test(value),
-    'Use a nonblank font family name without control characters or markup.').meta({ id: 'FontName' });
 export const TextStyleSchema = z.strictObject({
   color: TextColorSchema.optional(),
   contrastBackground: z.enum(['surface', 'page']).optional(),
