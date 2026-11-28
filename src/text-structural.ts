@@ -6,7 +6,7 @@ import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode, GraphType, NodeKind } from './model.js';
+import type { DiagramEdge, DiagramNode, GraphType, Hyperlink, NodeKind } from './model.js';
 import { reorderIndexedLocations, type SourceMap, type TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
@@ -21,7 +21,7 @@ import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { readClassifierLabels } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifiedClassArrow, qualifierCaptionPattern } from './text-qualified-association.js';
 import { isPortDeclaration, portSourceIdentity, portSourceName, readPortDeclaration } from './text-ports.js';
-import { declarationHyperlinkOpening, readDeclarationHyperlink, readSourceUrlDirective } from './text-hyperlinks.js';
+import { padHyperlinkClause, readDeclarationHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
@@ -59,19 +59,27 @@ const qualifierOpening = new RegExp(`^${simpleEndpoint}\\s+(?:${qualifiedArrow}\
 const hasQualifiers = (fields: RegExpExecArray['groups']): boolean =>
   fields?.leftQualifier !== undefined || fields?.rightQualifier !== undefined;
 
-function structuralRelationship(value: string): RegExpExecArray | null {
+function structuralRelationship(value: string, ownedPorts = false): RegExpExecArray | null {
   const plain = relationship.exec(value);
   if (plain) return plain;
   const qualified = value.includes('[') ? qualifiedRelationship.exec(value) : null;
   if (hasQualifiers(qualified?.groups)) return qualified;
-  if (!value.includes('"')) return null;
-  const captioned = captionedRelationship.exec(value);
-  return captioned?.groups?.leftCaption || captioned?.groups?.rightCaption ? captioned : null;
+  const captioned = value.includes('"') ? captionedRelationship.exec(value) : null;
+  if (captioned?.groups?.leftCaption || captioned?.groups?.rightCaption) return captioned;
+  return ownedPorts ? portRelationship.exec(value) : null;
+}
+
+function relationshipLinkPrefix(value: string, ownedPorts = false) {
+  if (!value.includes('[[')) return;
+  const opening = sourceHyperlinkOpening(value, true);
+  if (opening === undefined) return;
+  const prefix = structuralRelationship(value.slice(0, opening).trimEnd(), ownedPorts);
+  if (prefix && prefix.groups?.label === undefined) return { opening, prefix };
 }
 
 function elementLinkOpening(value: string): number | undefined {
   if (value.includes('[[') && (declarationHead.test(value) || descriptionOpening.test(value)))
-    return declarationHyperlinkOpening(value);
+    return sourceHyperlinkOpening(value);
 }
 
 function structuralDeclaration(value: string, linked = false) {
@@ -170,7 +178,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
-    const link = /[\[(:"]/.test(value) ? structuralRelationship(value)?.groups : undefined;
+    const link = /[\[(:"]/.test(value) ? (structuralRelationship(value) ?? relationshipLinkPrefix(value)?.prefix)?.groups : undefined;
     if (link?.left === '[*]' || link?.right === '[*]') return 'state';
     if (link && [link.left!, link.right!].some(end => useCaseEndpointKind(end) !== undefined)) useCase = true;
     // A bracketed arrow can be a literal Component caption. With explicit
@@ -379,7 +387,24 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    const connection = structuralRelationship(value) ?? (portReader ? portRelationship.exec(value) : null);
+    let connection = structuralRelationship(value, portReader);
+    let relationshipUrl: { link: Hyperlink; at: SourceLocation } | undefined;
+    if (!connection) {
+      const decorated = relationshipLinkPrefix(value, portReader);
+      if (decorated) {
+        const { opening, prefix } = decorated;
+        const at = (offset: number) => ({ ...location, column: location.column + offset });
+        const parsed = readSourceHyperlink(value, opening, at);
+        if ('issue' in parsed) return fail(parsed.issue.message, parsed.issue.hint, parsed.issue);
+        value = padHyperlinkClause(value, opening, parsed.end);
+        connection = structuralRelationship(value, portReader);
+        if (!connection) return fail('Malformed relationship decoration.',
+          'Use one [[URL]] after the second endpoint and place any caption after a colon.', {
+            location: at(prefix.indices!.groups!.arrow![0]),
+          });
+        relationshipUrl = { link: parsed.link, at: at(opening) };
+      }
+    }
     const member = !connection && memberStatement.exec(value);
     if (!connection && !member) {
       const url = readSourceUrlDirective(value, offset => ({ ...location, column: location.column + offset }));
@@ -398,7 +423,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         const target = ids.get(id);
         if (target === undefined) return fail('A URL directive needs an earlier element or port declaration or reference.',
           'Declare or reference this element before setting its URL.', { location: url.targetAt });
-        // PlantUML “Using Hyperlinks”, Hyperlinks in class diagrams:
+        // PlantUML “Using Hyperlinks”, Links with explicit URL directive:
         // update the previously declared or referenced identity in
         // source order, including the origin of its current link.
         // https://plantuml.com/link
@@ -873,6 +898,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         to: reverse ? left : right,
         kind, ...(label !== undefined && { label }), ...(line && { style: { line } }), ...transition,
         ...(labelDirection && { labelDirection }),
+        ...(relationshipUrl && { link: relationshipUrl.link }),
         ...(showKindLabel !== undefined && { showKindLabel }),
         layout: explicitDirection ? { direction: explicitDirection }
           : { direction: qualified && left === right ? 'right' : direction, priority: 'normal' },
@@ -895,6 +921,18 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[`${key}.to`] = reverse ? start : end;
       if (caption) mapStructuralDisplay(sourceMap, `${key}.label`, caption.label);
       else if (labelAt) sourceMap[`${key}.label`] = labelAt;
+      if (relationshipUrl) {
+        sourceMap[`${key}.link`] = relationshipUrl.at;
+        // PlantUML “Using Hyperlinks”, Links in arrow (or Hyperlinks in
+        // link or connection). Class and Object use the native URL
+        // suffix. The other readers use the canonical Inkstick link.
+        // https://plantuml.com/link
+        if (type !== 'class' && type !== 'object') diagnostics.push(withSourceContext({
+          severity: 'warning', code: 'text-relationship-link-extension', path: '$', location: relationshipUrl.at,
+          message: 'Whole-relationship hyperlinks in this source reader are an Inkstick extension.',
+          hint: 'Use an inline link in the caption for a portable relationship label.',
+        }, lines));
+      }
       if (caption?.direction) sourceMap[`${key}.labelDirection`] = caption.direction.location;
       if (type === 'state') for (const field of ['trigger', 'guard', 'effect']) sourceMap[`${key}.${field}`] = location;
       sourceMap[`${key}.layout`] = sourceMap[`${key}.layout.direction`] = sourceMap[`${key}.layout.priority`] = arrowLocation;

@@ -213,6 +213,14 @@ Class stereotype groups can accompany a whole-element link. Run
 `npm run examples -- class-url-suffixes`.
 [Class URL suffixes](../examples/class-url-suffixes.ink)
 
+For a whole-relationship link, put `[[URL]]` after the second
+endpoint and before the caption's colon. Put an inline link after
+the colon to link individual caption words. Class and Object use
+the native relationship suffix. Other structural readers emit an
+extension warning for that suffix. Run
+`npm run examples -- relationship-url-suffixes`.
+[Relationship URL suffixes](../examples/relationship-url-suffixes.ink) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly
