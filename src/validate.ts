@@ -7,6 +7,8 @@ import { containerKinds, umlPortOwners } from './registry.js';
 import { timingWindow } from './timing.js';
 import { parseMultiplicity } from './multiplicity.js';
 import { getUmlBackend, isSupportedUmlVersion, supportedUmlVersions, type UmlBackend } from './uml.js';
+import { activityDiagnostics } from './activity-policy.js';
+import { stateMachineDiagnostics } from './state-machine-policy.js';
 import { implementationDiagnostics } from './implementation-policy.js';
 
 export interface ValidationResult {
@@ -53,6 +55,8 @@ export function validateModel(input: unknown): ValidationResult {
     validateTiming(diagram, add);
     return { ok: diagnostics.length === 0, diagram, diagnostics };
   }
+  diagnostics.push(...stateMachineDiagnostics(diagram, backend.rules.stateMachine));
+  diagnostics.push(...activityDiagnostics(diagram, backend.rules.activity));
   const allowed = backend.notation[diagram.type];
   const checkMultiplicity = (value: string, path: string) => {
     const result = parseMultiplicity(value, diagram.umlVersion);
@@ -192,6 +196,15 @@ export function validateModel(input: unknown): ValidationResult {
     if (!backend.allowsEdge(diagram.type, edge.kind)) {
       add('notation', `${path}.kind`, `${edge.kind} is not supported in ${diagram.type} diagrams.`,
         `Use one of: ${allowed.edges.join(', ')}.`);
+    }
+    // State synchronization conditions follow UML 2.5.1 §14.5.11.8
+    // and the corresponding UML 1.4/1.5 §2.12 state-machine roles.
+    if (diagram.type === 'state' && edge.kind === 'transition' &&
+      backend.rules.forbidsSynchronizationConditions(nodes.get(edge.from)?.kind, nodes.get(edge.to)?.kind)) {
+      for (const field of ['guard', 'trigger'] as const) if (edge[field] !== undefined)
+        add('state-synchronization-transition', path + '.' + field,
+          'Transitions out of a state-machine fork or into a join cannot have guards or triggers.',
+          'Put conditions or events on an ordinary state transition.');
     }
     for (const field of ['sourceMultiplicity', 'targetMultiplicity'] as const) {
       const value = edge[field];
