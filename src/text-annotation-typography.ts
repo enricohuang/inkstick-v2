@@ -31,3 +31,23 @@ export function annotationFontSize(value: string): { text: TextStyle; warning?: 
     text: { size }, warning: 'FontSize concatenates ASCII digits. Use an unsigned integer to express the resulting size directly.',
   };
 }
+
+/** PlantUML “Style (or CSS like style)” defines MaximumWidth and
+ * HorizontalAlignment. Normalize source values before measuring the
+ * selected font. Canonical alignment applies to the rows of the box.
+ * https://plantuml.com/style-evolution */
+export function annotationWidth(value: string): { width: number; warning?: string } {
+  const integer = value.replace(/^"(.*)"$/, '$1');
+  const number = /^[+-]?\d+$/.test(integer) ? Number(integer) : NaN;
+  if (!Number.isFinite(number)) return { width: 0,
+    warning: 'This MaximumWidth selects the native zero fallback. Use an integer width or zero.' };
+  return { width: Math.abs(number), ...(integer !== value || number < 0 ? {
+    warning: 'This MaximumWidth uses native quote or sign normalization. Use a nonnegative integer width directly.',
+  } : {}) };
+}
+
+export function annotationAlignment(value: string): { text: TextStyle; warning?: string } {
+  const alignment = value.replace(/^"(.*)"$/, '$1').toLowerCase();
+  if (alignment === 'left' || alignment === 'center' || alignment === 'right') return { text: { alignment } };
+  return { text: { alignment: 'left' }, warning: 'This HorizontalAlignment uses the native left fallback. Use left, center or right.' };
+}

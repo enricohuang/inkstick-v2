@@ -234,3 +234,15 @@ npm run examples -- document-spacing-source
 ```
 
 [Compact spacing example](../examples/document-spacing-source.ink)
+
+In compact source, `legend { MaximumWidth 175 }` wraps its measured
+rows. `HorizontalAlignment center` can center those rows while a
+`legend bottom right` declaration positions the whole box on the right.
+The alignment property also applies to the other annotation roles.
+Use `MaximumWidth 0` to keep authored breaks. [PlantUML stylesheet properties](https://plantuml.com/style-evolution)
+
+```sh
+npm run examples -- document-wrap-source
+```
+
+[Compact wrapping example](../examples/document-wrap-source.ink)

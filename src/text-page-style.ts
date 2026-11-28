@@ -1,7 +1,7 @@
 import { backgroundValue } from './text-colors.js';
 import { annotationFramePaint, annotationRole, annotationRoles, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
-import { annotationFontSize, annotationFontStyle } from './text-annotation-typography.js';
+import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramType, type PageStyle, type StyleRule, type TextStyle } from './model.js';
@@ -60,6 +60,7 @@ export class TextPageStyles {
   error?: Diagnostic;
   private readonly border: TextPageBorder;
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
+  private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
     private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings } = {}) {
@@ -140,6 +141,10 @@ export class TextPageStyles {
     const border = this.border.finish();
     this.error = this.border.error;
     if (!this.error) this.checkFontSizes(type, annotations);
+    // Compact wrap defaults are collected in their own source order
+    // and lower after the ordinary text and frame declarations.
+    for (const { width, location, valueLocation, family } of this.pendingWidths.splice(0))
+      this.recordAnnotationText('legend', { wrapWidth: width }, location, valueLocation, family);
     return {
       ...(this.rules.length && { styleRules: this.rules }),
       ...(border && { pageStyle: { border } }),
@@ -179,7 +184,17 @@ export class TextPageStyles {
         this.assignAnnotationTypography(role, property, value, location, valueLocation, family);
       else if (property === 'padding' || property === 'margin')
         this.assignAnnotationSpacing(role, property, value, location, valueLocation, family);
-      else this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
+      else if (property === 'horizontalalignment') {
+        const { text, warning } = annotationAlignment(value);
+        if (warning) this.warning(warning, location);
+        this.recordAnnotationText(role, text, location, valueLocation, family);
+      } else if (property === 'maximumwidth') {
+        if (role === 'legend') {
+          const { width, warning } = annotationWidth(value);
+          if (warning) this.warning(warning, location);
+          this.pendingWidths.push({ width, location, valueLocation, family });
+        } else this.warning(`Style ${scopes.join(' ')} ${key} has no annotation wrapping effect. Use MaximumWidth on a legend.`, location);
+      } else this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
       return;
     }
     if (role === 'document' && key.toLowerCase() === 'margin') {
@@ -256,7 +271,13 @@ export class TextPageStyles {
       overflow = parsed.overflow ?? false;
       text = parsed.text;
     }
-    const generated: StyleRule[] = [];
+    const generated = this.recordAnnotationText(target, text, location, valueLocation, family);
+    if (overflow) this.overflowingFontSizes.set(location, generated);
+  }
+
+  private recordAnnotationText(target: AnnotationRole, text: TextStyle, location: SourceLocation,
+    valueLocation: SourceLocation, family?: readonly DiagramType[]): StyleRule[] {
+    const generated = [];
     for (const diagram of family ?? [undefined]) {
       const rule: StyleRule = { selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style: { text } };
       const path = this.recordRule(rule, location);
@@ -264,7 +285,7 @@ export class TextPageStyles {
       this.map[`${path}.style.text`] = valueLocation;
       for (const field of Object.keys(text)) this.map[`${path}.style.text.${field}`] = valueLocation;
     }
-    if (overflow) this.overflowingFontSizes.set(location, generated);
+    return generated;
   }
 
   /** Native FontSize overflow matters only when a present annotation

@@ -38,6 +38,7 @@ const examples = new Map([
   ['document-weights-source', 'document-weights-source.ink'],
   ['document-sizes-source', 'document-sizes-source.ink'],
   ['document-spacing-source', 'document-spacing-source.ink'],
+  ['document-wrap-source', 'document-wrap-source.ink'],
   ['document-notices', 'document-notices.json'],
   ['export-sizing', 'export-sizing.ink'],
   ['class-template', 'class-template.json'],
