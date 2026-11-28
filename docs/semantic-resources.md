@@ -1158,3 +1158,22 @@ Output filtering selects `inout`, `out`, and `return` and uses the native
 default `in` for omitted directions. The report preserves each operation's
 result and source trace. A failed command leaves the committed state
 available. See §§8.8.2.7 and 8.8.2.13. [OMG fUML 1.4](https://www.omg.org/spec/FUML/1.4/PDF)
+
+### Evaluate object references in an explicit fUML locus
+
+```sh
+node examples/semantic/parcel-locus.mjs
+```
+
+`NativeFumlLocusEvaluator` extends value evaluation with a qualified runtime
+reference for each allocated object. Give the locus an explicit identifier.
+The example allocates a Parcel with its typed Slot value and creates an
+ActivityExecution with an empty parameter state. The result records both
+the evaluated references and the immutable locus snapshot.
+
+A batch shares the native work and object capacity. Failed allocation
+leaves the prior snapshot and identifier counter available. If a configured
+InstanceSpecification has several classifiers that can select different
+factory branches, supply a qualified `locus.classifierChoices` entry with
+`instance` and `first` references. See fUML 1.4 §§8.3.2.8 and 8.5.2.1.
+[OMG fUML 1.4](https://www.omg.org/spec/FUML/1.4/PDF)

@@ -292,3 +292,9 @@ export {
   type FumlParameterValue, type FumlParameterCommand, type FumlParameterSnapshot,
   type FumlParameterOperations, type FumlParameterOutcome, type FumlParameterTraceEvent,
 } from './execution/fuml-parameters.js';
+
+export {
+  NativeFumlLocusEvaluator, fumlObjectSources, type FumlObjectValue, type FumlLocusSnapshot, type FumlLocusEvaluation,
+  type FumlActivityExecutionValue, type FumlExtensionalObject,
+} from './execution/fuml-locus.js';
+export { fumlInvocationSources } from './execution/fuml-invocation-sources.js';
