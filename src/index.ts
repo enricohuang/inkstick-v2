@@ -361,3 +361,8 @@ export {
   projectNativeStaticViews, NativeStaticWorkspaceRepository,
   type NativeStaticViewSelection, type NativeStaticWorkspaceOptions, type NativeStaticViewProjectionSet,
 } from './semantic/static-workspace.js';
+export {
+  inspectNativeStaticWorkspace, NativeValidatedWorkspaceRepository, NativeStaticValidationError,
+  type NativeStaticValidationOptions, type NativeStaticValidationSuccess, type NativeStaticValidationFailure,
+  type NativeStaticValidationReport,
+} from './semantic/static-validation.js';

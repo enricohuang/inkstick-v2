@@ -16,3 +16,20 @@ its separate configured limits.
 
 The selected projections are static. The result includes any retained
 source limitations from the individual views.
+
+STRICT SELECTED VALIDATION
+
+    node examples/semantic/parcel-static-validation.mjs
+    node examples/semantic/parcel-static-validation.mjs --report
+
+inspectNativeStaticWorkspace validates passive workspace input, native
+identity and references, literal multiplicities, introduced
+redefinitions, Profile definitions and complete selected applications.
+Optional selected behavioral views run against the admitted snapshot.
+One request budget tracks preflight, catalog, native and view work.
+
+Malformed, invalid, unsupported and inconclusive requests return located
+diagnostics and work. NativeValidatedWorkspaceRepository applies those
+same facets to candidate transactions and commits a revision after every
+facet passes. Application bindings retain one active base role per
+stereotype instance, even when definitions offer several candidates.
