@@ -13,6 +13,10 @@ export interface JsonReader<T> {
   object(entries: { key: string; keyOffset: number; value: T }[], offset: number): T;
 }
 
+const numberSyntax = String.raw`-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?`;
+const numberAtStart = new RegExp(`^${numberSyntax}`);
+export const jsonNumberPattern = new RegExp(`^${numberSyntax}$`);
+
 /** Original reader for RFC 8259 §§3–7, with positioned syntax errors. */
 export function readJsonWith<T>(source: string, start: number, reader: JsonReader<T>): { value: T; end: number } {
   let at = start;
@@ -91,7 +95,7 @@ export function readJsonWith<T>(source: string, start: number, reader: JsonReade
       at += literal.length;
       return reader.literal(data, beginning);
     }
-    const token = source.slice(at).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/)?.[0];
+    const token = numberAtStart.exec(source.slice(at))?.[0];
     if (token) {
       at += token.length;
       return reader.number(token, beginning);

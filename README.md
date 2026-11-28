@@ -346,6 +346,8 @@ and [PlantUML Sequence syntax](https://plantuml.com/sequence-diagram).
 Compact Deployment mixing and drawing XMI dialect selections also follow
 their publicly documented forms.
 [PlantUML Deployment syntax](https://plantuml.com/deployment-diagram) · [PlantUML XMI dialects](https://plantuml.com/xmi) · [PlantUML source encoding](docs/source-codecs.md) · [SVG and PNG source carriers](docs/source-metadata.md) · [PlantUML preprocessing](docs/preprocessing.md)
+Ordered data tables use the publicly documented JSON display notation and
+preserve JSON scalar spellings. [PlantUML Object Diagram](https://plantuml.com/object-diagram) · [RFC 8259 §§4–7](https://www.rfc-editor.org/rfc/rfc8259.html#section-4)
 Timing calendar coordinates and patterns follow the public Timing and Java
 date-pattern documentation.
 [PlantUML Timing](https://plantuml.com/timing-diagram#change-date-format) · [Java SE 21 SimpleDateFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/SimpleDateFormat.html)

@@ -4,6 +4,7 @@ import { transferAuthoring } from './authoring-context.js';
 import { richDisplayDiagnostics } from './display-text.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
 import { interfaceRealizationClient } from './realizations.js';
+import { jsonDataDiagnostic } from './json-data.js';
 import { messageLifecycle } from './sequence-messages.js';
 import { sequenceControlDiagnostics } from './sequence-controls.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequence-lifetimes.js';
@@ -26,6 +27,8 @@ export interface ValidationResult {
 }
 
 export function validateModel(input: unknown): ValidationResult {
+  const dataIssue = jsonDataDiagnostic(input);
+  if (dataIssue) return { ok: false, diagnostics: [dataIssue] };
   if (input && typeof input === 'object' && 'umlVersion' in input &&
       typeof input.umlVersion === 'string' && !isSupportedUmlVersion(input.umlVersion)) {
     return { ok: false, diagnostics: [{
@@ -79,6 +82,12 @@ export function validateModel(input: unknown): ValidationResult {
     return result;
   };
   const templateOwners = ['class', 'interface', 'enumeration', 'datatype', 'association-class'];
+  const regionChildren = new Map<string, GraphDiagram['nodes']>();
+  for (const node of diagram.nodes) if (node.parent) {
+    const children = regionChildren.get(node.parent) ?? [];
+    children.push(node);
+    regionChildren.set(node.parent, children);
+  }
   const nodes = new Map<string, GraphDiagram['nodes'][number]>();
   for (const [index, node] of diagram.nodes.entries()) {
     if (!backend.allowsNode(diagram.type, node.kind)) {
@@ -86,6 +95,24 @@ export function validateModel(input: unknown): ValidationResult {
         `Use one of: ${allowed.nodes.join(', ')}.`);
     }
     if (nodes.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
+    const nodePath = `nodes.${index}`;
+    // PlantUML Object Diagram, “Display JSON Data on Class or Object
+    // diagram”. Display objects own a value tree independently of UML
+    // Instances, members and ports. https://plantuml.com/object-diagram
+    if (node.objectNotation === 'json') {
+      if (node.kind !== 'object' || (diagram.type !== 'object' && diagram.type !== 'class'))
+        add('map-owner', `${nodePath}.objectNotation`, 'Map/JSON presentation requires an object data panel in an object, class or state view.');
+      if (!node.jsonData)
+        add('json-data-required', `${nodePath}.jsonData`, 'JSON presentation requires explicit data.',
+          'Use a typed null value for null, or an object/array tree for structured data.');
+      if (node.attributes.length || node.operations.length || node.body.length ||
+          node.templateParameters || node.ports.length || regionChildren.has(node.id))
+        add('json-data-body', nodePath, 'JSON views use an ordered data tree rather than classifier members, child UML elements, map entries, templates or ports.',
+          'Put nested data in jsonData; keep UML elements in a separate container.');
+    } else if (node.jsonData) {
+      add('json-data-owner', `${nodePath}.jsonData`, 'JSON data requires objectNotation json.',
+        'Use the json builder or an object with JSON presentation.');
+    }
     if (node.stereotype !== undefined && node.stereotypes !== undefined) {
       add('stereotype-conflict', `nodes.${index}.stereotypes`, 'A node cannot specify both single and ordered stereotype labels.',
         'Use stereotype for one label or stereotypes for ordered labels.');
@@ -153,12 +180,6 @@ export function validateModel(input: unknown): ValidationResult {
     }
   }
 
-  const regionChildren = new Map<string, GraphDiagram['nodes']>();
-  for (const node of diagram.nodes) if (node.parent) {
-    const children = regionChildren.get(node.parent) ?? [];
-    children.push(node);
-    regionChildren.set(node.parent, children);
-  }
   for (const [index, node] of diagram.nodes.entries()) {
     if (node.regionLayout !== undefined && (diagram.type !== 'state' || !['state', 'group'].includes(node.kind) ||
       !(regionChildren.get(node.id)?.length) || regionChildren.get(node.id)!.some(child => child.kind !== 'region'))) {

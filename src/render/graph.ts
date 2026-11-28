@@ -12,6 +12,7 @@ import { edgeViewNotation } from './edges.js';
 import { drawRelationshipName, measureRelationshipName } from './relationship-labels.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
+import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort } from './ports.js';
@@ -49,6 +50,7 @@ export interface PlacedNode {
   compartments: MeasuredMember[][];
   ports: PlacedPort[];
   template?: TemplateMetrics;
+  jsonTable?: JsonTableMetrics;
   interfaceOpening?: Point;
   lane?: { readonly columns: boolean; readonly headerSize: number };
   regionArea?: boolean;
@@ -128,7 +130,7 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
       : keywords[node.kind];
     const stereotype = node.stereotype ? `«${node.stereotype}»` : undefined;
     const markers = [...new Set([keyword, stereotype].filter(value => value !== undefined))];
-    const nameStyle = { underline: node.kind === 'object', italic: node.abstract };
+    const nameStyle = { underline: node.kind === 'object' && !node.objectNotation, italic: node.abstract };
     const heading = (text: string) => ({ text, ...nameStyle });
     // The same measured rows paint the explicit labels, including multi-line
     // tag captions. Name emphasis belongs to the heading, not those labels.
@@ -140,6 +142,16 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
         ? measureCaptionRows(caption, 340, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
         : wrapMeasured(caption, 340, text).map(heading)),
     ];
+    if (node.jsonData) {
+      for (const constraint of node.constraints) {
+        header.push(...measureCaptionRows(`{${constraint}}`, 340, text).map(row => ({ ...row, underline: false })));
+      }
+      const headerHeight = header.reduce((height, row) => height + (row.height ?? LINE_HEIGHT), 22);
+      const jsonTable = measureJsonData(node.jsonData, text,
+        Math.max(160, ...header.map(row => (row.width ?? text.measure(row.text)) + 40)));
+      return { node, header, headerHeight, width: jsonTable.width, height: headerHeight + jsonTable.height,
+        compartments: [], jsonTable };
+    }
     if (node.kind === 'actor' || node.kind === 'usecase') return measureUseCase(node, header, text);
     if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text, direction);
     if (node.kind === 'group' || node.kind === 'region') {
@@ -521,6 +533,7 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
       canvas.text(text, node.x + bodyWidth / 2, headerTop, undefined, 'center', { italic, underline, structured });
       headerTop += row.height ?? LINE_HEIGHT;
     }
+    if (node.jsonTable) drawJsonData(canvas, node, node.jsonTable);
     // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
     // rows inside the same measured compartments used for routing.
     let y = node.y + node.headerHeight;

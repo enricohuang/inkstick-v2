@@ -1,4 +1,5 @@
 export * from './model.js';
+export { JsonDataSchema, jsonData, jsonDataText, type JsonData } from './json-data.js';
 export * from './uml.js';
 export { multiplicityContains, parseMultiplicity, type MultiplicityRange, type MultiplicityResult } from './multiplicity.js';
 export { DiagramError, formatDiagnostic, type Diagnostic, type SourceLocation, type SourceSpan, type SourceLog } from './diagnostics.js';

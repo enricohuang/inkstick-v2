@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { namedColorNames } from './colors.js';
+import { JsonDataSchema } from './json-data.js';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 import { graphTypes, diagramTypes } from './diagram-families.js';
 export { graphTypes, diagramTypes } from './diagram-families.js';
@@ -90,6 +91,8 @@ export const NodeSchema = z.strictObject({
   compactLabel: z.boolean().optional(),
   regionLayout: z.enum(['stacked', 'side-by-side']).optional(),
   descriptionShape: z.literal('frame').optional(),
+  objectNotation: z.literal('json').optional(),
+  jsonData: JsonDataSchema.optional(),
   templateParameters: z.array(text.regex(/\S/, 'A template parameter label cannot be blank.')).min(1).optional(),
   templateCaption: text.regex(/\S/, 'A template caption cannot be blank.').optional(),
   templateDisplay: z.enum(['box', 'inline']).optional(),

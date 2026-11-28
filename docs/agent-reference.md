@@ -44,6 +44,9 @@ the relationship's `label`.
 Use `type: "object"` with `kind: "object"` nodes for Object diagrams.
 Give the instance a stable ID and optional label such as `cart : Cart`.
 Write slot captions in `attributes` and connect ordinary instances by `link`.
+Use an object node with `objectNotation: "json"` and an ordered `jsonData`
+tree to display data alongside a Class or Object diagram. Connect to the
+node ID. [JSON data authoring and examples](json-data.md)
 
 Author a Package scope with a `kind: "package"` node and use its ID as the
 children's `parent`. Parent IDs must name packages and form an acyclic tree.

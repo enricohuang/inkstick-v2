@@ -1,0 +1,34 @@
+{
+  "type": "class",
+  "title": "Dispatch manifest",
+  "direction": "right",
+  "seed": 51,
+  "nodes": [
+    { "id": "Desk", "kind": "class", "label": "Dispatch desk" },
+    {
+      "id": "Manifest",
+      "kind": "object",
+      "label": "Request data",
+      "objectNotation": "json",
+      "jsonData": {
+        "type": "object",
+        "entries": [
+          { "key": "route", "value": { "type": "string", "value": "West" } },
+          { "key": "route", "value": { "type": "string", "value": "North" } },
+          { "key": "batch", "value": { "type": "number", "value": "90071992547409937" } },
+          {
+            "key": "labels",
+            "value": { "type": "array", "items": [
+              { "type": "string", "value": "First\nDock" },
+              { "type": "boolean", "value": true },
+              { "type": "null" }
+            ] }
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    { "from": "Desk", "to": "Manifest", "kind": "directed-association", "label": "reads" }
+  ]
+}
