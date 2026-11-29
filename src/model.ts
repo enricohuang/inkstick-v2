@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { maxStyleRules } from './style-limits.js';
 import { classifierNotations } from './classifier-notations.js';
 import { classifierSymbols, nodeNotations } from './classifier-symbols.js';
 import { descriptionShapes } from './description-shapes.js';
@@ -529,7 +530,7 @@ const common = {
   fontAliases: FontAliasesSchema.optional(),
   exportOptions: ExportOptionsSchema.optional(),
   pageStyle: PageStyleSchema.optional(),
-  styleRules: z.array(StyleRuleSchema).optional(),
+  styleRules: z.array(StyleRuleSchema).min(1).max(maxStyleRules).optional(),
   stereotypeDelimiters: z.enum(['guillemet', 'angle']).optional(),
 };
 

@@ -1,5 +1,6 @@
 import { backgroundValue } from './text-colors.js';
 import { colorHex } from './colors.js';
+import { maxStyleRules } from './style-limits.js';
 import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-paint.js';
 import { graphTypes } from './diagram-families.js';
 import { annotationFramePaint, annotationRole, annotationRoles, type AnnotationRole } from './text-annotation-paint.js';
@@ -219,8 +220,8 @@ export class TextPageStyles {
     }
   }
 
-  finishGraphHeadPaint(type: DiagramType, edges: readonly DiagramEdge[]): void {
-    this.graphHeadPaint.apply(type, edges, this.map, (id, style, origin, colorScheme) => {
+  finishGraphHeadPaint(type: DiagramType, edges: readonly DiagramEdge[]): Diagnostic | undefined {
+    const overflow = this.graphHeadPaint.apply(type, edges, this.map, maxStyleRules - this.rules.length, (id, style, origin, colorScheme) => {
       const rule: StyleRule = { selector: { target: 'edge', id }, style, ...(colorScheme && { colorScheme }) };
       const path = this.recordRule(rule, origin);
       this.map[path + '.selector.id'] = origin;
@@ -228,6 +229,11 @@ export class TextPageStyles {
       if (style.headGradient) this.map[path + '.style.headGradient'] = origin;
       if (colorScheme) this.map[path + '.colorScheme'] = origin;
     });
+    if (overflow) return withSourceContext({
+      severity: 'error', code: 'text-unsupported', path: 'styleRules', location: overflow,
+      message: `Conditional arrow-head defaults exceed the ${maxStyleRules}-rule model limit.`,
+      hint: 'Reduce the number of styled connectors or split the source into independent diagrams.',
+    }, this.lines);
   }
 
   noteSequenceCaption(role: SequenceCaptionRole): void {

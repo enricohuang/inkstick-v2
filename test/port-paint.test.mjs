@@ -11,7 +11,7 @@ const paths = (document, id) => all(port(document, id), 'path');
 const hasPaint = (paths, property, value) => paths.some(path => path.getAttribute(property) === value);
 const gradient = (from, to) => ({ kind: 'linear-gradient', from, to, direction: 'vertical' });
 const example = JSON.parse(await readFile(new URL('../examples/painted-ports.json', import.meta.url), 'utf8'));
-const model = (style, styleRules = [], seed = 25) => diagram('component', { direction: 'right', styleRules, seed })
+const model = (style, styleRules = [], seed = 25) => diagram('component', { direction: 'right', ...(styleRules.length && { styleRules }), seed })
   .component('Scanner', 'Scan station', { ports: [{ id: 'output', style }] })
   .component('Sorter', 'Sorting station', { ports: [{ id: 'input', side: 'west' }] })
   .connect('Scanner.output', 'Sorter.input', 'connector').build();

@@ -293,7 +293,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     edge.style.parallel = { ...edge.style.parallel, gap: arrowGap.width };
     sourceMap['edges.' + index + '.style.parallel.gap'] = arrowGap.location;
   }
-  pageStyles.finishGraphHeadPaint(type, edges);
+  const headLimit = pageStyles.finishGraphHeadPaint(type, edges);
+  if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
   const exportOptions = sizing.finish();
   const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions);
   clearInlineGraphArrowGradients(edges, documentStyle.styleRules, sourceMap);

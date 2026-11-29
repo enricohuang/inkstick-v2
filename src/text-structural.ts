@@ -2039,7 +2039,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   pageStyles.finishSourceLinks();
-  pageStyles.finishGraphHeadPaint(type, edges);
+  const headLimit = pageStyles.finishGraphHeadPaint(type, edges);
+  if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
   let orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
   const declaredFirst = implicitDescriptionRoles.size || nodes.some(node => node.objectNotation === 'json');
   if (provisionalEndpoints.size || declaredFirst) {

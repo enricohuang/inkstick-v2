@@ -60,6 +60,10 @@ captures these values at its source line. A direct arrow color owns
 both its shaft and its heads. Run `npm run examples -- media-graph-heads`.
 [Strait permit arrows](../examples/media-graph-heads.ink) · [PlantUML color syntax](https://plantuml.com/color)
 
+Each diagram can carry up to 4,000 `styleRules`. Conditional head
+defaults can generate more than one rule per connector. Split a longer
+source into [independent diagrams](document-sets.md).
+
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
 

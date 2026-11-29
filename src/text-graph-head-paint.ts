@@ -53,7 +53,8 @@ export class TextGraphHeadPaint {
     this.declarations.push({ ...scope, style, origin, binding });
   }
 
-  apply(type: DiagramType, edges: readonly DiagramEdge[], map: SourceMap, captureRule: CaptureRule): void {
+  apply(type: DiagramType, edges: readonly DiagramEdge[], map: SourceMap, availableRules: number,
+    captureRule: CaptureRule): SourceLocation | undefined {
     // Compact object links use the Class arrow role. Within each scope
     // the latest eligible declaration wins. The first matching member
     // of an ordered class list has priority over all later classes.
@@ -96,6 +97,9 @@ export class TextGraphHeadPaint {
           media.origin);
         suppressed.add(media);
       } else if (media) {
+        const count = ordinary ? 2 : 1;
+        if (availableRules < count) return media.origin;
+        availableRules -= count;
         // The source edge owns this snapshot. An ID rule leaves room for
         // both paints and the canonical edge's own explicit override.
         let id = edge.id;

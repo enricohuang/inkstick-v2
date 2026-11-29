@@ -155,6 +155,8 @@
           "$ref": "#/$defs/PageStyle"
         },
         "styleRules": {
+          "minItems": 1,
+          "maxItems": 4000,
           "type": "array",
           "items": {
             "$ref": "#/$defs/StyleRule"
@@ -2587,6 +2589,8 @@
           "$ref": "#/$defs/PageStyle"
         },
         "styleRules": {
+          "minItems": 1,
+          "maxItems": 4000,
           "type": "array",
           "items": {
             "$ref": "#/$defs/StyleRule"
@@ -3118,6 +3122,8 @@
           "$ref": "#/$defs/PageStyle"
         },
         "styleRules": {
+          "minItems": 1,
+          "maxItems": 4000,
           "type": "array",
           "items": {
             "$ref": "#/$defs/StyleRule"

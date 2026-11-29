@@ -10,7 +10,7 @@ const captured = fontExportName(fontFace(bytes));
 const fonts = { Dispatch: fontFamily([bytes]) };
 const portableMono = 'Inkstick Mono';
 const rule = (target, text, qualifiers = {}) => ({ selector: { target, ...qualifiers }, style: { text } });
-const view = (styleRules = [], node = {}, options = {}) => diagram('class', { styleRules, ...options })
+const view = (styleRules = [], node = {}, options = {}) => diagram('class', { ...(styleRules.length && { styleRules }), ...options })
   .class('Card', 'Dispatch card', { stereotypes: [{ name: 'approved', label: 'Certificated' }],
     attributes: [{ name: 'batch', type: 'String' }], operations: [{ name: 'seal' }], ...node })
   .class('Registry').connect('Card', 'Registry', 'generalization').build();
