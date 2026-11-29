@@ -281,6 +281,8 @@ use Database and Queue cylinders with measured captions and creation anchors.
 use the same role geometry and canonical participant IDs.
 [Compact Sequence type marker](../examples/sequence-type-marker.ink)
 records the authored type location and keeps the canonical message flow.
+[Compact Sequence display names](../examples/sequence-display-names-source.ink)
+keep numeric and Unicode captions and give them stable canonical IDs.
 [Compact participant spots](../examples/sequence-participant-spots-source.ink)
 read the marker and its color from a stereotype group's opening prefix.
 [Class](../examples/class-stereotype-delimiters.json) and

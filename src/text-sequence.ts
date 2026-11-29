@@ -27,9 +27,14 @@ const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
 const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
 const stereotypePositionDirective = /^skinparam\s+stereotypePosition(?:\s+(.*))?$/i;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
+// PlantUML Sequence, “Use non-letters in participants”. Bare display
+// names and quoted names feed the same participant identity mapping.
+// https://plantuml.com/sequence-diagram
+const bareParticipantName = String.raw`(?:${identifier}|[\p{L}\p{N}_.@]+)`;
 const declaration = new RegExp(`^(?<kind>${participantKindWords})\\s+` +
-  `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)` +
-  String.raw`(?=$|\s|<<|\[\[)`, 'id');
+  `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${bareParticipantName}))?|` +
+  `(?<name>${bareParticipantName})(?:\\s+as\\s+(?:(?<reverse>${quotedName})|(?<bareAlias>${bareParticipantName})))?)` +
+  String.raw`(?=$|\s|<<|\[\[)`, 'idu');
 // PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
@@ -74,7 +79,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     if (isMainframeDirective(line)) continue;
     if (/^participant(?:\s|$)/i.test(line)) explicitParticipant = true;
     const participant = declaration.exec(line)?.groups;
-    const name = participant?.alias ?? participant?.name ?? participant?.quoted;
+    const name = participant?.alias ?? participant?.bareAlias ?? participant?.name ?? participant?.quoted;
     if (name && validIdentifier.test(sourceIdentity(name))) reservedIds.add(sourceIdentity(name));
     const send = signal.exec(line) ?? messageLinkPrefix(line)?.prefix;
     if (send) {
@@ -322,8 +327,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const participantMatch = declaration.exec(line);
     if (participantMatch) {
       const fields = participantMatch.groups!;
-      const labelToken = fields.quoted ?? fields.reverse;
-      const labelAt = at(participantMatch.indices!.groups![fields.reverse === undefined ? 'quoted' : 'reverse']?.[0] ?? 0);
+      const identity = fields.alias ?? fields.bareAlias ?? fields.name ?? sourceIdentity(fields.quoted!);
+      // An explicit alias owns the identity. A bare spelling outside
+      // the canonical ID grammar also supplies its display caption.
+      const labelField = fields.quoted !== undefined ? 'quoted' : fields.reverse !== undefined ? 'reverse'
+        : fields.bareAlias !== undefined || (fields.name !== undefined && !validIdentifier.test(fields.name)) ? 'name' : undefined;
+      const labelToken = labelField && fields[labelField];
+      const labelAt = at(labelField ? participantMatch.indices!.groups![labelField]![0] : 0);
       if (labelToken === '""') return fail('Participant names cannot be empty.', 'Supply a nonempty name.', { location: labelAt });
       const display = readParticipantStereotypes(line, participantMatch[0].length);
       if ('message' in display) return fail(display.message, display.hint, {
@@ -370,8 +380,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           'Supply one URL after the participant name or alias.', { location: at(line.length - tail.length) });
         pageStyles.noteHyperlink();
       }
-      const caption = labelToken === undefined ? undefined : readInlineDisplay(labelToken, labelAt, true);
-      const id = fields.alias ?? fields.name ?? participantId(sourceIdentity(labelToken!));
+      const caption = labelToken === undefined ? undefined : readInlineDisplay(labelToken, labelAt, labelField !== 'name');
+      const id = participantId(identity);
       const kind = fields.kind!.toLowerCase() as Participant['kind'];
       const created = add(id, location, caption?.text, kind);
       if (created !== undefined) {
@@ -398,7 +408,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const previous = ids.get(id)!;
         const prior = nodes[previous]!;
         const priorStereotypes = storedStereotypes.get(previous)?.groups ?? [];
-        const changedLabel = caption && caption.text !== (prior.label ?? id);
+        const changedLabel = caption && caption.text !== (prior.label ?? identity);
         const changedKind = kind !== prior.kind;
         const changedLink = parsed && (prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip);
         const changedSpot = spot && (spot.marker.label !== prior.spot?.label || spot.marker.color !== prior.spot?.color);
@@ -412,7 +422,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           if (!changed.length) return;
           return withSourceContext({
             severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location,
-            message: `The first declaration of ${id} retains its ${changed.join(', ')}.`,
+            message: `The first declaration of ${identity} retains its ${changed.join(', ')}.`,
             hint: changedLabel || changedKind || spot || prior.spot || order !== undefined || prior.order !== undefined ||
               stereotypes.length || priorStereotypes.length
               ? 'Put the intended shape, caption and modifiers on the first declaration. Repeated declarations still move the participant and its box membership.'
@@ -701,7 +711,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       return fail('Expected a participant ID or a double-quoted name.',
         'Use a stable ID such as service, or a quoted display name such as "Payment API".', {
-          location: { ...location, column: location.column + participant[0].length },
+          location: at(start),
           expected: ['participant ID', 'quoted name'],
         });
     }

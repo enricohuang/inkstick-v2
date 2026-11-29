@@ -759,6 +759,13 @@ compact Inkstick Sequence source. Put `uml 2.5.1` on its own line to
 record the UML edition. Run `npm run examples -- sequence-type-marker`.
 [Sequence type marker example](../examples/sequence-type-marker.ink)
 
+Write a bare numeric, Unicode or dotted name in a compact participant
+declaration for a display name with a generated canonical ID. A quoted
+message endpoint such as `"17"` binds the same declared identity.
+Run `npm run examples -- sequence-display-names-source`.
+[Compact display names](../examples/sequence-display-names-source.ink) · [PlantUML Sequence, Use non-letters in participants](https://plantuml.com/sequence-diagram)
+
+
 
 
 
