@@ -20,6 +20,7 @@ export function* styleFontSlots(diagram: FontStyles): Generator<{ style: TextSty
   }
   for (const [index, node] of (diagram.nodes ?? []).entries()) {
     if (node.style?.text) yield { style: node.style.text, path: `nodes.${index}.style.text.font` };
+    if (node.spotStyle?.text) yield { style: node.spotStyle.text, path: `nodes.${index}.spotStyle.text.font` };
     for (const role of ['headerTextStyle', 'memberTextStyle', 'stereotypeTextStyle'] as const) {
       if (node[role]) yield { style: node[role], path: `nodes.${index}.${role}.font` };
     }

@@ -1,4 +1,5 @@
 import { classifierSpot } from '../classifier-notations.js';
+import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
@@ -48,8 +49,6 @@ import {
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 const classifierBlockKinds = new Set<DiagramNode['kind']>([...boxedClassifierKinds, 'part']);
-const classifierSpotDiameter = 22;
-const classifierSpotReserve = classifierSpotDiameter + 8;
 
 export interface PlacedNode {
   node: DiagramNode;
@@ -59,6 +58,7 @@ export interface PlacedNode {
   height: number;
   header: (StyledCaptionRow & { underline: boolean })[];
   headerHeight: number;
+  spotMetrics?: SpotMetrics;
   descriptionTop?: number;
   descriptionInset?: number;
   descriptionTab?: number;
@@ -226,7 +226,9 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       const bounds = qualifiers.filter(q => q.side === side);
       return bounds.length ? bounds.reduce((space, q) => space + q[size] + 12, 24) : 0;
     };
-    const spotSpace = classifierSpot(node) ? classifierSpotReserve : 0;
+    const spot = classifierSpot(node);
+    const spotMetrics = spot ? measureSpot(spot, node.spotStyle, text) : undefined;
+    const spotSpace = spotMetrics?.reserve ?? 0;
     const width = Math.max(
       template ? template.width + 64 : 0,
       reserve('north', 'width') + (template?.width ?? 0),
@@ -236,14 +238,17 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       ...header.map(line => (line.width ?? text.measure(line.text)) + 40 + spotSpace),
       ...compartments.flat().map(row => (row.width ?? text.measure(row.text)) + row.leadingWidth + 40),
     ) + decoration + (template ? templateOverhang : 0);
-    const headerHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 22) + (template?.height ?? 0) + (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
+    const captionHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 22);
+    const headerHeight = Math.max(captionHeight, (spotMetrics?.height ?? 0) + 20) + (template?.height ?? 0) +
+      (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
     const bodyClearance = node.container && (node.kind === 'state' || database) ? 50 : database ? 24 : 0;
     const height = Math.max(
       component === 'uml1' ? 50 : 0,
       headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0) + bodyClearance,
       reserve('east', 'height') + (template?.height ?? 0), reserve('west', 'height') + (template?.height ?? 0) / 2,
     );
-    return { node, header, headerHeight, width, height, compartments, ...(template && { template }) };
+    return { node, header, headerHeight, width, height, compartments, ...(template && { template }),
+      ...(spotMetrics && { spotMetrics }) };
   });
   const stateRegions = diagram.type === 'state' && diagram.nodes.some(node => node.kind === 'region' ||
     node.kind === 'group' && node.descriptionShape === undefined);
@@ -662,17 +667,14 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
     }
     const bodyWidth = classifierBody(node).width;
     let headerTop = node.y + (node.template?.height ?? 0) + (database ? 32 : 11);
-    const spot = classifierSpot(node.node);
-    const headingLeft = node.x + (spot ? classifierSpotReserve : 0);
-    if (spot) {
+    const spot = classifierSpot(node.node), metrics = node.spotMetrics;
+    const headingLeft = node.x + (metrics?.reserve ?? 0);
+    if (spot && metrics) {
       const captionHeight = node.header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
-      const x = node.x + 15 + classifierSpotDiameter / 2;
-      const y = headerTop + Math.max(captionHeight, classifierSpotDiameter) / 2;
-      canvas.group(`data-classifier-spot="${escapeXml(node.node.id)}" data-spot-label="${escapeXml(spot.label)}"`, () => {
-        canvas.ellipse({ x, y }, classifierSpotDiameter, classifierSpotDiameter, node.node.id + ':spot', false,
-          { fill: spot.color, fillStyle: 'solid' });
-        canvas.text(spot.label, x, y - 9, 14);
-      });
+      const x = node.x + 15 + metrics.width / 2;
+      const y = headerTop + Math.max(captionHeight, metrics.height) / 2;
+      canvas.group(`data-classifier-spot="${escapeXml(node.node.id)}" data-spot-label="${escapeXml(spot.label)}"`, () =>
+        drawSpot(canvas, spot, node.node.spotStyle, metrics, x, y, node.node.id + ':spot'));
     }
     for (const row of node.header) {
       const { text, underline, italic, structured } = row;

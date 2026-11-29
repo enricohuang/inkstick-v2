@@ -348,6 +348,12 @@ the earlier groups keep their displayed labels. Run
 `npm run examples -- classifier-source-spots`.
 [Classifier spots example](../examples/classifier-source-spots.ink) · [PlantUML Specific Spot](https://plantuml.com/class-diagram#specific-spot)
 
+Set `spotStyle` on a classifier to specify its ring radius, stroke,
+fill, and glyph text style. Radius zero keeps the glyph by itself.
+The heading reserves space for the widest mark or ring. Run
+`npm run examples -- classifier-spot-style`.
+[Canonical spot paint example](../examples/classifier-spot-style.json)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

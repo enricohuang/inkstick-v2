@@ -123,6 +123,7 @@ export const NodeSchema = z.strictObject({
   classifierSymbol: z.literal('circle').optional(),
   classifierNotation: z.enum(classifierNotations).optional(),
   spot: z.lazy(() => SpotSchema).optional(),
+  spotStyle: z.lazy(() => SpotStyleSchema).optional(),
   compactLabel: z.boolean().optional(),
   regionLayout: z.enum(['stacked', 'side-by-side']).optional(),
   descriptionShape: z.enum(descriptionShapes).optional(),
@@ -353,6 +354,12 @@ export const TextStyleSchema = z.strictObject({
   wrapWidth: z.number().nonnegative().optional(),
 }).meta({ id: 'TextStyle' });
 export type TextStyle = z.infer<typeof TextStyleSchema>;
+export const SpotStyleSchema = FrameStyleSchema.extend({
+  radius: z.number().nonnegative().max(2147483647).optional(),
+  text: TextStyleSchema.optional(),
+}).meta({ id: 'SpotStyle' });
+export type SpotStyle = z.infer<typeof SpotStyleSchema>;
+
 export const StyleSchema = FrameStyleSchema.extend({
   text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional(), margin: BoxSpacingSchema.optional(),
 }).meta({ id: 'Style' });

@@ -204,6 +204,8 @@ shows a scoped Entity with class members and a derived spot.
 shows the native boxes with members and retained Class and Interface roles.
 [Classifier spots](../examples/classifier-source-spots.ink)
 show the native custom glyphs, authored colors and ordered captions.
+[Classifier spot styles](../examples/classifier-spot-style.json)
+show reserved header geometry and independently authored ring and glyph paint.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

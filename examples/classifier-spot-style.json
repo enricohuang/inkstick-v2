@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "type": "class",
+  "seed": 61,
+  "nodes": [
+    { "id": "receipt", "kind": "class", "classifierNotation": "record", "label": "Signed receipt",
+      "spotStyle": { "radius": 21, "width": 3, "color": "#425a74", "background": "#dfe9f1",
+        "fill": "dots", "text": { "size": 22, "color": "#29364a" } } },
+    { "id": "approval", "kind": "class", "label": "Review approval", "spot": { "label": "V", "color": "#e4e9c8" },
+      "spotStyle": { "radius": 0, "text": { "color": "#285638", "bold": true } } }
+  ],
+  "edges": [
+    { "from": "receipt", "to": "approval", "kind": "dependency", "label": "requests a review" }
+  ]
+}
