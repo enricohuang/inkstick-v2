@@ -33,8 +33,8 @@ export function measureStyledCaption(
 }
 
 export function scopedLinkPaint(style: TextStyle | undefined, background?: BackgroundPaint): ScopedLinkPaint | undefined {
-  if (style?.hyperlinkColor === undefined && style?.hyperlinkUnderline === undefined) return;
-  return { color: style.hyperlinkColor, underline: style.hyperlinkUnderline, background };
+  if (style?.hyperlinkColor === undefined && style?.hyperlinkUnderline === undefined && style?.hyperlinkDash === undefined) return;
+  return { color: style.hyperlinkColor, underline: style.hyperlinkUnderline, dash: style.hyperlinkDash, background };
 }
 
 export function drawStyledCaption(

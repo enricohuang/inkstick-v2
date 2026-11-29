@@ -39,6 +39,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Shared structural element colors](../examples/structural-element-colors.ink) preserve the specific arrow paint across both schemes.
 [Conditional graph heads](../examples/media-graph-heads.ink) show captured ordinary and dark paint alongside a direct arrow color.
 [Scoped caption links](../examples/scoped-link-paint.json) show independent inline colors and underlines.
+[Dashed link captions](../examples/hyperlink-dash.json) preserve UML’s solid static-member underlines.
 [Compact link colors](../examples/source-link-colors.ink) select inline colors by role and scheme.
 [Responsive SVG colors](../examples/responsive-colors.json) pairs measured light and dark diagrams, with a shared viewport for the SVG and its static fallback.
 

@@ -4994,6 +4994,9 @@
         "hyperlinkUnderline": {
           "$ref": "#/$defs/HyperlinkUnderline"
         },
+        "hyperlinkDash": {
+          "$ref": "#/$defs/HyperlinkDash"
+        },
         "contrastBackground": {
           "type": "string",
           "enum": [
@@ -5034,6 +5037,22 @@
         }
       },
       "additionalProperties": false
+    },
+    "HyperlinkDash": {
+      "anyOf": [
+        {
+          "minItems": 0,
+          "maxItems": 0,
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        {
+          "$ref": "#/$defs/DashPattern"
+        }
+      ]
     },
     "FontName": {
       "type": "string",

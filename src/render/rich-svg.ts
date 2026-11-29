@@ -9,6 +9,9 @@ interface CaptionPaint {
   table?: string;
   link?(surface?: string): string;
   linkOptions?: HyperlinkOptions;
+  linkDash?: readonly number[];
+  linkDefaultWidth?: number;
+  requiredUnderline?: boolean;
 }
 
 /** SVG 2 §13.8 puts the outline behind the glyph fill while
@@ -33,6 +36,14 @@ export function richSvg(
   useFace: (face: TextMetrics) => void, paint: CaptionPaint = {},
 ): string {
   const output: string[] = [];
+  const configuredUnderline = paint.linkOptions?.underline;
+  const linkWidth = typeof configuredUnderline === 'number' ? configuredUnderline
+    : configuredUnderline === false ? 0 : paint.linkDefaultWidth ?? 1;
+  const linkedCaptionWidth = paint.requiredUnderline && typeof configuredUnderline !== 'number' ? 1 : linkWidth || 1;
+  // SVG 2 §13.5.6 repeats odd lists and treats a zero sum as solid.
+  // An empty authored array likewise clears a previously resolved pattern.
+  // https://www.w3.org/TR/SVG2/painting.html#StrokeDashing
+  const dash = paint.linkDash?.some(length => length > 0) ? paint.linkDash.join(' ') : undefined;
   let y = top;
   for (const line of layout.lines) {
     const left = x - (align === 'center' ? line.width / 2 : align === 'right' ? line.width : 0);
@@ -70,17 +81,17 @@ export function richSvg(
       // a decorative outline layer beneath the shaped text.
       const underlay = stroke && halo ? `<text aria-hidden="true" ${attributes} fill="none" xml:space="preserve"${halo}>${glyphs}</text>` : '';
       const caption = underlay + `<text data-rich-run="true" ${attributes} fill="${color}" xml:space="preserve"${stroke || halo}>${glyphs}</text>`;
-      const lineAt = (offset: number, paint: string, strokeWidth?: number) =>
-        `<path d="M ${px} ${py + offset} h ${width}" stroke="${paint}" fill="none"${strokeWidth === undefined ? '' : ` stroke-width="${strokeWidth}"`}/>`;
-      // Link decoration follows the resolved caption policy inside an explicit
-      // underline span. Fonts and placement were already measured.
-      // PlantUML “Using Hyperlinks”, skinparam for link appearance.
-      // https://plantuml.com/link
-      const configuredUnderline = paint.linkOptions?.underline ?? true;
-      const linkWidth = typeof configuredUnderline === 'boolean' ? Number(configuredUnderline) : configuredUnderline;
-      const underline = style.href
-        ? href && linkWidth ? lineAt(size * .12, style.underlineColor ?? color, linkWidth) : ''
-        : style.underline ? lineAt(size * .12, style.underlineColor ?? color) : '';
+      const lineAt = (offset: number, paint: string, strokeWidth?: number, pattern?: string) =>
+        `<path d="M ${px} ${py + offset} h ${width}" stroke="${paint}" fill="none"` +
+        (strokeWidth === undefined ? '' : ` stroke-width="${strokeWidth}"`) +
+        (pattern === undefined ? '' : ` stroke-dasharray="${pattern}"`) + '/>';
+      // A classifier may require an underline on the caption itself. Draw
+      // that underline even when the inline link clears its decoration.
+      // UML 2.5.1 §§9.4.4 and 9.8.4, https://www.omg.org/spec/UML/2.5.1/PDF
+      // PlantUML “Using Hyperlinks”, https://plantuml.com/link
+      const decoration = paint.requiredUnderline || (style.href ? href && linkWidth : style.underline);
+      const underline = decoration ? lineAt(size * .12, style.underlineColor ?? color,
+        href ? linkedCaptionWidth : undefined, href && !paint.requiredUnderline ? dash : undefined) : '';
       const strike = style.strike ? lineAt(-size * .32, style.strikeColor ?? color) : '';
       const waveHeight = Math.max(1, size * .07);
       const waveline = style.wave

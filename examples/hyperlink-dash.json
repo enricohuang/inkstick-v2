@@ -1,0 +1,29 @@
+{
+  "type": "class",
+  "title": "Depot batch controls",
+  "textFormat": "creole",
+  "styleRules": [
+    { "selector": { "target": "node-header" }, "style": { "text": { "hyperlinkDash": [4, 2] } } }
+  ],
+  "nodes": [
+    {
+      "id": "Depot",
+      "kind": "class",
+      "label": "[[https://example.org/depot Depot instructions]]",
+      "headerTextStyle": { "hyperlinkColor": "#285493", "hyperlinkUnderline": 2.5 },
+      "memberTextStyle": { "hyperlinkUnderline": false },
+      "attributes": [
+        { "name": "counter", "static": true, "display": "[[https://example.org/counter Batch counter]]" }
+      ]
+    },
+    {
+      "id": "Dispatch",
+      "kind": "class",
+      "label": "[[https://example.org/dispatch Dispatch policy]]",
+      "headerTextStyle": { "hyperlinkDash": [] }
+    }
+  ],
+  "edges": [
+    { "id": "routes", "kind": "association", "from": "Depot", "to": "Dispatch" }
+  ]
+}

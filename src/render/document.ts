@@ -242,7 +242,7 @@ export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document
       block.lines.forEach((line, index) => {
         canvas.text(line, x, y, size, align, {
           textFormat: block.textFormat, structured: block.structured, typography: block.typography,
-          textPaint: block.textPaint, linkPaint: block.linkPaint, legacyTextColor: block.legacyTextColor, wrapWidth: block.wrapWidth,
+          textPaint: block.textPaint, linkPaint: { ...block.linkPaint, documentCaption: true }, legacyTextColor: block.legacyTextColor, wrapWidth: block.wrapWidth,
         });
         y += block.rowHeights?.[index] ?? size + 9;
       });

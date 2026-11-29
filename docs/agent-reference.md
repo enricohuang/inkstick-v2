@@ -798,6 +798,14 @@ inline links. Use a number from 0 through 20 for a specific underline
 width, or `false` to clear it. Run `npm run examples -- hyperlink-options`.
 [Hyperlink options](../examples/hyperlink-options.json) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+Set `TextStyle.hyperlinkDash` to two through sixteen nonnegative dash and
+gap lengths, measured in SVG units. An odd list repeats, and an empty or
+all-zero list renders solid. Set `hyperlinkUnderline` to choose the stroke
+width. Class static member and Object instance underlines remain solid
+when inline links use dashes or their link underline is switched off.
+Run `npm run examples -- hyperlink-dash`.
+[Depot batch links](../examples/hyperlink-dash.json) · [SVG 2 §13.5.6](https://www.w3.org/TR/SVG2/painting.html#StrokeDashing)
+
 Compact source accepts the root `skinparam svgLinkTarget`,
 `hyperlinkColor`, and `hyperlinkUnderline` settings. Set the
 underline to `false` to clear it while keeping the inline destination.

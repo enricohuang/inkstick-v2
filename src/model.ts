@@ -353,6 +353,8 @@ export const SvgLinkTargetSchema = text.min(1)
   .meta({ id: 'SvgLinkTarget' });
 export const HyperlinkUnderlineSchema = z.union([z.boolean(), z.number().min(0).max(20)])
   .meta({ id: 'HyperlinkUnderline' });
+export const HyperlinkDashSchema = z.union([z.array(z.number().nonnegative()).length(0), DashPatternSchema])
+  .meta({ id: 'HyperlinkDash' });
 export const HyperlinkOptionsSchema = z.strictObject({
   target: SvgLinkTargetSchema.optional(),
   topUrl: text.refine(supportedHyperlinkTarget, 'Use a supported hyperlink base URL.').optional(),
@@ -364,6 +366,7 @@ export const TextStyleSchema = z.strictObject({
   color: TextColorSchema.optional(),
   hyperlinkColor: TextColorSchema.optional(),
   hyperlinkUnderline: HyperlinkUnderlineSchema.optional(),
+  hyperlinkDash: HyperlinkDashSchema.optional(),
   contrastBackground: z.enum(['surface', 'page']).optional(),
   size: z.number().nonnegative().max(2147483647).optional(),
   bold: z.boolean().optional(),
