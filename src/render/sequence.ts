@@ -1,5 +1,5 @@
 import { resolvePageStyle } from './page-style.js';
-import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, TextAlignment } from '../model.js';
+import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, Style, TextAlignment } from '../model.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
@@ -61,6 +61,7 @@ interface PointRow {
 interface ExecutionSpan {
   participant: string;
   execution?: string;
+  style?: Style;
   start: number;
   end: number;
   depth: number;
@@ -340,6 +341,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           const span: ExecutionSpan = {
             participant: id,
             ...(event.execution === undefined ? {} : { execution: event.execution }),
+            ...(event.style && { style: event.style }),
             start: Math.max(lastOccurrenceY, lifelines[indices.get(id)!]!.start),
             end: Infinity,
             depth, ...(paged && { startPage: page }),
@@ -745,10 +747,14 @@ export function paintSequence(
     layout.executions?.forEach((span, index) => {
       const line = layout.lifelines.find(item => item.participant.id === span.participant)!;
       const key = span.execution ? ` data-execution-key="${escapeXml(span.execution)}"` : '';
-      // UML 2.5.1 §17.2.4.4 draws the Execution along its Lifeline.
+      // UML 2.5.1 §17.2.4.4 draws the Execution along its Lifeline. The
+      // opening event owns its paint, even when a later page clips it.
+      // PlantUML Sequence, “Lifeline Activation and Destruction”.
+      // https://plantuml.com/sequence-diagram
       canvas.group(`data-execution="${escapeXml(span.participant)}"${key}`, () =>
         canvas.rectangle(line.x - 6 + span.depth * 5, span.start, 12,
-          Math.max(6, span.end - span.start), 'sequence-execution-' + (span.index ?? index)));
+          Math.max(6, span.end - span.start), 'sequence-execution-' + (span.index ?? index), false,
+          { color: 'blue', fill: 'solid', ...span.style }));
     });
     layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index));
     drawRows(canvas, layout, text, renderer);

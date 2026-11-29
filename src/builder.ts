@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
   type FrameStyle, type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
-  type SequenceDiagram, type SequenceInput, type SequenceNoteOptions, type SequenceOperand, type SequenceReferenceOptions,
+  type SequenceDiagram, type SequenceInput, type SequenceNoteOptions, type SequenceOperand, type SequenceReferenceOptions, type Style,
   type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
 import { defaultRelation } from './registry.js';
@@ -213,8 +213,8 @@ export class SequenceBuilder {
     return this;
   }
 
-  activate(participant: string, _style?: undefined, execution?: string): this {
-    this.data.events.push({ type: 'activate', participant, ...(execution === undefined ? {} : { execution }) });
+  activate(participant: string, style?: Style, execution?: string): this {
+    this.data.events.push({ type: 'activate', participant, ...(style && { style }), ...(execution === undefined ? {} : { execution }) });
     return this;
   }
 

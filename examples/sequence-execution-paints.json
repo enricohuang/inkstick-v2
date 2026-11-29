@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Desk", "label": "Dispatch desk" },
+    { "id": "Register", "label": "Stock register" }
+  ],
+  "events": [
+    { "type": "message", "kind": "sync", "from": "Desk", "to": "Register", "label": "Record the delivery" },
+    {
+      "type": "activate", "participant": "Register", "execution": "delivery",
+      "style": { "color": "#4d315e", "background": "#f0d5e4", "width": 3, "fill": "solid" }
+    },
+    { "type": "message", "kind": "sync", "from": "Register", "to": "Register", "label": "Compare the pallet count" },
+    {
+      "type": "activate", "participant": "Register", "execution": "compare",
+      "style": {
+        "color": "#226850", "dash": [3, 4],
+        "background": { "kind": "linear-gradient", "from": "#d8efe6", "to": "#a5d8ff", "direction": "horizontal" }
+      }
+    },
+    { "type": "page-break", "title": "Close the receipt" },
+    { "type": "message", "kind": "sync", "from": "Register", "to": "Register", "label": "Confirm the physical count" },
+    { "type": "deactivate", "participant": "Register", "execution": "compare" },
+    { "type": "message", "kind": "reply", "from": "Register", "to": "Desk", "label": "Receipt entered" },
+    { "type": "deactivate", "participant": "Register", "execution": "delivery" }
+  ]
+}

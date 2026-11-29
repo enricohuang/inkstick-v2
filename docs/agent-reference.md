@@ -663,6 +663,13 @@ boundary. Pair them with the same `execution` key on one participant when
 spans overlap. A point is view order without a physical timestamp.
 [Delayed confirmation JSON](../examples/sequence-receive-rows.json)
 
+Set `style` on a canonical `activate` event or pass it as the second
+argument of `builder.activate(participant, style, execution)`. Nested
+bars each use their own opening event's paint. A span that crosses a
+page break keeps its paint on every page. Run
+`npm run examples -- sequence-execution-paints`.
+[Painted execution bars](../examples/sequence-execution-paints.json) · [OMG UML 2.5.1 §17.2.4.4](https://www.omg.org/spec/UML/2.5.1)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to

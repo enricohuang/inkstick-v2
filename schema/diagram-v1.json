@@ -5853,6 +5853,9 @@
             "execution": {
               "type": "string",
               "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+            },
+            "style": {
+              "$ref": "#/$defs/Style"
             }
           },
           "required": [

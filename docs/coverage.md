@@ -249,6 +249,8 @@ key. Both features preserve authored occurrence order and use measured rows.
 [Compact Sequence execution spans](../examples/sequence-execution-source.ink)
 lower `activate` and `deactivate`, with displayed order for spans
 that carry across a fragment operand.
+[Painted Sequence executions](../examples/sequence-execution-paints.json)
+retain each opening event's fill, outline and dash on the selected pages.
 
 A categorical Timing track can contain explicit gaps and hidden spans.
 Gaps preserve the authored time range with a dashed trace. Hidden spans

@@ -486,7 +486,9 @@ export type SequenceNoteOptions = z.infer<typeof SequenceNoteOptionsSchema>;
 const sequenceNote = SequenceNoteOptionsSchema.extend({ type: z.literal('note'), over: z.array(id).min(1), label: text });
 export type SequenceNote = z.infer<typeof sequenceNote>;
 const sequenceDestroy = z.strictObject({ type: z.literal('destroy'), participant: id });
-const sequenceActivate = z.strictObject({ type: z.literal('activate'), participant: id, execution: id.optional() });
+const sequenceActivate = z.strictObject({
+  type: z.literal('activate'), participant: id, execution: id.optional(), style: StyleSchema.optional(),
+});
 const sequenceDeactivate = z.strictObject({ type: z.literal('deactivate'), participant: id, execution: id.optional() });
 const sequenceSpace = z.strictObject({
   type: z.literal('space'), height: z.number().int().min(0).max(10000), point: SequenceAnchorNameSchema.optional(),
