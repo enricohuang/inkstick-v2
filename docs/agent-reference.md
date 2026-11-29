@@ -688,6 +688,11 @@ row from every page. The drawing still measures Lifeline endpoints
 from the interaction events. Run `npm run examples -- sequence-hidden-footboxes`.
 [Sequence without footboxes](../examples/sequence-hidden-footboxes.json) · [PlantUML Sequence, Removing Foot Boxes](https://plantuml.com/sequence-diagram)
 
+Write `hide footbox` or `show footbox` in compact Sequence source to
+set the same view option. The last selector applies to the diagram
+and its logical pages. Run `npm run examples -- sequence-footbox-source`.
+[Compact Sequence footboxes](../examples/sequence-footbox-source.ink) · [PlantUML Sequence, Removing Foot Boxes](https://plantuml.com/sequence-diagram)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to

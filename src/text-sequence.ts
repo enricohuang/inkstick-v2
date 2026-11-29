@@ -9,7 +9,7 @@ import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote } from './model.js';
+import { fragmentOperators, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
 import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
@@ -19,6 +19,7 @@ const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
 const participantHead = /^(?:participant|actor)\b/i;
 const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
+const footboxDirective = /^(hide|show)\s+footbox(?:\s+|$)/i;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 const declaration = new RegExp(`^(?<kind>participant|actor)\\s+` +
   `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)$`, 'id');
@@ -121,6 +122,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   let ignoreNewpages = false;
   let opening: number | undefined;
   let closing: number | undefined;
+  let view: SequenceView | undefined;
   let previousMessageParticipants: string[] = [];
   let interactionAnchor = false;
   let hasDestruction = false;
@@ -321,6 +323,20 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
 
     if (!match) {
+      const footbox = footboxDirective.exec(line);
+      if (footbox) {
+        if (footbox[0].length < line.length) return fail('Unexpected text after a whole-element selector.',
+          'Use a plain stable alias for whole-element hide/show; quoted names are supported for member areas.',
+          { location: at(footbox[0].length) });
+        // PlantUML Sequence, “Removing Foot Boxes”. The selector applies
+        // to the finished Interaction, including all of its logical pages.
+        // https://plantuml.com/sequence-diagram
+        (view ??= {}).footbox = footbox[1]!.toLowerCase() === 'show';
+        sourceMap.view ??= location;
+        sourceMap['view.footbox'] = location;
+        recordPresentation(location);
+        continue;
+      }
       const execution = lifelineDirective.exec(line);
       if (execution) {
         const type = execution[1]!.toLowerCase() as 'activate' | 'deactivate' | 'destroy';
@@ -633,6 +649,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   }
   const input: Extract<TextDiagramInput, { type: 'sequence' }> = {
     version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,
+    ...(view && { view }),
     ...(umlVersion !== undefined && { umlVersion }),
     ...(sourceMap.emptyView && { emptyView: true }),
     ...(sourceMap.executionOrder && { executionOrder: 'display' }),
