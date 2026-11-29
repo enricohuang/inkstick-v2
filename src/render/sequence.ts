@@ -202,7 +202,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const { numbers } = resolveSequenceNumbering(diagram);
   const measured = sourceRows.filter((event): event is Message => event.type === 'message').map(event => {
     const number = numbers.get(event);
-    const label = number ? `${number.label}. ${event.label}` : event.label;
+    const label = number ? number.prefix + event.label : event.label;
     const captions = measureCaptionRows(label, 290, text, messageFont);
     const lines = captions.map(row => row.text);
     const width = Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont)));

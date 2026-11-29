@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Parcel tracking",
+  "participants": [
+    { "id": "Desk", "label": "Receiving desk" },
+    { "id": "Tray", "label": "Review tray" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": "2.4:8", "increment": 2 },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Open the delivery batch" },
+    { "type": "numbering", "action": "increment", "field": 0 },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Return the batch receipt" },
+    { "type": "numbering", "action": "stop" },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Request an unnumbered inventory note" },
+    { "type": "numbering", "action": "increment", "field": 1 },
+    { "type": "numbering", "action": "resume" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Log the replacement receipt" }
+  ]
+}

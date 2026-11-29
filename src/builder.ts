@@ -229,6 +229,11 @@ export class SequenceBuilder {
     return this;
   }
 
+  incrementNumbering(field = 0): this {
+    this.data.events.push({ type: 'numbering', action: 'increment', field });
+    return this;
+  }
+
   activate(participant: string, style?: Style, execution?: string): this {
     this.data.events.push({ type: 'activate', participant, ...(style && { style }), ...(execution === undefined ? {} : { execution }) });
     return this;

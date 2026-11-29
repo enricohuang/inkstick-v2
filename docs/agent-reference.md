@@ -675,6 +675,13 @@ the increment for later messages. Builders expose `.numbering()`,
 `numbering: true` starts at one. Run `npm run examples -- sequence-numbering-controls`.
 [Sequence numbering controls](../examples/sequence-numbering-controls.json) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram)
 
+A hierarchical start such as `"2.4:8"` preserves its separators. Each
+numbered message advances the final field. An event with
+`action: "increment"` and a zero-based `field` advances that field of the
+next count by one and resets the fields to its right to one. Builders
+expose `.incrementNumbering(field)`. Run `npm run examples -- sequence-numbering-fields`.
+[Hierarchical Sequence numbering](../examples/sequence-numbering-fields.json) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

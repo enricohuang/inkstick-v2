@@ -428,6 +428,8 @@ keep operand-local call context and retain displayed execution order when needed
 authored message arrows to expand calls and replies into execution events.
 [Sequence numbering controls](../examples/sequence-numbering-controls.json)
 start, pause and resume integer presentation numbers across operands and pages.
+[Hierarchical Sequence numbering](../examples/sequence-numbering-fields.json)
+keeps exact counts and resets fields to the right of an explicit increment.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

@@ -4,6 +4,7 @@ import type { Message, SequenceDiagram, SequenceEvent } from './model.js';
 interface MessageNumber {
   value: number | string;
   label: string;
+  prefix: string;
 }
 
 const safeInteger = BigInt(Number.MAX_SAFE_INTEGER);
@@ -15,7 +16,8 @@ const safeInteger = BigInt(Number.MAX_SAFE_INTEGER);
 export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   const numbers = new Map<Message, MessageNumber>();
   const diagnostics: Diagnostic[] = [];
-  let next = 1n;
+  let fields = [1n];
+  let delimiters: string[] = [];
   let step = 1n;
   let started = diagram.numbering;
   let visible = started;
@@ -30,7 +32,9 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
         }
       } else if (event.type === 'numbering') {
         if (event.action === 'start') {
-          next = BigInt(event.start ?? 1);
+          const start = String(event.start ?? 1);
+          fields = start.split(/[.;,:]/).map(value => BigInt(value));
+          delimiters = start.match(/[.;,:]/g) ?? [];
           step = BigInt(event.increment ?? 1);
           started = visible = true;
         } else if (event.action === 'stop') {
@@ -41,16 +45,31 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
             message: 'Numbering must start before it can resume or increment.',
             hint: 'Use a numbering start event or autonumber before this control.',
           });
-        } else {
+        } else if (event.action === 'resume') {
           visible = true;
           if (event.increment !== undefined) step = BigInt(event.increment);
+        } else if (event.field >= fields.length) {
+          diagnostics.push({
+            severity: 'error', code: 'numbering-field', path: `${path}.field`,
+            message: 'The requested numbering field does not exist.',
+            hint: `Use a start with at least ${event.field + 1} integer fields.`,
+          });
+        } else {
+          // PlantUML's field increments edit the next count. They also
+          // reset every following field to one, including during a pause.
+          fields[event.field] = fields[event.field]! + 1n;
+          fields.fill(1n, event.field + 1);
         }
       } else if (event.type === 'message' && visible) {
-        // Input fields are safe integers, but additions can exceed that
-        // range. Keep those labels and public layout numbers exact.
-        const label = next.toString();
-        numbers.set(event, { value: next <= safeInteger ? Number(next) : label, label });
-        next += step;
+        // Emit an exact string for hierarchical counts and for scalars
+        // above the safe integer range. Only messages advance the last field.
+        const label = fields.map((field, index) =>
+          (index === 0 ? '' : delimiters[index - 1]!) + field.toString()).join('');
+        const scalar = fields.length === 1;
+        const value = scalar && fields[0]! <= safeInteger ? Number(fields[0]) : label;
+        numbers.set(event, { value, label, prefix: label + (scalar ? '. ' : ' ') });
+        const last = fields.length - 1;
+        fields[last] = fields[last]! + step;
       }
     }
   };

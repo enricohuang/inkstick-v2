@@ -6182,9 +6182,18 @@
                   "const": "start"
                 },
                 "start": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 512,
+                      "pattern": "^\\d+(?:[.;,:]\\d+)*$"
+                    }
+                  ]
                 },
                 "increment": {
                   "type": "integer",
@@ -6236,6 +6245,30 @@
               "required": [
                 "type",
                 "action"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "numbering"
+                },
+                "action": {
+                  "type": "string",
+                  "const": "increment"
+                },
+                "field": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "type",
+                "action",
+                "field"
               ],
               "additionalProperties": false
             }

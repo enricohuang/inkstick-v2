@@ -512,11 +512,16 @@ const sequenceSpace = z.strictObject({
   type: z.literal('space'), height: z.number().int().min(0).max(10000), point: SequenceAnchorNameSchema.optional(),
 });
 const sequenceCounter = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const sequenceCounterStart = z.union([
+  sequenceCounter,
+  z.string().max(512).regex(/^\d+(?:[.;,:]\d+)*$/, 'Use an integer or hierarchical integer fields.'),
+]);
 export const SequenceNumberingSchema = z.discriminatedUnion('action', [
   z.strictObject({ type: z.literal('numbering'), action: z.literal('start'),
-    start: sequenceCounter.optional(), increment: sequenceCounter.optional() }),
+    start: sequenceCounterStart.optional(), increment: sequenceCounter.optional() }),
   z.strictObject({ type: z.literal('numbering'), action: z.literal('stop') }),
   z.strictObject({ type: z.literal('numbering'), action: z.literal('resume'), increment: sequenceCounter.optional() }),
+  z.strictObject({ type: z.literal('numbering'), action: z.literal('increment'), field: sequenceCounter }),
 ]);
 export type SequenceNumberingEvent = z.infer<typeof SequenceNumberingSchema>;
 export const SequencePageBreakSchema = z.strictObject({
