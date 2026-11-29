@@ -196,6 +196,12 @@ and namespace. Links attach to the visible fold or tab outline. Run
 `npm run examples -- folded-description-stencils`.
 [File, Folder and Package example](../examples/folded-description-stencils.json) · [PlantUML structural shapes](https://plantuml.com/deployment-diagram) · [OMG UML 2.5.1 §12.2.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Write `file` and `folder` with a plain name or a quoted caption and
+`as` alias. Multiline braces hold children. With a description reader,
+a `package` can hold these stencils while keeping its namespace identity.
+Run `npm run examples -- folded-description-source`.
+[Folded source example](../examples/folded-description-source.ink) · [PlantUML packages and nested elements](https://plantuml.com/deployment-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a
