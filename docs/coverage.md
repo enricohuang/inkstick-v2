@@ -436,6 +436,8 @@ and field increments into the same ordered numbering events.
 apply DecimalFormat digit, fraction, grouping and affix patterns to scalar counts.
 [Compact numbering formats](../examples/sequence-autonumber-formats.ink)
 accept double-quoted patterns on autonumber start and resume.
+[Scientific numbering](../examples/sequence-autonumber-scientific.ink)
+formats scalar counts with exact half-even and engineering exponents.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

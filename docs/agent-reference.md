@@ -703,6 +703,12 @@ quotes and other special characters inside the double-quoted argument.
 Run `npm run examples -- sequence-autonumber-formats`.
 [Compact numbering formats](../examples/sequence-autonumber-formats.ink) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram)
 
+Use `0.00E0` for a scientific counter label or `##0.000E0` for an
+engineering exponent that is a multiple of three. Exponent zeros pad
+the exponent, and the mantissa rounds ties to an even final digit.
+Run `npm run examples -- sequence-autonumber-scientific`.
+[Scientific numbering](../examples/sequence-autonumber-scientific.ink) · [Java SE 21 DecimalFormat, Scientific Notation](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html#scientific-notation)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.
