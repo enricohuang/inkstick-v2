@@ -1,0 +1,27 @@
+{
+  "type": "sequence",
+  "title": "Certified seal transfer",
+  "participants": [
+    {
+      "id": "Reader",
+      "kind": "control",
+      "label": "Seal reader",
+      "style": { "color": "#103b61", "dash": [4, 3], "width": 3.25, "background": "#d8eef5", "fill": "solid" }
+    },
+    {
+      "id": "Vault",
+      "kind": "database",
+      "label": "Evidence vault",
+      "style": {
+        "strokeGradient": { "kind": "linear-gradient", "from": "#164e63", "to": "#5b21b6", "direction": "diagonal-down" },
+        "width": 3.25,
+        "background": "#f1ebff",
+        "fill": "solid"
+      }
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Reader", "to": "Vault", "label": "Archive seal scan" },
+    { "type": "message", "from": "Vault", "to": "Reader", "label": "Return evidence ID", "kind": "reply" }
+  ]
+}

@@ -1941,6 +1941,12 @@ or `none` for transparent heads and footboxes. The fill follows the
 symbol and its owner link. Run `npm run examples -- participant-head-fill`.
 [Cargo clearance](../examples/participant-head-fill.json)
 
+Set `participant.style.color` or `strokeGradient` for the head and
+footbox outline. Use `width`, `dash` and `roughness` to control that
+stroke. `width: 0` hides it. Lifeline strokes are controlled separately.
+Run `npm run examples -- participant-head-outline`.
+[Certified seal transfer](../examples/participant-head-outline.json)
+
 In compact source, put the participant color after the alias, any order
 and any owner link. For example, `participant Desk order 2 #lightblue`
 selects a solid fill, and `actor Gate #palegreen|darkseagreen` selects a

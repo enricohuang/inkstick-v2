@@ -880,13 +880,14 @@ function participantHeader(
 ): void {
   const kind = line.participant.kind;
   const head = sequenceHeadGeometry[kind];
+  const { text: captionStyle, ...paint } = line.participant.style ?? {};
   const area = { x: line.x - line.width / 2, y, width: line.width, height: line.headerHeight, centerX: line.x };
   // UML 2.5.1 §17.3.4.1 keeps message geometry on the lifeline center.
   // The participant's URL follows each painted head or footbox. The
   // intervening lifeline remains independent of its caption and link.
   // https://plantuml.com/link, Links in sequence diagram.
   canvas.link(line.participant.link, () => {
-    const surface = drawSequenceParticipantHead(canvas, kind, area, key, palette, line.participant.style);
+    const surface = drawSequenceParticipantHead(canvas, kind, area, key, palette, paint);
     const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
     const stereotypes: CaptionRow[] = line.stereotypeRows ?? line.stereotypes?.map(text => ({ text })) ?? [];
     const captionHeight = captionRowsHeight(rows);
@@ -898,7 +899,7 @@ function participantHeader(
     else captionTop += stereotypeHeight;
     const spot = showStereotypes ? line.participant.spot : undefined;
     const center = line.x + head.captionOffsetX + (line.spotMetrics ? line.spotMetrics.reserve / 2 : spot ? spotCaptionShift : 0);
-    const alignment = line.participant.style?.text?.alignment ?? 'center';
+    const alignment = captionStyle?.alignment ?? 'center';
     const x = alignment === 'center' ? center : captionAnchor(center,
       Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
     canvas.withLinkSurface(surface, () => {

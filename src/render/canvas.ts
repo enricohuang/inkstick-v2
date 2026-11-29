@@ -240,16 +240,31 @@ export class Canvas {
 
   ellipse(
     center: Point, width: number, height: number, key: string, solidInk = false,
-    paint: { fill?: BackgroundPaint | 'none'; stroke?: BackgroundPaint; roughness?: number; fillStyle?: FrameStyle['fill'] } = {},
+    paint: {
+      fill?: BackgroundPaint | 'none'; stroke?: BackgroundPaint; roughness?: number;
+      fillStyle?: FrameStyle['fill']; outline?: PageBorder;
+    } = {},
     bounds?: GradientBounds,
   ): void {
     const background = paint.fillStyle === 'none' ? undefined : paint.fill ?? (solidInk ? this.backend.ink : this.fallbackNodePaint());
+    const { outline } = paint;
+    const stroke = outline?.strokeGradient ?? outline?.color ?? paint.stroke;
+    const roughness = outline?.roughness ?? paint.roughness;
+    const dash = outline && pageBorderDash(outline);
+    const strokeWidth = outline?.width ?? (outline?.line === 'bold' ? 4 : undefined);
     const options = this.options(key, { type: 'ellipse', width, height }, {
       fill: background === undefined || background === 'none' ? background : this.paint(background, bounds),
       fillStyle: 'solid',
-      ...(paint.stroke !== undefined && { stroke: this.paint(paint.stroke, bounds) }),
-      ...(paint.roughness !== undefined && { roughness: paint.roughness }),
+      ...(strokeWidth === 0 ? { stroke: 'none' } : stroke !== undefined && { stroke: this.paint(stroke, bounds) }),
+      ...(roughness !== undefined && { roughness }),
+      ...(dash && { strokeLineDash: dash, disableMultiStroke: true }),
+      ...(strokeWidth !== undefined && { strokeWidth }),
     });
+    // SVG 2 §§13.5.3 and 13.5.6 define both in drawing units. Preserve
+    // explicit values after the backend sets the default ellipse pen.
+    // https://www.w3.org/TR/SVG2/painting.html#StrokeProperties
+    if (outline?.dash) options.strokeLineDash = dash;
+    if (strokeWidth !== undefined) options.strokeWidth = strokeWidth;
     const drawing = this.generator.ellipse(center.x, center.y, width, height, options);
     const pattern = paint.fillStyle;
     if (!pattern || pattern === 'solid' || pattern === 'none' || background === undefined || background === 'none') {
@@ -259,7 +274,7 @@ export class Canvas {
     // SVG 2 §§13.4–13.5 and 14.3. Reuse the ball aperture for the
     // seeded pattern, between the base fill and the outline.
     // https://www.w3.org/TR/SVG2/pservers.html#Patterns
-    const ink = typeof paint.stroke === 'string' ? this.paint(paint.stroke) : this.backend.ink;
+    const ink = typeof stroke === 'string' ? this.paint(stroke) : this.backend.ink;
     const { hatch } = documentFramePaint({ color: ink, background, fill: pattern }, false, this.backend.id);
     if (pattern === 'dots') {
       this.drawDottedFill(drawing, key, hatch!.ink, hatch!.width, { x: center.x - width / 2, y: center.y - height / 2 });
@@ -341,11 +356,15 @@ export class Canvas {
     }
     if (stroke === undefined) return;
     const dash = pageBorderDash(style);
-    this.draw(this.generator.path(path, this.options(key, geometry, {
+    const outline = this.options(key, geometry, {
       stroke: this.paint(stroke), strokeLineDash: dash, disableMultiStroke: Boolean(dash),
       ...(style.roughness !== undefined && { roughness: style.roughness }),
       ...(style.width !== undefined && { strokeWidth: style.width }),
-    })));
+    });
+    // Match the straight and elliptical pen after backend defaults.
+    if (style.width !== undefined) outline.strokeWidth = style.width;
+    if (style.dash) outline.strokeLineDash = dash;
+    this.draw(this.generator.path(path, outline));
   }
 
   arc(from: Point, to: Point, radius: number, key: string, paint: Pick<PageBorder, 'color' | 'roughness'> = {}): void {

@@ -2,7 +2,7 @@ import type { BackgroundPaint, FrameStyle, Participant } from '../model.js';
 import { actorGeometry, drawActor } from './actor.js';
 import type { RendererName } from './backend.js';
 import { defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
-import { documentFramePaint } from './document-frame.js';
+import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { collectionHeadGeometry, drawSequenceCollections } from './sequence-participant-collections.js';
 import { drawSequenceParticipantSymbol, participantSymbolGeometry, sequenceParticipantSymbol } from './sequence-participant-symbol.js';
 
@@ -58,11 +58,13 @@ export interface SequenceHeadPalette {
 
 export function drawSequenceParticipantHead(
   canvas: DrawingSurface, kind: Participant['kind'], area: Point & { width: number; height: number; centerX: number },
-  key: string, palette: SequenceHeadPalette, paint: Pick<FrameStyle, 'background' | 'fill'> = {},
+  key: string, palette: SequenceHeadPalette, paint: FrameStyle,
 ): BackgroundPaint | undefined {
   const center = area.centerX;
   const { background, fill } = paint;
-  const hasPaint = background !== undefined || fill !== undefined;
+  const hasPaint = Object.values(paint).some(value => value !== undefined);
+  const pen = { ...paint, width: paint.width ?? (paint.line === 'bold' ? 4 : undefined) };
+  const ink = paint.color && documentPaletteStroke(paint.color, palette.renderer);
   // Use each silhouette's fill operation for both heads and footboxes.
   // A transparent fill leaves the caption on the sheet.
   // PlantUML Sequence, “Declaring participant”, and PlantUML Color.
@@ -72,17 +74,18 @@ export function drawSequenceParticipantHead(
     // The actor wears its head paint. Its caption sits on the sheet
     // below the glyph and keeps the sheet's link contrast.
     canvas.group('data-sequence-actor="true"', () =>
-      drawActor(canvas, center, area.y, key, hasPaint ? { paint: { background, fill } } : undefined));
+      drawActor(canvas, center, area.y, key, hasPaint ? { paint: { ...pen, color: ink } } : undefined));
     return;
   }
   const symbol = sequenceParticipantSymbol(kind);
   if (symbol) {
     const surface = background ?? (fill && fill !== 'none' ? defaultNodeBackground : undefined);
-    drawSequenceParticipantSymbol(canvas, symbol, center, area.y, key, palette.stroke, surface, fill);
+    drawSequenceParticipantSymbol(canvas, symbol, center, area.y, key,
+      { ...pen, color: ink ?? palette.stroke, background: surface });
     return fill === 'none' ? undefined : surface;
   }
-  if (kind === 'collections') return drawSequenceCollections(canvas, area, key, palette.color, palette.renderer, { background, fill });
-  const style = { color: palette.color, fill: fill ?? 'hachure', background } satisfies FrameStyle;
+  if (kind === 'collections') return drawSequenceCollections(canvas, area, key, palette.color, palette.renderer, pen);
+  const style = { ...pen, color: paint.color ?? palette.color, fill: fill ?? 'hachure' } satisfies FrameStyle;
   if (kind === 'database') {
     canvas.cylinder({
       x: center - databaseIcon.width / 2, y: area.y + databaseIcon.top, width: databaseIcon.width,
@@ -94,7 +97,10 @@ export function drawSequenceParticipantHead(
     canvas.cylinder({ ...area, axis: 'horizontal', cap: queueCap }, key, style);
     return documentFramePaint(style, false, palette.renderer).fill;
   }
-  canvas.rectangle(area.x, area.y, area.width, area.height, key, false,
-    hasPaint ? { background, fill } : undefined);
-  return fill === 'none' ? undefined : background ?? defaultNodeBackground;
+  const boxPaint = background === undefined && fill === undefined
+    ? { ...pen, color: paint.color ?? palette.color, fill: 'solid' as const } : pen;
+  canvas.rectangle(area.x, area.y, area.width, area.height, key, false, hasPaint ? boxPaint : undefined);
+  if (fill === 'none') return;
+  return background ?? (hasPaint && boxPaint.color !== undefined
+    ? documentFramePaint(boxPaint, false, palette.renderer).fill : defaultNodeBackground);
 }
