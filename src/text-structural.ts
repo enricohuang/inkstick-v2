@@ -41,7 +41,8 @@ const dataEndpoint = new RegExp(`^(${identifier})::[\\w-]+$`);
 const endpoint = `(?:${simpleEndpoint}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const circleInterface = new RegExp(`^\\(\\)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))$`, 'id');
 const deploymentDeclaration = new RegExp(`^(node|artifact)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))(?:\\s*<<([^<>]+)>>)?(?:\\s*\\{\\s*(.*))?$`, 'id');
-const boxStencilNames = ['rectangle', 'frame', 'card', 'agent', 'label', 'file', 'folder'] as const;
+const structuralStencilNames = ['file', 'folder', 'action', 'hexagon', 'process'] as const;
+const boxStencilNames = ['rectangle', 'frame', 'card', 'agent', 'label', ...structuralStencilNames] as const;
 type BoxStencilName = typeof boxStencilNames[number];
 const boxStencils: ReadonlySet<string> = new Set(boxStencilNames);
 function boxStencilName(name: string | undefined): BoxStencilName | undefined {
@@ -200,9 +201,9 @@ function usesBoxStencil(lines: readonly string[], names: readonly BoxStencilName
   });
 }
 
-const foldedBoxNames = ['file', 'folder'] as const;
-const packageStencilCompanions = ['frame', 'card', 'agent', 'label', ...foldedBoxNames] as const;
-const isFoldedBox = (shape: DiagramNode['descriptionShape']) => shape === 'file' || shape === 'folder';
+const descriptionStencilCompanions = ['frame', 'card', 'agent', 'label', ...structuralStencilNames] as const;
+const isStructuralStencil = (shape: DiagramNode['descriptionShape']) =>
+  structuralStencilNames.some(name => name === shape);
 
 export type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state'>;
 
@@ -312,10 +313,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     const keyword = declaration?.[1]?.toLowerCase();
     const boxKeyword = boxStencilName(keyword);
     if (keyword && ['class', 'enum', 'datatype'].includes(keyword)) return 'class';
-    // An implicit State declaration competes with the Class scope form of
-    // File and Folder. A preceding [*] or explicit State header already
+    // An implicit State declaration competes with structural visual
+    // scopes. A preceding [*] or explicit State header already
     // selects its own grammar before this declaration is reached.
-    if (keyword === 'state') return usesBoxStencil(lines, foldedBoxNames) ? 'class' : 'state';
+    if (keyword === 'state') return usesBoxStencil(lines, structuralStencilNames) ? 'class' : 'state';
     if (boxKeyword) {
       const stencil = structuralDeclaration(declarationPrefix, true);
       if (stencil && !stencil.issue) {
@@ -415,8 +416,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const packageReader = type === 'package';
   const descriptionReader = descriptionDiagram || packageReader;
   const stencilSource = descriptionReader || type === 'class' ? outsidePageStyleBlocks(outsideDocumentAnnotations(lines)) : [];
-  const packageContour = descriptionReader && usesBoxStencil(stencilSource, packageStencilCompanions);
-  const foldedClassScope = type === 'class' && usesBoxStencil(stencilSource, foldedBoxNames);
+  const descriptionContours = descriptionReader && usesBoxStencil(stencilSource, descriptionStencilCompanions);
+  const structuralClassScope = type === 'class' && usesBoxStencil(stencilSource, structuralStencilNames);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const structuralViews = new Map<number, {
@@ -903,16 +904,25 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const label = rawLabel?.replace(/\\(["\\])/g, '$1');
       const id = alias ?? name ?? sourceNameId(label!);
       const stereotype = qualifier?.trim();
+      const isNode = keyword!.toLowerCase() === 'node';
       // PlantUML Deployment “Nesting” and “Alias” provide the declaration
       // shape. UML 2.5.1 §19.4.4 distinguishes ExecutionEnvironment;
       // the exact executionEnvironment keyword lowers to that model kind.
-      const environment = keyword!.toLowerCase() === 'node' && stereotype === 'executionEnvironment';
-      const kind = keyword!.toLowerCase() === 'artifact' ? 'artifact' : environment ? 'execution-environment' : 'device';
+      const environment = isNode && stereotype === 'executionEnvironment';
+      const kind = isNode ? environment ? 'execution-environment' : 'device' : 'artifact';
       const declared = declare(kind, id, false, tail, label);
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
       const node = nodes[index]!;
       const labelColumns = deployed.indices![2];
+      if (descriptionContours && isNode) {
+        // A description stencil selects the Node contour. Its resolved
+        // Device or ExecutionEnvironment identity is already established.
+        node.descriptionShape = 'node';
+        sourceMap[`nodes.${index}.descriptionShape`] = location;
+        const nameColumn = deployed.indices![4]?.[0];
+        if (nameColumn !== undefined) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + nameColumn };
+      }
       if (label && labelColumns) {
         const at = { ...location, column: location.column + labelColumns[0] - 1 };
         sourceMap[`nodes.${index}.label`] = at;
@@ -978,7 +988,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // UML namespace and selects the tabbed stencil. The Class scope
     // reader continues to use its ordinary Package drawing.
     // https://plantuml.com/deployment-diagram
-    const descriptionPackage = packageContour && !visualScopeReader && /^package\s/i.test(value);
+    const descriptionPackage = descriptionContours && !visualScopeReader && /^package\s/i.test(value);
     const declaration = structuralDeclaration(value, elementUrl !== undefined || visualStencil || box !== undefined || descriptionPackage);
     if (declaration?.issue) {
       const { issue } = declaration;
@@ -997,7 +1007,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         return redeclaration(id, 'json', { ...location, column: location.column + nameColumn });
       }
       let kind: NodeKind = box ? 'group' : kindOf(declaration.kind);
-      if (foldedClassScope && !hasHeader && kind === 'state') mixedStateLocation ??= location;
+      if (structuralClassScope && !hasHeader && kind === 'state') mixedStateLocation ??= location;
       // A free-standing rectangle can be an ordinary visual boundary.
       // Braces select the stencil footprint and its caption band.
       const stencil = box === 'rectangle' && tail === undefined && !visualScopeReader ? undefined
@@ -1016,7 +1026,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       } else if (box && tail !== undefined && !descriptionShapeDefinitions[box].nestable) {
         return fail('This description shape cannot contain elements.',
           'Use a nestable shape such as cloud, folder, frame, rectangle or package.', { location: braceLocation(tail) });
-      } else if (box && (type === 'state' && !isFoldedBox(box) || visualScopeReader && !descriptionShapeDefinitions[box].nestable)) {
+      } else if (box && (type === 'state' && !isStructuralStencil(box) || visualScopeReader && !descriptionShapeDefinitions[box].nestable)) {
         return requireMixing();
       } else if (visualScopeReader && stencil) {
         if (tail === undefined) return fail('A visual container in Class/Object source requires a brace body.',
@@ -1415,7 +1425,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     return port ? `${port.owner.id}.${port.owner.ports[port.index]!.id}` : id;
   };
   const endpointOwner = (value: string) => nodes[ids.get(value.split('.', 1)[0]!)!];
-  const stateStencil = (node: DiagramNode) => isStateFrame(node) || node.kind === 'group' && isFoldedBox(node.descriptionShape);
+  const stateStencil = (node: DiagramNode) => isStateFrame(node) || node.kind === 'group' && isStructuralStencil(node.descriptionShape);
   for (const [index, edge] of edges.entries()) {
     edge.from = portEndpoint(edge.from);
     edge.to = portEndpoint(edge.to);

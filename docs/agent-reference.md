@@ -209,6 +209,12 @@ connector to the Process recess attaches inside the left edge of its
 bounding box. Run `npm run examples -- polygonal-description-stencils`.
 [Polygonal stencils example](../examples/polygonal-description-stencils.json) · [PlantUML structural shapes](https://plantuml.com/deployment-diagram) · [OMG UML 2.5.1 §19.4.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Write `action`, `process` and `hexagon` declarations with plain names
+or quoted captions and aliases. In a description view, `node` retains
+its typed Device or `<<executionEnvironment>>` role and uses
+the measured Node stencil. Run `npm run examples -- polygonal-description-source`.
+[Polygonal source example](../examples/polygonal-description-source.ink) · [PlantUML Declaring element](https://plantuml.com/deployment-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

@@ -121,6 +121,8 @@ show tab shoulders, fold lines and nested Package identity.
 shows quoted aliases and nested scopes with a graphical link.
 [Polygonal description stencils](../examples/polygonal-description-stencils.json)
 show structural Action, Process, Hexagon, and typed Deployment Nodes.
+[Polygonal description source](../examples/polygonal-description-source.ink)
+shows named stencils and a nested ExecutionEnvironment declaration.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)
