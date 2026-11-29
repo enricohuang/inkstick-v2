@@ -422,6 +422,13 @@ to a nested State from the root. Run
 `npm run examples -- class-ancestor-mask-source state-ancestor-mask-source`.
 [Class scope source](../examples/class-ancestor-mask-source.ink) · [State scope source](../examples/state-ancestor-mask-source.ink) · [PlantUML Composite state](https://plantuml.com/state-diagram#composite-state)
 
+Use `excludeNotations` to exempt selected presentation shapes from a
+view rule. Values include `classifier-box`, `interface-circle`,
+`association-diamond` and `object-json`. A Record's classifier notation
+is `record`. Its exclusion notation is `classifier-box`.
+Run `npm run examples -- graph-notation-exclusions`.
+[Notation exclusion example](../examples/graph-notation-exclusions.json)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

@@ -197,6 +197,7 @@ const exampleEntries = [
   ['graph-ancestor-mask', 'graph-ancestor-mask.json'],
   ['class-ancestor-mask-source', 'class-ancestor-mask-source.ink'],
   ['state-ancestor-mask-source', 'state-ancestor-mask-source.ink'],
+  ['graph-notation-exclusions', 'graph-notation-exclusions.json'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],

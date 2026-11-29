@@ -1,0 +1,18 @@
+{
+  "type": "class",
+  "title": "Dispatch data surfaces",
+  "nodes": [
+    { "id": "Report", "kind": "class", "label": "Internal worksheet", "attributes": ["+ accepted: Boolean"] },
+    { "id": "Contract", "kind": "interface", "label": "Receipt contract", "interfaceNotation": "circle" },
+    {
+      "id": "Payload",
+      "kind": "object",
+      "label": "Dispatch data",
+      "objectNotation": "json",
+      "jsonData": { "type": "object", "entries": [{ "key": "confirmed", "value": { "type": "boolean", "value": true } }] }
+    }
+  ],
+  "viewRules": [
+    { "action": "remove", "selector": { "kind": "all" }, "excludeNotations": ["interface-circle", "object-json"] }
+  ]
+}

@@ -12,7 +12,7 @@ import { classifierNotationDefinitions, classifierNotations, type ClassifierNota
 import { opensClassifierMembers, reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { memberViewFamilyHint, readMemberView, type LocatedViewRule } from './text-member-views.js';
 import { readDeclarationTags } from './text-view-tags.js';
-import { matchesViewSelector } from './view-selectors.js';
+import { matchesNodeViewRule } from './view-selectors.js';
 import { finishGraphViews, readWholeElementView, selectsWholeElementView, structuralNamePath } from './text-element-views.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import {
@@ -1943,7 +1943,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   // https://www.omg.org/spec/UML/2.5.1/PDF
   const scopeOwners = new Set(orderedNodes.flatMap(node => node.parent ? [node.parent] : []));
   const firstScopeHide = mixingDirective ? -1 : graphViews.rules.findIndex(rule => rule.action === 'hide' &&
-    rule.area === 'element' && orderedNodes.some(node => scopeOwners.has(node.id) && matchesViewSelector(node, rule.selector, true)));
+    rule.area === 'element' && orderedNodes.some(node => scopeOwners.has(node.id) && matchesNodeViewRule(node, rule, true)));
   let viewOptions: ViewOptions | undefined;
   if (firstScopeHide >= 0) {
     const at = sourceMap[`viewRules.${firstScopeHide}`] ?? sourceMap.$!;

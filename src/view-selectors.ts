@@ -1,5 +1,6 @@
 import { classifierViewNotation } from './classifier-notations.js';
-import type { DiagramNode, Port, ViewSelector } from './model.js';
+import { nodeNotation } from './classifier-symbols.js';
+import type { DiagramNode, Port, ViewRule, ViewSelector } from './model.js';
 
 /** Classifier notation and stereotype names remain available to all
  * selectors after their corresponding captions are hidden. UML 2.5.1
@@ -15,6 +16,11 @@ export function matchesViewSelector(node: DiagramNode, selector: ViewSelector, u
     case 'tag': return node.tags?.includes(selector.value) ?? false;
     case 'unlinked': return unlinked;
   }
+}
+
+export function matchesNodeViewRule(node: DiagramNode, rule: ViewRule, unlinked = false): boolean {
+  const notation = rule.excludeNotations && nodeNotation(node);
+  return !(notation && rule.excludeNotations?.includes(notation)) && matchesViewSelector(node, rule.selector, unlinked);
 }
 
 function hasStereotype(item: Pick<DiagramNode, 'stereotype' | 'stereotypes'>, name: string): boolean {

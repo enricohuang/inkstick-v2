@@ -1,5 +1,5 @@
 import { classifierSpot } from '../classifier-notations.js';
-import { matchesViewSelector } from '../view-selectors.js';
+import { matchesNodeViewRule } from '../view-selectors.js';
 import { visibilitySymbols } from '../members.js';
 import type { DiagramNode, Member, NodeKind, Spot, ViewRule, Visibility } from '../model.js';
 
@@ -26,7 +26,7 @@ const compartment = (): CompartmentView => ({ visible: true, omitEmpty: false, h
 export function classifierView(node: DiagramNode, rules: readonly ViewRule[],
   unlinkedAtRule: ReadonlyMap<ViewRule, ReadonlySet<string>>): ClassifierView | undefined {
   const matching = rules.filter(rule => rule.area !== 'element' &&
-    matchesViewSelector(node, rule.selector, unlinkedAtRule.get(rule)?.has(node.id)));
+    matchesNodeViewRule(node, rule, unlinkedAtRule.get(rule)?.has(node.id)));
   if (!matching.length) return;
   const view: ClassifierView = { stereotype: true, attributes: compartment(), operations: compartment() };
   for (const rule of matching) {

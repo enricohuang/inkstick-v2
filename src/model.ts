@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { classifierNotations } from './classifier-notations.js';
+import { classifierSymbols, nodeNotations } from './classifier-symbols.js';
 import { descriptionShapes } from './description-shapes.js';
 export type { DescriptionShape } from './description-shapes.js';
 import { HyperlinkSchema, supportedHyperlinkTarget } from './hyperlinks.js';
@@ -519,7 +520,7 @@ export const ViewSelectorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('id'), value: id }),
   z.strictObject({ kind: z.literal('port'), owner: id, value: id }),
   z.strictObject({ kind: z.literal('node-kind'), value: z.enum(nodeKinds) }),
-  z.strictObject({ kind: z.literal('classifier-notation'), value: z.enum(['class', 'interface', ...classifierNotations, 'circle', 'diamond']) }),
+  z.strictObject({ kind: z.literal('classifier-notation'), value: z.enum(['class', 'interface', ...classifierNotations, ...classifierSymbols]) }),
   z.strictObject({ kind: z.literal('stereotype'), value: text.min(1) }),
   z.strictObject({ kind: z.literal('tag'), value: tagName }),
   z.strictObject({ kind: z.literal('unlinked') }),
@@ -530,6 +531,7 @@ export const ViewRuleSchema = z.strictObject({
   action: z.enum(['hide', 'show', 'remove', 'restore']),
   selector: ViewSelectorSchema,
   area: z.enum(['element', 'attributes', 'operations', 'members', 'stereotype', 'spot']).default('element'),
+  excludeNotations: z.array(z.enum(nodeNotations)).min(1).optional(),
   empty: z.boolean().optional(),
   visibility: VisibilitySchema.optional(),
 });

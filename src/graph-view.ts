@@ -1,5 +1,5 @@
 import type { DiagramEdge, DiagramNode, GraphDiagram, ViewRule } from './model.js';
-import { matchesPortViewSelector, matchesViewSelector } from './view-selectors.js';
+import { matchesNodeViewRule, matchesPortViewSelector } from './view-selectors.js';
 
 export interface GraphView {
   diagram: GraphDiagram;
@@ -134,7 +134,7 @@ export function projectGraphView(source: GraphDiagram): GraphView {
       else selected.delete(key);
     };
     for (const node of source.nodes) {
-      if (matchesViewSelector(node, rule.selector, snapshot?.has(node.id))) setSelection(node.id);
+      if (matchesNodeViewRule(node, rule, snapshot?.has(node.id))) setSelection(node.id);
       for (const port of node.ports) {
         const endpoint = `${node.id}.${port.id}`;
         if (matchesPortViewSelector(node.id, port, rule.selector, snapshot?.has(endpoint))) setSelection(endpoint);

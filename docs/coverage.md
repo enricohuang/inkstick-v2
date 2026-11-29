@@ -224,6 +224,8 @@ and [Port view source](../examples/graph-port-view-source.ink) show native view 
 show a visible scope outline with its contents omitted from the layout.
 [Native Class scope](../examples/class-ancestor-mask-source.ink)
 and [native State scope](../examples/state-ancestor-mask-source.ink) show source masking and retained State outlines.
+[Notation exclusions](../examples/graph-notation-exclusions.json)
+show a compact Interface and JSON panel retained by an ordered view rule.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 

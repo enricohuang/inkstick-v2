@@ -2147,6 +2147,19 @@
                   "spot"
                 ]
               },
+              "excludeNotations": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "classifier-box",
+                    "interface-circle",
+                    "association-diamond",
+                    "object-json"
+                  ]
+                }
+              },
               "empty": {
                 "type": "boolean"
               },

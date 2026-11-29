@@ -3,7 +3,7 @@ import type { DiagramNode, GraphType, NodeKind, ViewRule, ViewSelector } from '.
 import type { LocatedViewRule, ViewReadResult } from './text-member-views.js';
 import { sourceTagName } from './text-view-tags.js';
 import type { SourceMap } from './text-source.js';
-import { matchesViewSelector } from './view-selectors.js';
+import { matchesNodeViewRule } from './view-selectors.js';
 
 const viewAction = /^(hide|show|remove|restore)(?=\s|$)\s*/i;
 
@@ -141,7 +141,7 @@ export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: rea
     let hiddenAt: SourceLocation | undefined;
     let removed = false;
     for (const [index, rule] of rules.entries()) {
-      if (rule.area !== 'element' || !matchesViewSelector(node, rule.selector, true)) continue;
+      if (rule.area !== 'element' || !matchesNodeViewRule(node, rule, true)) continue;
       if (rule.action === 'hide') hiddenAt = sourceMap[`viewRules.${index}`];
       else if (rule.action === 'show') hiddenAt = undefined;
       else removed = rule.action === 'remove';
