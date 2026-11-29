@@ -4,6 +4,7 @@ import { mapInlineDisplay, readInlineDisplay, type InlineDisplay } from './text-
 import { sequenceGroupCaption, sequenceGroupOpener } from './text-sequence-group-labels.js';
 import { selectsCreole } from './display-text.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
+import { readSequenceAnchorLine } from './text-sequence-anchors.js';
 import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
 import { readSequenceNumbering } from './text-sequence-numbering.js';
 import { readActivationPaint } from './text-sequence-paints.js';
@@ -226,7 +227,10 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   const reservedIds = new Set<string>();
   let explicitParticipant = false;
   for (const raw of outsidePageStyleBlocks(outsideDocumentAnnotations(lines))) {
-    const line = raw.trim();
+    const written = raw.trim();
+    const anchored = readSequenceAnchorLine(written);
+    if (anchored && (!('kind' in anchored) || anchored.kind === 'duration')) continue;
+    const line = anchored ? written.slice(anchored.body) : written;
     if (isMainframeDirective(line)) continue;
     if (/^participant(?:\s|$)/i.test(line)) explicitParticipant = true;
     const participant = participantDeclaration(line)?.match.groups;
@@ -271,6 +275,10 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     }, lines)],
     ...(sourceMap.type && { sourceMap }),
   });
+  const rejectAnchor = (point: SourceLocation, message: string, hint: string, length = 1): TextCompilation => {
+    const issue = failAt(point, message, hint, { endLocation: { ...point, column: point.column + length } });
+    return events.length ? { ...issue, sourceMap } : issue;
+  };
   const sizing = new TextExportSizing(lines, sourceMap, true);
   const pageStyles = new TextPageStyles(lines, sourceMap);
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
@@ -400,9 +408,9 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
 
   for (let index = 0; index < lines.length; index++) {
     const raw = lines[index]!;
-    const line = raw.trim();
+    let line = raw.trim();
     if (!line || line.startsWith("'")) continue;
-    const location = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
+    let location = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
     const fail = (message: string, hint?: string, details?: Partial<Diagnostic>) => failAt(location, message, hint, details);
     if (/^@startuml$/i.test(line) && !opening && nodes.length === 0) {
       opening = location.line;
@@ -414,6 +422,25 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     }
     if (closing) return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
     const at = (offset: number) => ({ ...location, column: location.column + offset });
+    const anchored = readSequenceAnchorLine(line);
+    if (anchored && 'message' in anchored)
+      return rejectAnchor(at(anchored.column), anchored.message, anchored.hint, anchored.length);
+    if (anchored?.kind === 'duration') {
+      const { caption, from, to, toColumn } = anchored;
+      const label = caption && readInlineDisplay(caption.text, at(caption.column));
+      const path = append({ type: 'duration', from, to, label: label?.text ?? '' }, location);
+      sourceMap[path + '.from'] = location;
+      sourceMap[path + '.to'] = at(toColumn);
+      if (label) mapInlineDisplay(sourceMap, path + '.label', label);
+      continue;
+    }
+    const anchorAt = anchored && location;
+    if (anchored) {
+      if (anchored.body === line.length) return rejectAnchor(location, 'An anchor must prefix a message.',
+        'Write {start} caller -> worker: request.');
+      line = line.slice(anchored.body);
+      location = at(anchored.body);
+    }
     const markPaints = (path: string, origins: Partial<Record<'headerStyle' | 'style', number>>) => {
       for (const [slot, column] of Object.entries(origins)) sourceMap[`${path}.${slot}.background`] = at(column);
     };
@@ -439,6 +466,8 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       match = linked;
       messageLink = { link: parsed.link, location: at(prefix.opening) };
     }
+    if (anchorAt && !match) return rejectAnchor(anchorAt, 'A sequence anchor must prefix a message.',
+      'Use {start} caller -> worker: request; anchors do not prefix declarations, notes, frames or return directives.');
     const marker = !match && sequenceTypeMarker.exec(line);
     if (marker) {
       // The compact type marker supplies an authored location after the
@@ -1234,13 +1263,15 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         // UML 2.5.1 §17.4.4.1 ties creation to the receiving MessageEnd.
         // Keep the compact arrow style independent of the lifetime change.
         ...(lifecycle && { lifecycle }),
+        ...(anchored && { anchor: anchored.name }),
         ...(leftLoop && { selfLoopSide: 'left' as const }),
         ...(messageLink && { link: messageLink.link }),
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
         ...(alignment && { style: { text: { alignment: alignment.value } } }),
       };
-      const key = append(message, location);
+      const key = append(message, anchorAt ?? location);
       rememberMessage(message, key);
+      if (anchorAt) sourceMap[key + '.anchor'] = anchorAt;
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
       if (leftLoop) sourceMap[`${key}.selfLoopSide`] = messageAt(arrowColumns![0]);

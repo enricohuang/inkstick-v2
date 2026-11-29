@@ -226,6 +226,7 @@ const examples = new Map([
   ['sequence-lifeline-style-source', 'sequence-lifeline-style-source.ink'],
   ['sequence-durations', 'sequence-durations.json'],
   ['sequence-duration-appearance', 'sequence-duration-appearance.json'],
+  ['sequence-durations-source', 'sequence-durations-source.ink'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

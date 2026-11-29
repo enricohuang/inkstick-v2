@@ -962,6 +962,12 @@ wrap width and alignment within the measured column. Run
 `npm run examples -- sequence-duration-appearance`.
 [Sequence duration appearance](../examples/sequence-duration-appearance.json)
 
+In compact source, prefix a message with `{request}` to name its sending
+row. Write `{request} <-> {signed}: Authorization interval` on a separate
+line. PlantUML uses `!pragma teoz true` for this syntax. Inkstick accepts the
+pragma for portability. Run `npm run examples -- sequence-durations-source`.
+[Compact Sequence durations](../examples/sequence-durations-source.ink) · [PlantUML Sequence anchors and duration](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

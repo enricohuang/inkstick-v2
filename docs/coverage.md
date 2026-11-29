@@ -455,6 +455,8 @@ lower CSS roles and legacy aliases into stroke, caption and execution rules.
 message send rows, measured interval columns and logical-page continuation.
 [Sequence duration appearance](../examples/sequence-duration-appearance.json)
 sets caption typography independently from the interval stroke.
+[Compact Sequence durations](../examples/sequence-durations-source.ink)
+retain the physical locations of both named sending rows and interval ends.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.
