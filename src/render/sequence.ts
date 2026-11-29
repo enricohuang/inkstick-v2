@@ -330,17 +330,24 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const last = lifelines[lastIndex]!;
   const lastOffset = Math.max(last.width / 2 + margin + (creationInset ? rightSpace : 0), (rightLoops.get(lastIndex) ?? 0) + 50);
   if (creationInset) rightSpace = 0;
-  let leftSpace = 0;
   const previousWidth = last.x + lastOffset;
+  let leftSpace = 0;
+  // PlantUML Sequence “Incoming and outgoing messages” and “Short
+  // arrows” define the two forms of exterior route. Reserve their
+  // measured caption at the selected page edge. The route may attach
+  // to any displayed Lifeline, including an interior column.
+  // https://plantuml.com/sequence-diagram
   for (const { event, labelWidth } of measured) {
     const ends = [event.from, event.to];
     const external = ends.find((end): end is ExternalMessageEndpoint => typeof end !== 'string');
     const known = ends.find((end): end is string => typeof end === 'string');
     if (!external || known === undefined) continue;
     const line = lifelines[indices.get(known)!]!;
-    const outer = outward(external, line, labelWidth, messageLifecycle(event) === 'create');
-    if (external.side === 'left') leftSpace = Math.max(leftSpace, border - outer);
-    else rightSpace = Math.max(rightSpace, outer + border - previousWidth);
+    const left = external.side === 'left';
+    const reach = messageLifecycle(event) === 'create' ? headerReach(line, left) : 0;
+    const clearance = externalDistance(labelWidth) + reach + border + 16;
+    if (left) leftSpace = Math.max(leftSpace, clearance - lifelines[0]!.x);
+    else rightSpace = Math.max(rightSpace, clearance - lastOffset);
   }
   for (const line of lifelines) line.x += leftSpace;
   const width = Math.ceil(previousWidth + leftSpace + rightSpace);

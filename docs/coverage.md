@@ -467,7 +467,8 @@ retain their Lifeline selectors, caption text and nested source position.
 
 Compact [Sequence boundaries](../examples/sequence-boundaries.ink) support
 omitted ends, `[` and `]` edge markers and short `?` endpoints in both arrow
-directions. They lower to canonical external ends without extra Lifelines.
+directions. They lower to canonical external ends and reserve caption
+clearance at the selected edge without creating extra Lifelines.
 
 The compact [Sequence create directive](../examples/sequence-create-directive.ink)
 marks the next receiving message with a creation lifecycle and retains its arrow kind.

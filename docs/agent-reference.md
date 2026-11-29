@@ -1274,7 +1274,8 @@ and terminate it with `end ref`. Quote a Lifeline name with spaces.
 Omit an endpoint in `Desk ->` or `-> Desk` to connect to the drawing edge.
 Write `[` on the left or `]` on the right to mark that side explicitly.
 A `?` endpoint draws a short connection. The arrowhead still identifies
-which end receives the message.
+which end receives the message. Both forms reserve room at the selected
+edge for the measured caption.
 [Sequence boundaries](../examples/sequence-boundaries.ink) · [PlantUML incoming and outgoing messages](https://plantuml.com/sequence-diagram)
 
 ### PNG image maps
