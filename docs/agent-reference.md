@@ -767,6 +767,12 @@ canonical secondary label. Nested groups keep the enclosing call and
 numbering state. Run `npm run examples -- sequence-groups-source`.
 [Compact Sequence groups](../examples/sequence-groups-source.ink) · [PlantUML Sequence, Grouping message](https://plantuml.com/sequence-diagram)
 
+An activation written before the first message starts at the first
+interaction row. Later activation and deactivation use the nearest
+authored occurrence or named receiving row.
+Run `npm run examples -- sequence-initial-occurrence`.
+[Initial Sequence activation](../examples/sequence-initial-occurrence.json) · [PlantUML Sequence, Lifeline Activation and Destruction](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

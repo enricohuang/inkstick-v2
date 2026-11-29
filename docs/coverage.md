@@ -454,6 +454,8 @@ single ordered body with nested notes, messages, controls and groups.
 retain independent secondary text, brackets and passive links.
 [Compact Sequence groups](../examples/sequence-groups-source.ink)
 read nested group/end blocks and secondary headings with source locations.
+[Initial Sequence activation](../examples/sequence-initial-occurrence.json)
+uses the measured first interaction row for pre-message controls.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

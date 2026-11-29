@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Prepared receipt review",
+  "participants": [
+    { "id": "Desk", "label": "Receiving desk" },
+    { "id": "Tray", "label": "Review station" }
+  ],
+  "events": [
+    { "type": "activate", "participant": "Tray" },
+    {
+      "type": "group",
+      "label": "Prepared review",
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Verify the prepared receipt" }
+      ]
+    },
+    { "type": "deactivate", "participant": "Tray" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Return the signed receipt" }
+  ]
+}

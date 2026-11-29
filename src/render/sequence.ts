@@ -334,7 +334,11 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const paged = sequencePageBreaks(diagram.events).length > 0;
   const interactionTop = y, pageBreaks: SequencePageBoundary[] = [];
   let page = 0;
-  let lastOccurrenceY = defaultHeaderY + maximumHeaderHeight;
+  // PlantUML Sequence, “Lifeline Activation and Destruction”. Before
+  // any message or named receiving row, controls use the first measured
+  // interaction row after the participant heads.
+  // https://plantuml.com/sequence-diagram
+  let lastOccurrenceY = interactionTop;
   const closeSpan = (span: ExecutionSpan, at: number) => {
     span.end = Math.max(span.start, at);
     if (paged) span.endPage = page;
