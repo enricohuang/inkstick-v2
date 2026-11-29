@@ -13,6 +13,7 @@ import { actorGeometry, drawActor } from './actor.js';
 import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
+import { formatStereotypeLabel } from './stereotype-label.js';
 
 type Fragment = Extract<SequenceEvent, { type: 'fragment' }>;
 export interface SequencePageBoundary { y: number; title?: string }
@@ -32,6 +33,9 @@ interface Lifeline {
   headerHeight: number;
   label: string[];
   captionRows?: CaptionRow[];
+  stereotypes?: string[];
+  stereotypeRows?: CaptionRow[];
+  stereotypePosition?: 'bottom';
   start: number;
   end: number;
   destroyedAt?: number;
@@ -115,6 +119,8 @@ export function layoutSequence(diagram: SequenceDiagram, options: RenderOptions 
   return placeSequence(diagram, getDiagramRenderingBackend(diagram, options).text);
 }
 
+const stereotypeSize = 15;
+
 function* rowsIn(events: readonly SequenceEvent[]): Generator<Message | SequenceNote> {
   for (const event of events) {
     if (event.type === 'message' || event.type === 'note') yield event;
@@ -149,12 +155,23 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const lifelines = participants.map<Lifeline>(participant => {
     const captions = measureCaptionRows(participant.label ?? participant.id, 220, text);
     const label = captions.map(row => row.text);
-    const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + 30));
+    // PlantUML Sequence, “Stereotypes and Spots”. Measure each visible
+    // stereotype at its own size and 210 px wrap width. These rows
+    // reserve space in both the linked header and footbox.
+    // https://plantuml.com/sequence-diagram
+    const stereotypes = diagram.view?.stereotypes === false ? []
+      : (participant.stereotypes ?? []).flatMap(value => measureCaptionRows(formatStereotypeLabel(value), 210, text, stereotypeSize, undefined, false));
+    const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + 30),
+      ...stereotypes.map(row => (row.width ?? text.measure(row.text, stereotypeSize)) + 30));
     const headerY = firstHeaderY;
-    const headerHeight = captionRowsHeight(captions) + (participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22);
+    const headerHeight = captionRowsHeight(captions) + captionRowsHeight(stereotypes) +
+      (participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22);
     return {
       participant, width, headerY, headerHeight, label, x: 0, start: headerY + headerHeight, end: 0,
       ...(captions.some(row => row.height !== undefined) && { captionRows: captions }),
+      ...(stereotypes.length && { stereotypes: stereotypes.map(row => row.text) }),
+      ...(stereotypes.some(row => row.height !== undefined) && { stereotypeRows: stereotypes }),
+      ...(diagram.view?.stereotypePosition === 'bottom' && { stereotypePosition: 'bottom' }),
     };
   });
   const indices = new Map(lifelines.map(({ participant }, index) => [participant.id, index]));
@@ -587,10 +604,18 @@ function participantHeader(canvas: DrawingSurface, line: Lifeline, y: number, ke
     else canvas.rectangle(area.x, y, area.width, area.height, key);
     let captionTop = y + (actor ? actorGeometry.labelTop : 11);
     const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
+    const stereotypes: CaptionRow[] = line.stereotypeRows ?? line.stereotypes?.map(text => ({ text })) ?? [];
+    let stereotypeTop = y + (actor ? actorGeometry.labelTop : 10);
+    if (line.stereotypePosition === 'bottom') stereotypeTop += captionRowsHeight(rows);
+    else captionTop += captionRowsHeight(stereotypes);
     const alignment = line.participant.style?.text?.alignment ?? 'center';
     const x = alignment === 'center' ? line.x : captionAnchor(line.x,
       Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
     canvas.withLinkSurface(actor ? undefined : defaultNodeBackground, () => {
+      for (const row of stereotypes) {
+        canvas.text(row.text, line.x, stereotypeTop, stereotypeSize);
+        stereotypeTop += row.height ?? LINE_HEIGHT;
+      }
       for (const row of rows) {
         canvas.text(row.text, x, captionTop, undefined, alignment, { structured: row.structured });
         captionTop += row.height ?? LINE_HEIGHT;

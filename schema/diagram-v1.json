@@ -1339,6 +1339,44 @@
                 "minimum": -2147483647,
                 "maximum": 2147483647
               },
+              "stereotypes": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 8000
+                        },
+                        "label": {
+                          "type": "string",
+                          "maxLength": 8000
+                        },
+                        "delimiters": {
+                          "type": "string",
+                          "enum": [
+                            "guillemet",
+                            "angle",
+                            "none"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
               "style": {
                 "type": "object",
                 "properties": {
@@ -6035,6 +6073,16 @@
           "enum": [
             "show",
             "hide"
+          ]
+        },
+        "stereotypes": {
+          "type": "boolean"
+        },
+        "stereotypePosition": {
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom"
           ]
         }
       },

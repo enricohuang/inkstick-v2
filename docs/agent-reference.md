@@ -715,6 +715,13 @@ after a quoted participant's alias and before its URL. The first
 declaration sets the rank. Run `npm run examples -- sequence-participant-order-source`.
 [Compact participant ordering](../examples/sequence-participant-order-source.ink) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
 
+Set a participant's `stereotypes` to ordered strings or typed display
+labels with `name`, optional `label` and `delimiters`. The captions appear
+above the participant name by default. Set `view.stereotypePosition` to
+`"bottom"` to place them below, or `view.stereotypes` to `false` to hide
+them. Run `npm run examples -- sequence-participant-stereotypes`.
+[Sequence participant stereotypes](../examples/sequence-participant-stereotypes.json) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to

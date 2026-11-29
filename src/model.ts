@@ -429,6 +429,7 @@ export const ParticipantSchema = z.strictObject({
   link: HyperlinkSchema.optional(),
   kind: z.enum(participantKinds).default('participant'),
   order: z.number().int().min(-2147483647).max(2147483647).optional(),
+  stereotypes: z.array(StereotypeSchema).min(1).optional(),
   style: sequenceCaptionStyle.optional(),
 });
 export type Participant = z.infer<typeof ParticipantSchema>;
@@ -533,6 +534,7 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
 ]));
 export const SequenceViewSchema = z.strictObject({
   footbox: z.boolean().optional(), unlinked: z.enum(['show', 'hide']).optional(),
+  stereotypes: z.boolean().optional(), stereotypePosition: z.enum(['top', 'bottom']).optional(),
 }).meta({ id: 'SequenceView' });
 export type SequenceView = z.infer<typeof SequenceViewSchema>;
 export const SequenceSchema = z.strictObject({

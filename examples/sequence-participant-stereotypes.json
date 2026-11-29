@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "view": { "stereotypePosition": "bottom" },
+  "participants": [
+    { "id": "Desk", "kind": "actor", "label": "Dispatch clerk", "stereotypes": ["sender"] },
+    {
+      "id": "Register", "label": "Stock register",
+      "stereotypes": [{ "name": "warehouseRecords", "label": "warehouse records", "delimiters": "angle" }, "receiver"]
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Register", "label": "Enter the checked count" },
+    { "type": "page-break", "title": "Receipt recorded" },
+    { "type": "message", "kind": "reply", "from": "Register", "to": "Desk", "label": "Release the shipment receipt" }
+  ]
+}

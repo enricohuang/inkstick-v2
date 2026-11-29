@@ -5,6 +5,7 @@ import type { BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagram, TextColor
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
+import { formatStereotypeLabel } from './stereotype-label.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
@@ -115,12 +116,7 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;
     const suffix = node.templateParameters && templateDisplay === 'inline' ? '<' + templateCaption(node) + '>' : '';
     const caption = (node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label) + suffix;
-    const explicitLabels = node.stereotypes?.map(value => {
-      if (typeof value === 'string') return `«${value}»`;
-      const label = value.label ?? value.name;
-      if (value.delimiters === 'none') return label;
-      return value.delimiters === 'angle' ? `<<${label}>>` : `«${label}»`;
-    });
+    const explicitLabels = node.stereotypes?.map(formatStereotypeLabel);
     if (interfaceSymbol(node)) return measureInterfaceSymbol(node, caption, text, explicitLabels);
     // UML 2.5.1 §9.8.4 uses an underlined instance heading. Layout still
     // measures the text and keeps the class-like label separate from the ID.
