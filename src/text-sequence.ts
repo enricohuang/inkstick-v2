@@ -1,6 +1,8 @@
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
-import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
+import { mapInlineDisplay, readInlineDisplay, type InlineDisplay } from './text-display.js';
+import { sequenceGroupCaption, sequenceGroupOpener } from './text-sequence-group-labels.js';
+import { selectsCreole } from './display-text.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
 import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
 import { readSequenceNumbering } from './text-sequence-numbering.js';
@@ -118,7 +120,8 @@ interface PendingCreation {
   participant: string;
   location: SourceLocation;
 }
-interface SourceFrame {
+interface SourceOperandFrame {
+  kind: 'fragment';
   event: Fragment;
   path: string;
   location: SourceLocation;
@@ -126,6 +129,13 @@ interface SourceFrame {
   creation?: PendingCreation;
   entry?: OperandEntry;
 }
+interface SourceGroupFrame {
+  kind: 'group';
+  event: Extract<SequenceEventInput, { type: 'group' }>;
+  path: string;
+  location: SourceLocation;
+}
+type SourceFrame = SourceOperandFrame | SourceGroupFrame;
 
 // PlantUML Sequence “Grouping message”, https://plantuml.com/sequence-diagram.
 // Lower nested authored regions into the same ordered operands as canonical
@@ -142,9 +152,21 @@ function replyEndpoint(endpoint: MessageEndpoint): MessageEndpoint {
 
 function executionFlow(events: readonly SequenceEventInput[]): unknown[] {
   return events.flatMap<unknown>(event => {
+    if (event.type === 'group') return executionFlow(event.events);
     if (event.type === 'fragment') return [event.operands.map(operand => executionFlow(operand.events))];
     return event.type === 'activate' || event.type === 'deactivate' || event.type === 'destroy' ? [event] : [];
   });
+}
+
+function firstSourceFragment(events: readonly SequenceEventInput[], parent = 'events'): string | undefined {
+  for (const [index, event] of events.entries()) {
+    const path = parent + '.' + index;
+    if (event.type === 'fragment') return path;
+    if (event.type === 'group') {
+      const fragment = firstSourceFragment(event.events, path + '.events');
+      if (fragment) return fragment;
+    }
+  }
 }
 
 function displayExecutionWarning(lines: readonly string[], location: SourceLocation): Diagnostic {
@@ -167,13 +189,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const ordinary = readSequence(lines, 'operand');
   const displayed = readSequence(lines, 'display');
   if (!displayed.ok || displayed.input.type !== 'sequence') return ordinary;
-  const firstFrame = displayed.input.events.findIndex(event => event.type === 'fragment');
-  if (firstFrame < 0) return ordinary;
+  const firstFrame = firstSourceFragment(displayed.input.events);
+  if (!firstFrame) return ordinary;
   if (ordinary.ok && ordinary.input.type === 'sequence' && displayed.input.executionOrder !== 'display' &&
       JSON.stringify(executionFlow(ordinary.input.events)) === JSON.stringify(executionFlow(displayed.input.events))) return ordinary;
   if (displayed.input.executionOrder === 'display') return displayed;
 
-  const location = displayed.sourceMap[`events.${firstFrame}`] ?? displayed.sourceMap.$!;
+  const location = displayed.sourceMap[firstFrame] ?? displayed.sourceMap.$!;
   return {
     ...displayed, input: { ...displayed.input, executionOrder: 'display' },
     sourceMap: { ...displayed.sourceMap, executionOrder: location },
@@ -245,9 +267,16 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
 
   const append = (event: SequenceEventInput, location: SourceLocation): string => {
     const frame = frames.at(-1);
-    const operand = frame ? frame.event.operands.length - 1 : 0;
-    const bucket = frame ? frame.event.operands[operand]!.events : events;
-    const parent = frame ? `${frame.path}.operands.${operand}.events` : 'events';
+    let bucket = events;
+    let parent = 'events';
+    if (frame?.kind === 'fragment') {
+      const operand = frame.event.operands.length - 1;
+      bucket = frame.event.operands[operand]!.events;
+      parent = `${frame.path}.operands.${operand}.events`;
+    } else if (frame) {
+      bucket = frame.event.events;
+      parent = frame.path + '.events';
+    }
     const path = parent + '.' + bucket.length;
     bucket.push(event);
     sourceMap[parent] ??= location;
@@ -277,11 +306,12 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   let autoactivate = false;
   let numbering: boolean | undefined;
   let hasNumberingControl = false;
+  let groupCreole = false;
   let pendingCreation: PendingCreation | undefined;
   const duplicateCreation = (location: SourceLocation, pending: PendingCreation) => failAt(location,
     'A create directive already awaits its receiving message.',
     `Send the first message to ${pending.participant} before declaring another creation.`);
-  const finishCreationOperand = (frame: SourceFrame) => {
+  const finishCreationOperand = (frame: SourceOperandFrame) => {
     // A new operand starts with the enclosing request. A request
     // introduced inside the completed operand needs a receiver there.
     const unfinished = pendingCreation;
@@ -290,7 +320,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       'A create directive has no receiving message in this operand.', 'Place the receiving message before the operand ends.');
   };
   let activeExecutions = new Map<string, number>();
-  const restoreOperand = (frame: SourceFrame, sibling: boolean) => {
+  const restoreOperand = (frame: SourceOperandFrame, sibling: boolean) => {
     if (!frame.entry) return;
     activeCalls = [...frame.entry.calls];
     activeExecutions = new Map(frame.entry.executions);
@@ -304,12 +334,13 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     if (depth) activeExecutions.set(participant, depth);
     else activeExecutions.delete(participant);
     for (const frame of frames) {
+      if (frame.kind === 'group') continue;
       const balance = (frame.executions.get(participant) ?? 0) + delta;
       if (balance) frame.executions.set(participant, balance);
       else frame.executions.delete(participant);
     }
   };
-  const endOperandExecutions = (frame: SourceFrame) => {
+  const endOperandExecutions = (frame: SourceOperandFrame) => {
     if (!frame.executions.size || mode === 'operand') return;
     // One unbalanced operand exposes the source's displayed execution
     // order for the drawing. Anchor that choice at the outermost group.
@@ -872,6 +903,46 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         }
         continue;
       }
+      const group = sequenceGroupOpener.exec(line);
+      if (group) {
+        if (frames.length >= 20) return fail('Message groups/fragments may nest at most 20 levels.');
+        const start = group.indices![1]?.[0] ?? line.length;
+        const heading = sequenceGroupCaption(group[1] ?? '');
+        const label = readInlineDisplay(heading.label, at(start));
+        const secondary = heading.opener === undefined ? undefined
+          : readInlineDisplay(heading.secondary, at(start + heading.opener + 1));
+        // A double-bracket source suffix can supply one bracket of a
+        // link as the visible group enclosure. Detect markup in that
+        // complete display caption while preserving the inner payload.
+        if (secondary?.text.startsWith('[') && !secondary.text.startsWith('[[')) {
+          groupCreole ||= selectsCreole({ label: '[' + secondary.text + ']' });
+        }
+        const event: SourceGroupFrame['event'] = {
+          type: 'group', label: label.text, events: [],
+          ...(secondary && { secondaryLabel: secondary.text, secondaryLabelNotation: 'bracketed' }),
+        };
+        const path = append(event, location);
+        const mapHeading = (field: 'label' | 'secondaryLabel', display: InlineDisplay) => {
+          const target = path + '.' + field;
+          sourceMap[target] = display.location;
+          display.rows.forEach((row, index) => {
+            const displayColumns = display.columns[index]!;
+            sourceMap[`${target}.$display.${index}`] = { ...row, displayColumns,
+              displayOrigins: displayColumns.map((column, offset) => ({ offset, length: 1, location: { ...row, column } })),
+            };
+          });
+        };
+        mapHeading('label', label);
+        if (secondary) {
+          mapHeading('secondaryLabel', secondary);
+          sourceMap[path + '.secondaryLabelNotation'] = at(start + heading.opener!);
+        }
+        // Groups keep an ordered event list and leave enclosing call and
+        // lifetime context intact across the visible frame.
+        frames.push({ kind: 'group', event, path, location });
+        interactionAnchor = true;
+        continue;
+      }
       const open = openFrame.exec(line);
       if (open) {
         if (frames.length >= 20) return fail('Combined fragments may nest at most 20 levels.',
@@ -894,13 +965,13 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           calls: [...activeCalls], executions: new Map(activeExecutions), message: lastMessage,
           participants: previousMessageParticipants,
         } : undefined;
-        frames.push({ event, path, location, executions: new Map(), creation: pendingCreation, entry });
+        frames.push({ kind: 'fragment', event, path, location, executions: new Map(), creation: pendingCreation, entry });
         continue;
       }
       const operand = nextOperand.exec(line);
       if (operand) {
         const frame = frames.at(-1);
-        if (!frame) return fail('else requires an open combined fragment.', 'Place else inside a combined fragment.');
+        if (frame?.kind !== 'fragment') return fail('else requires an open combined fragment.', 'Place else inside a combined fragment.');
         const creationError = finishCreationOperand(frame);
         if (creationError) return creationError;
         endOperandExecutions(frame);
@@ -930,10 +1001,12 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       if (close && !/^(?:ref|note)$/i.test(close[1] ?? '')) {
         const frame = frames.at(-1);
         if (!frame) return fail('end requires an open combined fragment.', 'Open a combined fragment before closing it.');
-        const creationError = finishCreationOperand(frame);
-        if (creationError) return creationError;
-        endOperandExecutions(frame);
-        restoreOperand(frame, false);
+        if (frame.kind === 'fragment') {
+          const creationError = finishCreationOperand(frame);
+          if (creationError) return creationError;
+          endOperandExecutions(frame);
+          restoreOperand(frame, false);
+        }
         frames.pop();
         continue;
       }
@@ -1047,7 +1120,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         // OMG UML 2.5.1 §§17.4.3.4 and 17.4.4.2.
         activeExecutions.delete(destroyed);
         activeCalls = activeCalls.filter(call => call.participant !== destroyed);
-        for (const frame of frames) frame.executions.delete(destroyed);
+        for (const frame of frames) if (frame.kind === 'fragment') frame.executions.delete(destroyed);
       }
       interactionAnchor = true;
       const message: SourceMessage = {
@@ -1156,6 +1229,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     }, lines)] };
   }
   for (const frame of [...frames].reverse()) {
+    if (frame.kind === 'group') continue;
     const creationError = finishCreationOperand(frame);
     if (creationError) return creationError;
   }
@@ -1165,7 +1239,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
   const documentStyle = pageStyles.finish('sequence', annotations.fields, exportOptions);
   const angleLabels = documentStyle.stereotypeDelimiters === 'angle';
-  for (const frame of frames) endOperandExecutions(frame);
+  for (const frame of frames) if (frame.kind === 'fragment') endOperandExecutions(frame);
   if (sourceMap.executionOrder) sourceWarnings.unshift(displayExecutionWarning(lines, sourceMap.executionOrder));
   const warnings = sourceWarnings.flatMap(warning => {
     const resolved = typeof warning === 'function' ? warning(angleLabels) : warning;
@@ -1173,8 +1247,10 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   });
   const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, warnings, frames.reverse().map(({ event, path, location }) =>
     withSourceContext({
-      severity: 'warning', code: 'sequence-implicit-fragment-end', path, location,
-      message: `The ${event.operator} fragment closes implicitly at the diagram end.`,
+      severity: 'warning', code: event.type === 'group' ? 'sequence-implicit-group-end' : 'sequence-implicit-fragment-end',
+      path, location,
+      message: event.type === 'group' ? 'The visual group closes implicitly at the diagram end.'
+        : `The ${event.operator} fragment closes implicitly at the diagram end.`,
       hint: 'Add an explicit end for each open visual block before appending more messages.',
     }, lines)));
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
@@ -1237,6 +1313,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     ...(view && { view }),
     ...(umlVersion !== undefined && { umlVersion }),
     ...(numbering !== undefined && { numbering }),
+    ...(groupCreole && { textFormat: 'creole' }),
     ...(sourceMap.emptyView && { emptyView: true }),
     ...(sourceMap.executionOrder && { executionOrder: 'display' }),
   };

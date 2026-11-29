@@ -197,6 +197,7 @@ const examples = new Map([
   )],
   ['sequence-groups', 'sequence-groups.json'],
   ['sequence-group-labels', 'sequence-group-labels.json'],
+  ['sequence-groups-source', 'sequence-groups-source.ink'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

@@ -761,6 +761,12 @@ caption. A string in the builder's third argument sets a plain caption.
 group entry. Run `npm run examples -- sequence-group-labels`.
 [Sequence group headings](../examples/sequence-group-labels.json) · [PlantUML Sequence, Secondary group label](https://plantuml.com/sequence-diagram)
 
+In compact source, open a group with `group Parcel handoff [Receipt checks]`
+and close it with `end`. A trailing bracketed caption becomes the
+canonical secondary label. Nested groups keep the enclosing call and
+numbering state. Run `npm run examples -- sequence-groups-source`.
+[Compact Sequence groups](../examples/sequence-groups-source.ink) · [PlantUML Sequence, Grouping message](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

@@ -20,6 +20,7 @@ import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { applyClassifierLabels, readClassifierLabels, type ClassifierLabel } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifiedClassArrow, qualifierCaptionPattern } from './text-qualified-association.js';
+import { sequenceGroupOpener } from './text-sequence-group-labels.js';
 import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-ports.js';
 import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMemberHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
@@ -205,7 +206,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     // A boundary message can put its URL immediately after the arrow.
     // PlantUML “Links in sequence diagram”, https://plantuml.com/link.
-    const qualifier = !link && qualifierOpening.test(value) && !implicitSequenceLinkEnd.test(value);
+    // An isolated group heading may begin with a square bracket too.
+    // An actual relationship still participates in structural detection.
+    const qualifier = !link && !sequenceGroupOpener.test(value)
+      && qualifierOpening.test(value) && !implicitSequenceLinkEnd.test(value);
     if (link?.leftCaption || link?.rightCaption || hasQualifiers(link) || qualifier ||
         /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }
