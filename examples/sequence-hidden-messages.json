@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Receipt handoff",
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 7 },
+    { "type": "message", "id": "review", "from": "Desk", "to": "Tray", "label": "Verify the signed receipt", "anchor": "requested", "style": { "hidden": true } },
+    { "type": "page-break", "title": "Filing" },
+    { "type": "message", "id": "reply", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Return the issued receipt", "anchor": "issued" },
+    { "type": "duration", "from": "requested", "to": "issued", "label": "Authorization interval" },
+    { "type": "message", "id": "end", "from": "Desk", "to": "Tray", "lifecycle": "destroy", "label": "Close the temporary tray", "style": { "hidden": true } }
+  ]
+}

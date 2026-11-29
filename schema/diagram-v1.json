@@ -7120,6 +7120,9 @@
                   "minimum": 0,
                   "maximum": 3
                 },
+                "hidden": {
+                  "type": "boolean"
+                },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
                 }

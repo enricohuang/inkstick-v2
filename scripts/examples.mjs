@@ -236,6 +236,7 @@ const examples = new Map([
   ['sequence-bidirectional-source', 'sequence-bidirectional-source.ink'],
   ['sequence-half-heads-source', 'sequence-half-heads-source.ink'],
   ['sequence-message-decorations-source', 'sequence-message-decorations-source.ink'],
+  ['sequence-hidden-messages', 'sequence-hidden-messages.json'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

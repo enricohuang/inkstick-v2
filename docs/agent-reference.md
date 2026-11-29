@@ -1022,6 +1022,12 @@ two-headed and half-headed arrows. A letter within a participant name stays
 part of that name. Run `npm run examples -- sequence-message-decorations-source`.
 [Compact Sequence message decorations](../examples/sequence-message-decorations-source.ink) · [PlantUML Sequence arrow styles](https://plantuml.com/sequence-diagram)
 
+Set `style.hidden: true` on a message to omit its line, heads and caption.
+The measured row still reserves space and advances active numbering. Its
+anchors still resolve across pages, and a destruction still ends the
+receiver’s lifeline. Run `npm run examples -- sequence-hidden-messages`.
+[Sequence hidden messages](../examples/sequence-hidden-messages.json) · [OMG UML 2.5.1 §§17.4.3.2–17.4.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

@@ -960,6 +960,11 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const lifetime = change ? ` data-lifecycle="${change}"` : '';
     const number = 'numberLabel' in row && row.numberLabel !== undefined ? ` data-number="${escapeXml(row.numberLabel)}"` : '';
     canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${sourceMark}${wings}${receive}${lifetime}${number}`, () => {
+      // Visibility changes paint after measuring the authored Message.
+      // UML 2.5.1 §§17.4.3.2–17.4.3.4 define the ends and occurrences
+      // independently of the arrow, including a destruction on the lifeline.
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      if (event.style?.hidden) return;
       drawSequenceArrow(canvas, event, points, ends, `message-${index}`, renderer);
       let top = labelTop;
       // SVG 2 §13.8 paints the page-colored outline behind the glyphs.
@@ -971,7 +976,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
         else canvas.text(caption.text, labelAnchor, top, messageFont, alignment, { structured: caption.structured, halo: true });
         top += caption.height ?? LINE_HEIGHT;
       }
-    }, event.link);
+    }, event.style?.hidden ? undefined : event.link);
   }
 }
 
