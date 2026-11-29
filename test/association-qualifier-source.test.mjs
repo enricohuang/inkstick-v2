@@ -53,7 +53,10 @@ test('selects written directions independently of stable endpoints and preserves
     assert.deepEqual(edge.layout, { direction });
     assert.deepEqual([edge.from, edge.to], ['Depot', 'Route']);
   }
-  assert.deepEqual(relation('Depot [bay] ---> Route').layout, { direction: 'down', priority: 'normal' });
+  const longer = compileText(program('Depot [bay] ---> Route'));
+  assert.ok(longer.ok);
+  assert.deepEqual(longer.input.edges[0].layout, { direction: 'down', priority: 'normal', length: 3 });
+  assert.deepEqual(longer.sourceMap['edges.0.layout.length'], { line: 3, column: 13 });
   assert.deepEqual(relation('Depot [bay] <-r- Route').layout, { direction: 'left' });
 });
 

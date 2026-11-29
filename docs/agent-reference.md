@@ -171,6 +171,15 @@ clearance. The model keeps the original endpoints in each direction.
 Run `npm run examples -- graph-logical-length`.
 [Logical relationship lengths](../examples/graph-logical-length.json)
 
+In compact Class and Object source, `#`, `+`, `x`, `^` and the outward
+braces name square, circled-plus, cross, triangle and crow-foot ends. A
+compound such as `Archive ^--* Inspector` preserves the written order.
+Simple inheritance, realization and whole-part arrows retain their
+semantic roles. A dot in a mixed shaft requests the dashed default.
+Count the shaft characters on both sides of any style options to find
+the logical length. Run `npm run examples -- class-compound-endpoints`.
+[Class compound endpoints](../examples/class-compound-endpoints.ink) · [PlantUML Class relationship syntax](https://plantuml.com/class-diagram)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

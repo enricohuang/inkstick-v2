@@ -89,6 +89,7 @@ const exampleEntries = [
   ['graph-named-ends', 'graph-named-ends.json'],
   ['graph-extended-ends', 'graph-extended-ends.json'],
   ['graph-logical-length', 'graph-logical-length.json'],
+  ['class-compound-endpoints', 'class-compound-endpoints.ink'],
   ['graph-arrow-css', 'graph-arrow-css.ink'],
   ['registered-font-port', registeredPortExample],
   ['registered-font-classifier-source', registeredClassifierSourceExample],

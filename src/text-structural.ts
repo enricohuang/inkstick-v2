@@ -66,6 +66,7 @@ const qualifiedRelationship = new RegExp(
   `(?<right>${simpleEndpoint})${relationshipTail}`, 'id',
 );
 const possibleArrowOptions = new RegExp('^' + endpoint + '\\s+' + classArrowStart + '(\\[)', 'd');
+const malformedClassArrow = new RegExp('^' + endpoint + String.raw`\s+([-.*o#x+{}^<>|]+)(?=\s)`, 'd');
 const decoratedQualifierArrow = new RegExp('^' + simpleEndpoint + '\\s+' + qualifierCaptionPattern +
   '\\s+(' + classArrowStart + '\\[)', 'd');
 const misplacedLinkClass = new RegExp('^' + endpoint + '\\s+' + plainClassArrow + '\\s+(?=<<)');
@@ -895,6 +896,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         });
       }
       const relation = qualifiedRelation ?? classRelationship(arrow);
+      const classEnds = type === 'class' || type === 'object';
+      const arrowLocation = { ...location, column: firstArrowColumn };
+      if (!classEnds && (relation.endNotation || relation.navigation)) return fail(
+        'The named arrow ends are outside this compact source reader.',
+        'Use canonical endNotation and navigation for a graphical relationship in this family.',
+        { code: 'text-unsupported', location: arrowLocation },
+      );
+      if (relation.length > 8000) return fail('Relationship shaft exceeds the 8000-character limit.',
+        'Use 8000 or fewer shaft characters, or specify an explicit placement direction.',
+        { code: 'text-unsupported', location: arrowLocation });
       const delimited = (name: string) => name.startsWith('[') || name.startsWith('"') || useCaseEndpointKind(name) !== undefined;
       const elementName = (name: string) => name.startsWith('"') ? sourceIdentity(name) : delimited(name) ? name.slice(1, -1) : name;
       // PlantUML State “Start/End state”. The same token is initial at
@@ -910,7 +921,6 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         ? readRelationshipCaption(fields.label, labelAt, !fields.leftCaption && !fields.rightCaption) : undefined;
       let label = caption?.label.text ?? fields.label?.replace(/^<<([^<>]+)>>$/, '«$1»');
       const start = { ...location, column: location.column + columns.left![0] };
-      const arrowLocation = { ...location, column: firstArrowColumn };
       const end = { ...location, column: location.column + columns.right![0] };
       if (leftData) dataAttachments.push({ id: leftData, at: start });
       if (rightData) dataAttachments.push({ id: rightData, at: end });
@@ -933,9 +943,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // Canonical shaft style records the solid stroke independently.
       let kind = relation.kind;
       let line: 'solid' | 'dashed' | undefined;
+      if (classEnds && relation.dotted && ['association', 'aggregation', 'composition'].includes(kind)) line = 'dashed';
       const packageView = type === 'package' && (kind === 'association' || kind === 'directed-association') &&
         nodes[ids.get(left)!]?.kind === 'package' && nodes[ids.get(right)!]?.kind === 'package';
-      const navigation = packageView && kind === 'directed-association' ? relation.reverse ? 'source' : 'target' : undefined;
+      const navigation = packageView && kind === 'directed-association' ? relation.reverse ? 'source' : 'target' : relation.navigation;
       if (packageView) {
         // PlantUML Deployment “Linking or arrow” uses description ends.
         // Preserve the written Package order. The mark selects its view end.
@@ -993,19 +1004,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (captions.length) endCaptions.set(edges.length, captions);
       const key = `edges.${edges.length}`;
       const explicitDirection = qualifiedRelation?.placement;
+      const length = !explicitDirection && left !== right && relation.length > 2 ? relation.length : undefined;
+      const shaftPaint = arrowOptions?.paint.line === 'solid' && classEnds && relation.dotted
+        ? { ...arrowOptions.paint, line: 'dashed' as const } : arrowOptions?.paint;
       const edge: DiagramEdge = {
         from: reverse ? right : left,
         to: reverse ? left : right,
         kind, ...(label !== undefined && { label }),
         ...((line || arrowOptions || (suffixPaint && Object.keys(suffixPaint.style).length)) &&
-          { style: { ...(line && { line }), ...arrowOptions?.paint, ...suffixPaint?.style } }), ...transition,
+          { style: { ...(line && { line }), ...shaftPaint, ...suffixPaint?.style } }), ...transition,
         ...(labelDirection && { labelDirection }),
         ...(navigation && { navigation }),
+        ...(relation.endNotation && { endNotation: relation.endNotation }),
         ...(relationshipUrl && { link: relationshipUrl.link }),
         ...(classes && { styleClasses: classes.names }),
         ...(showKindLabel !== undefined && { showKindLabel }),
         layout: explicitDirection ? { direction: explicitDirection }
-          : { direction: qualified && left === right ? 'right' : direction, priority: 'normal' },
+          : { direction: qualified && left === right ? 'right' : direction, priority: 'normal', ...(length && { length }) },
       };
       for (const [field, end] of [['leftQualifier', reverse ? 'target' : 'source'], ['rightQualifier', reverse ? 'source' : 'target']] as const) {
         const token = fields[field];
@@ -1023,6 +1038,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[key] = location;
       sourceMap[key + '.kind'] = packageView ? arrowLocation : location;
       if (navigation) sourceMap[key + '.navigation'] = arrowLocation;
+      if (relation.endNotation) sourceMap[key + '.endNotation'] = arrowLocation;
       sourceMap[`${key}.from`] = reverse ? end : start;
       sourceMap[`${key}.to`] = reverse ? start : end;
       if (classes) {
@@ -1030,7 +1046,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         for (const [index, offset] of classes.offsets.entries())
           sourceMap[`${key}.styleClasses.${index}`] = { ...location, column: location.column + offset };
       }
-      if (packageView && line) sourceMap[key + '.style'] = sourceMap[key + '.style.line'] = arrowLocation;
+      if ((packageView || classEnds) && line) sourceMap[key + '.style'] = sourceMap[key + '.style.line'] = arrowLocation;
       if (arrowOptions) {
         sourceMap[key + '.style'] = arrowLocation;
         if (line) sourceMap[key + '.style.line'] = arrowLocation;
@@ -1059,6 +1075,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (caption?.direction) sourceMap[`${key}.labelDirection`] = caption.direction.location;
       if (type === 'state' || type === 'package') for (const field of ['trigger', 'guard', 'effect']) sourceMap[`${key}.${field}`] = location;
       sourceMap[`${key}.layout`] = sourceMap[`${key}.layout.direction`] = sourceMap[`${key}.layout.priority`] = arrowLocation;
+      if (length) sourceMap[key + '.layout.length'] = arrowLocation;
       continue;
     }
 
@@ -1081,6 +1098,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
     if (/^(?:diagram\s+|class\s+.+\{|package\s+|interface\s+|enum\s+|!)/i.test(value)) {
       return fail('This statement is outside the supported structural text subset.', 'Use Class names, optional display labels and a plain structural relationship.', { code: 'text-unsupported' });
+    }
+    if (type === 'class' || type === 'object') {
+      const malformed = malformedClassArrow.exec(value);
+      if (malformed && /[-.]/.test(malformed[1]!)) return fail('Expected a graph relationship arrow.',
+        'Use one head per end, with dashes or dots between the heads.',
+        { location: { ...location, column: location.column + malformed.indices![1]![0] } });
     }
     const name = /^(?:class|object|interface|enum|datatype|node|artifact)\b/i.exec(value);
     const misplaced = misplacedLinkClass.exec(value);
@@ -1185,6 +1208,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // displayed inheritance name keeps its own role.
     // https://plantuml.com/class-diagram#label-on-relations
     const displayOnly = ['dependency', 'realization', 'generalization'].includes(edge.linkNotation ?? edge.kind) ||
+      edge.endNotation?.source === 'generalization' || edge.endNotation?.target === 'generalization' ||
       (type === 'package' && (endpointOwner(edge.from)?.kind === 'package' || endpointOwner(edge.to)?.kind === 'package'));
     for (const { end, caption } of captions) assignStructuralEndCaption(edge, end, caption, displayOnly, `edges.${index}`, sourceMap);
   }

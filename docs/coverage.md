@@ -111,6 +111,9 @@ view markers, endpoint paint and native model preservation.
 endpoint catalogue's square, round, crow-foot, barred and half-arrow glyphs.
 [Logical relationship lengths](../examples/graph-logical-length.json)
 show measured rank separation and retained endpoint direction.
+[Class compound endpoints](../examples/class-compound-endpoints.ink)
+show compact view aliases, two named heads, literal display roles and a
+mixed shaft with its logical length.
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,
