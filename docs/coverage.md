@@ -483,6 +483,8 @@ select shaft color, dash and visibility while retaining source positions.
 lower receiving-head pixel shifts while retaining semantic message direction.
 [Sequence caption sides](../examples/sequence-caption-sides.json)
 place measured captions above or below the complete shaft across logical pages.
+[Compact Sequence response captions](../examples/sequence-response-captions.ink)
+apply the final response setting to reversed messages and their compact returns.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

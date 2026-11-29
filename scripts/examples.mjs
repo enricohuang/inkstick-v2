@@ -240,6 +240,7 @@ const examples = new Map([
   ['sequence-arrow-options', 'sequence-arrow-options.ink'],
   ['sequence-slant-source', 'sequence-slant-source.ink'],
   ['sequence-caption-sides', 'sequence-caption-sides.json'],
+  ['sequence-response-captions', 'sequence-response-captions.ink'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

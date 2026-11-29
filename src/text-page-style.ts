@@ -37,6 +37,8 @@ const dividerSkinKey = /^(sequence)?divider(fontcolor|fontsize|fontstyle|fontnam
 const lifelineSkinKey = /^(sequence)?lifeline(backgroundcolor|bordercolor|borderthickness|linestyle|strategy)$/i;
 const delaySkinKey = /^(sequence)?delay(fontcolor|fontsize|fontstyle|fontname)$/i;
 const flatSequenceSkin = /^skinparam(?:locked)?\s+((?:sequence)?(?:divider|lifeline|delay)[a-z]+)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const responseCaptionSkin = /^skinparam(?:locked)?\s+((?:sequence)?responsemessagebelowarrow)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/i;
+const responseCaptionKey = /^(?:sequence)?responsemessagebelowarrow$/;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
 const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|lifeline|delay)?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
@@ -128,7 +130,8 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 
 export const isPageStyleDirective = (statement: string): boolean =>
   declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
-  flatGraphFont.test(statement) || (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
+  flatGraphFont.test(statement) || responseCaptionSkin.test(statement) ||
+  (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
  * CSS 2.1 §8.3 supplies the one-to-four-value side order. This source
@@ -148,6 +151,7 @@ function annotationsForRole(role: AnnotationRole | 'root', scoped: boolean): rea
 export class TextPageStyles {
   readonly rules: StyleRule[] = [];
   readonly diagnostics: Diagnostic[] = [];
+  responseCaptionBelowAt?: SourceLocation;
   error?: Diagnostic;
   private readonly border: TextPageBorder;
   private readonly svg: SvgExportOptions = {};
@@ -161,7 +165,7 @@ export class TextPageStyles {
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
-    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean } = {}) {
+    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean } = {}) {
     this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
   }
 
@@ -247,6 +251,14 @@ export class TextPageStyles {
       this.readFlatAnnotationProperty(metadata, statement.length, location);
       return true;
     }
+    const captionPolicy = responseCaptionSkin.exec(statement);
+    if (captionPolicy) {
+      const value = captionPolicy[3];
+      if (!value) this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location,
+        'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
+      else this.assignResponseCaption(value, location, Boolean(captionPolicy[2]) || captionPolicy[1]!.toLowerCase().startsWith('sequence'));
+      return true;
+    }
     const sequenceStyle = flatSequenceSkin.exec(statement);
     if (sequenceStyle) {
       const key = sequenceStyle[1]!.toLowerCase();
@@ -285,6 +297,21 @@ export class TextPageStyles {
       return true;
     }
     return this.assignLegacyPageProperty(key, value, location, valueLocation, Boolean(match[2]));
+  }
+
+  /** PlantUML Language Reference Guide 1.2025.0 §1.6.1 documents the
+   * Sequence switch. The final unqualified value controls source arrows
+   * across their whole document, including arrows written before it.
+   * https://pdf.plantuml.net/1.2025.0/PlantUML_Language_Reference_Guide_en.pdf */
+  private assignResponseCaption(value: string, location: SourceLocation, qualified: boolean): void {
+    if (!this.options.sequence) {
+      this.warning('ResponseMessageBelowArrow has no effect outside sequence messages.', location);
+    } else if (qualified) {
+      this.warning('This qualified ResponseMessageBelowArrow form has no native caption effect.', location);
+    } else {
+      this.responseCaptionBelowAt = value.toLowerCase() === 'true' ? location : undefined;
+      if (!/^(true|false)$/i.test(value)) this.warning('This ResponseMessageBelowArrow value selects the native false fallback.', location);
+    }
   }
 
   /** PlantUML SVG, “Specific Skin Parameters for SVG”. Dimension style
@@ -577,7 +604,9 @@ export class TextPageStyles {
       }
       const key = group.prefix + property[1]!.toLowerCase(), value = property[3]!;
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
-      if (role) {
+      if (responseCaptionKey.test(key)) {
+        this.assignResponseCaption(value, origin, true);
+      } else if (role) {
         this.assignLegacyAnnotationProperty(role, key, value, origin, at, (match[2] ?? property[2])?.trim());
       } else {
         const qualifier = group.stereotype ?? property[2];
@@ -644,6 +673,10 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    if (responseCaptionKey.test(field)) {
+      this.warning('CSS ResponseMessageBelowArrow has no native caption effect.', { ...location, column: declarationColumn });
+      return;
+    }
     const sequenceRole = names.find((name): name is SequenceCssRole => sequenceCssRoles.some(role => role === name));
     const sequenceScope = sequenceRole && cssPartScope(scopes, sequenceRole);
     if (sequenceRole && sequenceScope && sequenceScope.explicit) {

@@ -318,7 +318,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     return events.length ? { ...issue, sourceMap } : issue;
   };
   const sizing = new TextExportSizing(lines, sourceMap, true);
-  const pageStyles = new TextPageStyles(lines, sourceMap);
+  const pageStyles = new TextPageStyles(lines, sourceMap, { sequence: true });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
 
@@ -348,6 +348,8 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   let stereotypePosition: { value: 'top' | 'bottom'; at: SourceLocation } | undefined;
   let previousMessageParticipants: string[] = [];
   let lastMessage: MessageOrigin | undefined;
+  const responseMessages = new Map<SourceMessage, string>();
+  const responseEffects: string[] = [];
   let activeCalls: ActiveCall[] = [];
   const rememberMessage = (message: SourceMessage, path: string) => {
     lastMessage = { message, path };
@@ -847,6 +849,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         // return line has no offset token of its own.
         const slantAt = sourceMap[`${call.path}.slant`];
         if (slantAt) sourceMap[`${path}.slant`] = slantAt;
+        if (responseMessages.has(call.message)) responseMessages.set(message, path);
         if (caption) mapInlineDisplay(sourceMap, `${path}.label`, caption);
         if (active) {
           activeCalls.pop();
@@ -1381,6 +1384,10 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         }
       }
       rememberMessage(message, key);
+      // The compact switch follows the written reverse head. Forward
+      // dashed replies, self loops and external ends keep their usual side.
+      if (reverse && typeof from === 'string' && typeof to === 'string' && from !== to)
+        responseMessages.set(message, key);
       for (const [field, offset] of Object.entries(arrowPaint?.offsets ?? {}))
         sourceMap[`${key}.style.${field}`] = messageAt(offset);
       if (sourceHead || targetHead || sourceDecoration || targetDecoration) {
@@ -1426,6 +1433,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           // https://plantuml.com/sequence-diagram
           const style = type === 'activate' && paint && { background: paint.color, fill: 'solid' as const };
           const path = append({ type, participant, ...(style && { style }) }, effectAt);
+          if (responseMessages.has(message)) responseEffects.push(path);
           // Derived events retain the originating message's endpoint
           // and shortcut positions, including an authored element link.
           sourceMap[`${path}.from`] = sourceMap[`${key}.from`]!;
@@ -1545,6 +1553,14 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     }));
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   pageStyles.finishSourceLinks();
+  const responseCaptionAt = pageStyles.responseCaptionBelowAt;
+  if (responseCaptionAt) {
+    for (const [message, path] of responseMessages) {
+      message.labelPosition = 'below';
+      sourceMap[path + '.labelPosition'] = responseCaptionAt;
+    }
+    for (const path of responseEffects) sourceMap[path + '.labelPosition'] = responseCaptionAt;
+  }
   // A later skinparam can change the display spelling of an earlier tag.
   // Settle the labels and their field origins before reordering the roster.
   for (const [participant, { groups, location }] of storedStereotypes) {

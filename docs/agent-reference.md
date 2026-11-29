@@ -1048,6 +1048,13 @@ Multiline captions reserve space before the following row. Use `above`
 with a named `receiveAt` row. Run `npm run examples -- sequence-caption-sides`.
 [Sequence caption sides](../examples/sequence-caption-sides.json)
 
+Set `skinparam responseMessageBelowArrow true` to place reverse-spelled
+messages between distinct participants below their shafts. The final
+unqualified setting applies to the whole document. A compact `return`
+inherits its activating call’s placement.
+Run `npm run examples -- sequence-response-captions`.
+[Compact Sequence response captions](../examples/sequence-response-captions.ink) · [PlantUML Language Reference Guide §1.6.1](https://pdf.plantuml.net/1.2025.0/PlantUML_Language_Reference_Guide_en.pdf)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
