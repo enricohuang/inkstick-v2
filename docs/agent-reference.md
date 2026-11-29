@@ -949,6 +949,12 @@ color, and `SequenceLifelineBackgroundColor` sets the execution fill.
 Run `npm run examples -- sequence-lifeline-style-source`.
 [Compact Lifeline styles](../examples/sequence-lifeline-style-source.ink) · [PlantUML Sequence Lifeline styles](https://plantuml.com/sequence-diagram)
 
+Give two messages an `anchor` and reference those names with a `duration`
+event or `.duration(from, to, label)` in the builder. References can
+precede their messages. Durations use the sending rows, and overlapping
+labels reserve additional columns. Run `npm run examples -- sequence-durations`.
+[Sequence durations](../examples/sequence-durations.json) · [PlantUML Sequence anchors and duration](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

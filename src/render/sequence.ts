@@ -4,6 +4,7 @@ import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../seq
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
 import { resolveSequenceNumbering } from '../sequence-numbering.js';
+import { resolveSequenceAnchors } from '../sequence-controls.js';
 import { visibleSequenceParticipants } from '../sequence-participants.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
@@ -17,6 +18,7 @@ import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frame
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
+import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './sequence-style-rules.js';
 import { mergeStyles } from './style-merge.js';
@@ -97,6 +99,7 @@ export interface SequenceLayout {
   lifelines: Lifeline[];
   rows: (MessageRow | PointRow | SequenceNoteRow | SequenceDividerRow | SequenceDelayRow)[];
   executions?: ExecutionSpan[];
+  durations?: DurationAnnotation[];
   footboxY?: number;
   contentWidth?: number;
   mainframe?: MainframeLayout & { labelLines: string[] };
@@ -241,6 +244,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const { numbers, captions: numberedCaptions, secondaryLabels, guards: numberedGuards } = resolveSequenceNumbering(diagram);
   const dividerDefaults = sequenceDividerDefaults(rules);
   const delayText = sequenceDelayCaptionStyle(rules);
+  const anchors = resolveSequenceAnchors(diagram);
+  const durationCaptions = measureSequenceDurations(anchors, text, event => numberedCaptions.get(event) ?? event.label);
   const measured = sourceRows.filter((event): event is Message => event.type === 'message').map(event => {
     const number = numbers.get(event);
     const caption = numberedCaptions.get(event) ?? event.label;
@@ -356,7 +361,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const births = new Map<SequenceEvent, number>();
   const deaths = new Map<SequenceEvent, Destruction>();
   let rowIndex = 0;
-  let y = defaultHeaderY + maximumHeaderHeight + 70;
+  let y = Math.max(defaultHeaderY + maximumHeaderHeight + 70,
+    20 + Math.max(0, ...durationCaptions.map(caption => caption.labelHeight / 2)));
   const paged = sequencePageBreaks(diagram.events).length > 0;
   const interactionTop = y, pageBreaks: SequencePageBoundary[] = [];
   let page = 0;
@@ -658,6 +664,9 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     }
   };
   place(diagram.events, 0);
+  const annotations = placeSequenceDurations(anchors, durationCaptions, rows, width);
+  y = Math.max(y, ...annotations.durations.map(duration => duration.labelY + duration.labelHeight + 12));
+  const finalWidth = Math.ceil(annotations.width + (diagram.mainframe ? 12 : 0));
   const bottom = y + 12;
   const showFootbox = diagram.view?.footbox !== false;
   for (const line of lifelines) line.end = line.destroyedAt ?? bottom;
@@ -674,11 +683,16 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     });
   });
   const height = Math.ceil(bottom + (showFootbox ? maximumHeaderHeight : 0) + 42);
-  if (frame) frame.height = height - 32;
+  if (frame) {
+    frame.width = finalWidth - 32;
+    frame.height = height - 32;
+  }
   return {
-    width: outerWidth, height, lifelines, rows,
+    width: finalWidth, height, lifelines, rows,
     ...(showFootbox && { footboxY: bottom }),
-    ...(frame && { mainframe: frame, contentWidth: width }),
+    ...(frame && { mainframe: frame }),
+    ...((frame || annotations.durations.length) && { contentWidth: width }),
+    ...(annotations.durations.length > 0 && { durations: annotations.durations }),
     ...(frames.length ? { frames } : {}),
     ...(visibleExecutions.length ? { executions: visibleExecutions } : {}),
     ...(references.length ? { references } : {}),
@@ -1014,6 +1028,7 @@ export function paintSequence(
     });
     layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index));
     drawRows(canvas, layout, text, renderer);
+    layout.durations?.forEach((duration, index) => drawSequenceDuration(canvas, duration, duration.index ?? index));
     for (const [participantIndex, line] of layout.lifelines.entries()) {
       const id = escapeXml(line.participant.id);
       const color = sequenceParticipantColor(participantIndex);

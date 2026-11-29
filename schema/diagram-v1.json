@@ -6608,6 +6608,9 @@
           "additionalProperties": false
         },
         {
+          "$ref": "#/$defs/SequenceDuration"
+        },
+        {
           "type": "object",
           "properties": {
             "link": {
@@ -7534,6 +7537,38 @@
           "additionalProperties": false
         }
       ]
+    },
+    "SequenceDuration": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "duration"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000,
+          "pattern": "^[\\p{L}\\p{N}_]+$"
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000,
+          "pattern": "^[\\p{L}\\p{N}_]+$"
+        },
+        "label": {
+          "default": "",
+          "type": "string",
+          "maxLength": 8000
+        }
+      },
+      "required": [
+        "type",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
     },
     "SequencePageBreak": {
       "type": "object",

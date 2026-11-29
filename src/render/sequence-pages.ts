@@ -7,6 +7,7 @@ type Reference = NonNullable<SequenceLayout['references']>[number];
 type Destruction = NonNullable<SequenceLayout['destructions']>[number];
 type Frame = NonNullable<SequenceLayout['frames']>[number];
 type Execution = NonNullable<SequenceLayout['executions']>[number];
+type Duration = NonNullable<SequenceLayout['durations']>[number];
 
 interface PageGeometry {
   rows: Map<number, Row[]>;
@@ -14,6 +15,7 @@ interface PageGeometry {
   destructions: Map<number, Destruction[]>;
   frames: PageIntervalIndex<Frame>;
   executions: PageIntervalIndex<Execution>;
+  durations: PageIntervalIndex<Duration>;
 }
 const cached = new WeakMap<SequenceLayout, PageGeometry>();
 function byPage<T extends { page?: number }>(rows: readonly T[]) {
@@ -34,6 +36,8 @@ function geometry(source: SequenceLayout, count: number) {
     destructions: byPage(source.destructions ?? []),
     frames: new PageIntervalIndex(source.frames ?? [], frame => frame.startPage ?? 0, frame => frame.endPage ?? count - 1),
     executions: new PageIntervalIndex(source.executions ?? [], span => span.startPage ?? 0, span => span.endPage ?? count - 1),
+    durations: new PageIntervalIndex(source.durations ?? [], duration => Math.min(duration.fromPage!, duration.toPage!),
+      duration => Math.max(duration.fromPage!, duration.toPage!)),
   };
   cached.set(source, prepared);
   return prepared;
@@ -55,7 +59,7 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
   const to = breaks[index]?.y ?? source.interactionBottom ?? from;
   const title = index === 0 ? undefined : breaks[index - 1]!.title;
   const page: SequencePageWindow = { number: index + 1, count, from, to, ...(title !== undefined && { title }) };
-  const { pageBreaks: _breaks, interactionTop: _top, interactionBottom: _bottom, ...base } = source;
+  const { pageBreaks: _breaks, interactionTop: _top, interactionBottom: _bottom, durations: _durations, ...base } = source;
   if (!source.lifelines.length) return { ...base, page };
 
   const prepared = geometry(source, count);
@@ -68,7 +72,14 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
   };
   const lead = index > 0 && localRows.length ? Math.max(0, from + 20 - Math.min(...localRows.map(visualTop))) : 0;
   const shift = top - from + lead;
-  const bottom = top + Math.max(0, to - from) + lead + 12;
+  const pageBottom = top + Math.max(0, to - from) + lead + 12;
+  const durations = paintOrder(prepared.durations.at(index)).map(duration => {
+    const endpoint = (y: number, owner: number) => owner === index ? y + shift : owner < index ? top : pageBottom;
+    const fromY = endpoint(duration.fromY, duration.fromPage!), toY = endpoint(duration.toY, duration.toPage!);
+    return { ...duration, fromY, toY, labelY: (fromY + toY - duration.labelHeight) / 2,
+      continuedFrom: duration.fromPage !== index, continuedTo: duration.toPage !== index };
+  });
+  const bottom = Math.max(pageBottom, ...durations.map(duration => duration.labelY + duration.labelHeight + 12));
   const headerTop = source.defaultHeaderY ?? 32;
   const rows = localRows.map(row => ({
     ...row, y: row.y + shift,
@@ -129,6 +140,7 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
   const height = Math.ceil(bottom + (showFootbox ? Math.max(...lifelines.map(line => line.headerHeight)) : 0) + 42);
   return {
     ...base, page, height, lifelines, rows, references, destructions, executions, frames,
+    ...(durations.length > 0 && { durations }),
     ...(showFootbox && { footboxY: bottom }),
     ...(source.mainframe && { mainframe: { ...source.mainframe, height: height - 32 } }),
   };

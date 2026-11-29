@@ -281,6 +281,11 @@ export class SequenceBuilder {
     return this;
   }
 
+  duration(from: string, to: string, label = ''): this {
+    this.data.events.push({ type: 'duration', from, to, label });
+    return this;
+  }
+
   delay(label = '…', style?: Style): this {
     this.data.events.push({ type: 'delay', label, ...(style && { style }) });
     return this;

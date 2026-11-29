@@ -509,6 +509,11 @@ export const MessageSchema = z.strictObject({
   style: sequenceCaptionStyle.optional(),
 });
 export type Message = z.infer<typeof MessageSchema>;
+/** A presentation interval between two authored message sending rows. */
+export const SequenceDurationSchema = z.strictObject({
+  type: z.literal('duration'), from: SequenceAnchorNameSchema, to: SequenceAnchorNameSchema, label: text.default(''),
+}).meta({ id: 'SequenceDuration' });
+export type SequenceDuration = z.infer<typeof SequenceDurationSchema>;
 export const fragmentOperators = [
   'alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'assert', 'strict', 'seq', 'ignore', 'consider',
 ] as const;
@@ -596,10 +601,11 @@ interface SequenceGroup<Event> extends SequenceGroupOptions {
   events: Event[];
 }
 
-export type SequenceEvent = SequenceGroup<SequenceEvent> | Message | z.infer<typeof sequenceReference> | SequenceNote | z.infer<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEvent>;
-export type SequenceEventInput = SequenceGroup<SequenceEventInput> | z.input<typeof MessageSchema> | z.input<typeof sequenceReference> | SequenceNote | z.input<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEventInput>;
+export type SequenceEvent = SequenceGroup<SequenceEvent> | Message | z.infer<typeof sequenceReference> | SequenceNote | z.infer<typeof sequenceDestroy> | SequenceControl | SequenceDuration | SequenceFragment<SequenceEvent>;
+export type SequenceEventInput = SequenceGroup<SequenceEventInput> | z.input<typeof MessageSchema> | z.input<typeof sequenceReference> | SequenceNote | z.input<typeof sequenceDestroy> | SequenceControl | z.input<typeof SequenceDurationSchema> | SequenceFragment<SequenceEventInput>;
 export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> = z.lazy(() => z.discriminatedUnion('type', [
   MessageSchema,
+  SequenceDurationSchema,
   sequenceReference,
   sequenceNote,
   sequenceDestroy,

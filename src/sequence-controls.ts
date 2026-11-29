@@ -1,5 +1,5 @@
 import type { Diagnostic } from './diagnostics.js';
-import type { SequenceDiagram, SequenceEvent } from './model.js';
+import type { Message, SequenceDiagram, SequenceDuration, SequenceEvent } from './model.js';
 
 interface EventLocation {
   event: SequenceEvent;
@@ -23,11 +23,46 @@ function* locatedEvents(
   }
 }
 
+export interface SequenceAnchorIndex {
+  anchors: Map<string, { message: Message; path: string }>;
+  durations: { event: SequenceDuration; path: string }[];
+  diagnostics: Diagnostic[];
+}
+
+/** PlantUML Sequence, “Anchors and Duration”. Index the first authored
+ * name so an annotation can refer forward or across frame boundaries.
+ * https://plantuml.com/sequence-diagram */
+function indexSequenceAnchors(locations: Iterable<EventLocation>): SequenceAnchorIndex {
+  const anchors: SequenceAnchorIndex['anchors'] = new Map();
+  const durations: SequenceAnchorIndex['durations'] = [];
+  const diagnostics: Diagnostic[] = [];
+  for (const { event, path } of locations) {
+    if (event.type === 'duration') durations.push({ event, path });
+    if (event.type !== 'message' || event.anchor === undefined) continue;
+    const earlier = anchors.get(event.anchor);
+    if (earlier) diagnostics.push({ severity: 'warning', code: 'sequence-duplicate-anchor', path: path + '.anchor',
+      message: `Anchor "${event.anchor}" already names ${earlier.path}; the first message wins.`,
+      hint: 'Give each message a unique anchor name to select the intended sending row.',
+    });
+    else anchors.set(event.anchor, { message: event, path });
+  }
+  for (const { event, path } of durations) for (const end of ['from', 'to'] as const) {
+    if (!anchors.has(event[end])) diagnostics.push({ severity: 'warning', code: 'sequence-unknown-anchor', path: path + '.' + end,
+      message: `Unknown anchor "${event[end]}"; this duration annotation cannot be drawn.`,
+      hint: 'Add the matching anchor to a message, or correct the duration reference. Forward references are allowed.',
+    });
+  }
+  return { anchors, durations, diagnostics };
+}
+
+export function resolveSequenceAnchors(diagram: Pick<SequenceDiagram, 'events'>): SequenceAnchorIndex {
+  return indexSequenceAnchors(locatedEvents(diagram.events, 'events'));
+}
+
 export function sequenceControlDiagnostics(diagram: SequenceDiagram): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const locations = [...locatedEvents(diagram.events, 'events')];
   const points = new Map<string, EventLocation>();
-  const anchors = new Map<string, string>();
   const receiveHint = 'Use receiveAt with one unique later space.point in the same lexical scope/page;omit slant,parallel and below-caption options for this explicit receiving-row view.';
   const add = (code: string, path: string, message: string, hint: string, severity: Diagnostic['severity'] = 'error') =>
     diagnostics.push({ severity, code, path, message, hint });
@@ -38,14 +73,8 @@ export function sequenceControlDiagnostics(diagram: SequenceDiagram): Diagnostic
       if (points.has(event.point)) add('sequence-point-duplicate', path + '.point', 'The named receiving row is repeated.', receiveHint);
       else points.set(event.point, row);
     }
-    if (event.type === 'message' && event.anchor !== undefined) {
-      const earlier = anchors.get(event.anchor);
-      if (earlier) add('sequence-duplicate-anchor', path + '.anchor',
-        `Anchor "${event.anchor}" already names ${earlier}; the first message wins.`,
-        'Give each message a unique anchor name to select the intended sending row.', 'warning');
-      else anchors.set(event.anchor, path);
-    }
   }
+  diagnostics.push(...indexSequenceAnchors(locations).diagnostics);
 
   for (const { event, path, scope, rank } of locations) {
     if (event.type !== 'message' || event.receiveAt === undefined) continue;

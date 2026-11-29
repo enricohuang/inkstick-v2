@@ -451,6 +451,8 @@ normal and pause defaults by diagram, participant and stereotype.
 merge shared rules, participant paint and the opening event across pages.
 [Compact Lifeline styles](../examples/sequence-lifeline-style-source.ink)
 lower CSS roles and legacy aliases into stroke, caption and execution rules.
+[Sequence durations](../examples/sequence-durations.json) use named
+message send rows, measured interval columns and logical-page continuation.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.
