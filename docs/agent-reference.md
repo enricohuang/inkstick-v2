@@ -334,6 +334,14 @@ selects the Entity classifier in text. A reopened Entity adds members to
 its existing classifier identity. Use `npm run examples -- entity-classifier-source`.
 [Entity classifier source](../examples/entity-classifier-source.ink) · [PlantUML Declarative element](https://plantuml.com/class-diagram#declarative-element)
 
+The Class reader accepts native `annotation`, `exception`, `protocol`,
+`record`, `dataclass`, `struct`, `metaclass` and `stereotype` boxes with the
+same names and member syntax as classes. Annotation, Record and
+Dataclass can replace compatible Class or Interface declarations at the
+same alias. Other notation keywords fix the first identity. Run
+`npm run examples -- classifier-notation-source`.
+[Native notation example](../examples/classifier-notation-source.ink) · [PlantUML Declarative element](https://plantuml.com/class-diagram#declarative-element)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

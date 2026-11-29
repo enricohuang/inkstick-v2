@@ -1,3 +1,4 @@
+import { classifierNotations } from './classifier-notations.js';
 import type { PreprocessedSource } from './preprocess/types.js';
 import type { Diagnostic, SourceLocation, SourceLog } from './diagnostics.js';
 import type { DiagramInput, DiagramType } from './model.js';
@@ -19,8 +20,8 @@ export function sourceIdentity(token: string): string {
 
 export const sequenceArrowToken = '-{1,2}>{1,2}|<{1,2}-{1,2}';
 
-export const opensClassifierMembers = (statement: string): boolean =>
-  /^(?:abstract\s+)?(?:class|interface|enum|datatype|entity|object)\s+.*\{[^}]*$/i.test(statement);
+const classifierMemberOpener = new RegExp(String.raw`^(?:abstract\s+)?(?:class|interface|enum|datatype|object|${classifierNotations.join('|')})\s+.*\{[^}]*$`, 'i');
+export const opensClassifierMembers = (statement: string): boolean => classifierMemberOpener.test(statement);
 
 export function scopedReaderText(reader: string, offset: number, lineCount: number): string {
   const rows = sourceLines(reader);

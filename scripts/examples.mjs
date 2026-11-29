@@ -183,6 +183,7 @@ const exampleEntries = [
   ['people-robustness-description-source', 'people-robustness-description-source.ink'],
   ['classifier-notations', 'classifier-notations.json'],
   ['entity-classifier-source', 'entity-classifier-source.ink'],
+  ['classifier-notation-source', 'classifier-notation-source.ink'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
   ['graph-explicit-directions', 'graph-explicit-directions.ink'],

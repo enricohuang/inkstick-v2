@@ -8,6 +8,7 @@ import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind } from './model.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
+import { classifierNotationDefinitions, classifierNotations, type ClassifierNotation } from './classifier-notations.js';
 import { opensClassifierMembers, reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import {
@@ -50,7 +51,13 @@ const boxStencils: ReadonlySet<string> = new Set(boxStencilNames);
 function boxStencilName(name: string | undefined): BoxStencilName | undefined {
   return name && boxStencils.has(name) ? name as BoxStencilName : undefined;
 }
-const elementNames = ['class', 'object', 'package', 'interface', 'circle', 'enum', 'datatype', 'component', 'artifact', 'state', ...boxStencilNames].join('|');
+const extraClassifierNames = classifierNotations.filter(notation => notation !== 'entity');
+const elementNames = ['class', 'object', 'package', 'interface', 'circle', 'enum', 'datatype', 'component', 'artifact', 'state',
+  ...boxStencilNames, ...extraClassifierNames].join('|');
+const sourceClassifierNotation = (name: string | undefined): ClassifierNotation | undefined =>
+  name && Object.hasOwn(classifierNotationDefinitions, name) ? name as ClassifierNotation : undefined;
+const flexibleNotations = new Set<ClassifierNotation>(['annotation', 'record', 'dataclass']);
+const lockedNotation = (name: ClassifierNotation | undefined) => name !== undefined && !flexibleNotations.has(name);
 const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i');
 const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})`, 'id');
 const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})`, 'id');
@@ -156,7 +163,7 @@ function structuralDeclaration(value: string, linked = false) {
   const match = named ?? reverse ?? quoted ?? bareElement.exec(value);
   if (!match) return;
   const kind = match[2]!.toLowerCase();
-  const labels = ['class', 'object', 'interface', 'enum', 'datatype', 'entity'].includes(kind)
+  const labels = sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype'].includes(kind)
     ? readClassifierLabels(value, match[0].length, kind === 'object') : undefined;
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? match[0].length;
@@ -360,6 +367,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     const keyword = declaration?.[1]?.toLowerCase();
     const boxKeyword = boxStencilName(keyword);
     if (keyword && ['class', 'enum', 'datatype'].includes(keyword)) return 'class';
+    if (sourceClassifierNotation(keyword) && keyword !== 'entity' && structuralDeclaration(declarationPrefix, true)) return 'class';
     // An implicit State declaration competes with structural visual
     // scopes. A preceding [*] or explicit State header already
     // selects its own grammar before this declaration is reached.
@@ -456,7 +464,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     // A stencil keyword can also be a Sequence participant alias. Only
     // a complete stencil declaration participates in that reader choice.
-    if (declaration && !boxKeyword) {
+    if (declaration && !boxKeyword && !sourceClassifierNotation(keyword)) {
       object = true;
       const tail = structuralDeclaration(value)?.tail;
       body = tail !== undefined && !tail.endsWith('}');
@@ -551,8 +559,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     stencilSource.some(line => /^\s*actor\s/i.test(line));
   const peopleContours = businessDescription || packageActors || sharedPeopleDescription || personDescription;
   const descriptionContours = structuralContours || descriptionCircle || descriptionInterface || peopleContours;
-  const entityClassReader = type === 'class' && usesDescriptionDeclaration(stencilSource, ['entity']);
-  const extendedEndpoints = portReader || type === 'use-case' || entityClassReader;
+  const classifierNotationReader = type === 'class' && usesDescriptionDeclaration(stencilSource, classifierNotations);
+  const extendedEndpoints = portReader || type === 'use-case' || classifierNotationReader;
   const structuralClassScope = type === 'class' && usesDescriptionDeclaration(stencilSource, structuralStencilNames);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
@@ -1158,9 +1166,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     const visualStencil = visualScopeReader && /^(?:component|artifact)\s/i.test(value);
-    const stencilKeyword = boxStencilName(declarationHead.exec(value)?.[1]?.toLowerCase());
-    const classifierEntity = entityClassReader && stencilKeyword === 'entity';
-    const box = classifierEntity ? undefined : stencilKeyword;
+    const keyword = declarationHead.exec(value)?.[1]?.toLowerCase();
+    const classifierNotation = classifierNotationReader ? sourceClassifierNotation(keyword) : undefined;
+    const box = classifierNotation ? undefined : boxStencilName(keyword);
     const circleDeclaration = /^circle\s/i.test(value);
     const stateFrame = type === 'state' && box === 'frame';
     // PlantUML Deployment, “Declaring element” and “Packages and nested
@@ -1173,7 +1181,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const typedDescriptionInterface = descriptionInterface && /^interface\s/i.test(value);
     const declaration = box === 'entity' && !sharedPeopleDescription ? undefined
       : structuralDeclaration(value, elementUrl !== undefined || visualStencil || box !== undefined ||
-        classifierEntity || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration);
+        classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration);
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -1187,16 +1195,20 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (portNames.has(id)) return fail(`Element alias "${id}" conflicts with a port alias.`,
         'Use a distinct alias or an explicit qualified element name.', { location: { ...location, column: location.column + nameColumn } });
       const prior = ids.get(id);
-      if (prior !== undefined) {
-        const earlier = nodes[prior]!;
+      const earlier = prior === undefined ? undefined : nodes[prior]!;
+      const previousNotation = earlier?.classifierNotation;
+      if (earlier) {
         const at = { ...location, column: location.column + nameColumn - (declaration.quotedIdentity ? 1 : 0) };
         if (earlier.objectNotation === 'json') return redeclaration(id, 'json', at);
-        // Reopening an Entity can add members. An earlier inferred or
-        // declared Class has its own identity and cannot change to Entity.
-        if (classifierEntity !== (earlier.classifierNotation === 'entity'))
+        // PlantUML Class “Declarative element”. A declaration can
+        // reopen its own box. Class, Interface and the compatible
+        // notations can change presentation at the same source identity.
+        // The other notations fix the factory at first use.
+        // https://plantuml.com/class-diagram#declarative-element
+        if (classifierNotation !== previousNotation && (lockedNotation(classifierNotation) || lockedNotation(previousNotation)))
           return redeclaration(id, 'classifier', at);
       }
-      let kind: NodeKind = classifierEntity ? 'class' : box ? 'group' : circleDeclaration
+      let kind: NodeKind = classifierNotation ? classifierNotationDefinitions[classifierNotation].kind : box ? 'group' : circleDeclaration
         ? descriptionCircle ? 'group' : type === 'component' ? 'provided-interface' : 'interface'
         : kindOf(declaration.kind);
       if (structuralClassScope && !hasHeader && kind === 'state') mixedStateLocation ??= location;
@@ -1247,9 +1259,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
-      if (classifierEntity) {
-        nodes[index]!.classifierNotation = 'entity';
-        sourceMap[`nodes.${index}.kind`] = sourceMap[`nodes.${index}.classifierNotation`] = location;
+      const notationKey = `nodes.${index}.classifierNotation`;
+      if (classifierNotation) {
+        nodes[index]!.classifierNotation = classifierNotation;
+        sourceMap[`nodes.${index}.kind`] = sourceMap[notationKey] = location;
+      } else if (previousNotation) {
+        delete nodes[index]!.classifierNotation;
+        // Preserve the written notation's origin for source navigation.
+        sourceMap[`nodes.${index}.kind`] = location;
       }
       if (stencil) {
         nodes[index]!.descriptionShape = stencil;
@@ -1270,7 +1287,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       } else if (labelColumn !== undefined) {
         sourceMap[`nodes.${index}.label`] = {
           ...location, column: location.column + labelColumn -
-            (classifierEntity || declaration.kind === 'interface' || type === 'class' && declaration.kind === 'package' ? 1 : 0),
+            (classifierNotation || declaration.kind === 'interface' || type === 'class' && declaration.kind === 'package' ? 1 : 0),
         };
       }
       if (declaration.quotedIdentity && id !== declaration.id) {
