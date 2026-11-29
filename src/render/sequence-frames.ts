@@ -44,15 +44,16 @@ export function measureFrame(
 /** PlantUML Sequence, “Grouping message”. The heading occupies the
  * tab, and the ordered group body determines the frame height.
  * https://plantuml.com/sequence-diagram */
-export function measureSequenceGroup(
-  label: string, secondary: string | undefined, x: number, y: number, width: number, text: TextMetrics,
+export function measureSequenceBlockFrame(
+  operator: string, label: string, secondary: string | undefined,
+  x: number, y: number, width: number, text: TextMetrics,
 ): SequenceFrame {
   const captions = measureCaptionRows(label, Math.max(40, width / 2 - 26), text, headerFont, undefined, false);
   const tabWidth = Math.max(40, ...captions.map(row => (row.width ?? text.measure(row.text, headerFont)) + 26));
   const detail = secondary ? measureCaptionRows(secondary, Math.max(40, width - tabWidth - 40), text, headerFont, undefined, false) : [];
   const headerHeight = Math.max(38, Math.max(captionRowsHeight(captions), captionRowsHeight(detail)) + 14);
   return {
-    operator: 'group', x, y, width, height: headerHeight, headerHeight, tabWidth, guards: [],
+    operator, x, y, width, height: headerHeight, headerHeight, tabWidth, guards: [],
     headerLines: captions.map(row => row.text), labelLines: detail.map(row => row.text),
   };
 }
@@ -103,7 +104,7 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
       canvas.text(line, x + tabWidth + 16, y + lineGap + position * LINE_HEIGHT, headerFont, 'left'));
     frame.guards.forEach((guard, position) => {
       const { y: guardY, lines, divider, index } = guard;
-      if (divider ?? position !== 0) canvas.line([{ x, y: guardY }, { x: x + width, y: guardY }], key + ':operand:' + (index ?? position), true);
+      if (divider ?? position !== 0) canvas.line([{ x, y: guard.start }, { x: x + width, y: guard.start }], key + ':operand:' + (index ?? position), true);
       const caption = guardCaption(frame, guard);
       lines.forEach((line, row) =>
         canvas.text(line, caption.x, guardY + 8 + row * LINE_HEIGHT, headerFont, caption.alignment));

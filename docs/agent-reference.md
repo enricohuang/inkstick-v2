@@ -793,6 +793,11 @@ with their operand. Use `mainframe: {label: "Interaction name"}` to enclose
 the view in an Interaction frame.
 [Parcel handoff Sequence](../examples/sequence-operands.json)
 
+Each guard reserves space above its operand. Nested groups and
+fragments stay within that operand, and logical pages continue the
+same frame. Run `npm run examples -- sequence-frame-geometry`.
+[Measured Sequence frame](../examples/sequence-frame-geometry.json) · [OMG UML 2.5.1, §§17.6.3–17.6.4.3](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

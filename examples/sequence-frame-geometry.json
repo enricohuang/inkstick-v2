@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 7 },
+    {
+      "type": "fragment",
+      "operator": "alt",
+      "label": "Receipt review",
+      "operands": [
+        {
+          "guard": "Ready",
+          "events": [
+            { "type": "message", "from": "Desk", "to": "Tray", "label": "Check receipt" },
+            {
+              "type": "group",
+              "label": "Audit",
+              "events": [
+                { "type": "message", "from": "Tray", "to": "Desk", "label": "Confirm" }
+              ]
+            }
+          ]
+        },
+        {
+          "guard": "Waiting",
+          "events": [
+            { "type": "message", "from": "Tray", "to": "Desk", "label": "Queue review" }
+          ]
+        }
+      ]
+    },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Finish" }
+  ]
+}

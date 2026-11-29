@@ -13,7 +13,7 @@ import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPalette } from './sequence-participant-head.js';
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
-import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, measureSequenceGroup, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
+import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, measureSequenceBlockFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
@@ -141,6 +141,10 @@ function groupCreationInset(events: readonly SequenceEvent[]): number {
   };
   visit(events, 0, false);
   return hasGroupedCreation ? 12 * deepestFrame : 0;
+}
+
+function sequenceBlockInset(width: number, depth: number): number {
+  return Math.min(12 * depth, Math.max(0, (width - 210) / 2));
 }
 
 export function layoutSequence(diagram: SequenceDiagram, options: RenderOptions = {}): SequenceLayout {
@@ -494,8 +498,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           break;
         }
         case 'group': {
-          const inset = Math.min(depth * 12, Math.max(0, (width - 210) / 2));
-          const x = 35 + inset;
+          const x = 35 + sequenceBlockInset(width, depth);
           const label = numberedCaptions.get(event) ?? event.label;
           let secondary = secondaryLabels.get(event) ?? event.secondaryLabel;
           // PlantUML Sequence, “Secondary group label”. Preserve a link
@@ -505,7 +508,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
             const opening = diagram.textFormat === 'creole' && secondary.startsWith('[[') ? '~[' : '[';
             secondary = opening + secondary + ']';
           }
-          const group = measureSequenceGroup(label, secondary, x, y, width - 2 * x, text);
+          const group = measureSequenceBlockFrame('group', label, secondary, x, y, width - 2 * x, text);
           if (paged) Object.assign(group, { startPage: page, index: frames.length });
           frames.push(group);
           y += group.headerHeight + LINE_HEIGHT + 16;
@@ -517,13 +520,13 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           break;
         }
         case 'fragment': {
-          const x = Math.min(20 + depth * 8, Math.max(20, (width - 150) / 2));
-          const label = numberedCaptions.get(event) ?? event.label ?? '';
-          const nested = measureFrame(event.operator, label, x, y - 36, width - x * 2, text);
+          const x = 35 + sequenceBlockInset(width, depth);
+          const label = numberedCaptions.get(event) ?? event.label;
+          const nested = measureSequenceBlockFrame(event.operator, event.operator, label, x, y, width - 2 * x, text);
           if (paged) Object.assign(nested, { startPage: page, index: frames.length });
           frames.push(nested);
           placement.set(event, nested);
-          y = nested.y + nested.headerHeight + 10;
+          y += nested.headerHeight;
           const isolate = diagram.executionOrder !== 'display' && fragmentLifetimeMode(event.operator) !== 'ordered';
           const entry = isolate ? new Map(Array.from(active, ([id, spans]) => [id, [...spans]] as const)) : undefined;
           const restore = () => {
@@ -535,17 +538,28 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
             restore();
             const executionOffset = executions.length;
             const guard = numberedGuards.get(operand) ?? operand.guard;
-            const lines = guard === undefined ? [] : wrapMeasured('[' + guard + ']', nested.width - 28, text, messageFont);
+            const captions = guard ? measureCaptionRows('[' + guard + ']', Math.max(40, nested.width - 48),
+              text, messageFont, undefined, false) : [];
+            const lines = captions.map(row => row.text);
             const alignment = operand.style?.text?.alignment;
+            const start = operandIndex === 0 ? nested.y : y - 6;
             const band: SequenceFrame['guards'][number] = {
-              y, lines, start: y, end: y, ...(paged && { startPage: page, index: operandIndex, divider: operandIndex > 0 }),
-              ...(alignment && { alignment, captionWidth: Math.max(0, ...lines.map(line => text.measure(line, messageFont))) }),
+              y, lines, start, end: y, divider: operandIndex > 0,
+              ...(paged && { startPage: page, index: operandIndex }),
+              ...(alignment && { alignment, captionWidth: Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont))) }),
             };
+            const previousBand = nested.guards.at(-1);
+            if (previousBand) previousBand.end = start;
             nested.guards.push(band);
-            y += lines.length * LINE_HEIGHT + 48;
-            lastOccurrenceY = band.start + lines.length * LINE_HEIGHT + 16;
+            // UML 2.5.1 §§17.6.3–17.6.4.3 gives each operand its own guard
+            // and ordered body. Page clipping and view spans use the same
+            // measured band as the drawn frame.
+            // https://www.omg.org/spec/UML/2.5.1/PDF
+            y += captionRowsHeight(captions) + LINE_HEIGHT + 16;
+            lastOccurrenceY = y;
             place(operand.events, depth + 1);
-            band.end = y - 18;
+            y += 12;
+            band.end = y;
             if (paged) band.endPage = page;
             if (isolate) {
               for (const span of executions.slice(executionOffset))
@@ -553,10 +567,10 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
             }
           }
           restore();
-          nested.height = y - nested.y - 12;
+          nested.height = y - nested.y;
           if (paged) nested.endPage = page;
           lastOccurrenceY = y;
-          y += 48;
+          y += LINE_HEIGHT + 16;
           break;
         }
       }
