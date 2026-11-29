@@ -277,6 +277,8 @@ use Boundary, Control and Entity heads with corresponding creation attachment po
 use layered cards and a measured caption on one Lifeline.
 [Sequence storage participants](../examples/sequence-storage-heads.json)
 use Database and Queue cylinders with measured captions and creation anchors.
+[Compact Sequence participant kinds](../examples/sequence-participant-kinds-source.ink)
+use the same role geometry and canonical participant IDs.
 [Compact participant spots](../examples/sequence-participant-spots-source.ink)
 read the marker and its color from a stereotype group's opening prefix.
 [Class](../examples/class-stereotype-delimiters.json) and

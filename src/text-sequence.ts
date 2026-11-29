@@ -10,7 +10,7 @@ import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, ParticipantSchema, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
+import { fragmentOperators, participantKinds, ParticipantSchema, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
 import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
@@ -18,12 +18,15 @@ import { padHyperlinkClause, readSourceHyperlink, readSourceUrlDirective, source
 
 const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
-const participantHead = /^(?:participant|actor)\b/i;
+// PlantUML Sequence, “Declaring participant”. The shape word is a
+// display choice on the same Lifeline declaration. https://plantuml.com/sequence-diagram
+const participantKindWords = participantKinds.join('|');
+const participantHead = new RegExp(String.raw`^(?:${participantKindWords})\b`, 'i');
 const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
 const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
 const stereotypePositionDirective = /^skinparam\s+stereotypePosition(?:\s+(.*))?$/i;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
-const declaration = new RegExp(`^(?<kind>participant|actor)\\s+` +
+const declaration = new RegExp(`^(?<kind>${participantKindWords})\\s+` +
   `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)` +
   String.raw`(?=$|\s|<<|\[\[)`, 'id');
 // PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
@@ -369,7 +372,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           nodes[created]!.link = parsed.link;
           pageStyles.bindHyperlink(`participants.${created}.link`, parsed.link, at(opening));
         }
-      } else if (parsed || order !== undefined || stereotypes.length || spot || nodes[ids.get(id)!]!.spot) {
+      } else {
         // A declaration moves an existing Lifeline without replacing its
         // first metadata. An explicit url directive has update semantics.
         // PlantUML “Declaring participant” and “Links in sequence diagram”.
@@ -378,20 +381,23 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const previous = ids.get(id)!;
         const prior = nodes[previous]!;
         const priorStereotypes = storedStereotypes.get(previous)?.groups ?? [];
+        const changedLabel = caption && caption.text !== (prior.label ?? id);
+        const changedKind = kind !== prior.kind;
         const changedLink = parsed && (prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip);
         const changedSpot = spot && (spot.marker.label !== prior.spot?.label || spot.marker.color !== prior.spot?.color);
         sourceWarnings.push(angle => {
           const changedStereotypes = stereotypes.length && JSON.stringify(participantStereotypeLabels(stereotypes, angle)) !==
             JSON.stringify(participantStereotypeLabels(priorStereotypes, angle));
-          const changed = [caption && caption.text !== prior.label ? 'label' : undefined,
+          const changed = [changedLabel ? 'label' : undefined,
             changedSpot ? 'spot' : undefined, changedStereotypes ? 'stereotypes' : undefined,
             order !== undefined && order !== prior.order ? 'order' : undefined,
-            changedLink ? 'link' : undefined, kind !== prior.kind ? 'kind' : undefined].filter(Boolean);
+            changedLink ? 'link' : undefined, changedKind ? 'kind' : undefined].filter(Boolean);
           if (!changed.length) return;
           return withSourceContext({
             severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location,
             message: `The first declaration of ${id} retains its ${changed.join(', ')}.`,
-            hint: spot || prior.spot || order !== undefined || prior.order !== undefined || stereotypes.length || priorStereotypes.length
+            hint: changedLabel || changedKind || spot || prior.spot || order !== undefined || prior.order !== undefined ||
+              stereotypes.length || priorStereotypes.length
               ? 'Put the intended shape, caption and modifiers on the first declaration. Repeated declarations still move the participant and its box membership.'
               : 'Set changed metadata in the first declaration, or update the URL with url of.',
           }, lines);
@@ -671,13 +677,18 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
 
     const participant = participantHead.exec(line);
     if (participant) {
+      const start = line.length - line.slice(participant[0].length).trimStart().length;
+      if (line[start] === '"') {
+        const token = readSequenceParticipant(line, start, true);
+        if ('message' in token) return fail(token.message, token.hint, { location: at(token.column), expected: ['"'] });
+      }
       return fail('Expected a participant ID or a double-quoted name.',
         'Use a stable ID such as service, or a quoted display name such as "Payment API".', {
           location: { ...location, column: location.column + participant[0].length },
           expected: ['participant ID', 'quoted name'],
         });
     }
-    if (/^(?:boundary|control|entity|database|queue|collections|alt|opt|loop|note|autonumber|title)\b/i.test(line)) {
+    if (/^(?:alt|opt|loop|note|autonumber|title)\b/i.test(line)) {
       return fail('This statement is outside the supported Sequence text subset.',
         'Use participant declarations and message arrows.', { code: 'text-unsupported' });
     }

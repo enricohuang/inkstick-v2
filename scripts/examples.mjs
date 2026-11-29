@@ -167,6 +167,7 @@ const examples = new Map([
   ['sequence-participant-symbols', 'sequence-participant-symbols.json'],
   ['sequence-collections', 'sequence-collections.json'],
   ['sequence-storage-heads', 'sequence-storage-heads.json'],
+  ['sequence-participant-kinds-source', 'sequence-participant-kinds-source.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],
   ['sequence-participant-stereotypes-source', 'sequence-participant-stereotypes-source.ink'],
   ['sequence-stereotype-controls-source', 'sequence-stereotype-controls-source.ink'],

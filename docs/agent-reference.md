@@ -748,6 +748,13 @@ caption. Messages address the participant ID in both cases.
 Run `npm run examples -- sequence-storage-heads`.
 [Sequence storage heads](../examples/sequence-storage-heads.json) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
 
+In compact Sequence source, write the kind before the name or alias.
+For example, `database "Inventory store" as Store` declares a Database.
+The same form works for `boundary`, `control`, `entity`, `collections` and
+`queue`. Run `npm run examples -- sequence-participant-kinds-source`.
+[Compact participant kinds](../examples/sequence-participant-kinds-source.ink) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
+
+
 
 
 
