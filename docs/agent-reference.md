@@ -1973,6 +1973,12 @@ type settings and can override them through `ParticipantStereotypeFont…`.
 Run `npm run examples -- source-participant-fonts`.
 [Inventory release](../examples/source-participant-fonts.ink) · [PlantUML Skinparam](https://plantuml.com/skinparam)
 
+Use the silhouette name to scope a legacy font setting. For example,
+`ActorFontColor` selects actors, and `QueueFontSize` selects queues.
+`EntityStereotypeFontColor` targets the entity stereotype text.
+Run `npm run examples -- source-participant-shape-fonts`.
+[Dispatch triage](../examples/source-participant-shape-fonts.ink) · [PlantUML Skinparam](https://plantuml.com/skinparam)
+
 In compact source, put the participant color after the alias, any order
 and any owner link. For example, `participant Desk order 2 #lightblue`
 selects a solid fill, and `actor Gate #palegreen|darkseagreen` selects a

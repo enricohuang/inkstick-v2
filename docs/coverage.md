@@ -471,6 +471,7 @@ read the marker and its color from a stereotype group's opening prefix.
 [Sequence stereotype typography](../examples/participant-stereotype-typography.json) inherits the participant caption face and applies per-row overrides.
 [Sequence participant style rules](../examples/participant-style-rules.json) scope silhouette paint and captions through canonical selectors.
 [Compact participant fonts](../examples/source-participant-fonts.ink) lower legacy caption and stereotype typography to canonical selectors.
+[Compact shape fonts](../examples/source-participant-shape-fonts.ink) select individual Sequence silhouettes and their stereotype captions.
 [Compact participant backgrounds](../examples/source-participant-background.ink) retain authored colors alongside order and owner links.
 [Canonical participant headers](../examples/canonical-participant-header.json) support multiline captions, compact empty displays and solid underlines.
 [Compact participant headers](../examples/source-participant-header.ink) lower bracketed caption rows and empty displays to the canonical header field.
