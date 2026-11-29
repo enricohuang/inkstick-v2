@@ -1,0 +1,26 @@
+{
+  "type": "sequence",
+  "title": "Inspection clearance",
+  "view": { "stereotypePosition": "bottom" },
+  "participants": [
+    {
+      "id": "Desk",
+      "label": "Manifest desk",
+      "style": { "text": { "font": "mono", "size": 24, "color": "#28546d" } },
+      "stereotypes": ["certified"],
+      "stereotypeTextStyle": { "size": 19, "color": "#8e3a60", "italic": false },
+      "headerUnderline": true
+    },
+    {
+      "id": "Gate",
+      "kind": "boundary",
+      "label": "Gate attendant",
+      "style": { "text": { "size": 22, "color": "#275746" } },
+      "stereotypes": ["gate"]
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Gate", "label": "Forward certified manifest" },
+    { "type": "message", "from": "Gate", "to": "Desk", "label": "Acknowledge clearance", "kind": "reply" }
+  ]
+}

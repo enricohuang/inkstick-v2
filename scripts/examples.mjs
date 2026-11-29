@@ -236,6 +236,7 @@ const exampleEntries = [
   ['participant-head-fill', 'participant-head-fill.json'],
   ['participant-head-outline', 'participant-head-outline.json'],
   ['participant-caption-typography', 'participant-caption-typography.json'],
+  ['participant-stereotype-typography', 'participant-stereotype-typography.json'],
   ['source-participant-background', 'source-participant-background.ink'],
   ['canonical-participant-header', 'canonical-participant-header.json'],
   ['source-participant-header', 'source-participant-header.ink'],

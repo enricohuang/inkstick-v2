@@ -2703,6 +2703,9 @@
                   ]
                 }
               },
+              "stereotypeTextStyle": {
+                "$ref": "#/$defs/TextStyle"
+              },
               "spot": {
                 "type": "object",
                 "properties": {

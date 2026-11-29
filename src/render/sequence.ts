@@ -50,7 +50,7 @@ interface Lifeline {
   label: string[];
   captionRows?: StyledCaptionRow[];
   stereotypes?: string[];
-  stereotypeRows?: CaptionRow[];
+  stereotypeRows?: StyledCaptionRow[];
   stereotypePosition?: 'bottom';
   start: number;
   end: number;
@@ -248,13 +248,18 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
       participant.header ?? participant.label ?? participant.id, wrapWidth, text, FONT_SIZE, typography,
     );
     const label = captions.map(row => row.text);
-    // PlantUML Sequence, “Stereotypes and Spots”. Measure each visible
-    // stereotype at its own size. These rows
-    // reserve space in both the linked header and footbox.
+    // PlantUML Sequence, “Stereotypes and Spots”. A styled stereotype
+    // keeps the participant face and can override its size and emphasis.
+    // These rows reserve space in both the linked header and footbox.
     // https://plantuml.com/sequence-diagram
+    const stereotypeStyle = mergeStyles([
+      style && { text: style }, participant.stereotypeTextStyle && { text: participant.stereotypeTextStyle },
+    ])?.text;
+    const stereotypeTypography = stereotypeStyle && Object.values(stereotypeStyle).some(value => value !== undefined)
+      ? { ...stereotypeStyle, italic: stereotypeStyle.italic ?? true } : undefined;
     const stereotypes = showStereotypes
-      ? (participant.stereotypes ?? []).flatMap(value => measureCaptionRows(
-        formatStereotypeLabel(value, diagram.stereotypeDelimiters), wrapWidth, text, stereotypeSize, undefined, false,
+      ? (participant.stereotypes ?? []).flatMap(value => measureSequenceCaption(
+        formatStereotypeLabel(value, diagram.stereotypeDelimiters), wrapWidth, text, stereotypeSize, stereotypeTypography, false,
       ))
       : [];
     const head = sequenceHeadGeometry[participant.kind];
@@ -897,7 +902,7 @@ function participantHeader(
   canvas.link(line.participant.link, () => {
     const surface = drawSequenceParticipantHead(canvas, kind, area, key, palette, paint);
     const rows: StyledCaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
-    const stereotypes: CaptionRow[] = line.stereotypeRows ?? line.stereotypes?.map(text => ({ text })) ?? [];
+    const stereotypes: StyledCaptionRow[] = line.stereotypeRows ?? line.stereotypes?.map(text => ({ text })) ?? [];
     const captionHeight = captionRowsHeight(rows);
     const stereotypeHeight = captionRowsHeight(stereotypes);
     const captionStart = y + head.nameTop;
@@ -911,6 +916,7 @@ function participantHeader(
     const halfWidth = alignment === 'center' ? 0 : Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))) / 2;
     const left = center - halfWidth, right = center + halfWidth;
     const x = alignment === 'left' ? left : alignment === 'right' ? right : center;
+    const stereotypeHalfWidth = Math.max(0, ...stereotypes.map(row => row.width ?? text.measure(row.text, stereotypeSize))) / 2;
     canvas.withLinkSurface(surface, () => {
       if (spot && line.spotMetrics) {
         const metrics = line.spotMetrics;
@@ -927,7 +933,9 @@ function participantHeader(
         canvas.text(spot.label, marker.x, marker.y - 10, 14);
       }
       for (const row of stereotypes) {
-        canvas.text(row.text, center, stereotypeTop, stereotypeSize);
+        if (row.appearance) drawStyledCaption(canvas, row, center - stereotypeHalfWidth, center + stereotypeHalfWidth,
+          stereotypeTop, 'center', surface);
+        else canvas.text(row.text, center, stereotypeTop, stereotypeSize);
         stereotypeTop += row.height ?? LINE_HEIGHT;
       }
       const underlined = line.participant.headerUnderline === true;

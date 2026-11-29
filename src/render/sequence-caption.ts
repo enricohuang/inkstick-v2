@@ -34,12 +34,12 @@ export function sequenceSpanningCaptionStart(message: Message, from: number, opp
 }
 
 export function measureSequenceCaption(value: string, width: number, text: TextMetrics, size: number,
-  appearance?: TextStyle): StyledCaptionRow[] {
+  appearance?: TextStyle, allowBlocks = true): StyledCaptionRow[] {
   // The selected face controls wrapping and box measurement. An explicit
   // zero removes the wrap limit while keeping normal caption spacing.
   return appearance && !text.terminal
     ? measureStyledCaption(value, width, text, {
       size, ...appearance, ...(appearance.wrapWidth === 0 && { wrapWidth: Infinity }),
-    }, {})
-    : measureCaptionRows(value, width, text, size);
+    }, {}, allowBlocks)
+    : measureCaptionRows(value, width, text, size, undefined, allowBlocks);
 }

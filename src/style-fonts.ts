@@ -2,7 +2,7 @@ import type { DiagramInput, EdgeOptions, NodeOptions, Participant, TextStyle } f
 
 type FontStyles = Pick<DiagramInput, 'titleStyle' | 'header' | 'footer' | 'caption' | 'legend' | 'notices' | 'styleRules'> & {
   nodes?: readonly NodeOptions[];
-  participants?: readonly Pick<Participant, 'style' | 'spotStyle'>[];
+  participants?: readonly Pick<Participant, 'style' | 'spotStyle' | 'stereotypeTextStyle'>[];
   edges?: readonly EdgeOptions[];
 };
 
@@ -31,6 +31,8 @@ export function* styleFontSlots(diagram: FontStyles): Generator<{ style: TextSty
   }
   for (const [index, participant] of (diagram.participants ?? []).entries()) {
     if (participant.style?.text) yield { style: participant.style.text, path: 'participants.' + index + '.style.text.font' };
+    if (participant.stereotypeTextStyle)
+      yield { style: participant.stereotypeTextStyle, path: 'participants.' + index + '.stereotypeTextStyle.font' };
     if (participant.spotStyle?.text) yield { style: participant.spotStyle.text, path: `participants.${index}.spotStyle.text.font` };
   }
   for (const [index, edge] of (diagram.edges ?? []).entries()) {

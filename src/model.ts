@@ -618,6 +618,7 @@ export const ParticipantSchema = z.strictObject({
   kind: z.enum(participantKinds).default('participant'),
   order: z.number().int().min(-2147483647).max(2147483647).optional(),
   stereotypes: z.array(StereotypeSchema).min(1).optional(),
+  stereotypeTextStyle: TextStyleSchema.optional(),
   spot: SpotSchema.optional(),
   spotStyle: SpotStyleSchema.optional(),
   style: FrameStyleSchema.extend({ text: TextStyleSchema.optional() }).optional(),

@@ -1954,6 +1954,12 @@ Use the caption's hyperlink fields to style its inline links. Run
 `npm run examples -- participant-caption-typography`.
 [Freight approval](../examples/participant-caption-typography.json)
 
+Use `participant.stereotypeTextStyle` to override the caption typography
+for stereotype rows. Those rows inherit the participant face and use
+italic emphasis unless a style selects otherwise. Run
+`npm run examples -- participant-stereotype-typography`.
+[Inspection clearance](../examples/participant-stereotype-typography.json) · [PlantUML Sequence Stereotypes and Spots](https://plantuml.com/sequence-diagram#stereotypes-and-spots)
+
 In compact source, put the participant color after the alias, any order
 and any owner link. For example, `participant Desk order 2 #lightblue`
 selects a solid fill, and `actor Gate #palegreen|darkseagreen` selects a
