@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Receipt totals",
+  "numberingFormat": { "locale": "de-DE", "currency": "EUR" },
+  "participants": [
+    { "id": "Desk", "label": "Receiving desk" },
+    { "id": "Tray", "label": "Review station" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 34570, "increment": 2, "format": "'Beleg '¤ #,##0.00" },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Record the receipt" },
+    { "type": "numbering", "action": "resume", "format": "¤¤ #,##0.00" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Return the signed receipt" },
+    { "type": "note", "over": ["Tray"], "label": "Signed reference %autonumber%" }
+  ]
+}

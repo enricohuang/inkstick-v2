@@ -1626,6 +1626,21 @@
           "default": false,
           "type": "boolean"
         },
+        "numberingFormat": {
+          "type": "object",
+          "properties": {
+            "locale": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{3}$"
+            }
+          },
+          "additionalProperties": false
+        },
         "numberingText": {
           "type": "string",
           "enum": [

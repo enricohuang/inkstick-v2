@@ -1,3 +1,4 @@
+import { counterSymbols } from './counter-symbols.js';
 import type { Diagnostic } from './diagnostics.js';
 import { fontReferences } from './fonts.js';
 import { createRichTextContext, parseRichText, RichTextError, serializeRichRuns } from './rich-text.js';
@@ -21,6 +22,15 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   const captions = new Map<SequenceEvent, string>();
   const guards = new Map<SequenceOperand, string>();
   const diagnostics: Diagnostic[] = [];
+  let symbols: ReturnType<typeof counterSymbols>;
+  try {
+    symbols = counterSymbols(diagram.numberingFormat);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    diagnostics.push({ severity: 'error', code: 'numbering-locale', path: 'numberingFormat.locale',
+      message: error.message, hint: 'Use a BCP 47 locale such as de-DE and an optional three-letter currency code.' });
+    return { numbers, captions, guards, diagnostics };
+  }
   let fields = [1n];
   let delimiters: string[] = [];
   let step = 1n;
@@ -49,7 +59,7 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   const readFormat = (pattern: string | undefined, path: string): typeof formatter => {
     if (pattern === undefined) return;
     try {
-      return compileCounterFormat(pattern);
+      return compileCounterFormat(pattern, symbols);
     } catch (error) {
       if (!(error instanceof NumberFormatError)) throw error;
       diagnostics.push({
@@ -115,7 +125,7 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
           (index === 0 ? '' : delimiters[index - 1]!) + field.toString()).join('');
         const scalar = fields.length === 1;
         const value = scalar && fields[0]! <= safeInteger ? Number(fields[0]) : exact;
-        const label = scalar && formatter ? formatter(fields[0]!) : exact;
+        const label = scalar ? formatter ? formatter(fields[0]!) : symbols.numeric(exact) : exact;
         last = label;
         const prefix = scalar && formatter ? displayPrefix(label) : label;
         numbers.set(event, { value, label, prefix: prefix + (scalar && !formatter ? '. ' : ' ') });

@@ -731,6 +731,13 @@ authored order. The default `"messages-and-notes"` also matches compact text.
 Run `npm run examples -- sequence-numbered-event-captions`.
 [Sequence event captions](../examples/sequence-numbered-event-captions.json)
 
+Use `numberingFormat` to set a BCP 47 `locale` and optional three-letter
+`currency` in JSON or builder options. Keep ASCII pattern syntax such
+as `#,##0.00` while the displayed digits and separators follow the locale.
+Use `¤` for a currency symbol or `¤¤` for its code. Quoted affixes remain
+literal. Run `npm run examples -- sequence-numbering-locale`.
+[Localized Sequence numbering](../examples/sequence-numbering-locale.json) · [ECMA-402 (2025), §16.3.6](https://tc39.es/ecma402/2025/#sec-intl.numberformat.prototype.formattoparts)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

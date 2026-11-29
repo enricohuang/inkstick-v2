@@ -354,7 +354,8 @@ Timing calendar coordinates and patterns follow the public Timing and Java
 date-pattern documentation.
 [PlantUML Timing](https://plantuml.com/timing-diagram#change-date-format) · [Java SE 21 SimpleDateFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/SimpleDateFormat.html)
 
-Sequence number formatting follows the documented pattern and symbol rules.
+Sequence number formatting follows the documented pattern and symbol rules. Explicit
+locales use the JavaScript runtime for display symbols. [ECMA-402 (2025), §16.3.6](https://tc39.es/ecma402/2025/#sec-intl.numberformat.prototype.formattoparts)
 [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram) · [Java SE 21 DecimalFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html)
 The [compact native text guide](docs/native-text-grammar-v1.txt) describes
 the separate native authoring entry point. Its

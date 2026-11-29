@@ -571,6 +571,12 @@ export const SequenceViewSchema = z.strictObject({
   stereotypes: z.boolean().optional(), stereotypePosition: z.enum(['top', 'bottom']).optional(),
 }).meta({ id: 'SequenceView' });
 export type SequenceView = z.infer<typeof SequenceViewSchema>;
+export const SequenceNumberFormatOptionsSchema = z.strictObject({
+  locale: z.string().min(1).max(256).optional(),
+  currency: z.string().regex(/^[A-Za-z]{3}$/, 'Use a three-letter ISO currency code.').optional(),
+});
+export type SequenceNumberFormatOptions = z.infer<typeof SequenceNumberFormatOptionsSchema>;
+
 export const SequenceSchema = z.strictObject({
   ...common,
   type: z.literal('sequence'),
@@ -581,6 +587,7 @@ export const SequenceSchema = z.strictObject({
   executionOrder: z.literal('display').optional(),
   emptyView: z.literal(true).optional(),
   numbering: z.boolean().default(false),
+  numberingFormat: SequenceNumberFormatOptionsSchema.optional(),
   /** Opt in to counter interpolation for event headings and guards. */
   numberingText: z.enum(['messages-and-notes', 'all-events']).optional(),
 });

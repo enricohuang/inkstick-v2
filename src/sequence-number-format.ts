@@ -1,3 +1,5 @@
+import { counterSymbols, type CounterSymbols } from './counter-symbols.js';
+
 interface Token {
   character: string;
   quoted: boolean;
@@ -45,7 +47,28 @@ function literal(tokens: readonly Token[]): string {
   return tokens.map(token => token.character).join('');
 }
 
-function readDigitPattern(tokens: Token[]): DigitPattern {
+function formatAffix(tokens: readonly Token[], symbols: CounterSymbols): string {
+  let text = '';
+  const localized: Readonly<Record<string, string>> = {
+    '%': symbols.percent, '‰': symbols.perMille, '-': symbols.minus,
+  };
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index]!;
+    if (token.quoted) text += token.character;
+    else if (token.character !== '¤') text += localized[token.character] ?? token.character;
+    else {
+      const next = tokens[index + 1];
+      // A doubled currency symbol stands for the ISO currency code.
+      if (next?.character === '¤' && !next.quoted) {
+        text += symbols.currency;
+        index++;
+      } else text += symbols.currencySymbol;
+    }
+  }
+  return text;
+}
+
+function readDigitPattern(tokens: Token[], symbols: CounterSymbols): DigitPattern {
   let begin = tokens.findIndex(isDigitToken);
   if (begin === -1) begin = tokens.length;
   let end = begin;
@@ -85,7 +108,7 @@ function readDigitPattern(tokens: Token[]): DigitPattern {
   const groupSize = separator < 0 ? 0 : integer.length - separator - 1;
   const scale = multiplier[0]?.character === '%' ? 100n : multiplier[0]?.character === '‰' ? 1000n : 1n;
   return {
-    prefix: literal(prefix), suffix: literal(suffix), minimumInteger, maximumInteger: digits.length,
+    prefix: formatAffix(prefix, symbols), suffix: formatAffix(suffix, symbols), minimumInteger, maximumInteger: digits.length,
     minimumFraction, maximumFraction: fraction?.length ?? 0, groupSize, decimalPoint: fraction === '', scale,
     ...(exponentDigits !== undefined && { exponentDigits }),
   };
@@ -141,13 +164,14 @@ function scientificDigits(value: bigint, pattern: DigitPattern, exponentDigits: 
  * https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html
  * PlantUML Sequence, “Message sequence numbering” uses these patterns.
  * https://plantuml.com/sequence-diagram */
-export function compileCounterFormat(pattern: string): (value: bigint) => string {
+export function compileCounterFormat(pattern: string, symbols = counterSymbols()): (value: bigint) => string {
   const tokens = readTokens(pattern);
   const separators = tokens.flatMap((token, index) => !token.quoted && token.character === ';' ? [index] : []);
   if (separators.length > 1) throw new NumberFormatError('Use one positive pattern and at most one negative pattern.');
   const split = separators[0];
-  const positive = readDigitPattern(split === undefined ? tokens : tokens.slice(0, split));
-  const negative = split === undefined ? undefined : readDigitPattern(tokens.slice(split + 1));
+  const monetary = tokens.some(token => !token.quoted && token.character === '¤');
+  const positive = readDigitPattern(split === undefined ? tokens : tokens.slice(0, split), symbols);
+  const negative = split === undefined ? undefined : readDigitPattern(tokens.slice(split + 1), symbols);
   const distinctNegative = negative && (negative.prefix !== positive.prefix || negative.suffix !== positive.suffix);
   const fraction = positive.minimumFraction || positive.decimalPoint ? '.' + '0'.repeat(positive.minimumFraction) : '';
   return value => {
@@ -155,10 +179,10 @@ export function compileCounterFormat(pattern: string): (value: bigint) => string
     const magnitude = (negativeValue ? -value : value) * positive.scale;
     const digits = magnitude === 0n && !positive.minimumInteger
       ? '' : magnitude.toString().padStart(positive.minimumInteger, '0');
-    const prefix = negativeValue ? distinctNegative ? negative.prefix : '-' + positive.prefix : positive.prefix;
+    const prefix = negativeValue ? distinctNegative ? negative.prefix : symbols.minus + positive.prefix : positive.prefix;
     const suffix = negativeValue && distinctNegative ? negative.suffix : positive.suffix;
     const number = positive.exponentDigits === undefined ? groupDigits(digits, positive.groupSize) + fraction
       : scientificDigits(magnitude, positive, positive.exponentDigits);
-    return prefix + number + suffix;
+    return prefix + symbols.numeric(number, monetary) + suffix;
   };
 }
