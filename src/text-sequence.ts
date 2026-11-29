@@ -9,7 +9,7 @@ import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
+import { fragmentOperators, ParticipantSchema, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
 import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
@@ -22,7 +22,8 @@ const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
 const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked)(?:\s+|$)/id;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 const declaration = new RegExp(`^(?<kind>participant|actor)\\s+` +
-  `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)$`, 'id');
+  `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)` +
+  String.raw`(?:\s+(?<order>order)(?<orderTail>(?:\s+.*)?))?$`, 'id');
 // PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
@@ -287,10 +288,30 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const labelToken = fields.quoted ?? fields.reverse;
       const labelAt = at(match.indices!.groups![fields.reverse === undefined ? 'quoted' : 'reverse']?.[0] ?? 0);
       if (labelToken === '""') return fail('Participant names cannot be empty.', 'Supply a nonempty name.', { location: labelAt });
+      const orderColumn = match.indices!.groups!.order?.[0];
+      let order: number | undefined;
+      if (orderColumn !== undefined) {
+        // PlantUML Sequence, “Declaring participant”. The order modifier
+        // belongs to the first declaration and precedes its element URL.
+        // https://plantuml.com/sequence-diagram
+        const value = fields.orderTail!.trimStart();
+        const token = /^\S+/.exec(value)?.[0] ?? '';
+        const point = at(match[0].length - value.length);
+        if (!/^-?\d+$/.test(token)) return fail('Participant order requires a signed integer.',
+          'Use order 10, order 0 or order -10.', { location: point });
+        order = Number(token);
+        if (!ParticipantSchema.shape.order.safeParse(order).success) return fail('Participant order is outside the supported integer range.',
+          'Use an integer from -2147483647 to 2147483647.', { location: point });
+        const tail = value.slice(token.length).trimStart();
+        if (tail) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
+          'Remove trailing fields; this statement only accepts the documented syntax.', { location: at(match[0].length - tail.length) });
+      }
       const parsed = opening === undefined ? undefined : readSourceHyperlink(line, opening, at, 'A participant link needs a URL or tooltip.');
       if (parsed && 'issue' in parsed) return fail(parsed.issue.message, parsed.issue.hint, parsed.issue);
       if (parsed) {
         const tail = line.slice(parsed.end).trimStart();
+        if (/^order(?:\s|$)/i.test(tail)) return fail('Participant order must precede its element link.',
+          'Use participant A order 3 [[URL]] #color.', { location: at(line.length - tail.length) });
         if (tail) return fail(tail.startsWith('[[') ? 'A participant has two element links.' : `Unexpected text "${tail}".`,
           'Supply one URL after the participant name or alias.', { location: at(line.length - tail.length) });
         pageStyles.noteHyperlink();
@@ -301,24 +322,31 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const created = add(id, location, caption?.text, kind);
       if (created !== undefined) {
         if (caption) setParticipantCaption(created, caption);
+        if (order !== undefined) {
+          nodes[created]!.order = order;
+          sourceMap[`participants.${created}.order`] = at(orderColumn!);
+        }
         if (parsed && opening !== undefined) {
           nodes[created]!.link = parsed.link;
           pageStyles.bindHyperlink(`participants.${created}.link`, parsed.link, at(opening));
         }
-      } else if (parsed) {
+      } else if (parsed || order !== undefined) {
         // A declaration moves an existing Lifeline without replacing its
         // first metadata. An explicit url directive has update semantics.
         // PlantUML “Declaring participant” and “Links in sequence diagram”.
         // https://plantuml.com/sequence-diagram
         // https://plantuml.com/link
         const prior = nodes[ids.get(id)!]!;
-        const changedLink = prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip;
+        const changedLink = parsed && (prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip);
         const changed = [caption && caption.text !== prior.label ? 'label' : undefined,
+          order !== undefined && order !== prior.order ? 'order' : undefined,
           changedLink ? 'link' : undefined, kind !== prior.kind ? 'kind' : undefined].filter(Boolean);
         if (changed.length) sourceWarnings.push(withSourceContext({
           severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location,
           message: `The first declaration of ${id} retains its ${changed.join(', ')}.`,
-          hint: 'Set changed metadata in the first declaration, or update the URL with url of.',
+          hint: order !== undefined || prior.order !== undefined
+            ? 'Put the intended shape, caption and modifiers on the first declaration. Repeated declarations still move the participant and its box membership.'
+            : 'Set changed metadata in the first declaration, or update the URL with url of.',
         }, lines));
       }
       continue;

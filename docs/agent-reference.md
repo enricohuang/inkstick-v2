@@ -710,6 +710,11 @@ counts as zero. Equal values use the authored order. Run
 `npm run examples -- sequence-participant-order`.
 [Ordered Sequence participants](../examples/sequence-participant-order.json) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
 
+In compact source, write `participant Desk order 30` or add `order`
+after a quoted participant's alias and before its URL. The first
+declaration sets the rank. Run `npm run examples -- sequence-participant-order-source`.
+[Compact participant ordering](../examples/sequence-participant-order-source.ink) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to

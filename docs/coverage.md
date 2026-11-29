@@ -265,6 +265,8 @@ draws used Lifelines across logical pages and preserves the canonical roster.
 select the same roster through `hide unlinked` and `show unlinked`.
 [Sequence participant order](../examples/sequence-participant-order.json)
 sets visual Lifeline placement independently of the authored message directions.
+[Compact participant order](../examples/sequence-participant-order-source.ink)
+reads the rank after a participant's name or alias.
 
 A categorical Timing track can contain explicit gaps and hidden spans.
 Gaps preserve the authored time range with a dashed trace. Hidden spans
