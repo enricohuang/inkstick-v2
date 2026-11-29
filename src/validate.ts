@@ -298,9 +298,18 @@ export function validateModel(input: unknown): ValidationResult {
     const path = `viewRules.${index}`;
     if (rule.selector.kind === 'id' && !nodes.has(rule.selector.value)) {
       add('view-reference', `${path}.selector.value`, `Unknown view target "${rule.selector.value}".`,
-        'Use an existing stable node ID. Stereotypes may match no nodes.');
+        'Use an existing stable node ID. Tags and stereotypes may match no nodes.');
     }
+    const selector = rule.selector;
     const memberArea = rule.area === 'attributes' || rule.area === 'operations' || rule.area === 'members';
+    if (selector.kind === 'port') {
+      if (!nodes.get(selector.owner)?.ports.some(port => port.id === selector.value))
+        add('view-reference', `${path}.selector.value`, 'Unknown owned port view target.',
+          'Use an existing owner ID and one of its declared port IDs.');
+      if (memberArea || rule.area === 'spot')
+        add('view-rule', path, 'Ports have no member compartments or classifier spots.',
+          'Use an element visibility rule for the owned port.');
+    }
     if ((rule.action === 'remove' || rule.action === 'restore') &&
       (rule.area !== 'element' || rule.empty !== undefined || rule.visibility))
       add('view-rule', path, 'Remove/restore operate on whole elements.', 'Use hide/show for member areas.');

@@ -27,6 +27,7 @@ export interface PlacedPort extends Port, Point {
   width: number;
   height: number;
   caption?: Point & PortCaption;
+  hidden?: boolean;
 }
 
 function portStyle(port: Port, rules: readonly StyleRule[]): Style {
@@ -101,6 +102,7 @@ export function placedPorts(
 
 export function drawPorts(canvas: DrawingSurface, owner: string, ports: readonly PlacedPort[], page?: BackgroundPaint): void {
   for (const port of ports) {
+    if (port.hidden) continue;
     canvas.group(`data-port-owner="${escapeXml(owner)}" data-port="${escapeXml(port.id)}"`, () => canvas.link(port.link, () => {
       const { text: _text, padding: _padding, margin: _margin, ...square } = port.style ?? {};
       const paint = Object.keys(square).length ? { fill: 'solid' as const, roughness: .2, ...square } : undefined;

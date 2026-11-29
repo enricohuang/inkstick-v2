@@ -36,6 +36,8 @@ const id = z.string().regex(
 const endpoint = z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)?$/, 'Use nodeId or nodeId.portId.');
 const text = z.string().max(8000);
 const styleClasses = z.array(text).min(1).max(64);
+const tagName = z.string().min(1).max(128).regex(/^[\p{L}\p{N}_][\p{L}\p{N}_.:-]*$/u,
+  'Use a tag name without the source $ prefix.');
 
 export const DirectionSchema = z.enum(['right', 'down', 'left', 'up']);
 export type Direction = z.infer<typeof DirectionSchema>;
@@ -76,8 +78,7 @@ const nodeStyle = z.strictObject({
 
 export const PortSchema = z.strictObject({
   id, label: text.optional(), side: z.enum(['north', 'east', 'south', 'west']).default('east'),
-  tags: z.array(z.string().min(1).max(128).regex(/^[\p{L}\p{N}_][\p{L}\p{N}_.:-]*$/u,
-    'Use a tag name without the source $ prefix.')).min(1).optional(),
+  tags: z.array(tagName).min(1).optional(),
   stereotype: text.optional(),
   stereotypes: z.lazy(() => z.array(StereotypeSchema).min(1).max(64)).optional(),
   link: HyperlinkSchema.optional(),
@@ -117,6 +118,7 @@ export const NodeSchema = z.strictObject({
   qualifiedName: z.array(text.regex(/\S/, 'A name segment cannot be blank.')).min(1).max(20).optional(),
   container: z.literal(true).optional(),
   label: text.optional(),
+  tags: z.array(tagName).min(1).optional(),
   link: HyperlinkSchema.optional(),
   abstract: z.boolean().optional(),
   interfaceNotation: z.literal('circle').optional(),
@@ -515,9 +517,11 @@ const common = {
 export const ViewSelectorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('all') }),
   z.strictObject({ kind: z.literal('id'), value: id }),
+  z.strictObject({ kind: z.literal('port'), owner: id, value: id }),
   z.strictObject({ kind: z.literal('node-kind'), value: z.enum(nodeKinds) }),
   z.strictObject({ kind: z.literal('classifier-notation'), value: z.enum(['class', 'interface', ...classifierNotations, 'circle', 'diamond']) }),
   z.strictObject({ kind: z.literal('stereotype'), value: text.min(1) }),
+  z.strictObject({ kind: z.literal('tag'), value: tagName }),
 ]);
 export type ViewSelector = z.infer<typeof ViewSelectorSchema>;
 

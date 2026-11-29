@@ -112,11 +112,16 @@ export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}):
 }
 
 export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick'): Promise<GraphLayout> {
-  return placeProjectedGraph(projectGraphView(diagram).diagram, text, renderer);
+  return placeProjectedGraph(projectGraphView(diagram), text, renderer);
 }
 
-async function placeProjectedGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName): Promise<GraphLayout> {
-  const layout = await placeGraphGeometry(diagram, text);
+async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName): Promise<GraphLayout> {
+  const layout = await placeGraphGeometry(view.diagram, text);
+  if (view.hidden.size) for (const node of layout.nodes) {
+    for (const port of node.ports) {
+      if (view.hidden.has(`${node.node.id}.${port.id}`)) port.hidden = true;
+    }
+  }
   fitDescriptionEnds(layout.nodes, layout.edges);
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
   if (compact.length) layout.interfaceGlyphs = [...(layout.interfaceGlyphs ?? []), ...compact];
@@ -464,7 +469,7 @@ function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
 export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}) {
   const backend = getDiagramRenderingBackend(diagram, options);
   const view = projectGraphView(diagram);
-  const layout = await placeProjectedGraph(view.diagram, backend.text, backend.id);
+  const layout = await placeProjectedGraph(view, backend.text, backend.id);
   const document = documentLayout(diagram, layout, backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
   const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);

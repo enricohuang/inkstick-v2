@@ -1,5 +1,5 @@
 import type { DiagramEdge, GraphDiagram } from './model.js';
-import { matchesViewSelector } from './view-selectors.js';
+import { matchesPortViewSelector, matchesViewSelector } from './view-selectors.js';
 
 export interface GraphView {
   diagram: GraphDiagram;
@@ -9,7 +9,8 @@ export interface GraphView {
 const ownerId = (endpoint: string) => endpoint.split('.', 1)[0]!;
 
 export function graphViewEdgeHidden(edge: DiagramEdge, view: GraphView): boolean {
-  return view.hidden.size > 0 && (view.hidden.has(ownerId(edge.from)) || view.hidden.has(ownerId(edge.to)));
+  const hidden = (endpoint: string) => view.hidden.has(endpoint) || view.hidden.has(ownerId(endpoint));
+  return view.hidden.size > 0 && (hidden(edge.from) || hidden(edge.to));
 }
 
 /** PlantUML Class “Hide classes” gives hide and remove separate state.
@@ -27,10 +28,15 @@ export function projectGraphView(source: GraphDiagram): GraphView {
     const removal = rule.action === 'remove' || rule.action === 'restore';
     const selected = removal ? removed : hidden;
     const active = rule.action === 'hide' || rule.action === 'remove';
+    const setSelection = (key: string) => {
+      if (active) selected.add(key);
+      else selected.delete(key);
+    };
     for (const node of source.nodes) {
-      if (!matchesViewSelector(node, rule.selector)) continue;
-      if (active) selected.add(node.id);
-      else selected.delete(node.id);
+      if (matchesViewSelector(node, rule.selector)) setSelection(node.id);
+      for (const port of node.ports) {
+        if (matchesPortViewSelector(node.id, port, rule.selector)) setSelection(`${node.id}.${port.id}`);
+      }
     }
     if (removal && rule.selector.kind === 'stereotype') {
       const name = rule.selector.value;
@@ -55,10 +61,14 @@ export function projectGraphView(source: GraphDiagram): GraphView {
   for (const parent of removed) {
     for (const child of children.get(parent) ?? []) removed.add(child);
   }
-  const keep = (endpoint: string) => !removed.has(ownerId(endpoint));
+  const keep = (endpoint: string) => !removed.has(endpoint) && !removed.has(ownerId(endpoint));
   const nodes = source.nodes.filter(node => keep(node.id)).map(node => {
     const formerChildren = children.get(node.id);
-    return formerChildren?.every(child => removed.has(child)) && !node.container ? { ...node, container: true as const } : node;
+    const emptyScope = formerChildren?.every(child => removed.has(child)) && !node.container;
+    const ports = node.ports.filter(port => keep(`${node.id}.${port.id}`));
+    return emptyScope || ports.length !== node.ports.length
+      ? { ...node, ports, ...(emptyScope && { container: true as const }) }
+      : node;
   });
   const visibleRelationships = new Set(source.edges.flatMap(edge => edge.id &&
     keep(edge.from) && keep(edge.to) && !removedEdges.has(edge) ? [edge.id] : []));

@@ -299,6 +299,16 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "tags": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[\\p{L}\\p{N}_][\\p{L}\\p{N}_.:-]*$"
+                }
+              },
               "link": {
                 "$ref": "#/$defs/Hyperlink"
               },
@@ -1957,6 +1967,29 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "port"
+                      },
+                      "owner": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                      },
+                      "value": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "owner",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "node-kind"
                       },
                       "value": {
@@ -2059,6 +2092,26 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 8000
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "tag"
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[\\p{L}\\p{N}_][\\p{L}\\p{N}_.:-]*$"
                       }
                     },
                     "required": [

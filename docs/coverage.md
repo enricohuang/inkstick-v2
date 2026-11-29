@@ -214,6 +214,8 @@ show source-ordered filters by visibility, quoted identity, and stereotype.
 show hidden placement and removed relationships with shared semantic data.
 [Compact whole-element controls](../examples/graph-element-source.ink)
 show forward aliases and drawing changes without editing the Class records.
+[Port and tag views](../examples/graph-tag-port-views.json)
+show shared tag selectors and explicit Port ownership in a Component view.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 

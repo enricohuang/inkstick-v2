@@ -1,0 +1,28 @@
+{
+  "type": "component",
+  "title": "Dispatch interfaces",
+  "nodes": [
+    {
+      "id": "Desk",
+      "kind": "component",
+      "label": "Intake desk",
+      "ports": [
+        { "id": "draft", "label": "Draft socket", "tags": ["internal"] },
+        { "id": "archive", "label": "Archive socket" },
+        { "id": "publish", "label": "Publish socket", "tags": ["public"] }
+      ]
+    },
+    { "id": "Review", "kind": "component", "label": "Private review", "tags": ["internal"] },
+    { "id": "Archive", "kind": "component", "label": "Receipt archive" },
+    { "id": "Board", "kind": "component", "label": "Dispatch board" }
+  ],
+  "edges": [
+    { "id": "draftRoute", "from": "Desk.draft", "to": "Review", "kind": "dependency", "label": "verify worksheet" },
+    { "id": "archiveRoute", "from": "Desk.archive", "to": "Archive", "kind": "dependency", "label": "store receipt" },
+    { "id": "publishRoute", "from": "Desk.publish", "to": "Board", "kind": "dependency", "label": "post receipt" }
+  ],
+  "viewRules": [
+    { "action": "hide", "selector": { "kind": "tag", "value": "internal" } },
+    { "action": "remove", "selector": { "kind": "port", "owner": "Desk", "value": "archive" } }
+  ]
+}
