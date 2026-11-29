@@ -44,6 +44,9 @@ function styleFontDiagnostics(diagram: Diagram): Diagnostic[] {
   return result;
 }
 
+const canContainGraphNode = (node: GraphDiagram['nodes'][number]): boolean => containerKinds.has(node.kind) &&
+  (!node.descriptionShape || descriptionShapeDefinitions[node.descriptionShape].nestable);
+
 export function validateModel(input: unknown): ValidationResult {
   const dataIssue = jsonDataDiagnostic(input);
   if (dataIssue) return { ok: false, diagnostics: [dataIssue] };
@@ -239,7 +242,7 @@ export function validateModel(input: unknown): ValidationResult {
     const path = `nodes.${index}.parent`;
     const parent = nodes.get(node.parent);
     if (parent === undefined) add('unknown-parent', path, `Unknown parent "${node.parent}".`);
-    else if (!containerKinds.has(parent.kind) || parent.descriptionShape && !descriptionShapeDefinitions[parent.descriptionShape].nestable)
+    else if (!canContainGraphNode(parent))
       add('invalid-parent', path, `${parent.kind} cannot contain elements.`);
     const ancestors = new Set([node.id]);
     let next = parent;
@@ -317,6 +320,22 @@ export function validateModel(input: unknown): ValidationResult {
       add('view-rule', path, 'Empty/visibility filters require an attribute, operation or member area.');
     if (rule.empty !== undefined && rule.visibility)
       add('view-rule', path, 'Empty compartment and member visibility filters must be separate ordered rules.');
+  });
+
+  const retainedOwners = new Set<string>();
+  diagram.viewOptions?.retainHiddenFrames?.forEach((frame, index) => {
+    const path = `viewOptions.retainHiddenFrames.${index}.owner`;
+    const owner = nodes.get(frame.owner);
+    if (!owner || !canContainGraphNode(owner) || !owner.container && !regionChildren.has(frame.owner))
+      add('view-frame-reference', path, 'A retained frame must identify an existing container.',
+        'Use an existing populated or explicit empty container ID.');
+    if (retainedOwners.has(frame.owner))
+      add('view-frame-duplicate', path, 'A retained frame owner cannot be listed twice.',
+        'Keep one retention policy per container.');
+    retainedOwners.add(frame.owner);
+    if (diagram.viewOptions?.hiddenAncestors !== 'mask')
+      add('view-frame-policy', path, 'Frame retention requires containment masking.',
+        'Set viewOptions.hiddenAncestors to mask.');
   });
 
   for (const [index, edge] of diagram.edges.entries()) {

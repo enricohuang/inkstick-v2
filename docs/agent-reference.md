@@ -407,6 +407,14 @@ or `restore $public` to select elements. A plain Port alias in
 `npm run examples -- graph-tagged-source graph-port-view-source`.
 [Tagged Class source](../examples/graph-tagged-source.ink) · [Port view source](../examples/graph-port-view-source.ink) · [PlantUML tag and unlinked controls](https://plantuml.com/class-diagram)
 
+Set `viewOptions.hiddenAncestors` to `"mask"` to leave a hidden scope and
+its descendants out of the layout. Add a `retainHiddenFrames` entry
+with an owner ID to keep that frame's outline. Use `when: "always"`
+for a persistent outline. `when: "enclosed-content"` retains the frame
+only when no authored relationship crosses its contents. Ownership stays
+available for XMI. Run `npm run examples -- graph-ancestor-mask`.
+[Scoped mask example](../examples/graph-ancestor-mask.json) · [PlantUML scoped elements](https://plantuml.com/deployment-diagram#packages-and-nested-elements)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

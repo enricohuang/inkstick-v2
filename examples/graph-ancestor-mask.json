@@ -1,0 +1,23 @@
+{
+  "type": "component",
+  "title": "Dispatch overview",
+  "nodes": [
+    { "id": "Workshop", "kind": "package", "label": "Dispatch workshop" },
+    {
+      "id": "Desk",
+      "kind": "component",
+      "label": "Sorting desk",
+      "parent": "Workshop",
+      "ports": [{ "id": "outbound", "label": "Outbound queue" }]
+    },
+    { "id": "Board", "kind": "component", "label": "Public board" }
+  ],
+  "edges": [
+    { "id": "update", "from": "Desk.outbound", "to": "Board", "kind": "dependency", "label": "publish dispatch" }
+  ],
+  "viewRules": [{ "action": "hide", "selector": { "kind": "id", "value": "Workshop" } }],
+  "viewOptions": {
+    "hiddenAncestors": "mask",
+    "retainHiddenFrames": [{ "owner": "Workshop", "when": "always" }]
+  }
+}

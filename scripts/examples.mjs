@@ -194,6 +194,7 @@ const exampleEntries = [
   ['graph-unlinked-views', 'graph-unlinked-views.json'],
   ['graph-tagged-source', 'graph-tagged-source.ink'],
   ['graph-port-view-source', 'graph-port-view-source.ink'],
+  ['graph-ancestor-mask', 'graph-ancestor-mask.json'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],

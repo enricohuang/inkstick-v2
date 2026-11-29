@@ -1,17 +1,19 @@
-import type { DiagramEdge, GraphDiagram, ViewRule } from './model.js';
+import type { DiagramEdge, DiagramNode, GraphDiagram, ViewRule } from './model.js';
 import { matchesPortViewSelector, matchesViewSelector } from './view-selectors.js';
 
 export interface GraphView {
   diagram: GraphDiagram;
   hidden: ReadonlySet<string>;
+  maskedFrames: ReadonlySet<string>;
   unlinkedAtRule: ReadonlyMap<ViewRule, ReadonlySet<string>>;
 }
 
 const ownerId = (endpoint: string) => endpoint.split('.', 1)[0]!;
 
 export function graphViewEdgeHidden(edge: DiagramEdge, view: GraphView): boolean {
-  const hidden = (endpoint: string) => view.hidden.has(endpoint) || view.hidden.has(ownerId(endpoint));
-  return view.hidden.size > 0 && (hidden(edge.from) || hidden(edge.to));
+  const hidden = (endpoint: string) => view.hidden.has(endpoint) ||
+    view.hidden.has(ownerId(endpoint)) || view.maskedFrames.has(ownerId(endpoint));
+  return (view.hidden.size > 0 || view.maskedFrames.size > 0) && (hidden(edge.from) || hidden(edge.to));
 }
 
 function indexChildren(diagram: GraphDiagram): Map<string, string[]> {
@@ -64,6 +66,46 @@ function unlinkedSnapshot(source: GraphDiagram, removed: ReadonlySet<string>, re
   return eligible;
 }
 
+/** UML 2.5.1 §12.2.4 gives each Package its own presentation frame.
+ * PlantUML Deployment “Packages and nested elements” supplies the
+ * scoped source picture. Mask the full descendant set before restoring
+ * frame outlines. A restored outline keeps its contents masked.
+ * https://www.omg.org/spec/UML/2.5.1/PDF
+ * https://plantuml.com/deployment-diagram#packages-and-nested-elements */
+function maskHiddenScopes(source: GraphDiagram, nodes: readonly DiagramNode[], children: ReadonlyMap<string, readonly string[]>,
+  hidden: Set<string>, maskedFrames: Set<string>): DiagramNode[] {
+  for (const id of expandRemoved(hidden, children)) hidden.add(id);
+  for (const node of nodes) {
+    if (!hidden.has(node.id)) continue;
+    for (const port of node.ports) hidden.add(`${node.id}.${port.id}`);
+  }
+
+  const originalParents = new Map(source.nodes.map(node => [node.id, node.parent]));
+  const retained = new Set(nodes.map(node => node.id));
+  const within = (endpoint: string, owner: string): boolean => {
+    for (let parent = originalParents.get(ownerId(endpoint)); parent; parent = originalParents.get(parent)) {
+      if (parent === owner) return true;
+    }
+    return false;
+  };
+  for (const { owner, when } of source.viewOptions?.retainHiddenFrames ?? []) {
+    if (!hidden.has(owner) || !retained.has(owner)) continue;
+    // Enclosure uses authored relationships before folding the contents.
+    // The check also sees links incident to a nested Port.
+    if (when === 'enclosed-content' && source.edges.some(edge => within(edge.from, owner) !== within(edge.to, owner))) continue;
+    hidden.delete(owner);
+    maskedFrames.add(owner);
+  }
+
+  const visible = nodes.filter(node => !hidden.has(node.id));
+  const visibleIds = new Set(visible.map(node => node.id));
+  return visible.map(node => {
+    let parent = node.parent;
+    while (parent && !visibleIds.has(parent)) parent = originalParents.get(parent);
+    return parent === node.parent ? node : { ...node, parent };
+  });
+}
+
 /** PlantUML Class “Hide classes” gives hide and remove separate state.
  * Keep hidden elements available to layout. Removal changes only the
  * drawing graph. Descendants follow their removed owner, and a retained
@@ -75,7 +117,8 @@ export function projectGraphView(source: GraphDiagram): GraphView {
   const removed = new Set<string>();
   const removedEdges = new Set<DiagramEdge>();
   const unlinkedAtRule = new Map<ViewRule, ReadonlySet<string>>();
-  const view = { diagram: source, hidden, unlinkedAtRule };
+  const maskedFrames = new Set<string>();
+  const view = { diagram: source, hidden, maskedFrames, unlinkedAtRule };
   let children: Map<string, string[]> | undefined;
   for (const rule of source.viewRules ?? []) {
     const snapshot = rule.selector.kind === 'unlinked'
@@ -106,13 +149,17 @@ export function projectGraphView(source: GraphDiagram): GraphView {
       }
     }
   }
-  if (!removed.size && !removedEdges.size) return view;
+  const mask = source.viewOptions?.hiddenAncestors === 'mask' && hidden.size > 0;
+  if (!removed.size && !removedEdges.size && !mask) return view;
   const childIndex = children ?? indexChildren(source);
   const removedInScope = expandRemoved(removed, childIndex);
-  const keep = (endpoint: string) => retainedEndpoint(endpoint, removedInScope);
-  const nodes = source.nodes.filter(node => keep(node.id)).map(node => {
-    const formerChildren = childIndex.get(node.id);
-    const emptyScope = formerChildren?.every(child => removedInScope.has(child)) && !node.container;
+  const retainedNodes = source.nodes.filter(node => !removedInScope.has(node.id));
+  const visibleNodes = mask ? maskHiddenScopes(source, retainedNodes, childIndex, hidden, maskedFrames) : retainedNodes;
+  const eligibleIds = new Set(visibleNodes.map(node => node.id));
+  const visibleParents = new Set(visibleNodes.flatMap(node => node.parent ? [node.parent] : []));
+  const keep = (endpoint: string) => eligibleIds.has(ownerId(endpoint)) && retainedEndpoint(endpoint, removedInScope);
+  const nodes = visibleNodes.map(node => {
+    const emptyScope = childIndex.has(node.id) && !visibleParents.has(node.id) && !node.container;
     const ports = node.ports.filter(port => keep(`${node.id}.${port.id}`));
     return emptyScope || ports.length !== node.ports.length
       ? { ...node, ports, ...(emptyScope && { container: true as const }) }

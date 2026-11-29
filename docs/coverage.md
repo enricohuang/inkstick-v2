@@ -220,6 +220,8 @@ show shared tag selectors and explicit Port ownership in a Component view.
 show ordered removal, scoped connectivity and an explicitly restored node.
 [Tagged Class source](../examples/graph-tagged-source.ink)
 and [Port view source](../examples/graph-port-view-source.ink) show native view selection.
+[Scoped mask and retained frames](../examples/graph-ancestor-mask.json)
+show a visible scope outline with its contents omitted from the layout.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 

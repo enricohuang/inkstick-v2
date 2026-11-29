@@ -2166,6 +2166,45 @@
             ],
             "additionalProperties": false
           }
+        },
+        "viewOptions": {
+          "type": "object",
+          "properties": {
+            "hiddenAncestors": {
+              "type": "string",
+              "enum": [
+                "independent",
+                "mask"
+              ]
+            },
+            "retainHiddenFrames": {
+              "minItems": 1,
+              "maxItems": 8000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "owner": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  },
+                  "when": {
+                    "type": "string",
+                    "enum": [
+                      "always",
+                      "enclosed-content"
+                    ]
+                  }
+                },
+                "required": [
+                  "owner",
+                  "when"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [

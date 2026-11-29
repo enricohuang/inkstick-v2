@@ -535,6 +535,14 @@ export const ViewRuleSchema = z.strictObject({
 });
 export type ViewRule = z.infer<typeof ViewRuleSchema>;
 
+/** Display policy for containment and retained presentation frames. */
+export const ViewOptionsSchema = z.strictObject({
+  hiddenAncestors: z.enum(['independent', 'mask']).optional(),
+  retainHiddenFrames: z.array(z.strictObject({ owner: id, when: z.enum(['always', 'enclosed-content']) }))
+    .min(1).max(8000).optional(),
+});
+export type ViewOptions = z.infer<typeof ViewOptionsSchema>;
+
 export const GraphSchema = z.strictObject({
   ...common,
   type: z.enum(graphTypes),
@@ -548,6 +556,7 @@ export const GraphSchema = z.strictObject({
   templateDisplay: z.enum(['box', 'inline']).optional(),
   visibilityIcons: VisibilityIconsSchema.optional(),
   viewRules: z.array(ViewRuleSchema).min(1).optional(),
+  viewOptions: ViewOptionsSchema.optional(),
 });
 export type GraphDiagram = z.infer<typeof GraphSchema>;
 export type GraphInput = z.input<typeof GraphSchema>;
