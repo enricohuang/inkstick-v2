@@ -6876,18 +6876,7 @@
               "type": "object",
               "properties": {
                 "text": {
-                  "type": "object",
-                  "properties": {
-                    "alignment": {
-                      "type": "string",
-                      "enum": [
-                        "left",
-                        "center",
-                        "right"
-                      ]
-                    }
-                  },
-                  "additionalProperties": false
+                  "$ref": "#/$defs/TextStyle"
                 }
               },
               "additionalProperties": false

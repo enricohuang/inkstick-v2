@@ -18,10 +18,11 @@ import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frame
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
-import { sequenceMessageCaptionTop } from './sequence-caption.js';
+import { measureSequenceCaption, sequenceMessageCaptionTop } from './sequence-caption.js';
 import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceParticipant } from './sequence-style-rules.js';
+import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { mergeStyles } from './style-merge.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
@@ -61,7 +62,7 @@ interface MessageRow {
   y: number;
   receiveY?: number;
   lines: string[];
-  captionRows?: CaptionRow[];
+  captionRows?: StyledCaptionRow[];
   number?: number | string;
   numberLabel?: string;
   index?: number;
@@ -251,7 +252,15 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     const number = numbers.get(event);
     const caption = numberedCaptions.get(event) ?? event.label;
     const label = number ? number.prefix + caption : caption;
-    const captions = measureCaptionRows(label, 290, text, messageFont);
+    const { alignment: _alignment, ...typography } = event.style?.text ?? {};
+    // Alignment alone uses the same measurements as ordinary lettering.
+    // Font selection and wrapping must also drive the space reserved for
+    // the MessageEnds and the measured caption at each logical page cut.
+    // See CSS Fonts 4 §5 and UML 2.5.1 §§17.4.3–17.4.4.
+    // https://www.w3.org/TR/2024/WD-css-fonts-4-20240201/#font-matching-algorithm
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const appearance = Object.keys(typography).length ? event.style?.text : undefined;
+    const captions = measureSequenceCaption(label, 290, text, messageFont, appearance);
     const lines = captions.map(row => row.text);
     const width = Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont)));
     const from = typeof event.from === 'string' ? indices.get(event.from) : undefined;
@@ -889,7 +898,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const source = typeof event.from === 'string' ? byId.get(event.from) : undefined;
     const target = typeof event.to === 'string' ? byId.get(event.to) : undefined;
     const self = source !== undefined && source === target;
-    const captions: CaptionRow[] = ('captionRows' in row ? row.captionRows : undefined) ?? lines.map(text => ({ text }));
+    const captions: StyledCaptionRow[] = ('captionRows' in row ? row.captionRows : undefined) ?? lines.map(text => ({ text }));
     const labelWidth = Math.max(0, ...captions.map(caption => caption.width ?? text.measure(caption.text, messageFont)));
     const labelHeight = captionRowsHeight(captions);
     const labelTop = sequenceMessageCaptionTop(y, labelHeight);
@@ -934,7 +943,12 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     // this anchor inside that area so it preserves the route and its clearance.
     // https://plantuml.com/newline
     const alignment = event.style?.text?.alignment ?? 'center';
-    const labelAnchor = captionAnchor(labelX, labelWidth, alignment);
+    const opposite = self ? loopX : toX;
+    const spanLeft = Math.min(fromX, opposite) + 8;
+    const spanRight = Math.max(fromX, opposite) - 8;
+    const labelLeft = alignment === 'left' ? spanLeft : alignment === 'right'
+      ? Math.max(spanLeft, spanRight - labelWidth) : labelX - labelWidth / 2;
+    const labelAnchor = captionAnchor(labelLeft + labelWidth / 2, labelWidth, alignment);
     const receive = event.receiveAt ? ` data-receive-at="${escapeXml(event.receiveAt)}"` : '';
     const lifetime = change ? ` data-lifecycle="${change}"` : '';
     const number = 'numberLabel' in row && row.numberLabel !== undefined ? ` data-number="${escapeXml(row.numberLabel)}"` : '';
@@ -949,7 +963,8 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
       }
       let top = labelTop;
       for (const caption of captions) {
-        canvas.text(caption.text, labelAnchor, top, messageFont, alignment, { structured: caption.structured });
+        if (caption.appearance) drawStyledCaption(canvas, caption, labelLeft, labelLeft + labelWidth, top, alignment);
+        else canvas.text(caption.text, labelAnchor, top, messageFont, alignment, { structured: caption.structured });
         top += caption.height ?? LINE_HEIGHT;
       }
     }, event.link);

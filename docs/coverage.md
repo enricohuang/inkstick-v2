@@ -459,6 +459,8 @@ sets caption typography independently from the interval stroke.
 retain the physical locations of both named sending rows and interval ends.
 [Sequence duration style rules](../examples/sequence-duration-rules.json)
 resolve shared appearance before measuring captions and projecting logical pages.
+[Sequence message typography](../examples/sequence-message-typography.json)
+applies the selected face, wrap width, ink and alignment to the measured arrow caption.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

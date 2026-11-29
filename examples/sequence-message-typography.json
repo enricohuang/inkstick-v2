@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 47,
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Request authorization" },
+    { "type": "page-break", "title": "File the authorization" },
+    {
+      "type": "message", "from": "Tray", "to": "Desk", "kind": "reply",
+      "label": "Verify the signed receipt\nFile the signed copy",
+      "style": { "text": { "font": "mono", "size": 20, "color": "#163e61", "alignment": "right", "wrapWidth": 0 } }
+    }
+  ]
+}

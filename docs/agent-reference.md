@@ -973,6 +973,12 @@ style across a Sequence view. The rule supplies defaults and each duration
 can override individual fields. Run `npm run examples -- sequence-duration-rules`.
 [Sequence duration style rules](../examples/sequence-duration-rules.json)
 
+Use `style.text` on a message to choose its caption face, size,
+ink, wrap width and row alignment. The same measurements reserve its
+space between Lifelines and across logical pages. Run
+`npm run examples -- sequence-message-typography`.
+[Sequence message typography](../examples/sequence-message-typography.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
