@@ -187,6 +187,7 @@ const examples = new Map([
   ['sequence-numbering-formats', 'sequence-numbering-formats.json'],
   ['sequence-autonumber-formats', 'sequence-autonumber-formats.ink'],
   ['sequence-autonumber-scientific', 'sequence-autonumber-scientific.ink'],
+  ['sequence-autonumber-rich', 'sequence-autonumber-rich.ink'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

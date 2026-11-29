@@ -323,3 +323,38 @@ export function richPlainText(source: string): string {
 export function escapeRichLiteral(value: string): string {
   return value.replace(/[&~#*=|_/"<>\[\]-]/g, c => '&#' + c.charCodeAt(0) + ';');
 }
+
+/** A measured row is passed back through the same display scanner at paint
+ * time. Escape literal markers so a cut or decoded entity cannot open a
+ * fresh formatting span at the beginning of a continuation. */
+export function serializeRichRuns(runs: readonly RichRun[]): string {
+  return runs.map(({ text, style }) => {
+    const tags: [string, string][] = [];
+    const add = (tag: string, argument?: string) => tags.push([argument === undefined ? '<' + tag + '>' : '<' + tag + ':' + argument + '>',
+      '</' + tag + '>']);
+    if ([style.bold, style.italic, style.underline, style.strike, style.wave].includes(false)) add('plain');
+    if (style.bold) add('b');
+    if (style.italic) add('i');
+    if (style.underline) add('u', style.underlineColor);
+    if (style.strike) add('s', style.strikeColor);
+    if (style.wave) add('w', style.waveColor);
+    if (style.color) add('color', style.color);
+    if (style.background) add('back', style.background);
+    if (style.size !== undefined) add('size', String(style.size));
+    if (style.script) add(style.script);
+    if (style.font) {
+      const name = style.font.replace(/[&"<>]/g, c => '&#' + c.charCodeAt(0) + ';');
+      tags.push([`<font name="${name}">`, '</font>']);
+    }
+    let body = escapeRichLiteral(text);
+    if (style.href || style.tooltip !== undefined) {
+      const href = style.href ?? '';
+      const target = /[\s{]/.test(href) ? '"' + href + '"' : href;
+      const tooltip = style.tooltip === undefined ? '' : '{' + style.tooltip.replace(/\n/g, '\\n') + '}';
+      body = '[[' + target + tooltip + ' ' + text + ']]';
+    }
+    const opening = tags.map(([tag]) => tag).join('');
+    const closing = tags.reverse().map(([, tag]) => tag).join('');
+    return opening + body + closing;
+  }).join('');
+}

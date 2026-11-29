@@ -1,7 +1,7 @@
 import { hasRichBlock, parseRichDocument } from '../rich-blocks.js';
 import { placeRichBlocks } from './rich-block-layout.js';
 import type { TextFormat } from '../model.js';
-import { createRichTextContext, escapeRichLiteral, fontFamily, parseRichText, type RichRun, type RichStyle } from '../rich-text.js';
+import { createRichTextContext, fontFamily, parseRichText, serializeRichRuns, type RichRun, type RichStyle } from '../rich-text.js';
 import { fontStrokeWidth, requestedFontWeight, withTextAppearance } from '../text-appearance.js';
 import { cjkTextMetrics, FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, type TextMetrics } from './text.js';
 import { positionTabRuns } from './text-tabs.js';
@@ -176,41 +176,6 @@ export function wrapStyledCaption(value: string, width: number, face: TextMetric
     ...face, measure: text => placeLine([{ text, style: {} }], face, size, defaults).width,
   }, size);
 }
-/** A measured row is passed back through the same display scanner at paint
- * time. Escape literal markers so a cut or decoded entity cannot open a
- * fresh formatting span at the beginning of a continuation. */
-function serializeRow(runs: RichRun[]): string {
-  return runs.map(({ text, style }) => {
-    const tags: [string, string][] = [];
-    const add = (tag: string, argument?: string) => tags.push([argument === undefined ? '<' + tag + '>' : '<' + tag + ':' + argument + '>',
-      '</' + tag + '>']);
-    if ([style.bold, style.italic, style.underline, style.strike, style.wave].includes(false)) add('plain');
-    if (style.bold) add('b');
-    if (style.italic) add('i');
-    if (style.underline) add('u', style.underlineColor);
-    if (style.strike) add('s', style.strikeColor);
-    if (style.wave) add('w', style.waveColor);
-    if (style.color) add('color', style.color);
-    if (style.background) add('back', style.background);
-    if (style.size !== undefined) add('size', String(style.size));
-    if (style.script) add(style.script);
-    if (style.font) {
-      const name = style.font.replace(/[&"<>]/g, c => '&#' + c.charCodeAt(0) + ';');
-      tags.push([`<font name="${name}">`, '</font>']);
-    }
-    let body = escapeRichLiteral(text);
-    if (style.href || style.tooltip !== undefined) {
-      const href = style.href ?? '';
-      const target = /[\s{]/.test(href) ? '"' + href + '"' : href;
-      const tooltip = style.tooltip === undefined ? '' : '{' + style.tooltip.replace(/\n/g, '\\n') + '}';
-      body = '[[' + target + tooltip + ' ' + text + ']]';
-    }
-    const opening = tags.map(([tag]) => tag).join('');
-    const closing = tags.reverse().map(([, tag]) => tag).join('');
-    return opening + body + closing;
-  }).join('');
-}
-
 function grouped(units: RichRun[]): RichRun[] {
   const runs: RichRun[] = [];
   for (const part of units) {
@@ -320,8 +285,8 @@ export function formattedTextMetrics(base: TextMetrics, format: TextFormat): Tex
       const parsed = parseRichText(value, createRichTextContext(base.knownFont));
       if (!defaults && !parsed.marked) return wrapMeasured(value, width, plain, size);
       const lines = newLines(parsed.runs);
-      if (width === 0) return lines.map(serializeRow);
-      return lines.flatMap(line => wrapLine(line, width, base, size, defaults)).map(serializeRow);
+      if (width === 0) return lines.map(serializeRichRuns);
+      return lines.flatMap(line => wrapLine(line, width, base, size, defaults)).map(serializeRichRuns);
     },
   };
   const variants = { plain, creole };

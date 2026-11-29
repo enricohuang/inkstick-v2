@@ -709,6 +709,12 @@ the exponent, and the mantissa rounds ties to an even final digit.
 Run `npm run examples -- sequence-autonumber-scientific`.
 [Scientific numbering](../examples/sequence-autonumber-scientific.ink) · [Java SE 21 DecimalFormat, Scientific Notation](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html#scientific-notation)
 
+A format such as `"<b>[000]"` applies Creole or legacy HTML to the number.
+The message caption starts with its own formatting. Single-quote tag
+attributes that contain numeric pattern characters such as `0` or `#`.
+Run `npm run examples -- sequence-autonumber-rich`.
+[Rich counter prefixes](../examples/sequence-autonumber-rich.ink) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram) · [PlantUML Creole, Legacy HTML](https://plantuml.com/creole)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

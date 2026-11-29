@@ -1,4 +1,6 @@
 import type { Diagnostic } from './diagnostics.js';
+import { fontReferences } from './fonts.js';
+import { createRichTextContext, parseRichText, RichTextError, serializeRichRuns } from './rich-text.js';
 import type { Message, SequenceDiagram, SequenceEvent } from './model.js';
 import { compileCounterFormat, NumberFormatError } from './sequence-number-format.js';
 
@@ -23,6 +25,22 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   let started = diagram.numbering;
   let visible = started;
   let formatter: ReturnType<typeof compileCounterFormat> | undefined;
+
+  const fontNames = diagram.textFormat === 'creole' ? fontReferences(diagram.fonts, diagram.fontAliases) : undefined;
+  const displayPrefix = (label: string): string => {
+    if (!fontNames) return label;
+    // PlantUML Sequence's “Message sequence numbering” allows open HTML
+    // tags in a number format. Resolve and close their styles before
+    // appending the message, which has its own Creole caption scope.
+    // https://plantuml.com/sequence-diagram
+    try {
+      const number = parseRichText(label, createRichTextContext(name => fontNames.has(name.toLowerCase())));
+      return number.marked ? serializeRichRuns(number.runs) : label;
+    } catch (error) {
+      if (!(error instanceof RichTextError)) throw error;
+      return label;
+    }
+  };
 
   const readFormat = (pattern: string | undefined, path: string): typeof formatter => {
     if (pattern === undefined) return;
@@ -88,7 +106,8 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
         const scalar = fields.length === 1;
         const value = scalar && fields[0]! <= safeInteger ? Number(fields[0]) : exact;
         const label = scalar && formatter ? formatter(fields[0]!) : exact;
-        numbers.set(event, { value, label, prefix: label + (scalar && !formatter ? '. ' : ' ') });
+        const prefix = scalar && formatter ? displayPrefix(label) : label;
+        numbers.set(event, { value, label, prefix: prefix + (scalar && !formatter ? '. ' : ' ') });
         const last = fields.length - 1;
         fields[last] = fields[last]! + step;
       }

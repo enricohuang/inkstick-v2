@@ -438,6 +438,8 @@ apply DecimalFormat digit, fraction, grouping and affix patterns to scalar count
 accept double-quoted patterns on autonumber start and resume.
 [Scientific numbering](../examples/sequence-autonumber-scientific.ink)
 formats scalar counts with exact half-even and engineering exponents.
+[Rich counter prefixes](../examples/sequence-autonumber-rich.ink)
+measure number styling independently of the message caption.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)
