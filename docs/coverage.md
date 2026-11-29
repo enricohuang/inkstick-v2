@@ -83,6 +83,8 @@ class and ID rules. Caption typography uses the same ordered selection.
 [Graph relationship gradients](../examples/graph-relationship-gradients.json)
 give canonical shafts and marker glyphs independent paint servers and retain
 their route geometry and relationship direction.
+[Graph endpoint colors](../examples/graph-endpoint-colors.json) show scalar
+glyph paint and explicit marker suppression with the semantic ends retained.
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,

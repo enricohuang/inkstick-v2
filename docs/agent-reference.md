@@ -82,6 +82,13 @@ for independent glyph paint or pass `null` to select the scalar color.
 Run `npm run examples -- graph-relationship-gradients`.
 [Graph relationship gradients](../examples/graph-relationship-gradients.json) · [SVG 2 linear gradients](https://www.w3.org/TR/SVG2/pservers.html#LinearGradients)
 
+Use `style.headColor` for a scalar endpoint color independent of the shaft.
+A separate `headGradient` supplies both glyph stops when present. Use the
+literal `none` to suppress endpoint glyphs while preserving the relationship
+kind, direction and route. These values also work in graph `edge` style rules.
+Run `npm run examples -- graph-endpoint-colors`.
+[Graph endpoint colors](../examples/graph-endpoint-colors.json)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

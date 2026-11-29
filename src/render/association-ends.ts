@@ -70,12 +70,17 @@ export function drawAssociationTerminals(
   const route = points.filter((point, index) =>
     index === 0 || point.x !== points[index - 1]!.x || point.y !== points[index - 1]!.y);
   if (route.length < 2) return;
+  if (pen?.headColor === 'none') {
+    canvas.line(route, key, dashed, pen);
+    return;
+  }
   const source = terminalGeometry(adornments.source, route, route.length === 2)!;
   const target = terminalGeometry(adornments.target, [...route].reverse(), route.length === 2)!;
   canvas.line([source.shaftStart, ...route.slice(1, -1), target.shaftStart], key, dashed, pen);
-  const head = pen?.headGradient === undefined ? pen?.strokeGradient : pen.headGradient;
-  const mark = !head && pen?.color === undefined && pen?.roughness === undefined ? undefined : {
-    color: pen?.color, roughness: pen?.roughness, strokeGradient: head,
+  const head = pen?.headGradient === undefined && pen?.headColor === undefined ? pen?.strokeGradient : pen?.headGradient;
+  const color = pen?.headColor ?? pen?.color;
+  const mark = !head && color === undefined && pen?.roughness === undefined ? undefined : {
+    color, roughness: pen?.roughness, strokeGradient: head,
   };
   for (const [end, geometry] of [['source', source], ['target', target]] as const) {
     const terminal = adornments[end];
@@ -86,7 +91,7 @@ export function drawAssociationTerminals(
       canvas.group(`data-association-mark="${end}" data-mark="${associationMarker(terminal)}"`, () => {
         const diamond = [tip, paint(12, 7), paint(24), paint(12, -7)];
         const filled = terminal.wholePart === 'composition';
-        const style = mark && { ...mark, ...(filled && { background: head ?? pen?.color }) };
+        const style = mark && { ...mark, ...(filled && { background: head ?? color }) };
         canvas.outline(diamond, endKey + ':diamond', filled, style, head ? gradientBounds(diamond) : undefined);
       });
     }

@@ -6,7 +6,7 @@ import { gradientBounds, svgBackgroundPaint, type GradientBounds } from './svg-b
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { documentPattern } from './document-pattern.js';
-import type { BackgroundPaint, FrameStyle, Hyperlink, HyperlinkOptions, LinearGradient, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
+import type { ArrowHeadColor, BackgroundPaint, FrameStyle, Hyperlink, HyperlinkOptions, LinearGradient, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { cjkFontNotice } from './cjk-fonts.js';
@@ -27,7 +27,7 @@ export interface CylinderBounds extends Point {
 type LinkArea = Point & { width: number; height: number };
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'triangle-notched' | 'open' | 'diamond' | 'diamond-filled';
 export type ArrowMarker = Marker | { marker: Marker; half: 'top' | 'bottom' };
-type ArrowPaint = PageBorder & { headGradient?: LinearGradient | null };
+type ArrowPaint = PageBorder & { headColor?: ArrowHeadColor; headGradient?: LinearGradient | null };
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
 export const defaultPageBackground = '#fcfaf5';
@@ -327,6 +327,7 @@ export class Canvas {
       { at: last, marker, side: 'target' },
     ] as const;
     const heads = ends.flatMap(end => {
+      if (style?.headColor === 'none') return [];
       const tip = points[end.at];
       const { marker, half } = typeof end.marker === 'string' ? { marker: end.marker, half: undefined } : end.marker;
       if (!tip || marker === 'none') return [];
@@ -363,8 +364,13 @@ export class Canvas {
     // Endpoint glyphs retain their ordinary pen. The author's width
     // and pattern belong to the shaft while ink and roughness are shared.
     const roughness = style?.roughness === undefined ? undefined : Math.min(1, style.roughness);
-    const scalar = style?.color === undefined ? this.backend.ink : this.paint(style.color);
-    const gradient = style?.headGradient === undefined ? style?.strokeGradient : style.headGradient;
+    if (!heads.length) return;
+    const base = style?.headColor ?? style?.color;
+    const scalar = base === undefined ? this.backend.ink : this.paint(base);
+    // An explicit scalar glyph color overrides the inherited shaft
+    // gradient. A separate head gradient still owns both glyph stops.
+    const gradient = style?.headGradient === undefined && style?.headColor === undefined
+      ? style?.strokeGradient : style?.headGradient;
     for (const { marker, side, vertices } of heads) {
       const headKey = side === 'source' ? `${key}:source-head` : `${key}:head`;
       if (marker === 'open') {

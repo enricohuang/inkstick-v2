@@ -223,6 +223,8 @@ export const ColorSchema = z.union([
   z.string().regex(/^#(?:[0-9a-fA-F]|[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/,
     'Use a lowercase CSS color name or #RGB, #RRGGBB, #RRGGBBAA, or a one-digit gray shorthand.'),
 ]);
+export const ArrowHeadColorSchema = z.union([ColorSchema, z.literal('none')]);
+export type ArrowHeadColor = z.infer<typeof ArrowHeadColorSchema>;
 export const LinearGradientSchema = z.strictObject({
   kind: z.literal('linear-gradient'),
   from: ColorSchema,
@@ -315,6 +317,7 @@ export type Style = z.infer<typeof StyleSchema>;
 const sequenceDurationStyle = StyleSchema.omit({ strokeGradient: true, padding: true, margin: true });
 const relationshipStroke = PageBorderSchema.extend({
   hidden: z.boolean().optional(),
+  headColor: ArrowHeadColorSchema.optional(),
   headGradient: LinearGradientSchema.nullable().optional(),
   text: TextStyleSchema.optional(),
 });
@@ -371,7 +374,9 @@ export const StyleRuleSchema = z.union([
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({
     target: z.literal('edge'), labelPlacement: z.enum(['adjacent', 'node']).optional(),
-  }), style: relationshipStroke.omit({ hidden: true }) }),
+  }), style: relationshipStroke.omit({ hidden: true }) })
+    .refine(rule => rule.style.headColor === undefined || !['sequence', 'timing'].includes(rule.selector.diagram ?? ''),
+      'Head colors belong to graph edge rules; use ordinary line paints on other surfaces.'),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),

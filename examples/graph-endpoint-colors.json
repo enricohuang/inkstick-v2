@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "type": "class",
+  "nodes": [
+    { "id": "Dispatch", "kind": "class", "label": "Dispatch record" },
+    { "id": "Archive", "kind": "class", "label": "Archive entry" },
+    { "id": "Audit", "kind": "class", "label": "Audit report" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "edge", "styleClass": "review" }, "style": { "headColor": "#6c46a0" } }
+  ],
+  "edges": [
+    {
+      "id": "store", "kind": "directed-association", "from": "Dispatch", "to": "Archive",
+      "label": "files the signed release", "styleClasses": ["review"],
+      "style": {
+        "color": "#28536a", "width": 3,
+        "strokeGradient": { "kind": "linear-gradient", "from": "#be2a24", "to": "#315aa3", "direction": "horizontal" }
+      }
+    },
+    {
+      "id": "trace", "kind": "dependency", "from": "Audit", "to": "Archive",
+      "label": "references the archive", "styleClasses": ["review"],
+      "style": { "color": "#358367", "headColor": "none" }
+    }
+  ]
+}
