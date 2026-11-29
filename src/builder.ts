@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
   type FrameStyle, type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
-  type SequenceDiagram, type SequenceInput, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
+  type SequenceDiagram, type SequenceInput, type SequenceGroupOptions, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
   type SequenceReferenceOptions, type Style,
   type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
@@ -274,10 +274,11 @@ export class SequenceBuilder {
     return this;
   }
 
-  group(label: string, build: (builder: SequenceBuilder) => void): this {
+  group(label: string, build: (builder: SequenceBuilder) => void, options?: string | SequenceGroupOptions): this {
     const body = new SequenceBuilder();
     build(body);
-    this.data.events.push({ type: 'group', label, events: body.data.events });
+    const heading = typeof options === 'string' ? { secondaryLabel: options } : options;
+    this.data.events.push({ type: 'group', label, ...heading, events: body.data.events });
     return this;
   }
 

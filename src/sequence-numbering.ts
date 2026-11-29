@@ -20,6 +20,7 @@ const safeInteger = BigInt(Number.MAX_SAFE_INTEGER);
 export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   const numbers = new Map<Message, MessageNumber>();
   const captions = new Map<SequenceEvent, string>();
+  const secondaryLabels = new Map<SequenceEvent, string>();
   const guards = new Map<SequenceOperand, string>();
   const diagnostics: Diagnostic[] = [];
   let symbols: ReturnType<typeof counterSymbols>;
@@ -29,7 +30,7 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
     if (!(error instanceof RangeError)) throw error;
     diagnostics.push({ severity: 'error', code: 'numbering-locale', path: 'numberingFormat.locale',
       message: error.message, hint: 'Use a BCP 47 locale such as de-DE and an optional three-letter currency code.' });
-    return { numbers, captions, guards, diagnostics };
+    return { numbers, captions, secondaryLabels, guards, diagnostics };
   }
   let fields = [1n];
   let delimiters: string[] = [];
@@ -136,8 +137,12 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
       if (expands && 'label' in event && event.label?.includes('%autonumber%')) {
         captions.set(event, substitute(event.label));
       }
-      if (event.type === 'group') visit(event.events, path + '.events', depth + 1);
-      else if (event.type === 'fragment') {
+      if (event.type === 'group') {
+        if (allEvents && event.secondaryLabel?.includes('%autonumber%')) {
+          secondaryLabels.set(event, substitute(event.secondaryLabel));
+        }
+        visit(event.events, path + '.events', depth + 1);
+      } else if (event.type === 'fragment') {
         // The Inkstick opt-in gives each heading the value at the point
         // where the reader enters it, before any message in that operand.
         for (const [branch, operand] of event.operands.entries()) {
@@ -149,5 +154,5 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   };
 
   visit(diagram.events, 'events', 0);
-  return { numbers, captions, guards, diagnostics };
+  return { numbers, captions, secondaryLabels, guards, diagnostics };
 }

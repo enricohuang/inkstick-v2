@@ -6313,6 +6313,17 @@
         {
           "type": "object",
           "properties": {
+            "secondaryLabel": {
+              "type": "string",
+              "maxLength": 8000
+            },
+            "secondaryLabelNotation": {
+              "type": "string",
+              "enum": [
+                "plain",
+                "bracketed"
+              ]
+            },
             "type": {
               "type": "string",
               "const": "group"

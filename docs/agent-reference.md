@@ -754,6 +754,13 @@ Counters and executions continue through the group body.
 Run `npm run examples -- sequence-groups`.
 [Ordered Sequence groups](../examples/sequence-groups.json) · [PlantUML Sequence, Grouping message](https://plantuml.com/sequence-diagram)
 
+Set `secondaryLabel` for a caption next to the group tab. Use
+`secondaryLabelNotation: "bracketed"` to display brackets around the
+caption. A string in the builder's third argument sets a plain caption.
+`numberingText: "all-events"` expands placeholders in both headings at
+group entry. Run `npm run examples -- sequence-group-labels`.
+[Sequence group headings](../examples/sequence-group-labels.json) · [PlantUML Sequence, Secondary group label](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Parcel audit",
+  "textFormat": "creole",
+  "numberingText": "all-events",
+  "participants": [
+    { "id": "Desk", "label": "Receiving desk" },
+    { "id": "Tray", "label": "Review station" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 12 },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Record the parcel" },
+    {
+      "type": "group",
+      "label": "Receipt audit",
+      "secondaryLabel": "For receipt %autonumber%",
+      "secondaryLabelNotation": "bracketed",
+      "events": [
+        { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the dispatch label" }
+      ]
+    },
+    {
+      "type": "group",
+      "label": "Handoff record",
+      "secondaryLabel": "[[https://example.org/receipts Open the receipt]]",
+      "secondaryLabelNotation": "bracketed",
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Close the audit" }
+      ]
+    }
+  ]
+}

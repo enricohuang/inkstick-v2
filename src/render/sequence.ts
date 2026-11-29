@@ -221,7 +221,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const rightLoops = new Map<number, number>();
 
   const sourceRows = Array.from(rowsIn(diagram.events));
-  const { numbers, captions: numberedCaptions, guards: numberedGuards } = resolveSequenceNumbering(diagram);
+  const { numbers, captions: numberedCaptions, secondaryLabels, guards: numberedGuards } = resolveSequenceNumbering(diagram);
   const measured = sourceRows.filter((event): event is Message => event.type === 'message').map(event => {
     const number = numbers.get(event);
     const caption = numberedCaptions.get(event) ?? event.label;
@@ -493,7 +493,15 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           const inset = Math.min(depth * 12, Math.max(0, (width - 210) / 2));
           const x = 35 + inset;
           const label = numberedCaptions.get(event) ?? event.label;
-          const group = measureSequenceGroup(label, x, y, width - 2 * x, text);
+          let secondary = secondaryLabels.get(event) ?? event.secondaryLabel;
+          // PlantUML Sequence, “Secondary group label”. Preserve a link
+          // opening inside the brackets as its own Creole token.
+          // https://plantuml.com/sequence-diagram
+          if (secondary !== undefined && event.secondaryLabelNotation === 'bracketed') {
+            const opening = diagram.textFormat === 'creole' && secondary.startsWith('[[') ? '~[' : '[';
+            secondary = opening + secondary + ']';
+          }
+          const group = measureSequenceGroup(label, secondary, x, y, width - 2 * x, text);
           if (paged) Object.assign(group, { startPage: page, index: frames.length });
           frames.push(group);
           y += group.headerHeight + LINE_HEIGHT + 16;

@@ -547,7 +547,13 @@ interface SequenceFragment<Event> {
   operands: SequenceOperand<Event>[];
 }
 
-interface SequenceGroup<Event> {
+const sequenceGroupHeading = z.strictObject({
+  secondaryLabel: text.optional(),
+  secondaryLabelNotation: z.enum(['plain', 'bracketed']).optional(),
+});
+export type SequenceGroupOptions = z.infer<typeof sequenceGroupHeading>;
+
+interface SequenceGroup<Event> extends SequenceGroupOptions {
   type: 'group';
   label: string;
   events: Event[];
@@ -565,7 +571,7 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
   sequenceSpace,
   SequenceNumberingSchema,
   SequencePageBreakSchema,
-  z.strictObject({ type: z.literal('group'), label: text, events: z.array(SequenceEventSchema) }),
+  sequenceGroupHeading.extend({ type: z.literal('group'), label: text, events: z.array(SequenceEventSchema) }),
   z.strictObject({
     type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
     viewOnly: z.literal(true).optional(), operands: z.array(z.strictObject({

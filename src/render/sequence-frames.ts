@@ -44,13 +44,16 @@ export function measureFrame(
 /** PlantUML Sequence, “Grouping message”. The heading occupies the
  * tab, and the ordered group body determines the frame height.
  * https://plantuml.com/sequence-diagram */
-export function measureSequenceGroup(label: string, x: number, y: number, width: number, text: TextMetrics): SequenceFrame {
+export function measureSequenceGroup(
+  label: string, secondary: string | undefined, x: number, y: number, width: number, text: TextMetrics,
+): SequenceFrame {
   const captions = measureCaptionRows(label, Math.max(40, width / 2 - 26), text, headerFont, undefined, false);
   const tabWidth = Math.max(40, ...captions.map(row => (row.width ?? text.measure(row.text, headerFont)) + 26));
-  const headerHeight = Math.max(38, captionRowsHeight(captions) + 14);
+  const detail = secondary ? measureCaptionRows(secondary, Math.max(40, width - tabWidth - 40), text, headerFont, undefined, false) : [];
+  const headerHeight = Math.max(38, Math.max(captionRowsHeight(captions), captionRowsHeight(detail)) + 14);
   return {
     operator: 'group', x, y, width, height: headerHeight, headerHeight, tabWidth, guards: [],
-    headerLines: captions.map(row => row.text), labelLines: [],
+    headerLines: captions.map(row => row.text), labelLines: detail.map(row => row.text),
   };
 }
 

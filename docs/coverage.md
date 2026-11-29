@@ -450,6 +450,8 @@ uses explicit locale and currency symbols with exact counter arithmetic.
 uses the source runtime locale and pinned CLDR currency identities.
 [Ordered Sequence groups](../examples/sequence-groups.json) frame a
 single ordered body with nested notes, messages, controls and groups.
+[Sequence group headings](../examples/sequence-group-labels.json)
+retain independent secondary text, brackets and passive links.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)
