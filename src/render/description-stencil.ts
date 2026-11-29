@@ -12,7 +12,9 @@ import { formatStereotypeLabel } from './stereotype-label.js';
 import { drawStyledCaption } from './styled-caption.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 
-const proseInset = (shape: DescriptionShape) => ['action', 'cloud', 'hexagon', 'process', 'storage'].includes(shape) ? 36 : descriptionInset;
+const isOval = (shape: DescriptionShape) => shape === 'storage' || shape === 'usecase' || shape === 'usecase-business';
+const proseInset = (shape: DescriptionShape) => isOval(shape) || ['action', 'cloud', 'hexagon', 'process'].includes(shape)
+  ? 36 : descriptionInset;
 
 export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionShape, text: TextMetrics,
   delimiters: GraphDiagram['stereotypeDelimiters']) {
@@ -34,9 +36,9 @@ export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionS
     (style === 'uml1' ? componentGutter : 0);
   // An explicitly empty scope has the same header and interior
   // clearance as a scope whose children are placed by graph layout.
-  const clearance = node.container && shape !== 'storage' ? 50 : ['cloud', 'database', 'storage'].includes(shape) ? 18 : 8;
+  const clearance = node.container && shape !== 'storage' ? 50 : isOval(shape) || shape === 'cloud' || shape === 'database' ? 18 : 8;
   const height = Math.max(72, headerHeight + (prose?.height ?? 0) + clearance);
-  if (shape === 'storage') {
+  if (isOval(shape)) {
     const padding = ovalPadding(width, height);
     return {
       node, header, compartments: [], ...(prose && { descriptionProse: prose }),
@@ -123,8 +125,17 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
         return;
       }
       case 'storage':
-        canvas.group('data-description-storage="true"', () => canvas.ellipse({ x: x + width / 2, y: y + height / 2 },
+      case 'usecase':
+      case 'usecase-business':
+        // UML 2.5.1 §§18.1.4 and 18.2.5 use the ellipse for a UseCase
+        // and permit its description. PlantUML “Business Usecase”
+        // puts a diagonal across the lower-right of the outline.
+        // https://www.omg.org/spec/UML/2.5.1/PDF
+        // https://plantuml.com/use-case-diagram#business-use-case
+        canvas.group(`data-description-${shape}="true"`, () => canvas.ellipse({ x: x + width / 2, y: y + height / 2 },
           width, height, node.id, false, { fill: paint?.background, fillStyle: paint?.fill }, placed));
+        if (shape === 'usecase-business') canvas.group('data-business-usecase-slash="true"', () =>
+          canvas.line([{ x: x + width * 0.84, y: y + height * 0.83 }, { x: x + width * 0.91, y: y + height * 0.21 }], node.id + ':business'));
         return;
       case 'frame':
       case 'rectangle': canvas.rectangle(x, y, width, height, node.id, false, paint);
@@ -148,7 +159,10 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
   }
   const inset = placed.descriptionInset ?? proseInset(shape);
   if (placed.descriptionProse) drawDescriptionProse(canvas, placed.descriptionProse, node.id,
-    left + inset, x + width - inset, y + headerHeight, descriptionShapeDefinitions[shape].externalLabel ? 'center' : 'left');
+    left + inset, x + width - inset, y + headerHeight, {
+      align: descriptionShapeDefinitions[shape].externalLabel ? 'center' : 'left',
+      titledSeparator: shape === 'usecase' || shape === 'usecase-business' || shape === 'actor' || shape === 'actor-business',
+    });
   if (node.regionLayout) {
     // UML 2.5.1 §14.2.4.4.1 separates the State header and its Regions.
     // A visual frame can present those same Regions below its heading.
@@ -321,7 +335,7 @@ export function fitDescriptionEnds(nodes: readonly PlacedNode[], edges: readonly
       outlines.set(node.node.id, shape === 'cloud' ? cloudOutline(node) : queueOutline(node));
     else if (shape === 'database') outlines.set(node.node.id, databaseOutline(node, 15));
     else if (shape === 'stack') outlines.set(node.node.id, stackFace(node));
-    else if (shape === 'storage') outlines.set(node.node.id, ellipseOutline(node));
+    else if (shape && isOval(shape)) outlines.set(node.node.id, ellipseOutline(node));
   }
   if (!outlines.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {

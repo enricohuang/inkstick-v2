@@ -280,6 +280,12 @@ UML Actor identity, and Person is a visual group. The diagonal marks
 the Business Actor view. Run `npm run examples -- people-description-stencils`.
 [People stencils example](../examples/people-description-stencils.json) · [OMG UML 2.5.1 §§18.1.4 and 18.2.1](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Business Actor](https://plantuml.com/use-case-diagram#business-use-case)
 
+Use `descriptionShape: "usecase"` or `"usecase-business"` for an oval
+with measured prose. A titled separator opens a gap for its caption.
+The underlying Use Case and its relationships remain available in XMI.
+Run `npm run examples -- use-case-description-stencils`.
+[Use Case stencils example](../examples/use-case-description-stencils.json) · [OMG UML 2.5.1 §§18.1.4 and 18.2.5](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Usecases description](https://plantuml.com/use-case-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

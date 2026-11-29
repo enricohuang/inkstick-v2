@@ -35,7 +35,8 @@ export function drawUseCase(canvas: DrawingSurface, node: PlacedNode): void {
 }
 
 export function fitUseCaseEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const shapes = new Map(nodes.filter(({ node }) => node.kind === 'actor' || node.kind === 'usecase' || peopleStencil(node.descriptionShape))
+  const shapes = new Map(nodes.filter(({ node }) => node.kind === 'actor' ||
+    node.kind === 'usecase' && !node.descriptionShape || peopleStencil(node.descriptionShape))
     .map(node => [node.node.id, node]));
   if (!shapes.size) return;
   for (const edge of edges) for (const end of ['from', 'to'] as const) {

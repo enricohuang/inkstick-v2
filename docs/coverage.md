@@ -147,6 +147,8 @@ show a scoped graphical Interface and a bracketed Component.
 shows nested ovals authored with aliases and braces.
 [Actor and Person stencils](../examples/people-description-stencils.json)
 show exterior captions and the Business Actor mark.
+[Use Case stencils](../examples/use-case-description-stencils.json)
+show titled prose, the Business Use Case mark, and UML Include.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

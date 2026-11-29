@@ -39,21 +39,38 @@ export function measureDescriptionProse(input: readonly DescriptionSection[], te
 }
 
 export function drawDescriptionProse(canvas: DrawingSurface, prose: DescriptionProse, id: string,
-  left: number, right: number, top: number, align: 'left' | 'center' = 'left'): void {
-  const x = align === 'center' ? (left + right) / 2 : left;
+  left: number, right: number, top: number, options: { align?: 'left' | 'center'; titledSeparator?: boolean } = {}): void {
+  const { align = 'left', titledSeparator } = options;
+  const center = (left + right) / 2;
+  const x = align === 'center' ? center : left;
   for (const [index, section] of prose.sections.entries()) {
     const { separator } = section;
+    const captionHeight = captionRowsHeight(section.title);
+    const titled = titledSeparator && section.title.length > 0;
     if (separator !== 'none') canvas.group(`data-description-separator="${separator}"`, () => {
-      const positions = separator === 'double' ? [top - 1.5, top + 1.5] : [top];
-      for (const [stroke, y] of positions.entries()) canvas.line([{ x: left, y }, { x: right, y }],
-        `${id}:description:${index}:${stroke}`, false, {
-          ...(separator === 'dotted' && { line: 'dotted' }), ...(separator === 'thin' && { width: 0.75 }),
-        });
+      // PlantUML Use Case “Usecases description” places a title in
+      // the separator. Split the stroke around its measured width.
+      // https://plantuml.com/use-case-diagram
+      const y = titled ? top + 7 + captionHeight / 2 : top;
+      const gap = titled ? Math.max(...section.title.map(row => row.width ?? 0)) / 2 + 7 : 0;
+      const spans: [number, number][] = titled ? [[left, center - gap], [center + gap, right]] : [[left, right]];
+      const positions = separator === 'double' ? [y - 1.5, y + 1.5] : [y];
+      for (const [span, [from, to]] of spans.entries()) {
+        if (to <= from) continue;
+        for (const [stroke, at] of positions.entries()) canvas.line([{ x: from, y: at }, { x: to, y: at }],
+          `${id}:description:${index}:${stroke}${span ? ':' + span : ''}`, false, {
+            ...(separator === 'dotted' && { line: 'dotted' }), ...(separator === 'thin' && { width: 0.75 }),
+          });
+      }
     });
     let cursor = top + 7;
-    for (const [rows, size] of [[section.title, titleSize], [section.body, FONT_SIZE]] as const) {
+    const titleAlign = titledSeparator ? 'center' : align;
+    for (const [rows, size, at, alignment] of [
+      [section.title, titleSize, titleAlign === 'center' ? center : x, titleAlign],
+      [section.body, FONT_SIZE, x, align],
+    ] as const) {
       for (const row of rows) {
-        canvas.text(row.text, x, cursor, size, align, { structured: row.structured });
+        canvas.text(row.text, at, cursor, size, alignment, { structured: row.structured });
         cursor += row.height ?? LINE_HEIGHT;
       }
     }

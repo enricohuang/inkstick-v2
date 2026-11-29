@@ -4,6 +4,7 @@ export const descriptionShapes = [
   'action', 'actor', 'actor-business', 'agent', 'artifact', 'card', 'circle', 'cloud',
   'component', 'database', 'file', 'folder', 'frame', 'hexagon', 'interface', 'label',
   'node', 'package', 'person', 'process', 'queue', 'rectangle', 'stack', 'storage',
+  'usecase', 'usecase-business',
 ] as const;
 export type DescriptionShape = typeof descriptionShapes[number];
 
@@ -43,4 +44,6 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   rectangle: { keyword: 'rectangle', kind: 'group', nestable: true },
   stack: { keyword: 'stack', kind: 'group', nestable: true },
   storage: { keyword: 'storage', kind: 'group', nestable: true },
+  usecase: { keyword: 'usecase', kind: 'usecase', nestable: false },
+  'usecase-business': { keyword: 'usecase/', kind: 'usecase', nestable: false },
 };

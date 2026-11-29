@@ -349,7 +349,9 @@
                   "queue",
                   "rectangle",
                   "stack",
-                  "storage"
+                  "storage",
+                  "usecase",
+                  "usecase-business"
                 ]
               },
               "descriptionSections": {

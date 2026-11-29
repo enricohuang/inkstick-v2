@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "use-case",
+  "seed": 83,
+  "nodes": [
+    { "id": "clerk", "kind": "actor", "label": "Dispatch clerk" },
+    { "id": "verify", "kind": "usecase", "descriptionShape": "usecase", "label": "Verify a signed receipt",
+      "descriptionSections": [
+        { "separator": "double", "title": "Approved", "rows": ["Store the signed receipt"] },
+        { "separator": "thin", "title": "Escalated", "rows": ["Request a second verification"] }
+      ] },
+    { "id": "close", "kind": "usecase", "descriptionShape": "usecase-business", "label": "Close the dispatch record",
+      "style": { "background": "#dfebd7", "fill": "dots" } }
+  ],
+  "edges": [
+    { "from": "clerk", "to": "verify", "kind": "association" },
+    { "from": "verify", "to": "close", "kind": "include" }
+  ]
+}
