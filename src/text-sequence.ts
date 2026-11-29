@@ -3,6 +3,7 @@ import { hasDocumentAnnotations } from './document-annotations.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
 import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
+import { readSequenceNumbering } from './text-sequence-numbering.js';
 import { readActivationPaint } from './text-sequence-paints.js';
 import { participantStereotypeLabels, readParticipantStereotypes, type ParticipantStereotype } from './text-sequence-stereotypes.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
@@ -27,6 +28,7 @@ const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
 const creationDirective = /^create(?:\s+|$)/i;
 const returnDirective = /^return(?:\s+(.*))?$/di;
 const autoactivationDirective = /^autoactivate(?:\s+(.*))?$/di;
+const numberingDirective = /^autonumber(?:\s+(.*))?$/di;
 const lifecycleMessage = /^(create|destroy)\s+/i;
 const creationKind = new RegExp(`^(?:${participantKindWords})\\s+`, 'i');
 const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
@@ -273,6 +275,8 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   let hasDestruction = false;
   let hasCreation = false;
   let autoactivate = false;
+  let numbering: boolean | undefined;
+  let hasNumberingControl = false;
   let pendingCreation: PendingCreation | undefined;
   const duplicateCreation = (location: SourceLocation, pending: PendingCreation) => failAt(location,
     'A create directive already awaits its receiving message.',
@@ -658,6 +662,26 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         sourceMap.view ??= location;
         sourceMap['view.' + field] = location;
         recordPresentation(location);
+        continue;
+      }
+      const numberingLine = numberingDirective.exec(line);
+      if (numberingLine) {
+        const argumentsText = numberingLine[1] ?? '';
+        const start = numberingLine.indices![1]?.[0] ?? line.length;
+        const parsed = readSequenceNumbering(argumentsText);
+        if ('message' in parsed) return fail(parsed.message, parsed.hint, {
+          code: parsed.unsupported ? 'text-unsupported' : 'text-syntax', location: at(start + parsed.offset),
+        });
+        // The leading bare switch is the diagram flag. After the first
+        // control or event, the same spelling affects the next message only.
+        if (!hasNumberingControl && !events.length && (argumentsText === '' || argumentsText === 'off')) {
+          numbering = argumentsText === '';
+          sourceMap.numbering = location;
+        } else {
+          const path = append(parsed.event, location);
+          for (const [field, offset] of Object.entries(parsed.fields)) sourceMap[path + '.' + field] = at(start + offset);
+        }
+        hasNumberingControl = true;
         continue;
       }
       const automatic = autoactivationDirective.exec(line);
@@ -1106,7 +1130,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           expected: ['participant ID', 'quoted name'],
         });
     }
-    if (/^(?:alt|opt|loop|note|autonumber|title)\b/i.test(line)) {
+    if (/^(?:alt|opt|loop|note|title)\b/i.test(line)) {
       return fail('This statement is outside the supported Sequence text subset.',
         'Use participant declarations and message arrows.', { code: 'text-unsupported' });
     }
@@ -1201,6 +1225,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(view && { view }),
     ...(umlVersion !== undefined && { umlVersion }),
+    ...(numbering !== undefined && { numbering }),
     ...(sourceMap.emptyView && { emptyView: true }),
     ...(sourceMap.executionOrder && { executionOrder: 'display' }),
   };

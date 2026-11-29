@@ -430,6 +430,8 @@ authored message arrows to expand calls and replies into execution events.
 start, pause and resume integer presentation numbers across operands and pages.
 [Hierarchical Sequence numbering](../examples/sequence-numbering-fields.json)
 keeps exact counts and resets fields to the right of an explicit increment.
+[Compact autonumber](../examples/sequence-autonumber.ink) reads settings
+and field increments into the same ordered numbering events.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

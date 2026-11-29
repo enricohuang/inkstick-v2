@@ -682,6 +682,13 @@ next count by one and resets the fields to its right to one. Builders
 expose `.incrementNumbering(field)`. Run `npm run examples -- sequence-numbering-fields`.
 [Hierarchical Sequence numbering](../examples/sequence-numbering-fields.json) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram)
 
+In compact source, write `autonumber` to start at one, or
+`autonumber 2.4:8 3` to set a start and step. Use `autonumber stop`
+to pause and `autonumber resume` to continue. Resume also accepts a new
+step. Use `autonumber inc A` or `autonumber inc B` for the first or
+second field. Run `npm run examples -- sequence-autonumber`.
+[Compact autonumber](../examples/sequence-autonumber.ink) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.
