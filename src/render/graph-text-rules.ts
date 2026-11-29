@@ -1,7 +1,7 @@
 import type { DiagramEdge, DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { boxedClassifierKinds } from '../registry.js';
 import { withTextAppearance } from '../text-appearance.js';
-import { matchingStyleRules } from './style-matching.js';
+import { matchingStyleRules } from '../style-matching.js';
 
 const classifierTextParts = {
   'node-header': 'headerTextStyle', 'node-member': 'memberTextStyle', 'node-stereotype': 'stereotypeTextStyle',

@@ -2,10 +2,10 @@ import type { FillStyle, FrameStyle, SequenceEvent, Style, StyleRule, StyleSelec
 import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
-import { matchingStyleRules } from './style-matching.js';
+import { matchingStyleRules } from '../style-matching.js';
 import { measureSequenceCaption } from './sequence-caption.js';
 import { sequenceMutedInk } from './sequence-palette.js';
-import { mergeStyles } from './style-merge.js';
+import { mergeStyles } from '../style-merge.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { captionRowsHeight, LINE_HEIGHT, type TextMetrics } from './text.js';
 

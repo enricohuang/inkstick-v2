@@ -1,5 +1,5 @@
 import type { DocumentText, FrameStyle, Style, StyleRule } from '../model.js';
-import { mergeStyles } from './style-merge.js';
+import { mergeStyles } from '../style-merge.js';
 
 type Annotation = 'title' | 'header' | 'footer' | 'caption' | 'legend' | 'notice';
 

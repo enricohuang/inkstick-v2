@@ -1,9 +1,6 @@
-import type { BoxSpacing, Diagram, Insets, PageBorder, PageStyle, StyleRule, StyleSelector } from '../model.js';
+import type { BoxSpacing, Diagram, Insets, PageBorder, PageStyle, StyleRule } from '../model.js';
 
-export const styleSpecificity = (selector: StyleSelector): number =>
-  (selector.id === undefined ? 0 : 1_000) + (selector.stereotype === undefined && selector.styleClass === undefined ? 0 : 100)
-  + (selector.cascade === 'source-order' ? 0 : (selector.kind === undefined ? 0 : 10)
-    + (selector.notation === undefined ? 0 : 10) + (selector.target === 'element' ? 0 : 1));
+import { styleSpecificity } from '../style-matching.js';
 
 export function orderedDiagramRules(diagram: Pick<Diagram, 'type' | 'styleRules'>): StyleRule[] {
   const rules = (diagram.styleRules ?? []).filter(rule => !rule.selector.diagram || rule.selector.diagram === diagram.type);

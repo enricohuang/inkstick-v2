@@ -1,5 +1,5 @@
-import type { Style } from '../model.js';
-import { withTextAppearance } from '../text-appearance.js';
+import type { Style } from './model.js';
+import { withTextAppearance } from './text-appearance.js';
 
 export function mergeStyles(styles: readonly (Style | undefined)[]): Style | undefined {
   const result: Style = {};

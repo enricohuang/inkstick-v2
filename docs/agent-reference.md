@@ -1086,6 +1086,13 @@ caption after the groups, as in `Desk -> Records <<filing>>: File receipt`.
 Run `npm run examples -- sequence-message-style-classes-source`.
 [Compact Sequence message classes](../examples/sequence-message-style-classes-source.ink)
 
+Add `MaximumWidth` under a dot-prefixed class inside a Sequence `Arrow`
+style block to wrap matching captions. Matching uses the stylesheet
+declarations that precede each message. The first matching class in
+the message wins when several classes provide a width.
+Run `npm run examples -- sequence-message-class-width`.
+[Class-qualified message width](../examples/sequence-message-class-width.ink) · [PlantUML style targets](https://plantuml.com/style-evolution)
+
 Use `skinparam sequenceMessageAlign left`, `center`, `right` or `direction`
 for compact Sequence captions. `direction` follows the sending end.
 Arrow CSS `HorizontalAlignment reverseDirection` follows the receiving end.

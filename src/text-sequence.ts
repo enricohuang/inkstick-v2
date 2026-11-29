@@ -12,6 +12,7 @@ import { readSequenceArrowOptions } from './text-sequence-arrow-options.js';
 import { readSequenceFramePaints } from './text-sequence-frame-paints.js';
 import { participantStereotypeLabels, readParticipantStereotypes, type ParticipantStereotype } from './text-sequence-stereotypes.js';
 import { readSequenceMessageClasses, type MessageClasses } from './text-sequence-message-classes.js';
+import { captureSequenceMessageStyles } from './text-sequence-style-snapshots.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
@@ -1675,5 +1676,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       sourceMap.lifetimePolicy = sourceLocation(sourceMap, invalid.path) ?? sourceMap.$!;
     }
   }
+  const snapshotIssue = captureSequenceMessageStyles(input, sourceMap, lines);
+  if (snapshotIssue) return { ok: false, sourceMap, diagnostics: [...diagnostics, snapshotIssue] };
   return { ok: true, input, sourceMap, diagnostics, sourceStyleFamily: 'sequence' };
 }

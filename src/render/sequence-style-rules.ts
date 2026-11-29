@@ -1,6 +1,6 @@
 import type { Participant, SequenceDiagram, SequenceDuration, SequenceEvent, StrokeStyle, Style, StyleRule, StyleSelector, TextStyle } from '../model.js';
-import { matchingStyleRules } from './style-matching.js';
-import { mergeStyles } from './style-merge.js';
+import { matchingStyleRules } from '../style-matching.js';
+import { mergeStyles } from '../style-merge.js';
 
 function strokeFields(style: Style | undefined): StrokeStyle | undefined {
   const { color, line, width, dash, roughness } = style ?? {};

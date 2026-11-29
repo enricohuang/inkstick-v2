@@ -246,6 +246,7 @@ const exampleEntries = [
   ['sequence-message-rules', 'sequence-message-rules.json'],
   ['sequence-message-style-classes', 'sequence-message-style-classes.json'],
   ['sequence-message-style-classes-source', 'sequence-message-style-classes-source.ink'],
+  ['sequence-message-class-width', 'sequence-message-class-width.ink'],
   ['sequence-caption-alignment-source', 'sequence-caption-alignment-source.ink'],
   ['sequence-caption-spans', 'sequence-caption-spans.json'],
   ['sequence-caption-spans-source', 'sequence-caption-spans-source.ink'],
