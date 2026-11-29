@@ -1,0 +1,30 @@
+{
+  "type": "sequence",
+  "title": "Gate receipt handoff",
+  "textFormat": "creole",
+  "participants": [
+    {
+      "id": "Desk",
+      "label": "[[https://example.org/dispatch Dispatch checklist]]",
+      "style": { "background": "#d6e8fa" }
+    },
+    {
+      "id": "Supervisor",
+      "label": "Gate supervisor",
+      "kind": "actor",
+      "style": {
+        "background": { "kind": "linear-gradient", "from": "#a6d5bd", "to": "#4e826f", "direction": "vertical" }
+      }
+    },
+    {
+      "id": "Receipts",
+      "label": "Gate receipts",
+      "kind": "queue",
+      "style": { "background": "#edc3a680" }
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Supervisor", "label": "Review the receipt" },
+    { "type": "message", "from": "Supervisor", "to": "Receipts", "label": "Retain the signed copy" }
+  ]
+}

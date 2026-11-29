@@ -1930,6 +1930,12 @@ the receiver's symbol at its visible edge.
 Run `npm run examples -- sequence-participant-symbols`.
 [Sequence participant symbols](../examples/sequence-participant-symbols.json) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
 
+Set a participant's `style.background` to a color or two-stop gradient.
+The paint follows its measured symbol into the footbox. Boxed captions
+resolve link contrast against the panel, and actor captions use the
+drawing sheet. Run `npm run examples -- participant-head-background`.
+[Gate receipt handoff](../examples/participant-head-background.json) · [PlantUML participant colors](https://plantuml.com/sequence-diagram#declaring-participant)
+
 Use `"kind": "collections"` for a Sequence participant drawn as two
 layered record cards. The participant has one Lifeline and uses the same
 IDs, links and page controls as other participants.

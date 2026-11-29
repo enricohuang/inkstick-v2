@@ -1,5 +1,5 @@
 import { paletteColorNames } from '../colors.js';
-import type { Participant } from '../model.js';
+import type { BackgroundPaint, Participant } from '../model.js';
 import type { DrawingSurface } from './canvas.js';
 
 type ParticipantSymbol = 'boundary' | 'control' | 'entity';
@@ -18,11 +18,11 @@ export function sequenceParticipantSymbol(kind: Participant['kind']): Participan
  * distinct heads. Their captions and glyphs share the same time axis
  * and participant identity. https://plantuml.com/sequence-diagram */
 export function drawSequenceParticipantSymbol(
-  canvas: DrawingSurface, kind: ParticipantSymbol, x: number, y: number, key: string, color: string,
+  canvas: DrawingSurface, kind: ParticipantSymbol, x: number, y: number, key: string, color: string, background?: BackgroundPaint,
 ): void {
   const { center, radius, boundaryStem } = participantSymbolGeometry;
   const diameter = radius * 2;
-  canvas.ellipse({ x, y: y + center }, diameter, diameter, `${key}:symbol`, false, { fill: 'none', stroke: color });
+  canvas.ellipse({ x, y: y + center }, diameter, diameter, `${key}:symbol`, false, { fill: background ?? 'none', stroke: color });
   const stroke = { color };
   switch (kind) {
     case 'boundary':

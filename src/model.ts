@@ -618,7 +618,7 @@ export const ParticipantSchema = z.strictObject({
   stereotypes: z.array(StereotypeSchema).min(1).optional(),
   spot: SpotSchema.optional(),
   spotStyle: SpotStyleSchema.optional(),
-  style: sequenceCaptionStyle.optional(),
+  style: sequenceCaptionStyle.extend({ background: BackgroundPaintSchema.optional() }).optional(),
   lifelineStyle: StrokeStyleSchema.optional(),
   lifelineDelayStyle: StrokeStyleSchema.optional(),
   executionStyle: FrameStyleSchema.optional(),

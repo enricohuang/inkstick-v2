@@ -36,7 +36,7 @@ export function drawUseCase(canvas: DrawingSurface, node: PlacedNode): void {
     // the separate subject boundary. Graphic containment depicts applicability.
     const { background, fill } = node.node.style ?? {};
     if (subject) canvas.rectangle(x, y, width, height, id, false, { background, fill });
-    else if (actor) drawActor(canvas, centerX, y, id, { paint: { background, fill } });
+    else if (actor) drawActor(canvas, centerX, y, id, { useCase: true, paint: { background, fill } });
     else canvas.ellipse({ x: centerX, y: y + height / 2 }, width, height, id, false,
       { fill: background, fillStyle: fill }, node);
     let captionTop = subject ? y + 10 : actor ? y + actorLabelTop : y + (height - captionRowsHeight(node.header)) / 2;

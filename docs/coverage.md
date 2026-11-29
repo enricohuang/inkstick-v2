@@ -464,6 +464,7 @@ resolve declared aliases and infer captions for new numeric, Unicode and qualifi
 [Compact participant spots](../examples/sequence-participant-spots-source.ink)
 read the marker and its color from a stereotype group's opening prefix.
 [Class](../examples/class-stereotype-delimiters.json) and
+[Sequence head backgrounds](../examples/participant-head-background.json) repeat participant colors on measured headers and footboxes.
 [Sequence](../examples/sequence-stereotype-delimiters.json) captions take
 a diagram-wide default delimiter and can specify individual overrides.
 [Compact Class](../examples/class-guillemets-source.ink) and

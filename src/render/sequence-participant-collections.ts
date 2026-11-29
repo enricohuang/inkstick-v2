@@ -10,12 +10,12 @@ export const collectionHeadGeometry = { offset: 8, caption: 18, corner: 2 } as c
  * https://plantuml.com/sequence-diagram */
 export function drawSequenceCollections(
   canvas: DrawingSurface, area: Point & { width: number; height: number },
-  key: string, color: string, renderer: RendererName,
+  key: string, color: string, renderer: RendererName, background?: BackgroundPaint,
 ): BackgroundPaint | undefined {
   const { offset, corner } = collectionHeadGeometry;
   const width = area.width - offset, height = area.height - offset;
-  const style = { color, fill: 'hachure' } satisfies FrameStyle;
-  const { fill } = documentFramePaint({ color, fill: 'solid' }, false, renderer);
+  const style = { color, fill: 'hachure', background } satisfies FrameStyle;
+  const fill = background ?? documentFramePaint({ color, fill: 'solid' }, false, renderer).fill;
   canvas.roundedRectangle(area.x + offset, area.y, width, height, corner, `${key}:rear`, style);
   // The front card's backing covers the rear card in their overlap.
   canvas.roundedRectangle(area.x, area.y + offset, width, height, corner, `${key}:front`, { ...style, background: fill });

@@ -58,31 +58,35 @@ export interface SequenceHeadPalette {
 
 export function drawSequenceParticipantHead(
   canvas: DrawingSurface, kind: Participant['kind'], area: Point & { width: number; height: number; centerX: number },
-  key: string, palette: SequenceHeadPalette,
+  key: string, palette: SequenceHeadPalette, background?: BackgroundPaint,
 ): BackgroundPaint | undefined {
   const center = area.centerX;
   if (kind === 'actor') {
-    canvas.group('data-sequence-actor="true"', () => drawActor(canvas, center, area.y, key));
+    // The actor wears its head paint. Its caption sits on the sheet
+    // below the glyph and keeps the sheet's link contrast.
+    canvas.group('data-sequence-actor="true"', () =>
+      drawActor(canvas, center, area.y, key, background === undefined ? undefined : { paint: { background } }));
     return;
   }
   const symbol = sequenceParticipantSymbol(kind);
   if (symbol) {
-    drawSequenceParticipantSymbol(canvas, symbol, center, area.y, key, palette.stroke);
-    return;
+    drawSequenceParticipantSymbol(canvas, symbol, center, area.y, key, palette.stroke, background);
+    return background;
   }
-  if (kind === 'collections') return drawSequenceCollections(canvas, area, key, palette.color, palette.renderer);
-  const style = { color: palette.color, fill: 'hachure' } satisfies FrameStyle;
+  if (kind === 'collections') return drawSequenceCollections(canvas, area, key, palette.color, palette.renderer, background);
+  const style = { color: palette.color, fill: 'hachure', background } satisfies FrameStyle;
   if (kind === 'database') {
     canvas.cylinder({
       x: center - databaseIcon.width / 2, y: area.y + databaseIcon.top, width: databaseIcon.width,
       height: databaseIcon.height, axis: 'vertical', cap: databaseIcon.cap,
     }, key, style);
-    return;
+    return background;
   }
   if (kind === 'queue') {
     canvas.cylinder({ ...area, axis: 'horizontal', cap: queueCap }, key, style);
     return documentFramePaint(style, false, palette.renderer).fill;
   }
-  canvas.rectangle(area.x, area.y, area.width, area.height, key);
-  return defaultNodeBackground;
+  canvas.rectangle(area.x, area.y, area.width, area.height, key, false,
+    background === undefined ? undefined : { background });
+  return background ?? defaultNodeBackground;
 }
