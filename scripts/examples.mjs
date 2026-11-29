@@ -84,6 +84,7 @@ const examples = new Map([
   ['classifier-labels', 'classifier-labels.ink'],
   ['class-catalog', 'class-catalog.ink'],
   ['linked-class-view', 'linked-class-view.json'],
+  ['linked-class-members', 'linked-class-members.json'],
   ['class-url-directives', 'class-url-directives.ink'],
   ['class-url-suffixes', 'class-url-suffixes.ink'],
   ['relationship-url-suffixes', 'relationship-url-suffixes.ink'],

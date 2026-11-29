@@ -578,7 +578,13 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
       for (const row of rows) {
         canvas.group(`data-member-key="${row.key}"`, () => {
           if (row.icon) canvas.visibilityIcon(node.x + 20, top + 7, row.icon.size, row.icon.visibility);
-          drawStyledCaption(canvas, row, node.x + 20 + row.leadingWidth, node.x + bodyWidth - 20, top, 'left', node.node.style?.background);
+          // PlantUML "Using Hyperlinks", "Links in class diagram" gives
+          // fields and methods their own destination. Link each measured
+          // caption line so visibility glyphs retain the classifier's
+          // scope and inline spans keep their independent anchors.
+          // https://plantuml.com/link
+          canvas.link(row.link, () => drawStyledCaption(canvas, row,
+            node.x + 20 + row.leadingWidth, node.x + bodyWidth - 20, top, 'left', node.node.style?.background));
         });
         top += row.height ?? LINE_HEIGHT;
       }

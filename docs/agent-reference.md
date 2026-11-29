@@ -215,6 +215,12 @@ inside a linked frame. Run `npm run examples -- linked-class-view` to
 try Class and Package links together with a linked association.
 [Linked Class view](../examples/linked-class-view.json)
 
+Put `link` on a typed Class attribute, operation, or Object slot to link
+its caption. Wrapped lines share the member destination. Visibility icons
+stay with the classifier, and inline caption links keep their own destinations.
+Run `npm run examples -- linked-class-members`.
+[Linked Class members](../examples/linked-class-members.json) · [PlantUML links in class diagrams](https://plantuml.com/link)
+
 In compact graph source, use `url of NAME is [[URL]]` after declaring
 or referencing the node. `url for` is equivalent. Use the declared alias
 when the display caption and identity differ. A later directive updates

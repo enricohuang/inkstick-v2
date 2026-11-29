@@ -193,6 +193,8 @@ the SVG browsing context, hyperlink ink and underline to the canonical options.
 capture the first owner prefix and the final prefix for captions.
 [Graph nodes and relationships](../examples/linked-class-view.json)
 can carry owner links on their measured drawings and captions.
+[Typed Class members](../examples/linked-class-members.json) can link an
+attribute or operation caption independently of its classifier.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
 

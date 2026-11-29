@@ -55,6 +55,7 @@ export const MemberSchema = z.union([text, z.strictObject({
   value: text.optional(),
   parameters: z.array(text).optional(),
   multiplicity: text.optional(),
+  link: HyperlinkSchema.optional(),
 })]);
 export type Member = z.infer<typeof MemberSchema>;
 export const VisibilityIconsSchema = z.strictObject({ size: z.number().nonnegative().max(256).optional() });

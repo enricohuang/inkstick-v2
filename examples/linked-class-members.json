@@ -1,0 +1,31 @@
+{
+  "type": "class",
+  "title": "Parcel dispatch records",
+  "textFormat": "creole",
+  "linkOptions": { "topUrl": "https://example.org/warehouse/", "target": "operations-manual" },
+  "nodes": [
+    {
+      "id": "DispatchLedger",
+      "kind": "class",
+      "label": "Dispatch ledger",
+      "link": { "href": "ledger" },
+      "attributes": [
+        {
+          "name": "shipped",
+          "type": "Integer",
+          "visibility": "private",
+          "link": { "href": "stock/count", "tooltip": "How dispatched parcels are counted" }
+        },
+        {
+          "name": "location",
+          "display": "Location code [[warehouse-map warehouse map]]",
+          "link": { "href": "location-codes", "baseUrl": "https://example.org/reference/" }
+        }
+      ],
+      "operations": [
+        { "name": "scan", "type": "Receipt", "visibility": "public", "link": { "href": "scan" } },
+        { "name": "pack", "type": "Parcel", "link": { "tooltip": "Select packaging that matches the parcel size" } }
+      ]
+    }
+  ]
+}

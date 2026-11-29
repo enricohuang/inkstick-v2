@@ -463,6 +463,9 @@
                         "multiplicity": {
                           "type": "string",
                           "maxLength": 8000
+                        },
+                        "link": {
+                          "$ref": "#/$defs/Hyperlink"
                         }
                       },
                       "required": [
@@ -537,6 +540,9 @@
                         "multiplicity": {
                           "type": "string",
                           "maxLength": 8000
+                        },
+                        "link": {
+                          "$ref": "#/$defs/Hyperlink"
                         }
                       },
                       "required": [

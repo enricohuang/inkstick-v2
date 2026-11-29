@@ -1,12 +1,13 @@
 import { hasRichBlock } from '../rich-blocks.js';
 import { displayedBodyMember, memberLine, visibilitySymbols } from '../members.js';
-import type { DiagramNode, GraphDiagram, Member, TextStyle, Visibility } from '../model.js';
+import type { DiagramNode, GraphDiagram, Hyperlink, Member, TextStyle, Visibility } from '../model.js';
 import { LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 import { measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 
 export interface MeasuredMember extends StyledCaptionRow {
   key: string;
   leadingWidth: number;
+  link?: Hyperlink;
   icon?: { visibility: Visibility; size: number };
 }
 
@@ -27,10 +28,12 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
     const emphasis = { italic: line.italic, underline: line.underline };
     const captions = typography ? measureStyledCaption(label, 360, text, typography, emphasis, allowBlocks)
       : measureCaptionRows(label, 360, text, undefined, emphasis, allowBlocks);
+    const link = typeof member === 'object' ? member.link : undefined;
     return captions.map((caption, index) => ({
       ...line, ...caption, key,
       leadingWidth: icon ? iconSize + 11 : 0,
       ...(icon && index === 0 && { icon }),
+      ...(link && { link }),
     }));
   };
   const body = () => node.body.flatMap((_, index) => measure(displayedBodyMember(node, index), `body.${index}`, false));
