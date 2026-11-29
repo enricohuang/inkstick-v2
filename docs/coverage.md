@@ -412,6 +412,8 @@ marks the next receiving message with a creation lifecycle and retains its arrow
 participant shapes, aliases, stereotypes, spots, order and URLs as declarations.
 [Created Sequence aliases](../examples/sequence-created-aliases.ink) also
 apply the shared declaration modifiers with a default participant shape.
+[Lifetime message prefixes](../examples/sequence-lifetime-prefixes.ink)
+select canonical create and destroy kinds with semantic arrow direction.
 
 [Image maps](image-maps.md) expose measured inline links and passive tooltips
 as rectangular HTML areas. The SDK can return the matching PNG and map.

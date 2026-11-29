@@ -25,6 +25,7 @@ const participantHead = new RegExp(String.raw`^(?:${participantKindWords})\b`, '
 const sequenceTypeMarker = /^sequence(?=$|\s)/;
 const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
 const creationDirective = /^create(?:\s+|$)/i;
+const lifecycleMessage = /^(create|destroy)\s+/i;
 const creationKind = new RegExp(`^(?:${participantKindWords})\\s+`, 'i');
 const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
 const stereotypePositionDirective = /^skinparam\s+stereotypePosition(?:\s+(.*))?$/i;
@@ -59,12 +60,31 @@ function participantDeclaration(line: string) {
   return match ? { match, offset } : undefined;
 }
 
+interface MessageSignal {
+  tokens: RegExpExecArray;
+  start: number;
+  kind?: 'create' | 'destroy';
+}
+
+function readMessageSignal(line: string): MessageSignal | undefined {
+  const ordinary = signal.exec(line);
+  if (ordinary) return { tokens: ordinary, start: 0 };
+  const prefix = lifecycleMessage.exec(line);
+  if (!prefix) return;
+  const kind = prefix[1]!.toLowerCase() === 'create' ? 'create' : 'destroy';
+  const start = prefix[0].length;
+  const body = line.slice(start);
+  if (kind === 'create' && creationKind.test(body)) return;
+  const tokens = signal.exec(body);
+  if (tokens?.[1] && tokens[1] !== '[' && tokens[1] !== '?') return { tokens, start, kind };
+}
+
 function messageLinkPrefix(line: string) {
   if (!line.includes('[[')) return;
   const opening = sourceHyperlinkOpening(line, true);
   if (opening === undefined) return;
-  const prefix = signal.exec(line.slice(0, opening).trimEnd());
-  if (prefix && prefix[4] === undefined) return { prefix, opening };
+  const prefix = readMessageSignal(line.slice(0, opening).trimEnd());
+  if (prefix && prefix.tokens[4] === undefined) return { prefix, opening };
 }
 
 type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
@@ -105,9 +125,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const participant = participantDeclaration(line)?.match.groups;
     const name = participant?.alias ?? participant?.bareAlias ?? participant?.name ?? participant?.quoted;
     if (name && validIdentifier.test(sourceIdentity(name))) reservedIds.add(sourceIdentity(name));
-    const send = signal.exec(line) ?? messageLinkPrefix(line)?.prefix;
+    const send = readMessageSignal(line) ?? messageLinkPrefix(line)?.prefix;
     if (send) {
-      for (const token of [send[1], send[3]])
+      for (const token of [send.tokens[1], send.tokens[3]])
         if (token && validIdentifier.test(sourceIdentity(token))) reservedIds.add(sourceIdentity(token));
     }
     const header = readSequenceAnnotationHeader(line);
@@ -244,7 +264,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
     if (closing) return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
     const at = (offset: number) => ({ ...location, column: location.column + offset });
-    let match = signal.exec(line);
+    let match = readMessageSignal(line);
     let messageLink: { link: Hyperlink; location: SourceLocation } | undefined;
     const prefix = match ? undefined : messageLinkPrefix(line);
     if (prefix) {
@@ -262,7 +282,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           location: at(line.length - tail.length),
         });
       }
-      match = signal.exec(padHyperlinkClause(line, prefix.opening, parsed.end));
+      match = readMessageSignal(padHyperlinkClause(line, prefix.opening, parsed.end));
       messageLink = { link: parsed.link, location: at(prefix.opening) };
     }
     const marker = !match && sequenceTypeMarker.exec(line);
@@ -363,7 +383,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       continue;
     }
-    const participantHeader = participantDeclaration(line);
+    const participantHeader = match ? undefined : participantDeclaration(line);
     if (participantHeader) {
       const { match: participantMatch, offset: start } = participantHeader;
       const fields = participantMatch.groups!;
@@ -732,11 +752,17 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
 
     if (match) {
-      const [leftToken, arrow, rightToken, label] = match.slice(1);
-      const [leftColumns, arrowColumns, rightColumns, labelColumns] = match.indices!.slice(1);
-      const leftLocation = at(leftColumns?.[0] ?? arrowColumns![0]);
-      const rightLocation = rightColumns ? at(rightColumns[0]) : messageLink?.location ??
-        at(line.length - line.slice(arrowColumns![1]).trimStart().length);
+      const { start, tokens, kind } = match;
+      const [leftToken, arrow, rightToken, label] = tokens.slice(1);
+      const [leftColumns, arrowColumns, rightColumns, labelColumns] = tokens.indices!.slice(1);
+      const messageAt = (offset: number) => at(start + offset);
+      if (kind && arrow !== '->' && arrow !== '<-') {
+        return fail('Lifecycle messages use -> or <- after create or destroy.', undefined,
+          { location: messageAt(arrowColumns![0]) });
+      }
+      const leftLocation = messageAt(leftColumns?.[0] ?? arrowColumns![0]);
+      const rightLocation = rightColumns ? messageAt(rightColumns[0]) : messageLink?.location ??
+        at(line.length - line.slice(start + arrowColumns![1]).trimStart().length);
       // PlantUML Sequence “Incoming and outgoing messages” and “Short
       // arrows”, https://plantuml.com/sequence-diagram. A side describes the
       // drawing edge. UML 2.5.1 §§17.4.3 and 17.4.4.1 leave the other end
@@ -770,9 +796,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const reverse = arrow!.startsWith('<');
       const async = arrow!.includes('<<') || arrow!.includes('>>');
       const dashed = arrow!.includes('--');
-      const messageLabel = labelColumns && readInlineDisplay(label!, {
-        ...location, column: location.column + labelColumns[0],
-      });
+      const messageLabel = labelColumns && readInlineDisplay(label!, messageAt(labelColumns[0]));
       const alignment = messageLabel?.alignment;
       const from = reverse ? right : left;
       const to = reverse ? left : right;
@@ -780,8 +804,20 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       if (creation) {
         if (to !== creation.participant) return fail(`The first message after create must be received by ${creation.participant}.`,
           'Move the create directive immediately before the intended receiving message.');
+        if (kind) return fail('A message cannot combine a pending create directive with a lifetime shortcut.',
+          'Choose a standalone create directive or a single ** shortcut.');
         pendingCreation = undefined;
         hasCreation = true;
+      }
+      hasCreation ||= kind === 'create';
+      if (kind === 'destroy') {
+        hasDestruction = true;
+        if (typeof to === 'string') {
+          // A deletion ends executions on the receiving Lifeline.
+          // OMG UML 2.5.1 §§17.4.3.4 and 17.4.4.2.
+          activeExecutions.delete(to);
+          for (const frame of frames) frame.executions.delete(to);
+        }
       }
       // PlantUML Sequence, “Notes on messages”. A side note without an
       // explicit target follows the last authored message through page
@@ -793,7 +829,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       interactionAnchor = true;
       const key = append({
         type: 'message', from, to,
-        label: messageLabel?.text ?? '', kind: async ? 'async' : dashed ? 'reply' : 'sync',
+        // Inkstick lifecycle prefixes select the canonical message kind.
+        // OMG UML 2.5.1 §17.4.4.1 puts the occurrence at the receiver.
+        label: messageLabel?.text ?? '', kind: kind ?? (async ? 'async' : dashed ? 'reply' : 'sync'),
         // UML 2.5.1 §17.4.4.1 ties creation to the receiving MessageEnd.
         // Keep the compact arrow style independent of the lifetime change.
         ...(creation && { lifecycle: 'create' as const }),

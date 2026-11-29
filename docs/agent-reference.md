@@ -624,6 +624,12 @@ participant. Its first declared URL stays in effect.
 Run `npm run examples -- sequence-created-aliases`.
 [Created Sequence aliases](../examples/sequence-created-aliases.ink) · [PlantUML Sequence, Declaring participant and Participant creation](https://plantuml.com/sequence-diagram)
 
+In Inkstick compact syntax, prefix an entire message with `create` or
+`destroy` to set its canonical kind. Use `->` or `<-` and point the arrow
+at the participant whose lifetime changes. For example, `create Tray <- Clerk`
+creates `Tray`. Run `npm run examples -- sequence-lifetime-prefixes`.
+[Lifetime message prefixes](../examples/sequence-lifetime-prefixes.ink) · [OMG UML 2.5.1, §17.4.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 ### Sequence frames
 
 Put each CombinedFragment operand in a separate `operands` entry with its
