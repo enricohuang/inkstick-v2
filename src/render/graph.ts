@@ -20,6 +20,7 @@ import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focu
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { drawMapTable, measureMapTable, type MapTableMetrics } from './object-maps.js';
+import { mapEntryPortId, mapEntryPorts } from './map-entry-endpoints.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
@@ -341,15 +342,18 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
   const ids = new Map(diagram.nodes.map((node, index) => [node.id, `node-${index}`]));
   const portRules = diagramRules.filter(({ selector }) => selector.target === 'element' || selector.target === 'port');
   const portViews = new Map<string, PortView>();
+  const rowPorts = mapEntryPorts(diagram, measurements, direction);
   const graphNodes = measurements.map(({ node, width, height }): ElkNode => {
+    const entryPorts = rowPorts.byOwner.get(node.id);
     const ports = [
       ...portLayoutInput(node, ids, text, portRules, portViews),
       ...(qualifiersByOwner.get(node.id) ?? []).map(qualifierPort),
+      ...(entryPorts ?? []),
     ];
     return {
       id: ids.get(node.id)!, width, height,
       ...(ports.length && {
-        ports, layoutOptions: { 'elk.portConstraints': 'FIXED_SIDE', 'elk.portLabels.placement': '[OUTSIDE]' },
+        ports, layoutOptions: { 'elk.portConstraints': entryPorts ? 'FIXED_POS' : 'FIXED_SIDE', 'elk.portLabels.placement': '[OUTSIDE]' },
       }),
     };
   });
@@ -380,6 +384,8 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
       layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
     }] : undefined;
     const endpoint = (end: 'from' | 'to') => {
+      const row = mapEntryPortId(index, end);
+      if (rowPorts.ids.has(row)) return row;
       const qualifier = qualifierId(index, end);
       return qualifierIds.has(qualifier) ? qualifier : ids.get(edge[end])!;
     };

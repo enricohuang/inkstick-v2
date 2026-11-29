@@ -445,6 +445,13 @@ leave Map panels visible. Use `remove` to take a Map out of the view.
 Run `npm run examples -- object-map-source`.
 [Compact Map example](../examples/object-map-source.ink)
 
+On a relationship whose endpoint is a Map, set `fromEntry` or
+`toEntry` to the exact key. The corresponding node ID still goes in
+`from` or `to`. A key is case sensitive and can be empty. The connection
+reaches the table wall at the measured cell.
+Run `npm run examples -- map-entry-endpoints`.
+[Map row endpoints](../examples/map-entry-endpoints.json)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

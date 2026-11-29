@@ -421,6 +421,19 @@ export function validateModel(input: unknown): ValidationResult {
     }
     const source = resolveEndpoint(edge.from, `${path}.from`);
     const target = resolveEndpoint(edge.to, `${path}.to`);
+    for (const [end, owner] of [['from', source], ['to', target]] as const) {
+      const field = end === 'from' ? 'fromEntry' : 'toEntry';
+      const key = edge[field];
+      if (key === undefined) continue;
+      const entryPath = `${path}.${field}`;
+      if (owner?.objectNotation !== 'map' || edge[end].includes('.'))
+        add('map-entry-owner', entryPath, 'Entry endpoints require a map object, without a port suffix.');
+      else if (!owner.mapEntries?.some(entry => entry.key === key))
+        add('map-entry-reference', entryPath, `Unknown map key ${JSON.stringify(key)}.`,
+          'Use an exact, case-sensitive key from mapEntries.');
+      if (!['link', 'association', 'directed-association', 'dependency', 'view-connection'].includes(edge.kind))
+        add('map-entry-kind', entryPath, 'Map row references require an object link, association, dependency or view connection.');
+    }
     if (edge.interfaces) {
       const at = path + '.interfaces';
       for (const position of ['source', 'middle', 'target'] as const) {

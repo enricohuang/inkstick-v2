@@ -214,6 +214,9 @@ export const EdgeSchema = z.strictObject({
   styleClasses: styleClasses.optional(),
   from: endpoint,
   to: endpoint,
+  /** Display row selectors preserve the semantic owner at each end. */
+  fromEntry: text.optional(),
+  toEntry: text.optional(),
   kind: z.enum(relationKinds),
   label: text.optional(),
   link: HyperlinkSchema.optional(),

@@ -230,6 +230,8 @@ show a compact Interface and JSON panel retained by an ordered view rule.
 spanning rows, and explicit empty values.
 [Compact Map source](../examples/object-map-source.ink)
 shows aliases, literal rows and key replacement.
+[Map row endpoints](../examples/map-entry-endpoints.json)
+show a relationship anchored to measured key rows in two tables.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 

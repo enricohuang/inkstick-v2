@@ -1,0 +1,34 @@
+{
+  "type": "object",
+  "title": "Parcel dispatch links",
+  "direction": "right",
+  "seed": 19,
+  "nodes": [
+    {
+      "id": "Dispatch",
+      "kind": "object",
+      "label": "Dispatch register",
+      "objectNotation": "map",
+      "mapEntries": [
+        { "key": "checked", "value": "Receipt verified" },
+        { "key": "queued", "value": "Ready to load\nWait for van" }
+      ]
+    },
+    {
+      "id": "Receiving",
+      "kind": "object",
+      "label": "Receiving register",
+      "objectNotation": "map",
+      "mapEntries": [
+        { "key": "opened", "value": "Dock available" },
+        { "key": "shelved", "value": "Store by shipment" }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "forward", "kind": "directed-association", "from": "Dispatch", "fromEntry": "queued",
+      "to": "Receiving", "toEntry": "opened", "label": "assign parcel"
+    }
+  ]
+}

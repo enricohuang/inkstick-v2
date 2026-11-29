@@ -200,6 +200,7 @@ const exampleEntries = [
   ['graph-notation-exclusions', 'graph-notation-exclusions.json'],
   ['object-map', 'object-map.json'],
   ['object-map-source', 'object-map-source.ink'],
+  ['map-entry-endpoints', 'map-entry-endpoints.json'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
