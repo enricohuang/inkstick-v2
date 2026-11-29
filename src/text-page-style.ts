@@ -33,33 +33,36 @@ const svgInteractive = /^!pragma\s+svginteractive(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontname|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const flatGraphFont = new RegExp(`^skinparam(?:locked)?\\s+(${legacyGraphFontKey})(?:<<([^<>]+)>>)?(?:\\s+(.*))?$`, 'id');
+const dividerSkinKey = /^(sequence)?divider(fontcolor|fontsize|fontstyle|fontname|backgroundcolor|bordercolor|borderthickness|linestyle)$/i;
+const flatDividerSkin = /^skinparam(?:locked)?\s+((?:sequence)?divider(?:fontcolor|fontsize|fontstyle|fontname|backgroundcolor|bordercolor|borderthickness|linestyle))(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
-const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|${svgAndLinkSkinScope}`;
+const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider)?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
 const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const graphSkinSubgroup = /^(class(?:attribute|stereotype)?|attribute|stereotype|arrow|state|usecase)(?:<<([^<>]+)>>)?\s*\{$/i;
+const graphSkinSubgroup = /^(class(?:attribute|stereotype)?|attribute|stereotype|arrow|state|usecase|divider)(?:<<([^<>]+)>>)?\s*\{$/i;
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
+type DividerScope = FrameScope & Pick<StyleSelector, 'stereotypePriority'>;
 type FontProperty = 'fontcolor' | 'fontname' | 'fontstyle' | 'fontsize';
 const fontProperty = (value: string): value is FontProperty =>
   value === 'fontcolor' || value === 'fontname' || value === 'fontstyle' || value === 'fontsize';
 
-/** PlantUML Style “Current Working Model” passes text defaults through
- * root, diagram and element scopes. A port caption has its own signature.
+/** PlantUML Style “Current Working Model” passes rules through root,
+ * diagram, element and optional stereotype scope to the selected role.
  * https://plantuml.com/style-evolution */
-type PortCssScope = { explicit: boolean; families?: readonly DiagramType[]; stereotypes?: string[]; mixed: boolean };
+type PartCssScope = { explicit: boolean; families?: readonly DiagramType[]; stereotypes?: string[]; mixed: boolean };
 
-function cssPortScope(scopes: readonly string[]): PortCssScope | undefined {
+function cssPartScope(scopes: readonly string[], part: string): PartCssScope | undefined {
   const diagrams = new Set<string>();
   let explicit = false;
   let stereotypes: string[] | undefined;
   let mixed = false;
   for (const scope of scopes) {
     const name = scope.toLowerCase();
-    if (name === 'port') explicit = true;
+    if (name === part) explicit = true;
     else if (Object.hasOwn(diagramScopes, name)) diagrams.add(name);
     else if (name !== 'root' && name !== 'element') {
       const alternatives = scope.match(/"(?:[^"]*)"|[^,"]+/g)
@@ -77,7 +80,7 @@ function cssPortScope(scopes: readonly string[]): PortCssScope | undefined {
   return { explicit, families: family ? diagramScopes[family] : undefined, stereotypes, mixed };
 }
 
-function* portSelectors(scope: PortCssScope): Generator<StyleSelector & { target: 'port' }> {
+function* portSelectors(scope: PartCssScope): Generator<StyleSelector & { target: 'port' }> {
   for (const diagram of scope.families ?? [undefined]) {
     for (const stereotype of scope.stereotypes ?? [undefined]) {
       yield {
@@ -148,6 +151,7 @@ export class TextPageStyles {
   private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
   private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
   private topUrlOrigin?: SourceLocation;
+  private hasSequenceDivider = false;
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
@@ -181,6 +185,10 @@ export class TextPageStyles {
       link.baseUrl = base?.prefix ?? '';
       this.map[path + '.baseUrl'] = base?.at ?? this.map[path]!;
     }
+  }
+
+  noteSequenceDivider(): void {
+    this.hasSequenceDivider = true;
   }
 
   read(statement: string, location: SourceLocation): boolean {
@@ -232,6 +240,14 @@ export class TextPageStyles {
     const metadata = skinPrefix.test(statement) ? flatAnnotationProperty.exec(statement) : null;
     if (metadata) {
       this.readFlatAnnotationProperty(metadata, statement.length, location);
+      return true;
+    }
+    const divider = flatDividerSkin.exec(statement);
+    if (divider) {
+      const value = divider[3];
+      if (value !== undefined) this.assignLegacyDivider(divider[1]!.toLowerCase(), value, location,
+        { ...location, column: location.column + divider.indices![3]![0] }, divider[2]);
+      else this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
       return true;
     }
     const graphFont = flatGraphFont.exec(statement);
@@ -540,7 +556,7 @@ export class TextPageStyles {
       const nested = !role && (svgSubgroup.exec(entry) ?? graphSkinSubgroup.exec(entry));
       if (nested) {
         const prefix = group.prefix + nested[1]!.toLowerCase();
-        if (/^(?:class(?:attribute|stereotype)?|arrow|state|usecase)$/.test(prefix) ||
+        if (/^(?:class(?:attribute|stereotype)?|arrow|state|usecase|sequencedivider)$/.test(prefix) ||
           [...svgSkinNames, ...linkSkinNames].some(key => key.startsWith(prefix))) {
           groups.push({ prefix, stereotype: group.stereotype ?? nested[2] });
           continue;
@@ -558,7 +574,8 @@ export class TextPageStyles {
       } else {
         const qualifier = group.stereotype ?? property[2];
         const useCaseArrow = group.prefix === 'usecase' && key === 'usecasearrowfontname';
-        if (!this.assignLegacyGraphFont(useCaseArrow ? 'arrowfontname' : key, value, origin, at, qualifier,
+        if (!this.assignLegacyDivider(key, value, origin, at, qualifier) &&
+            !this.assignLegacyGraphFont(useCaseArrow ? 'arrowfontname' : key, value, origin, at, qualifier,
           useCaseArrow ? ['use-case'] : undefined) &&
             !this.assignSvgSkinProperty(key, value, at, qualifier !== undefined) &&
             !this.assignLegacyLinkProperty(key, value, origin, at, qualifier !== undefined)) {
@@ -619,7 +636,18 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
-    const portScope = cssPortScope(scopes);
+    const dividerScope = cssPartScope(scopes, 'separator');
+    if (dividerScope?.explicit) {
+      const selectors = (dividerScope.families ?? [undefined]).flatMap(diagram =>
+        (dividerScope.stereotypes ?? [undefined]).map(stereotype => ({
+          ...(diagram && { diagram }), ...(stereotype !== undefined && { stereotype, stereotypePriority: 'first' as const }),
+        })));
+      // The rule starts immediately after its opening brace or prior
+      // declaration delimiter. Individual font values keep their own spans.
+      this.assignDividerProperty(field, key, value, { ...location, column: declarationColumn }, valueLocation, selectors, false);
+      return;
+    }
+    const portScope = cssPartScope(scopes, 'port');
     if (portScope && (this.options.ownedPorts || portScope.explicit)) {
       const origin = { ...location, column: declarationColumn };
       if (portScope.mixed) this.warning('Distinct nested stereotype scopes do not select a joint UML signature.', origin);
@@ -779,6 +807,66 @@ export class TextPageStyles {
     }
   }
 
+  /** PlantUML “Skinparam command” and “Style (or CSS like style)” both
+   * style the separator's caption and badge. BackgroundColor also paints
+   * the full-width band. Line properties stay on the caption badge.
+   * https://plantuml.com/skinparam
+   * https://plantuml.com/style-evolution */
+  private assignLegacyDivider(key: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, qualifier?: string): boolean {
+    const match = dividerSkinKey.exec(key);
+    if (!match) return false;
+    const field = match[2]!;
+    if (!match[1] || field === 'linestyle') {
+      this.warning(fontProperty(field) ? `Unregistered skinparam ${key} is accepted without an implemented effect.`
+        : `Skinparam ${key} has no native auxiliary paint effect in the pinned version. Use documented sequence aliases or CSS group/groupHeader/reference/referenceHeader/separator roles.`, location);
+      return true;
+    }
+    const scope: DividerScope = { diagram: 'sequence', ...(qualifier !== undefined && { stereotype: qualifier.trim() }) };
+    this.assignDividerProperty(field, field, value, location, valueLocation, [scope], true);
+    return true;
+  }
+
+  private assignDividerProperty(field: string, key: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, scopes: readonly DividerScope[], skin: boolean): void {
+    if (field === 'maximumwidth') {
+      this.warning('This wrapping declaration has no native effect on the selected text parts.', location);
+      return;
+    }
+    const record = (rule: StyleRule): StyleRule => {
+      const path = this.recordRule(rule, location);
+      for (const name of Object.keys(rule.style)) this.map[`${path}.style.${name}`] = location;
+      if ('text' in rule.style && rule.style.text) for (const name of Object.keys(rule.style.text))
+        this.map[`${path}.style.text.${name}`] = valueLocation;
+      return rule;
+    };
+    if (fontProperty(field) || field === 'horizontalalignment') {
+      const parsed: { text: TextStyle; overflow?: boolean; warning?: string } | undefined = fontProperty(field)
+        ? this.readTypography(field, value, location, skin) : annotationAlignment(value);
+      if (!parsed) return;
+      if (parsed.warning) this.warning(parsed.warning, location);
+      const rules = scopes.map(scope => record({ selector: { target: 'divider', cascade: 'source-order', ...scope },
+        style: { text: parsed.text } }));
+      if (parsed.overflow) this.overflowingFontSizes.set(location, rules);
+      return;
+    }
+    if (field === 'linestyle' && /^(?:solid|dashed|dotted|bold)$/i.test(value)) {
+      if (value.toLowerCase() !== 'solid') this.warning(
+        `Style separator LineStyle ${value.slice(0, 80)} uses the native solid fallback. Use 0 or a numeric dash-gap pattern.`, location);
+      value = '0';
+    }
+    const parsed = this.parseFramePaint(field, value, location);
+    if (!parsed) {
+      if (!this.error) this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`, location);
+      return;
+    }
+    for (const scope of scopes) {
+      record({ selector: { target: 'divider-frame', cascade: 'source-order', ...scope }, style: parsed.style });
+      if (parsed.style.background !== undefined) record({ selector: { target: 'divider-fill', cascade: 'source-order', ...scope },
+        style: { background: parsed.style.background } });
+    }
+  }
+
   private readTypography(property: FontProperty, value: string, location: SourceLocation, skin: boolean):
     { text: TextStyle; overflow: boolean } | undefined {
     let text: TextStyle;
@@ -817,7 +905,7 @@ export class TextPageStyles {
     if (parsed.overflow) this.overflowingFontSizes.set(location, generated);
   }
 
-  private recordPortText(text: TextStyle, location: SourceLocation, valueLocation: SourceLocation, scope: PortCssScope): void {
+  private recordPortText(text: TextStyle, location: SourceLocation, valueLocation: SourceLocation, scope: PartCssScope): void {
     for (const selector of portSelectors(scope)) {
       const path = this.recordRule({ selector, style: { text } }, location);
       this.map[`${path}.style.text`] = location;
@@ -831,7 +919,7 @@ export class TextPageStyles {
    * https://plantuml.com/style-evolution
    * https://plantuml.com/color */
   private readPortPaint(key: string, value: string, origin: SourceLocation, valueLocation: SourceLocation,
-    scope: PortCssScope, scopes: readonly string[]): boolean {
+    scope: PartCssScope, scopes: readonly string[]): boolean {
     const field = key.toLowerCase();
     if (field === 'linethickness' || field === 'linestyle') {
       this.warning(`Port ${key} has no native effect.`, origin);
@@ -913,11 +1001,13 @@ export class TextPageStyles {
     return generated;
   }
 
-  /** Native FontSize overflow matters only when a present annotation
-   * reads the winning rule. Qualified rules cannot match metadata. */
+  /** Native FontSize overflow matters when a present, unqualified
+   * caption reads the winning rule. */
   private checkFontSizes(type: DiagramType, annotations: TextDocumentAnnotations['fields']): void {
     if (!this.overflowingFontSizes.size) return;
-    const selected = new Set(annotationRoles.filter(role => annotations[role]).map(role => this.rules.filter(rule =>
+    const targets: StyleSelector['target'][] = annotationRoles.filter(role => annotations[role]);
+    if (type === 'sequence' && this.hasSequenceDivider) targets.push('divider');
+    const selected = new Set(targets.map(role => this.rules.filter(rule =>
       rule.selector.target === role && (!rule.selector.diagram || rule.selector.diagram === type)
       && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)
       && 'text' in rule.style && rule.style.text?.size !== undefined).at(-1)));
@@ -927,7 +1017,8 @@ export class TextPageStyles {
           'Use digits whose concatenated value is at most 2147483647.');
         return;
       }
-      this.warning('This overflowing FontSize is unused or replaced before a matching annotation consumes it.', location);
+      const sink = rules.some(rule => rule.selector.target === 'divider') ? 'caption' : 'annotation';
+      this.warning(`This overflowing FontSize is unused or replaced before a matching ${sink} consumes it.`, location);
     }
   }
 

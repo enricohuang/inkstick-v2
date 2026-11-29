@@ -935,6 +935,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const path = append({ type: 'divider', label: caption.text,
           ...(alignment && { style: { text: { alignment: alignment.value } } }),
         }, location);
+        pageStyles.noteSequenceDivider();
         mapSequenceDisplay(sourceMap, path + '.label', caption);
         if (alignment) sourceMap[path + '.style.text.alignment'] = alignment.location;
         interactionAnchor = true;

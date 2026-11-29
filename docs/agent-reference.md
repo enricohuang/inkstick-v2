@@ -897,6 +897,14 @@ settings override the corresponding rule properties. Run
 `npm run examples -- sequence-divider-rules`.
 [Sequence divider rules](../examples/sequence-divider-rules.json)
 
+In compact source, style the `separator` role inside `sequenceDiagram`.
+Its background paints the badge and the band, and line properties style
+the badge outline. The `SequenceDividerFontName`,
+`SequenceDividerFontSize`, `SequenceDividerFontColor` and
+`SequenceDividerFontStyle` skin parameters also set caption properties.
+Run `npm run examples -- sequence-divider-style-source`.
+[Compact divider styling](../examples/sequence-divider-style-source.ink) · [PlantUML CSS styles](https://plantuml.com/style-evolution) · [PlantUML skinparam](https://plantuml.com/skinparam)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

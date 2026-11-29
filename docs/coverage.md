@@ -435,6 +435,8 @@ ordered position and the source locations of expanded caption rows.
 measures and draws the selected font and resolves conditional color on the badge.
 [Divider style rules](../examples/sequence-divider-rules.json) apply
 independent defaults to the rails, caption, badge and band.
+[Compact divider styles](../examples/sequence-divider-style-source.ink)
+lower `separator` CSS and `SequenceDivider` aliases to the same rules.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.
