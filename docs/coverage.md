@@ -208,6 +208,8 @@ show the native custom glyphs, authored colors and ordered captions.
 show reserved header geometry and independently authored ring and glyph paint.
 [Classifier member views](../examples/classifier-member-views.json)
 show ordered heading and compartment controls with stable member addresses.
+[Compact Class member controls](../examples/classifier-member-source.ink)
+show source-ordered filters by visibility, quoted identity, and stereotype.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 

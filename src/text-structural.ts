@@ -6,10 +6,11 @@ import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind } from './model.js';
+import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind, ViewRule } from './model.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { classifierNotationDefinitions, classifierNotations, type ClassifierNotation } from './classifier-notations.js';
 import { opensClassifierMembers, reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
+import { readMemberView, selectsClassifierMemberView } from './text-member-views.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import {
   classArrowStart, classRelationship, descriptionRelationship, graphicalRelationship, isDescriptionArrow, lateTildeOffset, packageRelationship, plainClassArrow,
@@ -337,6 +338,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let interfaceBody = false;
   let body = false;
   let classArrow = false;
+  let classifierView = false;
   let mixing = false;
   let sequenceContext: boolean | undefined;
   for (const raw of lines) {
@@ -351,6 +353,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       return name === 'object' || name === 'package' || name === 'component' || name === 'deployment' || name === 'use-case' || name === 'state' ? name : 'class';
     }
     if (/^allow_?mixing$/i.test(value)) mixing = true;
+    classifierView ||= selectsClassifierMemberView(value);
     const json = readJsonHeader(value, { line: 1, column: 1 });
     if (json) {
       hasJson = true;
@@ -524,7 +527,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     if (bareRectanglesOnly && timingRectangleContext(lines)) return undefined;
     return flatBoxStencil ? 'deployment' : 'class';
   }
-  return packages ? 'package' : classArrow || interfaceOnly || circleDeclared ? 'class' : undefined;
+  return packages ? 'package' : classArrow || interfaceOnly || circleDeclared || classifierView && !precedingParticipant ? 'class' : undefined;
 }
 
 export function compileStructural(lines: readonly string[], type: StructuralTextFamily, allowEmptyPage = false,
@@ -570,6 +573,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     readerSolid?: boolean;
     stateCaption?: { value: string; location: SourceLocation };
   }>();
+  const viewRules: ViewRule[] = [];
   const classifierLabels = new Map<DiagramNode, { labels: ClassifierLabels; location: SourceLocation }>();
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
   const scope: { index: number; location: SourceLocation; brace?: SourceLocation }[] = [];
@@ -746,6 +750,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     if (!connection && !member) {
+      const view = readMemberView(value, location, (name, quoted) => {
+        if (ids.has(name)) return name;
+        if (quoted) {
+          return sourceNames.get(name) ?? nodes.find(node => node.qualifiedName?.join('.') === name)?.id;
+        }
+      });
+      if (view && 'error' in view) return fail(view.error, view.hint, { location: view.location });
+      if (view && 'warning' in view) {
+        diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-notation-noop', path: '$',
+          message: view.warning, hint: view.hint, location: view.location }, lines));
+        continue;
+      }
+      if (view) {
+        const key = `viewRules.${viewRules.push(view.rule) - 1}`;
+        for (const [field, at] of Object.entries(view.origins)) sourceMap[field ? `${key}.${field}` : key] = at;
+        continue;
+      }
       const url = readSourceUrlDirective(value, offset => ({ ...location, column: location.column + offset }));
       if (url && 'issue' in url) return fail(url.issue.message, url.issue.hint, url.issue);
       if (url) {
@@ -1179,8 +1200,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const descriptionPackage = descriptionContours && !visualScopeReader && /^package\s/i.test(value);
     const descriptionComponent = structuralContours && !visualScopeReader && /^component\s/i.test(value);
     const typedDescriptionInterface = descriptionInterface && /^interface\s/i.test(value);
+    // PlantUML Class “Relations between classes” accepts a quoted
+    // identity. Keep it available to later member view controls.
+    // https://plantuml.com/class-diagram
+    const nativeClassNames = type === 'class' && ['class', 'interface', 'enum', 'datatype'].some(name => name === keyword);
     const declaration = box === 'entity' && !sharedPeopleDescription ? undefined
-      : structuralDeclaration(value, elementUrl !== undefined || visualStencil || box !== undefined ||
+      : structuralDeclaration(value, nativeClassNames || elementUrl !== undefined || visualStencil || box !== undefined ||
         classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration);
     if (declaration?.issue) {
       const { issue } = declaration;
@@ -1869,6 +1894,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(umlVersion !== undefined && { umlVersion }),
+    ...(viewRules.length && { viewRules }),
     ...(type === 'state' && stateDescription && { stateDescription: stateDescription.mode }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });

@@ -363,6 +363,13 @@ stereotypes remain available for model interchange. Run
 `npm run examples -- classifier-member-views`.
 [Member views example](../examples/classifier-member-views.json) · [PlantUML Class visibility](https://plantuml.com/class-diagram)
 
+Compact Class source accepts `hide private members`, `hide empty fields`,
+`show RecordAlias methods`, and `hide record circle`. Declare or reference
+an ID before selecting its member area. Quote a source name containing
+spaces. A visibility prefix applies to rows when the rule is global.
+Run `npm run examples -- classifier-member-source`.
+[Compact member view example](../examples/classifier-member-source.ink)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.
