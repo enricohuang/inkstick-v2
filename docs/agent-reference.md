@@ -299,6 +299,12 @@ the link, or use `:Actor:` shorthand, to author a UML Actor identity.
 Run `npm run examples -- implicit-use-case-actors`.
 [Implicit Actor example](../examples/implicit-use-case-actors.ink) · [PlantUML Basic example](https://plantuml.com/use-case-diagram#basic-example) · [OMG UML 2.5.1 §18.2.1](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Actor captions sit below the icon. Ordinary Use Case captions occupy the
+oval. Their bounds follow the rendered text, including bundled fallback
+glyphs, and `style.background` paints the icon or oval.
+Run `npm run examples -- use-case-caption-metrics`.
+[Painted caption example](../examples/use-case-caption-metrics.json) · [OMG UML 2.5.1 §18.1.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Use builder `description('boundary', id)`, `description('control', id)` and
 `description('entity', id)` for the circular Description stencils. Each
 keeps a `group` role with an exterior caption. Connect these drawing

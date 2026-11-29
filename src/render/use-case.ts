@@ -1,19 +1,27 @@
 import type { DiagramNode } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
-import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
-import { actorGeometry, drawActor } from './actor.js';
+import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
+import { drawStyledCaption } from './styled-caption.js';
+import { useCaseActorGeometry, drawActor } from './actor.js';
 import { peopleStencil } from './people-stencil.js';
 
-const { headY, headRadius, armY, armReach, labelTop: actorLabelTop } = actorGeometry;
+const { headY, headRadius, armY, armReach, labelTop: actorLabelTop } = useCaseActorGeometry;
 
 export function measureUseCase(
   node: DiagramNode, header: PlacedNode['header'], text: TextMetrics,
 ): Pick<PlacedNode, 'node' | 'header' | 'width' | 'height' | 'headerHeight' | 'compartments'> {
   const actor = node.kind === 'actor';
-  const width = Math.max(actor ? 78 : 144, ...header.map(row => text.measure(row.text) * (actor ? 1 : 1.2) + 36));
-  const height = header.length * LINE_HEIGHT + (actor ? actorLabelTop + 6 : 42);
-  return { node, header, width, height, headerHeight: height, compartments: [] };
+  const headingWidth = Math.max(0, ...header.map(row => row.width ?? text.measure(row.text)));
+  const headingHeight = captionRowsHeight(header);
+  const headerHeight = headingHeight + 22;
+  // UML 2.5.1 §18.1.4 places the Actor caption below its icon and the
+  // Use Case caption inside the oval. Measure the selected font first
+  // so each silhouette reserves space for the actual caption rows.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  const width = actor ? Math.max(80, headingWidth + 20) : 1.25 * Math.max(144, headingWidth + 40);
+  const height = actor ? 78 + headingHeight : Math.max(82, 1.4 * headerHeight);
+  return { node, header, width, height, headerHeight, compartments: [] };
 }
 
 export function drawUseCase(canvas: DrawingSurface, node: PlacedNode): void {
@@ -25,12 +33,16 @@ export function drawUseCase(canvas: DrawingSurface, node: PlacedNode): void {
   canvas.group(`data-node="${escapeXml(id)}" data-kind="${kind}" data-use-case-symbol="${subject ? 'subject' : kind}"`, () => {
     // OMG UML 2.5.1 §18.1.4 defines the use case ellipse, Actor icon and
     // the separate subject boundary. Graphic containment depicts applicability.
-    if (subject) canvas.rectangle(x, y, width, height, id);
-    else if (actor) drawActor(canvas, centerX, y, id);
-    else canvas.ellipse({ x: centerX, y: y + height / 2 }, width, height, id);
-    const captionTop = subject ? y + 10 : actor ? y + actorLabelTop : y + (height - node.header.length * LINE_HEIGHT) / 2;
-    node.header.forEach(({ text }, index) => canvas.text(text, subject ? x + 20 : centerX, captionTop + index * LINE_HEIGHT,
-      undefined, subject ? 'left' : 'center'));
+    const { background, fill } = node.node.style ?? {};
+    if (subject) canvas.rectangle(x, y, width, height, id, false, { background, fill });
+    else if (actor) drawActor(canvas, centerX, y, id, { paint: { background, fill } });
+    else canvas.ellipse({ x: centerX, y: y + height / 2 }, width, height, id, false,
+      { fill: background, fillStyle: fill }, node);
+    let captionTop = subject ? y + 10 : actor ? y + actorLabelTop : y + (height - captionRowsHeight(node.header)) / 2;
+    for (const row of node.header) {
+      drawStyledCaption(canvas, row, subject ? x + 20 : x, x + width, captionTop, subject ? 'left' : 'center', background);
+      captionTop += row.height ?? LINE_HEIGHT;
+    }
   }, node.node.link, node);
 }
 

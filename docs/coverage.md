@@ -188,6 +188,8 @@ covers slash declarations, typed Use Case links and graphical
 Description links.
 [Implicit Use Case Actors](../examples/implicit-use-case-actors.ink)
 show the graphical Actor silhouette alongside typed Actors and use cases.
+[Plain Actor and Use Case captions](../examples/use-case-caption-metrics.json)
+show measured fallback text and independently painted silhouettes.
 [Boundary, Control and Entity stencils](../examples/robustness-description-stencils.json)
 show passive Description icons, circle reception and exterior captions.
 

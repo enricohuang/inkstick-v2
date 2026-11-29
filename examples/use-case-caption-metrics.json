@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "type": "use-case",
+  "seed": 71,
+  "nodes": [
+    { "id": "clerk", "kind": "actor", "label": "Dispatch clerk",
+      "style": { "background": "#ecdcc0", "fill": "solid" } },
+    { "id": "sign", "kind": "usecase", "label": "認証された署名を確認する",
+      "style": { "background": "#c9dfed", "fill": "hachure" } }
+  ],
+  "edges": [
+    { "from": "clerk", "to": "sign", "kind": "directed-association" }
+  ]
+}

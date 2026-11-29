@@ -160,6 +160,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     const nameStyle = { underline: node.kind === 'object' && !node.objectNotation, italic: node.abstract };
     const heading = (text: string) => ({ text, ...nameStyle });
     const classifier = classifierBlockKinds.has(node.kind);
+    const useCase = node.kind === 'actor' || node.kind === 'usecase';
     const styles = classifier && !text.terminal ? classifierTextStyles(node, diagramRules) : undefined;
     const nameText = styles?.['node-header'];
     const stereotypeText = styles?.['node-stereotype'];
@@ -178,8 +179,8 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
           return lines.map(text => ({ text, underline: false }));
         })
         : authoredClassifierLabel ? markers.map(text => ({ text, underline: false })) : markers.map(heading)),
-      ...(nameText ? measureStyledCaption(caption, 340, text, nameText, nameStyle) : classifier
-        ? measureCaptionRows(caption, 340, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
+      ...(nameText ? measureStyledCaption(caption, 340, text, nameText, nameStyle) : classifier || useCase
+        ? measureCaptionRows(caption, useCase ? 330 : 340, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
         : wrapMeasured(caption, node.kind === 'state' ? 330 : 340, text).map(heading)),
     ];
     if (node.jsonData) {
@@ -192,7 +193,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       return { node, header, headerHeight, width: jsonTable.width, height: headerHeight + jsonTable.height,
         compartments: [], jsonTable };
     }
-    if (node.kind === 'actor' || node.kind === 'usecase') return measureUseCase(node, header, text);
+    if (useCase) return measureUseCase(node, header, text);
     if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text, direction);
     if (node.kind === 'group' || node.kind === 'region') {
       const width = Math.max(144, ...header.map(row => text.measure(row.text) + 40));
@@ -225,7 +226,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       template ? template.width + 64 : 0,
       reserve('north', 'width') + (template?.width ?? 0),
       reserve('south', 'width'),
-      node.kind === 'package' || node.kind === 'state' || component || node.kind === 'artifact' ||
+      node.kind === 'package' || node.kind === 'state' || node.kind === 'system' || component || node.kind === 'artifact' ||
         node.kind === 'part' || database || deployment ? 144 : 192,
       ...header.map(line => (line.width ?? text.measure(line.text)) + 40),
       ...compartments.flat().map(row => (row.width ?? text.measure(row.text)) + row.leadingWidth + 40),

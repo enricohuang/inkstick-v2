@@ -136,7 +136,11 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     // The font baseline anchors ink within a row. Its offset does not
     // replace line clearance, which follows the largest positioned face.
     const top = run.baseline - run.face.baseline(run.size);
-    height = Math.max(height, top + Math.max(run.size * 1.45, run.face.lineHeight?.(run.size) ?? 0));
+    // A bundled fallback still owns a full caption row before its
+    // baseline is aligned with the main face. Account for that offset
+    // after measuring the fallback's ascent, descent and line gap.
+    const minimum = run.face.family.startsWith('Inkstick CJK ') ? LINE_HEIGHT : run.size * 1.45;
+    height = Math.max(height, top + Math.max(minimum, run.face.lineHeight?.(run.size) ?? 0));
   }
   return { width: x, height: Math.ceil(height), runs: placed };
 }

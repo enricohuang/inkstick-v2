@@ -1,14 +1,24 @@
+import type { FrameStyle } from '../model.js';
 import type { DrawingSurface } from './canvas.js';
 
 export const actorGeometry = {
-  headY: 15, headRadius: 11, armY: 36, armReach: 23, hipY: 53, footY: 73, labelTop: 79,
+  headY: 15, headRadius: 11, torsoTop: 26, armY: 36, armReach: 23, hipY: 53, footY: 73, labelTop: 79,
 } as const;
 
-/** Stick figure from OMG UML 2.5.1 §18.1.4 and Figure 18.6. */
-export function drawActor(canvas: DrawingSurface, x: number, y: number, id: string): void {
-  const { headY, headRadius, armY, armReach, hipY, footY } = actorGeometry;
-  canvas.ellipse({ x, y: y + headY }, 2 * headRadius, 2 * headRadius, `${id}:head`);
-  canvas.line([{ x, y: y + headY + headRadius }, { x, y: y + hipY }], `${id}:torso`);
+export const useCaseActorGeometry = {
+  ...actorGeometry, headRadius: 12, torsoTop: 28, hipY: 54, labelTop: 80,
+} as const;
+
+/** Stick figure from OMG UML 2.5.1 §18.1.4 and Figure 18.6.
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function drawActor(canvas: DrawingSurface, x: number, y: number, id: string,
+  useCase?: { paint?: Pick<FrameStyle, 'background' | 'fill'> }): void {
+  const { headY, headRadius, torsoTop, armY, armReach, hipY, footY } =
+    useCase ? useCaseActorGeometry : actorGeometry;
+  const { background, fill } = useCase?.paint ?? {};
+  const paint = useCase && { fill: background, fillStyle: fill ?? (background === undefined ? 'none' as const : 'solid' as const) };
+  canvas.ellipse({ x, y: y + headY }, 2 * headRadius, 2 * headRadius, `${id}:head`, false, paint);
+  canvas.line([{ x, y: y + torsoTop }, { x, y: y + hipY }], `${id}:torso`);
   canvas.line([{ x: x - armReach, y: y + armY }, { x: x + armReach, y: y + armY }], `${id}:arms`);
   canvas.line([{ x: x - 20, y: y + footY }, { x, y: y + hipY }, { x: x + 20, y: y + footY }], `${id}:legs`);
 }
