@@ -146,6 +146,13 @@ edge in its canonical data and projects semantic Dependencies separately.
 Run `npm run examples -- package-view-connections`.
 [Package view connections](../examples/package-view-connections.json) · [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+For two Packages in compact source, `A -- B` gives an unheaded drawing
+connection. `A --> B` and `A <-- B` choose the open end while preserving
+the written endpoint order. `A ..> B` gives a Dependency with its own
+client and supplier. Quoted end captions remain literal, and the brackets
+accept the layered paint options. Run `npm run examples -- package-view-source`.
+[Package source view connections](../examples/package-view-source.ink) · [PlantUML description links](https://plantuml.com/deployment-diagram)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

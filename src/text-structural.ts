@@ -862,7 +862,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const fields = tokens.groups!;
       const columns = tokens.indices!.groups!;
       const leftName = fields.left!;
-      const layeredPaint = type === 'component' || type === 'deployment' || type === 'use-case';
+      const layeredPaint = type === 'component' || type === 'deployment' || type === 'use-case' || type === 'package';
       const arrowOptions = readGraphArrowOptions(fields.arrow!, layeredPaint);
       const firstArrowColumn = location.column + columns.arrow![0];
       if (arrowOptions && 'code' in arrowOptions) return fail(arrowOptions.message, arrowOptions.hint, {
@@ -933,6 +933,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // Canonical shaft style records the solid stroke independently.
       let kind = relation.kind;
       let line: 'solid' | 'dashed' | undefined;
+      const packageView = type === 'package' && (kind === 'association' || kind === 'directed-association') &&
+        nodes[ids.get(left)!]?.kind === 'package' && nodes[ids.get(right)!]?.kind === 'package';
+      const navigation = packageView && kind === 'directed-association' ? relation.reverse ? 'source' : 'target' : undefined;
+      if (packageView) {
+        // PlantUML Deployment “Linking or arrow” uses description ends.
+        // Preserve the written Package order. The mark selects its view end.
+        // https://plantuml.com/deployment-diagram
+        kind = 'view-connection';
+        if (arrow.includes('.')) line = 'dashed';
+      }
       let showKindLabel: false | undefined;
       const transition = type === 'state' ? stateTransition(label) : {};
       if (type === 'state') {
@@ -959,7 +969,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           line = 'solid';
         }
       }
-      const { reverse, direction } = relation;
+      const reverse = !packageView && relation.reverse;
+      const direction = packageView
+        ? left === right || relation.direction === 'left' || relation.direction === 'right' ? 'right' : 'down'
+        : relation.direction;
       const readingEnd = caption?.direction?.end;
       const labelDirection = readingEnd === undefined ? undefined :
         reverse ? readingEnd === 'source' ? 'target' : 'source' : readingEnd;
@@ -987,6 +1000,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         ...((line || arrowOptions || (suffixPaint && Object.keys(suffixPaint.style).length)) &&
           { style: { ...(line && { line }), ...arrowOptions?.paint, ...suffixPaint?.style } }), ...transition,
         ...(labelDirection && { labelDirection }),
+        ...(navigation && { navigation }),
         ...(relationshipUrl && { link: relationshipUrl.link }),
         ...(classes && { styleClasses: classes.names }),
         ...(showKindLabel !== undefined && { showKindLabel }),
@@ -1006,7 +1020,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         mapInlineDisplay(sourceMap, `${key}.${name}`, display);
       }
       edges.push(edge);
-      sourceMap[key] = sourceMap[`${key}.kind`] = location;
+      sourceMap[key] = location;
+      sourceMap[key + '.kind'] = packageView ? arrowLocation : location;
+      if (navigation) sourceMap[key + '.navigation'] = arrowLocation;
       sourceMap[`${key}.from`] = reverse ? end : start;
       sourceMap[`${key}.to`] = reverse ? start : end;
       if (classes) {
@@ -1014,6 +1030,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         for (const [index, offset] of classes.offsets.entries())
           sourceMap[`${key}.styleClasses.${index}`] = { ...location, column: location.column + offset };
       }
+      if (packageView && line) sourceMap[key + '.style'] = sourceMap[key + '.style.line'] = arrowLocation;
       if (arrowOptions) {
         sourceMap[key + '.style'] = arrowLocation;
         if (line) sourceMap[key + '.style.line'] = arrowLocation;
@@ -1035,11 +1052,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (type !== 'class' && type !== 'object') diagnostics.push(withSourceContext({
           severity: 'warning', code: 'text-relationship-link-extension', path: '$', location: relationshipUrl.at,
           message: 'Whole-relationship hyperlinks in this source reader are an Inkstick extension.',
-          hint: 'Use an inline link in the caption for a portable relationship label.',
+          hint: packageView ? 'For native PlantUML portability, put [[URL Caption]] after the caption colon. JSON/builders support Edge.link in every graph family.'
+            : 'Use an inline link in the caption for a portable relationship label.',
         }, lines));
       }
       if (caption?.direction) sourceMap[`${key}.labelDirection`] = caption.direction.location;
-      if (type === 'state') for (const field of ['trigger', 'guard', 'effect']) sourceMap[`${key}.${field}`] = location;
+      if (type === 'state' || type === 'package') for (const field of ['trigger', 'guard', 'effect']) sourceMap[`${key}.${field}`] = location;
       sourceMap[`${key}.layout`] = sourceMap[`${key}.layout.direction`] = sourceMap[`${key}.layout.priority`] = arrowLocation;
       continue;
     }
