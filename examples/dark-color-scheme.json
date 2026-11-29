@@ -1,0 +1,30 @@
+{
+  "type": "class",
+  "title": "Night shift inspections",
+  "direction": "right",
+  "theme": "clean",
+  "colorScheme": "dark",
+  "nodes": [
+    {
+      "id": "Queue",
+      "kind": "class",
+      "label": "Inspection queue",
+      "attributes": ["open: Boolean"]
+    },
+    {
+      "id": "Permit",
+      "kind": "class",
+      "label": "Dock permit",
+      "attributes": ["approved: Boolean"],
+      "style": {
+        "background": "#f1e6dc",
+        "fill": "solid",
+        "color": "#4e322a",
+        "text": { "color": { "kind": "conditional-color", "light": "#341abc", "dark": "#edf637" } }
+      }
+    }
+  ],
+  "edges": [
+    { "from": "Queue", "to": "Permit", "kind": "dependency", "label": "awaits approval" }
+  ]
+}

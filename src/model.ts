@@ -17,6 +17,8 @@ export { TextWidthsSchema, type TextWidths } from './text-widths.js';
 export const diagramThemeNames = ['paper', 'pastel', 'blueprint', 'chalk', 'clean'] as const;
 export const DiagramThemeSchema = z.enum(diagramThemeNames);
 export type DiagramTheme = z.infer<typeof DiagramThemeSchema>;
+export const ColorSchemeSchema = z.enum(['light', 'dark']);
+export type ColorScheme = z.infer<typeof ColorSchemeSchema>;
 
 export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'association-class', 'component', 'artifact',
@@ -518,6 +520,7 @@ const common = {
   notices: z.array(DocumentTextSchema).max(64).optional(),
   mainframe: MainframeSchema.optional(),
   theme: DiagramThemeSchema.default('paper'),
+  colorScheme: ColorSchemeSchema.optional(),
   seed: z.number().int().min(1).max(2147483647).default(23),
   fonts: FontsSchema.optional(),
   fontAliases: FontAliasesSchema.optional(),

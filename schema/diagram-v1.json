@@ -129,6 +129,13 @@
             "clean"
           ]
         },
+        "colorScheme": {
+          "type": "string",
+          "enum": [
+            "light",
+            "dark"
+          ]
+        },
         "seed": {
           "default": 23,
           "type": "integer",
@@ -2554,6 +2561,13 @@
             "clean"
           ]
         },
+        "colorScheme": {
+          "type": "string",
+          "enum": [
+            "light",
+            "dark"
+          ]
+        },
         "seed": {
           "default": 23,
           "type": "integer",
@@ -3076,6 +3090,13 @@
             "blueprint",
             "chalk",
             "clean"
+          ]
+        },
+        "colorScheme": {
+          "type": "string",
+          "enum": [
+            "light",
+            "dark"
           ]
         },
         "seed": {

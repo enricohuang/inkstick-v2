@@ -11,8 +11,9 @@ export function orderedDiagramRules(diagram: Pick<Diagram, 'type' | 'styleRules'
 /** The page selector matches the exact diagram family where qualified.
  * Specificity ranks outrank legacy and CSS source-order rules. Later
  * values win ties, and explicit canonical fields apply last. */
-export function resolvePageStyle(diagram: Pick<Diagram, 'type' | 'theme' | 'pageStyle' | 'styleRules'>): PageStyle {
-  const style: PageStyle = diagram.theme === 'paper' ? {} : { background: baseAppearance(diagram.theme).background };
+export function resolvePageStyle(diagram: Pick<Diagram, 'type' | 'theme' | 'colorScheme' | 'pageStyle' | 'styleRules'>): PageStyle {
+  const style: PageStyle = diagram.theme === 'paper' && diagram.colorScheme !== 'dark'
+    ? {} : { background: baseAppearance(diagram.theme, diagram.colorScheme).background };
   let border: PageBorder = {};
   for (const rule of orderedDiagramRules(diagram)) {
     // The rule's target determines which independent surface owns the paint.

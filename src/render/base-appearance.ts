@@ -1,4 +1,4 @@
-import type { BackgroundPaint, DiagramTheme } from '../model.js';
+import type { BackgroundPaint, ColorScheme, DiagramTheme } from '../model.js';
 
 import { frameSwatch, type FrameSwatch } from './document-frame.js';
 import type { RendererName } from './backend.js';
@@ -7,6 +7,7 @@ interface BaseAppearance {
   background: string;
   contrastingInk?: string;
   mutedInk?: string;
+  neutralSurface?: string;
   roughness: number;
   patterned: boolean;
 }
@@ -22,16 +23,26 @@ const appearances: Record<DiagramTheme, BaseAppearance> = {
   clean: { background: '#ffffff', roughness: 0, patterned: false },
 };
 
-export const baseAppearance = (theme: DiagramTheme = 'paper'): BaseAppearance => appearances[theme];
+export function baseAppearance(theme: DiagramTheme, scheme?: ColorScheme): BaseAppearance {
+  const base = appearances[theme];
+  // Blueprint and Chalk bring their own contrasting ink and surface.
+  // The neutral dark scheme supplies defaults for the other base themes.
+  if (scheme === 'dark' && base.contrastingInk === undefined)
+    return { ...base, background: '#1b1b1b', contrastingInk: '#e7e7e7', mutedInk: '#a8a8a8', neutralSurface: '#313139' };
+  return base;
+}
 
 const classifierAccents = ['blue', 'green', 'violet', 'orange', 'red', 'yellow', 'gray'] as const;
 
-export const classifierAccent = (index: number) => classifierAccents[index % classifierAccents.length]!;
-
-export function themedClassifierSwatch(appearance: BaseAppearance, name: string, renderer: RendererName,
-  page: BackgroundPaint = appearance.background): FrameSwatch {
+export function themedClassifierSwatch(appearance: BaseAppearance, index: number, renderer: RendererName,
+  page: BackgroundPaint = appearance.background, color?: string): FrameSwatch {
+  const name = color ?? classifierAccents[index % classifierAccents.length]!;
   const [stroke, panel, pattern] = frameSwatch(name, renderer);
-  // Dark pages use the lighter palette shade at the outer perimeter.
-  // The darker palette shade supplies the sketch hatch inside the box.
+  if (appearance.neutralSurface) {
+    // Authored colors keep their ordinary swatch in the neutral scheme.
+    return color === undefined ? [pattern, appearance.neutralSurface, pattern] : [stroke, panel, pattern];
+  }
+  // Dark themes use the lighter palette shade at the perimeter and
+  // the darker palette shade in the hatched panel.
   return appearance.contrastingInk ? [pattern, page, stroke] : [stroke, panel, pattern];
 }

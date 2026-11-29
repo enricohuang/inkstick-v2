@@ -18,6 +18,12 @@ base theme across its configurations and source. Run
 `npm run examples -- base-theme-source`.
 [Compact inspection dispatch](../examples/base-theme-source.ink)
 
+Set `colorScheme` to `dark` for a neutral dark page with Paper, Pastel
+or Clean. Blueprint and Chalk bring their own contrasting ink. An
+authored page background and explicit classifier paint still apply.
+Use `npm run examples -- dark-color-scheme` to see the contrast on the
+[inspection queue](../examples/dark-color-scheme.json).
+
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
 

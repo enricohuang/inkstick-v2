@@ -37,8 +37,8 @@ export interface RenderingBackend {
 export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOptions): RenderingBackend {
   const backend = getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths,
     true, diagram.fonts, diagram.fontAliases);
-  if (diagram.theme === 'paper') return backend;
-  const appearance = baseAppearance(diagram.theme);
+  if (diagram.theme === 'paper' && diagram.colorScheme !== 'dark') return backend;
+  const appearance = baseAppearance(diagram.theme, diagram.colorScheme);
   return { ...backend, appearance, ink: appearance.contrastingInk ?? backend.ink };
 }
 

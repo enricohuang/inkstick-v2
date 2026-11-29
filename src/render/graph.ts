@@ -20,7 +20,7 @@ import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focu
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import type { FrameSwatch } from './document-frame.js';
-import { baseAppearance, classifierAccent, themedClassifierSwatch } from './base-appearance.js';
+import { baseAppearance, themedClassifierSwatch } from './base-appearance.js';
 import { drawMapTable, measureMapTable, type MapTableMetrics } from './object-maps.js';
 import { mapEntryPortId, mapEntryPorts } from './map-entry-endpoints.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
@@ -511,9 +511,10 @@ export function paintGraph(
   // Conditional link ink follows the visible owner fill, including for
   // an owned Port caption drawn beyond the classifier boundary.
   // PlantUML Colors, Automatic Font Color, https://plantuml.com/color.
-  const appearance = diagram.theme === 'paper' ? undefined : baseAppearance(diagram.theme);
+  const appearance = diagram.theme === 'paper' && diagram.colorScheme !== 'dark'
+    ? undefined : baseAppearance(diagram.theme, diagram.colorScheme);
   const swatches = new Map(appearance ? diagram.nodes.map((node, index) => [
-    node.id, themedClassifierSwatch(appearance, node.style?.color ?? classifierAccent(index), renderer, pageBackground),
+    node.id, themedClassifierSwatch(appearance, index, renderer, pageBackground, node.style?.color),
   ]) : []);
   const linkSurface = ({ id, style, kind }: DiagramNode) => {
     if (style?.fill === 'none') return 'transparent';

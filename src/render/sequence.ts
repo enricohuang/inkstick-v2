@@ -1075,7 +1075,7 @@ export function paintSequence(
   diagram: SequenceDiagram, layout: SequenceLayout, document: DocumentLayout, canvas: DrawingSurface, text: TextMetrics,
   renderer: RendererName = 'inkstick',
 ): void {
-  const mutedInk = sequenceMutedInk(renderer, diagram.theme);
+  const mutedInk = sequenceMutedInk(renderer, diagram);
   paintDocument(canvas, diagram, document);
   const interactive = diagram.exportOptions?.svg?.interactive === true;
   const showStereotypes = diagram.view?.stereotypes !== false;

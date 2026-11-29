@@ -67,7 +67,9 @@ export class Canvas {
   ) {}
 
   private fallbackNodePaint(): BackgroundPaint {
-    return this.backend.appearance?.contrastingInk ? this.pageBackground ?? this.backend.appearance.background : defaultNodeBackground;
+    const { appearance } = this.backend;
+    if (appearance?.neutralSurface) return appearance.neutralSurface;
+    return appearance?.contrastingInk ? this.pageBackground ?? appearance.background : defaultNodeBackground;
   }
 
   private markerBackground(): BackgroundPaint {
