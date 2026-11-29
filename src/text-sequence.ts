@@ -142,7 +142,7 @@ type SourceFrame = SourceOperandFrame | SourceGroupFrame;
 // Lower nested authored regions into the same ordered operands as canonical
 // CombinedFragment input (OMG UML 2.5.1 §§17.6.3 and 17.6.4).
 const openFrame = new RegExp(`^(${fragmentOperators.join('|')})(?=[#\\s]|$)`, 'i');
-const nextOperand = /^else(?:\s+(.*))?$/di;
+const nextOperand = /^else(?=\s|$)/i;
 const closeFrame = /^end(?:\s+(.*))?$/i;
 
 function mapGroupDisplay(sourceMap: SourceMap, path: string, display: InlineDisplay): void {
@@ -1002,20 +1002,31 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       const operand = nextOperand.exec(line);
       if (operand) {
         const frame = frames.at(-1);
-        const caption = operand[1] && readInlineDisplay(operand[1], at(operand.indices![1]![0]));
-        // PlantUML 1.2026.8 displays a separator for else directly in a
-        // group or partition. Appending to that ordered body keeps the
-        // active call and pending creation available to the next message.
-        // https://plantuml.com/sequence-diagram
-        if (frame?.kind === 'group') {
-          const path = append({ type: 'section', label: caption ? caption.text : '' }, location);
-          if (caption) mapGroupDisplay(sourceMap, path + '.label', caption);
-          continue;
-        }
         if (!frame) return {
           ...fail('else requires an open combined fragment.', 'Place else inside an open group, partition or combined fragment.'),
           sourceMap,
         };
+        // PlantUML Sequence, “Color a group message”. A swatch after
+        // else belongs to that band. The space places it in the shared
+        // body-paint slot and leaves the next caption's origin intact.
+        // https://plantuml.com/sequence-diagram
+        const partition = frame.kind === 'group' && frame.event.notation === 'partition';
+        const paints = readSequenceFramePaints(line, operand[0].length, partition);
+        if ('issue' in paints) return {
+          ...fail(paints.issue.message, paints.issue.hint, { code: paints.issue.code, location: at(paints.issue.column) }),
+          sourceMap,
+        };
+        const heading = line.slice(paints.caption);
+        const caption = heading && readInlineDisplay(heading, at(paints.caption));
+        const bandPaint = paints.options.style;
+        if (frame.kind === 'group') {
+          // A visual section continues the current call and creation context.
+          const path = append({ type: 'section', label: caption ? caption.text : '',
+            ...(bandPaint && { style: bandPaint }) }, location);
+          markPaints(path, paints.origins);
+          if (caption) mapGroupDisplay(sourceMap, path + '.label', caption);
+          continue;
+        }
         const creationError = finishCreationOperand(frame);
         if (creationError) return creationError;
         endOperandExecutions(frame);
@@ -1023,10 +1034,10 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const path = `${frame.path}.operands.${frame.event.operands.length}`;
         const guard = caption ? caption.text : undefined;
         const alignment = caption && caption.alignment;
-        frame.event.operands.push({
-          events: [], ...(guard && { guard }), ...(alignment && { style: { text: { alignment: alignment.value } } }),
-        });
+        const style = alignment ? { ...bandPaint, text: { alignment: alignment.value } } : bandPaint;
+        frame.event.operands.push({ events: [], ...(guard && { guard }), ...(style && { style }) });
         sourceMap[path] = location;
+        markPaints(path, paints.origins);
         if (caption && guard) mapInlineDisplay(sourceMap, path + '.guard', caption);
         if (alignment) sourceMap[path + '.style.text.alignment'] = alignment.location;
         const edition = umlVersion && isSupportedUmlVersion(umlVersion) ? umlVersion : defaultUmlVersion;
@@ -1038,6 +1049,10 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         }
         continue;
       }
+      if (/^else#/i.test(line)) return {
+        ...fail('Expected a sequence message arrow.', 'Write else with a space before the swatch.', { location: at(4) }),
+        sourceMap,
+      };
       const close = closeFrame.exec(line);
       if (close && !/^(?:ref|note)$/i.test(close[1] ?? '')) {
         const frame = frames.at(-1);

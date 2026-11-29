@@ -854,6 +854,12 @@ on operands and an optional style argument in `.section(label, style)`.
 Run `npm run examples -- sequence-frame-band-paint`.
 [Sequence frame band paint](../examples/sequence-frame-band-paint.json)
 
+Write `else #pink Awaiting signature` to give the next operand or
+visual section its own background. A spaced swatch with an empty label
+creates a plain painted band.
+Run `npm run examples -- sequence-band-paint-source`.
+[Compact Sequence band paint](../examples/sequence-band-paint-source.ink) · [PlantUML Sequence, Color a group message](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
