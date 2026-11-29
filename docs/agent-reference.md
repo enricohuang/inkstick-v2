@@ -190,6 +190,13 @@ exposes the supported shapes and their roles through `descriptionShapes`
 and `descriptionShapeDefinitions`. Run `npm run examples -- description-rectangles`.
 [Rectangular description stencils](../examples/description-rectangles.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram) · [OMG UML 2.5.1, Annex A](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Compact description source accepts `rectangle`, `frame`, `card`, `agent`
+and `label`, with quoted captions and `as` aliases. Use multiline braces
+on `rectangle`, `frame` or `card` to hold children. A link incident on a
+visual group preserves its written ends and displayed glyphs. Run
+`npm run examples -- description-rectangles-source`.
+[Rectangular source example](../examples/description-rectangles-source.ink) · [PlantUML Declaring element](https://plantuml.com/deployment-diagram)
+
 State views reserve a description compartment below each leaf State
 heading. Set `stateDescription: "nonempty"` to collapse empty leaf
 compartments. Described and composite States reserve room for their

@@ -72,10 +72,10 @@ const descriptionMark = /[~=@/\\]|<<|>>|\|\||:/;
  * https://plantuml.com/deployment-diagram */
 export function packageRelationship(arrow: string, parsed: ClassRelationship): ClassRelationship {
   if (parsed.kind === 'dependency' || parsed.kind === 'realization') return parsed;
-  return writtenRelationship(arrow, parsed);
+  return graphicalRelationship(arrow, parsed);
 }
 
-function writtenRelationship(arrow: string, parsed: ClassRelationship): ClassRelationship {
+export function graphicalRelationship(arrow: string, parsed: ClassRelationship): ClassRelationship {
   const { left = '', right = '', shaft = '', tail = '' } = arrowParts.exec(arrow)!.groups!;
   const runs = shaft + tail;
   const line = parsed.dotted ? 'dashed' : runs.includes('~') ? 'dotted' : runs.includes('=') ? 'bold' : undefined;
@@ -98,7 +98,7 @@ export function descriptionRelationship(
   arrow: string, family: 'component' | 'deployment' | 'use-case', parsed: ClassRelationship,
 ): ClassRelationship {
   if (parsed.kind === 'dependency' || parsed.kind === 'realization') return parsed;
-  const view = writtenRelationship(arrow, parsed);
+  const view = graphicalRelationship(arrow, parsed);
   if (view.interfaces) return { ...view, kind: family === 'component' ? 'connector' : 'association' };
   const whole = parsed.kind === 'aggregation' || parsed.kind === 'composition';
   if (parsed.endNotation || (whole && family !== 'component') ||

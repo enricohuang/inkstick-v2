@@ -18,9 +18,10 @@ export function qualifiedClassArrow(arrow: string) {
   const token = /(?<=[-.])([a-z]+)(?=[-.])/i.exec(arrow);
   const direction = token && directions.find(item => item.startsWith(token[1]!.toLowerCase()));
   if (token && !direction) return { issue: token.index };
-  const relation = classRelationship(token ? arrow.replace(token[0], '') : arrow);
+  const shape = token ? arrow.replace(token[0], '') : arrow;
+  const relation = classRelationship(shape);
   const placement = direction ? relation.reverse ? opposite[direction] : direction : undefined;
-  return { ...relation, placement };
+  return { ...relation, placement, shape };
 }
 
 export function malformedQualifierOffset(value: string, start: number): number {

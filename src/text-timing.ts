@@ -57,6 +57,29 @@ export function timingFamily(lines: readonly string[], statement = signalHead): 
   return false;
 }
 
+/** PlantUML Timing “Declaring element or participant” uses the same
+ * rectangle keyword as Deployment. A companion track, a time cursor or
+ * an assignment to a declared track supplies Timing context.
+ * https://plantuml.com/timing-diagram
+ * https://plantuml.com/deployment-diagram */
+export function timingRectangleContext(lines: readonly string[]): boolean {
+  const statements = lines.map(line => line.trim());
+  const tracks = new Set<string>();
+  for (const value of statements) {
+    const declaration = trackDeclaration.exec(value);
+    if (!declaration) continue;
+    const [, compact, mode, name, , , alias] = declaration;
+    if (compact || mode!.toLowerCase() !== 'rectangle') return true;
+    tracks.add(alias ?? name!);
+  }
+  return statements.some(value => {
+    const reference = assignment.exec(value)?.[1] ?? trackSelection.exec(value)?.[1] ?? catalog.exec(value)?.[1];
+    if (reference && tracks.has(reference)) return true;
+    const time = cursorStatement.exec(value)?.[1];
+    return time !== undefined && (isTimingCoordinate(time) || /^[+-]?\d/.test(time));
+  });
+}
+
 type TimingText = Extract<TextDiagramInput, { type: 'timing' }>;
 type Change = NonNullable<TimingInput['tracks'][number]['changes']>[number];
 type ParsedTrack = TimingInput['tracks'][number] & { states: string[]; changes: Change[] };

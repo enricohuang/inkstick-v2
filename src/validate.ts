@@ -125,7 +125,8 @@ export function validateModel(input: unknown): ValidationResult {
   const nodes = new Map<string, GraphDiagram['nodes'][number]>();
   for (const [index, node] of diagram.nodes.entries()) {
     const description = node.descriptionShape && descriptionShapeDefinitions[node.descriptionShape];
-    if (!(description && node.kind === 'group') && !backend.allowsNode(diagram.type, node.kind)) {
+    const structuralGroup = node.kind === 'group' && (description || backend.allowsEdge(diagram.type, 'view-connection'));
+    if (!structuralGroup && !backend.allowsNode(diagram.type, node.kind)) {
       add('notation', `nodes.${index}.kind`, `${node.kind} is not supported in ${diagram.type} diagrams for UML ${diagram.umlVersion}.`,
         `Use one of: ${allowed.nodes.join(', ')}.`);
     }
