@@ -1,0 +1,88 @@
+import type { BackgroundPaint, FrameStyle, Participant } from '../model.js';
+import { actorGeometry, drawActor } from './actor.js';
+import type { RendererName } from './backend.js';
+import { defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
+import { documentFramePaint } from './document-frame.js';
+import { collectionHeadGeometry, drawSequenceCollections } from './sequence-participant-collections.js';
+import { drawSequenceParticipantSymbol, participantSymbolGeometry, sequenceParticipantSymbol } from './sequence-participant-symbol.js';
+
+interface HeadGeometry {
+  widthPadding: number;
+  heightPadding: number;
+  nameTop: number;
+  stereotypeTop: number;
+  captionOffsetX: number;
+  createX?: { left: number; right: number };
+  createY?: number;
+  createBias?: number;
+}
+
+const boxed: HeadGeometry = { widthPadding: 0, heightPadding: 22, nameTop: 11, stereotypeTop: 10, captionOffsetX: 0 };
+const outline: HeadGeometry = {
+  ...boxed,
+  heightPadding: participantSymbolGeometry.extraHeight,
+  nameTop: participantSymbolGeometry.caption,
+  stereotypeTop: participantSymbolGeometry.caption,
+  createY: participantSymbolGeometry.center,
+  createX: { left: participantSymbolGeometry.radius, right: participantSymbolGeometry.radius },
+};
+const databaseIcon = { width: 44, height: 48, top: 3, cap: 18 } as const;
+const queueCap = 16;
+
+/** PlantUML Sequence, “Declaring participant”. The header silhouette
+ * fixes attachment and caption insets. UML 2.5.1 §17.3.4.1 keeps the
+ * participant's Lifeline and message occurrence roles independent.
+ * https://plantuml.com/sequence-diagram */
+export const sequenceHeadGeometry: Record<Participant['kind'], HeadGeometry> = {
+  participant: boxed,
+  actor: { ...boxed, heightPadding: actorGeometry.labelTop + 6, nameTop: actorGeometry.labelTop,
+    stereotypeTop: actorGeometry.labelTop, createX: { left: 18, right: 18 } },
+  boundary: { ...outline, createX: { left: participantSymbolGeometry.boundaryStem, right: participantSymbolGeometry.radius } },
+  control: outline,
+  entity: outline,
+  database: { ...outline, createY: databaseIcon.top + databaseIcon.height / 2,
+    createX: { left: databaseIcon.width / 2, right: databaseIcon.width / 2 } },
+  collections: {
+    ...boxed, widthPadding: collectionHeadGeometry.offset, heightPadding: boxed.heightPadding + collectionHeadGeometry.offset,
+    captionOffsetX: -collectionHeadGeometry.offset / 2, nameTop: collectionHeadGeometry.caption,
+    stereotypeTop: collectionHeadGeometry.caption, createBias: collectionHeadGeometry.offset / 2,
+  },
+  queue: { ...boxed, widthPadding: queueCap, nameTop: boxed.stereotypeTop },
+};
+
+export interface SequenceHeadPalette {
+  color: string;
+  stroke: string;
+  renderer: RendererName;
+}
+
+export function drawSequenceParticipantHead(
+  canvas: DrawingSurface, kind: Participant['kind'], area: Point & { width: number; height: number; centerX: number },
+  key: string, palette: SequenceHeadPalette,
+): BackgroundPaint | undefined {
+  const center = area.centerX;
+  if (kind === 'actor') {
+    canvas.group('data-sequence-actor="true"', () => drawActor(canvas, center, area.y, key));
+    return;
+  }
+  const symbol = sequenceParticipantSymbol(kind);
+  if (symbol) {
+    drawSequenceParticipantSymbol(canvas, symbol, center, area.y, key, palette.stroke);
+    return;
+  }
+  if (kind === 'collections') return drawSequenceCollections(canvas, area, key, palette.color, palette.renderer);
+  const style = { color: palette.color, fill: 'hachure' } satisfies FrameStyle;
+  if (kind === 'database') {
+    canvas.cylinder({
+      x: center - databaseIcon.width / 2, y: area.y + databaseIcon.top, width: databaseIcon.width,
+      height: databaseIcon.height, axis: 'vertical', cap: databaseIcon.cap,
+    }, key, style);
+    return;
+  }
+  if (kind === 'queue') {
+    canvas.cylinder({ ...area, axis: 'horizontal', cap: queueCap }, key, style);
+    return documentFramePaint(style, false, palette.renderer).fill;
+  }
+  canvas.rectangle(area.x, area.y, area.width, area.height, key);
+  return defaultNodeBackground;
+}

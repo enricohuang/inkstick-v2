@@ -1,7 +1,7 @@
 import type { BackgroundPaint, FrameStyle, Hyperlink, TextFormat } from '../model.js';
 import { parseRichDocument } from '../rich-blocks.js';
 import type { RichRun } from '../rich-text.js';
-import type { DrawingSurface, Marker, Point } from './canvas.js';
+import type { CylinderBounds, DrawingSurface, Marker, Point } from './canvas.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, visibleFrameStroke } from './document-frame.js';
 import type { TextMetrics } from './text.js';
@@ -190,6 +190,14 @@ export class TerminalCanvas implements DrawingSurface {
 
   roundedRectangle(x: number, y: number, width: number, height: number, _radius: number, key: string): void {
     this.rectangle(x, y, width, height, key);
+  }
+
+  cylinder({ x, y, width, height, axis, cap }: CylinderBounds, key: string): void {
+    this.roundedRectangle(x, y, width, height, cap / 2, `${key}:body`);
+    const vertical = axis === 'vertical';
+    const capWidth = vertical ? width : cap, capHeight = vertical ? cap : height;
+    this.ellipse({ x: vertical ? x + width / 2 : x + width - cap / 2, y: y + capHeight / 2 },
+      capWidth, capHeight, `${key}:cap`);
   }
 
   inkRectangle(x: number, y: number, width: number, height: number): void {

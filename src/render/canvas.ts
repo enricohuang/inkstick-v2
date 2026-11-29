@@ -17,6 +17,12 @@ import { linkOwnedSvg } from './owned-svg-link.js';
 import { resolveHyperlinkTarget } from '../hyperlinks.js';
 
 export interface Point { x: number; y: number; }
+export interface CylinderBounds extends Point {
+  width: number;
+  height: number;
+  axis: 'horizontal' | 'vertical';
+  cap: number;
+}
 type LinkArea = Point & { width: number; height: number };
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'open' | 'diamond' | 'diamond-filled';
 
@@ -200,6 +206,25 @@ export class Canvas {
     }
     const paint = this.options(key, geometry, { fill: defaultNodeBackground, fillStyle: 'solid' });
     this.draw(this.generator.path(path, paint));
+  }
+
+  cylinder({ x, y, width, height, axis, cap }: CylinderBounds, key: string, style: FrameStyle): void {
+    const vertical = axis === 'vertical';
+    const radiusX = (vertical ? width : cap) / 2;
+    const radiusY = (vertical ? cap : height) / 2;
+    const front = { x: vertical ? x + radiusX : x + width - radiusX, y: y + radiusY };
+    const sweep = `A ${radiusX} ${radiusY} 0 0 1`;
+    // The two halves close around the box. The front ellipse defines
+    // the exposed cap over the closed body.
+    const body = vertical
+      ? `M ${x} ${front.y} ${sweep} ${x + width} ${front.y} V ${y + height - radiusY} ` +
+        `${sweep} ${x} ${y + height - radiusY} Z`
+      : `M ${x + radiusX} ${y} H ${front.x} ${sweep} ${front.x} ${y + height} ` +
+        `H ${x + radiusX} ${sweep} ${x + radiusX} ${y} Z`;
+    const left = `${front.x - radiusX} ${front.y}`, right = `${front.x + radiusX} ${front.y}`;
+    this.styledPath(body, { type: 'path', width, height }, `${key}:body`, style);
+    this.styledPath(`M ${left} ${sweep} ${right} ${sweep} ${left} Z`,
+      { type: 'ellipse', width: radiusX * 2, height: radiusY * 2 }, `${key}:cap`, style);
   }
 
   private styledPath(path: string, geometry: PrimitiveGeometry, key: string, style: FrameStyle): void {

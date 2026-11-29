@@ -275,6 +275,8 @@ paint a colored one-character marker beside the caption in each header and footb
 use Boundary, Control and Entity heads with corresponding creation attachment points.
 [Sequence collections](../examples/sequence-collections.json)
 use layered cards and a measured caption on one Lifeline.
+[Sequence storage participants](../examples/sequence-storage-heads.json)
+use Database and Queue cylinders with measured captions and creation anchors.
 [Compact participant spots](../examples/sequence-participant-spots-source.ink)
 read the marker and its color from a stereotype group's opening prefix.
 [Class](../examples/class-stereotype-delimiters.json) and

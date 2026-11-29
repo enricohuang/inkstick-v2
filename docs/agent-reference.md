@@ -742,6 +742,13 @@ IDs, links and page controls as other participants.
 Run `npm run examples -- sequence-collections`.
 [Sequence collections](../examples/sequence-collections.json) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
 
+Use `"kind": "database"` for a vertical database symbol above the
+caption, or `"kind": "queue"` for a horizontal queue cylinder around its
+caption. Messages address the participant ID in both cases.
+Run `npm run examples -- sequence-storage-heads`.
+[Sequence storage heads](../examples/sequence-storage-heads.json) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
+
+
 
 
 Write `participant Register <<(R,#add1b2) receiver>>` to set the

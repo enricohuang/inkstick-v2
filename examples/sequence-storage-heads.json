@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Desk", "label": "Dispatch clerk" },
+    { "id": "Ledger", "kind": "database", "label": "Inventory ledger", "stereotypes": ["records"] },
+    {
+      "id": "Dispatch", "kind": "queue", "label": "Release request queue",
+      "spot": { "label": "Q", "color": "#d8c9ed" },
+      "link": { "href": "https://example.org/warehouse/dispatch" }
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Ledger", "label": "Read the checked quantity" },
+    { "type": "message", "from": "Ledger", "to": "Dispatch", "label": "Queue the release request" },
+    { "type": "page-break", "title": "Ready for release" },
+    { "type": "message", "kind": "reply", "from": "Dispatch", "to": "Desk", "label": "Release ID assigned" }
+  ]
+}

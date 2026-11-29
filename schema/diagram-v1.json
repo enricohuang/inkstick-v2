@@ -1349,7 +1349,9 @@
                   "boundary",
                   "control",
                   "entity",
-                  "collections"
+                  "database",
+                  "collections",
+                  "queue"
                 ]
               },
               "order": {
