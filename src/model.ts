@@ -522,6 +522,7 @@ export const ViewSelectorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('classifier-notation'), value: z.enum(['class', 'interface', ...classifierNotations, 'circle', 'diamond']) }),
   z.strictObject({ kind: z.literal('stereotype'), value: text.min(1) }),
   z.strictObject({ kind: z.literal('tag'), value: tagName }),
+  z.strictObject({ kind: z.literal('unlinked') }),
 ]);
 export type ViewSelector = z.infer<typeof ViewSelectorSchema>;
 

@@ -1,0 +1,24 @@
+{
+  "type": "component",
+  "title": "Active dispatch route",
+  "nodes": [
+    { "id": "Depot", "kind": "package", "label": "Dispatch depot" },
+    {
+      "id": "Desk",
+      "kind": "component",
+      "parent": "Depot",
+      "label": "Receipt desk",
+      "ports": [{ "id": "send", "label": "Outbound queue" }, { "id": "spare", "label": "Spare socket" }]
+    },
+    { "id": "Board", "kind": "component", "label": "Dispatch board" },
+    { "id": "Overflow", "kind": "component", "parent": "Depot", "label": "Overflow desk" },
+    { "id": "Archive", "kind": "component", "label": "Receipt archive" }
+  ],
+  "edges": [
+    { "id": "publication", "from": "Desk.send", "to": "Board", "kind": "dependency", "label": "publish receipt" }
+  ],
+  "viewRules": [
+    { "action": "remove", "selector": { "kind": "unlinked" } },
+    { "action": "restore", "selector": { "kind": "id", "value": "Archive" } }
+  ]
+}

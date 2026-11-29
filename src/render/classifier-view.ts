@@ -23,8 +23,10 @@ const compartment = (): CompartmentView => ({ visible: true, omitEmpty: false, h
  * interchange. See UML 2.5.1 §§9.2.4.1 and 12.3.4.
  * https://plantuml.com/class-diagram
  * https://www.omg.org/spec/UML/2.5.1/PDF */
-export function classifierView(node: DiagramNode, rules: readonly ViewRule[]): ClassifierView | undefined {
-  const matching = rules.filter(rule => matchesViewSelector(node, rule.selector));
+export function classifierView(node: DiagramNode, rules: readonly ViewRule[],
+  unlinkedAtRule: ReadonlyMap<ViewRule, ReadonlySet<string>>): ClassifierView | undefined {
+  const matching = rules.filter(rule => rule.area !== 'element' &&
+    matchesViewSelector(node, rule.selector, unlinkedAtRule.get(rule)?.has(node.id)));
   if (!matching.length) return;
   const view: ClassifierView = { stereotype: true, attributes: compartment(), operations: compartment() };
   for (const rule of matching) {

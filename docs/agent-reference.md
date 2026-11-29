@@ -393,6 +393,13 @@ removes its incident relationships from the view.
 Run `npm run examples -- graph-tag-port-views`.
 [Port and tag views](../examples/graph-tag-port-views.json) · [PlantUML Deployment ports](https://plantuml.com/deployment-diagram)
 
+Use `{kind:"unlinked"}` to select nodes and Ports without a current
+relationship. Earlier removal rules determine what remains connected.
+A hidden connection still joins its endpoints. A connected Port also
+keeps its owner and its containing scopes linked.
+Run `npm run examples -- graph-unlinked-views`.
+[Unlinked view example](../examples/graph-unlinked-views.json) · [PlantUML Class visibility](https://plantuml.com/class-diagram)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

@@ -116,7 +116,7 @@ export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: R
 }
 
 async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName): Promise<GraphLayout> {
-  const layout = await placeGraphGeometry(view.diagram, text);
+  const layout = await placeGraphGeometry(view, text);
   if (view.hidden.size) for (const node of layout.nodes) {
     for (const port of node.ports) {
       if (view.hidden.has(`${node.node.id}.${port.id}`)) port.hidden = true;
@@ -128,7 +128,8 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   return text.terminal ? layout : placeParallelGraphInk(layout, renderer);
 }
 
-async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Promise<GraphLayout> {
+async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Promise<GraphLayout> {
+  let diagram = projection.diagram;
   if (!diagram.nodes.length) {
     const size = diagram.mainframe || hasDocumentAnnotations(diagram) ? 0 : 16;
     return { width: size, height: size, nodes: [], edges: [] };
@@ -152,7 +153,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
   const measurements = diagram.nodes.map((node): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
     if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters);
-    const view = diagram.viewRules && classifierView(node, diagram.viewRules);
+    const view = diagram.viewRules && classifierView(node, diagram.viewRules, projection.unlinkedAtRule);
     const label = node.label ?? node.id;
     const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;
     const suffix = node.templateParameters && templateDisplay === 'inline' ? '<' + templateCaption(node) + '>' : '';

@@ -216,6 +216,8 @@ show hidden placement and removed relationships with shared semantic data.
 show forward aliases and drawing changes without editing the Class records.
 [Port and tag views](../examples/graph-tag-port-views.json)
 show shared tag selectors and explicit Port ownership in a Component view.
+[Unlinked graph views](../examples/graph-unlinked-views.json)
+show ordered removal, scoped connectivity and an explicitly restored node.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 
