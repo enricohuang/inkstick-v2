@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "state",
+  "stateDescription": "nonempty",
+  "nodes": [
+    { "id": "intake", "kind": "group", "descriptionShape": "frame", "label": "Receipt intake" },
+    { "id": "queued", "kind": "state", "parent": "intake", "label": "Queued" },
+    { "id": "review", "kind": "state", "parent": "intake", "label": "Review", "body": ["entry / Check the outer seal", "exit / Record the result"] }
+  ],
+  "edges": [
+    { "from": "queued", "to": "review", "kind": "transition", "label": "receipt selected" }
+  ]
+}

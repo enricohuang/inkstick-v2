@@ -190,6 +190,12 @@ exposes the supported shapes and their roles through `descriptionShapes`
 and `descriptionShapeDefinitions`. Run `npm run examples -- description-rectangles`.
 [Rectangular description stencils](../examples/description-rectangles.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram) · [OMG UML 2.5.1, Annex A](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+State views reserve a description compartment below each leaf State
+heading. Set `stateDescription: "nonempty"` to collapse empty leaf
+compartments. Described and composite States reserve room for their
+rows and children. Run `npm run examples -- state-description-panes`.
+[State description panes](../examples/state-description-panes.json) · [PlantUML Change state rendering](https://plantuml.com/state-diagram) · [OMG UML 2.5.1 §14.2.4.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 In native Class or Object syntax, give each `package` a brace body.
 Use multiline braces for visual `component` and `artifact` scopes.
 A multiline Package can also contain ordinary typed Component or

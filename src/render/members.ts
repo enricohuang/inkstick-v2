@@ -38,7 +38,7 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
   };
   const body = () => node.body.flatMap((_, index) => measure(displayedBodyMember(node, index), `body.${index}`, false));
   if (node.kind === 'state') {
-    const behavior = body();
+    const behavior = [...body(), ...node.attributes.flatMap((member, index) => measure(member, `attributes.${index}`, false))];
     const constraints = node.constraints.flatMap((value, index) => measure(`{${value}}`, `constraints.${index}`, false));
     return [behavior, constraints].filter(rows => rows.length);
   }

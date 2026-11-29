@@ -10,6 +10,11 @@ import { fitWorkflowEnds } from './workflow.js';
 type Measure = Pick<PlacedNode, 'node' | 'width' | 'height' | 'headerHeight' | 'header' | 'compartments' | 'descriptionProse'>;
 type Scope = Rectangle & { measurement?: Measure; children: Scope[] };
 
+function scopeHeaderHeight(node: Measure): number {
+  return node.headerHeight + (node.descriptionProse?.height ?? 0) +
+    node.compartments.reduce((total, rows) => total + memberCompartmentHeight(rows), 0);
+}
+
 export interface RegionSeparator {
   state: string;
   before: string;
@@ -37,8 +42,7 @@ export async function placeStateRegions(
   const measure = async (item?: Measure): Promise<Scope> => {
     const children = await Promise.all((childrenOf.get(item?.node.id) ?? []).map(child => measure(child)));
     const box = { x: 0, y: 0, width: item?.width ?? 0, height: item?.height ?? 0, measurement: item, children };
-    const header = item ? item.headerHeight + (item.descriptionProse?.height ?? 0) +
-      item.compartments.reduce((total, rows) => total + memberCompartmentHeight(rows), 0) : 0;
+    const header = item ? scopeHeaderHeight(item) : 0;
     if (!children.length) return box;
     if (item?.node.regionLayout) {
       // UML 2.5.1 §14.2.4.3 shows Regions as adjoining compartments.
@@ -163,7 +167,9 @@ function routeStateTransitions(
     const same = edge.from === edge.to;
     const axis = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y) ? 'x' : 'y';
     const sign = to[axis] >= from[axis] ? 1 : -1;
-    const ancestors = new Set([...lineage(source), ...lineage(target)]);
+    const sourceScopes = lineage(source), targetScopes = lineage(target);
+    const sharedScope = [...sourceScopes].find(id => targetScopes.has(id));
+    const ancestors = new Set([...sourceScopes, ...targetScopes]);
     const obstacles = nodes.filter(item => !item.regionArea && !ancestors.has(item.node.id));
     const padded = obstacles.map(item => expanded(item, clearance));
     const choices = same ? [['x', 1, 'y', -1], ['x', -1, 'y', 1]] as const : [
@@ -193,11 +199,13 @@ function routeStateTransitions(
           : [{ x: x + 6, y: y - height / 2 }, { x: x - width - 6, y: y - height / 2 }];
       }));
       const headers = nodes.filter(node => ancestors.has(node.node.id) || node.regionArea)
-        .map(node => ({ ...node, height: node.headerHeight + (node.descriptionProse?.height ?? 0) }));
+        .map(node => ({ ...node, height: scopeHeaderHeight(node) }));
       const occupied = [...padded, ...headers, ...captions];
       const available = (position: Point) => position.x >= 0 && position.y >= 0 &&
         !occupied.some(box => overlaps({ ...position, width, height }, box));
-      const chosen = placements.find(available) ?? { x: size.width + 15, y: 40 };
+      const scope = sharedScope && placed.get(sharedScope);
+      const scoped = scope ? placeCaptionInScope(placements, scope, { width, height }, occupied) : undefined;
+      const chosen = scoped ?? placements.find(available) ?? { x: size.width + 15, y: 40 };
       const label: PlacedEdgeLabel = { ...chosen, ...measures, position: 'center' };
       captions.push(expanded(label, 6));
       labels.push(label);
@@ -206,6 +214,42 @@ function routeStateTransitions(
     }
     return { edge, points, labels };
   });
+}
+
+/** Keep a shared-scope transition caption close to its route when the
+ * initial offsets collide with a Region header or another caption. Shift
+ * along either axis to a free boundary before using a page-wide fallback. */
+function placeCaptionInScope(placements: readonly Point[], scope: Rectangle, { width, height }: Pick<Rectangle, 'width' | 'height'>,
+  occupied: readonly Rectangle[]): Point | undefined {
+  const inset = 2;
+  const left = scope.x + inset, right = scope.x + scope.width - inset - width;
+  const top = scope.y + inset, bottom = scope.y + scope.height - inset - height;
+  if (right < left || bottom < top) return;
+  const obstacles = occupied.filter(box => overlaps(box, scope));
+  const fits = ({ x, y }: Point) => x >= left && x <= right && y >= top && y <= bottom &&
+    !obstacles.some(box => overlaps({ x, y, width, height }, box));
+  const direct = placements.find(fits);
+  if (direct) return direct;
+  let nearest: Point | undefined;
+  let distance = Infinity;
+  for (const origin of placements) {
+    const x = Math.max(left, Math.min(right, origin.x)), y = Math.max(top, Math.min(bottom, origin.y));
+    const candidates = [{ x, y }];
+    for (const box of obstacles) {
+      if (y < box.y + box.height && y + height > box.y)
+        candidates.push({ x: box.x - width - inset, y }, { x: box.x + box.width + inset, y });
+      if (x < box.x + box.width && x + width > box.x)
+        candidates.push({ x, y: box.y - height - inset }, { x, y: box.y + box.height + inset });
+    }
+    for (const candidate of candidates) {
+      const shift = length(origin, candidate);
+      if (shift < distance && fits(candidate)) {
+        distance = shift;
+        nearest = candidate;
+      }
+    }
+  }
+  return nearest;
 }
 
 const length = (a: Point, b: Point) => Math.abs(b.x - a.x) + Math.abs(b.y - a.y);

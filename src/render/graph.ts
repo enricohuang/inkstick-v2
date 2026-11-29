@@ -131,6 +131,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     if (own) own.push(qualifier);
     else qualifiersByOwner.set(qualifier.owner, [qualifier]);
   }
+  const stateParents = diagram.type === 'state' ? new Set(diagram.nodes.map(node => node.parent)) : undefined;
   const measurements = diagram.nodes.map((node): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
     if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters);
@@ -176,7 +177,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
         : authoredClassifierLabel ? markers.map(text => ({ text, underline: false })) : markers.map(heading)),
       ...(nameText ? measureStyledCaption(caption, 340, text, nameText, nameStyle) : classifier
         ? measureCaptionRows(caption, 340, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
-        : wrapMeasured(caption, 340, text).map(heading)),
+        : wrapMeasured(caption, node.kind === 'state' ? 330 : 340, text).map(heading)),
     ];
     if (node.jsonData) {
       for (const constraint of node.constraints) {
@@ -199,6 +200,13 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     const deployment = isDeploymentNode(node);
     const compartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind)
       ? [] : measureCompartments(node, diagram, text, styles?.['node-member']);
+    // UML 2.5.1 §§14.2.4.4 and 14.2.4.4.1 distinguish a State's
+    // internal behavior compartment from the region area. PlantUML
+    // State “Change state rendering” can hide an empty leaf compartment.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    // https://plantuml.com/state-diagram
+    if (node.kind === 'state' && !node.container && !stateParents?.has(node.id) && !compartments.length &&
+      diagram.stateDescription !== 'nonempty') compartments.push([]);
     const component = componentView(node);
     const decoration = component === 'uml1' ? componentGutter : component === 'uml2' || node.kind === 'artifact' ? 30 : deployment ? deploymentBevel : 0;
     const template = measureTemplate(node, templateDisplay, text);
@@ -211,14 +219,15 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       template ? template.width + 64 : 0,
       reserve('north', 'width') + (template?.width ?? 0),
       reserve('south', 'width'),
-      node.kind === 'package' || component || node.kind === 'artifact' || node.kind === 'part' || deployment ? 144 : 192,
+      node.kind === 'package' || node.kind === 'state' || component || node.kind === 'artifact' || node.kind === 'part' || deployment ? 144 : 192,
       ...header.map(line => (line.width ?? text.measure(line.text)) + 40),
       ...compartments.flat().map(row => (row.width ?? text.measure(row.text)) + row.leadingWidth + 40),
     ) + decoration + (template ? templateOverhang : 0);
     const headerHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 22) + (template?.height ?? 0) + (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
     const height = Math.max(
       component === 'uml1' ? 50 : 0,
-      headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0),
+      headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0) +
+        (node.kind === 'state' && node.container ? 50 : 0),
       reserve('east', 'height') + (template?.height ?? 0), reserve('west', 'height') + (template?.height ?? 0) / 2,
     );
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }) };
@@ -640,10 +649,13 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
     // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
     // rows inside the same measured compartments used for routing.
     let y = node.y + node.headerHeight;
+    const state = node.node.kind === 'state';
+    const stateScope = state && (node.hasChildren || node.node.container);
     node.compartments.forEach((rows, index) => {
       if (index === 0 || rows.length || node.compartments[index - 1]?.length) {
         const key = index === 0 ? `${node.node.id}:header` : `${node.node.id}:compartment-${index}`;
-        canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], key);
+        if (state) drawStateDescriptionDivider(canvas, node, y, 'header');
+        else canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], key);
       }
       let top = y + 7;
       for (const row of rows) {
@@ -665,10 +677,19 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
       // UML 2.5.1 §14.2.4.3 separates the State text and Region areas
       // with a solid divider. Region boundaries themselves are dashed.
       canvas.group(`data-state-region-header="${escapeXml(node.node.id)}"`, () =>
-        canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], node.node.id + ':region-header'));
+        state ? drawStateDescriptionDivider(canvas, node, y, node.compartments.length ? 'children' : 'header')
+          : canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], node.node.id + ':region-header'));
+    } else if (stateScope) {
+      drawStateDescriptionDivider(canvas, node, y, node.compartments.length ? 'children' : 'header');
     }
     drawTemplate(canvas, node);
   }, node.node.link, node);
+}
+
+function drawStateDescriptionDivider(canvas: DrawingSurface, node: PlacedNode, y: number, kind: 'header' | 'children'): void {
+  const id = escapeXml(node.node.id);
+  canvas.group(`data-state-description="${id}" data-state-description-divider="${kind}"`, () =>
+    canvas.line([{ x: node.x, y }, { x: node.x + node.width, y }], `${node.node.id}:${kind}:${y}`));
 }
 
 function drawDescriptionNode(canvas: DrawingSurface, node: PlacedNode): void {

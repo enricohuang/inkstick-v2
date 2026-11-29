@@ -1661,6 +1661,13 @@
             "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
           }
         },
+        "stateDescription": {
+          "type": "string",
+          "enum": [
+            "always",
+            "nonempty"
+          ]
+        },
         "templateDisplay": {
           "type": "string",
           "enum": [

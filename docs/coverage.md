@@ -115,6 +115,8 @@ show empty and occupied visual scopes with independent UML identities.
 section titles, separator strokes, and room for nested Packages.
 [Rectangular description stencils](../examples/description-rectangles.json)
 show frame tabs, rounded cards, transparent labels and nested groups.
+[State description panes](../examples/state-description-panes.json) show
+the compact empty leaf policy and the measured space for authored rows.
 [Mixed Package scopes](../examples/mixed-package-scopes.ink) show visual
 Component and Artifact scopes written with multiline braces.
 [Description outer views](../examples/description-outer-views.ink)
