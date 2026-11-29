@@ -380,6 +380,11 @@ export class TextPageStyles {
       this.warning('Qualified sequencemessagealign has no native alignment effect.', location);
       return;
     }
+    const style = this.messageAlignmentStyle(value, location, dialect);
+    this.recordSequenceStyle({ selector: { target: 'message', diagram: 'sequence', cascade: 'source-order' }, style }, location, location);
+  }
+
+  private messageAlignmentStyle(value: string, location: SourceLocation, dialect: 'legacy' | 'css') {
     const token = value.toLowerCase();
     const alignment = token === 'right' || token === 'center' ? token : 'left';
     const messageLabelAlignment = token === 'direction' ? 'source' : token === 'reversedirection' && dialect === 'css' ? 'target' : alignment;
@@ -387,8 +392,7 @@ export class TextPageStyles {
       this.warning('The pinned native message-alignment skin parameter uses the left fallback for reverseDirection.', location);
     else if (!['left', 'center', 'right', 'direction', 'reversedirection'].includes(token))
       this.warning('This alignment value selects the native left fallback on lenient text consumers.', location);
-    this.recordSequenceStyle({ selector: { target: 'message', diagram: 'sequence', cascade: 'source-order' },
-      style: { text: { alignment }, messageLabelAlignment } }, location, location);
+    return { text: { alignment }, messageLabelAlignment } as const;
   }
 
   /** PlantUML Sequence “Text wrapping” and Style “Current Working
@@ -813,8 +817,8 @@ export class TextPageStyles {
       if (role === 'arrow') return;
     }
     const arrowWidthProperty = field === 'maximumwidth' || field === 'wrapwidth' || arrowWidthKey.test(field);
-    const arrow = arrowWidthProperty && cssPartScope(scopes, 'arrow');
-    if (arrow && arrow.explicit) {
+    const arrow = cssPartScope(scopes, 'arrow');
+    if (arrowWidthProperty && arrow?.explicit) {
       const origin = { ...location, column: declarationColumn };
       if (field !== 'maximumwidth') {
         this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`, origin);
@@ -824,6 +828,11 @@ export class TextPageStyles {
       if (!families.length) this.warning('This wrapping declaration has no native effect on the selected text parts.', origin,
         'Use MaximumWidth on class headers/compartments, prose, notes, legends or sequence arrows.');
       else if (!arrow.mixed || arrow.stereotypes?.length) this.recordArrowWidth(value, origin, 'css', families, arrow.stereotypes);
+      return;
+    }
+    if (arrow?.explicit && arrow.families?.length === 1 && arrow.families[0] === 'sequence') {
+      if (!arrow.mixed || arrow.stereotypes?.length)
+        this.assignSequenceArrowCss(field, key, value, { ...location, column: declarationColumn }, arrow.stereotypes);
       return;
     }
     const sequenceRole = names.find((name): name is SequenceCssRole => sequenceCssRoles.some(role => role === name));
@@ -1039,6 +1048,61 @@ export class TextPageStyles {
     const scope: SequenceRoleScope = { diagram: 'sequence', ...(qualifier !== undefined && { stereotype: qualifier.trim() }) };
     this.assignDividerProperty(field, field, value, location, valueLocation, [scope], true);
     return true;
+  }
+
+  /** PlantUML “Style (or CSS like style)”, Arrow and user-defined
+   * targets. The Arrow selector shares scalar paint with relationship
+   * lines. Only a message uses end-relative caption alignment.
+   * https://plantuml.com/style-evolution */
+  private assignSequenceArrowCss(field: string, key: string, value: string, origin: SourceLocation, stereotypes?: string[]): void {
+    const scopes = (stereotypes ?? [undefined]).map(stereotype => ({
+      diagram: 'sequence' as const, cascade: 'source-order' as const,
+      ...(stereotype !== undefined && { stereotype, stereotypePriority: 'first' as const }),
+    }));
+    if (field === 'horizontalalignment') {
+      const style = this.messageAlignmentStyle(value, origin, 'css');
+      for (const scope of scopes) this.recordSequenceStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
+      return;
+    }
+    if (fontProperty(field)) {
+      const typography = field === 'fontstyle' ? annotationFontStyle(value, 'css') : this.readTypography(field, value, origin, false);
+      if (!typography) return;
+      if ('overflow' in typography && typography.overflow) {
+        this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', origin,
+          'Use digits whose concatenated value is at most 2147483647; signs, decimal points and units are removed before this check.');
+        return;
+      }
+      if ('warning' in typography && typography.warning)
+        this.warning('This FontStyle value uses native plain fallback or numeric weight clamping. Use bold, italic, plain or an integer weight from 100 through 900; combined role words are plain.',
+          origin, 'Use role FontStyle bold, italic, plain or an integer weight from 100 through 900.');
+      const style = { text: typography.text };
+      for (const scope of scopes) {
+        this.recordSequenceStyle({ selector: { target: 'edge', labelPlacement: 'adjacent', ...scope }, style }, origin, origin);
+        this.recordSequenceStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
+      }
+      return;
+    }
+    const parsed = ['linecolor', 'linethickness', 'linestyle'].includes(field) ? annotationFramePaint(field, value) : undefined;
+    if (!parsed) {
+      this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`, origin);
+      return;
+    }
+    if ('error' in parsed) {
+      this.error = this.syntax(parsed.message, origin,
+        parsed.error === 'syntax' ? 'Use a CSS color name or a hexadecimal color.' : 'Use a finite stroke width or finite dash and gap lengths.');
+      if (parsed.error === 'unsupported') this.error.code = 'text-unsupported';
+      return;
+    }
+    const { strokeGradient, ...pen } = parsed.style;
+    if (strokeGradient !== undefined) {
+      this.warning('Arrow gradient strokes need independent shaft and head paint.', origin);
+      return;
+    }
+    if (parsed.warning) this.warning(parsed.warning, origin);
+    for (const scope of scopes) {
+      this.recordSequenceStyle({ selector: { target: 'edge', ...scope }, style: pen }, origin, origin);
+      this.recordSequenceStyle({ selector: { target: 'message', ...scope }, style: pen }, origin, origin);
+    }
   }
 
   private recordSequenceStyle(rule: StyleRule, location: SourceLocation, valueLocation: SourceLocation): StyleRule {

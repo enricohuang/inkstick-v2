@@ -18,6 +18,9 @@ export function matchingStyleRules(rules: readonly StyleRule[], subject: StyleSu
   const ranks = new Map<StyleRule, number>();
   const matching = rules.filter(rule => {
     const selector: StyleSelector = rule.selector;
+    // Graph captions currently use the adjacent relationship-label route.
+    const placement = 'labelPlacement' in rule.selector ? rule.selector.labelPlacement : undefined;
+    if (placement !== undefined && placement !== 'adjacent') return false;
     if (selector.id !== undefined && selector.id !== id
       || id !== undefined && selector.excludeIds?.includes(id)
       || selector.kind !== undefined && selector.kind !== kind

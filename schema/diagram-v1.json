@@ -6355,6 +6355,13 @@
                 "notation": {
                   "type": "string",
                   "const": "classifier-box"
+                },
+                "labelPlacement": {
+                  "type": "string",
+                  "enum": [
+                    "adjacent",
+                    "node"
+                  ]
                 }
               },
               "required": [

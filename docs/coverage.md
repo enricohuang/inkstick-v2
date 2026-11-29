@@ -501,6 +501,9 @@ selected rules while preserving the timing anchor and interaction endpoints.
 lower trailing groups to the canonical class list and retain each source location.
 [Class-qualified Sequence wrapping](../examples/sequence-message-class-width.ink)
 captures the width declared before each message and retains a reusable selector.
+[Sequence Arrow style classes](../examples/sequence-message-class-style.ink)
+capture scalar shaft paint, typography and caption placement per authored row.
+An inline arrow color overrides the captured shaft color.
 [Compact Sequence alignment](../examples/sequence-caption-alignment-source.ink)
 lowers legacy and arrow CSS alignment to located message rules.
 [Sequence caption spans](../examples/sequence-caption-spans.json)

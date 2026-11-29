@@ -1100,6 +1100,13 @@ the message wins when several classes provide a width.
 Run `npm run examples -- sequence-message-class-width`.
 [Class-qualified message width](../examples/sequence-message-class-width.ink) · [PlantUML style targets](https://plantuml.com/style-evolution)
 
+In a Sequence `Arrow` style block, use `LineColor`, `LineThickness` and
+`LineStyle` for shaft paint. Set `FontColor`, `FontSize`, `FontStyle`,
+`FontName` and `HorizontalAlignment` for captions. When an arrow also has
+a bracketed color, it takes precedence over the class's shaft color.
+Run `npm run examples -- sequence-message-class-style`.
+[Class-qualified message paint](../examples/sequence-message-class-style.ink) · [PlantUML style properties](https://plantuml.com/style-evolution)
+
 Use `skinparam sequenceMessageAlign left`, `center`, `right` or `direction`
 for compact Sequence captions. `direction` follows the sending end.
 Arrow CSS `HorizontalAlignment reverseDirection` follows the receiving end.

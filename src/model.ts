@@ -366,7 +366,9 @@ export const StyleRuleSchema = z.union([
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('edge') }), style: relationshipStroke.omit({ hidden: true }) }),
+  z.strictObject({ selector: StyleSelectorSchema.extend({
+    target: z.literal('edge'), labelPlacement: z.enum(['adjacent', 'node']).optional(),
+  }), style: relationshipStroke.omit({ hidden: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
