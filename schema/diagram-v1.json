@@ -1625,6 +1625,13 @@
         "numbering": {
           "default": false,
           "type": "boolean"
+        },
+        "numberingText": {
+          "type": "string",
+          "enum": [
+            "messages-and-notes",
+            "all-events"
+          ]
         }
       },
       "required": [

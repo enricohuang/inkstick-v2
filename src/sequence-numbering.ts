@@ -1,7 +1,7 @@
 import type { Diagnostic } from './diagnostics.js';
 import { fontReferences } from './fonts.js';
 import { createRichTextContext, parseRichText, RichTextError, serializeRichRuns } from './rich-text.js';
-import type { Message, SequenceDiagram, SequenceEvent, SequenceNote } from './model.js';
+import type { Message, SequenceDiagram, SequenceEvent, SequenceOperand } from './model.js';
 import { compileCounterFormat, NumberFormatError } from './sequence-number-format.js';
 
 interface MessageNumber {
@@ -18,7 +18,8 @@ const safeInteger = BigInt(Number.MAX_SAFE_INTEGER);
  * https://plantuml.com/sequence-diagram */
 export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   const numbers = new Map<Message, MessageNumber>();
-  const captions = new Map<Message | SequenceNote, string>();
+  const captions = new Map<SequenceEvent, string>();
+  const guards = new Map<SequenceOperand, string>();
   const diagnostics: Diagnostic[] = [];
   let fields = [1n];
   let delimiters: string[] = [];
@@ -26,6 +27,7 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   let started = diagram.numbering;
   let visible = started;
   let last = '';
+  const allEvents = diagram.numberingText === 'all-events';
   let formatter: ReturnType<typeof compileCounterFormat> | undefined;
 
   const fontNames = diagram.textFormat === 'creole' ? fontReferences(diagram.fonts, diagram.fontAliases) : undefined;
@@ -60,15 +62,21 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   };
 
 
+  const substitute = (caption: string): string => {
+    // PlantUML Sequence “Message sequence numbering” uses the last
+    // displayed count. The exact lowercase bold tags of a number are
+    // presentation of its prefix. Other markup follows caption scope.
+    // A callback keeps replacement metacharacters in the count literal.
+    // https://plantuml.com/sequence-diagram
+    const value = fontNames ? last.replace(/<\/?b>/g, '') : last;
+    return caption.replaceAll('%autonumber%', () => value);
+  };
+
   const visit = (events: readonly SequenceEvent[], parent: string, depth: number): void => {
     if (depth > 20) return;
     for (const [index, event] of events.entries()) {
       const path = `${parent}.${index}`;
-      if (event.type === 'fragment') {
-        for (const [branch, operand] of event.operands.entries()) {
-          visit(operand.events, `${path}.operands.${branch}.events`, depth + 1);
-        }
-      } else if (event.type === 'numbering') {
+      if (event.type === 'numbering') {
         if (event.action === 'start') {
           const start = String(event.start ?? 1);
           fields = start.split(/[.;,:]/).map(value => BigInt(value));
@@ -114,19 +122,21 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
         const trailingField = fields.length - 1;
         fields[trailingField] = fields[trailingField]! + step;
       }
-      if ((event.type === 'message' && event.numberInterpolation !== false) || event.type === 'note') {
-        if (!event.label.includes('%autonumber%')) continue;
-        // PlantUML Sequence “Message sequence numbering” uses the last
-        // displayed count. The exact lowercase bold tags of a number are
-        // presentation of its prefix. Other markup follows caption scope.
-        // A callback keeps replacement metacharacters in the count literal.
-        // https://plantuml.com/sequence-diagram
-        const value = fontNames ? last.replace(/<\/?b>/g, '') : last;
-        captions.set(event, event.label.replaceAll('%autonumber%', () => value));
+      const expands = event.type === 'message' ? event.numberInterpolation !== false : event.type === 'note' || allEvents;
+      if (expands && 'label' in event && event.label?.includes('%autonumber%')) {
+        captions.set(event, substitute(event.label));
+      }
+      if (event.type === 'fragment') {
+        // The Inkstick opt-in gives each heading the value at the point
+        // where the reader enters it, before any message in that operand.
+        for (const [branch, operand] of event.operands.entries()) {
+          if (allEvents && operand.guard?.includes('%autonumber%')) guards.set(operand, substitute(operand.guard));
+          visit(operand.events, `${path}.operands.${branch}.events`, depth + 1);
+        }
       }
     }
   };
 
   visit(diagram.events, 'events', 0);
-  return { numbers, captions, diagnostics };
+  return { numbers, captions, guards, diagnostics };
 }

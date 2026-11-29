@@ -724,6 +724,13 @@ same. The visible prefix counts those messages normally.
 Run `npm run examples -- sequence-autonumber-captions`.
 [Sequence counter captions](../examples/sequence-autonumber-captions.ink) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram)
 
+Set `numberingText: "all-events"` in JSON or builder options to reuse
+the count in fragment headers, operand guards and reference captions.
+Each heading uses the last count displayed before that heading in the
+authored order. The default `"messages-and-notes"` also matches compact text.
+Run `npm run examples -- sequence-numbered-event-captions`.
+[Sequence event captions](../examples/sequence-numbered-event-captions.json)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

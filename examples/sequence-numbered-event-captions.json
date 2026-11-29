@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Receipt tracking",
+  "numberingText": "all-events",
+  "participants": [
+    { "id": "Desk", "label": "Receiving desk" },
+    { "id": "Tray", "label": "Review station" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 7 },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Open receipt %autonumber%" },
+    {
+      "type": "fragment", "operator": "alt", "label": "Transfer for receipt %autonumber%",
+      "operands": [
+        {
+          "guard": "Receipt %autonumber% is ready",
+          "events": [
+            { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm receipt %autonumber%" },
+            { "type": "reference", "over": ["Desk", "Tray"], "label": "See dispatch record %autonumber%" }
+          ]
+        },
+        {
+          "guard": "Receipt %autonumber% needs checks",
+          "events": [
+            { "type": "message", "from": "Desk", "to": "Tray", "label": "Hold receipt %autonumber%" }
+          ]
+        }
+      ]
+    }
+  ]
+}

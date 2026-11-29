@@ -581,6 +581,8 @@ export const SequenceSchema = z.strictObject({
   executionOrder: z.literal('display').optional(),
   emptyView: z.literal(true).optional(),
   numbering: z.boolean().default(false),
+  /** Opt in to counter interpolation for event headings and guards. */
+  numberingText: z.enum(['messages-and-notes', 'all-events']).optional(),
 });
 export type SequenceDiagram = z.infer<typeof SequenceSchema>;
 export type SequenceInput = z.input<typeof SequenceSchema>;

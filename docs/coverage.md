@@ -442,6 +442,8 @@ formats scalar counts with exact half-even and engineering exponents.
 measure number styling independently of the message caption.
 [Sequence counter captions](../examples/sequence-autonumber-captions.ink)
 substitute the most recent count in messages and notes.
+[Sequence event caption options](../examples/sequence-numbered-event-captions.json)
+can also expand counters in fragment labels, guards and reference frames.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

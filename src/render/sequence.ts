@@ -199,7 +199,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const rightLoops = new Map<number, number>();
 
   const sourceRows = Array.from(rowsIn(diagram.events));
-  const { numbers, captions: numberedCaptions } = resolveSequenceNumbering(diagram);
+  const { numbers, captions: numberedCaptions, guards: numberedGuards } = resolveSequenceNumbering(diagram);
   const measured = sourceRows.filter((event): event is Message => event.type === 'message').map(event => {
     const number = numbers.get(event);
     const caption = numberedCaptions.get(event) ?? event.label;
@@ -431,7 +431,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           const left = Math.min(...covered.map(line => line.x - line.width / 2 - 12));
           const right = Math.max(...covered.map(line => line.x + line.width / 2 + 12));
           const span = right - left;
-          const lines = wrapMeasured(event.label, span - 36, text);
+          const lines = wrapMeasured(numberedCaptions.get(event) ?? event.label, span - 36, text);
           const height = lines.length * LINE_HEIGHT + 56;
           references.push({
             x: left, y, width: span, height, lines, tabWidth: 52,
@@ -467,7 +467,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
         }
         case 'fragment': {
           const x = Math.min(20 + depth * 8, Math.max(20, (width - 150) / 2));
-          const nested = measureFrame(event.operator, event.label ?? '', x, y - 36, width - x * 2, text);
+          const label = numberedCaptions.get(event) ?? event.label ?? '';
+          const nested = measureFrame(event.operator, label, x, y - 36, width - x * 2, text);
           if (paged) Object.assign(nested, { startPage: page, index: frames.length });
           frames.push(nested);
           placement.set(event, nested);
@@ -482,8 +483,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           for (const [operandIndex, operand] of event.operands.entries()) {
             restore();
             const executionOffset = executions.length;
-            const lines = operand.guard === undefined ? []
-              : wrapMeasured('[' + operand.guard + ']', nested.width - 28, text, messageFont);
+            const guard = numberedGuards.get(operand) ?? operand.guard;
+            const lines = guard === undefined ? [] : wrapMeasured('[' + guard + ']', nested.width - 28, text, messageFont);
             const alignment = operand.style?.text?.alignment;
             const band: SequenceFrame['guards'][number] = {
               y, lines, start: y, end: y, ...(paged && { startPage: page, index: operandIndex, divider: operandIndex > 0 }),
