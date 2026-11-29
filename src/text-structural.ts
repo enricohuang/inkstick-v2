@@ -920,7 +920,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       index = styleEnd;
       continue;
     }
-    if (pageStyles.read(value, location)) {
+    if ((!connection && pageStyles.readTheme(value, location)) || pageStyles.read(value, location)) {
       if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       continue;
     }
@@ -1802,7 +1802,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (/^(?:diagram\s+|class\s+.+\{|package\s+|interface\s+|enum\s+|!)/i.test(value)) {
       return fail('This statement is outside the supported structural text subset.', 'Use Class names, optional display labels and a plain structural relationship.', { code: 'text-unsupported' });
     }
-    if (type === 'class' || type === 'object') {
+    if (classRows) {
+      // A differently cased keyword remains an ordinary source name.
+      const nameBeforeThemeValue = /^theme\s+(?=\S)/i.exec(value);
+      if (nameBeforeThemeValue) return fail('Expected a graph relationship arrow.',
+        'Use --, -->, ..>, *--, o--, <|-- or <|.. .', {
+          location: { ...location, column: location.column + nameBeforeThemeValue[0].length }, expected: ['relationship arrow'],
+        });
       const malformed = malformedClassArrow.exec(value);
       if (malformed && /[-.]/.test(malformed[1]!)) return fail('Expected a graph relationship arrow.',
         'Use one head per end, with dashes or dots between the heads.',

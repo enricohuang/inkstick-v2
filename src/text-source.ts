@@ -4,8 +4,10 @@ import type { Diagnostic, SourceLocation, SourceLog } from './diagnostics.js';
 import type { DiagramInput, DiagramType } from './model.js';
 
 export type SourceMap = Record<string, SourceLocation>;
-type AuthoredEdition<Input> = Input extends DiagramInput ? Omit<Input, 'umlVersion'> & { umlVersion?: string } : never;
-export type TextDiagramInput = AuthoredEdition<DiagramInput>;
+type AuthoredDiagram<Input> = Input extends DiagramInput
+  ? Omit<Input, 'umlVersion' | 'theme'> & { umlVersion?: string; theme?: string }
+  : never;
+export type TextDiagramInput = AuthoredDiagram<DiagramInput>;
 export type TextCompilation =
   | { ok: true; input: TextDiagramInput; sourceMap: SourceMap; diagnostics: Diagnostic[]; preprocessed?: PreprocessedSource; sourceStyleFamily: DiagramType }
   | { ok: false; diagnostics: Diagnostic[]; sourceMap?: SourceMap; logs?: SourceLog[]; preprocessed?: PreprocessedSource };

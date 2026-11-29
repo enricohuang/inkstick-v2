@@ -595,7 +595,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       index = styleEnd;
       continue;
     }
-    if (!match && pageStyles.read(line, location)) {
+    if (!match && (pageStyles.readTheme(line, location) || pageStyles.read(line, location))) {
       if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       recordPresentation(location);
       continue;

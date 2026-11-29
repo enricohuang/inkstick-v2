@@ -154,7 +154,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       index = styleEnd;
       continue;
     }
-    if (pageStyles.read(value, location)) {
+    if (pageStyles.readTheme(value, location) || pageStyles.read(value, location)) {
       if (pageStyles.error) return { ok: false, diagnostics: [pageStyles.error] };
       continue;
     }

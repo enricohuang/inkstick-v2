@@ -15,6 +15,7 @@ import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
 import { FontNameSchema } from './fonts.js';
 import { graphCssFontRules, graphCssFontScope, graphSkinFontRules, isGraphFontProperty, isIgnoredArrowFont, legacyGraphFontKey } from './text-graph-fonts.js';
 
+const baseThemeDirective = /^theme(?:\s+(.*))?$/d;
 const styleOpen = /^<style>/i;
 const styleClose = /^<\/style>/i;
 const diagramScopes: Record<string, readonly DiagramType[]> = {
@@ -139,7 +140,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 }
 
 export const isPageStyleDirective = (statement: string): boolean =>
-  declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
+  baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
   legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
@@ -170,6 +171,7 @@ export class TextPageStyles {
   private readonly graphHeadPaint = new TextGraphHeadPaint((message, origin, hint) => this.warning(message, origin, hint));
   private readonly svg: SvgExportOptions = {};
   private readonly linkOptions: HyperlinkOptions = {};
+  private theme?: string;
   private stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
   private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
   private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
@@ -217,6 +219,28 @@ export class TextPageStyles {
 
   noteSequenceCaption(role: SequenceCaptionRole): void {
     this.sequenceCaptions.add(role);
+  }
+
+  /** Inkstick's compact base appearance sets one document field.
+   * PlantUML's !theme is an independent preprocessing directive.
+   * Preserve the spelt value for canonical schema validation. */
+  readTheme(statement: string, location: SourceLocation): boolean {
+    const match = baseThemeDirective.exec(statement);
+    if (!match) return false;
+    const at = { ...location, column: location.column + (match.indices![1]?.[0] ?? statement.length) };
+    const keywordOrigin = this.options.timing || this.options.workflowMargin;
+    const origin = keywordOrigin ? location : at;
+    if (this.theme !== undefined || keywordOrigin && match[1] === undefined) {
+      this.error = withSourceContext({
+        severity: 'error', code: 'text-syntax', path: '$',
+        message: this.theme !== undefined ? 'Duplicate theme declaration.' : 'Expected a value after theme.',
+        location: this.theme !== undefined ? origin : at,
+      }, this.lines);
+    } else {
+      this.theme = match[1] ?? '';
+      this.map.theme = origin;
+    }
+    return true;
   }
 
   read(statement: string, location: SourceLocation): boolean {
@@ -776,7 +800,7 @@ export class TextPageStyles {
   }
 
   finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions): {
-    styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
+    theme?: string; styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
     stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
   } {
     const border = this.border.finish();
@@ -806,6 +830,7 @@ export class TextPageStyles {
     this.resetScalarArrowDefaults();
     const exportOptions = Object.keys(this.svg).length ? { ...sizing, svg: { ...sizing?.svg, ...this.svg } } : sizing;
     return {
+      ...(this.theme !== undefined && { theme: this.theme }),
       ...(this.rules.length && { styleRules: this.rules }),
       ...(border && { pageStyle: { border } }),
       ...(exportOptions && { exportOptions }),

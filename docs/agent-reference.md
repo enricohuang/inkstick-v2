@@ -12,6 +12,12 @@ paint apply over the theme. The renderer selects the drawing implementation and
 its bundled font. Run `npm run examples -- base-appearance`, then change the
 theme in the [loading example](../examples/base-appearance.json) to compare.
 
+In compact source, put one `theme chalk` declaration at document scope.
+A configuration can supply the declaration. Give each document a single
+base theme across its configurations and source. Run
+`npm run examples -- base-theme-source`.
+[Compact inspection dispatch](../examples/base-theme-source.ink)
+
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
 

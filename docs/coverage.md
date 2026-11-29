@@ -32,6 +32,7 @@ Class relationship endpoints are model IDs. Diagram direction and edge layout
 preferences describe placement. The renderer uses bundled Kalam for both label
 measurement and SVG text. The `seed` field controls the repeatable sketch strokes.
 [Base appearance](../examples/base-appearance.json) shows Blueprint sheet paint and contrasting ink.
+[Compact base appearance](../examples/base-theme-source.ink) selects Chalk for a Sequence diagram.
 
 See the [Class inputs](../examples/class.json) and [rendering example](../examples/class-svg.mjs).
 

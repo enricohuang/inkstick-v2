@@ -204,6 +204,7 @@ const exampleEntries = [
   ['map-entry-source', 'map-entry-source.ink'],
   ['map-inline-edges', 'map-inline-edges.ink'],
   ['base-appearance', 'base-appearance.json'],
+  ['base-theme-source', 'base-theme-source.ink'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],

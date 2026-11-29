@@ -131,7 +131,7 @@ export function compileTiming(lines: readonly string[], timeZone?: string): Text
       nextIndex = styleEnd + 1;
       continue;
     }
-    if (pageStyles.read(value, at)) {
+    if (pageStyles.readTheme(value, at) || pageStyles.read(value, at)) {
       if (pageStyles.error) return failure(pageStyles.error);
       continue;
     }
