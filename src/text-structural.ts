@@ -206,7 +206,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     // A boundary message can put its URL immediately after the arrow.
     // PlantUML “Links in sequence diagram”, https://plantuml.com/link.
-    // An isolated group heading may begin with a square bracket too.
+    // Group and partition headings may also begin with a square bracket.
     // An actual relationship still participates in structural detection.
     const qualifier = !link && !sequenceGroupOpener.test(value)
       && qualifierOpening.test(value) && !implicitSequenceLinkEnd.test(value);

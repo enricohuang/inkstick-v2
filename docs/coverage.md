@@ -403,6 +403,8 @@ inside operands retain their positions.
 reserve tab, guard and operand bounds in authored order.
 [Full-width Sequence partitions](../examples/sequence-partitions.json)
 keep their centered headings and ordered body through nested frames.
+[Compact Sequence partitions](../examples/sequence-partitions-source.ink)
+read one literal heading and preserve the nested event locations.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

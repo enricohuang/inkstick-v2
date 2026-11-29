@@ -1,4 +1,4 @@
-export const sequenceGroupOpener = /^group(?:\s+(.*))?$/di;
+export const sequenceGroupOpener = /^(?<kind>group|partition)(?:\s+(?<heading>.*))?$/di;
 
 /** PlantUML Sequence, “Secondary group label”. A final bracketed field
  * belongs beside the tab. A complete inline link before a later bracket

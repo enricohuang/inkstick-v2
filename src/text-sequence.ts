@@ -481,6 +481,10 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       recordPresentation(location);
       continue;
     }
+    // PlantUML Sequence, “Partition across the entire width”, uses the
+    // teoz pragma to choose its own renderer. Inkstick selects its backend
+    // through the render options. https://plantuml.com/sequence-diagram
+    if (/^!pragma\s+teoz(?=\s|$)/i.test(line)) continue;
     const styleEnd = pageStyles.readBlock(index, location);
     if (styleEnd !== undefined) {
       if (pageStyles.error) return { ok: false, diagnostics: [...pageStyles.diagnostics, pageStyles.error] };
@@ -906,10 +910,15 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       const group = sequenceGroupOpener.exec(line);
       if (group) {
         if (frames.length >= 20) return fail('Message groups/fragments may nest at most 20 levels.');
-        const start = group.indices![1]?.[0] ?? line.length;
-        const heading = sequenceGroupCaption(group[1] ?? '');
-        const label = readInlineDisplay(heading.label, at(start));
-        const secondary = heading.opener === undefined ? undefined
+        const partition = group.groups!.kind!.toLowerCase() === 'partition';
+        const start = group.indices!.groups!.heading?.[0] ?? line.length;
+        const authored = group.groups!.heading ?? '';
+        // PlantUML Sequence, “Partition across the entire width”. A
+        // partition has one literal heading, including any final brackets.
+        // https://plantuml.com/sequence-diagram
+        const heading = partition ? undefined : sequenceGroupCaption(authored);
+        const label = readInlineDisplay(heading?.label ?? authored, at(start));
+        const secondary = heading?.opener === undefined ? undefined
           : readInlineDisplay(heading.secondary, at(start + heading.opener + 1));
         // A double-bracket source suffix can supply one bracket of a
         // link as the visible group enclosure. Detect markup in that
@@ -919,6 +928,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         }
         const event: SourceGroupFrame['event'] = {
           type: 'group', label: label.text, events: [],
+          ...(partition && { notation: 'partition' }),
           ...(secondary && { secondaryLabel: secondary.text, secondaryLabelNotation: 'bracketed' }),
         };
         const path = append(event, location);
@@ -933,9 +943,17 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           });
         };
         mapHeading('label', label);
-        if (secondary) {
+        if (secondary && heading?.opener !== undefined) {
           mapHeading('secondaryLabel', secondary);
-          sourceMap[path + '.secondaryLabelNotation'] = at(start + heading.opener!);
+          sourceMap[path + '.secondaryLabelNotation'] = at(start + heading.opener);
+        }
+        if (partition) {
+          sourceMap[path + '.notation'] = location;
+          if (!label.text) sourceWarnings.push(withSourceContext({
+            severity: 'warning', code: 'sequence-empty-partition', path: '$', location,
+            message: 'This partition has no heading; the pinned native renderer fails on the empty form.',
+            hint: 'Add a display label after partition. Inkstick will draw an unlabelled full-width partition.',
+          }, lines));
         }
         // Groups keep an ordered event list and leave enclosing call and
         // lifetime context intact across the visible frame.
@@ -1246,13 +1264,16 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     return resolved ? [resolved] : [];
   });
   const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, warnings, frames.reverse().map(({ event, path, location }) =>
-    withSourceContext({
-      severity: 'warning', code: event.type === 'group' ? 'sequence-implicit-group-end' : 'sequence-implicit-fragment-end',
-      path, location,
-      message: event.type === 'group' ? 'The visual group closes implicitly at the diagram end.'
-        : `The ${event.operator} fragment closes implicitly at the diagram end.`,
-      hint: 'Add an explicit end for each open visual block before appending more messages.',
-    }, lines)));
+    {
+      const scope = event.type === 'fragment' ? `${event.operator} fragment`
+        : event.notation === 'partition' ? 'partition' : 'visual group';
+      const kind = event.type === 'fragment' ? 'fragment' : event.notation ?? 'group';
+      return withSourceContext({
+        severity: 'warning', code: `sequence-implicit-${kind}-end`, path, location,
+        message: `The ${scope} closes implicitly at the diagram end.`,
+        hint: 'Add an explicit end for each open visual block before appending more messages.',
+      }, lines);
+    }));
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   pageStyles.finishSourceLinks();
   // A later skinparam can change the display spelling of an earlier tag.

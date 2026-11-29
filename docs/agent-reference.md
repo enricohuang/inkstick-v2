@@ -804,6 +804,12 @@ the builder. Its ordered body stays in the enclosing group or operand.
 Run `npm run examples -- sequence-partitions`.
 [Full-width Sequence partitions](../examples/sequence-partitions.json) · [PlantUML Sequence, Partition across the entire width](https://plantuml.com/sequence-diagram)
 
+In compact source, write `partition Receive parcel [intake]` and close
+with `end` or `end partition`. The bracketed text stays in the centered
+heading. Nested partitions keep their source order and participant
+identities. Run `npm run examples -- sequence-partitions-source`.
+[Compact Sequence partitions](../examples/sequence-partitions-source.ink) · [PlantUML Sequence partition syntax](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
