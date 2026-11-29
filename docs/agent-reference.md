@@ -262,6 +262,13 @@ ordinary `interface` can hold operations. Run
 `npm run examples -- circular-description-source`.
 [Circle and Interface source example](../examples/circular-description-source.ink) · [PlantUML declaration shapes](https://plantuml.com/deployment-diagram)
 
+In Deployment description source, a bare name first used in a link
+creates an opaque Interface-shaped endpoint in the current scope.
+Declare typed endpoints before their first use and use `[Name]` to
+write a Component endpoint inline. Run
+`npm run examples -- implicit-description-endpoints`.
+[Implicit endpoint example](../examples/implicit-description-endpoints.ink) · [PlantUML Linking elements](https://plantuml.com/deployment-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

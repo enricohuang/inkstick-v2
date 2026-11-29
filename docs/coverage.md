@@ -141,6 +141,8 @@ show nested ovals, measured prose, and retained Package identities.
 show measured external captions and a retained Interface identity.
 [Circle and Interface source](../examples/circular-description-source.ink)
 shows aliases and independent classifier and graphical roles.
+[Implicit Description endpoints](../examples/implicit-description-endpoints.ink)
+show a scoped graphical Interface and a bracketed Component.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

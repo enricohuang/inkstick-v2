@@ -35,7 +35,7 @@ import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMembe
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
-const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'i');
+const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'id');
 const simpleEndpoint = `${identifier}(?:::[\\w-]+)?`;
 const dataEndpoint = new RegExp(`^(${identifier})::[\\w-]+$`);
 const endpoint = `(?:${simpleEndpoint}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
@@ -287,6 +287,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let actor = false;
   let circleDeclared = false;
   let boxStencilsUsed = false;
+  let deploymentStencil = false;
   let flatBoxStencil = false;
   let bareRectanglesOnly = true;
   let participantStencil = false;
@@ -340,6 +341,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
           continue;
         }
         boxStencilsUsed = true;
+        deploymentStencil ||= boxKeyword !== 'rectangle' && !isSequenceStencil(boxKeyword);
         flatBoxStencil ||= stencil.tail === undefined;
         bareRectanglesOnly &&= boxKeyword === 'rectangle' && stencil.tail === undefined;
         continue;
@@ -434,6 +436,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   if (flatInterface && packages && !deployment && !useCase && !component && !boxStencilsUsed && !participantStencil)
     return packageScope ? 'class' : 'deployment';
   if (circleDeclared && packages || flatInterface && participantStencil) return 'deployment';
+  if (deploymentStencil && (component || useCase)) return 'deployment';
   if (participantStencil && (packages || component || deployment || boxStencilsUsed)) return 'deployment';
   if (deployment || useCase || component || object) return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : 'object';
   if (boxStencilsUsed) {
@@ -458,6 +461,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const stencilSource = descriptionReader || type === 'class' ? outsidePageStyleBlocks(outsideDocumentAnnotations(lines)) : [];
   const explicitStencils = descriptionReader && usesDescriptionDeclaration(stencilSource, descriptionStencilCompanions);
   const explicitFamily = stencilSource.some(line => /^\s*diagram\s+\S/i.test(line));
+  const implicitDescription = type === 'deployment' || type === 'component' && !explicitFamily;
   const descriptionCircle = descriptionDiagram && !explicitFamily && usesDescriptionDeclaration(stencilSource, ['circle'], true);
   const descriptionInterface = type === 'deployment' && !explicitFamily && usesDescriptionDeclaration(stencilSource, ['interface'], true);
   const sequenceStencilDescription = descriptionReader && usesDescriptionDeclaration(stencilSource, sequenceStencilNames) &&
@@ -489,6 +493,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const stateVertices = new Map<string, string>();
   const stateDeclarations = new Set<number>();
   const declaredNodes = new Set<number>();
+  const implicitDescriptionRoles = new Map<number, 'classifier' | 'unspecified'>();
   const dataAttachments: { id: string; at: SourceLocation }[] = [];
   let nextSourceId = 1;
   let nextPortId = 1;
@@ -816,7 +821,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const braceLocation = (tail: string) => ({
       ...location, column: location.column + value.lastIndexOf('{', value.length - tail.length - 1),
     });
-    const declare = (kind: NodeKind, id: string, isAbstract: boolean, tail: string | undefined, label?: string) => {
+    const implicitRoleIssue = (id: string, nameColumn: number) => {
+      const prior = ids.get(id);
+      const role = prior === undefined ? undefined : implicitDescriptionRoles.get(prior);
+      return role ? hyperlinkIssue(offset => ({ ...location, column: location.column + offset }), nameColumn,
+        `This declaration cannot replace the earlier ${role} identity of "${id}".`,
+        'Declare the intended kind before its first use, or use a different alias; only compatible classifier kinds can replace one another.') : undefined;
+    };
+    const declare = (kind: NodeKind, id: string, isAbstract: boolean, tail: string | undefined, label?: string, nameColumn = 0) => {
+      const incompatible = implicitRoleIssue(id, nameColumn);
+      if (incompatible) return incompatible;
       const index = addNode(id, location, label, kind);
       declaredNodes.add(index);
       const node = nodes[index]!;
@@ -961,7 +975,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // the exact executionEnvironment keyword lowers to that model kind.
       const environment = isNode && stereotype === 'executionEnvironment';
       const kind = visualScopeReader ? 'group' : isNode ? environment ? 'execution-environment' : 'device' : 'artifact';
-      const declared = declare(kind, id, false, tail, label);
+      const nameColumn = deployed.indices![alias ? 3 : name ? 4 : 2]![0] - (alias || name ? 0 : 1);
+      const declared = declare(kind, id, false, tail, label, nameColumn);
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
       const node = nodes[index]!;
@@ -995,7 +1010,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (visualScopeReader) return requireMixing();
       const label = bracket[1]!;
       const id = bracket[2] ?? sourceNameId(label);
-      const declared = declare('component', id, false, bracket[3], label);
+      const declared = declare('component', id, false, bracket[3], label, bracket.indices![2]?.[0] ?? bracket.indices![1]![0] - 1);
       if ('issue' in declared) return failMember(declared);
       if (id !== label && !bracket[2]) nodes[ids.get(id)!]!.qualifiedName ??= [label];
       continue;
@@ -1008,6 +1023,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const [, rawLabel, alias, name] = circle;
       const label = rawLabel?.replace(/\\(["\\])/g, '$1');
       const id = alias ?? name ?? sourceNameId(label!);
+      const nameColumn = circle.indices![alias ? 2 : name ? 3 : 1]![0] - (alias || name ? 0 : 1);
+      const incompatible = implicitRoleIssue(id, nameColumn);
+      if (incompatible) return failMember(incompatible);
       const prior = ids.get(id);
       if (prior !== undefined && nodes[prior]!.objectNotation === 'json')
         return redeclaration(id, 'json', { ...location, column: location.column + (circle.indices![2]?.[0] ?? circle.indices![3]?.[0] ?? 3) });
@@ -1109,7 +1127,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         kind = 'provided-interface';
       }
       const display = type === 'package' && kind === 'package' && !descriptionPackage && label !== undefined && !declaration.quotedIdentity ? id : label;
-      const declared = declare(kind, id, declaration.abstract, tail, display);
+      const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
       if (stencil) {
@@ -1124,7 +1142,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (!hasHeader && (type === 'class' || type === 'object') && kind === 'package' && tail === undefined)
         flatPackages.push({ index, location: { ...location, column: location.column + nameColumn } });
       if (descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration ||
-          box && type !== 'state' && (stencil || labelColumn !== undefined)) {
+          box && type !== 'state' && (stencil || labelColumn !== undefined) || stateFrame && labelColumn === undefined) {
         const offset = labelColumn === undefined ? nameColumn : labelColumn - 1;
         if (labelColumn !== undefined || !circleDeclaration || descriptionCircle)
           sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + offset };
@@ -1259,8 +1277,18 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           continue;
         }
         const label = !vertex && (delimited(name) || portReader && id !== name) ? elementName(name) : undefined;
-        const endpointKind = vertex ?? (bracketed ? 'component' : useCaseEndpointKind(name) ?? defaultKind);
-        const node = nodes[addNode(id, point, undefined, endpointKind)]!;
+        // PlantUML Deployment “Linking elements” creates a symbol for
+        // an unadorned endpoint in the Description reader. Its first
+        // use fixes a visual Interface role without a UML Interface.
+        // https://plantuml.com/deployment-diagram
+        const implied = implicitDescription && !vertex && !delimited(name) && !ids.has(id);
+        const endpointKind = implied ? 'group' : vertex ?? (bracketed ? 'component' : useCaseEndpointKind(name) ?? defaultKind);
+        const index = addNode(id, point, undefined, endpointKind);
+        const node = nodes[index]!;
+        if (implied) {
+          node.descriptionShape = 'interface';
+          implicitDescriptionRoles.set(index, declaredNodes.size || hasHeader ? 'unspecified' : 'classifier');
+        }
         if (label && label !== id && !node.qualifiedName) {
           node.label = label;
           node.qualifiedName = [label];
@@ -1646,10 +1674,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   pageStyles.finishSourceLinks();
   pageStyles.finishGraphHeadPaint(type, edges);
   let orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
-  if (provisionalEndpoints.size || nodes.some(node => node.objectNotation === 'json')) {
-    const order = nodes.some(node => node.objectNotation === 'json')
-      ? [...declaredNodes, ...nodes.flatMap((_, index) => declaredNodes.has(index) ? [] : [index])]
-      : nodes.flatMap((_, index) => provisionalEndpoints.has(index) ? [] : [index]);
+  const declaredFirst = implicitDescriptionRoles.size || nodes.some(node => node.objectNotation === 'json');
+  if (provisionalEndpoints.size || declaredFirst) {
+    const retained = nodes.flatMap((_, index) => provisionalEndpoints.has(index) ? [] : [index]);
+    const order = declaredFirst
+      ? [...declaredNodes, ...retained.filter(index => !declaredNodes.has(index))]
+      : retained;
     reorderIndexedLocations(sourceMap, 'nodes', order);
     orderedNodes = order.map(index => nodes[index]!);
   }
