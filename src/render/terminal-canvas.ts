@@ -1,7 +1,7 @@
 import type { BackgroundPaint, FrameStyle, Hyperlink, PageBorder, TextFormat } from '../model.js';
 import { parseRichDocument } from '../rich-blocks.js';
 import type { RichRun } from '../rich-text.js';
-import type { CylinderBounds, DrawingSurface, Marker, Point } from './canvas.js';
+import type { ArrowMarker, CylinderBounds, DrawingSurface, Point } from './canvas.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, visibleFrameStroke } from './document-frame.js';
 import type { TextMetrics } from './text.js';
@@ -156,10 +156,11 @@ export class TerminalCanvas implements DrawingSurface {
     }
   }
 
-  arrow(points: Point[], marker: Marker, key: string, dashed?: boolean, _style?: PageBorder, sourceMarker?: Marker): void {
+  arrow(points: Point[], marker: ArrowMarker, key: string, dashed?: boolean, _style?: PageBorder, sourceMarker?: ArrowMarker): void {
     this.line(points, key, dashed);
-    const drawHead = (route: Point[], shape: Marker) => {
+    const drawHead = (route: Point[], head: ArrowMarker) => {
       const tip = route[0];
+      const shape = typeof head === 'string' ? head : head.marker;
       if (!tip || shape === 'none') return;
       const inside = route.find(point => point.x !== tip.x || point.y !== tip.y);
       if (!inside) return;

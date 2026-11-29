@@ -465,6 +465,8 @@ applies the selected face, wrap width, ink and alignment to the measured arrow c
 apply scalar pen settings while preserving message direction and kind.
 [Sequence message heads](../examples/sequence-message-heads.json)
 select filled, open and notched endpoint glyphs independently.
+[Sequence half heads](../examples/sequence-half-heads.json)
+preserve top or bottom wings on reversed, slanted and paginated messages.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

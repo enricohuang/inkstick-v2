@@ -6872,6 +6872,13 @@
                         "notched",
                         "open"
                       ]
+                    },
+                    "half": {
+                      "type": "string",
+                      "enum": [
+                        "top",
+                        "bottom"
+                      ]
                     }
                   },
                   "required": [
@@ -6888,6 +6895,13 @@
                         "filled",
                         "notched",
                         "open"
+                      ]
+                    },
+                    "half": {
+                      "type": "string",
+                      "enum": [
+                        "top",
+                        "bottom"
                       ]
                     }
                   },

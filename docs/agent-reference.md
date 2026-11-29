@@ -993,6 +993,11 @@ occurrence uses the UML solid dot for its unknown end. Run
 `npm run examples -- sequence-message-heads`.
 [Sequence message heads](../examples/sequence-message-heads.json) · [PlantUML Sequence arrow styles](https://plantuml.com/sequence-diagram)
 
+Set `half: "top"` or `half: "bottom"` on either head to display one
+wing. The wing turns with a slanted message and keeps its selected side
+when the direction reverses. Run `npm run examples -- sequence-half-heads`.
+[Sequence half heads](../examples/sequence-half-heads.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

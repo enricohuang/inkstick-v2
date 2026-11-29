@@ -7,7 +7,7 @@ import { resolveSequenceNumbering } from '../sequence-numbering.js';
 import { resolveSequenceAnchors } from '../sequence-controls.js';
 import { visibleSequenceParticipants } from '../sequence-participants.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
-import { Canvas, type DrawingSurface, type Point } from './canvas.js';
+import { Canvas, type ArrowMarker, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { documentPaletteStroke } from './document-frame.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
@@ -953,6 +953,9 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const marker = lost ? 'none' : targetHead ? fullHead[targetHead.shape] : event.kind === 'sync' ? 'triangle-filled' : 'open';
     const sourceMarker = sourceHead && !found ? fullHead[sourceHead.shape] : 'none';
     const sourceMark = sourceMarker !== 'none' ? ` data-source-marker="${sourceMarker}"` : '';
+    const sourceHalf = sourceMarker !== 'none' ? sourceHead?.half : undefined;
+    const targetHalf = marker !== 'none' ? targetHead?.half : undefined;
+    const wings = (sourceHalf ? ` data-source-half="${sourceHalf}"` : '') + (targetHalf ? ` data-target-half="${targetHalf}"` : '');
     const labelX = self ? (fromX + loopX) / 2
       : captionCenter(fromX, toX, labelTop, labelTop + labelHeight, labelWidth, layout.lifelines);
     // PlantUML “Newline” aligns rows within the measured caption. Keep
@@ -968,7 +971,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const receive = event.receiveAt ? ` data-receive-at="${escapeXml(event.receiveAt)}"` : '';
     const lifetime = change ? ` data-lifecycle="${change}"` : '';
     const number = 'numberLabel' in row && row.numberLabel !== undefined ? ` data-number="${escapeXml(row.numberLabel)}"` : '';
-    canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${sourceMark}${receive}${lifetime}${number}`, () => {
+    canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${sourceMark}${wings}${receive}${lifetime}${number}`, () => {
       // PlantUML Sequence “Change arrow style”. Apply the view stroke
       // after choosing the semantic endpoints and marker. A dash array
       // still supplies its own distances under a named line selection.
@@ -978,7 +981,9 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
         ?? (event.kind === 'reply' || event.kind === 'create' ? 'dashed' : undefined);
       const stroke = sequenceStroke(renderer, event.style, line);
       const color = stroke.color === undefined ? undefined : documentPaletteStroke(stroke.color, renderer);
-      canvas.arrow(points, marker, `message-${index}`, Boolean(stroke.dash), { ...stroke, color }, sourceMarker);
+      const sourceShape: ArrowMarker = sourceHalf ? { marker: sourceMarker, half: sourceHalf } : sourceMarker;
+      const targetShape: ArrowMarker = targetHalf ? { marker, half: targetHalf } : marker;
+      canvas.arrow(points, targetShape, `message-${index}`, Boolean(stroke.dash), { ...stroke, color }, sourceShape);
       if (found || lost) {
         const end = found ? points[0]! : points.at(-1)!;
         const roughness = stroke.roughness === undefined ? undefined : Math.min(1, stroke.roughness);

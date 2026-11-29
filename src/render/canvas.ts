@@ -26,6 +26,7 @@ export interface CylinderBounds extends Point {
 }
 type LinkArea = Point & { width: number; height: number };
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'triangle-notched' | 'open' | 'diamond' | 'diamond-filled';
+export type ArrowMarker = Marker | { marker: Marker; half: 'top' | 'bottom' };
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
 export const defaultPageBackground = '#fcfaf5';
@@ -308,7 +309,7 @@ export class Canvas {
     this.draw(this.generator.linearPath(vertices, draw));
   }
 
-  arrow(points: Point[], marker: Marker, key: string, dashed = false, style?: PageBorder, sourceMarker?: Marker): void {
+  arrow(points: Point[], marker: ArrowMarker, key: string, dashed = false, style?: PageBorder, sourceMarker?: ArrowMarker): void {
     const last = points.length - 1;
     const route = [...points];
     const ends = [
@@ -317,27 +318,36 @@ export class Canvas {
     ] as const;
     const heads = ends.flatMap(end => {
       const tip = points[end.at];
-      if (!tip || end.marker === 'none') return [];
+      const { marker, half } = typeof end.marker === 'string' ? { marker: end.marker, half: undefined } : end.marker;
+      if (!tip || marker === 'none') return [];
       const neighbors = end.side === 'source' ? points : [...points].reverse();
       const inside = neighbors.find(point => point.x !== tip.x || point.y !== tip.y);
       if (!inside) return [];
       const segment = Math.hypot(tip.x - inside.x, tip.y - inside.y);
       const ux = (tip.x - inside.x) / segment;
       const uy = (tip.y - inside.y) / segment;
-      const diamond = end.marker.startsWith('diamond');
+      const diamond = marker.startsWith('diamond');
+      const open = marker === 'open';
+      const notched = marker === 'triangle-notched' && !half;
       const measured = sourceMarker !== undefined;
-      const depth = measured ? end.marker === 'open' ? 12 : 17 : 16;
+      const depth = measured ? open ? 12 : 17 : 16;
       const length = Math.min(depth, diamond ? segment / 1.5 : segment);
       const radius = measured ? 7 * length / depth : length * 0.49;
       const at = (distance: number, wing = 0) => ({ x: tip.x - ux * distance + uy * wing, y: tip.y - uy * distance - ux * wing });
       const left = at(length, radius), right = at(length, -radius);
       // Join each filled glyph at its inner edge. A notch joins the
       // shaft closer to the tip than the two outer wings.
-      const back = at(length * (diamond ? 1.5 : end.marker === 'triangle-notched' ? 0.6 : 1));
-      if (end.marker !== 'open') route[end.at] = back;
-      const vertices = end.marker === 'open' ? [left, tip, right]
-        : diamond || end.marker === 'triangle-notched' ? [tip, left, back, right] : [tip, left, right];
-      return [{ ...end, vertices }];
+      const back = at(length * (diamond ? 1.5 : notched ? 0.6 : 1));
+      if (!open) route[end.at] = back;
+      let vertices = open ? [left, tip, right] : diamond || notched ? [tip, left, back, right] : [tip, left, right];
+      if (half) {
+        // PlantUML “Change arrow style” selects the visible upper or
+        // lower wing. Reversing the shaft swaps the projected sides.
+        // https://plantuml.com/sequence-diagram
+        const wing = (half === 'top') === (ux > 0) ? left : right;
+        vertices = open ? [wing, tip] : [tip, back, wing];
+      }
+      return [{ side: end.side, marker, vertices }];
     });
     this.line(route, key, dashed, style);
     // Endpoint glyphs retain their ordinary pen. The author's width
