@@ -39,6 +39,14 @@ When a diagram omits `colorScheme`, `light` rules apply. A diagram's
 `theme` sets its base paint. Run `npm run examples -- scheme-style-rules`
 to try [day and night relationship colors](../examples/scheme-style-rules.json).
 
+In compact source, add `@media (prefers-color-scheme:dark)` near the
+end of a `<style>` element. Its BackgroundColor, LineColor and FontColor
+declarations and subsequent color declarations in the same element
+apply in the dark scheme. A later `<style>` starts with ordinary colors.
+Render the [ferry release example](../examples/source-media-colors.ink)
+with `inkstick render examples/source-media-colors.ink --dark-mode -o ferry.svg`.
+[PlantUML style syntax](https://plantuml.com/style-evolution) · [PlantUML dark media example](https://github.com/plantuml/plantuml/discussions/882) · [Media Queries Level 5 §12.5](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme)
+
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
 

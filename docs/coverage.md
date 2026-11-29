@@ -35,6 +35,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Compact base appearance](../examples/base-theme-source.ink) selects Chalk for a Sequence diagram.
 [Dark color scheme](../examples/dark-color-scheme.json) shows a neutral dark page and conditional classifier captions.
 [Scheme-specific style rules](../examples/scheme-style-rules.json) select page and relationship paints together.
+[Compact dark media colors](../examples/source-media-colors.ink) share conditional page, title and relationship paint through the canonical model.
 
 See the [Class inputs](../examples/class.json) and [rendering example](../examples/class-svg.mjs).
 

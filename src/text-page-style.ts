@@ -18,6 +18,11 @@ import { graphCssFontRules, graphCssFontScope, graphSkinFontRules, isGraphFontPr
 const baseThemeDirective = /^theme(?:\s+(.*))?$/d;
 const styleOpen = /^<style>/i;
 const styleClose = /^<\/style>/i;
+const mediaStart = /^@media\b/i;
+const darkMedia = /^@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)$/i;
+const darkColorProperties = new Set(['backgroundcolor', 'linecolor', 'fontcolor']);
+const darkMediaHint = 'Use @media (prefers-color-scheme:dark) for dark color overrides.';
+const styleProperty = /^([a-z][a-z0-9-]*)(?:\s*:\s*|\s+)(.+)$/id;
 const diagramScopes: Record<string, readonly DiagramType[]> = {
   classdiagram: ['class', 'package', 'profile', 'composite-structure'],
   objectdiagram: ['object'],
@@ -244,6 +249,13 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
+    if (mediaStart.test(statement)) {
+      this.error = {
+        ...this.syntax('Unsupported wrapper "@media".', location, 'Place color media queries inside <style> and </style>.'),
+        code: 'text-unsupported',
+      };
+      return true;
+    }
     const width = readSvgWidthPragma(statement, location, this.svg.textWidths);
     if (width) {
       if (width.sample) {
@@ -694,13 +706,46 @@ export class TextPageStyles {
       this.error = this.syntax('Unclosed <style> block.', location, 'Add </style> on its own line.');
       return start;
     }
-    const scopes: string[] = [];
+    const scopes: (string | null)[] = [];
+    let pendingMedia: SourceLocation | undefined;
+    let dark = false;
     for (let index = start + 1; index < end && !this.error; index++) {
       const line = this.lines[index]!;
       if (line.trimStart().startsWith("'") || !line.trim()) continue;
       for (const part of line.matchAll(/([^{};]*)([{};]|$)/g)) {
         const raw = part[1]!, token = raw.trim(), boundary = part[2];
         const origin = { line: index + 1, column: part.index + raw.length - raw.trimStart().length + 1 };
+        if (!token && !boundary) continue;
+        if (pendingMedia || mediaStart.test(token)) {
+          const header = pendingMedia ?? origin;
+          if (!pendingMedia && !darkMedia.test(token)) {
+            this.error = { ...this.syntax('This media query is recognized but not supported.', origin, darkMediaHint),
+              code: 'text-unsupported' };
+            break;
+          }
+          if (!pendingMedia && !boundary) {
+            pendingMedia = header;
+            continue;
+          }
+          if (boundary !== '{' || (pendingMedia && token)) {
+            this.error = this.syntax('A media query needs an opening block.', header, darkMediaHint);
+            break;
+          }
+          if (scopes.length >= 128) {
+            this.error = this.syntax('Malformed style selector or too many nested blocks.', origin);
+            break;
+          }
+          // Media Queries Level 5 §12.5 supplies prefers-color-scheme.
+          // PlantUML starts its dark phase for the rest of this style
+          // element. The braces preserve the enclosing role selectors.
+          // https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme
+          // https://plantuml.com/style-evolution
+          // https://github.com/plantuml/plantuml/discussions/882
+          pendingMedia = undefined;
+          dark = true;
+          scopes.push(null);
+          continue;
+        }
         if (boundary === '{') {
           if (!token || scopes.length >= 128) {
             this.error = this.syntax('Malformed style selector or too many nested blocks.', origin);
@@ -713,7 +758,11 @@ export class TextPageStyles {
           scopes.push(token);
           continue;
         }
-        if (token) this.property(token, origin, scopes, part.index + 1);
+        if (token) {
+          const selectors = scopes.filter((selector): selector is string => selector !== null);
+          if (dark) this.darkProperty(token, origin, selectors, part.index + 1);
+          else this.property(token, origin, selectors, part.index + 1);
+        }
         if (this.error) break;
         if (boundary === '}' && scopes.pop() === undefined) {
           this.error = this.syntax('A style block closes without an open selector.', origin);
@@ -721,8 +770,11 @@ export class TextPageStyles {
         }
       }
     }
-    if (!this.error && scopes.length)
-      this.error = this.syntax('Unclosed style selector block.', { line: end + 1, column: 1 }, 'Close each selector with } before </style>.');
+    if (!this.error && pendingMedia)
+      this.error = this.syntax('A media query needs an opening block.', pendingMedia, darkMediaHint);
+    else if (!this.error && scopes.length)
+      this.error = this.syntax('Unclosed style selector block.', dark ? location : { line: end + 1, column: 1 },
+        'Close each selector with } before </style>.');
     else if (!this.error && this.lines[end]!.trim().toLowerCase() !== '</style>')
       this.error = this.syntax('</style> must close on its own line.', { line: end + 1, column: 1 });
     return end;
@@ -851,8 +903,34 @@ export class TextPageStyles {
     }, this.lines));
   }
 
+  private darkProperty(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number): void {
+    const property = styleProperty.exec(token);
+    const name = property?.[1];
+    const field = name?.toLowerCase();
+    const origin = { ...location, column: declarationColumn };
+    if (field && !darkColorProperties.has(field)) {
+      this.warning(`Media property ${name} has no implemented dark color effect.`, origin);
+      return;
+    }
+    const start = this.rules.length;
+    this.property(token, location, scopes, declarationColumn);
+    if (field === 'backgroundcolor' && this.error?.location) {
+      // The native media reader measures the background value's error
+      // offset from the property's start. Preserve the offset for gradients.
+      const column = this.error.location.column - property!.indices![2]![0];
+      this.error = withSourceContext({ ...this.error, location: { ...location, column }, endLocation: undefined }, this.lines);
+    }
+    for (let index = start; index < this.rules.length; index++) {
+      const rule = this.rules[index]!;
+      rule.colorScheme = 'dark';
+      const path = `styleRules.${index}`;
+      this.map[path + '.colorScheme'] = origin;
+      if ('background' in rule.style && rule.style.background !== undefined) this.map[path + '.style.background'] = origin;
+    }
+  }
+
   private property(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number): void {
-    const property = /^([a-z][a-z0-9-]*)(?:\s*:\s*|\s+)(.+)$/id.exec(token);
+    const property = styleProperty.exec(token);
     if (!scopes.length || !property) {
       this.error = /^headcolor\s*:?$/i.test(token)
         ? this.syntax('Malformed style property or missing selector block.', { ...location, column: declarationColumn },
