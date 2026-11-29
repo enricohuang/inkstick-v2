@@ -43,7 +43,9 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
 const endViewMarkers: Record<NonNullable<AssociationEndNotation['source']>, Marker> = {
   aggregation: 'diamond', composition: 'diamond-filled', generalization: 'triangle',
   'filled-arrow': 'arrow-filled', 'notched-arrow': 'arrow-notched', 'non-navigable': 'non-navigable',
-  'dotted-triangle': 'triangle-dots',
+  'dotted-triangle': 'triangle-dots', square: 'square', 'encircled-plus': 'encircled-plus', 'crow-foot': 'crow-foot',
+  'filled-circle': 'circle-filled', 'barred-triangle': 'triangle-bar',
+  'half-arrow-clockwise': 'half-open-clockwise', 'half-arrow-counterclockwise': 'half-open-counterclockwise',
 };
 
 /** A named view selects a glyph at the written end. An explicit glyph

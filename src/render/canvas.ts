@@ -16,6 +16,7 @@ import { resolveTextColor } from './text-color.js';
 import { linkOwnedSvg } from './owned-svg-link.js';
 import { resolveHyperlinkTarget } from '../hyperlinks.js';
 import { colorHex } from '../colors.js';
+import { extendedArrowHead, isExtendedArrowMarker, type ExtendedArrowHead, type ExtendedArrowMarker } from './extended-arrow-heads.js';
 
 export interface Point { x: number; y: number; }
 export interface CylinderBounds extends Point {
@@ -26,9 +27,12 @@ export interface CylinderBounds extends Point {
 }
 type LinkArea = Point & { width: number; height: number };
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'triangle-notched' | 'open' | 'diamond' | 'diamond-filled' |
-  'arrow-filled' | 'arrow-notched' | 'non-navigable' | 'triangle-dots';
+  'arrow-filled' | 'arrow-notched' | 'non-navigable' | 'triangle-dots' | ExtendedArrowMarker;
 export type ArrowMarker = Marker | { marker: Marker; half: 'top' | 'bottom' };
 type ArrowPaint = PageBorder & { headColor?: ArrowHeadColor; headGradient?: LinearGradient | null };
+type ArrowHeadGeometry = { side: 'source' | 'target'; marker: Marker } & (
+  { head: ExtendedArrowHead } | { vertices: Point[]; stem?: Point[]; dots?: Point[]; scale: number }
+);
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
 export const defaultPageBackground = '#fcfaf5';
@@ -320,6 +324,27 @@ export class Canvas {
     this.draw(this.generator.linearPath(vertices, draw));
   }
 
+  private drawExtendedArrowHead(
+    head: ExtendedArrowHead, key: string, pen: Pick<PageBorder, 'strokeGradient' | 'roughness'> & { color: string },
+  ): void {
+    const ink = pen.strokeGradient ?? pen.color;
+    for (const [index, part] of head.parts.entries()) {
+      const partKey = key + ':part:' + index;
+      if (part.kind === 'circle') {
+        const radius = part.diameter / 2;
+        const { x, y } = part.center;
+        const bounds = { x: x - radius, y: y - radius, width: part.diameter, height: part.diameter };
+        this.ellipse(part.center, part.diameter, part.diameter, partKey, false,
+          { stroke: ink, fill: part.filled ? ink : defaultPageBackground, roughness: pen.roughness }, bounds);
+      } else if (part.kind === 'outline') {
+        this.outline(part.points, partKey, false, { ...pen, background: defaultPageBackground },
+          pen.strokeGradient ? gradientBounds(part.points) : undefined);
+      } else {
+        this.line(part.points, partKey, false, pen);
+      }
+    }
+  }
+
   arrow(
     points: Point[], marker: ArrowMarker, key: string, dashed = false, style?: ArrowPaint,
     sourceMarker?: ArrowMarker, sketchHeads = false,
@@ -330,7 +355,7 @@ export class Canvas {
       { at: 0, marker: sourceMarker ?? 'none', side: 'source' },
       { at: last, marker, side: 'target' },
     ] as const;
-    const heads = ends.flatMap(end => {
+    const heads = ends.flatMap<ArrowHeadGeometry>(end => {
       if (style?.headColor === 'none') return [];
       const tip = points[end.at];
       const { marker, half } = typeof end.marker === 'string' ? { marker: end.marker, half: undefined } : end.marker;
@@ -341,6 +366,12 @@ export class Canvas {
       const segment = Math.hypot(tip.x - inside.x, tip.y - inside.y);
       const ux = (tip.x - inside.x) / segment;
       const uy = (tip.y - inside.y) / segment;
+      const at = (distance: number, wing = 0) => ({ x: tip.x - ux * distance + uy * wing, y: tip.y - uy * distance - ux * wing });
+      if (isExtendedArrowMarker(marker)) {
+        const head = extendedArrowHead(marker, segment, at);
+        route[end.at] = head.back;
+        return [{ side: end.side, marker, head }];
+      }
       const diamond = marker.startsWith('diamond');
       const open = marker === 'open';
       const notched = (marker === 'triangle-notched' || marker === 'arrow-notched') && !half;
@@ -353,7 +384,6 @@ export class Canvas {
       const length = Math.min(depth, segment / shaftRatio);
       const scale = length / depth;
       const radius = measured ? (narrow ? 5 : 7) * scale : length * 0.49;
-      const at = (distance: number, wing = 0) => ({ x: tip.x - ux * distance + uy * wing, y: tip.y - uy * distance - ux * wing });
       const left = at(length, radius), right = at(length, -radius);
       // Join each filled glyph at its inner edge. A notch joins the
       // shaft closer to the tip than the two outer wings.
@@ -384,13 +414,19 @@ export class Canvas {
     // gradient. A separate head gradient still owns both glyph stops.
     const gradient = style?.headGradient === undefined && style?.headColor === undefined
       ? style?.strokeGradient : style?.headGradient;
-    for (const { marker, side, vertices, stem, dots, scale } of heads) {
+    for (const end of heads) {
+      const { side, marker } = end;
       const headKey = side === 'source' ? `${key}:source-head` : `${key}:head`;
-      if (marker === 'open') {
-        this.line(vertices, headKey, false, { color: scalar, strokeGradient: gradient, roughness });
+      const pen = { color: scalar, strokeGradient: gradient, roughness };
+      if ('head' in end) {
+        this.drawExtendedArrowHead(end.head, headKey, pen);
         continue;
       }
-      const pen = { color: scalar, strokeGradient: gradient, roughness };
+      const { vertices, stem, dots, scale } = end;
+      if (marker === 'open') {
+        this.line(vertices, headKey, false, pen);
+        continue;
+      }
       if (marker === 'non-navigable') {
         this.line(vertices.slice(0, 2), headKey + ':down', false, pen);
         this.line(vertices.slice(2), headKey + ':up', false, pen);

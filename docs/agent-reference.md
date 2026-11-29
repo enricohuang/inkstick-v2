@@ -154,12 +154,13 @@ accept the layered paint options. Run `npm run examples -- package-view-source`.
 [Package source view connections](../examples/package-view-source.ink) · [PlantUML description links](https://plantuml.com/deployment-diagram)
 
 Use `endNotation.source` and `endNotation.target` to name endpoint
-glyphs independently. The drawing supports aggregation and composition
-diamonds, a generalization triangle, filled and notched arrows, a
-dotted triangle and a non-navigable cross. An explicit glyph takes
-precedence over navigation on its own end.
-Run `npm run examples -- graph-named-ends`.
-[Graph named ends](../examples/graph-named-ends.json) · [PlantUML description arrow heads](https://plantuml.com/deployment-diagram)
+glyphs independently. The SDK exports the accepted names as
+`associationEndNotations`. An explicit glyph takes precedence over
+navigation on its own end. Clockwise and counterclockwise half arrows
+follow the route at each tip. Activity control and object flows accept
+filled, notched and half arrows.
+Run `npm run examples -- graph-named-ends graph-extended-ends`.
+[Graph named ends](../examples/graph-named-ends.json) · [Graph extended ends](../examples/graph-extended-ends.json) · [PlantUML description arrow heads](https://plantuml.com/deployment-diagram)
 
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "type": "class",
+  "direction": "down",
+  "title": "Artifact handoffs",
+  "seed": 53,
+  "nodes": [
+    { "id": "Bench", "kind": "class", "label": "Assembly bench" },
+    { "id": "Rack", "kind": "class", "label": "Inspection rack" },
+    { "id": "Crate", "kind": "class", "label": "Shipment crate" },
+    { "id": "Log", "kind": "class", "label": "Custody log" },
+    { "id": "Desk", "kind": "class", "label": "Dispatch desk" }
+  ],
+  "edges": [
+    {
+      "id": "intake",
+      "from": "Bench",
+      "to": "Rack",
+      "kind": "view-connection",
+      "label": "Intake",
+      "endNotation": { "source": "square", "target": "crow-foot" },
+      "style": { "color": "#356485" }
+    },
+    {
+      "id": "handoff",
+      "from": "Rack",
+      "to": "Crate",
+      "kind": "view-connection",
+      "label": "Completed inspection",
+      "endNotation": { "source": "encircled-plus", "target": "filled-circle" },
+      "style": { "color": "#358367", "headColor": "#7652a1" }
+    },
+    {
+      "id": "record",
+      "from": "Crate",
+      "to": "Log",
+      "kind": "view-connection",
+      "label": "Record transfer",
+      "endNotation": { "source": "barred-triangle", "target": "half-arrow-counterclockwise" },
+      "style": { "color": "#784a58" }
+    },
+    {
+      "id": "release",
+      "from": "Log",
+      "to": "Desk",
+      "kind": "view-connection",
+      "label": "Release",
+      "endNotation": { "target": "half-arrow-clockwise" },
+      "style": { "color": "#356485" }
+    }
+  ]
+}

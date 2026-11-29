@@ -254,6 +254,7 @@ export function validateModel(input: unknown): ValidationResult {
   const associationClassLinks = new Map<string, number>();
   const associationKinds = ['association', 'directed-association', 'aggregation', 'composition'];
   const viewEndKinds = [...associationKinds, 'link', 'connector', 'assembly', 'view-connection'];
+  const flowEndKinds = ['filled-arrow', 'notched-arrow', 'half-arrow-clockwise', 'half-arrow-counterclockwise'];
   const navigationKinds = [...associationKinds, 'link', 'view-connection', 'dependency'];
   const linkClass = (id: string) => associationClassLinks.set(id, (associationClassLinks.get(id) ?? 0) + 1);
   for (const [index, edge] of diagram.edges.entries()) {
@@ -265,7 +266,7 @@ export function validateModel(input: unknown): ValidationResult {
     if (edge.endNotation !== undefined) {
       const structural = viewEndKinds.includes(edge.kind);
       const flow = (edge.kind === 'control-flow' || edge.kind === 'object-flow') &&
-        Object.values(edge.endNotation).every(end => end === undefined || end === 'filled-arrow' || end === 'notched-arrow');
+        Object.values(edge.endNotation).every(end => end === undefined || flowEndKinds.includes(end));
       if (!structural && !flow) add('end-notation-owner', path + '.endNotation',
         'Explicit end views require a structural association/link, component connector, flow head, note annotation or view connection.',
         'Flow ends accept only filled/notched or half arrow views. Keep true inheritance, transitions and dependencies distinct; note annotation heads are presentation.');
