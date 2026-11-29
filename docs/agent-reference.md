@@ -1936,6 +1936,13 @@ resolve link contrast against the panel, and actor captions use the
 drawing sheet. Run `npm run examples -- participant-head-background`.
 [Gate receipt handoff](../examples/participant-head-background.json) · [PlantUML participant colors](https://plantuml.com/sequence-diagram#declaring-participant)
 
+In compact source, put the participant color after the alias, any order
+and any owner link. For example, `participant Desk order 2 #lightblue`
+selects a solid fill, and `actor Gate #palegreen|darkseagreen` selects a
+horizontal gradient. Later declarations keep the first paint. Run
+`npm run examples -- source-participant-background`.
+[Gate release checklist](../examples/source-participant-background.ink) · [PlantUML color gradients](https://plantuml.com/color)
+
 Use `"kind": "collections"` for a Sequence participant drawn as two
 layered record cards. The participant has one Lifeline and uses the same
 IDs, links and page controls as other participants.

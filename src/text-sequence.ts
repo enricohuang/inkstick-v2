@@ -7,7 +7,7 @@ import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-s
 import { readSequenceAnchorLine } from './text-sequence-anchors.js';
 import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
 import { readSequenceNumbering } from './text-sequence-numbering.js';
-import { readActivationPaint } from './text-sequence-paints.js';
+import { readActivationPaint, readSequenceBackground } from './text-sequence-paints.js';
 import { readSequenceArrowOptions } from './text-sequence-arrow-options.js';
 import { readSequenceFramePaints } from './text-sequence-frame-paints.js';
 import { participantStereotypeLabels, readParticipantStereotypes, type ParticipantStereotype } from './text-sequence-stereotypes.js';
@@ -18,7 +18,7 @@ import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, participantKinds, ParticipantSchema, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceArrow, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
+import { fragmentOperators, participantKinds, ParticipantSchema, SequenceSchema, type BackgroundPaint, type Hyperlink, type MessageEndpoint, type Participant, type SequenceArrow, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
 import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import { reorderIndexedLocations, sourceIdentity, sourceLocation, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
@@ -669,6 +669,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       const modifiers = line.slice(modifierColumn, opening).trimEnd();
       const orderKeyword = /^order(?=$|\s)/i.exec(modifiers);
       let order: number | undefined;
+      let backgroundColumn: number | undefined;
       if (orderKeyword) {
         // PlantUML Sequence, “Declaring participant”. The order modifier
         // belongs to the first declaration and precedes its element URL.
@@ -682,9 +683,12 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         if (!ParticipantSchema.shape.order.safeParse(order).success) return fail('Participant order is outside the supported integer range.',
           'Use an integer from -2147483647 to 2147483647.', { location: point });
         const tail = value.slice(token.length).trimStart();
-        if (tail) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
-          'Remove trailing fields; this statement only accepts the documented syntax.',
-          { location: at(modifierColumn + modifiers.length - tail.length) });
+        const tailColumn = modifierColumn + modifiers.length - tail.length;
+        if (tail.startsWith('#') && opening === undefined) backgroundColumn = tailColumn;
+        else if (tail) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
+          'Remove trailing fields; this statement only accepts the documented syntax.', { location: at(tailColumn) });
+      } else if (modifiers.startsWith('#') && opening === undefined) {
+        backgroundColumn = modifierColumn;
       } else if (modifiers) {
         return fail(`Unexpected text ${JSON.stringify(modifiers)}.`,
           'Remove trailing fields; this statement only accepts the documented syntax.', { location: at(modifierColumn) });
@@ -697,9 +701,25 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           'Use participant A order 3 [[URL]] #color.', { location: at(line.length - tail.length) });
         if (tail.startsWith('<<')) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
           'Remove trailing fields; this statement only accepts the documented syntax.', { location: at(line.length - tail.length) });
-        if (tail) return fail(tail.startsWith('[[') ? 'A participant has two element links.' : `Unexpected text "${tail}".`,
+        if (tail.startsWith('#')) backgroundColumn = line.length - tail.length;
+        else if (tail) return fail(tail.startsWith('[[') ? 'A participant has two element links.' : `Unexpected text "${tail}".`,
           'Supply one URL after the participant name or alias.', { location: at(line.length - tail.length) });
         pageStyles.noteHyperlink();
+      }
+      let background: BackgroundPaint | undefined;
+      let stopOffsets: [number, number] | undefined;
+      if (backgroundColumn !== undefined) {
+        // PlantUML Sequence, “Declaring participant”, puts the paint
+        // after the alias, order and optional element URL.
+        // https://plantuml.com/sequence-diagram#declaring-participant
+        const token = /^\S+/.exec(line.slice(backgroundColumn))![0];
+        const paint = readSequenceBackground(token, backgroundColumn);
+        if ('code' in paint) return fail(paint.message, paint.hint, { code: paint.code, location: at(paint.column) });
+        const tail = line.slice(backgroundColumn + token.length).trimStart();
+        if (tail) return fail(`Unexpected text ${JSON.stringify(tail)} after a participant color.`,
+          'Put the stereotype, order and optional URL before the last color.', { location: at(line.length - tail.length) });
+        background = paint.paint;
+        stopOffsets = paint.stopOffsets;
       }
       const caption = labelToken === undefined ? undefined : readInlineDisplay(labelToken, labelAt, labelField !== 'name');
       const id = participantId(identity);
@@ -709,7 +729,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       // reuse. A plain name or element URL still schedules its first
       // receiving message. Keep the original participant presentation.
       const modified = kind !== undefined || fields.alias !== undefined || fields.bareAlias !== undefined ||
-        fields.reverse !== undefined || spot !== undefined || stereotypes.length > 0 || order !== undefined;
+        fields.reverse !== undefined || spot !== undefined || stereotypes.length > 0 || order !== undefined || background !== undefined;
       const ignoredCreation = creation && previous !== undefined && modified;
       if (creation && !ignoredCreation) {
         if (pendingCreation) return duplicateCreation(location, pendingCreation);
@@ -729,6 +749,14 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           nodes[created]!.order = order;
           sourceMap[`participants.${created}.order`] = at(modifierColumn);
         }
+        if (background !== undefined && backgroundColumn !== undefined) {
+          nodes[created]!.style = { ...nodes[created]!.style, background };
+          const path = `participants.${created}.style.background`;
+          sourceMap[path] = at(backgroundColumn);
+          stopOffsets?.forEach((offset, index) => {
+            sourceMap[`${path}.${index === 0 ? 'from' : 'to'}`] = at(backgroundColumn + offset);
+          });
+        }
         if (parsed && opening !== undefined) {
           nodes[created]!.link = parsed.link;
           pageStyles.bindHyperlink(`participants.${created}.link`, parsed.link, at(opening));
@@ -746,6 +774,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const changedLabel = caption && (!creation || explicitLabelField !== undefined) && caption.text !== (prior.label ?? identity);
         const changedKind = kind !== undefined && kind !== prior.kind;
         const changedLink = parsed && (prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip);
+        const changedBackground = background !== undefined && JSON.stringify(background) !== JSON.stringify(prior.style?.background);
         const changedSpot = spot && (spot.marker.label !== prior.spot?.label || spot.marker.color !== prior.spot?.color);
         sourceWarnings.push(angle => {
           const changedStereotypes = stereotypes.length && JSON.stringify(participantStereotypeLabels(stereotypes, angle)) !==
@@ -753,7 +782,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           const changed = [changedLabel ? 'label' : undefined,
             changedSpot ? 'spot' : undefined, changedStereotypes ? 'stereotypes' : undefined,
             order !== undefined && order !== prior.order ? 'order' : undefined,
-            changedLink ? 'link' : undefined, changedKind ? 'kind' : undefined].filter(Boolean);
+            changedLink ? 'link' : undefined, changedBackground ? 'background' : undefined, changedKind ? 'kind' : undefined].filter(Boolean);
           if (!changed.length) return;
           return withSourceContext({
             severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location: nameLocation,
