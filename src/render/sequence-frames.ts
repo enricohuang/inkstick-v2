@@ -177,8 +177,11 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
       if ((divider ?? position !== 0) && stroke?.width !== 0)
         canvas.line([{ x, y: guard.start }, { x: x + width, y: guard.start }], key + ':operand:' + (index ?? position), true, stroke);
       const caption = guardCaption(frame, guard);
+      // Guard labels cross dashed lifelines. Select the halo from the
+      // authored band, the enclosing frame or the page backing paint.
+      const halo = guard.style?.background ?? style?.background ?? true;
       lines.forEach((line, row) =>
-        canvas.text(line, caption.x, guardY + 8 + row * LINE_HEIGHT, headerFont, caption.alignment));
+        canvas.text(line, caption.x, guardY + 8 + row * LINE_HEIGHT, headerFont, caption.alignment, { halo }));
     });
   });
 }

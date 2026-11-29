@@ -423,6 +423,8 @@ reads attached tab and spaced body swatches into separate fields.
 uses each measured band to place its own inherited or explicit fill.
 [Compact Sequence band paint](../examples/sequence-band-paint-source.ink)
 binds a spaced else swatch to its operand or section.
+[Sequence guard and section halos](../examples/sequence-frame-guard-halos.json)
+preserve readable caption runs across body colors and gradients.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

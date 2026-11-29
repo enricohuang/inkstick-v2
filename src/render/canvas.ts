@@ -11,10 +11,11 @@ import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { cjkFontNotice } from './cjk-fonts.js';
 import { styledCaption } from './rich-layout.js';
-import { richSvg } from './rich-svg.js';
+import { richSvg, textHaloAttributes } from './rich-svg.js';
 import { resolveTextColor } from './text-color.js';
 import { linkOwnedSvg } from './owned-svg-link.js';
 import { resolveHyperlinkTarget } from '../hyperlinks.js';
+import { colorHex } from '../colors.js';
 
 export interface Point { x: number; y: number; }
 export interface CylinderBounds extends Point {
@@ -355,13 +356,16 @@ export class Canvas {
   text(
     value: string, x: number, top: number, size = FONT_SIZE,
     align: 'left' | 'center' | 'right' = 'center',
-    { textFormat, structured, typography, textPaint, legacyTextColor, wrapWidth, ...style }: {
+    { textFormat, structured, typography, textPaint, legacyTextColor, wrapWidth, halo, ...style }: {
       italic?: boolean; underline?: boolean; textFormat?: TextFormat; structured?: boolean; typography?: RichStyle;
-      textPaint?: TextPaint; legacyTextColor?: string; wrapWidth?: number;
+      textPaint?: TextPaint; legacyTextColor?: string; wrapWidth?: number; halo?: BackgroundPaint | true;
     } = {},
   ): void {
     const metrics = textMetricsFor(this.backend.text, textFormat);
     const page = this.pageBackground ?? defaultPageBackground;
+    const clearHalo = typeof halo === 'string' && colorHex(halo)?.slice(7) === '00';
+    const haloPaint = halo === true || clearHalo ? page : halo;
+    const haloInk = haloPaint === undefined ? undefined : this.paint(haloPaint);
     const legacy = legacyTextColor ? documentPaletteStroke(legacyTextColor, this.backend.id) : undefined;
     const textInk = (cell?: string) => textPaint ? resolveTextColor(textPaint.color, page,
       textPaint.contrastBackground === 'page' ? undefined : cell ?? textPaint.background) : legacy;
@@ -378,6 +382,7 @@ export class Canvas {
         }
       }, {
         text: textInk,
+        halo: haloInk,
         linkOptions: this.linkOptions,
         link: cell => this.linkOptions?.color === undefined ? documentPaletteStroke('blue', this.backend.id)
           : resolveTextColor(this.linkOptions.color, page, cell ?? this.linkSurface ?? textPaint?.background),
@@ -390,7 +395,7 @@ export class Canvas {
     const anchor = { left: 'start', center: 'middle', right: 'end' }[align];
     const y = top + metrics.baseline(size);
     const decoration = (style.italic ? ' font-style="italic"' : '') + (style.underline ? ' text-decoration="underline"' : '');
-    this.parts.push(`<text x="${x}" y="${y}" font-family="${metrics.family}" font-size="${size}" text-anchor="${anchor}" fill="${this.backend.ink}"${decoration}>${escapeXml(value)}</text>`);
+    this.parts.push(`<text x="${x}" y="${y}" font-family="${metrics.family}" font-size="${size}" text-anchor="${anchor}" fill="${this.backend.ink}"${decoration}${textHaloAttributes(haloInk)}>${escapeXml(value)}</text>`);
   }
 
   svg(width: number, height: number): string {

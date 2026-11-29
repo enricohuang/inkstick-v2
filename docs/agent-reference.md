@@ -860,6 +860,11 @@ creates a plain painted band.
 Run `npm run examples -- sequence-band-paint-source`.
 [Compact Sequence band paint](../examples/sequence-band-paint-source.ink) · [PlantUML Sequence, Color a group message](https://plantuml.com/sequence-diagram)
 
+Guard and section captions use a halo from the band, frame or page
+background. The outline sits behind the glyphs and the text remains
+selectable. Run `npm run examples -- sequence-frame-guard-halos`.
+[Sequence guard and section halos](../examples/sequence-frame-guard-halos.json) · [SVG 2 paint order](https://www.w3.org/TR/SVG2/painting.html#PaintOrder)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

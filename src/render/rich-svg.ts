@@ -4,10 +4,18 @@ import type { RichLayout } from './rich-layout.js';
 import { escapeXml, type TextMetrics } from './text.js';
 
 interface CaptionPaint {
+  halo?: string;
   text?(surface?: string): string | undefined;
   table?: string;
   link?(surface?: string): string;
   linkOptions?: HyperlinkOptions;
+}
+
+/** SVG 2 §13.8 puts the outline behind the glyph fill while
+ * leaving the original text and its shape available to readers.
+ * https://www.w3.org/TR/SVG2/painting.html#PaintOrder */
+export function textHaloAttributes(color: string | undefined): string {
+  return color === undefined ? '' : ` stroke="${color}" stroke-width="6" stroke-linejoin="round" paint-order="stroke fill"`;
 }
 
 function wave(width: number, amplitude: number): string {
@@ -55,7 +63,13 @@ export function richSvg(
       const scale = run.glyphScale === undefined || run.glyphScale === 1 ? '' : ` scale(${run.glyphScale} 1)`;
       const transform = `translate(${px} ${py})${style.italic ? ' skewX(-12)' : ''}${scale}`;
       const stroke = run.stroke ? ` stroke="${color}" stroke-width="${run.stroke}" stroke-linejoin="round"` : '';
-      const caption = `<text data-rich-run="true" font-family="${escapeXml(run.face.family)}" font-size="${size}" transform="${transform}" fill="${color}" xml:space="preserve"${stroke}>${escapeXml(run.text)}</text>`;
+      const halo = textHaloAttributes(paint.halo);
+      const attributes = `font-family="${escapeXml(run.face.family)}" font-size="${size}" transform="${transform}"`;
+      const glyphs = escapeXml(run.text);
+      // Synthetic weight uses its own foreground stroke, so it needs
+      // a decorative outline layer beneath the shaped text.
+      const underlay = stroke && halo ? `<text aria-hidden="true" ${attributes} fill="none" xml:space="preserve"${halo}>${glyphs}</text>` : '';
+      const caption = underlay + `<text data-rich-run="true" ${attributes} fill="${color}" xml:space="preserve"${stroke || halo}>${glyphs}</text>`;
       const lineAt = (offset: number, paint: string, strokeWidth?: number) =>
         `<path d="M ${px} ${py + offset} h ${width}" stroke="${paint}" fill="none"${strokeWidth === undefined ? '' : ` stroke-width="${strokeWidth}"`}/>`;
       // Link decoration uses the diagram's policy even inside an explicit

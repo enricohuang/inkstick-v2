@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "textFormat": "creole",
+  "pageStyle": { "background": "#fff8e8" },
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray" }
+  ],
+  "events": [
+    {
+      "type": "fragment",
+      "operator": "alt",
+      "style": { "background": "#e3edf4" },
+      "operands": [
+        {
+          "guard": "**Ready to archive**",
+          "style": { "background": "#ceeafa" },
+          "events": [
+            { "type": "message", "from": "Desk", "to": "Tray", "label": "File the signed copy" }
+          ]
+        },
+        {
+          "guard": "Awaiting a signature",
+          "style": { "fill": "none" },
+          "events": [
+            { "type": "message", "from": "Tray", "to": "Desk", "label": "Request confirmation" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "label": "Record placement",
+      "events": [
+        {
+          "type": "section",
+          "label": "Receipt storage",
+          "style": { "background": { "kind": "linear-gradient", "from": "#d7eedc", "to": "#faf1ce", "direction": "horizontal" } }
+        },
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Record the location" }
+      ]
+    }
+  ]
+}
