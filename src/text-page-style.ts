@@ -34,18 +34,23 @@ const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontname|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const flatGraphFont = new RegExp(`^skinparam(?:locked)?\\s+(${legacyGraphFontKey})(?:<<([^<>]+)>>)?(?:\\s+(.*))?$`, 'id');
 const dividerSkinKey = /^(sequence)?divider(fontcolor|fontsize|fontstyle|fontname|backgroundcolor|bordercolor|borderthickness|linestyle)$/i;
-const flatDividerSkin = /^skinparam(?:locked)?\s+((?:sequence)?divider(?:fontcolor|fontsize|fontstyle|fontname|backgroundcolor|bordercolor|borderthickness|linestyle))(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const lifelineSkinKey = /^(sequence)?lifeline(backgroundcolor|bordercolor|borderthickness|linestyle|strategy)$/i;
+const delaySkinKey = /^(sequence)?delay(fontcolor|fontsize|fontstyle|fontname)$/i;
+const flatSequenceSkin = /^skinparam(?:locked)?\s+((?:sequence)?(?:divider|lifeline|delay)[a-z]+)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
-const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider)?|${svgAndLinkSkinScope}`;
+const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|lifeline|delay)?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
 const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const graphSkinSubgroup = /^(class(?:attribute|stereotype)?|attribute|stereotype|arrow|state|usecase|divider)(?:<<([^<>]+)>>)?\s*\{$/i;
+const graphSkinSubgroup = /^(class(?:attribute|stereotype)?|attribute|stereotype|arrow|state|usecase|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$/i;
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
-type DividerScope = FrameScope & Pick<StyleSelector, 'stereotypePriority'>;
+type SequenceRoleScope = FrameScope & Pick<StyleSelector, 'stereotypePriority'>;
+type SequenceCaptionRole = 'divider' | 'delay';
+const sequenceCssRoles = ['separator', 'lifeline', 'delay', 'activationbox'] as const;
+type SequenceCssRole = typeof sequenceCssRoles[number];
 type FontProperty = 'fontcolor' | 'fontname' | 'fontstyle' | 'fontsize';
 const fontProperty = (value: string): value is FontProperty =>
   value === 'fontcolor' || value === 'fontname' || value === 'fontstyle' || value === 'fontsize';
@@ -151,7 +156,7 @@ export class TextPageStyles {
   private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
   private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
   private topUrlOrigin?: SourceLocation;
-  private hasSequenceDivider = false;
+  private readonly sequenceCaptions = new Set<SequenceCaptionRole>();
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
@@ -187,8 +192,8 @@ export class TextPageStyles {
     }
   }
 
-  noteSequenceDivider(): void {
-    this.hasSequenceDivider = true;
+  noteSequenceCaption(role: SequenceCaptionRole): void {
+    this.sequenceCaptions.add(role);
   }
 
   read(statement: string, location: SourceLocation): boolean {
@@ -242,13 +247,16 @@ export class TextPageStyles {
       this.readFlatAnnotationProperty(metadata, statement.length, location);
       return true;
     }
-    const divider = flatDividerSkin.exec(statement);
-    if (divider) {
-      const value = divider[3];
-      if (value !== undefined) this.assignLegacyDivider(divider[1]!.toLowerCase(), value, location,
-        { ...location, column: location.column + divider.indices![3]![0] }, divider[2]);
-      else this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
-      return true;
+    const sequenceStyle = flatSequenceSkin.exec(statement);
+    if (sequenceStyle) {
+      const key = sequenceStyle[1]!.toLowerCase();
+      const value = sequenceStyle[3];
+      if (value !== undefined && this.assignLegacySequenceStyle(key, value, location,
+        { ...location, column: location.column + sequenceStyle.indices![3]![0] }, sequenceStyle[2])) return true;
+      if (value === undefined && (dividerSkinKey.test(key) || lifelineSkinKey.test(key) || delaySkinKey.test(key))) {
+        this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
+        return true;
+      }
     }
     const graphFont = flatGraphFont.exec(statement);
     if (graphFont) {
@@ -556,7 +564,7 @@ export class TextPageStyles {
       const nested = !role && (svgSubgroup.exec(entry) ?? graphSkinSubgroup.exec(entry));
       if (nested) {
         const prefix = group.prefix + nested[1]!.toLowerCase();
-        if (/^(?:class(?:attribute|stereotype)?|arrow|state|usecase|sequencedivider)$/.test(prefix) ||
+        if (/^(?:class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|delay|lifeline))$/.test(prefix) ||
           [...svgSkinNames, ...linkSkinNames].some(key => key.startsWith(prefix))) {
           groups.push({ prefix, stereotype: group.stereotype ?? nested[2] });
           continue;
@@ -574,7 +582,7 @@ export class TextPageStyles {
       } else {
         const qualifier = group.stereotype ?? property[2];
         const useCaseArrow = group.prefix === 'usecase' && key === 'usecasearrowfontname';
-        if (!this.assignLegacyDivider(key, value, origin, at, qualifier) &&
+        if (!this.assignLegacySequenceStyle(key, value, origin, at, qualifier) &&
             !this.assignLegacyGraphFont(useCaseArrow ? 'arrowfontname' : key, value, origin, at, qualifier,
           useCaseArrow ? ['use-case'] : undefined) &&
             !this.assignSvgSkinProperty(key, value, at, qualifier !== undefined) &&
@@ -636,15 +644,18 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
-    const dividerScope = cssPartScope(scopes, 'separator');
-    if (dividerScope?.explicit) {
-      const selectors = (dividerScope.families ?? [undefined]).flatMap(diagram =>
-        (dividerScope.stereotypes ?? [undefined]).map(stereotype => ({
+    const sequenceRole = names.find((name): name is SequenceCssRole => sequenceCssRoles.some(role => role === name));
+    const sequenceScope = sequenceRole && cssPartScope(scopes, sequenceRole);
+    if (sequenceRole && sequenceScope && sequenceScope.explicit) {
+      const selectors = (sequenceScope.families ?? [undefined]).flatMap(diagram =>
+        (sequenceScope.stereotypes ?? [undefined]).map(stereotype => ({
           ...(diagram && { diagram }), ...(stereotype !== undefined && { stereotype, stereotypePriority: 'first' as const }),
         })));
       // The rule starts immediately after its opening brace or prior
       // declaration delimiter. Individual font values keep their own spans.
-      this.assignDividerProperty(field, key, value, { ...location, column: declarationColumn }, valueLocation, selectors, false);
+      const origin = { ...location, column: declarationColumn };
+      if (sequenceRole === 'separator') this.assignDividerProperty(field, key, value, origin, valueLocation, selectors, false);
+      else this.assignSequenceStrokeRole(sequenceRole, field, key, value, origin, valueLocation, selectors);
       return;
     }
     const portScope = cssPartScope(scopes, 'port');
@@ -807,6 +818,27 @@ export class TextPageStyles {
     }
   }
 
+  private assignLegacySequenceStyle(key: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, qualifier?: string): boolean {
+    if (this.assignLegacyDivider(key, value, location, valueLocation, qualifier)) return true;
+    const scope: SequenceRoleScope = { diagram: 'sequence', ...(qualifier !== undefined && { stereotype: qualifier.trim() }) };
+    const lifeline = lifelineSkinKey.exec(key);
+    if (lifeline) {
+      const field = lifeline[2]!;
+      if (lifeline[1] && (field === 'bordercolor' || field === 'backgroundcolor')) {
+        const role = field === 'bordercolor' ? 'lifeline' : 'activationbox';
+        this.assignSequenceStrokeRole(role, field, field, value, location, valueLocation, [scope]);
+      } else this.warning(
+        `Skinparam ${key} has no native lifeline paint effect in the pinned version. Use CSS lifeLine for strokes or activationBox for execution paints.`, location);
+      return true;
+    }
+    const delay = delaySkinKey.exec(key);
+    if (!delay) return false;
+    if (delay[1]) this.assignSequenceCaptionStyle('delay', delay[2]!, value, location, valueLocation, [scope], true);
+    else this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
+    return true;
+  }
+
   /** PlantUML “Skinparam command” and “Style (or CSS like style)” both
    * style the separator's caption and badge. BackgroundColor also paints
    * the full-width band. Line properties stay on the caption badge.
@@ -822,48 +854,85 @@ export class TextPageStyles {
         : `Skinparam ${key} has no native auxiliary paint effect in the pinned version. Use documented sequence aliases or CSS group/groupHeader/reference/referenceHeader/separator roles.`, location);
       return true;
     }
-    const scope: DividerScope = { diagram: 'sequence', ...(qualifier !== undefined && { stereotype: qualifier.trim() }) };
+    const scope: SequenceRoleScope = { diagram: 'sequence', ...(qualifier !== undefined && { stereotype: qualifier.trim() }) };
     this.assignDividerProperty(field, field, value, location, valueLocation, [scope], true);
     return true;
   }
 
-  private assignDividerProperty(field: string, key: string, value: string, location: SourceLocation,
-    valueLocation: SourceLocation, scopes: readonly DividerScope[], skin: boolean): void {
+  private recordSequenceStyle(rule: StyleRule, location: SourceLocation, valueLocation: SourceLocation): StyleRule {
+    const path = this.recordRule(rule, location);
+    for (const name of Object.keys(rule.style)) this.map[`${path}.style.${name}`] = location;
+    if ('text' in rule.style && rule.style.text) for (const name of Object.keys(rule.style.text))
+      this.map[`${path}.style.text.${name}`] = valueLocation;
+    return rule;
+  }
+
+  private assignSequenceCaptionStyle(target: SequenceCaptionRole, field: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, scopes: readonly SequenceRoleScope[], skin: boolean): boolean {
     if (field === 'maximumwidth') {
       this.warning('This wrapping declaration has no native effect on the selected text parts.', location);
-      return;
+      return true;
     }
-    const record = (rule: StyleRule): StyleRule => {
-      const path = this.recordRule(rule, location);
-      for (const name of Object.keys(rule.style)) this.map[`${path}.style.${name}`] = location;
-      if ('text' in rule.style && rule.style.text) for (const name of Object.keys(rule.style.text))
-        this.map[`${path}.style.text.${name}`] = valueLocation;
-      return rule;
-    };
-    if (fontProperty(field) || field === 'horizontalalignment') {
-      const parsed: { text: TextStyle; overflow?: boolean; warning?: string } | undefined = fontProperty(field)
-        ? this.readTypography(field, value, location, skin) : annotationAlignment(value);
-      if (!parsed) return;
+    if (!fontProperty(field) && field !== 'horizontalalignment') return false;
+    const parsed: { text: TextStyle; overflow?: boolean; warning?: string } | undefined = fontProperty(field)
+      ? this.readTypography(field, value, location, skin) : annotationAlignment(value);
+    if (parsed) {
       if (parsed.warning) this.warning(parsed.warning, location);
-      const rules = scopes.map(scope => record({ selector: { target: 'divider', cascade: 'source-order', ...scope },
-        style: { text: parsed.text } }));
+      const rules = scopes.map(scope => this.recordSequenceStyle({ selector: { target, cascade: 'source-order', ...scope },
+        style: { text: parsed.text } }, location, valueLocation));
       if (parsed.overflow) this.overflowingFontSizes.set(location, rules);
-      return;
     }
-    if (field === 'linestyle' && /^(?:solid|dashed|dotted|bold)$/i.test(value)) {
-      if (value.toLowerCase() !== 'solid') this.warning(
-        `Style separator LineStyle ${value.slice(0, 80)} uses the native solid fallback. Use 0 or a numeric dash-gap pattern.`, location);
-      value = '0';
-    }
-    const parsed = this.parseFramePaint(field, value, location);
+    return true;
+  }
+
+  private namedSequenceStroke(role: SequenceCssRole, field: string, value: string, location: SourceLocation): string {
+    if (field !== 'linestyle' || !/^(?:solid|dashed|dotted|bold)$/i.test(value)) return value;
+    if (value.toLowerCase() !== 'solid') this.warning(
+      `Style ${role} LineStyle ${value.slice(0, 80)} uses the native solid fallback. Use 0 or a numeric dash-gap pattern.`, location);
+    return '0';
+  }
+
+  private assignDividerProperty(field: string, key: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, scopes: readonly SequenceRoleScope[], skin: boolean): void {
+    if (this.assignSequenceCaptionStyle('divider', field, value, location, valueLocation, scopes, skin)) return;
+    const parsed = this.parseFramePaint(field, this.namedSequenceStroke('separator', field, value, location), location);
     if (!parsed) {
       if (!this.error) this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`, location);
       return;
     }
     for (const scope of scopes) {
-      record({ selector: { target: 'divider-frame', cascade: 'source-order', ...scope }, style: parsed.style });
-      if (parsed.style.background !== undefined) record({ selector: { target: 'divider-fill', cascade: 'source-order', ...scope },
-        style: { background: parsed.style.background } });
+      this.recordSequenceStyle({ selector: { target: 'divider-frame', cascade: 'source-order', ...scope }, style: parsed.style }, location, valueLocation);
+      if (parsed.style.background !== undefined) this.recordSequenceStyle({ selector: { target: 'divider-fill', cascade: 'source-order', ...scope },
+        style: { background: parsed.style.background } }, location, valueLocation);
+    }
+  }
+
+  /** PlantUML Sequence, “Style for Solid Lifeline”. A delay's line
+   * properties style the paused stem, and the font properties style the
+   * centered caption. The legacy Lifeline background styles execution bars.
+   * https://plantuml.com/sequence-diagram */
+  private assignSequenceStrokeRole(role: Exclude<SequenceCssRole, 'separator'>, field: string, key: string, value: string,
+    location: SourceLocation, valueLocation: SourceLocation, scopes: readonly SequenceRoleScope[]): void {
+    if (role === 'delay' && this.assignSequenceCaptionStyle('delay', field, value, location, valueLocation, scopes, false)) return;
+    const isExecution = role === 'activationbox';
+    if ((!isExecution && field === 'backgroundcolor') || fontProperty(field) || field === 'horizontalalignment'
+      || (isExecution && (field === 'linethickness' || field === 'linestyle'))) {
+      this.warning(`Style ${role} ${key} has no native paint effect in the pinned version.`, location);
+      return;
+    }
+    const parsed = this.parseFramePaint(field, this.namedSequenceStroke(role, field, value, location), location);
+    if (!parsed) {
+      if (!this.error) this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`, location);
+      return;
+    }
+    const { strokeGradient, ...scalarStroke } = parsed.style;
+    // A Lifeline swatch uses the first gradient stop. Activation boxes
+    // can paint the full gradient across their area.
+    for (const scope of scopes) {
+      const selector = { cascade: 'source-order' as const, ...scope };
+      const rule: StyleRule = isExecution ? { selector: { ...selector, target: 'execution' }, style: parsed.style }
+        : { selector: { ...selector, target: role === 'lifeline' ? 'lifeline' : 'lifeline-delay' }, style: scalarStroke };
+      this.recordSequenceStyle(rule, location, valueLocation);
     }
   }
 
@@ -1006,7 +1075,7 @@ export class TextPageStyles {
   private checkFontSizes(type: DiagramType, annotations: TextDocumentAnnotations['fields']): void {
     if (!this.overflowingFontSizes.size) return;
     const targets: StyleSelector['target'][] = annotationRoles.filter(role => annotations[role]);
-    if (type === 'sequence' && this.hasSequenceDivider) targets.push('divider');
+    if (type === 'sequence') targets.push(...this.sequenceCaptions);
     const selected = new Set(targets.map(role => this.rules.filter(rule =>
       rule.selector.target === role && (!rule.selector.diagram || rule.selector.diagram === type)
       && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)
@@ -1017,7 +1086,7 @@ export class TextPageStyles {
           'Use digits whose concatenated value is at most 2147483647.');
         return;
       }
-      const sink = rules.some(rule => rule.selector.target === 'divider') ? 'caption' : 'annotation';
+      const sink = rules.some(rule => rule.selector.target === 'divider' || rule.selector.target === 'delay') ? 'caption' : 'annotation';
       this.warning(`This overflowing FontSize is unused or replaced before a matching ${sink} consumes it.`, location);
     }
   }

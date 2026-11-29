@@ -449,6 +449,8 @@ choose ordinary and paused styles with local event overrides.
 normal and pause defaults by diagram, participant and stereotype.
 [Sequence execution defaults](../examples/sequence-execution-defaults.json)
 merge shared rules, participant paint and the opening event across pages.
+[Compact Lifeline styles](../examples/sequence-lifeline-style-source.ink)
+lower CSS roles and legacy aliases into stroke, caption and execution rules.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

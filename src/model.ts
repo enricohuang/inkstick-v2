@@ -349,11 +349,10 @@ export const StyleRuleSchema = z.union([
     style: StyleSchema.omit({ padding: true, margin: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider') }), style: StyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(['delay', 'execution']) }), style: StyleSchema }),
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(['divider', 'delay', 'execution']) }), style: StyleSchema }),
 ]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
 

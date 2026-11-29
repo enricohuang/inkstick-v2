@@ -942,6 +942,13 @@ override individual properties. The resolved paint follows the span
 across a logical page break. Run `npm run examples -- sequence-execution-defaults`.
 [Sequence execution defaults](../examples/sequence-execution-defaults.json) · [PlantUML activation notation](https://plantuml.com/sequence-diagram)
 
+In compact CSS, `lifeLine` controls the ordinary stroke and `delay`
+controls the paused stroke and its caption. Use `activationBox` for
+execution paint. `SequenceLifelineBorderColor` sets the ordinary stroke
+color, and `SequenceLifelineBackgroundColor` sets the execution fill.
+Run `npm run examples -- sequence-lifeline-style-source`.
+[Compact Lifeline styles](../examples/sequence-lifeline-style-source.ink) · [PlantUML Sequence Lifeline styles](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

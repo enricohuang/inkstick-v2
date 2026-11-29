@@ -940,7 +940,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const path = append({ type: 'divider', label: caption.text,
           ...(alignment && { style: { text: { alignment: alignment.value } } }),
         }, location);
-        pageStyles.noteSequenceDivider();
+        pageStyles.noteSequenceCaption('divider');
         mapSequenceDisplay(sourceMap, path + '.label', caption);
         if (alignment) sourceMap[path + '.style.text.alignment'] = alignment.location;
         interactionAnchor = true;
@@ -963,6 +963,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const path = append({ type: 'delay', label: caption.text,
           ...(alignment && { style: { text: { alignment: alignment.value } } }),
         }, location);
+        pageStyles.noteSequenceCaption('delay');
         mapSequenceDisplay(sourceMap, path + '.label', caption);
         if (alignment) sourceMap[path + '.style.text.alignment'] = alignment.location;
         continue;

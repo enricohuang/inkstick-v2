@@ -5701,94 +5701,6 @@
               "properties": {
                 "target": {
                   "type": "string",
-                  "const": "divider"
-                },
-                "cascade": {
-                  "type": "string",
-                  "enum": [
-                    "specificity",
-                    "source-order"
-                  ]
-                },
-                "diagram": {
-                  "type": "string",
-                  "enum": [
-                    "class",
-                    "object",
-                    "component",
-                    "composite-structure",
-                    "package",
-                    "deployment",
-                    "use-case",
-                    "profile",
-                    "activity",
-                    "state",
-                    "communication",
-                    "interaction-overview",
-                    "flowchart",
-                    "sequence",
-                    "timing"
-                  ]
-                },
-                "kind": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 80
-                },
-                "excludeKinds": {
-                  "minItems": 1,
-                  "maxItems": 64,
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 80
-                  }
-                },
-                "id": {
-                  "type": "string",
-                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
-                },
-                "stereotype": {
-                  "type": "string",
-                  "maxLength": 8000
-                },
-                "stereotypeCase": {
-                  "type": "string",
-                  "const": "insensitive"
-                },
-                "stereotypePriority": {
-                  "type": "string",
-                  "const": "first"
-                },
-                "notation": {
-                  "type": "string",
-                  "const": "classifier-box"
-                }
-              },
-              "required": [
-                "target"
-              ],
-              "additionalProperties": false
-            },
-            "style": {
-              "$ref": "#/$defs/Style"
-            }
-          },
-          "required": [
-            "selector",
-            "style"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "selector": {
-              "type": "object",
-              "properties": {
-                "target": {
-                  "type": "string",
                   "const": "divider-frame"
                 },
                 "cascade": {
@@ -6057,6 +5969,7 @@
                 "target": {
                   "type": "string",
                   "enum": [
+                    "divider",
                     "delay",
                     "execution"
                   ]
