@@ -306,8 +306,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       if (labelToken === '""') return fail('Participant names cannot be empty.', 'Supply a nonempty name.', { location: labelAt });
       const display = readParticipantStereotypes(line, participantMatch[0].length);
       if ('message' in display) return fail(display.message, display.hint, {
-        location: at(display.column), ...(display.code && { code: display.code }),
+        location: at(display.column),
+        ...(display.endColumn !== undefined && { endLocation: at(display.endColumn) }),
       });
+      const spot = display.spot;
       const stereotypes = display.groups.map(group => group.label);
       const modifierColumn = line.length - line.slice(display.end).trimStart().length;
       const offset = sourceHyperlinkOpening(line.slice(modifierColumn), true);
@@ -353,12 +355,20 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const created = add(id, location, caption?.text, kind);
       if (created !== undefined) {
         if (caption) setParticipantCaption(created, caption);
+        if (spot) {
+          nodes[created]!.spot = spot.marker;
+          sourceMap[`participants.${created}.spot`] = at(spot.column);
+        }
         if (stereotypes.length) {
           nodes[created]!.stereotypes = stereotypes;
           for (const [index, group] of display.groups.entries()) {
             const path = `participants.${created}.stereotypes.${index}`;
             sourceMap[path] = at(group.column);
-            if (typeof group.label !== 'string') sourceMap[path + '.name'] = at(group.column + 2);
+            if (typeof group.label !== 'string') {
+              const inner = at(group.column + 2);
+              sourceMap[path + '.name'] = inner;
+              if (group.label.label !== undefined) sourceMap[path + '.label'] = inner;
+            }
           }
         }
         if (order !== undefined) {
@@ -369,7 +379,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           nodes[created]!.link = parsed.link;
           pageStyles.bindHyperlink(`participants.${created}.link`, parsed.link, at(opening));
         }
-      } else if (parsed || order !== undefined || stereotypes.length) {
+      } else if (parsed || order !== undefined || stereotypes.length || spot || nodes[ids.get(id)!]!.spot) {
         // A declaration moves an existing Lifeline without replacing its
         // first metadata. An explicit url directive has update semantics.
         // PlantUML “Declaring participant” and “Links in sequence diagram”.
@@ -378,14 +388,15 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const prior = nodes[ids.get(id)!]!;
         const changedLink = parsed && (prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip);
         const changedStereotypes = stereotypes.length && JSON.stringify(stereotypes) !== JSON.stringify(prior.stereotypes);
+        const changedSpot = spot && (spot.marker.label !== prior.spot?.label || spot.marker.color !== prior.spot?.color);
         const changed = [caption && caption.text !== prior.label ? 'label' : undefined,
-          changedStereotypes ? 'stereotypes' : undefined,
+          changedSpot ? 'spot' : undefined, changedStereotypes ? 'stereotypes' : undefined,
           order !== undefined && order !== prior.order ? 'order' : undefined,
           changedLink ? 'link' : undefined, kind !== prior.kind ? 'kind' : undefined].filter(Boolean);
         if (changed.length) sourceWarnings.push(withSourceContext({
           severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location,
           message: `The first declaration of ${id} retains its ${changed.join(', ')}.`,
-          hint: order !== undefined || prior.order !== undefined || stereotypes.length || prior.stereotypes?.length
+          hint: spot || prior.spot || order !== undefined || prior.order !== undefined || stereotypes.length || prior.stereotypes?.length
             ? 'Put the intended shape, caption and modifiers on the first declaration. Repeated declarations still move the participant and its box membership.'
             : 'Set changed metadata in the first declaration, or update the URL with url of.',
         }, lines));

@@ -729,6 +729,12 @@ header and footbox beside the caption, including on selected pages.
 Run `npm run examples -- sequence-participant-spots`.
 [Sequence participant spots](../examples/sequence-participant-spots.json) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
 
+Write `participant Register <<(R,#add1b2) receiver>>` to set the
+same spot in compact source. Use a CSS named color or six-digit RGB hex
+and omit the caption after the parentheses for a spot alone.
+Run `npm run examples -- sequence-participant-spots-source`.
+[Compact participant spots](../examples/sequence-participant-spots-source.ink) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
+
 Write `participant Register <<ledger>> <<receiver>>` for stereotype
 captions in compact source. Place the groups before an `order` modifier
 or owner URL. Run `npm run examples -- sequence-participant-stereotypes-source`.

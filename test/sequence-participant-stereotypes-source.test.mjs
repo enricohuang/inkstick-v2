@@ -100,6 +100,9 @@ for (const [tail, token, message] of [
     assert.equal(result.ok, false);
     assert.equal(result.diagnostics[0].message, message);
     assert.deepEqual(result.diagnostics[0].location, { file, line: 1, column: source.indexOf(token) + 1 });
+    if (tail === '<<unfinished') {
+      assert.deepEqual(result.diagnostics[0].endLocation, { file, line: 1, column: source.length + 1 });
+    }
   });
 }
 
