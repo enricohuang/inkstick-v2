@@ -1,6 +1,6 @@
 import { backgroundValue } from './text-colors.js';
 import { colorHex } from './colors.js';
-import { TextGraphHeadPaint } from './text-graph-head-paint.js';
+import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-paint.js';
 import { graphTypes } from './diagram-families.js';
 import { annotationFramePaint, annotationRole, annotationRoles, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
@@ -20,7 +20,8 @@ const styleOpen = /^<style>/i;
 const styleClose = /^<\/style>/i;
 const mediaStart = /^@media\b/i;
 const darkMedia = /^@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)$/i;
-const darkColorProperties = new Set(['backgroundcolor', 'linecolor', 'fontcolor']);
+const elementColorProperties = new Set(['backgroundcolor', 'linecolor', 'fontcolor']);
+const darkColorProperties = new Set([...elementColorProperties, 'headcolor']);
 const darkMediaHint = 'Use @media (prefers-color-scheme:dark) for dark color overrides.';
 const styleProperty = /^([a-z][a-z0-9-]*)(?:\s*:\s*|\s+)(.+)$/id;
 const diagramScopes: Record<string, readonly DiagramType[]> = {
@@ -219,7 +220,14 @@ export class TextPageStyles {
   }
 
   finishGraphHeadPaint(type: DiagramType, edges: readonly DiagramEdge[]): void {
-    this.graphHeadPaint.apply(type, edges, this.map);
+    this.graphHeadPaint.apply(type, edges, this.map, (id, style, origin, colorScheme) => {
+      const rule: StyleRule = { selector: { target: 'edge', id }, style, ...(colorScheme && { colorScheme }) };
+      const path = this.recordRule(rule, origin);
+      this.map[path + '.selector.id'] = origin;
+      this.map[path + '.style.headColor'] = origin;
+      if (style.headGradient) this.map[path + '.style.headGradient'] = origin;
+      if (colorScheme) this.map[path + '.colorScheme'] = origin;
+    });
   }
 
   noteSequenceCaption(role: SequenceCaptionRole): void {
@@ -761,8 +769,8 @@ export class TextPageStyles {
         }
         if (token) {
           const selectors = scopes.filter((selector): selector is string => selector !== null);
-          if (dark) this.darkProperty(token, origin, selectors, part.index + 1);
-          else this.property(token, origin, selectors, part.index + 1);
+          if (dark) this.darkProperty(token, origin, selectors, part.index + 1, start);
+          else this.property(token, origin, selectors, part.index + 1, start);
         }
         if (this.error) break;
         if (boundary === '}' && scopes.pop() === undefined) {
@@ -936,7 +944,7 @@ export class TextPageStyles {
     reorderIndexedLocations(this.map, 'styleRules', positions);
   }
 
-  private darkProperty(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number): void {
+  private darkProperty(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number, stylesheet: number): void {
     const property = styleProperty.exec(token);
     const name = property?.[1];
     const field = name?.toLowerCase();
@@ -946,7 +954,7 @@ export class TextPageStyles {
       return;
     }
     const start = this.rules.length;
-    this.property(token, location, scopes, declarationColumn);
+    this.property(token, location, scopes, declarationColumn, stylesheet, true);
     if (field === 'backgroundcolor' && this.error?.location) {
       // The native media reader measures the background value's error
       // offset from the property's start. Preserve the offset for gradients.
@@ -962,7 +970,8 @@ export class TextPageStyles {
     }
   }
 
-  private property(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number): void {
+  private property(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number,
+    stylesheet: number, dark = false): void {
     const property = styleProperty.exec(token);
     if (!scopes.length || !property) {
       this.error = /^headcolor\s*:?$/i.test(token)
@@ -1003,7 +1012,7 @@ export class TextPageStyles {
     }
     if (arrow?.explicit) {
       if (!arrow.mixed || arrow.stereotypes?.length)
-        this.assignArrowCss(field, key, value, { ...location, column: declarationColumn }, arrow);
+        this.assignArrowCss(field, key, value, { ...location, column: declarationColumn }, arrow, stylesheet, dark);
       return;
     }
     const sequenceRole = names.find((name): name is SequenceCssRole => sequenceCssRoles.some(role => role === name));
@@ -1084,7 +1093,7 @@ export class TextPageStyles {
       } else this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
       return;
     }
-    if (role === 'element' && (!parents.length || family) && darkColorProperties.has(field)) {
+    if (role === 'element' && (!parents.length || family) && elementColorProperties.has(field)) {
       // PlantUML Style Evolution “Available properties”. An element
       // color supplies the common shape and arrow layer. Specific role
       // properties keep their authored order within the style element.
@@ -1241,7 +1250,8 @@ export class TextPageStyles {
    * targets. The Arrow selector shares scalar paint with relationship
    * lines. Only a message uses end-relative caption alignment.
    * https://plantuml.com/style-evolution */
-  private assignArrowCss(field: string, key: string, value: string, origin: SourceLocation, selector: PartCssScope): void {
+  private assignArrowCss(field: string, key: string, value: string, origin: SourceLocation, selector: PartCssScope,
+    stylesheet: number, dark: boolean): void {
     const scopes: Omit<StyleSelector, 'target'>[] = (selector.families ?? [undefined]).flatMap(diagram =>
       (selector.stereotypes ?? [undefined]).map(stereotype => ({
         cascade: 'source-order',
@@ -1282,7 +1292,7 @@ export class TextPageStyles {
       return;
     }
     if (field === 'headcolor') {
-      this.assignArrowHead(value, origin, selector);
+      this.assignArrowHead(value, origin, { ...selector, stylesheet, ...(dark && { colorScheme: 'dark' }) });
       return;
     }
     if (!['linecolor', 'linethickness', 'linestyle'].includes(field)) {
@@ -1314,9 +1324,9 @@ export class TextPageStyles {
     }, paint, origin);
   }
 
-  private assignArrowHead(value: string, origin: SourceLocation, scope: Pick<PartCssScope, 'families' | 'stereotypes'>,
-    legacyQualified = false): void {
+  private assignArrowHead(value: string, origin: SourceLocation, scope: GraphHeadPaintScope, legacyQualified = false): void {
     if (this.options.sequence || this.options.timing) {
+      if (scope.colorScheme) return;
       this.warning('Arrow head color has no native effect in this diagram dialect.', origin,
         'Use ArrowHeadColor or CSS HeadColor on graph arrows; sequence and timing use their own line paints.');
     } else if (legacyQualified) {

@@ -37,6 +37,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Scheme-specific style rules](../examples/scheme-style-rules.json) select page and relationship paints together.
 [Compact dark media colors](../examples/source-media-colors.ink) share conditional page, title and relationship paint through the canonical model.
 [Shared structural element colors](../examples/structural-element-colors.ink) preserve the specific arrow paint across both schemes.
+[Conditional graph heads](../examples/media-graph-heads.ink) show captured ordinary and dark paint alongside a direct arrow color.
 
 See the [Class inputs](../examples/class.json) and [rendering example](../examples/class-svg.mjs).
 

@@ -54,6 +54,12 @@ its own line color in both schemes. Run
 `npm run examples -- structural-element-colors`.
 [Shared inspection colors](../examples/structural-element-colors.ink)
 
+Set `HeadColor` in a compact `arrow` rule to paint structural arrowheads.
+A following dark media value supplies the alternate ink. The connector
+captures these values at its source line. A direct arrow color owns
+both its shaft and its heads. Run `npm run examples -- media-graph-heads`.
+[Strait permit arrows](../examples/media-graph-heads.ink) · [PlantUML color syntax](https://plantuml.com/color)
+
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
 
