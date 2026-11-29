@@ -4,7 +4,7 @@ import type { DrawingSurface, Point } from './canvas.js';
 import { componentGutter, componentView, drawArtifact, drawComponent, stencilBodyPaint } from './component.js';
 import { descriptionInset, drawDescriptionProse, measureDescriptionProse } from './description-prose.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
-import { descriptionCircleRadius } from './interface-symbol.js';
+import { descriptionCircleCenter, descriptionCircleRadius } from './interface-symbol.js';
 import { polygonReception, type Rectangle } from './orthogonal-routing.js';
 import { ovalPadding } from './oval-description-layout.js';
 import { drawPeopleStencil, peopleStencil } from './people-stencil.js';
@@ -96,18 +96,12 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
       case 'cloud':
         canvas.outline(cloudOutline(placed), node.id, false, paint, placed);
         return;
+      case 'boundary':
       case 'circle':
+      case 'control':
+      case 'entity':
       case 'interface':
-        // PlantUML Deployment “Declaring element” gives both stencils
-        // a ball and an exterior caption. UML 2.5.1 §10.4.4 gives
-        // that glyph a Provided Interface meaning when it carries an
-        // Interface identity.
-        // https://plantuml.com/deployment-diagram
-        // https://www.omg.org/spec/UML/2.5.1/PDF
-        canvas.ellipse({ x: x + width / 2, y: y + descriptionCircleRadius },
-          2 * descriptionCircleRadius, 2 * descriptionCircleRadius, node.id, false,
-          { fill: paint?.background, fillStyle: paint?.fill });
-        return;
+        return drawCircularStencil(canvas, placed, shape, paint);
       case 'database':
         return drawDatabase(canvas, placed, paint);
       case 'queue':
@@ -170,6 +164,28 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
     const dividerY = y + headerHeight + (placed.descriptionProse?.height ?? 0);
     canvas.group(`data-state-region-header="${escapeXml(node.id)}"`, () =>
       canvas.line([{ x, y: dividerY }, { x: x + width, y: dividerY }], node.id + ':region-header'));
+  }
+}
+
+/** PlantUML Deployment “Declaring element” shows a shared ball with an
+ * exterior caption and a distinct mark for Boundary, Control and Entity.
+ * UML 2.5.1 §10.4.4 recognizes the ball as a Provided Interface when the
+ * canonical node carries that identity.
+ * https://plantuml.com/deployment-diagram
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+function drawCircularStencil(canvas: DrawingSurface, placed: PlacedNode,
+  shape: 'boundary' | 'circle' | 'control' | 'entity' | 'interface', paint?: FrameStyle): void {
+  const center = descriptionCircleCenter(placed);
+  const { x, y } = center;
+  const key = placed.node.id, diameter = 2 * descriptionCircleRadius;
+  canvas.ellipse(center, diameter, diameter, key, false, { fill: paint?.background, fillStyle: paint?.fill });
+  if (shape === 'boundary') {
+    canvas.line([{ x: x - 40, y: y - 14 }, { x: x - 40, y: y + 14 }], key + ':boundary');
+    canvas.line([{ x: x - 40, y }, { x: x - descriptionCircleRadius, y }], key + ':stem');
+  } else if (shape === 'control') {
+    canvas.line([{ x: x - 9, y: y - 10 }, { x: x + 2, y: y - 16 }, { x, y: y - 5 }], key + ':control');
+  } else if (shape === 'entity') {
+    canvas.line([{ x: x - descriptionCircleRadius, y: y + 20 }, { x: x + descriptionCircleRadius, y: y + 20 }], key + ':entity');
   }
 }
 

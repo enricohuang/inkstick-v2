@@ -17,7 +17,8 @@ export function interfaceSymbol(node: DiagramNode): InterfaceSymbol | undefined 
 }
 
 function isDescriptionCircle(node: DiagramNode): boolean {
-  return node.descriptionShape === 'circle' || node.descriptionShape === 'interface';
+  return node.descriptionShape === 'circle' || node.descriptionShape === 'interface' ||
+    node.descriptionShape === 'boundary' || node.descriptionShape === 'control' || node.descriptionShape === 'entity';
 }
 
 export function measureInterfaceSymbol(node: DiagramNode, caption: string, text: TextMetrics, labels: readonly string[] = []) {
@@ -30,8 +31,16 @@ export function measureInterfaceSymbol(node: DiagramNode, caption: string, text:
   };
 }
 
+export function descriptionCircleCenter(node: PlacedNode): Point {
+  // Boundary reserves space for its left stem. The route and the
+  // visible ball share the same center, offset from the caption.
+  const shift = node.node.descriptionShape === 'boundary' ? 10 : 0;
+  return { x: node.x + node.width / 2 + shift, y: node.y + descriptionCircleRadius };
+}
+
 function centerOf(node: PlacedNode): Point {
-  return { x: node.x + node.width / 2, y: node.y + (isDescriptionCircle(node.node) ? descriptionCircleRadius : centerOffset) };
+  return isDescriptionCircle(node.node) ? descriptionCircleCenter(node)
+    : { x: node.x + node.width / 2, y: node.y + centerOffset };
 }
 
 function fromCenter(center: Point, axis: Point, distance: number): Point {
@@ -90,7 +99,14 @@ export function fitInterfaceEnds(nodes: readonly PlacedNode[], edges: readonly P
     // The layout box includes the caption. Approach around that area from the
     // sides whenever a route enters below it, then attach to the visible ink.
     const below = side.y > 0;
-    if (below) side = { x: next.x >= center.x ? 1 : -1, y: 0 };
+    if (below) {
+      // The Boundary stem makes the ball asymmetric. Choose the escape
+      // side using the caption's center so a straight down link has a
+      // stable side even though its reception is shifted to the right.
+      const boundary = node.node.descriptionShape === 'boundary';
+      const split = boundary ? node.x + node.width / 2 - 1e-6 : center.x;
+      side = { x: next.x >= split ? 1 : -1, y: 0 };
+    }
     if (node.node.kind === 'required-interface') {
       node.interfaceOpening ??= { x: 0 - side.x, y: 0 - side.y };
       const opening = node.interfaceOpening;

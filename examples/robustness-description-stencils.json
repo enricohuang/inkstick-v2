@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "deployment",
+  "seed": 43,
+  "nodes": [
+    { "id": "counter", "kind": "group", "descriptionShape": "boundary", "label": "Receipt counter", "style": { "background": "#dbe8ef" } },
+    { "id": "check", "kind": "group", "descriptionShape": "control", "label": "Check the signature", "style": { "background": "#e9ead8" } },
+    { "id": "receipt", "kind": "group", "descriptionShape": "entity", "label": "Signed receipt", "style": { "background": "#efe2d9" } },
+    { "id": "archive", "kind": "package", "descriptionShape": "package", "label": "Record archive" }
+  ],
+  "edges": [
+    { "from": "counter", "to": "check", "kind": "view-connection", "navigation": "target", "layout": { "direction": "right" } },
+    { "from": "check", "to": "receipt", "kind": "view-connection", "navigation": "target", "layout": { "direction": "right" } },
+    { "from": "receipt", "to": "archive", "kind": "view-connection", "navigation": "target", "layout": { "direction": "right" } }
+  ]
+}

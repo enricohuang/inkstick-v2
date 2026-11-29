@@ -1,8 +1,8 @@
 import type { NodeKind } from './model.js';
 
 export const descriptionShapes = [
-  'action', 'actor', 'actor-business', 'agent', 'artifact', 'card', 'circle', 'cloud',
-  'component', 'database', 'file', 'folder', 'frame', 'hexagon', 'interface', 'label',
+  'action', 'actor', 'actor-business', 'agent', 'artifact', 'boundary', 'card', 'circle', 'cloud',
+  'component', 'control', 'database', 'entity', 'file', 'folder', 'frame', 'hexagon', 'interface', 'label',
   'node', 'package', 'person', 'process', 'queue', 'rectangle', 'stack', 'storage',
   'usecase', 'usecase-business',
 ] as const;
@@ -25,11 +25,14 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   'actor-business': { keyword: 'actor/', kind: 'actor', nestable: false, externalLabel: true },
   agent: { keyword: 'agent', kind: 'group', nestable: false },
   artifact: { keyword: 'artifact', kind: 'artifact', nestable: true },
+  boundary: { keyword: 'boundary', kind: 'group', nestable: false, externalLabel: true },
   card: { keyword: 'card', kind: 'group', nestable: true },
   circle: { keyword: 'circle', kind: 'group', nestable: false, externalLabel: true },
   cloud: { keyword: 'cloud', kind: 'group', nestable: true },
   component: { keyword: 'component', kind: 'component', nestable: true },
+  control: { keyword: 'control', kind: 'group', nestable: false, externalLabel: true },
   database: { keyword: 'database', kind: 'group', nestable: true },
+  entity: { keyword: 'entity', kind: 'group', nestable: false, externalLabel: true },
   file: { keyword: 'file', kind: 'group', nestable: true },
   folder: { keyword: 'folder', kind: 'group', nestable: true },
   frame: { keyword: 'frame', kind: 'group', nestable: true },
