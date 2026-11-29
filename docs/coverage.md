@@ -276,6 +276,9 @@ read the marker and its color from a stereotype group's opening prefix.
 [Class](../examples/class-stereotype-delimiters.json) and
 [Sequence](../examples/sequence-stereotype-delimiters.json) captions take
 a diagram-wide default delimiter and can specify individual overrides.
+[Compact Class](../examples/class-guillemets-source.ink) and
+[compact Sequence](../examples/sequence-guillemets-source.ink) set the default
+with the global `skinparam guillemet` property.
 [Compact participant stereotypes](../examples/sequence-participant-stereotypes-source.ink)
 read ordered `<<name>>` caption groups before rank and owner links.
 [Compact stereotype view controls](../examples/sequence-stereotype-controls-source.ink)

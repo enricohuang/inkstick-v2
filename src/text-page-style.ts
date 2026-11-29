@@ -6,7 +6,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type Diagram, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -24,7 +24,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -144,6 +144,7 @@ export class TextPageStyles {
   private readonly border: TextPageBorder;
   private readonly svg: SvgExportOptions = {};
   private readonly linkOptions: HyperlinkOptions = {};
+  private stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
   private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
   private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
   private topUrlOrigin?: SourceLocation;
@@ -247,15 +248,19 @@ export class TextPageStyles {
       this.error = this.border.error;
       return consumed;
     }
+    const key = match[1]!.toLowerCase();
     const value = match[3];
     const valueColumn = value ? match.indices![3]![0] : statement.length;
     const valueLocation = { ...location, column: location.column + valueColumn };
     if (!value) {
-      this.error = match[1]!.toLowerCase() === 'defaultfontname' ? this.missingFont(location)
-        : this.syntax('A skinparam property needs a value; blocks need separate closing lines.', valueLocation);
+      const message = 'A skinparam property needs a value; blocks need separate closing lines.';
+      if (key === 'defaultfontname') this.error = this.missingFont(location);
+      else if (key === 'guillemet') this.error = this.syntax(message, location,
+        'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
+      else this.error = this.syntax(message, valueLocation);
       return true;
     }
-    return this.assignLegacyPageProperty(match[1]!.toLowerCase(), value, location, valueLocation, Boolean(match[2]));
+    return this.assignLegacyPageProperty(key, value, location, valueLocation, Boolean(match[2]));
   }
 
   /** PlantUML SVG, “Specific Skin Parameters for SVG”. Dimension style
@@ -355,6 +360,19 @@ export class TextPageStyles {
       }
     } else if (key === 'margin') {
       this.warning('Skinparam margin has no native box-spacing effect in this scope.', valueLocation);
+    } else if (key === 'guillemet') {
+      // PlantUML Sequence, “Stereotypes and Spots”. The final global
+      // setting applies to all captions, including earlier declarations.
+      // https://plantuml.com/sequence-diagram
+      if (qualified) {
+        this.warning('Stereotype-qualified guillemet has no native effect; use the global property.', location);
+      } else {
+        const setting = value.toLowerCase();
+        this.stereotypeDelimiters = setting === 'false' ? 'angle' : 'guillemet';
+        this.map.stereotypeDelimiters = location;
+        if (setting !== 'true' && setting !== 'false')
+          this.warning('This guillemet value uses the native true fallback. Use true or false explicitly.', location);
+      }
     } else if (key === 'backgroundcolor') {
       // A qualified background still validates its token. The sheet has no
       // stereotype to match, so only unqualified paint enters its cascade.
@@ -558,6 +576,7 @@ export class TextPageStyles {
 
   finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions): {
     styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
+    stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
   } {
     const border = this.border.finish();
     this.error = this.border.error;
@@ -572,6 +591,7 @@ export class TextPageStyles {
       ...(border && { pageStyle: { border } }),
       ...(exportOptions && { exportOptions }),
       ...(Object.keys(this.linkOptions).length && { linkOptions: this.linkOptions }),
+      ...(this.stereotypeDelimiters && { stereotypeDelimiters: this.stereotypeDelimiters }),
     };
   }
 

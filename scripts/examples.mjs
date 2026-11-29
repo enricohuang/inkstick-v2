@@ -161,6 +161,8 @@ const examples = new Map([
   ['sequence-participant-spots-source', 'sequence-participant-spots-source.ink'],
   ['class-stereotype-delimiters', 'class-stereotype-delimiters.json'],
   ['sequence-stereotype-delimiters', 'sequence-stereotype-delimiters.json'],
+  ['class-guillemets-source', 'class-guillemets-source.ink'],
+  ['sequence-guillemets-source', 'sequence-guillemets-source.ink'],
   ['sequence-participant-stereotypes-source', 'sequence-participant-stereotypes-source.ink'],
   ['sequence-stereotype-controls-source', 'sequence-stereotype-controls-source.ink'],
   ['sequence-receive-rows', 'sequence-receive-rows.json'],

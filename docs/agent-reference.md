@@ -741,6 +741,12 @@ An individual tag's `delimiters` can choose its own display. Run
 `npm run examples -- class-stereotype-delimiters sequence-stereotype-delimiters`.
 [Class example](../examples/class-stereotype-delimiters.json) · [Sequence example](../examples/sequence-stereotype-delimiters.json) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
 
+Write `skinparam guillemet false` for default angle delimiters in compact
+source. The final global setting also applies to participants and nodes
+declared earlier. Use `true` for guillemets. Run
+`npm run examples -- class-guillemets-source sequence-guillemets-source`.
+[Compact Class example](../examples/class-guillemets-source.ink) · [Compact Sequence example](../examples/sequence-guillemets-source.ink) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
+
 Write `participant Register <<ledger>> <<receiver>>` for stereotype
 captions in compact source. Place the groups before an `order` modifier
 or owner URL. Run `npm run examples -- sequence-participant-stereotypes-source`.
