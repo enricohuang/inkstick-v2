@@ -473,6 +473,8 @@ join circles and crosses to measured shafts while preserving both MessageEnds.
 select both heads on one Message and preserve the authored endpoint and head locations.
 [Compact Sequence half heads](../examples/sequence-half-heads-source.ink)
 resolve slash and backslash tokens to their measured upper or lower wings.
+[Compact Sequence message decorations](../examples/sequence-message-decorations-source.ink)
+attach `o` and `x` to semantic message ends while retaining participant names.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

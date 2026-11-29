@@ -1016,6 +1016,12 @@ Repeat the same slash to draw an open wing. Run
 `npm run examples -- sequence-half-heads-source`.
 [Compact Sequence half heads](../examples/sequence-half-heads-source.ink) · [PlantUML Sequence arrow styles](https://plantuml.com/sequence-diagram)
 
+Write `Desk o-> Tray` for a circle on the sending end and `Desk ->x Tray`
+for a cross on the receiving end. The same letters work with left-pointing,
+two-headed and half-headed arrows. A letter within a participant name stays
+part of that name. Run `npm run examples -- sequence-message-decorations-source`.
+[Compact Sequence message decorations](../examples/sequence-message-decorations-source.ink) · [PlantUML Sequence arrow styles](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
