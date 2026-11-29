@@ -2318,6 +2318,9 @@
                 ],
                 "additionalProperties": false
               },
+              "spotStyle": {
+                "$ref": "#/$defs/SpotStyle"
+              },
               "style": {
                 "type": "object",
                 "properties": {

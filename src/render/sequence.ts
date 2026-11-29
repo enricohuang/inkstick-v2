@@ -10,6 +10,7 @@ import { getDiagramRenderingBackend, type RendererName, type RenderOptions } fro
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { documentPaletteStroke } from './document-frame.js';
+import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPalette } from './sequence-participant-head.js';
@@ -44,6 +45,7 @@ interface Lifeline {
   width: number;
   headerY: number;
   headerHeight: number;
+  spotMetrics?: SpotMetrics;
   label: string[];
   captionRows?: CaptionRow[];
   stereotypes?: string[];
@@ -222,9 +224,14 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     const { participant, executionStyle } = projectStyles ? styleSequenceParticipant(authored, rules) : { participant: authored };
     if (executionStyle) executionDefaults.set(participant.id, executionStyle);
     const spot = showStereotypes && participant.spot;
-    // Reserve a column inside the wrap limit as well as the extra measured
-    // width. A long caption can wrap sooner with a visible spot.
-    const wrapWidth = spot ? 180 : 210;
+    const spotMetrics = spot && participant.spotStyle ? measureSpot(spot, participant.spotStyle, text) : undefined;
+    // PlantUML Sequence “Stereotypes and Spots”. Reserve the measured
+    // spot inside the wrap limit, beside the whole caption. UML 2.5.1
+    // §17.3.4.1 keeps the Lifeline's identity independent of its mark.
+    // https://plantuml.com/sequence-diagram
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const spotWidth = spotMetrics?.reserve ?? (spot ? spotCaptionWidth : 0);
+    const wrapWidth = Math.max(20, 210 - spotWidth);
     const captions = measureCaptionRows(participant.label ?? participant.id, wrapWidth, text);
     const label = captions.map(row => row.text);
     // PlantUML Sequence, “Stereotypes and Spots”. Measure each visible
@@ -237,13 +244,14 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
       ))
       : [];
     const head = sequenceHeadGeometry[participant.kind];
-    const padding = 30 + head.widthPadding + (spot ? spotCaptionWidth : 0);
+    const padding = 30 + head.widthPadding + spotWidth;
     const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + padding),
       ...stereotypes.map(row => (row.width ?? text.measure(row.text, stereotypeSize)) + padding));
     const headerY = firstHeaderY;
-    const headerHeight = captionRowsHeight(captions) + captionRowsHeight(stereotypes) + head.heightPadding;
+    const headerHeight = Math.max(captionRowsHeight(captions) + captionRowsHeight(stereotypes), spotMetrics?.height ?? 0) + head.heightPadding;
     return {
       participant, width, headerY, headerHeight, label, x: 0, start: headerY + headerHeight, end: 0,
+      ...(spotMetrics && { spotMetrics }),
       ...(captions.some(row => row.height !== undefined) && { captionRows: captions }),
       ...(stereotypes.length && { stereotypes: stereotypes.map(row => row.text) }),
       ...(stereotypes.some(row => row.height !== undefined) && { stereotypeRows: stereotypes }),
@@ -881,12 +889,18 @@ function participantHeader(
     if (line.stereotypePosition === 'bottom') stereotypeTop += captionHeight;
     else captionTop += stereotypeHeight;
     const spot = showStereotypes ? line.participant.spot : undefined;
-    const center = line.x + head.captionOffsetX + (spot ? spotCaptionShift : 0);
+    const center = line.x + head.captionOffsetX + (line.spotMetrics ? line.spotMetrics.reserve / 2 : spot ? spotCaptionShift : 0);
     const alignment = line.participant.style?.text?.alignment ?? 'center';
     const x = alignment === 'center' ? center : captionAnchor(center,
       Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
     canvas.withLinkSurface(surface, () => {
-      if (spot) {
+      if (spot && line.spotMetrics) {
+        const metrics = line.spotMetrics;
+        const marker = { x: area.x + 11 + metrics.width / 2,
+          y: captionStart + Math.max(captionHeight + stereotypeHeight, metrics.height) / 2 };
+        drawSpot(canvas, spot, { color: palette.stroke,
+          ...line.participant.spotStyle }, metrics, marker.x, marker.y, `${key}:spot`);
+      } else if (spot) {
         // Center the spot beside the complete caption block so changing
         // stereotype placement leaves it aligned. Keep the Lifeline on x.
         const marker = { x: area.x + 22, y: captionStart + 1 + (captionHeight + stereotypeHeight) / 2 };

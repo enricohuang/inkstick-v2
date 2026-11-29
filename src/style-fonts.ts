@@ -1,7 +1,8 @@
-import type { DiagramInput, EdgeOptions, NodeOptions, TextStyle } from './model.js';
+import type { DiagramInput, EdgeOptions, NodeOptions, Participant, TextStyle } from './model.js';
 
 type FontStyles = Pick<DiagramInput, 'titleStyle' | 'header' | 'footer' | 'caption' | 'legend' | 'notices' | 'styleRules'> & {
   nodes?: readonly NodeOptions[];
+  participants?: readonly Pick<Participant, 'spotStyle'>[];
   edges?: readonly EdgeOptions[];
 };
 
@@ -27,6 +28,9 @@ export function* styleFontSlots(diagram: FontStyles): Generator<{ style: TextSty
     for (const [portIndex, port] of (node.ports ?? []).entries()) {
       if (port.style?.text) yield { style: port.style.text, path: `nodes.${index}.ports.${portIndex}.style.text.font` };
     }
+  }
+  for (const [index, participant] of (diagram.participants ?? []).entries()) {
+    if (participant.spotStyle?.text) yield { style: participant.spotStyle.text, path: `participants.${index}.spotStyle.text.font` };
   }
   for (const [index, edge] of (diagram.edges ?? []).entries()) {
     if (edge.style?.text) yield { style: edge.style.text, path: `edges.${index}.style.text.font` };

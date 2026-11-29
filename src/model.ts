@@ -553,6 +553,7 @@ export const ParticipantSchema = z.strictObject({
   order: z.number().int().min(-2147483647).max(2147483647).optional(),
   stereotypes: z.array(StereotypeSchema).min(1).optional(),
   spot: SpotSchema.optional(),
+  spotStyle: SpotStyleSchema.optional(),
   style: sequenceCaptionStyle.optional(),
   lifelineStyle: StrokeStyleSchema.optional(),
   lifelineDelayStyle: StrokeStyleSchema.optional(),

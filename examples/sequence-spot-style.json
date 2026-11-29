@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 57,
+  "view": { "stereotypePosition": "bottom" },
+  "participants": [
+    { "id": "Clerk", "label": "Dispatch operations reviewer", "stereotypes": ["verified"],
+      "spot": { "label": "R", "color": "#e2ebcc" },
+      "spotStyle": { "radius": 21, "width": 3, "color": "#41655e", "fill": "dots", "text": { "size": 22 } } },
+    { "id": "Archive", "label": "Receipt archive",
+      "spot": { "label": "A", "color": "#efe4cc" },
+      "spotStyle": { "radius": 0, "text": { "color": "#825833" } } }
+  ],
+  "events": [
+    { "type": "message", "from": "Clerk", "to": "Archive", "label": "request the signed receipt" },
+    { "type": "message", "from": "Archive", "to": "Clerk", "kind": "reply", "label": "return the record" }
+  ]
+}

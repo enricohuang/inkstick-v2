@@ -354,6 +354,11 @@ The heading reserves space for the widest mark or ring. Run
 `npm run examples -- classifier-spot-style`.
 [Canonical spot paint example](../examples/classifier-spot-style.json)
 
+Sequence participants can use the same `spotStyle` field. The measured
+mark and caption share space in each heading and footbox. Run
+`npm run examples -- sequence-spot-style`.
+[Participant spot styles](../examples/sequence-spot-style.json) · [PlantUML Stereotypes and Spots](https://plantuml.com/sequence-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

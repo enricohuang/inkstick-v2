@@ -206,6 +206,8 @@ shows the native boxes with members and retained Class and Interface roles.
 show the native custom glyphs, authored colors and ordered captions.
 [Classifier spot styles](../examples/classifier-spot-style.json)
 show reserved header geometry and independently authored ring and glyph paint.
+[Sequence spot styles](../examples/sequence-spot-style.json)
+show measured marks in participant headings and footboxes.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.
