@@ -137,7 +137,11 @@ export function validateModel(input: unknown): ValidationResult {
       if (node.container && !description.nestable)
         add('container-owner', `${nodePath}.container`, 'This element cannot declare a containment scope.',
           'Use a package, component, ordinary State or nestable structural stencil; compact symbols and maps remain leaves.');
-      if ((node.kind !== 'group' && node.kind !== description.kind) || !backend.allowsEdge(diagram.type, 'view-connection'))
+      // UML 2.5.1 §19.4.4 gives Device and ExecutionEnvironment the same
+      // Node silhouette with distinct keywords and semantic identities.
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      const deploymentNode = node.descriptionShape === 'node' && node.kind === 'execution-environment';
+      if ((node.kind !== 'group' && node.kind !== description.kind && !deploymentNode) || !backend.allowsEdge(diagram.type, 'view-connection'))
         add('description-shape-owner', path, 'Structural stencils require an explicit UML identity or an opaque group in a structural graph.',
           'Use description(shape,id,label,options), or group presentation without claiming a UML metaclass.');
       if (node.classifierSymbol || node.objectNotation || node.templateParameters)

@@ -202,6 +202,13 @@ a `package` can hold these stencils while keeping its namespace identity.
 Run `npm run examples -- folded-description-source`.
 [Folded source example](../examples/folded-description-source.ink) · [PlantUML packages and nested elements](https://plantuml.com/deployment-diagram)
 
+Use `descriptionShape` values `action`, `process`, `hexagon` and `node`
+for structural stencils. Action, Process and Hexagon use visual groups.
+The Node silhouette can represent a Device or ExecutionEnvironment. A
+connector to the Process recess attaches inside the left edge of its
+bounding box. Run `npm run examples -- polygonal-description-stencils`.
+[Polygonal stencils example](../examples/polygonal-description-stencils.json) · [PlantUML structural shapes](https://plantuml.com/deployment-diagram) · [OMG UML 2.5.1 §19.4.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

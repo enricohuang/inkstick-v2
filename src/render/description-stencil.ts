@@ -8,10 +8,12 @@ import { formatStereotypeLabel } from './stereotype-label.js';
 import { drawStyledCaption } from './styled-caption.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 
+const proseInset = (shape: DescriptionShape) => ['action', 'hexagon', 'process'].includes(shape) ? 36 : descriptionInset;
+
 export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionShape, text: TextMetrics,
   delimiters: GraphDiagram['stereotypeDelimiters']) {
   const style = componentView(node);
-  const tallHeader = ['artifact', 'folder', 'package'].includes(shape) || shape === 'component' && (style === undefined || style === 'uml2');
+  const tallHeader = ['artifact', 'folder', 'node', 'package'].includes(shape) || shape === 'component' && (style === undefined || style === 'uml2');
   const top = tallHeader ? 42 : 20;
   const lines = [
     ...(node.stereotypes ?? (node.stereotype ? [node.stereotype] : [])).map(value => formatStereotypeLabel(value, delimiters)),
@@ -22,7 +24,7 @@ export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionS
   const headerWidth = Math.max(0, ...header.map(row => row.width ?? text.measure(row.text)));
   const headerHeight = header.reduce((height, row) => height + (row.height ?? LINE_HEIGHT), top + 12);
   const prose = node.descriptionSections && measureDescriptionProse(node.descriptionSections, text);
-  const width = Math.max(144, Math.max(headerWidth, prose?.width ?? 0) + 2 * descriptionInset) +
+  const width = Math.max(144, Math.max(headerWidth, prose?.width ?? 0) + 2 * proseInset(shape)) +
     (style === 'uml1' ? componentGutter : 0);
   // An explicitly empty scope has the same header and interior
   // clearance as a scope whose children are placed by graph layout.
@@ -54,6 +56,20 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
         canvas.group(`data-description-fold="${shape}"`, () => canvas.line(fold, node.id + ':fold'));
         return;
       }
+      case 'action':
+      case 'hexagon':
+      case 'node':
+      case 'process':
+        canvas.outline(angledOutline(shape, placed), node.id, false, paint, placed);
+        if (shape === 'node') {
+          canvas.group('data-description-node-faces="true"', () => {
+            const right = x + width;
+            const shoulder = { x: right - nodeBevel, y: y + nodeBevel };
+            canvas.line([{ x, y: shoulder.y }, shoulder, { x: right, y }], node.id + ':roof');
+            canvas.line([shoulder, { x: shoulder.x, y: y + height }], node.id + ':side');
+          });
+        }
+        return;
       case 'frame':
       case 'rectangle': canvas.rectangle(x, y, width, height, node.id, false, paint);
     }
@@ -75,7 +91,7 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
     top += row.height ?? LINE_HEIGHT;
   }
   if (placed.descriptionProse) drawDescriptionProse(canvas, placed.descriptionProse, node.id,
-    left + descriptionInset, x + width - descriptionInset, y + headerHeight);
+    left + proseInset(shape), x + width - proseInset(shape), y + headerHeight);
   if (node.regionLayout) {
     // UML 2.5.1 §14.2.4.4.1 separates the State header and its Regions.
     // A visual frame can present those same Regions below its heading.
@@ -113,12 +129,38 @@ function foldedOutline(shape: FoldedShape, { x, y, width, height }: Rectangle): 
   };
 }
 
+type AngledShape = Extract<DescriptionShape, 'action' | 'hexagon' | 'node' | 'process'>;
+const nodeBevel = 16;
+
+/** PlantUML Deployment “Declaring element” shows Action, Process and
+ * Hexagon as shape choices in a structural view. Process has a notch
+ * even on its receiving side. Node faces follow UML 2.5.1 §19.4.4.
+ * https://plantuml.com/deployment-diagram
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+function angledOutline(shape: AngledShape, { x, y, width, height }: Rectangle): Point[] {
+  const right = x + width, bottom = y + height, middle = y + height / 2;
+  if (shape === 'node') return [
+    { x, y: y + nodeBevel }, { x: x + nodeBevel, y }, { x: right, y },
+    { x: right, y: bottom - nodeBevel }, { x: right - nodeBevel, y: bottom }, { x, y: bottom },
+  ];
+  const cut = Math.min(20, width / 5);
+  const left = shape === 'hexagon' ? x + cut : x;
+  const outline = [
+    { x: left, y }, { x: right - cut, y }, { x: right, y: middle },
+    { x: right - cut, y: bottom }, { x: left, y: bottom },
+  ];
+  if (shape === 'hexagon' || shape === 'process') outline.push({ x: shape === 'hexagon' ? x : x + cut, y: middle });
+  return outline;
+}
+
 export function fitDescriptionEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
   const outlines = new Map<string, Point[]>();
   for (const node of nodes) {
     const shape = node.node.descriptionShape;
     if (shape === 'file' || shape === 'folder' || shape === 'package')
       outlines.set(node.node.id, foldedOutline(shape, node).outline);
+    else if (shape === 'action' || shape === 'hexagon' || shape === 'node' || shape === 'process')
+      outlines.set(node.node.id, angledOutline(shape, node));
   }
   if (!outlines.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {

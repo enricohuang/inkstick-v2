@@ -1,6 +1,9 @@
 import type { NodeKind } from './model.js';
 
-export const descriptionShapes = ['agent', 'artifact', 'card', 'component', 'file', 'folder', 'frame', 'label', 'package', 'rectangle'] as const;
+export const descriptionShapes = [
+  'action', 'agent', 'artifact', 'card', 'component', 'file', 'folder', 'frame',
+  'hexagon', 'label', 'node', 'package', 'process', 'rectangle',
+] as const;
 export type DescriptionShape = typeof descriptionShapes[number];
 
 export interface DescriptionShapeDefinition {
@@ -14,6 +17,7 @@ export interface DescriptionShapeDefinition {
  * supplies any UML identity regardless of its silhouette.
  * https://plantuml.com/deployment-diagram */
 export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionShapeDefinition> = {
+  action: { keyword: 'action', kind: 'group', nestable: true },
   agent: { keyword: 'agent', kind: 'group', nestable: false },
   artifact: { keyword: 'artifact', kind: 'artifact', nestable: true },
   card: { keyword: 'card', kind: 'group', nestable: true },
@@ -21,7 +25,10 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   file: { keyword: 'file', kind: 'group', nestable: true },
   folder: { keyword: 'folder', kind: 'group', nestable: true },
   frame: { keyword: 'frame', kind: 'group', nestable: true },
+  hexagon: { keyword: 'hexagon', kind: 'group', nestable: true },
   label: { keyword: 'label', kind: 'group', nestable: false },
+  node: { keyword: 'node', kind: 'device', nestable: true },
   package: { keyword: 'package', kind: 'package', nestable: true },
+  process: { keyword: 'process', kind: 'group', nestable: true },
   rectangle: { keyword: 'rectangle', kind: 'group', nestable: true },
 };

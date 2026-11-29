@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "deployment",
+  "nodes": [
+    { "id": "intake", "kind": "group", "descriptionShape": "action", "label": "Collect the receipt", "style": { "background": "#d9e7f3" } },
+    { "id": "audit", "kind": "group", "descriptionShape": "process", "label": "Check the signature",
+      "descriptionSections": [{ "separator": "solid", "rows": ["Save the comparison record"] }] },
+    { "id": "handoff", "kind": "group", "descriptionShape": "hexagon", "label": "Approved handoff" },
+    { "id": "archive", "kind": "device", "descriptionShape": "node", "label": "Dispatch archive" },
+    { "id": "register", "kind": "execution-environment", "descriptionShape": "node", "label": "Receipt register",
+      "stereotype": "executionEnvironment", "parent": "archive", "style": { "background": "#d8e7d4", "fill": "hachure" } }
+  ],
+  "edges": [
+    { "from": "intake", "to": "audit", "kind": "view-connection", "navigation": "target", "layout": { "direction": "right" } },
+    { "from": "audit", "to": "handoff", "kind": "view-connection", "navigation": "target", "layout": { "direction": "right" } },
+    { "from": "handoff", "to": "archive", "kind": "view-connection", "navigation": "target", "layout": { "direction": "right" } }
+  ]
+}

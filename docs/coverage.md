@@ -119,6 +119,8 @@ show frame tabs, rounded cards, transparent labels and nested groups.
 show tab shoulders, fold lines and nested Package identity.
 [File, Folder and Package source](../examples/folded-description-source.ink)
 shows quoted aliases and nested scopes with a graphical link.
+[Polygonal description stencils](../examples/polygonal-description-stencils.json)
+show structural Action, Process, Hexagon, and typed Deployment Nodes.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

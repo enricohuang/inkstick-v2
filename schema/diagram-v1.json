@@ -325,6 +325,7 @@
               "descriptionShape": {
                 "type": "string",
                 "enum": [
+                  "action",
                   "agent",
                   "artifact",
                   "card",
@@ -332,8 +333,11 @@
                   "file",
                   "folder",
                   "frame",
+                  "hexagon",
                   "label",
+                  "node",
                   "package",
+                  "process",
                   "rectangle"
                 ]
               },
