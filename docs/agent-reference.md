@@ -955,6 +955,13 @@ precede their messages. Durations use the sending rows, and overlapping
 labels reserve additional columns. Run `npm run examples -- sequence-durations`.
 [Sequence durations](../examples/sequence-durations.json) · [PlantUML Sequence anchors and duration](https://plantuml.com/sequence-diagram)
 
+Set `style` on a duration or pass it as the fourth builder argument.
+Stroke width and dash lengths apply to the caps, stem, tips and page
+continuation marks. Use `style.text` to choose the caption's font, ink,
+wrap width and alignment within the measured column. Run
+`npm run examples -- sequence-duration-appearance`.
+[Sequence duration appearance](../examples/sequence-duration-appearance.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

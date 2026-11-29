@@ -512,6 +512,7 @@ export type Message = z.infer<typeof MessageSchema>;
 /** A presentation interval between two authored message sending rows. */
 export const SequenceDurationSchema = z.strictObject({
   type: z.literal('duration'), from: SequenceAnchorNameSchema, to: SequenceAnchorNameSchema, label: text.default(''),
+  style: StyleSchema.omit({ strokeGradient: true, padding: true, margin: true }).optional(),
 }).meta({ id: 'SequenceDuration' });
 export type SequenceDuration = z.infer<typeof SequenceDurationSchema>;
 export const fragmentOperators = [

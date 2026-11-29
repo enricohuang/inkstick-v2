@@ -1028,7 +1028,7 @@ export function paintSequence(
     });
     layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index));
     drawRows(canvas, layout, text, renderer);
-    layout.durations?.forEach((duration, index) => drawSequenceDuration(canvas, duration, duration.index ?? index));
+    layout.durations?.forEach((duration, index) => drawSequenceDuration(canvas, duration, duration.index ?? index, renderer));
     for (const [participantIndex, line] of layout.lifelines.entries()) {
       const id = escapeXml(line.participant.id);
       const color = sequenceParticipantColor(participantIndex);

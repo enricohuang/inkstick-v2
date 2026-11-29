@@ -453,6 +453,8 @@ merge shared rules, participant paint and the opening event across pages.
 lower CSS roles and legacy aliases into stroke, caption and execution rules.
 [Sequence durations](../examples/sequence-durations.json) use named
 message send rows, measured interval columns and logical-page continuation.
+[Sequence duration appearance](../examples/sequence-duration-appearance.json)
+sets caption typography independently from the interval stroke.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

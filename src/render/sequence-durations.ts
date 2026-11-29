@@ -1,12 +1,17 @@
-import type { SequenceDuration, SequenceEvent } from '../model.js';
+import type { PageBorder, SequenceDuration, SequenceEvent } from '../model.js';
 import type { SequenceAnchorIndex } from '../sequence-controls.js';
-import type { DrawingSurface } from './canvas.js';
-import { captionRowsHeight, escapeXml, LINE_HEIGHT, measureCaptionRows, type CaptionRow, type TextMetrics } from './text.js';
+import type { RendererName } from './backend.js';
+import type { DrawingSurface, Point } from './canvas.js';
+import { pageBorderDash } from './page-border.js';
+import { measureSequenceCaption } from './sequence-caption.js';
+import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
+import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
+import { excalidrawStrokePattern } from './vendor/excalidraw.js';
 
 const fontSize = 15;
 interface DurationCaption {
   event: SequenceDuration;
-  captions: CaptionRow[];
+  captions: StyledCaptionRow[];
   lines: string[];
   labelWidth: number;
   labelHeight: number;
@@ -31,7 +36,7 @@ export interface DurationAnnotation extends DurationCaption {
 export function measureSequenceDurations(index: SequenceAnchorIndex, text: TextMetrics, label: (event: SequenceDuration) => string): DurationCaption[] {
   return index.durations.flatMap(({ event }) => {
     if (!index.anchors.has(event.from) || !index.anchors.has(event.to)) return [];
-    const captions = measureCaptionRows(label(event), 230, text, fontSize);
+    const captions = measureSequenceCaption(label(event), 230, text, fontSize, event.style?.text);
     return [{ event, captions, lines: captions.map(row => row.text),
       labelWidth: Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, fontSize))),
       labelHeight: captionRowsHeight(captions) }];
@@ -74,28 +79,47 @@ export function placeSequenceDurations(
   return { durations, width: columns.length ? width + 24 : width };
 }
 
-export function drawSequenceDuration(canvas: DrawingSurface, duration: DurationAnnotation, index: number): void {
+function durationStroke(style: SequenceDuration['style'], renderer: RendererName): PageBorder | undefined {
+  if (!style) return;
+  const { color, line, roughness, width } = style;
+  const pattern = pageBorderDash(style);
+  const defaultWidth = renderer === 'excalidraw' ? 2 : pattern ? 1.8 : 1.6;
+  const base = width ?? (line === 'bold' ? 4 : defaultWidth);
+  // Excalidraw's named pattern uses the pen width before its default
+  // dash adjustment. Explicit widths and arrays retain their authored units.
+  const dash = pattern && renderer === 'excalidraw' && !style.dash
+    ? excalidrawStrokePattern(line === 'dotted', base) : pattern;
+  return { color, roughness, dash, width: width ?? (renderer === 'excalidraw' && dash ? base + 0.5 : base) };
+}
+
+export function drawSequenceDuration(canvas: DrawingSurface, duration: DurationAnnotation, index: number, renderer: RendererName): void {
   const { event, x, fromY, toY, continuedFrom, continuedTo } = duration;
   const key = 'sequence-duration-' + index;
+  const stroke = durationStroke(event.style, renderer);
+  const line = (points: Point[], side: string) => {
+    if (stroke?.width !== 0) canvas.line(points, key + ':' + side, false, stroke);
+  };
   canvas.group(`data-duration="${escapeXml(event.from)}:${escapeXml(event.to)}"`, () => {
-    if (!continuedFrom) canvas.line([{ x: x - 7, y: fromY }, { x: x + 7, y: fromY }], key + ':from-cap');
+    if (!continuedFrom) line([{ x: x - 7, y: fromY }, { x: x + 7, y: fromY }], 'from-cap');
     if (fromY !== toY) {
-      if (!continuedTo) canvas.line([{ x: x - 7, y: toY }, { x: x + 7, y: toY }], key + ':to-cap');
-      canvas.line([{ x, y: fromY }, { x, y: toY }], key + ':stem');
+      if (!continuedTo) line([{ x: x - 7, y: toY }, { x: x + 7, y: toY }], 'to-cap');
+      line([{ x, y: fromY }, { x, y: toY }], 'stem');
       const head = Math.min(9, Math.abs(toY - fromY) / 3);
       const direction = Math.sign(toY - fromY);
       for (const [end, toward, continued, side] of [
         [fromY, direction, continuedFrom, 'from'], [toY, -direction, continuedTo, 'to'],
       ] as const) if (!continued) {
         const shoulder = end + toward * head;
-        canvas.line([{ x: x - head / 2, y: shoulder }, { x, y: end }, { x: x + head / 2, y: shoulder }], key + ':' + side + '-tip');
+        line([{ x: x - head / 2, y: shoulder }, { x, y: end }, { x: x + head / 2, y: shoulder }], side + '-tip');
       }
     }
     for (const [end, continued, side] of [[fromY, continuedFrom, 'from'], [toY, continuedTo, 'to']] as const)
-      if (continued) canvas.line([{ x: x - 4, y: end - 3 }, { x: x + 4, y: end + 3 }], key + ':' + side + '-continuation');
+      if (continued) line([{ x: x - 4, y: end - 3 }, { x: x + 4, y: end + 3 }], side + '-continuation');
     let top = duration.labelY;
+    const left = x + 12;
     for (const row of duration.captions) {
-      canvas.text(row.text, x + 12, top, fontSize, 'left', { structured: row.structured });
+      if (row.appearance) drawStyledCaption(canvas, row, left, left + duration.labelWidth, top, 'left');
+      else canvas.text(row.text, left, top, fontSize, 'left', { structured: row.structured });
       top += row.height ?? LINE_HEIGHT;
     }
   });
