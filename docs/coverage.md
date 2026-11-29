@@ -94,7 +94,9 @@ show source-time capture of shaft colors, width and dash patterns.
 [Graph inline shaft options](../examples/graph-inline-shafts.ink) show
 bracketed color, line, width and hidden placement constraints.
 [Graph link paint](../examples/graph-link-paint.ink) shows compact paint
-suffixes for independent scalar shaft and caption ink.'
+suffixes for independent scalar shaft and caption ink.
+[Graph parallel arrows](../examples/graph-parallel-arrows.json) show
+width-aware slots, per-shaft paint and endpoint controls on one edge.'
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,

@@ -124,6 +124,14 @@ paint first, then its optional URL and the `<<style>>` groups.
 Run `npm run examples -- graph-link-paint`.
 [Graph link paint](../examples/graph-link-paint.ink) · [PlantUML inline relation style](https://plantuml.com/class-diagram)
 
+Use `style.parallel.shafts` for two through 32 individually painted shafts
+on one graph relationship. Each shaft can set its stroke, width, pattern
+and endpoint paint. `style.parallel.gap` provides the clear space between
+adjacent stroke widths and defaults to two units. A hidden shaft keeps
+its space. The relationship retains one identity, caption and route.
+Run `npm run examples -- graph-parallel-arrows`.
+[Graph parallel arrows](../examples/graph-parallel-arrows.json)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

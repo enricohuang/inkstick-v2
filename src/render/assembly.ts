@@ -119,10 +119,20 @@ function sliceRoute(points: readonly Point[], from: number, to: number): Point[]
 export function drawAssembly(
   canvas: DrawingSurface, points: readonly Point[], glyph: AssemblyGlyph, key: string, dashed: boolean, pen?: PageBorder,
 ): void {
+  drawAssemblyStems(canvas, points, glyph, key, dashed, pen);
+  drawAssemblySymbol(canvas, glyph, key, pen);
+}
+
+export function drawAssemblyStems(
+  canvas: DrawingSurface, points: readonly Point[], glyph: AssemblyGlyph, key: string, dashed: boolean, pen?: PageBorder,
+): void {
   // The provider's stem stops at the ball while the consumer's stem meets
   // the back of the socket. Leave the intervening gap clear of shaft ink.
   canvas.line(sliceRoute(points, 0, glyph.start), `${key}:provider`, dashed, pen);
   canvas.line(sliceRoute(points, glyph.end, Infinity), `${key}:consumer`, dashed, pen);
+}
+
+export function drawAssemblySymbol(canvas: DrawingSurface, glyph: AssemblyGlyph, key: string, pen?: PageBorder): void {
   const opening = { x: -glyph.direction.x, y: -glyph.direction.y };
   canvas.group(`data-interface-edge="${glyph.edgeIndex}" data-interface-position="middle" data-interface-kind="assembly-right"`, () => {
     canvas.ellipse(glyph.center, ballRadius * 2, ballRadius * 2, `${key}:ball`);

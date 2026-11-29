@@ -1,7 +1,7 @@
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
-import type { BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagram, TextColor } from '../model.js';
+import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagram, TextColor } from '../model.js';
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
@@ -20,7 +20,9 @@ import { measureCompartments, memberCompartmentHeight, type MeasuredMember } fro
 import { classifierTextStyles, styleRelationship } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortView } from './ports.js';
-import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
+import { drawAssembly, drawAssemblyStems, drawAssemblySymbol, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
+import { graphEdgeVisible, placeParallelShafts } from './parallel-arrows.js';
+import { placeParallelGraphInk } from './parallel-arrow-layout.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
 import { placeStateRegions, type RegionSeparator } from './state-regions.js';
@@ -89,10 +91,16 @@ export interface GraphLayout {
 }
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
-  return placeGraph(diagram, getDiagramRenderingBackend(diagram, options).text);
+  const backend = getDiagramRenderingBackend(diagram, options);
+  return placeGraph(diagram, backend.text, backend.id);
 }
 
-export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Promise<GraphLayout> {
+export async function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick'): Promise<GraphLayout> {
+  const layout = await placeGraphGeometry(diagram, text);
+  return text.terminal ? layout : placeParallelGraphInk(layout, renderer);
+}
+
+async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Promise<GraphLayout> {
   if (!diagram.nodes.length) {
     const size = diagram.mainframe || hasDocumentAnnotations(diagram) ? 0 : 16;
     return { width: size, height: size, nodes: [], edges: [] };
@@ -396,7 +404,7 @@ function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
 
 export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}) {
   const backend = getDiagramRenderingBackend(diagram, options);
-  const layout = await placeGraph(diagram, backend.text);
+  const layout = await placeGraph(diagram, backend.text, backend.id);
   const document = documentLayout(diagram, layout, backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
   const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);
@@ -459,7 +467,7 @@ export function paintGraph(
     const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
     const glyphByEdge = new Map(layout.interfaceGlyphs?.map(glyph => [glyph.edgeIndex, glyph]));
     layout.edges.forEach(({ edge, points }, index) => {
-      if (edge.style?.hidden) return;
+      if (!graphEdgeVisible(edge)) return;
       const { source, target, dashed } = edgeViewNotation(edge, nodesById.get(edge.to));
       const pen = edgeShaftPaint(edge.style, renderer);
       const adornments = associationTerminalDisplay(edge);
@@ -471,30 +479,43 @@ export function paintGraph(
       };
       const attrs = `data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="${sourceMarker}" data-target-marker="${targetMarker}"` +
         companion('source') + companion('target');
+      const stroke = edge.style?.parallel ? ` data-stroke="${edge.style.line ?? (dashed ? 'dashed' : 'solid')}"` : '';
       const binding = edge.kind === 'association-class-binding'
         ? ` data-association-class="${escapeXml(edge.from)}" data-association="${escapeXml(edge.to)}"` : '';
       // SVG 2 §16.2 links the painted connector at its own geometry.
       // Use the route's individual strokes so adjacent nodes and empty
       // space within a bent connection keep their own hit tests.
       // https://www.w3.org/TR/SVG2/linking.html#Links
-      drawFocusContext(canvas, edgeOwners(edge), interactive, () => canvas.group(attrs + binding, () => {
+      drawFocusContext(canvas, edgeOwners(edge), interactive, () => canvas.group(attrs + stroke + binding, () => {
         const glyph = glyphByEdge.get(index);
-        if (glyph) {
-          drawAssembly(canvas, points, glyph, `edge-${index}`, dashed, pen);
+        const key = `edge-${index}`;
+        const route = adornments ? ownershipDotRoute(edge, points) : points;
+        const draw = (shaft: Point[], style: ArrowShaft | undefined, mark: string) => {
+          if (glyph) return drawAssemblyStems(canvas, shaft, glyph, mark, dashed, style);
+          if (adornments) return drawAssociationTerminals(canvas, adornments, shaft, mark, dashed, style);
+          // A whole-part marker paints at the semantic source.
+          const fromEnd = source !== 'none';
+          canvas.arrow(fromEnd ? [...shaft].reverse() : shaft, fromEnd ? source : target, mark, dashed, style);
+        };
+        const shafts = placeParallelShafts(edge, route, renderer);
+        if (!shafts) {
+          if (glyph) drawAssembly(canvas, points, glyph, key, dashed, pen);
+          else draw(route, pen, key);
           return;
         }
-        if (adornments) {
-          drawAssociationTerminals(canvas, adornments, ownershipDotRoute(edge, points), `edge-${index}`, dashed, pen);
-          return;
+        for (const shaft of shafts) {
+          if (shaft.style.hidden) continue;
+          const color = escapeXml(shaft.style.color ?? 'default');
+          const line = shaft.style.line ?? (dashed ? 'dashed' : 'solid');
+          canvas.group(`data-arrow-shaft="${shaft.index}" data-shaft-offset="${shaft.offset}" data-shaft-color="${color}" data-shaft-line="${line}"`,
+            () => draw(shaft.points, shaft.style, key + ':shaft:' + shaft.index));
         }
-        // The canvas draws a marker at the end of its point list. Reverse a
-        // local copy for source-end diamonds while preserving model and layout.
-        const fromEnd = source !== 'none';
-        canvas.arrow(fromEnd ? [...points].reverse() : points, fromEnd ? source : target, `edge-${index}`, dashed, pen);
+        if (glyph) drawAssemblySymbol(canvas, glyph, key, pen);
       }, edge.link), true);
     });
     for (const link of layout.associationClassLinks ?? []) {
       const edge = diagram.edges[link.edgeIndex]!;
+      if (!graphEdgeVisible(edge)) continue;
       const edgeId = edge.id ?? String(link.edgeIndex);
       drawFocusContext(canvas, edgeOwners(edge), interactive, () =>
         canvas.group(`data-association-class="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () =>
@@ -518,11 +539,13 @@ export function paintGraph(
         () => canvas.withLinkSurface(linkSurface(node), () => drawPorts(canvas, node.id, ports, pageBackground)));
     for (const qualifier of layout.qualifiers ?? []) {
       const edge = diagram.edges[qualifier.edgeIndex]!;
+      if (!graphEdgeVisible(edge)) continue;
       drawFocusContext(canvas, edgeOwners(edge), interactive,
         () => drawQualifier(canvas, qualifier, edge.id ?? String(qualifier.edgeIndex)), true);
     }
     for (const dot of layout.ownershipDots ?? []) {
       const edge = diagram.edges[dot.edgeIndex]!;
+      if (!graphEdgeVisible(edge)) continue;
       drawFocusContext(canvas, edgeOwners(edge), interactive, () => drawOwnershipDot(canvas, dot, edge), true);
     }
     for (const [index, placed] of layout.edges.entries()) {

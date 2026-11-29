@@ -315,11 +315,22 @@ export const StyleSchema = FrameStyleSchema.extend({
 }).meta({ id: 'Style' });
 export type Style = z.infer<typeof StyleSchema>;
 const sequenceDurationStyle = StyleSchema.omit({ strokeGradient: true, padding: true, margin: true });
-const relationshipStroke = PageBorderSchema.extend({
+export const ArrowShaftSchema = PageBorderSchema.extend({
   hidden: z.boolean().optional(),
   headColor: ArrowHeadColorSchema.optional(),
   headGradient: LinearGradientSchema.nullable().optional(),
+}).meta({ id: 'ArrowShaft' });
+export type ArrowShaft = z.infer<typeof ArrowShaftSchema>;
+
+export const ParallelArrowSchema = z.strictObject({
+  shafts: z.array(ArrowShaftSchema).min(2).max(32),
+  gap: z.number().min(0).max(256).optional(),
+}).meta({ id: 'ParallelArrow' });
+export type ParallelArrow = z.infer<typeof ParallelArrowSchema>;
+
+const relationshipStroke = ArrowShaftSchema.extend({
   text: TextStyleSchema.optional(),
+  parallel: ParallelArrowSchema.optional(),
 });
 const sequenceMessageStyle = PageBorderSchema.extend({
   hidden: z.boolean().optional(),
@@ -374,7 +385,7 @@ export const StyleRuleSchema = z.union([
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({
     target: z.literal('edge'), labelPlacement: z.enum(['adjacent', 'node']).optional(),
-  }), style: relationshipStroke.omit({ hidden: true }) })
+  }), style: relationshipStroke.omit({ hidden: true, parallel: true }) })
     .refine(rule => rule.style.headColor === undefined || !['sequence', 'timing'].includes(rule.selector.diagram ?? ''),
       'Head colors belong to graph edge rules; use ordinary line paints on other surfaces.'),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),

@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "type": "class",
+  "direction": "right",
+  "seed": 29,
+  "nodes": [
+    {
+      "id": "Desk",
+      "kind": "class",
+      "label": "Front desk"
+    },
+    {
+      "id": "Ledger",
+      "kind": "class",
+      "label": "Receipt ledger"
+    },
+    {
+      "id": "Archive",
+      "kind": "class",
+      "label": "Document archive"
+    }
+  ],
+  "edges": [
+    {
+      "id": "copies",
+      "from": "Desk",
+      "to": "Ledger",
+      "kind": "directed-association",
+      "label": "File two copies",
+      "style": {
+        "parallel": {
+          "gap": 6,
+          "shafts": [
+            {
+              "color": "#b62531",
+              "line": "dashed",
+              "width": 2,
+              "headColor": "#7652a1"
+            },
+            {
+              "color": "#365eaa",
+              "width": 10,
+              "headColor": "none"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "storage",
+      "from": "Ledger",
+      "to": "Archive",
+      "kind": "dependency",
+      "label": "Keep the signed receipt",
+      "style": {
+        "color": "#378668",
+        "parallel": {
+          "gap": 8,
+          "shafts": [
+            {
+              "color": "#95642c",
+              "hidden": true
+            },
+            {
+              "line": "dotted",
+              "strokeGradient": {
+                "kind": "linear-gradient",
+                "from": "#4386ad",
+                "to": "#a46a32",
+                "direction": "horizontal"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
