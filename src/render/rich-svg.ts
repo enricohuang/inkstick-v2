@@ -72,7 +72,7 @@ export function richSvg(
       const caption = underlay + `<text data-rich-run="true" ${attributes} fill="${color}" xml:space="preserve"${stroke || halo}>${glyphs}</text>`;
       const lineAt = (offset: number, paint: string, strokeWidth?: number) =>
         `<path d="M ${px} ${py + offset} h ${width}" stroke="${paint}" fill="none"${strokeWidth === undefined ? '' : ` stroke-width="${strokeWidth}"`}/>`;
-      // Link decoration uses the diagram's policy even inside an explicit
+      // Link decoration follows the resolved caption policy inside an explicit
       // underline span. Fonts and placement were already measured.
       // PlantUML “Using Hyperlinks”, skinparam for link appearance.
       // https://plantuml.com/link

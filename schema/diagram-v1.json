@@ -4988,6 +4988,12 @@
         "color": {
           "$ref": "#/$defs/TextColor"
         },
+        "hyperlinkColor": {
+          "$ref": "#/$defs/TextColor"
+        },
+        "hyperlinkUnderline": {
+          "$ref": "#/$defs/HyperlinkUnderline"
+        },
         "contrastBackground": {
           "type": "string",
           "enum": [

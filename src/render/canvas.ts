@@ -53,6 +53,12 @@ export interface TextPaint {
   contrastBackground?: TextStyle['contrastBackground'];
 }
 
+export interface ScopedLinkPaint {
+  color?: TextColor;
+  underline?: HyperlinkOptions['underline'];
+  background?: BackgroundPaint;
+}
+
 export class Canvas {
   private readonly generator = rough.generator();
   private readonly parts: string[] = [];
@@ -555,9 +561,9 @@ export class Canvas {
   text(
     value: string, x: number, top: number, size = FONT_SIZE,
     align: 'left' | 'center' | 'right' = 'center',
-    { textFormat, structured, typography, textPaint, legacyTextColor, wrapWidth, halo, ...style }: {
+    { textFormat, structured, typography, textPaint, linkPaint, legacyTextColor, wrapWidth, halo, ...style }: {
       italic?: boolean; underline?: boolean; textFormat?: TextFormat; structured?: boolean; typography?: RichStyle;
-      textPaint?: TextPaint; legacyTextColor?: string; wrapWidth?: number; halo?: BackgroundPaint | true;
+      textPaint?: TextPaint; linkPaint?: ScopedLinkPaint; legacyTextColor?: string; wrapWidth?: number; halo?: BackgroundPaint | true;
     } = {},
   ): void {
     const metrics = textMetricsFor(this.backend.text, textFormat);
@@ -571,6 +577,9 @@ export class Canvas {
     const layout = typography || value.includes('\t') ? styledCaption(value, metrics, size, typography ?? style, structured, wrapWidth)
       : (structured ? metrics.richBlock?.(value, size, style) : undefined) ?? metrics.richLine?.(value, size, style);
     if (layout?.marked) {
+      const linkColor = linkPaint?.color ?? this.linkOptions?.color;
+      const linkOptions = linkPaint?.underline === undefined
+        ? this.linkOptions : { ...this.linkOptions, underline: linkPaint.underline };
       this.parts.push(richSvg(layout, x, top, align, this.backend.ink, face => {
         if (face.family !== this.backend.text.family) this.usedFaces.set(face.family, face);
         if (face.registered) {
@@ -582,9 +591,11 @@ export class Canvas {
       }, {
         text: textInk,
         halo: haloInk,
-        linkOptions: this.linkOptions,
-        link: cell => this.linkOptions?.color === undefined ? documentPaletteStroke('blue', this.backend.id)
-          : resolveTextColor(this.linkOptions.color, page, cell ?? this.linkSurface ?? textPaint?.background),
+        linkOptions,
+        // Contrast follows the inline link's cell or associated surface.
+        // Whole-owner links keep the text paint supplied by their owner.
+        link: cell => linkColor === undefined ? documentPaletteStroke('blue', this.backend.id)
+          : resolveTextColor(linkColor, page, cell ?? this.linkSurface ?? linkPaint?.background ?? textPaint?.background),
         // A table's default border uses its containing frame. A text
         // override asking for page contrast only changes glyph paint.
         table: textPaint ? resolveTextColor(textPaint.color, page, textPaint.background) : legacy,

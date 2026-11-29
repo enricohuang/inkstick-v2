@@ -5,7 +5,8 @@ import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
 import { drawMainframe, measureMainframe, type MainframeLayout } from './mainframe.js';
 import { hasDocumentFrame } from './document-frame.js';
 import { resolveDocumentText } from './document-style.js';
-import type { DrawingSurface, TextPaint } from './canvas.js';
+import type { DrawingSurface, ScopedLinkPaint, TextPaint } from './canvas.js';
+import { scopedLinkPaint } from './styled-caption.js';
 import { styledCaption, wrapStyledCaption } from './rich-layout.js';
 import { FONT_SIZE, measureCaptionRows, textMetricsFor, wrapMeasured, type TextMetrics } from './text.js';
 
@@ -22,6 +23,7 @@ interface TextBlock {
   frameStyle?: FrameStyle;
   typography?: RichStyle;
   textPaint?: TextPaint;
+  linkPaint?: ScopedLinkPaint;
   legacyTextColor?: string;
   textFormat?: TextFormat;
   rowHeights?: number[];
@@ -64,6 +66,7 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
     }) : measureCaptionRows(block.text, Infinity, metrics, fontSize);
   const framed = role === 'legend' || hasDocumentFrame(block.frameStyle) || hasDocumentFrame(legacyFrame);
   const frameStyle = { ...legacyFrame, ...block.frameStyle };
+  const linkPaint = scopedLinkPaint(style, frameStyle.background);
   const padding = framed ? 16 : 0;
   const inner = boxInsets(authoredPadding ?? padding);
   const rowHeights = rows.map(row => Math.max(minimumRow, row.height ?? 0));
@@ -81,6 +84,7 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
     ...(authoredPadding !== undefined && { paddingInsets: inner }),
     ...(authoredMargin !== undefined && { marginInsets: boxInsets(authoredMargin) }),
     ...(typography && { typography }),
+    ...(linkPaint && { linkPaint }),
     ...(style?.color !== undefined && { textPaint: {
       color: style.color, contrastBackground: style.contrastBackground, background: frameStyle.background,
     } }),
@@ -238,7 +242,7 @@ export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document
       block.lines.forEach((line, index) => {
         canvas.text(line, x, y, size, align, {
           textFormat: block.textFormat, structured: block.structured, typography: block.typography,
-          textPaint: block.textPaint, legacyTextColor: block.legacyTextColor, wrapWidth: block.wrapWidth,
+          textPaint: block.textPaint, linkPaint: block.linkPaint, legacyTextColor: block.legacyTextColor, wrapWidth: block.wrapWidth,
         });
         y += block.rowHeights?.[index] ?? size + 9;
       });

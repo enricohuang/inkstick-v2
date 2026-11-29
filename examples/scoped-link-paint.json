@@ -1,0 +1,31 @@
+{
+  "type": "class",
+  "title": "Guide to berth permits",
+  "theme": "clean",
+  "textFormat": "creole",
+  "linkOptions": { "color": "#324c9e", "underline": true },
+  "nodes": [
+    {
+      "id": "Desk",
+      "kind": "class",
+      "label": "Permit desk",
+      "attributes": ["Reference = [[https://example.test/permit Read permit]]"],
+      "memberTextStyle": { "hyperlinkColor": "#934168", "hyperlinkUnderline": 2 }
+    },
+    {
+      "id": "Register",
+      "kind": "class",
+      "label": "Register",
+      "link": { "href": "https://example.test/register" },
+      "headerTextStyle": { "color": "#335542", "hyperlinkColor": "#934168" }
+    }
+  ],
+  "edges": [
+    { "from": "Desk", "to": "Register", "kind": "dependency", "label": "records" }
+  ],
+  "caption": {
+    "text": "See also [[https://example.test/checklist Arrival checklist]]",
+    "textFormat": "creole",
+    "style": { "text": { "hyperlinkColor": "#853621", "hyperlinkUnderline": false } }
+  }
+}

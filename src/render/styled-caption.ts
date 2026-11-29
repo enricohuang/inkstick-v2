@@ -1,6 +1,6 @@
 import type { BackgroundPaint, TextColor, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
-import type { DrawingSurface } from './canvas.js';
+import type { DrawingSurface, ScopedLinkPaint } from './canvas.js';
 import { styledCaption, wrapStyledCaption } from './rich-layout.js';
 import { captionRowsHeight, FONT_SIZE, LINE_HEIGHT, type CaptionRow, type TextMetrics } from './text.js';
 
@@ -32,6 +32,11 @@ export function measureStyledCaption(
   });
 }
 
+export function scopedLinkPaint(style: TextStyle | undefined, background?: BackgroundPaint): ScopedLinkPaint | undefined {
+  if (style?.hyperlinkColor === undefined && style?.hyperlinkUnderline === undefined) return;
+  return { color: style.hyperlinkColor, underline: style.hyperlinkUnderline, background };
+}
+
 export function drawStyledCaption(
   canvas: DrawingSurface, row: StyledCaptionRow, left: number, right: number, top: number,
   alignment: 'left' | 'center' | 'right', background?: BackgroundPaint,
@@ -45,6 +50,7 @@ export function drawStyledCaption(
     italic, underline, structured, typography: appearance?.typography ?? (ink.color === undefined ? undefined : {}),
     wrapWidth: structured ? appearance?.style.wrapWidth : undefined,
     halo: ink.halo,
+    linkPaint: scopedLinkPaint(appearance?.style, background),
     ...(color !== undefined && { textPaint: { color, background, contrastBackground: appearance?.style.contrastBackground } }),
   });
 }

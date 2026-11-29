@@ -64,6 +64,14 @@ Each diagram can carry up to 4,000 `styleRules`. Conditional head
 defaults can generate more than one rule per connector. Split a longer
 source into [independent diagrams](document-sets.md).
 
+Set `hyperlinkColor` and `hyperlinkUnderline` on a canonical text
+style to paint the inline links in that caption. Inline links inherit
+the diagram's link options for fields the caption omits. Automatic
+contrast follows the link's surface. An element URL wraps the complete
+element and uses its ordinary text paint. Run
+`npm run examples -- scoped-link-paint`.
+[Scoped link paint example](../examples/scoped-link-paint.json) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
+
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
 

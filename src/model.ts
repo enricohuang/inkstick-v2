@@ -362,6 +362,8 @@ export const HyperlinkOptionsSchema = z.strictObject({
 export type HyperlinkOptions = z.infer<typeof HyperlinkOptionsSchema>;
 export const TextStyleSchema = z.strictObject({
   color: TextColorSchema.optional(),
+  hyperlinkColor: TextColorSchema.optional(),
+  hyperlinkUnderline: HyperlinkUnderlineSchema.optional(),
   contrastBackground: z.enum(['surface', 'page']).optional(),
   size: z.number().nonnegative().max(2147483647).optional(),
   bold: z.boolean().optional(),
