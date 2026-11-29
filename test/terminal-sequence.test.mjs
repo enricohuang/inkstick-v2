@@ -52,7 +52,7 @@ test('keeps wide graphemes, actor labels, combining accents and literal caption 
 test('projects frames, visible operands and passive references from the shared layout', async () => {
   const fixture = JSON.parse(await readFile(new URL('../examples/sequence-operands.json', import.meta.url), 'utf8'));
   const { text } = await renderText(fixture);
-  for (const caption of ['sd', 'alt', 'loop', 'attempts < 3', 'ref']) assert.ok(text.includes(caption), caption);
+  for (const caption of [fixture.mainframe.label, 'alt', 'loop', 'attempts < 3', 'ref']) assert.ok(text.includes(caption), caption);
 });
 
 test('seed, graphical renderer and physical export scale leave terminal cells unchanged', async () => {

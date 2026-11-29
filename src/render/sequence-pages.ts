@@ -129,6 +129,6 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
   return {
     ...base, page, height, lifelines, rows, references, destructions, executions, frames,
     ...(showFootbox && { footboxY: bottom }),
-    ...(source.mainframe && { mainframe: { ...source.mainframe, height: height - 24 } }),
+    ...(source.mainframe && { mainframe: { ...source.mainframe, height: height - 32 } }),
   };
 }

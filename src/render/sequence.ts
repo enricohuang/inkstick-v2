@@ -13,8 +13,9 @@ import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPalette } from './sequence-participant-head.js';
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
-import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, measureSequenceBlockFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
+import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
+import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
 
@@ -93,7 +94,8 @@ export interface SequenceLayout {
   rows: (MessageRow | PointRow | SequenceNoteRow)[];
   executions?: ExecutionSpan[];
   footboxY?: number;
-  mainframe?: SequenceFrame;
+  contentWidth?: number;
+  mainframe?: MainframeLayout & { labelLines: string[] };
   frames?: SequenceFrame[];
   references?: SequenceReference[];
   destructions?: Destruction[];
@@ -106,7 +108,7 @@ export interface SequenceLayout {
 
 const messageFont = 15;
 const firstHeaderY = 32;
-const headerInset = (frame?: SequenceFrame) => frame ? frame.headerHeight + 16 : 0;
+const headerInset = (frame?: MainframeLayout) => frame ? frame.headerHeight + 16 : 0;
 const margin = 64;
 const border = 32;
 const externalDistance = (width: number) => Math.max(100, width + 60);
@@ -169,13 +171,15 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const visible = visibleSequenceParticipants(diagram);
   if (visible.length === 0) {
     if (diagram.mainframe) {
-      const frame = measureFrame('sd', diagram.mainframe.label, 12, 12, 360, text);
-      frame.height = frame.headerHeight + 50;
+      const heading = measureMainframeHeading(diagram.mainframe.label, 400, text);
+      const width = Math.ceil(Math.max(160, heading.tabWidth + 44));
+      const height = Math.ceil(heading.headerHeight + 64);
+      const frame = { ...heading, x: 16, y: 16, width: width - 32, height: height - 32, labelLines: heading.lines };
       const pageBreaks = sequencePageBreaks(diagram.events).map(event => ({
         y: 0, ...(event.title !== undefined && { title: event.title }),
       }));
       return {
-        width: 384, height: frame.height + 24, lifelines: [], rows: [], mainframe: frame,
+        width, height, lifelines: [], rows: [], mainframe: frame,
         ...(pageBreaks.length && { pageBreaks, interactionTop: 0, interactionBottom: 0 }),
       };
     }
@@ -315,7 +319,14 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   for (const line of lifelines) line.x += leftSpace;
   const width = Math.ceil(previousWidth + leftSpace + rightSpace);
 
-  const frame = diagram.mainframe ? measureFrame('sd', diagram.mainframe.label, 12, 12, width - 24, text) : undefined;
+  // UML 2.5.1 (formal/17-12-05) §17.2.4.1 puts the Interaction
+  // descriptor in the top-left frame tab. PlantUML Mainframe takes the
+  // descriptor verbatim. Its outer allowance leaves message axes local.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  // https://plantuml.com/commons
+  const outerWidth = width + (diagram.mainframe ? 12 : 0);
+  const heading = diagram.mainframe && measureMainframeHeading(diagram.mainframe.label, Math.max(40, width - 64), text);
+  const frame = heading && { ...heading, x: 16, y: 16, width: outerWidth - 32, height: 0, labelLines: heading.lines };
   const headerOffset = headerInset(frame);
   for (const line of lifelines) {
     line.headerY += headerOffset;
@@ -512,7 +523,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
             const opening = diagram.textFormat === 'creole' && secondary.startsWith('[[') ? '~[' : '[';
             secondary = opening + secondary + ']';
           }
-          const group = measureSequenceBlockFrame(partition ? 'partition' : 'group', label, secondary, x, y, width - 2 * x, text);
+          const span = (partition ? outerWidth : width) - 2 * x;
+          const group = measureSequenceBlockFrame(partition ? 'partition' : 'group', label, secondary, x, y, span, text);
           if (paged) Object.assign(group, { startPage: page, index: frames.length });
           frames.push(group);
           y += group.headerHeight + LINE_HEIGHT + 16;
@@ -597,11 +609,11 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     });
   });
   const height = Math.ceil(bottom + (showFootbox ? maximumHeaderHeight : 0) + 42);
-  if (frame) frame.height = height - 24;
+  if (frame) frame.height = height - 32;
   return {
-    width, height, lifelines, rows,
+    width: outerWidth, height, lifelines, rows,
     ...(showFootbox && { footboxY: bottom }),
-    ...(frame ? { mainframe: frame } : {}),
+    ...(frame && { mainframe: frame, contentWidth: width }),
     ...(frames.length ? { frames } : {}),
     ...(visibleExecutions.length ? { executions: visibleExecutions } : {}),
     ...(references.length ? { references } : {}),
@@ -792,7 +804,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const position = (end: MessageEndpoint, other: Lifeline | undefined) => {
       if (typeof end === 'string') return byId.get(end)!.x;
       if (end.short) return outward(end, other!, labelWidth, change === 'create');
-      return end.side === 'left' ? border : layout.width - border;
+      return end.side === 'left' ? border : (layout.contentWidth ?? layout.width) - border;
     };
     const fromAxis = position(event.from, target);
     const targetAxis = position(event.to, source);
@@ -875,7 +887,8 @@ export function paintSequence(
   const showStereotypes = diagram.view?.stereotypes !== false;
   const initialHeaderY = layout.defaultHeaderY ?? firstHeaderY + headerInset(layout.mainframe);
   canvas.translate(document.body.x, document.body.y, () => {
-    if (layout.mainframe) drawSequenceFrame(canvas, layout.mainframe, -1, true);
+    if (layout.mainframe) canvas.group('data-sequence-mainframe="true"', () =>
+      drawMainframe(canvas, layout.mainframe!, 'sequence'));
     layout.frames?.forEach((frame, index) => drawSequenceFrame(canvas, frame, frame.index ?? index));
     const captionBoxes = (layout.frames ?? []).flatMap(frame => frameCaptionBoxes(frame, text));
     for (const line of layout.lifelines) {

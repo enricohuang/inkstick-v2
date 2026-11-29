@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "mainframe": { "label": "sd Receipt review\nParcel intake" },
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray" }
+  ],
+  "events": [
+    {
+      "type": "group",
+      "notation": "partition",
+      "label": "Check the signed receipt",
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Verify signature" },
+        { "type": "page-break", "title": "Records" },
+        { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Record verification" }
+      ]
+    }
+  ]
+}

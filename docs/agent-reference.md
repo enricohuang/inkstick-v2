@@ -793,6 +793,12 @@ with their operand. Use `mainframe: {label: "Interaction name"}` to enclose
 the view in an Interaction frame.
 [Parcel handoff Sequence](../examples/sequence-operands.json)
 
+The mainframe tab displays the authored label. Put `sd` in that label
+to display the Interaction descriptor. It surrounds all selected pages
+and keeps boundary messages on their measured body axes.
+Run `npm run examples -- sequence-mainframe-geometry`.
+[Sequence mainframe with a continued partition](../examples/sequence-mainframe-geometry.json) · [OMG UML 2.5.1, §17.2.4.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Each guard reserves space above its operand. Nested groups and
 fragments stay within that operand, and logical pages continue the
 same frame. Run `npm run examples -- sequence-frame-geometry`.

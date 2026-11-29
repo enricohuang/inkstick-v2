@@ -1,6 +1,6 @@
 import type { DrawingSurface } from './canvas.js';
 import type { Hyperlink, TextAlignment } from '../model.js';
-import { LINE_HEIGHT, captionRowsHeight, escapeXml, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
+import { LINE_HEIGHT, captionRowsHeight, escapeXml, measureCaptionRows, type TextMetrics } from './text.js';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -30,16 +30,6 @@ export interface SequenceReference extends Box {
 
 const headerFont = 15;
 const lineGap = 4;
-
-export function measureFrame(
-  operator: string, label: string, x: number, y: number, width: number, text: TextMetrics,
-): SequenceFrame {
-  const headerLines = wrapMeasured(operator, Math.min(220, width - 40), text, headerFont);
-  const tabWidth = Math.min(width - 28, Math.max(54, ...headerLines.map(line => text.measure(line, headerFont) + 24)));
-  const labelLines = label ? wrapMeasured(label, width - tabWidth - 25, text, headerFont) : [];
-  const headerHeight = Math.max(headerLines.length, labelLines.length) * LINE_HEIGHT + 2 * lineGap;
-  return { x, y, width, height: headerHeight, operator, headerLines, labelLines, tabWidth, headerHeight, guards: [] };
-}
 
 /** PlantUML Sequence, “Grouping message”. The heading occupies the
  * tab, and the ordered group body determines the frame height.
@@ -95,13 +85,13 @@ function frameHeading(frame: SequenceFrame): { x: number; alignment: TextAlignme
     : { x: frame.x + 10, alignment: 'left' };
 }
 
-export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, index: number, main = false): void {
+export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, index: number): void {
   const { x, y, width, height, headerHeight, tabWidth } = frame;
   const tabBottom = y + headerHeight;
-  const key = main ? 'sequence-mainframe' : 'sequence-frame-' + index;
-  // UML 2.5.1 §§17.2.4.1 and 17.6.4.3 give the Interaction and
-  // CombinedFragment a rectangular boundary with an upper-left tab.
-  canvas.group(main ? 'data-sequence-mainframe="true"' : `data-sequence-fragment="${escapeXml(frame.operator)}"`, () => {
+  const key = 'sequence-frame-' + index;
+  // UML 2.5.1 §17.6.4.3 places the CombinedFragment descriptor
+  // in the upper-left tab of its rectangular boundary.
+  canvas.group(`data-sequence-fragment="${escapeXml(frame.operator)}"`, () => {
     canvas.line([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height },
       { x, y: y + height }, { x, y }], key + ':box');
     if (!frame.continued) {
