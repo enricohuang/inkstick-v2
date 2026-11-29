@@ -418,6 +418,8 @@ select canonical create and destroy kinds with semantic arrow direction.
 add a lifecycle to regular arrows and handle externally bound messages.
 [Sequence execution shortcuts](../examples/sequence-execution-shortcuts.ink)
 open and close the semantic participants' executions in written order.
+[Inline execution fills](../examples/sequence-inline-execution-paints.ink)
+apply named or literal colors to the generated activation span.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

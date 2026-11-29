@@ -644,6 +644,12 @@ its single known participant. `--++` and `++--` perform their actions in
 the written order. Run `npm run examples -- sequence-execution-shortcuts`.
 [Sequence execution shortcuts](../examples/sequence-execution-shortcuts.ink) · [PlantUML Sequence, Shortcut syntax for activation, deactivation, creation](https://plantuml.com/sequence-diagram)
 
+Add a color after `++`, for example `Clerk -> Register ++ #LightBlue`,
+to fill the opened execution. In a compound shortcut the color belongs
+to its activation. A whole-message URL can flank the color clause.
+Run `npm run examples -- sequence-inline-execution-paints`.
+[Inline execution fills](../examples/sequence-inline-execution-paints.ink) · [PlantUML Sequence, Shortcut syntax for activation, deactivation, creation](https://plantuml.com/sequence-diagram) · [PlantUML colors](https://plantuml.com/color)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

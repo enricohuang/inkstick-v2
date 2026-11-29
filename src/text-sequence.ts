@@ -51,7 +51,8 @@ const messageShortcut = String.raw`(?:\+\+|--|\*\*|!!)`;
 // https://plantuml.com/sequence-diagram
 const messageName = `${quotedName}|${identifier}?|${bareDisplayName}`;
 const signal = new RegExp(`^(${messageName}|[\\[?])?\\s*(${sequenceArrowToken})\\s*(${messageName}|[\\]?])?` +
-  `(?:\\s*(${messageShortcut}+))?(?:\\s*:\\s*(?<label>.*))?$`, 'du');
+  `(?:\\s*(${messageShortcut}+))?` +
+  String.raw`(?:\s*(?<paint>#[^\s:]*)(?:\s+(?<paintTail>[^\s:].*?))?)?(?:\s*:\s*(?<label>.*))?$`, 'du');
 
 // PlantUML Sequence, “Participant creation”. Create uses the same
 // participant header as a declaration, with an optional shape word.
@@ -90,7 +91,7 @@ function messageLinkPrefix(line: string) {
   const opening = sourceHyperlinkOpening(line, true);
   if (opening === undefined) return;
   const prefix = readMessageSignal(line.slice(0, opening).trimEnd());
-  if (prefix && prefix.tokens.groups?.label === undefined) return { prefix, opening };
+  if (prefix && prefix.tokens.groups?.label === undefined && prefix.tokens.groups?.paintTail === undefined) return { prefix, opening };
 }
 
 type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
@@ -284,7 +285,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const at = (offset: number) => ({ ...location, column: location.column + offset });
     let match = readMessageSignal(line);
     let messageLink: { link: Hyperlink; location: SourceLocation } | undefined;
-    const prefix = match ? undefined : messageLinkPrefix(line);
+    const prefix = !match || match.tokens.groups?.paintTail ? messageLinkPrefix(line) : undefined;
     if (prefix) {
       // PlantUML “Links in sequence diagram” gives the message a
       // whole-element URL before the colon. The padded clause lets the
@@ -293,14 +294,15 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const parsed = readSourceHyperlink(line, prefix.opening, at);
       if ('issue' in parsed) return fail(parsed.issue.message, parsed.issue.hint, parsed.issue);
       const tail = line.slice(parsed.end).trimStart();
-      if (tail && !tail.startsWith(':')) {
+      const linked = readMessageSignal(padHyperlinkClause(line, prefix.opening, parsed.end));
+      if (tail && !tail.startsWith(':') && !(tail.startsWith('#') && linked)) {
         const message = tail.startsWith('[[') ? 'A message has two element links.'
           : 'Expected : followed by a message label, or the end of the line.';
         return fail(message, 'Supply one [[URL]] after the second endpoint, followed by an optional : label.', {
           location: at(line.length - tail.length),
         });
       }
-      match = readMessageSignal(padHyperlinkClause(line, prefix.opening, parsed.end));
+      match = linked;
       messageLink = { link: parsed.link, location: at(prefix.opening) };
     }
     const marker = !match && sequenceTypeMarker.exec(line);
@@ -764,8 +766,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
 
     if (match) {
       const { start, tokens, kind } = match;
-      const [leftToken, arrow, rightToken, shortcutToken, label] = tokens.slice(1);
-      const [leftColumns, arrowColumns, rightColumns, shortcutColumns, labelColumns] = tokens.indices!.slice(1);
+      const [leftToken, arrow, rightToken, shortcutToken] = tokens.slice(1);
+      const [leftColumns, arrowColumns, rightColumns, shortcutColumns] = tokens.indices!.slice(1);
+      const { paint: paintColumns, paintTail, label: labelColumns } = tokens.indices!.groups!;
+      const label = tokens.groups!.label;
       const messageAt = (offset: number) => at(start + offset);
       if (kind && arrow !== '->' && arrow !== '<-') {
         return fail('Lifecycle messages use -> or <- after create or destroy.', undefined,
@@ -780,8 +784,19 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         if (kind) return fail('A legacy lifecycle message prefix cannot combine with shortcuts.',
           'Use a standalone create/destroy directive, or one **/!! shortcut.', { location: shortcutAt });
       }
+      const paint = paintColumns && readActivationPaint(line, start + paintColumns[0]);
+      if (paint && 'message' in paint) return fail(paint.message, paint.hint, { code: paint.code, location: at(paint.column) });
+      if (paintTail) {
+        const point = messageAt(paintTail[0]);
+        if (messageLink && line.startsWith('[[', start + paintTail[0])) {
+          return fail('A message has two element links.', 'Keep one [[URL]] before the caption.', { location: point });
+        }
+        return fail('Expected : followed by a message label, or the end of the line.',
+          'Put a colon between the receiving participant and the label, for example caller -> service: request.',
+          { location: point, expected: [':', 'end of line'] });
+      }
       const leftLocation = messageAt(leftColumns?.[0] ?? arrowColumns![0]);
-      const rightLocation = rightColumns ? messageAt(rightColumns[0]) : shortcutAt ?? messageLink?.location ??
+      const rightLocation = rightColumns ? messageAt(rightColumns[0]) :
         at(line.length - line.slice(start + arrowColumns![1]).trimStart().length);
       // PlantUML Sequence “Incoming and outgoing messages” and “Short
       // arrows”, https://plantuml.com/sequence-diagram. A side describes the
@@ -890,13 +905,18 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       if (alignment) sourceMap[`${key}.style.text.alignment`] = alignment.location;
       if (shortcutAt) {
         const appendShortcut = (type: ExecutionAction | 'destroy', participant: string) => {
-          const path = append({ type, participant }, shortcutAt);
+          // PlantUML Sequence allows a literal fill beside ++. Reuse
+          // the standalone activation color reader for the same span.
+          // https://plantuml.com/sequence-diagram
+          const style = type === 'activate' && paint && { background: paint.color, fill: 'solid' as const };
+          const path = append({ type, participant, ...(style && { style }) }, shortcutAt);
           // Derived events retain the originating message's endpoint
           // and shortcut positions, including an authored element link.
           sourceMap[`${path}.from`] = sourceMap[`${key}.from`]!;
           sourceMap[`${path}.to`] = sourceMap[`${key}.to`]!;
           sourceMap[`${path}.shortcuts`] = shortcutAt;
           if (messageLink) sourceMap[`${path}.link`] = messageLink.location;
+          if (style && paintColumns) sourceMap[`${path}.style.background`] = messageAt(paintColumns[0]);
           return path;
         };
         if (destroyedSender) {
