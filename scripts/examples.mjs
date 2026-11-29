@@ -247,6 +247,7 @@ const examples = new Map([
   ['sequence-caption-alignment-source', 'sequence-caption-alignment-source.ink'],
   ['sequence-caption-spans', 'sequence-caption-spans.json'],
   ['sequence-caption-spans-source', 'sequence-caption-spans-source.ink'],
+  ['sequence-caption-wrap-source', 'sequence-caption-wrap-source.ink'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

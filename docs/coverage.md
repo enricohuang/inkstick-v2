@@ -497,6 +497,10 @@ lowers legacy and arrow CSS alignment to located message rules.
 reserve sheet space for long captions while keeping participant columns compact.
 [Compact Sequence caption spans](../examples/sequence-caption-spans-source.ink)
 apply the final span pragma across logical pages and retain literal note content.
+[Compact caption wrapping](../examples/sequence-caption-wrap-source.ink)
+uses legacy `maxMessageSize` and `wrapMessageWidth` for compact message and
+relationship captions. Scoped CSS `Arrow MaximumWidth` overrides the
+legacy width, including an explicit zero for authored line breaks only.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

@@ -1,5 +1,6 @@
 import { backgroundValue } from './text-colors.js';
 import { colorHex } from './colors.js';
+import { graphTypes } from './diagram-families.js';
 import { annotationFramePaint, annotationRole, annotationRoles, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
 import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
@@ -41,16 +42,19 @@ const flatSequenceSkin = /^skinparam(?:locked)?\s+((?:sequence)?(?:divider|lifel
 const responseCaptionSkin = /^skinparam(?:locked)?\s+((?:sequence)?responsemessagebelowarrow)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/i;
 const responseCaptionKey = /^(?:sequence)?responsemessagebelowarrow$/;
 const messageAlignmentSkin = /^skinparam(?:locked)?\s+(sequencemessagealign|messagealign|sequencereferencealign)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const arrowWidthSkin = /^skinparam(?:locked)?\s+(maxmessagesize|wrapmessagewidth|sequencemaxmessagesize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const arrowWidthKey = /^(maxmessagesize|wrapmessagewidth)$/;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
 const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|lifeline|delay)?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
 const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
-const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*\{`, 'i');
+const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*)?\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
 const graphSkinSubgroup = /^(class(?:attribute|stereotype)?|attribute|stereotype|arrow|state|usecase|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$/i;
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
+type ArrowWidthDeclaration = { width: number; origin: SourceLocation; families: readonly DiagramType[]; stereotypes?: string[] };
 type SequenceRoleScope = FrameScope & Pick<StyleSelector, 'stereotypePriority'>;
 type SequenceCaptionRole = 'divider' | 'delay';
 const sequenceCssRoles = ['separator', 'lifeline', 'delay', 'activationbox'] as const;
@@ -132,7 +136,8 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 
 export const isPageStyleDirective = (statement: string): boolean =>
   declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
-  flatGraphFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) || sequenceSpanPragma.test(statement) ||
+  flatGraphFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
+  sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -165,6 +170,7 @@ export class TextPageStyles {
   private topUrlOrigin?: SourceLocation;
   private readonly sequenceCaptions = new Set<SequenceCaptionRole>();
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
+  private readonly arrowWidths: Record<'legacy' | 'css', ArrowWidthDeclaration[]> = { legacy: [], css: [] };
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
@@ -273,6 +279,16 @@ export class TextPageStyles {
         'legacy', messageAlignment[2] !== undefined);
       return true;
     }
+    const arrowWidth = arrowWidthSkin.exec(statement);
+    if (arrowWidth) {
+      const key = arrowWidth[1]!.toLowerCase(), value = arrowWidth[3];
+      if (!value) this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location,
+        'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
+      else if (!arrowWidthKey.test(key)) this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
+      else this.assignLegacyArrowWidth(key, value,
+        { ...location, column: location.column + arrowWidth.indices![3]![0] }, arrowWidth[2] !== undefined);
+      return true;
+    }
     const sequenceStyle = flatSequenceSkin.exec(statement);
     if (sequenceStyle) {
       const key = sequenceStyle[1]!.toLowerCase();
@@ -373,6 +389,37 @@ export class TextPageStyles {
       this.warning('This alignment value selects the native left fallback on lenient text consumers.', location);
     this.recordSequenceStyle({ selector: { target: 'message', diagram: 'sequence', cascade: 'source-order' },
       style: { text: { alignment }, messageLabelAlignment } }, location, location);
+  }
+
+  /** PlantUML Sequence “Text wrapping” and Style “Current Working
+   * Model”. Legacy values use their magnitude. CSS accepts quoted
+   * integers and disables automatic wrapping at zero or below.
+   * https://plantuml.com/sequence-diagram
+   * https://plantuml.com/style-evolution */
+  private recordArrowWidth(value: string, origin: SourceLocation, dialect: 'legacy' | 'css',
+    families: readonly DiagramType[], stereotypes?: string[]): void {
+    const integer = dialect === 'css' ? value.replace(/^"(.*)"$/, '$1') : value;
+    const parsed = /^[+-]?\d+$/.test(integer) ? Number(integer) : NaN;
+    let width = 0;
+    if (!Number.isFinite(parsed)) {
+      this.warning('This wrapping value selects the native zero fallback (authored line breaks only).', origin,
+        'Use an integer logical-pixel width such as 160, or 0 to disable automatic wrapping.');
+    } else {
+      width = dialect === 'legacy' ? Math.abs(parsed) : Math.max(0, parsed);
+      if (parsed < 0 || value !== integer)
+        this.warning('This wrapping value uses native integer/quote/sign normalization.', origin,
+          'Prefer a nonnegative integer width. Negative CSS sequence-arrow widths disable automatic wrapping.');
+    }
+    this.arrowWidths[dialect].push({ width, origin, families, stereotypes });
+  }
+
+  private assignLegacyArrowWidth(key: string, value: string, at: SourceLocation, qualified: boolean): void {
+    if (qualified) {
+      this.warning(`Skinparam ${key} has no native wrapping effect in this scope.`, at,
+        'Use global wrapWidth/maxMessageSize/wrapMessageWidth or CSS note MaximumWidth.');
+      return;
+    }
+    this.recordArrowWidth(value, at, 'legacy', ['sequence', ...graphTypes]);
   }
 
   /** PlantUML SVG, “Specific Skin Parameters for SVG”. Dimension style
@@ -573,7 +620,7 @@ export class TextPageStyles {
   readBlock(start: number, location: SourceLocation): number | undefined {
     const opening = this.lines[start]!.trim();
     if (lockedSkinBlock.test(opening)) {
-      this.error = this.syntax('skinparamlocked accepts a single property, not a block.', location, 'Use an unlocked skinparam block for multiline properties.');
+      this.error = this.syntax('skinparamlocked accepts a single property, not a block.', location, 'Use a normal skinparam block, or one locked property per row.');
       return start;
     }
     if (skinBlockHead.test(opening)) return this.readLegacySkinBlock(start, opening, location);
@@ -669,6 +716,8 @@ export class TextPageStyles {
         this.assignResponseCaption(value, origin, true);
       } else if (key === 'sequencemessagealign') {
         this.assignMessageAlignment(value, at, 'legacy', (group.stereotype ?? property[2]) !== undefined);
+      } else if (arrowWidthKey.test(key)) {
+        this.assignLegacyArrowWidth(key, value, at, (group.stereotype ?? property[2]) !== undefined);
       } else if (role) {
         this.assignLegacyAnnotationProperty(role, key, value, origin, at, (match[2] ?? property[2])?.trim());
       } else {
@@ -702,6 +751,23 @@ export class TextPageStyles {
     // and lower after the ordinary text and frame declarations.
     for (const { width, location, valueLocation, family } of this.pendingWidths.splice(0))
       this.recordAnnotationText('legend', { wrapWidth: width }, location, valueLocation, family);
+    // The compact stylesheet overrides the legacy wrapping default.
+    // Keep the order within each dialect and retain each rule's origin.
+    for (const declarations of [this.arrowWidths.legacy, this.arrowWidths.css]) {
+      for (const { width, origin, families, stereotypes } of declarations.splice(0)) {
+        for (const diagram of families) {
+          for (const stereotype of stereotypes ?? [undefined]) {
+            const scope = { cascade: 'source-order' as const, diagram,
+              ...(stereotype !== undefined && { stereotype, stereotypePriority: 'first' as const }) };
+            const rule: StyleRule = diagram === 'sequence'
+              ? { selector: { target: 'message', ...scope }, style: { text: { wrapWidth: width } } }
+              : { selector: { target: 'edge', ...scope }, style: { text: { wrapWidth: width } } };
+            const path = this.recordRule(rule, origin);
+            this.map[path + '.style.text'] = origin;
+          }
+        }
+      }
+    }
     const exportOptions = Object.keys(this.svg).length ? { ...sizing, svg: { ...sizing?.svg, ...this.svg } } : sizing;
     return {
       ...(this.rules.length && { styleRules: this.rules }),
@@ -718,9 +784,9 @@ export class TextPageStyles {
     return withSourceContext({ severity: 'error', code: 'text-syntax', path: '$', message, hint, location }, this.lines);
   }
 
-  private warning(message: string, location: SourceLocation): void {
+  private warning(message: string, location: SourceLocation, hint?: string): void {
     this.diagnostics.push(withSourceContext({
-      severity: 'warning', code: 'text-style-noop', path: '$', message, location,
+      severity: 'warning', code: 'text-style-noop', path: '$', message, location, ...(hint && { hint }),
     }, this.lines));
   }
 
@@ -745,6 +811,20 @@ export class TextPageStyles {
       ['root', 'element', 'sequencediagram', 'arrow'].includes(name))) {
       this.assignMessageAlignment(value, { ...location, column: declarationColumn }, 'css');
       if (role === 'arrow') return;
+    }
+    const arrowWidthProperty = field === 'maximumwidth' || field === 'wrapwidth' || arrowWidthKey.test(field);
+    const arrow = arrowWidthProperty && cssPartScope(scopes, 'arrow');
+    if (arrow && arrow.explicit) {
+      const origin = { ...location, column: declarationColumn };
+      if (field !== 'maximumwidth') {
+        this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`, origin);
+        return;
+      }
+      const families = (arrow.families ?? [...graphTypes, 'sequence']).filter(family => family !== 'timing');
+      if (!families.length) this.warning('This wrapping declaration has no native effect on the selected text parts.', origin,
+        'Use MaximumWidth on class headers/compartments, prose, notes, legends or sequence arrows.');
+      else if (!arrow.mixed || arrow.stereotypes?.length) this.recordArrowWidth(value, origin, 'css', families, arrow.stereotypes);
+      return;
     }
     const sequenceRole = names.find((name): name is SequenceCssRole => sequenceCssRoles.some(role => role === name));
     const sequenceScope = sequenceRole && cssPartScope(scopes, sequenceRole);

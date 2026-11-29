@@ -1092,6 +1092,13 @@ The final value applies to all logical pages.
 Run `npm run examples -- sequence-caption-spans-source`.
 [Compact Sequence caption spans](../examples/sequence-caption-spans-source.ink) · [PlantUML Sequence message spans](https://plantuml.com/sequence-diagram)
 
+Use `skinparam maxMessageSize 160` or `skinparam wrapMessageWidth 160` to wrap
+compact Sequence messages and graph relationship labels to a logical-pixel
+width. Use CSS `MaximumWidth` inside an `Arrow` block for a scoped override.
+Zero keeps authored line breaks and disables automatic wrapping.
+Run `npm run examples -- sequence-caption-wrap-source`.
+[Compact caption wrapping](../examples/sequence-caption-wrap-source.ink) · [PlantUML Sequence text wrapping](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
