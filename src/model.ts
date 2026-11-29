@@ -425,7 +425,9 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
 const graphTextTargets = ['node', 'node-header', 'node-member', 'node-stereotype', 'qualifier'] as const;
-const sequenceStyleTargets = ['divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
+const participantStyle = FrameStyleSchema.extend({ text: TextStyleSchema.optional() });
+const sequenceStyleTargets = ['participant', 'participant-stereotype',
+  'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
 export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', ...graphTextTargets, 'edge', ...sequenceStyleTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),
@@ -460,8 +462,9 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('port') }),
     style: StyleSchema.omit({ padding: true, margin: true }) }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: elementStyle }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('participant') }), style: participantStyle }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({
     target: z.literal('edge'), labelPlacement: z.enum(['adjacent', 'node']).optional(),
   }), style: relationshipStroke.omit({ hidden: true, parallel: true }) })
@@ -621,7 +624,7 @@ export const ParticipantSchema = z.strictObject({
   stereotypeTextStyle: TextStyleSchema.optional(),
   spot: SpotSchema.optional(),
   spotStyle: SpotStyleSchema.optional(),
-  style: FrameStyleSchema.extend({ text: TextStyleSchema.optional() }).optional(),
+  style: participantStyle.optional(),
   lifelineStyle: StrokeStyleSchema.optional(),
   lifelineDelayStyle: StrokeStyleSchema.optional(),
   executionStyle: FrameStyleSchema.optional(),

@@ -1,0 +1,23 @@
+{
+  "type": "sequence",
+  "title": "Cold-chain clearance",
+  "styleRules": [
+    { "selector": { "target": "element", "diagram": "sequence" }, "style": { "text": { "size": 18 } } },
+    {
+      "selector": { "target": "participant", "stereotype": "perishable", "stereotypeCase": "insensitive" },
+      "style": { "background": "#dceef5", "fill": "solid", "text": { "color": "#28546d", "size": 24 } }
+    },
+    {
+      "selector": { "target": "participant-stereotype", "id": "Desk" },
+      "style": { "text": { "size": 16, "color": "#8e3a60" } }
+    }
+  ],
+  "participants": [
+    { "id": "Desk", "label": "Dispatch desk", "stereotypes": ["Perishable"] },
+    { "id": "Gate", "kind": "boundary", "label": "Cold-chain gate" }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Gate", "label": "Confirm temperature" },
+    { "type": "message", "from": "Gate", "to": "Desk", "label": "Release cargo", "kind": "reply" }
+  ]
+}

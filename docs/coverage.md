@@ -469,6 +469,7 @@ read the marker and its color from a stereotype group's opening prefix.
 [Sequence head outlines](../examples/participant-head-outline.json) support line width, dashes and gradients on participant symbols.
 [Sequence caption typography](../examples/participant-caption-typography.json) measures selected fonts, wrap widths and linked text in repeated headers.
 [Sequence stereotype typography](../examples/participant-stereotype-typography.json) inherits the participant caption face and applies per-row overrides.
+[Sequence participant style rules](../examples/participant-style-rules.json) scope silhouette paint and captions through canonical selectors.
 [Compact participant backgrounds](../examples/source-participant-background.ink) retain authored colors alongside order and owner links.
 [Canonical participant headers](../examples/canonical-participant-header.json) support multiline captions, compact empty displays and solid underlines.
 [Compact participant headers](../examples/source-participant-header.ink) lower bracketed caption rows and empty displays to the canonical header field.

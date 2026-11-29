@@ -1960,6 +1960,12 @@ italic emphasis unless a style selects otherwise. Run
 `npm run examples -- participant-stereotype-typography`.
 [Inspection clearance](../examples/participant-stereotype-typography.json) · [PlantUML Sequence Stereotypes and Spots](https://plantuml.com/sequence-diagram#stereotypes-and-spots)
 
+In canonical `styleRules`, use target `participant` for a Sequence
+silhouette and its caption, or `participant-stereotype` for stereotype
+typography. Select a kind, ID or stereotype to scope the rule. Inline
+typography has precedence. Run `npm run examples -- participant-style-rules`.
+[Cold-chain clearance](../examples/participant-style-rules.json) · [PlantUML styles](https://plantuml.com/style-evolution)
+
 In compact source, put the participant color after the alias, any order
 and any owner link. For example, `participant Desk order 2 #lightblue`
 selects a solid fill, and `actor Gate #palegreen|darkseagreen` selects a

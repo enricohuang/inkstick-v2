@@ -1,6 +1,7 @@
 import type { Participant, SequenceDiagram, SequenceDuration, SequenceEvent, StrokeStyle, Style, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { matchingStyleRules } from '../style-matching.js';
 import { mergeStyles } from '../style-merge.js';
+import { withTextAppearance } from '../text-appearance.js';
 
 function strokeFields(style: Style | undefined): StrokeStyle | undefined {
   const { color, line, width, dash, roughness } = style ?? {};
@@ -17,6 +18,14 @@ export function styleSequenceParticipant(participant: Participant, rules: readon
   const resolve = (targets: StyleSelector['target'][], inline?: Style) => mergeStyles([
     ...selected.filter(rule => targets.includes(rule.selector.target)).map(rule => rule.style), inline,
   ]);
+  const style = resolve(['element', 'participant'], participant.style);
+  const stereotypeRule = resolve(['participant-stereotype'])?.text;
+  // The stereotype role inherits the heading face. Its rules apply
+  // before authored participant typography and its own inline override.
+  // PlantUML Style, “Adding user defined style targets (stereotype)”.
+  // https://plantuml.com/style-evolution
+  const stereotypeTextStyle = [style?.text, stereotypeRule, participant.style?.text, participant.stereotypeTextStyle]
+    .reduce<TextStyle | undefined>((current, next) => next ? withTextAppearance(current, next) : current, undefined);
   // The rule cascade resolves the ordinary, paused and delay strokes in
   // order. Inline participant fields overlay that cascade. The delay
   // row's own stroke overrides apply when painting its interval.
@@ -25,7 +34,7 @@ export function styleSequenceParticipant(participant: Participant, rules: readon
   const lifelineDelayStyle = strokeFields(resolve(['element', 'lifeline', 'lifeline-delay', 'delay'],
     mergeStyles([participant.lifelineStyle, participant.lifelineDelayStyle])));
   return {
-    participant: { ...participant, lifelineStyle, lifelineDelayStyle },
+    participant: { ...participant, style, stereotypeTextStyle, lifelineStyle, lifelineDelayStyle },
     executionStyle: resolve(['element', 'execution'], participant.executionStyle),
   };
 }
