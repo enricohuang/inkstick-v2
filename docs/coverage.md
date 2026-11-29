@@ -222,6 +222,8 @@ show ordered removal, scoped connectivity and an explicitly restored node.
 and [Port view source](../examples/graph-port-view-source.ink) show native view selection.
 [Scoped mask and retained frames](../examples/graph-ancestor-mask.json)
 show a visible scope outline with its contents omitted from the layout.
+[Native Class scope](../examples/class-ancestor-mask-source.ink)
+and [native State scope](../examples/state-ancestor-mask-source.ink) show source masking and retained State outlines.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 

@@ -1,5 +1,5 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramNode, NodeKind, ViewRule, ViewSelector } from './model.js';
+import type { DiagramNode, GraphType, NodeKind, ViewRule, ViewSelector } from './model.js';
 import type { LocatedViewRule, ViewReadResult } from './text-member-views.js';
 import { sourceTagName } from './text-view-tags.js';
 import type { SourceMap } from './text-source.js';
@@ -75,13 +75,21 @@ export function readWholeElementView(text: string, location: SourceLocation, sco
 }
 
 const leafKinds: ReadonlySet<NodeKind> = new Set(['class', 'interface', 'enumeration', 'object', 'component', 'package']);
-const namePath = (node: DiagramNode) => node.qualifiedName ?? [node.id];
+export function structuralNamePath(node: DiagramNode, findNode: (id: string) => DiagramNode | undefined): readonly string[] {
+  if (node.qualifiedName) return node.qualifiedName;
+  const path = [node.id];
+  for (let id = node.parent; id && !path.includes(id); id = findNode(id)?.parent) path.push(id);
+  return path.reverse();
+}
 const startsWith = (path: readonly string[], scope: readonly string[]) =>
   scope.every((segment, index) => path[index] === segment);
 
 export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: readonly DiagramNode[],
-  revealLeaf: boolean, sourceMap: SourceMap, lines: readonly string[],
+  type: GraphType, revealLeaf: boolean, sourceMap: SourceMap, lines: readonly string[],
   resolvePort: (name: string) => Extract<ViewSelector, { kind: 'port' }> | undefined) {
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  const namePath = (node: DiagramNode) => structuralNamePath(node, id => byId.get(id));
+  const compoundState = type === 'state' && nodes.some(node => node.parent || node.container);
   const rules: ViewRule[] = [];
   const diagnostics: Diagnostic[] = [];
   const append = (rule: ViewRule, origins: SourceMap) => {
@@ -93,6 +101,7 @@ export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: rea
   }, lines));
   for (const { rule, origins, scope } of entries) {
     const selector = rule.selector;
+    const wildcardScope = scope ?? (compoundState && rule.action === 'hide' ? [] : undefined);
     if (rule.area !== 'element') {
       append(rule, origins);
     } else if (selector.kind === 'id') {
@@ -112,10 +121,11 @@ export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: rea
       if (selected) append({ ...rule, selector: { kind: 'id', value: selected.id } }, origins);
       else warning('This literal view selector matches no element in the completed diagram.', origins['selector.value']!,
         'Use an alias inside its namespace or a qualified alias from the root.');
-    } else if (scope && selector.kind === 'all') {
+    } else if (wildcardScope && selector.kind === 'all') {
       for (const node of nodes) {
+        if (type === 'state' && (node.kind === 'initial' || node.kind === 'final') && node.id.startsWith('_text_')) continue;
         const path = namePath(node);
-        if (path.length > scope.length && startsWith(path, scope))
+        if (path.length > wildcardScope.length && startsWith(path, wildcardScope))
           append({ ...rule, selector: { kind: 'id', value: node.id } }, origins);
       }
     } else if (scope && (selector.kind === 'stereotype' || selector.kind === 'tag' || selector.kind === 'unlinked')) {

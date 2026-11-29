@@ -6,13 +6,14 @@ import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind, ViewSelector } from './model.js';
+import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind, ViewOptions, ViewSelector } from './model.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { classifierNotationDefinitions, classifierNotations, type ClassifierNotation } from './classifier-notations.js';
 import { opensClassifierMembers, reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { memberViewFamilyHint, readMemberView, type LocatedViewRule } from './text-member-views.js';
 import { readDeclarationTags } from './text-view-tags.js';
-import { finishGraphViews, readWholeElementView, selectsWholeElementView } from './text-element-views.js';
+import { matchesViewSelector } from './view-selectors.js';
+import { finishGraphViews, readWholeElementView, selectsWholeElementView, structuralNamePath } from './text-element-views.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import {
   classArrowStart, classRelationship, descriptionRelationship, graphicalRelationship, isDescriptionArrow, lateTildeOffset, packageRelationship, plainClassArrow,
@@ -575,7 +576,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const peopleContours = businessDescription || packageActors || sharedPeopleDescription || personDescription;
   const descriptionContours = structuralContours || descriptionCircle || descriptionInterface || peopleContours;
   const classifierNotationReader = type === 'class' && usesDescriptionDeclaration(stencilSource, classifierNotations);
-  const extendedEndpoints = portReader || type === 'use-case' || classifierNotationReader;
+  const extendedEndpoints = portReader || type === 'use-case' || type === 'state' || classifierNotationReader;
   const structuralClassScope = type === 'class' && usesDescriptionDeclaration(stencilSource, structuralStencilNames);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
@@ -603,6 +604,19 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const draft = portNames.get(name) ?? portNames.get(sourceNames.get(name) ?? '');
     const port = draft?.owner.ports[draft.index];
     if (draft && port) return { kind: 'port', owner: draft.owner.id, value: port.id };
+  };
+  const sourcePath = (node: DiagramNode) => structuralNamePath(node, id => {
+    const index = ids.get(id);
+    return index === undefined ? undefined : nodes[index];
+  });
+  // PlantUML State “Composite state” uses dotted substate names.
+  // Resolve the authored path to the declared state's canonical ID.
+  // https://plantuml.com/state-diagram#composite-state
+  const scopedStateEndpoint = (name: string) => {
+    if (type !== 'state' || name.startsWith('"') || !name.includes('.')) return;
+    const index = ids.get(name.slice(name.lastIndexOf('.') + 1));
+    const node = index === undefined ? undefined : nodes[index];
+    if (node && sourcePath(node).join('.') === name) return node.id;
   };
   const stateVertices = new Map<string, string>();
   const stateDeclarations = new Set<number>();
@@ -776,7 +790,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (quoted) {
           return sourceNames.get(name) ?? nodes.find(node => node.qualifiedName?.join('.') === name)?.id;
         }
-      }) ?? readWholeElementView(value, location, owner && (owner.qualifiedName ?? [owner.id]));
+      }) ?? readWholeElementView(value, location, owner && sourcePath(owner));
       if (view && 'error' in view) return fail(view.error, view.hint, { location: view.location, code: view.code ?? 'text-syntax' });
       if (view && 'warning' in view) {
         diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-notation-noop', path: '$',
@@ -1450,8 +1464,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // the semantic source and final at the semantic destination.
       const leftVertex = type === 'state' && leftName === '[*]' ? parsedRelation.reverse ? 'final' : 'initial' : undefined;
       const rightVertex = type === 'state' && rightName === '[*]' ? parsedRelation.reverse ? 'initial' : 'final' : undefined;
-      const left = leftVertex ? stateVertex(leftVertex) : leftData ?? sourceNameId(elementName(leftName));
-      const right = rightVertex ? stateVertex(rightVertex) : rightData ?? sourceNameId(elementName(rightName));
+      const left = leftVertex ? stateVertex(leftVertex) : leftData ?? scopedStateEndpoint(leftName) ?? sourceNameId(elementName(leftName));
+      const right = rightVertex ? stateVertex(rightVertex) : rightData ?? scopedStateEndpoint(rightName) ?? sourceNameId(elementName(rightName));
       // A written keyword caption belongs to this Dependency's view.
       // Only explicit canonical `kind` asserts a Package import or merge.
       const labelAt = columns.label === undefined ? undefined : { ...location, column: location.column + columns.label[0] };
@@ -1919,12 +1933,36 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       { diagram: type, target: 'edge', ownerIds: orderedNodes.map(node => node.id) }, sourceMap, lines);
     if (issue) return { ok: false, diagnostics: [...diagnostics, issue] };
   }
-  const graphViews = finishGraphViews(views, orderedNodes, !mixingDirective && !edges.length, sourceMap, lines, resolvePortView);
+  const graphViews = finishGraphViews(views, orderedNodes, type, !mixingDirective && !edges.length, sourceMap, lines, resolvePortView);
   diagnostics.push(...graphViews.diagnostics);
+  // PlantUML Class “Hide classes” and Deployment “Packages and nested
+  // elements” project native hidden scopes. UML 2.5.1 §14.2.4.4 keeps
+  // a State's enclosing frame distinct from its authored substates.
+  // https://plantuml.com/class-diagram
+  // https://plantuml.com/deployment-diagram#packages-and-nested-elements
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  const scopeOwners = new Set(orderedNodes.flatMap(node => node.parent ? [node.parent] : []));
+  const firstScopeHide = mixingDirective ? -1 : graphViews.rules.findIndex(rule => rule.action === 'hide' &&
+    rule.area === 'element' && orderedNodes.some(node => scopeOwners.has(node.id) && matchesViewSelector(node, rule.selector, true)));
+  let viewOptions: ViewOptions | undefined;
+  if (firstScopeHide >= 0) {
+    const at = sourceMap[`viewRules.${firstScopeHide}`] ?? sourceMap.$!;
+    viewOptions = { hiddenAncestors: 'mask' };
+    sourceMap.viewOptions = sourceMap['viewOptions.hiddenAncestors'] = at;
+    if (type === 'state') {
+      const frames = orderedNodes.flatMap((node, index) => node.kind === 'state' && scopeOwners.has(node.id)
+        ? [{ owner: node.id, at: sourceMap[`nodes.${index}`] ?? at }] : []);
+      if (frames.length) {
+        viewOptions.retainHiddenFrames = frames.map(({ owner }) => ({ owner, when: 'enclosed-content' }));
+        frames.forEach((frame, index) => { sourceMap[`viewOptions.retainHiddenFrames.${index}.owner`] = frame.at; });
+      }
+    }
+  }
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(umlVersion !== undefined && { umlVersion }),
     ...(graphViews.rules.length && { viewRules: graphViews.rules }),
+    ...(viewOptions && { viewOptions }),
     ...(type === 'state' && stateDescription && { stateDescription: stateDescription.mode }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });

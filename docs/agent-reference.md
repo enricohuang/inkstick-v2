@@ -415,6 +415,13 @@ only when no authored relationship crosses its contents. Ownership stays
 available for XMI. Run `npm run examples -- graph-ancestor-mask`.
 [Scoped mask example](../examples/graph-ancestor-mask.json) · [PlantUML scoped elements](https://plantuml.com/deployment-diagram#packages-and-nested-elements)
 
+A native `hide Name` on a populated scope lowers to containment masking.
+A hidden composite State keeps its frame when its relationships are
+enclosed. Use a qualified name such as `ReceiptCheck.Pending` to refer
+to a nested State from the root. Run
+`npm run examples -- class-ancestor-mask-source state-ancestor-mask-source`.
+[Class scope source](../examples/class-ancestor-mask-source.ink) · [State scope source](../examples/state-ancestor-mask-source.ink) · [PlantUML Composite state](https://plantuml.com/state-diagram#composite-state)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.
