@@ -727,6 +727,12 @@ captions in compact source. Place the groups before an `order` modifier
 or owner URL. Run `npm run examples -- sequence-participant-stereotypes-source`.
 [Compact participant stereotype captions](../examples/sequence-participant-stereotypes-source.ink) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
 
+Write `skinparam stereotypePosition bottom` before the first participant
+declaration or reference to place compact stereotype captions below the
+participant name. Use `hide stereotype` or `show stereotype` to control
+their visibility for the diagram. Run `npm run examples -- sequence-stereotype-controls-source`.
+[Compact stereotype view controls](../examples/sequence-stereotype-controls-source.ink) · [PlantUML Sequence, Position of the stereotypes](https://plantuml.com/sequence-diagram)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to

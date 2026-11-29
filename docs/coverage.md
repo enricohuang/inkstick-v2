@@ -271,6 +271,8 @@ reads the rank after a participant's name or alias.
 measure their rendered captions in headers and footboxes with view placement controls.
 [Compact participant stereotypes](../examples/sequence-participant-stereotypes-source.ink)
 read ordered `<<name>>` caption groups before rank and owner links.
+[Compact stereotype view controls](../examples/sequence-stereotype-controls-source.ink)
+set global visibility and the header placement fixed by the first participant.
 
 A categorical Timing track can contain explicit gaps and hidden spans.
 Gaps preserve the authored time range with a dashed trace. Hidden spans

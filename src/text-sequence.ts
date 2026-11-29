@@ -20,7 +20,8 @@ const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
 const participantHead = /^(?:participant|actor)\b/i;
 const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
-const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked)(?:\s+|$)/id;
+const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
+const stereotypePositionDirective = /^skinparam\s+stereotypePosition(?:\s+(.*))?$/i;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 const declaration = new RegExp(`^(?<kind>participant|actor)\\s+` +
   `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)` +
@@ -120,6 +121,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   let opening: number | undefined;
   let closing: number | undefined;
   let view: SequenceView | undefined;
+  let stereotypePosition: { value: 'top' | 'bottom'; at: SourceLocation } | undefined;
   let previousMessageParticipants: string[] = [];
   let interactionAnchor = false;
   let hasDestruction = false;
@@ -231,6 +233,27 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
 
     if (sizing.read(line, location)) {
+      recordPresentation(location);
+      continue;
+    }
+    const position = !match && stereotypePositionDirective.exec(line);
+    if (position && position[1] !== '{') {
+      const value = position[1]?.toLowerCase();
+      if (!value) return fail('A skinparam property needs a value; blocks need separate closing lines.',
+        'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
+      if (value !== 'top' && value !== 'bottom') sourceWarnings.push(withSourceContext({
+        severity: 'warning', code: 'text-style-noop', path: '$', location,
+        message: 'This stereotypePosition value uses the native top fallback. Use top or bottom explicitly.',
+      }, lines));
+      // PlantUML Sequence, “Position of the stereotypes”. The first
+      // introduced Lifeline fixes this setting for the written view.
+      // https://plantuml.com/sequence-diagram
+      if (nodes.length) sourceWarnings.push(withSourceContext({
+        severity: 'warning', code: 'sequence-stereotype-position-late', path: 'view.stereotypePosition', location,
+        message: 'The native sequence stereotype position is fixed when the first participant is introduced.',
+        hint: 'Move stereotypePosition before every participant declaration or participant reference. The earlier position remains in effect.',
+      }, lines));
+      else stereotypePosition = { value: value === 'bottom' ? 'bottom' : 'top', at: location };
       recordPresentation(location);
       continue;
     }
@@ -388,10 +411,12 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         // including all of its logical pages.
         // https://plantuml.com/sequence-diagram
         const action = selector[1]!.toLowerCase() as 'hide' | 'show';
-        const field = selector[2]!.toLowerCase();
+        const name = selector[2]!.toLowerCase();
+        const field = name === 'stereotype' ? 'stereotypes' : name;
         view ??= {};
         if (field === 'footbox') view.footbox = action === 'show';
-        else view.unlinked = action;
+        else if (field === 'unlinked') view.unlinked = action;
+        else view.stereotypes = action === 'show';
         sourceMap.view ??= location;
         sourceMap['view.' + field] = location;
         recordPresentation(location);
@@ -706,6 +731,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     // https://plantuml.com/skinparam
     else if (presentation && !ignoreNewpages && !mainframe.fields.mainframe && !hasDocumentAnnotations(annotations.fields))
       sourceMap.emptyView = presentation;
+  }
+  if (stereotypePosition && participants.length) {
+    (view ??= {}).stereotypePosition = stereotypePosition.value;
+    sourceMap['view.stereotypePosition'] = stereotypePosition.at;
+    sourceMap.view ??= stereotypePosition.at;
   }
   const input: Extract<TextDiagramInput, { type: 'sequence' }> = {
     version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,
