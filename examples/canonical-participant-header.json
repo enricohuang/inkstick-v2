@@ -1,0 +1,25 @@
+{
+  "type": "sequence",
+  "title": "Check a sealed manifest",
+  "textFormat": "creole",
+  "participants": [
+    {
+      "id": "Desk",
+      "label": "Receiving Desk",
+      "header": "Dispatch desk\nManifest review",
+      "headerUnderline": true,
+      "stereotypes": ["review"],
+      "style": { "background": "#d9e9f8" }
+    },
+    {
+      "id": "Ledger",
+      "label": "Archive ledger",
+      "header": "",
+      "link": { "href": "https://example.org/ledger", "tooltip": "Open the archive ledger" }
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Ledger", "label": "Check manifest signature" },
+    { "type": "message", "from": "Ledger", "to": "Desk", "kind": "reply", "label": "Signature recorded" }
+  ]
+}

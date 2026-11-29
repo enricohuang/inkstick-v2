@@ -1943,6 +1943,13 @@ horizontal gradient. Later declarations keep the first paint. Run
 `npm run examples -- source-participant-background`.
 [Gate release checklist](../examples/source-participant-background.ink) · [PlantUML color gradients](https://plantuml.com/color)
 
+A canonical participant's `header` overrides its drawn label. Set
+`header: ""` for a compact unnamed symbol while messages and owner
+links still use the participant ID. `headerUnderline: true` draws solid
+underlines on the caption rows in the head and footbox. Run
+`npm run examples -- canonical-participant-header`.
+[Sealed manifest example](../examples/canonical-participant-header.json) · [PlantUML multiline participants](https://plantuml.com/sequence-diagram#declaring-participant-on-multiline)
+
 Use `"kind": "collections"` for a Sequence participant drawn as two
 layered record cards. The participant has one Lifeline and uses the same
 IDs, links and page controls as other participants.

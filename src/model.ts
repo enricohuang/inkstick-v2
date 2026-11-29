@@ -612,6 +612,8 @@ type SequenceCaptionStyle = z.infer<typeof sequenceCaptionStyle>;
 export const ParticipantSchema = z.strictObject({
   id,
   label: text.optional(),
+  header: text.optional(),
+  headerUnderline: z.boolean().optional(),
   link: HyperlinkSchema.optional(),
   kind: z.enum(participantKinds).default('participant'),
   order: z.number().int().min(-2147483647).max(2147483647).optional(),

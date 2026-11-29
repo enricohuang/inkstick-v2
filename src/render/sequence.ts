@@ -233,7 +233,12 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     // https://www.omg.org/spec/UML/2.5.1/PDF
     const spotWidth = spotMetrics?.reserve ?? (spot ? spotCaptionWidth : 0);
     const wrapWidth = Math.max(20, 210 - spotWidth);
-    const captions = measureCaptionRows(participant.label ?? participant.id, wrapWidth, text);
+    // A header is display text. An explicit blank keeps its measured
+    // symbol and Lifeline ID without falling back to the ordinary label.
+    // PlantUML Sequence “Declaring participant on multiline”.
+    // https://plantuml.com/sequence-diagram#declaring-participant-on-multiline
+    const blankHeader = participant.header === '';
+    const captions = blankHeader ? [] : measureCaptionRows(participant.header ?? participant.label ?? participant.id, wrapWidth, text);
     const label = captions.map(row => row.text);
     // PlantUML Sequence, “Stereotypes and Spots”. Measure each visible
     // stereotype at its own size. These rows
@@ -246,7 +251,9 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
       : [];
     const head = sequenceHeadGeometry[participant.kind];
     const padding = 30 + head.widthPadding + spotWidth;
-    const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + padding),
+    const boxed = ['participant', 'collections', 'queue'].includes(participant.kind);
+    const minimumWidth = blankHeader ? (boxed ? 32 : 64) + head.widthPadding + spotWidth : 130;
+    const width = Math.max(minimumWidth, ...captions.map(row => (row.width ?? text.measure(row.text)) + padding),
       ...stereotypes.map(row => (row.width ?? text.measure(row.text, stereotypeSize)) + padding));
     const headerY = firstHeaderY;
     const headerHeight = Math.max(captionRowsHeight(captions) + captionRowsHeight(stereotypes), spotMetrics?.height ?? 0) + head.heightPadding;
@@ -913,10 +920,20 @@ function participantHeader(
         canvas.text(row.text, center, stereotypeTop, stereotypeSize);
         stereotypeTop += row.height ?? LINE_HEIGHT;
       }
-      for (const row of rows) {
-        canvas.text(row.text, x, captionTop, undefined, alignment, { structured: row.structured });
-        captionTop += row.height ?? LINE_HEIGHT;
-      }
+      const underlined = line.participant.headerUnderline === true;
+      const caption = () => {
+        for (const row of rows) {
+          canvas.text(row.text, x, captionTop, undefined, alignment, {
+            structured: row.structured, ...(underlined && { underline: true, typography: { underline: true } }),
+          });
+          captionTop += row.height ?? LINE_HEIGHT;
+        }
+      };
+      // The underline follows the measured label rows. It stays solid
+      // and leaves stereotype rows and the Lifeline outline alone.
+      // PlantUML Sequence and Skinparam, https://plantuml.com/sequence-diagram
+      if (underlined) canvas.group(`data-participant-caption="${escapeXml(line.participant.id)}" data-participant-underline="true"`, caption);
+      else caption();
     });
   }, area);
 }

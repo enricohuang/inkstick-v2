@@ -24,8 +24,9 @@ function* captions(value: unknown, path = '', key = '', format?: TextFormat): Ge
   if (typeof value === 'string') {
     const associationEnd = /\.(?:source|target)EndLabels\.(?:primary|secondary)$/.test(path);
     const timingCaption = /(?:^|\.)tracks\.\d+\.stateLabels\./.test(path);
+    const participantHeader = key === 'header' && /(?:^|\.)participants\.\d+\.header$/.test(path);
     const memberType = key === 'type' && /\.(?:attributes|operations|sourceQualifiers|targetQualifiers)\./.test(path);
-    if (associationEnd || timingCaption || memberType || scalarCaptions.has(key) || captionLists.has(key) ||
+    if (associationEnd || timingCaption || participantHeader || memberType || scalarCaptions.has(key) || captionLists.has(key) ||
         (key === 'format' && path.startsWith('events.'))) yield { text: value, path, format };
     return;
   }

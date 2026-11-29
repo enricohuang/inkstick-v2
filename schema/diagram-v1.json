@@ -2636,6 +2636,13 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "header": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "headerUnderline": {
+                "type": "boolean"
+              },
               "link": {
                 "$ref": "#/$defs/Hyperlink"
               },
