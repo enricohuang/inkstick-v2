@@ -48,7 +48,8 @@ export function measureSequenceBlockFrame(
   operator: string, label: string, secondary: string | undefined,
   x: number, y: number, width: number, text: TextMetrics,
 ): SequenceFrame {
-  const captions = measureCaptionRows(label, Math.max(40, width / 2 - 26), text, headerFont, undefined, false);
+  const headingWidth = operator === 'partition' ? width - 24 : width / 2 - 26;
+  const captions = measureCaptionRows(label, Math.max(40, headingWidth), text, headerFont, undefined, false);
   const tabWidth = Math.max(40, ...captions.map(row => (row.width ?? text.measure(row.text, headerFont)) + 26));
   const detail = secondary ? measureCaptionRows(secondary, Math.max(40, width - tabWidth - 40), text, headerFont, undefined, false) : [];
   const headerHeight = Math.max(38, Math.max(captionRowsHeight(captions), captionRowsHeight(detail)) + 14);
@@ -77,14 +78,21 @@ export function frameCaptionBoxes(frame: SequenceFrame, text: TextMetrics): Box[
       const shift = alignment === 'right' ? width : alignment === 'center' ? width / 2 : 0;
       return { x: x - shift - 4, y: y + index * LINE_HEIGHT - 2, width: width + 8, height: LINE_HEIGHT + 4 };
     });
+  const heading = frameHeading(frame);
   return [
-    ...lines(frame.headerLines, frame.x + 10, frame.y + lineGap),
+    ...lines(frame.headerLines, heading.x, frame.y + lineGap, heading.alignment),
     ...lines(frame.labelLines, frame.x + frame.tabWidth + 16, frame.y + lineGap),
     ...frame.guards.flatMap(guard => {
       const caption = guardCaption(frame, guard);
       return lines(guard.lines, caption.x, guard.y + 8, caption.alignment);
     }),
   ];
+}
+
+function frameHeading(frame: SequenceFrame): { x: number; alignment: TextAlignment } {
+  return frame.operator === 'partition'
+    ? { x: frame.x + frame.width / 2, alignment: 'center' }
+    : { x: frame.x + 10, alignment: 'left' };
 }
 
 export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, index: number, main = false): void {
@@ -96,10 +104,13 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
   canvas.group(main ? 'data-sequence-mainframe="true"' : `data-sequence-fragment="${escapeXml(frame.operator)}"`, () => {
     canvas.line([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height },
       { x, y: y + height }, { x, y }], key + ':box');
-    if (!frame.continued)
-      canvas.line([{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: tabBottom }, { x, y: tabBottom }], key + ':tab');
+    if (!frame.continued) {
+      if (frame.operator === 'partition') canvas.rectangle(x, y, width, headerHeight, key + ':header');
+      else canvas.line([{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: tabBottom }, { x, y: tabBottom }], key + ':tab');
+    }
+    const heading = frameHeading(frame);
     frame.headerLines.forEach((line, position) =>
-      canvas.text(line, x + 10, y + lineGap + position * LINE_HEIGHT, headerFont, 'left'));
+      canvas.text(line, heading.x, y + lineGap + position * LINE_HEIGHT, headerFont, heading.alignment));
     frame.labelLines.forEach((line, position) =>
       canvas.text(line, x + tabWidth + 16, y + lineGap + position * LINE_HEIGHT, headerFont, 'left'));
     frame.guards.forEach((guard, position) => {

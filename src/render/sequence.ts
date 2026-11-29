@@ -498,7 +498,11 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           break;
         }
         case 'group': {
-          const x = 35 + sequenceBlockInset(width, depth);
+          // PlantUML Sequence, “Partition across the entire width”. The
+          // partition uses the outer diagram span at every nesting level.
+          // https://plantuml.com/sequence-diagram
+          const partition = event.notation === 'partition';
+          const x = partition ? (frame ? 28 : 16) : 35 + sequenceBlockInset(width, depth);
           const label = numberedCaptions.get(event) ?? event.label;
           let secondary = secondaryLabels.get(event) ?? event.secondaryLabel;
           // PlantUML Sequence, “Secondary group label”. Preserve a link
@@ -508,7 +512,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
             const opening = diagram.textFormat === 'creole' && secondary.startsWith('[[') ? '~[' : '[';
             secondary = opening + secondary + ']';
           }
-          const group = measureSequenceBlockFrame('group', label, secondary, x, y, width - 2 * x, text);
+          const group = measureSequenceBlockFrame(partition ? 'partition' : 'group', label, secondary, x, y, width - 2 * x, text);
           if (paged) Object.assign(group, { startPage: page, index: frames.length });
           frames.push(group);
           y += group.headerHeight + LINE_HEIGHT + 16;

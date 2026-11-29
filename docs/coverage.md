@@ -401,6 +401,8 @@ inside operands retain their positions.
 
 [Measured Sequence frames](../examples/sequence-frame-geometry.json)
 reserve tab, guard and operand bounds in authored order.
+[Full-width Sequence partitions](../examples/sequence-partitions.json)
+keep their centered headings and ordered body through nested frames.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

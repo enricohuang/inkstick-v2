@@ -200,6 +200,7 @@ const examples = new Map([
   ['sequence-groups-source', 'sequence-groups-source.ink'],
   ['sequence-initial-occurrence', 'sequence-initial-occurrence.json'],
   ['sequence-frame-geometry', 'sequence-frame-geometry.json'],
+  ['sequence-partitions', 'sequence-partitions.json'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

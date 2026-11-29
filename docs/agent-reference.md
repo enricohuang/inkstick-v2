@@ -798,6 +798,12 @@ fragments stay within that operand, and logical pages continue the
 same frame. Run `npm run examples -- sequence-frame-geometry`.
 [Measured Sequence frame](../examples/sequence-frame-geometry.json) · [OMG UML 2.5.1, §§17.6.3–17.6.4.3](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Set `notation: "partition"` on a Sequence group to draw a full-width
+frame with a centered heading. Use `.partition(label, body => ...)` in
+the builder. Its ordered body stays in the enclosing group or operand.
+Run `npm run examples -- sequence-partitions`.
+[Full-width Sequence partitions](../examples/sequence-partitions.json) · [PlantUML Sequence, Partition across the entire width](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

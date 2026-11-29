@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray" },
+    { "id": "Archive" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 3 },
+    {
+      "type": "group",
+      "notation": "partition",
+      "label": "Receive the parcel",
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Verify the receipt" },
+        {
+          "type": "group",
+          "label": "Receipt audit",
+          "events": [
+            { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the signature" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "notation": "partition",
+      "label": "Store the receipt",
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Archive", "label": "File the signed copy" }
+      ]
+    }
+  ]
+}

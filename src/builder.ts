@@ -274,6 +274,10 @@ export class SequenceBuilder {
     return this;
   }
 
+  partition(label: string, build: (builder: SequenceBuilder) => void, options: SequenceGroupOptions = {}): this {
+    return this.group(label, build, { ...options, notation: 'partition' });
+  }
+
   group(label: string, build: (builder: SequenceBuilder) => void, options?: string | SequenceGroupOptions): this {
     const body = new SequenceBuilder();
     build(body);

@@ -6313,6 +6313,10 @@
         {
           "type": "object",
           "properties": {
+            "notation": {
+              "type": "string",
+              "const": "partition"
+            },
             "secondaryLabel": {
               "type": "string",
               "maxLength": 8000
