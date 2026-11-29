@@ -197,6 +197,13 @@ visual group preserves its written ends and displayed glyphs. Run
 `npm run examples -- description-rectangles-source`.
 [Rectangular source example](../examples/description-rectangles-source.ink) · [PlantUML Declaring element](https://plantuml.com/deployment-diagram)
 
+Place `left`, `right`, `up` or `down` in a structural arrow shaft to
+select its placement. The first letter and the short forms `le`, `ri`
+and `do` also work. A semantic arrow reads that placement along its
+model ends. A visual group or Package connection keeps its written
+direction and navigation end. Run `npm run examples -- graph-explicit-directions`.
+[Structural direction example](../examples/graph-explicit-directions.ink) · [PlantUML Class arrow orientation](https://plantuml.com/class-diagram) · [PlantUML State arrow direction](https://plantuml.com/state-diagram)
+
 State views reserve a description compartment below each leaf State
 heading. Set `stateDescription: "nonempty"` to collapse empty leaf
 compartments. Described and composite States reserve room for their

@@ -28,7 +28,7 @@ import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { applyClassifierLabels, readClassifierLabels, type ClassifierLabel } from './text-classifier-labels.js';
-import { malformedQualifierOffset, qualifiedArrow, qualifiedClassArrow, qualifierCaptionPattern } from './text-qualified-association.js';
+import { malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, structuralArrowWithDirection } from './text-qualified-association.js';
 import { sequenceGroupOpener } from './text-sequence-group-labels.js';
 import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-ports.js';
 import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMemberHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
@@ -60,13 +60,14 @@ const stateDescriptionCommand = /^(hide|show)\s+empty\s+description\b/i;
 // token's end before reading the caption so its property colons
 // cannot turn into caption delimiters during regex backtracking.
 const relationshipTail = String.raw`(?:\s+(?=(?<paint>#(?:(?:line|text|back|header):\S*|[a-zA-Z0-9]+(?=[:\s]|$)|\S*)))\k<paint>)?(?:\s*:\s*(?<label>.*)|(?<=:)\s+.*)?$`;
-const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})${relationshipTail}`, 'd');
+const relationshipArrow = `(?:${plainClassArrow}|${qualifiedArrow})`;
+const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${relationshipArrow})\\s+(?<right>${endpoint})${relationshipTail}`, 'd');
 const portRelationship = new RegExp(
-  `^(?<left>(?:${portSourceName}|${endpoint}))\\s+(?<arrow>${plainClassArrow})\\s+(?<right>(?:${portSourceName}|${endpoint}))${relationshipTail}`, 'du',
+  `^(?<left>(?:${portSourceName}|${endpoint}))\\s+(?<arrow>${relationshipArrow})\\s+(?<right>(?:${portSourceName}|${endpoint}))${relationshipTail}`, 'du',
 );
 const leftEndpoint = `(?:${identifier}?(?:::[\\w-]+?)?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const captionedRelationship = new RegExp(
-  `^(?<left>${leftEndpoint})\\s*(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${plainClassArrow})\\s*` +
+  `^(?<left>${leftEndpoint})\\s*(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${relationshipArrow})\\s*` +
   `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?` +
   `(?<right>${endpoint})${relationshipTail}`, 'd',
 );
@@ -393,6 +394,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const edges: DiagramEdge[] = [];
   const structuralViews = new Map<number, {
     arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean;
+    arrowLocation: SourceLocation;
     readerSolid?: boolean;
     stateCaption?: { value: string; location: SourceLocation };
   }>();
@@ -1063,21 +1065,25 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           location: { ...location, column: location.column + qualifierAt! },
         });
       }
-      const qualifiedRelation = qualified ? qualifiedClassArrow(arrow) : undefined;
-      if (qualifiedRelation?.issue !== undefined) {
-        return fail('Unknown relationship layout direction.', 'Use left, right, up or down in the arrow shaft.', {
-          location: { ...location, column: location.column + columns.arrow![0] + qualifiedRelation.issue },
+      const parsedRelation = structuralArrowWithDirection(arrow);
+      if (parsedRelation.issue) {
+        const { token, offset } = parsedRelation.issue;
+        const column = firstArrowColumn + offset;
+        return fail(`Unknown relationship direction ${JSON.stringify(token)}.`, 'Use left/right/up/down, their first letter, or le/ri/do.', {
+          location: { ...location, column }, endLocation: { ...location, column: column + token.length },
+          expected: ['relationship direction'],
         });
       }
-      const parsedRelation = qualifiedRelation ?? classRelationship(arrow);
       const classEnds = type === 'class' || type === 'object';
       const arrowLocation = { ...location, column: firstArrowColumn };
+      const layoutLocation = parsedRelation.directionOffset === undefined ? arrowLocation
+        : { ...location, column: firstArrowColumn + parsedRelation.directionOffset };
       // The opening << occupies classifier stereotype syntax in this reader.
       if (packageReader && arrow.startsWith('<<')) return fail(
         'Unknown classifier stereotype target ' + JSON.stringify(leftName) + '.',
         'Use a filled arrow at the written target, or choose endNotation.source in the canonical model.',
       );
-      if (packageReader) {
+      if (packageReader && arrow.includes('~')) {
         const tilde = lateTildeOffset(arrow);
         if (tilde !== undefined) {
           const rawArrow = fields.arrow!;
@@ -1133,8 +1139,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         }
       }
       const packageArrow = packageReader && nodes[ids.get(left)!]?.kind === 'package' && nodes[ids.get(right)!]?.kind === 'package'
-        ? packageRelationship(arrow, parsedRelation) : undefined;
-      const relation = packageArrow ?? (descriptionDiagram ? descriptionRelationship(arrow, type, parsedRelation) : parsedRelation);
+        ? packageRelationship(parsedRelation.shape, parsedRelation) : undefined;
+      const relation = packageArrow ?? (descriptionDiagram ? descriptionRelationship(parsedRelation.shape, type, parsedRelation) : parsedRelation);
       let kind = relation.kind;
       let line = relation.line;
       if (classEnds && relation.dotted && ['association', 'aggregation', 'composition'].includes(kind)) line = 'dashed';
@@ -1180,9 +1186,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (caption?.right) captions.push({ end: reverse ? 'source' as const : 'target' as const, caption: caption.right });
       if (captions.length) endCaptions.set(edges.length, captions);
       const key = `edges.${edges.length}`;
-      const explicitDirection = qualifiedRelation?.placement;
+      const placement = parsedRelation.placement;
+      const explicitDirection = packageView && parsedRelation.reverse && placement ? oppositeDirection[placement] : placement;
       structuralViews.set(edges.length, {
-        arrow: qualifiedRelation?.shape ?? arrow, parsed: parsedRelation, reverse,
+        arrow: parsedRelation.shape, parsed: parsedRelation, reverse, arrowLocation,
         ...(line === 'solid' && arrowOptions?.paint.line === undefined && suffixPaint?.style.line === undefined && { readerSolid: true }),
         ...(kind === 'transition' && fields.label !== undefined && labelAt && { stateCaption: { value: fields.label, location: labelAt } }),
       });
@@ -1260,7 +1267,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (caption?.direction) sourceMap[`${key}.labelDirection`] = caption.direction.location;
       if (type === 'state' || type === 'package') for (const field of ['trigger', 'guard', 'effect']) sourceMap[`${key}.${field}`] = location;
-      sourceMap[`${key}.layout`] = sourceMap[`${key}.layout.direction`] = sourceMap[`${key}.layout.priority`] = arrowLocation;
+      sourceMap[`${key}.layout`] = sourceMap[`${key}.layout.direction`] = layoutLocation;
+      if (!explicitDirection) sourceMap[`${key}.layout.priority`] = layoutLocation;
       if (length) sourceMap[key + '.layout.length'] = arrowLocation;
       continue;
     }
@@ -1379,7 +1387,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // https://plantuml.com/class-diagram
       // https://www.omg.org/spec/UML/2.5.1/PDF
       const key = 'edges.' + index;
-      const at = sourceMap[key + '.layout']!;
+      const at = viewRelation.arrowLocation;
       const view = groupConnection || frameConnection ? graphicalRelationship(viewRelation.arrow, viewRelation.parsed)
         : packageRelationship(viewRelation.arrow, viewRelation.parsed);
       if (frameConnection) {
