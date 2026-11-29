@@ -603,6 +603,13 @@ to show a view connection. Set `short: true` to place an external end
 near its known participant.
 [Canonical Sequence example](../examples/sequence-message-ends.json)
 
+In compact Sequence source, put `create Release` before the first
+message received by `Release`. A left-facing arrow still creates the
+participant at its head. The reader stores `lifecycle: "create"` on the
+message and retains the arrow's own kind.
+Run `npm run examples -- sequence-create-directive`.
+[Sequence creation](../examples/sequence-create-directive.ink) · [PlantUML Sequence, Participant creation](https://plantuml.com/sequence-diagram) · [OMG UML 2.5.1, §17.4.4.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 ### Sequence frames
 
 Put each CombinedFragment operand in a separate `operands` entry with its

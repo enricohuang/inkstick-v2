@@ -24,6 +24,7 @@ const participantKindWords = participantKinds.join('|');
 const participantHead = new RegExp(String.raw`^(?:${participantKindWords})\b`, 'i');
 const sequenceTypeMarker = /^sequence(?=$|\s)/;
 const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
+const creationDirective = /^create(?:\s+|$)/i;
 const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
 const stereotypePositionDirective = /^skinparam\s+stereotypePosition(?:\s+(.*))?$/i;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
@@ -32,6 +33,7 @@ const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 // https://plantuml.com/sequence-diagram
 const bareDisplayName = String.raw`[\p{L}\p{N}_.@]+`;
 const bareParticipantName = `(?:${identifier}|${bareDisplayName})`;
+const creationName = new RegExp(`^(?:${quotedName}|${bareParticipantName})(?=\\s|$)`, 'u');
 const declaration = new RegExp(`^(?<kind>${participantKindWords})\\s+` +
   `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${bareParticipantName}))?|` +
   `(?<name>${bareParticipantName})(?:\\s+as\\s+(?:(?<reverse>${quotedName})|(?<bareAlias>${bareParticipantName})))?)` +
@@ -51,11 +53,16 @@ function messageLinkPrefix(line: string) {
 }
 
 type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
+interface PendingCreation {
+  participant: string;
+  location: SourceLocation;
+}
 interface SourceFrame {
   event: Fragment;
   path: string;
   location: SourceLocation;
   executions: Map<string, number>;
+  creation?: PendingCreation;
 }
 
 // PlantUML Sequence “Grouping message”, https://plantuml.com/sequence-diagram.
@@ -88,6 +95,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       for (const token of [send[1], send[3]])
         if (token && validIdentifier.test(sourceIdentity(token))) reservedIds.add(sourceIdentity(token));
     }
+    const creation = !send && creationDirective.exec(line);
+    if (creation) {
+      const target = creationName.exec(line.slice(creation[0].length))?.[0];
+      if (target && validIdentifier.test(sourceIdentity(target))) reservedIds.add(sourceIdentity(target));
+    }
     const header = readSequenceAnnotationHeader(line);
     if (header && 'participants' in header)
       for (const participant of header.participants)
@@ -112,6 +124,14 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     return id;
   };
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
+  const failAt = (location: SourceLocation, message: string, hint?: string, details: Partial<Diagnostic> = {}): TextCompilation => ({
+    ok: false,
+    diagnostics: [withSourceContext({
+      severity: 'error', code: 'text-syntax', path: '$', location, message,
+      ...(hint !== undefined && { hint }), ...details,
+    }, lines)],
+    ...(sourceMap.type && { sourceMap }),
+  });
   const sizing = new TextExportSizing(lines, sourceMap, true);
   const pageStyles = new TextPageStyles(lines, sourceMap);
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
@@ -137,6 +157,16 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   let previousMessageParticipants: string[] = [];
   let interactionAnchor = false;
   let hasDestruction = false;
+  let hasCreation = false;
+  let pendingCreation: PendingCreation | undefined;
+  const finishCreationOperand = (frame: SourceFrame) => {
+    // A new operand starts with the enclosing request. A request
+    // introduced inside the completed operand needs a receiver there.
+    const unfinished = pendingCreation;
+    pendingCreation = frame.creation;
+    if (unfinished && unfinished !== frame.creation) return failAt(unfinished.location,
+      'A create directive has no receiving message in this operand.', 'Place the receiving message before the operand ends.');
+  };
   const activeExecutions = new Map<string, number>();
   const endOperandExecutions = (frame: SourceFrame) => {
     if (!frame.executions.size) return;
@@ -154,15 +184,16 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     if (opening !== undefined) presentation ??= location;
   };
 
-  const add = (id: string, location: SourceLocation, label?: string, kind?: Participant['kind']) => {
+  const add = (id: string, location: SourceLocation,
+    { label, kind, deferred }: { label?: string; kind?: Participant['kind']; deferred?: boolean } = {}) => {
     const index = ids.get(id);
     if (index !== undefined) {
       // PlantUML Sequence, “Declaring participant”. An explicit later
       // declaration moves the existing lifeline. Its first caption,
       // kind and source origin still belong to that identity.
       // https://plantuml.com/sequence-diagram
-      if (kind !== undefined) {
-        participantOrder.delete(index);
+      if (!deferred) {
+        if (kind !== undefined) participantOrder.delete(index);
         participantOrder.add(index);
       }
       return;
@@ -170,7 +201,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const created = nodes.length;
     sourceMap[`participants.${created}`] = location;
     ids.set(id, created);
-    participantOrder.add(created);
+    if (!deferred) participantOrder.add(created);
     nodes.push({ id, ...(label !== undefined && { label }), kind: kind ?? 'participant' });
     return created;
   };
@@ -189,14 +220,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const line = raw.trim();
     if (!line || line.startsWith("'")) continue;
     const location = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
-    const fail = (message: string, hint?: string, details: Partial<Diagnostic> = {}): TextCompilation => ({
-      ok: false,
-      diagnostics: [withSourceContext({
-        severity: 'error', code: 'text-syntax', path: '$', location, message,
-        ...(hint !== undefined && { hint }), ...details,
-      }, lines)],
-      ...(sourceMap.type && { sourceMap }),
-    });
+    const fail = (message: string, hint?: string, details?: Partial<Diagnostic>) => failAt(location, message, hint, details);
     if (/^@startuml$/i.test(line) && !opening && nodes.length === 0) {
       opening = location.line;
       continue;
@@ -385,7 +409,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const caption = labelToken === undefined ? undefined : readInlineDisplay(labelToken, labelAt, labelField !== 'name');
       const id = participantId(identity);
       const kind = fields.kind!.toLowerCase() as Participant['kind'];
-      const created = add(id, location, caption?.text, kind);
+      const created = add(id, location, { label: caption?.text, kind });
       if (created !== undefined) {
         if (caption) setParticipantCaption(created, caption);
         if (spot) {
@@ -464,6 +488,37 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         recordPresentation(location);
         continue;
       }
+      const creation = creationDirective.exec(line);
+      if (creation) {
+        const column = creation[0].length;
+        const token = creationName.exec(line.slice(column))?.[0];
+        const point = at(column);
+        if (!token) {
+          if (line[column] === '"') {
+            const quoted = readSequenceParticipant(line, column, true);
+            if ('message' in quoted) return fail(quoted.message, quoted.hint, { location: point, expected: ['"'] });
+          }
+          return fail('Expected a participant ID or a double-quoted name.',
+            'Use a stable ID such as service, or a quoted display name such as "Payment API".',
+            { location: point, expected: ['participant ID', 'quoted name'] });
+        }
+        if (token === '""') return fail('Participant names cannot be empty.', 'Supply a nonempty name.', { location: point });
+        const tail = line.slice(column + token.length).trimStart();
+        if (tail) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
+          'Use create followed by the participant name.', { location: at(line.length - tail.length) });
+        if (pendingCreation) return fail('A create directive already awaits its receiving message.',
+          `Send the first message to ${pendingCreation.participant} before declaring another creation.`);
+
+        // PlantUML Sequence, “Participant creation”. Reserve the identity
+        // and caption here. Its first visible use still sets roster order.
+        // https://plantuml.com/sequence-diagram
+        const participant = participantId(sourceIdentity(token));
+        const caption = validIdentifier.test(token) ? undefined : readInlineDisplay(token, point, token.startsWith('"'));
+        const created = add(participant, point, { label: caption?.text, deferred: true });
+        if (created !== undefined && caption) setParticipantCaption(created, caption);
+        pendingCreation = { participant, location };
+        continue;
+      }
       const execution = lifelineDirective.exec(line);
       if (execution) {
         const type = execution[1]!.toLowerCase() as 'activate' | 'deactivate' | 'destroy';
@@ -486,7 +541,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const point = at(target.column);
         const caption = target.quoted ? readInlineDisplay(target.token, point, true).text
           : participant === target.name ? undefined : target.name;
-        add(participant, point, caption);
+        add(participant, point, { label: caption });
         const depth = activeExecutions.get(participant) ?? 0;
         if (type === 'deactivate' && !depth) {
           sourceWarnings.push(withSourceContext({
@@ -563,7 +618,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           const caption = ids.has(id) ? undefined : side && participant.quoted
             ? readInlineDisplay(participant.token, at, true).text
             : participant.quoted || (side && participant.name !== id) ? participant.name : undefined;
-          add(id, at, caption);
+          add(id, at, { label: caption });
           if (caption) sourceMap[`participants.${ids.get(id)!}.label`] = { ...at, column: at.column + Number(participant.quoted) };
           sourceMap[`${path}.over.${position}`] = at;
         }
@@ -602,13 +657,15 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         sourceMap[path + '.operands.0'] = location;
         if (caption && guard) mapInlineDisplay(sourceMap, path + '.operands.0.guard', caption);
         if (alignment) sourceMap[path + '.operands.0.style.text.alignment'] = alignment.location;
-        frames.push({ event, path, location, executions: new Map() });
+        frames.push({ event, path, location, executions: new Map(), creation: pendingCreation });
         continue;
       }
       const operand = nextOperand.exec(line);
       if (operand) {
         const frame = frames.at(-1);
         if (!frame) return fail('else requires an open combined fragment.', 'Place else inside a combined fragment.');
+        const creationError = finishCreationOperand(frame);
+        if (creationError) return creationError;
         endOperandExecutions(frame);
         const path = `${frame.path}.operands.${frame.event.operands.length}`;
         const caption = operand[1] && readInlineDisplay(operand[1], {
@@ -635,6 +692,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       if (close && !/^(?:ref|note)$/i.test(close[1] ?? '')) {
         const frame = frames.at(-1);
         if (!frame) return fail('end requires an open combined fragment.', 'Open a combined fragment before closing it.');
+        const creationError = finishCreationOperand(frame);
+        if (creationError) return creationError;
         endOperandExecutions(frame);
         frames.pop();
         continue;
@@ -670,7 +729,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         // Only inferred display captions need display decoding. Every
         // spelling, including an explicit alias, still resolves by identity.
         const display = validIdentifier.test(token) ? undefined : readInlineDisplay(token, point, token.startsWith('"'));
-        const created = add(id, point, display?.text);
+        const created = add(id, point, { label: display?.text });
         if (created !== undefined && display) setParticipantCaption(created, display);
       }
 
@@ -686,6 +745,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const alignment = messageLabel?.alignment;
       const from = reverse ? right : left;
       const to = reverse ? left : right;
+      const creation = pendingCreation;
+      if (creation) {
+        if (to !== creation.participant) return fail(`The first message after create must be received by ${creation.participant}.`,
+          'Move the create directive immediately before the intended receiving message.');
+        pendingCreation = undefined;
+        hasCreation = true;
+      }
       // PlantUML Sequence, “Notes on messages”. A side note without an
       // explicit target follows the last authored message through page
       // and operand boundaries. Use sender/receiver order and keep only
@@ -697,12 +763,16 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const key = append({
         type: 'message', from, to,
         label: messageLabel?.text ?? '', kind: async ? 'async' : dashed ? 'reply' : 'sync',
+        // UML 2.5.1 §17.4.4.1 ties creation to the receiving MessageEnd.
+        // Keep the compact arrow style independent of the lifetime change.
+        ...(creation && { lifecycle: 'create' as const }),
         ...(messageLink && { link: messageLink.link }),
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
         ...(alignment && { style: { text: { alignment: alignment.value } } }),
       }, location);
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
+      if (creation) sourceMap[`${key}.lifecycle`] = creation.location;
       if (messageLink) pageStyles.bindHyperlink(`${key}.link`, messageLink.link, messageLink.location);
       if (messageLabel) mapInlineDisplay(sourceMap, `${key}.label`, messageLabel);
       if (alignment) sourceMap[`${key}.style.text.alignment`] = alignment.location;
@@ -736,6 +806,12 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       location: { line: lines.length, column: (lines.at(-1)?.length ?? 0) + 1 },
     }, lines)] };
   }
+  for (const frame of [...frames].reverse()) {
+    const creationError = finishCreationOperand(frame);
+    if (creationError) return creationError;
+  }
+  if (pendingCreation) return failAt(pendingCreation.location, 'A create directive has no receiving message.',
+    `Follow create with the first message to ${pendingCreation.participant}.`);
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
   const documentStyle = pageStyles.finish('sequence', annotations.fields, exportOptions);
@@ -818,13 +894,14 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     ...(sourceMap.emptyView && { emptyView: true }),
     ...(sourceMap.executionOrder && { executionOrder: 'display' }),
   };
-  if (hasDestruction) {
-    // UML 2.5.1 §17.4.4.2 makes destruction terminal for a strict
-    // Lifeline. Reuse the canonical branch analysis before choosing a
-    // displayed axis so a surviving alternative retains its lifetime.
+  if (hasDestruction || hasCreation) {
+    // UML 2.5.1 §17.4.4 defines creation and termination occurrences.
+    // Use canonical branch analysis before choosing a displayed lifetime
+    // so an ordinary independent operand retains its own lifetime.
     const canonical = SequenceSchema.safeParse(input);
     const invalid = canonical.success && resolveSequenceLifetimes(canonical.data).diagnostics.find(
-      row => row.severity === 'error' && row.code === 'destroyed-lifeline');
+      row => row.severity === 'error' && (row.code === 'destroyed-lifeline' ||
+        (hasCreation && (row.code === 'uncreated-lifeline' || row.code === 'duplicate-create'))));
     if (invalid) {
       input.lifetimePolicy = 'display';
       sourceMap.lifetimePolicy = sourceMap[invalid.path] ?? sourceMap.$!;
