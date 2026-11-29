@@ -22,12 +22,86 @@ function resolvedModern(doc) {
   const ids = elements.map(modernId).filter(Boolean);
   assert.equal(ids.length, new Set(ids).size);
   for (const element of elements) for (const field of [
-    'sendEvent', 'receiveEvent', 'covered', 'message', 'execution', 'start', 'finish',
+    'sendEvent', 'receiveEvent', 'covered', 'message', 'execution', 'start', 'finish', 'annotatedElement',
   ]) {
     for (const reference of (element.getAttribute(field) ?? '').split(/\s+/).filter(Boolean))
       assert.ok(ids.includes(reference), field + '=' + reference);
   }
 }
+
+const noteLabel = 'Inspect [[manual the receipt]]\nRecord & confirm';
+const noteOptions = { shape: 'hexagon', position: 'across', link: { href: 'checklist', tooltip: 'Review the receipt' } };
+const nestedNote = conversation({ textFormat: 'creole' })
+  .fragment('opt', [{ guard: 'Ready', build: branch => branch.note(['B', 'A'], noteLabel, noteOptions) }])
+  .message('A', 'B', 'File');
+const noteSnapshot = { type: 'note', over: ['B', 'A'], label: noteLabel };
+
+for (const dialect of ['standard', 'star', 'script']) {
+  test(`${dialect} projects a nested Sequence note as an owned Comment with Lifeline ID references`, () => {
+    const result = exportXmi(nestedNote, { dialect });
+    const doc = parse(result.xml);
+    const [comment] = typed(doc, 'Comment');
+    assert.equal(comment.localName, 'ownedComment');
+    assert.equal(comment.parentNode.localName, 'operand');
+    assert.equal(modernId(comment), xmiIdentity('event', 'events.0.operands.0.events.0'));
+    assert.equal(comment.getAttribute('body'), 'Inspect the receipt\nRecord & confirm');
+    assert.equal(comment.getAttribute('annotatedElement'),
+      [xmiIdentity('participant', 'B'), xmiIdentity('participant', 'A')].join(' '));
+    assert.deepEqual(JSON.parse(comment.getAttributeNS(inkstickXmiNamespace, 'data')), noteSnapshot);
+    assert.equal(result.messageCount, 1);
+    assert.equal(result.occurrenceCount, 2);
+    resolvedModern(doc);
+  });
+}
+
+test('emits an Interaction Comment between the surrounding message occurrences', () => {
+  const built = conversation().message('A', 'B', 'Start').note('B', 'Review').message('B', 'A', 'Finish');
+  const result = exportXmi(built);
+  const doc = parse(result.xml);
+  const [comment] = typed(doc, 'Comment');
+  assert.equal(comment.parentNode.getAttributeNS(sequenceXmiNamespace, 'type'), 'uml:Interaction');
+  const siblings = Array.from(comment.parentNode.childNodes).filter(entry => entry.nodeType === 1);
+  const index = siblings.indexOf(comment);
+  assert.equal(modernId(siblings[index - 1]), occurrence('events.0', 'receive'));
+  assert.equal(modernId(siblings[index + 1]), occurrence('events.2', 'send'));
+  assert.equal(result.occurrenceCount, 4);
+});
+
+test('the Argo carrier includes a Collaboration Comment and tagged participant data', () => {
+  const result = exportXmi(nestedNote, { dialect: 'argo' });
+  const doc = parse(result.xml);
+  const comment = doc.getElementsByTagNameNS(legacyXmiUmlNamespace, 'Comment')[0];
+  assert.equal(comment.parentNode.parentNode.localName, 'Collaboration');
+  assert.equal(comment.getAttribute('xmi.id'), xmiIdentity('event', 'events.0.operands.0.events.0'));
+  assert.equal(comment.getAttribute('body'), 'Inspect the receipt\nRecord & confirm');
+  const tag = comment.getElementsByTagNameNS(legacyXmiUmlNamespace, 'TaggedValue')[0];
+  assert.deepEqual(JSON.parse(tag.getAttribute('value')), noteSnapshot);
+});
+
+test('view-only fragments carry their note data in the enclosing snapshot', () => {
+  const built = conversation().fragment('opt', [{ build: branch => branch.note('A', 'Read the instruction') }], { viewOnly: true });
+  const result = exportXmi(built);
+  assert.equal(typed(parse(result.xml), 'Comment').length, 0);
+  assert.ok(result.xml.includes('Read the instruction'));
+  assert.ok(result.diagnostics.some(diagnostic => diagnostic.code === 'xmi-fragment-view-only'));
+});
+
+test('optional XMI metadata retains complete note presentation and link options', () => {
+  const model = nestedNote.build();
+  for (const dialect of ['standard', 'argo']) {
+    const doc = parse(exportXmi(model, { dialect, metadata: true }).xml);
+    const entry = doc.getElementsByTagNameNS(inkstickXmiNamespace, 'metadata')[0];
+    const note = JSON.parse(entry.getAttribute('model')).events[0].operands[0].events[0];
+    assert.deepEqual(note, { ...noteSnapshot, ...noteOptions });
+  }
+});
+
+test('escapes XML punctuation and preserves literal and empty note captions', () => {
+  const result = exportXmi(conversation().note('B', 'Plan <pending> & "signed" [[manual]]').note('A', ''));
+  const [written, empty] = typed(parse(result.xml), 'Comment');
+  assert.equal(written.getAttribute('body'), 'Plan <pending> & "signed" [[manual]]');
+  assert.equal(empty.getAttribute('body'), '');
+});
 
 test('modern lifelines, executable-span references and message occurrences preserve exact roles', () => {
   const result = exportXmi(pickupInteraction());

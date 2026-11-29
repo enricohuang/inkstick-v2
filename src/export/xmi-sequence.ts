@@ -1,4 +1,5 @@
 import type { SequenceDiagram, SequenceEvent } from '../model.js';
+import { richPlainText } from '../rich-text.js';
 import { messageLifecycle } from '../sequence-messages.js';
 import type { XmiContext } from './xmi-context.js';
 import { planSequenceXmi, type SequenceXmiEvent } from './xmi-sequence-plan.js';
@@ -8,6 +9,7 @@ import {
 } from './xmi-types.js';
 
 function eventData(event: SequenceEvent): unknown {
+  if (event.type === 'note') return { type: event.type, over: event.over, label: event.label };
   const data: Record<string, unknown> = { ...event };
   for (const key of ['notation', 'slant', 'height']) delete data[key];
   if (event.type === 'fragment') data.operands = event.operands.map(operand => ({
@@ -21,6 +23,10 @@ type Plan = ReturnType<typeof planSequenceXmi>;
 const participant = (id: string) => xmiIdentity('participant', id);
 const eventId = (path: string) => xmiIdentity('event', path);
 const occurrence = (path: string, role: string) => xmiIdentity('occurrence', path + ':' + role);
+
+function noteBody(context: XmiContext<SequenceDiagram>, label: string): string {
+  return context.plain(context.model.textFormat === 'creole' ? richPlainText(label) : label);
+}
 
 export function serializeSequenceXmi(context: XmiContext<SequenceDiagram>): Carrier {
   const { model, dialect, diagnose } = context;
@@ -112,6 +118,12 @@ function emitCollaboration(context: XmiContext<SequenceDiagram>, plan: Plan, sna
     emit(7, '</UML:Action.script>');
     tag(7, eventData(event), path);
     emit(6, '</UML:SendAction>');
+  }
+  for (const { event, path } of plan.events) {
+    if (event.type !== 'note') continue;
+    emit(6, '<UML:Comment' + attrs({ 'xmi.id': eventId(path), body: noteBody(context, event.label) }, path) + '>');
+    tag(7, eventData(event), path);
+    emit(6, '</UML:Comment>');
   }
   emit(5, '</UML:Namespace.ownedElement>');
   emit(5, '<UML:Collaboration.interaction>');
@@ -242,6 +254,16 @@ function emitInteraction(context: XmiContext<SequenceDiagram>, plan: Plan, snaps
           emit(depth + 1, '</operand>');
         }
         emit(depth, '</fragment>');
+      } else if (event.type === 'note') {
+        // UML 2.4.1 Infrastructure §9.5.1 carries the note as a Comment
+        // owned by this Interaction or operand and bound to its Lifelines.
+        // Message occurrences retain their authored order.
+        // https://www.omg.org/spec/UML/2.4.1/Infrastructure/PDF
+        typed('ownedComment', 'Comment', {
+          'xmi:id': eventId(at), body: noteBody(context, event.label),
+          annotatedElement: event.over.map(participant).join(' '),
+          'ink:data': JSON.stringify(eventData(event)),
+        }, at, depth);
       } else if (event.type === 'message') {
         if (typeof event.from === 'string') occur(depth, at, 'send', 'MessageOccurrenceSpecification',
           { covered: participant(event.from), message: eventId(at) });

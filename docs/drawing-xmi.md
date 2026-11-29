@@ -29,6 +29,19 @@ StarUML and ArgoUML dialect names and their respective use cases.
 
 ## Sequence carriers
 
+Sequence notes become owned UML Comments on their Interaction or operand.
+The modern carriers reference the annotated Lifelines, and the Argo
+carrier stores the participant list in the Comment's tagged value.
+Enable metadata to retain the complete drawing options and links.
+
+Export the centered-note example to a drawing carrier.
+
+```sh
+node dist/cli.js render examples/sequence-centered-notes.json --format xmi -o output/sequence-notes.xmi
+```
+
+[Centered Sequence notes](../examples/sequence-centered-notes.json) · [UML 2.4.1 Infrastructure, §9.5.1 Comment](https://www.omg.org/spec/UML/2.4.1/Infrastructure/PDF)
+
 ```sh
 node examples/drawing-sequence-xmi.mjs > pickup.xmi
 node examples/drawing-sequence-xmi.mjs --argo > pickup-collaboration.xmi
