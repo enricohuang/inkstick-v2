@@ -89,6 +89,12 @@ kind, direction and route. These values also work in graph `edge` style rules.
 Run `npm run examples -- graph-endpoint-colors`.
 [Graph endpoint colors](../examples/graph-endpoint-colors.json)
 
+In compact graph source, use `HeadColor` in an `Arrow` stylesheet block or
+write `skinparam ArrowHeadColor`. Each relationship captures the preceding
+head setting. Use a literal color, a two-stop gradient or `none`.
+Run `npm run examples -- graph-head-color-source`.
+[Compact graph endpoint colors](../examples/graph-head-color-source.ink) · [PlantUML CSS styles](https://plantuml.com/style-evolution) · [PlantUML color syntax](https://plantuml.com/color)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

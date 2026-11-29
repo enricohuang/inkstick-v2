@@ -79,7 +79,7 @@ export function compileTiming(lines: readonly string[], timeZone?: string): Text
   const map: SourceMap = { $: { line: 1, column: 1 } };
   const warnings: Diagnostic[] = [];
   const sizing = new TextExportSizing(lines, map);
-  const pageStyles = new TextPageStyles(lines, map);
+  const pageStyles = new TextPageStyles(lines, map, { timing: true });
   const annotations = new TextDocumentAnnotations(lines, map);
   const mainframe = new TextMainframe(lines, map);
   const coordinates = new TextTimingCoordinates(warnings);

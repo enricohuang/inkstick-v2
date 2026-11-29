@@ -1,5 +1,6 @@
 import { backgroundValue } from './text-colors.js';
 import { colorHex } from './colors.js';
+import { TextGraphHeadPaint } from './text-graph-head-paint.js';
 import { graphTypes } from './diagram-families.js';
 import { annotationFramePaint, annotationRole, annotationRoles, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
@@ -7,7 +8,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type Diagram, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -46,6 +47,7 @@ const arrowWidthSkin = /^skinparam(?:locked)?\s+(maxmessagesize|wrapmessagewidth
 const arrowWidthKey = /^(maxmessagesize|wrapmessagewidth)$/;
 const legacyArrowColor = /^skinparam(?:locked)?\s+([a-z]*arrowcolor)(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
+const legacyArrowHead = /^skinparam(?:locked)?\s+arrowheadcolor(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
 const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|lifeline|delay)?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
@@ -140,7 +142,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
-  legacyArrowColor.test(statement) ||
+  legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -165,6 +167,7 @@ export class TextPageStyles {
   private messageLabelSpan?: 'participants' | 'diagram';
   error?: Diagnostic;
   private readonly border: TextPageBorder;
+  private readonly graphHeadPaint = new TextGraphHeadPaint((message, origin, hint) => this.warning(message, origin, hint));
   private readonly svg: SvgExportOptions = {};
   private readonly linkOptions: HyperlinkOptions = {};
   private stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
@@ -177,7 +180,7 @@ export class TextPageStyles {
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
-    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean } = {}) {
+    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean } = {}) {
     this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
   }
 
@@ -206,6 +209,10 @@ export class TextPageStyles {
       link.baseUrl = base?.prefix ?? '';
       this.map[path + '.baseUrl'] = base?.at ?? this.map[path]!;
     }
+  }
+
+  finishGraphHeadPaint(type: DiagramType, edges: readonly DiagramEdge[]): void {
+    this.graphHeadPaint.apply(type, edges, this.map);
   }
 
   noteSequenceCaption(role: SequenceCaptionRole): void {
@@ -280,6 +287,15 @@ export class TextPageStyles {
       else if (key !== 'sequencemessagealign') this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
       else this.assignMessageAlignment(value, { ...location, column: location.column + messageAlignment.indices![3]![0] },
         'legacy', messageAlignment[2] !== undefined);
+      return true;
+    }
+    const arrowHead = legacyArrowHead.exec(statement);
+    if (arrowHead) {
+      const value = arrowHead[2];
+      if (!value) this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location,
+        'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
+      else this.assignArrowHead(value, { ...location, column: location.column + arrowHead.indices![2]![0] },
+        {}, arrowHead[1] !== undefined);
       return true;
     }
     const arrowColor = legacyArrowColor.exec(statement);
@@ -733,6 +749,8 @@ export class TextPageStyles {
         this.assignMessageAlignment(value, at, 'legacy', (group.stereotype ?? property[2]) !== undefined);
       } else if (arrowWidthKey.test(key)) {
         this.assignLegacyArrowWidth(key, value, at, (group.stereotype ?? property[2]) !== undefined);
+      } else if (!role && key === 'arrowheadcolor') {
+        this.assignArrowHead(value, at, {}, (group.stereotype ?? property[2]) !== undefined);
       } else if (!role && legacyArrowColorKey.test(key)) {
         this.assignLegacyArrowColor(key, value, origin, group.stereotype ?? property[2]);
       } else if (role) {
@@ -811,7 +829,10 @@ export class TextPageStyles {
   private property(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number): void {
     const property = /^([a-z][a-z0-9-]*)(?:\s*:\s*|\s+)(.+)$/id.exec(token);
     if (!scopes.length || !property) {
-      this.error = this.syntax('Malformed style property or missing selector block.', location);
+      this.error = /^headcolor\s*:?$/i.test(token)
+        ? this.syntax('Malformed style property or missing selector block.', { ...location, column: declarationColumn },
+          'Use selector { Property value } or Property: value; inside a block.')
+        : this.syntax('Malformed style property or missing selector block.', location);
       return;
     }
     const names = scopes.map(scope => scope.toLowerCase());
@@ -1108,9 +1129,8 @@ export class TextPageStyles {
       }
       return;
     }
-    if (field === 'headcolor' && (this.options.sequence || selector.families?.includes('timing'))) {
-      this.warning('Arrow head color has no native effect in this diagram dialect.', origin,
-        'Use ArrowHeadColor or CSS HeadColor on graph arrows; sequence and timing use their own line paints.');
+    if (field === 'headcolor') {
+      this.assignArrowHead(value, origin, selector);
       return;
     }
     if (!['linecolor', 'linethickness', 'linestyle'].includes(field)) {
@@ -1140,6 +1160,18 @@ export class TextPageStyles {
       cascade: 'source-order', ...(diagram && { diagram }),
       ...(stereotype !== undefined && { stereotype: stereotype.trim() }),
     }, paint, origin);
+  }
+
+  private assignArrowHead(value: string, origin: SourceLocation, scope: Pick<PartCssScope, 'families' | 'stereotypes'>,
+    legacyQualified = false): void {
+    if (this.options.sequence || this.options.timing) {
+      this.warning('Arrow head color has no native effect in this diagram dialect.', origin,
+        'Use ArrowHeadColor or CSS HeadColor on graph arrows; sequence and timing use their own line paints.');
+    } else if (legacyQualified) {
+      this.warning('Stereotype-qualified ArrowHeadColor has no native effect; use the global property or canonical edge headColor.', origin);
+    } else {
+      this.graphHeadPaint.record(value, origin, scope);
+    }
   }
 
   private readArrowPaint(field: string, value: string, origin: SourceLocation) {

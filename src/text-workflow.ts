@@ -225,6 +225,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       hint: 'Add endif to make the branch boundary explicit.',
     }, lines));
   }
+  pageStyles.finishGraphHeadPaint(type, edges);
   const exportOptions = sizing.finish();
   const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions);
   diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);

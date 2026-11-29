@@ -85,6 +85,8 @@ give canonical shafts and marker glyphs independent paint servers and retain
 their route geometry and relationship direction.
 [Graph endpoint colors](../examples/graph-endpoint-colors.json) show scalar
 glyph paint and explicit marker suppression with the semantic ends retained.
+[Compact graph endpoint colors](../examples/graph-head-color-source.ink)
+demonstrate source-ordered `HeadColor` and `ArrowHeadColor`.'
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,

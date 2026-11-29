@@ -1079,6 +1079,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   pageStyles.finishSourceLinks();
+  pageStyles.finishGraphHeadPaint(type, edges);
   let orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
   if (provisionalEndpoints.size || nodes.some(node => node.objectNotation === 'json')) {
     const order = nodes.some(node => node.objectNotation === 'json')
