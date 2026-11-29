@@ -113,6 +113,8 @@ the final declaration selects a view connection and literal end labels.
 show empty and occupied visual scopes with independent UML identities.
 [Description prose](../examples/description-box-prose.json) shows measured
 section titles, separator strokes, and room for nested Packages.
+[Rectangular description stencils](../examples/description-rectangles.json)
+show frame tabs, rounded cards, transparent labels and nested groups.
 [Mixed Package scopes](../examples/mixed-package-scopes.ink) show visual
 Component and Artifact scopes written with multiline braces.
 [Description outer views](../examples/description-outer-views.ink)

@@ -34,7 +34,8 @@ test('State scope layout reserves the description band before placing child vert
   const model = parseModel({ type: 'state', nodes: [
     { id: 'receipt', kind: 'group', descriptionShape: 'artifact', descriptionSections: [{ rows: ['Check the tray'] }] },
     { id: 'ready', kind: 'state', parent: 'receipt' },
-    { id: 'auxiliary', kind: 'group', descriptionShape: 'frame' },
+    { id: 'auxiliary', kind: 'state', regionLayout: 'stacked' },
+    { id: 'review', kind: 'region', parent: 'auxiliary' },
   ] });
   const { nodes: [receipt, ready] } = await layoutGraph(model);
   assert.ok(ready.y >= receipt.y + receipt.headerHeight + receipt.descriptionProse.height + 20);

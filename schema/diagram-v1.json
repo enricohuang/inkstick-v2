@@ -325,9 +325,13 @@
               "descriptionShape": {
                 "type": "string",
                 "enum": [
-                  "frame",
+                  "agent",
+                  "artifact",
+                  "card",
                   "component",
-                  "artifact"
+                  "frame",
+                  "label",
+                  "rectangle"
                 ]
               },
               "descriptionSections": {

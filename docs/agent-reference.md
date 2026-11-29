@@ -182,6 +182,14 @@ to a solid separator. A scope's children start below the prose. Run
 `npm run examples -- description-box-prose`.
 [Description prose example](../examples/description-box-prose.json) · [PlantUML description blocks](https://plantuml.com/deployment-diagram)
 
+Use `descriptionShape` to select `rectangle`, `frame`, `card`, `agent`,
+or `label` on a visual group. Rectangle, frame and card can hold
+children. A frame sizes its clipped title tab from the measured heading.
+The label displays text on a transparent surface by default. The SDK
+exposes the supported shapes and their roles through `descriptionShapes`
+and `descriptionShapeDefinitions`. Run `npm run examples -- description-rectangles`.
+[Rectangular description stencils](../examples/description-rectangles.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram) · [OMG UML 2.5.1, Annex A](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 In native Class or Object syntax, give each `package` a brace body.
 Use multiline braces for visual `component` and `artifact` scopes.
 A multiline Package can also contain ordinary typed Component or

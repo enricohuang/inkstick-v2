@@ -2,14 +2,15 @@ import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagram, TextColor } from '../model.js';
-import { boxedClassifierKinds, hasDescriptionIcon, notation } from '../registry.js';
+import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
-import { descriptionInset, drawDescriptionProse, measureDescriptionProse, type DescriptionProse } from './description-prose.js';
+import type { DescriptionProse } from './description-prose.js';
+import { drawDescriptionStencil, measureDescriptionStencil } from './description-stencil.js';
 import { edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
@@ -55,6 +56,7 @@ export interface PlacedNode {
   header: (StyledCaptionRow & { underline: boolean })[];
   headerHeight: number;
   descriptionTop?: number;
+  descriptionTab?: number;
   descriptionProse?: DescriptionProse;
   depth: number;
   hasChildren: boolean;
@@ -131,28 +133,8 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
   }
   const measurements = diagram.nodes.map((node): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
+    if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters);
     const label = node.label ?? node.id;
-    if (hasDescriptionIcon(node)) {
-      const style = componentView(node);
-      const top = style === 'uml1' || style === 'rectangle' ? 20 : 42;
-      const lines = [
-        ...(node.stereotypes ?? (node.stereotype ? [node.stereotype] : [])).map(value =>
-          formatStereotypeLabel(value, diagram.stereotypeDelimiters)),
-        label,
-        ...node.constraints.map(value => `{${value}}`),
-      ];
-      const header = lines.flatMap(value => measureCaptionRows(value, 280, text).map(row => ({ ...row, underline: false })));
-      const headerHeight = header.reduce((height, row) => height + (row.height ?? LINE_HEIGHT), top + 12);
-      const prose = node.descriptionSections && measureDescriptionProse(node.descriptionSections, text);
-      const width = Math.max(144, (prose?.width ?? 0) + 2 * descriptionInset,
-        ...header.map(row => (row.width ?? text.measure(row.text)) + 2 * descriptionInset)) +
-        (style === 'uml1' ? componentGutter : 0);
-      // An explicitly empty scope has the same header and interior
-      // clearance as a scope whose children are placed by ELK below.
-      const height = Math.max(72, headerHeight + (prose?.height ?? 0) + (node.container ? 50 : 8));
-      return { node, header, width, height, headerHeight, compartments: [], descriptionTop: top,
-        ...(prose && { descriptionProse: prose }) };
-    }
     const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;
     const suffix = node.templateParameters && templateDisplay === 'inline' ? '<' + templateCaption(node) + '>' : '';
     const caption = (node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label) + suffix;
@@ -242,7 +224,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }) };
   });
   const stateRegions = diagram.type === 'state' && diagram.nodes.some(node => node.kind === 'region' ||
-    node.kind === 'group' && !hasDescriptionIcon(node));
+    node.kind === 'group' && node.descriptionShape === undefined);
   const edgeStyles = diagram.edges.map(edge => {
     const style = edge.style?.text;
     return text.terminal || !style || !Object.keys(style).length ? undefined : style;
@@ -691,23 +673,9 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
 
 function drawDescriptionNode(canvas: DrawingSurface, node: PlacedNode): void {
   canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
+    const shape = node.node.descriptionShape;
+    if (shape) return drawDescriptionStencil(canvas, node, shape);
     const style = componentView(node.node);
-    if (node.descriptionTop !== undefined) {
-      const shape = node.node.descriptionShape;
-      canvas.group(`data-description-shape="${shape}"`, () => {
-        if (shape === 'component') drawComponent(canvas, node, style ?? 'uml2');
-        else drawArtifact(canvas, node);
-      });
-      let top = node.y + node.descriptionTop;
-      const left = node.x + (style === 'uml1' ? componentGutter : 0);
-      for (const row of node.header) {
-        drawStyledCaption(canvas, row, left, node.x + node.width, top, 'center', node.node.style?.background);
-        top += row.height ?? LINE_HEIGHT;
-      }
-      if (node.descriptionProse) drawDescriptionProse(canvas, node.descriptionProse, node.node.id,
-        left + descriptionInset, node.x + node.width - descriptionInset, node.y + node.headerHeight);
-      return;
-    }
     if (style) drawComponent(canvas, node, style);
     else if (node.node.kind === 'artifact') drawArtifact(canvas, node);
     else drawDeploymentNode(canvas, node);
@@ -720,5 +688,5 @@ function drawDescriptionNode(canvas: DrawingSurface, node: PlacedNode): void {
 }
 
 function isDescriptionNode(node: DiagramNode): boolean {
-  return hasDescriptionIcon(node) || node.kind === 'component' || node.kind === 'artifact' || isDeploymentNode(node);
+  return node.descriptionShape !== undefined || node.kind === 'component' || node.kind === 'artifact' || isDeploymentNode(node);
 }

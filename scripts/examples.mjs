@@ -158,6 +158,7 @@ const exampleEntries = [
   ['mixed-package-views', 'mixed-package-views.ink'],
   ['package-description-stencils', 'package-description-stencils.json'],
   ['description-box-prose', 'description-box-prose.json'],
+  ['description-rectangles', 'description-rectangles.json'],
   ['mixed-package-scopes', 'mixed-package-scopes.ink'],
   ['description-outer-views', 'description-outer-views.ink'],
   ['profile', 'profile.json'],

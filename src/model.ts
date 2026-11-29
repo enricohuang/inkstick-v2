@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { descriptionShapes } from './description-shapes.js';
+export type { DescriptionShape } from './description-shapes.js';
 import { HyperlinkSchema, supportedHyperlinkTarget } from './hyperlinks.js';
 export { HyperlinkSchema, type Hyperlink } from './hyperlinks.js';
 import { namedColorNames } from './colors.js';
@@ -95,9 +97,6 @@ export type Stereotype = z.infer<typeof StereotypeSchema>;
 export const NodeStereotypeSchema = StereotypeSchema;
 export type NodeStereotype = Stereotype;
 
-const descriptionShape = z.enum(['frame', 'component', 'artifact']);
-export type DescriptionShape = z.infer<typeof descriptionShape>;
-
 /** Ordered display prose. A section carries its own separator and caption. */
 export const DescriptionSectionSchema = z.strictObject({
   separator: z.enum(['none', 'solid', 'dotted', 'double', 'thin']).default('solid'),
@@ -123,7 +122,7 @@ export const NodeSchema = z.strictObject({
   classifierSymbol: z.literal('circle').optional(),
   compactLabel: z.boolean().optional(),
   regionLayout: z.enum(['stacked', 'side-by-side']).optional(),
-  descriptionShape: descriptionShape.optional(),
+  descriptionShape: z.enum(descriptionShapes).optional(),
   descriptionSections: z.array(DescriptionSectionSchema).min(1).optional(),
   objectNotation: z.literal('json').optional(),
   jsonData: JsonDataSchema.optional(),

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "package",
+  "nodes": [
+    { "id": "intake", "kind": "group", "descriptionShape": "frame", "label": "Intake counter" },
+    { "id": "checklist", "kind": "group", "descriptionShape": "card", "label": "Arrival checklist", "parent": "intake", "style": { "background": "#f1e6c7" } },
+    { "id": "clerk", "kind": "group", "descriptionShape": "agent", "label": "Shift clerk", "parent": "intake" },
+    { "id": "shelf", "kind": "group", "descriptionShape": "rectangle", "label": "Copy shelf", "container": true },
+    { "id": "reminder", "kind": "group", "descriptionShape": "label", "label": "Keep originals at intake" },
+    { "id": "archive", "kind": "package", "label": "Receipt archive" }
+  ],
+  "edges": [
+    { "kind": "view-connection", "from": "intake", "to": "shelf", "label": "prepare copies" },
+    { "kind": "view-connection", "from": "shelf", "to": "archive", "navigation": "target" }
+  ]
+}

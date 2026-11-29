@@ -7,6 +7,7 @@ import {
   type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
 import { defaultRelation } from './registry.js';
+import { descriptionShapeDefinitions } from './description-shapes.js';
 import { jsonData } from './json-data.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { parseModel } from './validate.js';
@@ -82,7 +83,7 @@ export class GraphBuilder {
   }
 
   description(shape: DescriptionShape, id: string, label = id, options: NodeOptions = {}): this {
-    return this.node(shape === 'frame' ? 'group' : shape, id, label, { ...options, descriptionShape: shape });
+    return this.node(descriptionShapeDefinitions[shape].kind, id, label, { ...options, descriptionShape: shape });
   }
 
   part(id: string, label = id, options: NodeOptions = {}): this {

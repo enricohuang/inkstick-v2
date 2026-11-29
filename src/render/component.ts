@@ -11,7 +11,7 @@ export function componentView(node: DiagramNode): ComponentStyle | undefined {
 const tabRows = [12, 28];
 const tabHeight = 9;
 
-function stencilBodyPaint({ descriptionShape, style }: DiagramNode): FrameStyle | undefined {
+export function stencilBodyPaint({ descriptionShape, style }: DiagramNode): FrameStyle | undefined {
   if (descriptionShape && (style?.background !== undefined || style?.fill !== undefined))
     return { background: style.background, fill: style.fill };
 }
