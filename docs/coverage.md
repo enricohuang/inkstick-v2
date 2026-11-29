@@ -41,6 +41,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Scoped caption links](../examples/scoped-link-paint.json) show independent inline colors and underlines.
 [Dashed link captions](../examples/hyperlink-dash.json) preserve UML’s solid static-member underlines.
 [Compact underline styles](../examples/source-link-decoration.ink) set separate dash and gap lengths on a title and message.
+[Inherited underline styles](../examples/root-link-decoration.ink) combine root and element scopes with a later global skin width.
 [Compact link colors](../examples/source-link-colors.ink) select inline colors by role and scheme.
 [Responsive SVG colors](../examples/responsive-colors.json) pairs measured light and dark diagrams, with a shared viewport for the SVG and its static fallback.
 

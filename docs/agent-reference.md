@@ -814,6 +814,13 @@ For Class header and member captions, set the canonical text style.
 Run `npm run examples -- source-link-decoration`.
 [Freight receipt example](../examples/source-link-decoration.ink) · [PlantUML style syntax](https://plantuml.com/style-evolution)
 
+Use `root` to include document captions in an underline style, or
+`element` for inherited drawing text such as arrow labels. Put a global
+`skinparam hyperlinkUnderline` before or after an ordinary stylesheet
+declaration to choose which width takes effect. A later skin width
+keeps the CSS dash pattern. Run `npm run examples -- root-link-decoration`.
+[Gate receipt example](../examples/root-link-decoration.ink) · [PlantUML link settings](https://plantuml.com/link)
+
 Compact source accepts the root `skinparam svgLinkTarget`,
 `hyperlinkColor`, and `hyperlinkUnderline` settings. Set the
 underline to `false` to clear it while keeping the inline destination.

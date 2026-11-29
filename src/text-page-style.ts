@@ -78,6 +78,7 @@ type HyperlinkDecorationProperty = 'hyperlinkunderlinethickness' | 'hyperlinkund
 const hyperlinkDecorationProperty = (value: string): value is HyperlinkDecorationProperty =>
   value === 'hyperlinkunderlinethickness' || value === 'hyperlinkunderlinestyle';
 
+
 /** PlantUML Style “Current Working Model” passes rules through root,
  * diagram, element and optional stereotype scope to the selected role.
  * https://plantuml.com/style-evolution */
@@ -582,6 +583,16 @@ export class TextPageStyles {
         else if (!qualified) {
           this.linkOptions.underline = checked.data;
           this.map['linkOptions.underline'] = valueLocation;
+          // A later global skin parameter takes the ordinary CSS width
+          // slots encountered so far. Their selectors and dash declarations
+          // retain their source order. Qualified CSS keeps its own width.
+          // PlantUML “Using Hyperlinks”, https://plantuml.com/link
+          for (const [index, rule] of this.rules.entries()) {
+            if (('stereotype' in rule.selector && rule.selector.stereotype !== undefined) ||
+                !('text' in rule.style) || rule.style.text?.hyperlinkUnderline === undefined) continue;
+            rule.style.text = { ...rule.style.text, hyperlinkUnderline: checked.data };
+            this.map[`styleRules.${index}.style.text.hyperlinkUnderline`] = valueLocation;
+          }
         }
         return true;
       }
@@ -1079,10 +1090,37 @@ export class TextPageStyles {
       }
       return;
     }
-    if (hyperlinkDecorationProperty(field) && graphCssFontScope(scopes, diagramScopes)?.role === 'class') {
-      this.warning(`Style ${key} has no native underline effect on classifier text.`,
-        { ...location, column: declarationColumn }, 'Set canonical text decoration on the header or member style.');
-      return;
+    if (hyperlinkDecorationProperty(field)) {
+      const scope = graphCssFontScope(scopes, diagramScopes);
+      const origin = { ...location, column: declarationColumn };
+      if (scope?.role === 'class') {
+        this.warning(`Style ${key} has no native underline effect on classifier text.`,
+          origin, 'Set canonical text decoration on the header or member style.');
+        return;
+      }
+      if (scope && !scope.role && !scope.stereotype) {
+        const text = this.readHyperlinkDecoration(field, value, origin);
+        if (!text) return;
+        // PlantUML Style “Current Working Model” distinguishes document
+        // roots from element scopes. Class boxes and Timing signals keep
+        // their native underline defaults at these CSS inheritance points.
+        // https://plantuml.com/style-evolution
+        for (const diagram of scope.family ?? [undefined]) {
+          const selector = { cascade: 'source-order' as const, ...(diagram && { diagram }) };
+          const style = { text };
+          const rules: StyleRule[] = [
+            { selector: { ...selector, target: 'edge' }, style },
+            { selector: { ...selector, target: 'port' }, style },
+            { selector: { ...selector, target: 'message' }, style },
+            { selector: { ...selector, target: 'divider' }, style },
+            { selector: { ...selector, target: 'delay' }, style },
+            { selector: { ...selector, target: 'node-stereotype' }, style },
+          ];
+          for (const rule of rules) this.recordRoleStyle(rule, origin, valueLocation);
+        }
+        if (scope.metadataDefaults) this.recordAnnotationText('root', text, origin, valueLocation, scope.family);
+        return;
+      }
     }
     if (field === 'hyperlinkcolor') {
       const origin = { ...location, column: declarationColumn };

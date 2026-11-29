@@ -57,7 +57,7 @@ export interface ScopedLinkPaint {
   color?: TextColor;
   underline?: HyperlinkOptions['underline'];
   dash?: TextStyle['hyperlinkDash'];
-  documentCaption?: boolean;
+  styledDocumentCaption?: boolean;
   background?: BackgroundPaint;
 }
 
@@ -597,7 +597,7 @@ export class Canvas {
         linkDash: linkPaint?.dash,
         // Excalidraw document captions inherit their decorative stroke.
         // Boxed classifier text uses the shared one-unit underline.
-        linkDefaultWidth: linkPaint?.documentCaption && this.backend.id === 'excalidraw' ? 1.5 : 1,
+        linkDefaultWidth: linkPaint?.styledDocumentCaption && this.backend.id === 'excalidraw' ? 1.5 : 1,
         requiredUnderline: style.underline,
         // Contrast follows the inline link's cell or associated surface.
         // Whole-owner links keep the text paint supplied by their owner.
