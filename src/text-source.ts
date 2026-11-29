@@ -20,7 +20,7 @@ export function sourceIdentity(token: string): string {
 export const sequenceArrowToken = '-{1,2}>{1,2}|<{1,2}-{1,2}';
 
 export const opensClassifierMembers = (statement: string): boolean =>
-  /^(?:abstract\s+)?(?:class|interface|enum|datatype|object)\s+.*\{[^}]*$/i.test(statement);
+  /^(?:abstract\s+)?(?:class|interface|enum|datatype|entity|object)\s+.*\{[^}]*$/i.test(statement);
 
 export function scopedReaderText(reader: string, offset: number, lineCount: number): string {
   const rows = sourceLines(reader);

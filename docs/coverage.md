@@ -198,6 +198,8 @@ shows paired faces and a graphical connection below the heading area.
 shows the native stencils and typed Package scope with graphical links.
 [Classifier notations](../examples/classifier-notations.json)
 show canonical Entity, Protocol and Record boxes with derived and authored spots.
+[Entity classifier source](../examples/entity-classifier-source.ink)
+shows a scoped Entity with class members and a derived spot.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.
