@@ -6,7 +6,7 @@ import {
   registeredRelationshipSourceExample, registeredSequenceExample,
 } from '../examples/registered-font-diagrams.mjs';
 
-const examples = new Map([
+const exampleEntries = [
   ['activity', 'activity.json'],
   ['activity-conditional', 'activity-conditional.ink'],
   ['activity-fork-join', 'activity-fork-join.json'],
@@ -241,7 +241,7 @@ const examples = new Map([
   ['sequence-slant-source', 'sequence-slant-source.ink'],
   ['sequence-caption-sides', 'sequence-caption-sides.json'],
   ['sequence-response-captions', 'sequence-response-captions.ink'],
-  ['sequence-caption-alignment', 'sequence-caption-alignment.json'],
+  ['sequence-caption-alignment-json', 'sequence-caption-alignment.json'],
   ['sequence-caption-alignment-default', 'sequence-caption-alignment-default.json'],
   ['sequence-message-rules', 'sequence-message-rules.json'],
   ['sequence-message-style-classes', 'sequence-message-style-classes.json'],
@@ -297,7 +297,9 @@ const examples = new Map([
   ['timing-exact-captions', 'timing-exact-captions.json'],
   ['use-case', 'use-case.json'],
   ['use-case-text', 'use-case.ink'],
-]);
+];
+const examples = new Map(exampleEntries);
+if (examples.size !== exampleEntries.length) throw new Error('Each example needs its own preview name.');
 const args = process.argv.slice(2);
 if (args.includes('--list')) {
   console.log([...examples.keys()].join('\n'));

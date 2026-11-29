@@ -1058,7 +1058,7 @@ Run `npm run examples -- sequence-response-captions`.
 Use `labelAlignment: "left"`, `"center"` or `"right"` for a physical
 side of the measured arrow. `"source"` and `"target"` follow the message’s
 ends when it points left or right. Set `style.text.alignment` independently
-to align shorter lines within the caption. Run `npm run examples -- sequence-caption-alignment`.
+to align shorter lines within the caption. Run `npm run examples -- sequence-caption-alignment-json`.
 [Sequence caption alignment](../examples/sequence-caption-alignment.json)
 
 Set `messageLabelAlignment` on the Sequence diagram for a shared
