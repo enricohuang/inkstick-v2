@@ -495,6 +495,8 @@ resolve rules for placement, measured typography and scalar shaft paint.
 lowers legacy and arrow CSS alignment to located message rules.
 [Sequence caption spans](../examples/sequence-caption-spans.json)
 reserve sheet space for long captions while keeping participant columns compact.
+[Compact Sequence caption spans](../examples/sequence-caption-spans-source.ink)
+apply the final span pragma across logical pages and retain literal note content.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

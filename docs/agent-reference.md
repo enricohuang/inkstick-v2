@@ -1086,6 +1086,12 @@ sheet while keeping participant columns and self loops compact. Set
 Run `npm run examples -- sequence-caption-spans`.
 [Sequence caption spans](../examples/sequence-caption-spans.json) · [PlantUML Sequence message spans](https://plantuml.com/sequence-diagram)
 
+Use `!pragma sequenceMessageSpan on` for diagram-wide captions in
+compact source. Use `off` to return to participant-constrained captions.
+The final value applies to all logical pages.
+Run `npm run examples -- sequence-caption-spans-source`.
+[Compact Sequence caption spans](../examples/sequence-caption-spans-source.ink) · [PlantUML Sequence message spans](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

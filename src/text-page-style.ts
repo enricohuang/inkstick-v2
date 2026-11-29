@@ -30,6 +30,7 @@ const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
 const linkSkin = new RegExp(String.raw`^skinparam(?:locked)?\s+(${linkSkinNames.join('|')})(?:<<([^<>]+)>>)?(?:\s+(.*))?$`, 'id');
 const svgInteractive = /^!pragma\s+svginteractive(?:\s+(.*))?$/id;
+const sequenceSpanPragma = /^!pragma\s+sequencemessagespan(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontname|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const flatGraphFont = new RegExp(`^skinparam(?:locked)?\\s+(${legacyGraphFontKey})(?:<<([^<>]+)>>)?(?:\\s+(.*))?$`, 'id');
@@ -131,7 +132,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 
 export const isPageStyleDirective = (statement: string): boolean =>
   declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
-  flatGraphFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
+  flatGraphFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) || sequenceSpanPragma.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -153,6 +154,7 @@ export class TextPageStyles {
   readonly rules: StyleRule[] = [];
   readonly diagnostics: Diagnostic[] = [];
   responseCaptionBelowAt?: SourceLocation;
+  private messageLabelSpan?: 'participants' | 'diagram';
   error?: Diagnostic;
   private readonly border: TextPageBorder;
   private readonly svg: SvgExportOptions = {};
@@ -232,6 +234,7 @@ export class TextPageStyles {
       }, this.lines));
       return true;
     }
+    if (this.readSequenceSpan(statement, location)) return true;
     const svg = svgSkin.exec(statement);
     if (svg) {
       if (svg[3]) this.assignSvgSkinProperty(svg[1]!.toLowerCase(), svg[3],
@@ -308,6 +311,32 @@ export class TextPageStyles {
       return true;
     }
     return this.assignLegacyPageProperty(key, value, location, valueLocation, Boolean(match[2]));
+  }
+
+  /** PlantUML Sequence, “Message text spans beyond the involved
+   * participants”. Apply the final case-insensitive switch to the whole
+   * Sequence. Keep the physical value origin through macro expansion.
+   * https://plantuml.com/sequence-diagram */
+  private readSequenceSpan(statement: string, location: SourceLocation): boolean {
+    const pragma = sequenceSpanPragma.exec(statement);
+    if (!pragma) return false;
+    if (!this.options.sequence) {
+      this.diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-pragma-noop', path: '$', location,
+        message: 'sequenceMessageSpan has no effect in this diagram family.',
+        hint: 'Use this presentation switch with sequence conversations.',
+      }, this.lines));
+      return true;
+    }
+    const value = pragma[1]?.toLowerCase() ?? '';
+    const origin = { ...location, column: location.column + (pragma.indices![1]?.[0] ?? statement.length) };
+    this.messageLabelSpan = value === 'true' || value === 'on' ? 'diagram' : 'participants';
+    this.map.messageLabelSpan = origin;
+    if (!['true', 'on', 'false', 'off'].includes(value)) this.diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'text-pragma-fallback', path: '$', location: origin,
+      message: 'This sequenceMessageSpan value keeps captions constrained to their participants in the pinned dialect.',
+      hint: 'Use !pragma sequenceMessageSpan true/on or false/off.',
+    }, this.lines));
+    return true;
   }
 
   /** PlantUML Language Reference Guide 1.2025.0 §1.6.1 documents the
@@ -664,7 +693,7 @@ export class TextPageStyles {
 
   finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions): {
     styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
-    stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
+    stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
   } {
     const border = this.border.finish();
     this.error = this.border.error;
@@ -680,6 +709,7 @@ export class TextPageStyles {
       ...(exportOptions && { exportOptions }),
       ...(Object.keys(this.linkOptions).length && { linkOptions: this.linkOptions }),
       ...(this.stereotypeDelimiters && { stereotypeDelimiters: this.stereotypeDelimiters }),
+      ...(this.messageLabelSpan && { messageLabelSpan: this.messageLabelSpan }),
     };
   }
 
