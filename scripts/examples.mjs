@@ -172,6 +172,7 @@ const exampleEntries = [
   ['circular-description-stencils', 'circular-description-stencils.json'],
   ['circular-description-source', 'circular-description-source.ink'],
   ['implicit-description-endpoints', 'implicit-description-endpoints.ink'],
+  ['storage-description-source', 'storage-description-source.ink'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
   ['graph-explicit-directions', 'graph-explicit-directions.ink'],

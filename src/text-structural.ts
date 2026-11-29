@@ -41,7 +41,7 @@ const dataEndpoint = new RegExp(`^(${identifier})::[\\w-]+$`);
 const endpoint = `(?:${simpleEndpoint}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const circleInterface = new RegExp(`^\\(\\)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))$`, 'id');
 const deploymentDeclaration = new RegExp(`^(node|artifact)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))(?:\\s*<<([^<>]+)>>)?(?:\\s*\\{\\s*(.*))?$`, 'id');
-const structuralStencilNames = ['file', 'folder', 'action', 'cloud', 'hexagon', 'process', 'stack'] as const;
+const structuralStencilNames = ['file', 'folder', 'action', 'cloud', 'hexagon', 'process', 'stack', 'storage'] as const;
 const sequenceStencilNames = ['database', 'queue'] as const;
 const boxStencilNames = ['rectangle', 'frame', 'card', 'agent', 'label', ...sequenceStencilNames, ...structuralStencilNames] as const;
 type BoxStencilName = typeof boxStencilNames[number];
@@ -1141,8 +1141,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (!hasHeader && (type === 'class' || type === 'object') && kind === 'package' && tail === undefined)
         flatPackages.push({ index, location: { ...location, column: location.column + nameColumn } });
-      if (descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration ||
-          box && type !== 'state' && (stencil || labelColumn !== undefined) || stateFrame && labelColumn === undefined) {
+      const stencilCaption = box && (type !== 'state' || labelColumn === undefined) && (stencil || labelColumn !== undefined);
+      if (descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || stencilCaption) {
         const offset = labelColumn === undefined ? nameColumn : labelColumn - 1;
         if (labelColumn !== undefined || !circleDeclaration || descriptionCircle)
           sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + offset };

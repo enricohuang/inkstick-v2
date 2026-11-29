@@ -269,6 +269,11 @@ write a Component endpoint inline. Run
 `npm run examples -- implicit-description-endpoints`.
 [Implicit endpoint example](../examples/implicit-description-endpoints.ink) · [PlantUML Linking elements](https://plantuml.com/deployment-diagram)
 
+Write `storage` with a name or quoted alias to select an oval scope
+from text. Multiline braces can hold another Storage or other
+elements. Run `npm run examples -- storage-description-source`.
+[Storage source example](../examples/storage-description-source.ink) · [PlantUML nesting](https://plantuml.com/deployment-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a
