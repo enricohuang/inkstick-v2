@@ -680,6 +680,14 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         } else {
           const path = append(parsed.event, location);
           for (const [field, offset] of Object.entries(parsed.fields)) sourceMap[path + '.' + field] = at(start + offset);
+          parsed.displayColumns?.forEach((columns, row) => {
+            const displayColumns = columns.map(column => start + column + location.column);
+            const fallback = location.column + start + parsed.fields.format! + 1;
+            sourceMap[`${path}.format.$display.${row}`] = {
+              ...location, column: displayColumns[0] ?? fallback, displayColumns,
+              displayOrigins: displayColumns.map((column, offset) => ({ offset, length: 1, location: { ...location, column } })),
+            };
+          });
         }
         hasNumberingControl = true;
         continue;

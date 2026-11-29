@@ -434,6 +434,8 @@ keeps exact counts and resets fields to the right of an explicit increment.
 and field increments into the same ordered numbering events.
 [Fixed Sequence numbering formats](../examples/sequence-numbering-formats.json)
 apply DecimalFormat digit, fraction, grouping and affix patterns to scalar counts.
+[Compact numbering formats](../examples/sequence-autonumber-formats.ink)
+accept double-quoted patterns on autonumber start and resume.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

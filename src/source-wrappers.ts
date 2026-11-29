@@ -259,6 +259,9 @@ export function locateSourceEnvelope(
   const position = (value: SourceLocation): SourceLocation => ({
     ...value, line: value.line + document.lineOffset,
     ...(document.start.file === undefined ? {} : { file: document.start.file }),
+    ...(value.displayOrigins && { displayOrigins: value.displayOrigins.map(span => ({
+      ...span, location: position(span.location),
+    })) }),
   });
   const diagnostics = compiled.diagnostics.map(row => withSourceContext({
     ...row,

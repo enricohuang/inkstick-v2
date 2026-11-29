@@ -30,8 +30,14 @@ export function expandedLocation(location: SourceLocation, expansion: Preprocess
   const row = expansion.lines[location.line - 1];
   if (!row) return location;
   const actual = sourceSpanLocation(row.origins, location.column - 1) ?? row.location;
-  return location.displayColumns ? { ...actual, displayColumns: location.displayColumns.map(column =>
-    sourceSpanLocation(row.origins, column - 1)?.column ?? actual.column) } : actual;
+  return {
+    ...actual,
+    ...(location.displayColumns && { displayColumns: location.displayColumns.map(column =>
+      sourceSpanLocation(row.origins, column - 1)?.column ?? actual.column) }),
+    ...(location.displayOrigins && { displayOrigins: location.displayOrigins.map(span => ({
+      ...span, location: expandedLocation(span.location, expansion),
+    })) }),
+  };
 }
 
 export function locatePreprocessed(

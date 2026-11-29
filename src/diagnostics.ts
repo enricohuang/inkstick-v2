@@ -6,6 +6,8 @@ export interface SourceLocation {
   expansionTrace?: SourceLocation[];
   /** Physical columns of decoded UTF-16 units when a caption uses escapes. */
   displayColumns?: number[];
+  /** Physical origins of decoded display units through source expansion. */
+  displayOrigins?: SourceSpan[];
 }
 
 export interface SourceSpan {

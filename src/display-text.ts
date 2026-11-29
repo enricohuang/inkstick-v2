@@ -1,5 +1,5 @@
 import type { Diagram, TextFormat } from './model.js';
-import type { Diagnostic } from './diagnostics.js';
+import { sourceSpanLocation, type Diagnostic } from './diagnostics.js';
 import { parseRichDocument, hasRichBlock } from './rich-blocks.js';
 import { createRichTextContext, parseRichText, RichTextError, type RichTextContext } from './rich-text.js';
 import { fontReferences } from './fonts.js';
@@ -134,10 +134,12 @@ export function locateDisplayDiagnostic(diagnostic: Diagnostic, sourceMap: Sourc
   if (!detail) return diagnostic;
   const from = sourceMap[`${diagnostic.path}.$display.${detail.line - 1}`] ??
     (detail.line === 1 ? sourceMap[diagnostic.path] : undefined);
-  const { displayColumns, ...position } = from ?? {};
+  const { displayColumns, displayOrigins, ...position } = from ?? {};
   const code = diagnostic.code === 'rich-text-syntax' ? 'text-syntax' :
     diagnostic.code === 'rich-text-unsupported' ? 'text-unsupported' : diagnostic.code;
   return { ...diagnostic, code, ...(from && {
-    location: { ...position, line: from.line, column: displayColumns?.[detail.column - 1] ?? from.column + detail.column - 1 },
+    location: sourceSpanLocation(displayOrigins, detail.column - 1) ?? {
+      ...position, line: from.line, column: displayColumns?.[detail.column - 1] ?? from.column + detail.column - 1,
+    },
   }) };
 }

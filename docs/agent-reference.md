@@ -696,6 +696,13 @@ characters in affixes. A resume with no format keeps the previous one.
 Run `npm run examples -- sequence-numbering-formats`.
 [Sequence numbering formats](../examples/sequence-numbering-formats.json) · [Java SE 21 DecimalFormat, Patterns](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html)
 
+Compact source accepts the same pattern in double quotes. Use
+`autonumber 15 2 "['R'000]"` to start or `autonumber resume "(000.00)"`
+to keep the pending count and replace its format. Use JSON escapes for
+quotes and other special characters inside the double-quoted argument.
+Run `npm run examples -- sequence-autonumber-formats`.
+[Compact numbering formats](../examples/sequence-autonumber-formats.ink) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.
