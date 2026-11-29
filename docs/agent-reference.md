@@ -1107,6 +1107,13 @@ a bracketed color, it takes precedence over the class's shaft color.
 Run `npm run examples -- sequence-message-class-style`.
 [Class-qualified message paint](../examples/sequence-message-class-style.ink) · [PlantUML style properties](https://plantuml.com/style-evolution)
 
+Set `style.strokeGradient` to a linear gradient with two colors and a
+direction. Message heads inherit it unless `style.headGradient` supplies
+a separate gradient. Pass `headGradient: null` to use the scalar head
+color. Both gradients also work in `message` style rules.
+Run `npm run examples -- sequence-message-gradients`.
+[Sequence shaft and head gradients](../examples/sequence-message-gradients.json) · [SVG 2 linear gradients](https://www.w3.org/TR/SVG2/pservers.html#LinearGradients)
+
 Use `skinparam sequenceMessageAlign left`, `center`, `right` or `direction`
 for compact Sequence captions. `direction` follows the sending end.
 Arrow CSS `HorizontalAlignment reverseDirection` follows the receiving end.

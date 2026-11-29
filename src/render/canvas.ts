@@ -2,11 +2,11 @@ import { createRequire } from 'node:module';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
 import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
-import { svgBackgroundPaint } from './svg-background-paint.js';
+import { svgBackgroundPaint, type GradientBounds } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { documentPattern } from './document-pattern.js';
-import type { BackgroundPaint, FrameStyle, Hyperlink, HyperlinkOptions, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
+import type { BackgroundPaint, FrameStyle, Hyperlink, HyperlinkOptions, LinearGradient, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { cjkFontNotice } from './cjk-fonts.js';
@@ -27,6 +27,17 @@ export interface CylinderBounds extends Point {
 type LinkArea = Point & { width: number; height: number };
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'triangle-notched' | 'open' | 'diamond' | 'diamond-filled';
 export type ArrowMarker = Marker | { marker: Marker; half: 'top' | 'bottom' };
+type ArrowPaint = PageBorder & { headGradient?: LinearGradient | null };
+
+function gradientBounds(points: readonly Point[]): GradientBounds {
+  const xs = points.map(({ x }) => x), ys = points.map(({ y }) => y);
+  const left = Math.min(...xs), top = Math.min(...ys);
+  const width = Math.max(...xs) - left, height = Math.max(...ys) - top;
+  // SVG 2 §14.2.2.1 needs a usable vector even for a flat connector.
+  const wide = Math.max(1, width), high = Math.max(1, height);
+  return { x: left - (wide - width) / 2, y: top - (high - height) / 2, width: wide, height: high };
+}
+
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
 export const defaultPageBackground = '#fcfaf5';
@@ -177,8 +188,8 @@ export class Canvas {
     }));
   }
 
-  private paint(value: BackgroundPaint): string {
-    const paint = svgBackgroundPaint(value);
+  private paint(value: BackgroundPaint, bounds?: GradientBounds): string {
+    const paint = svgBackgroundPaint(value, bounds);
     if (paint.definition) this.paintDefinitions.add(paint.definition);
     return paint.fill;
   }
@@ -190,17 +201,18 @@ export class Canvas {
   ellipse(
     center: Point, width: number, height: number, key: string, solidInk = false,
     paint: { fill?: BackgroundPaint | 'none'; stroke?: BackgroundPaint; roughness?: number } = {},
+    bounds?: GradientBounds,
   ): void {
     const background = paint.fill ?? (solidInk ? this.backend.ink : defaultNodeBackground);
     const options = this.options(key, { type: 'ellipse', width, height }, {
-      fill: background === 'none' ? 'none' : this.paint(background), fillStyle: 'solid',
-      ...(paint.stroke !== undefined && { stroke: this.paint(paint.stroke) }),
+      fill: background === 'none' ? 'none' : this.paint(background, bounds), fillStyle: 'solid',
+      ...(paint.stroke !== undefined && { stroke: this.paint(paint.stroke, bounds) }),
       ...(paint.roughness !== undefined && { roughness: paint.roughness }),
     });
     this.draw(this.generator.ellipse(center.x, center.y, width, height, options));
   }
 
-  cross({ x, y }: Point, key: string, paint: Pick<PageBorder, 'color' | 'roughness'> = {}): void {
+  cross({ x, y }: Point, key: string, paint: Pick<PageBorder, 'color' | 'strokeGradient' | 'roughness'> = {}): void {
     const pen = { ...paint, width: 2 };
     this.line([{ x: x - 8, y: y - 8 }, { x: x + 8, y: y + 8 }], key + ':down', false, pen);
     this.line([{ x: x - 8, y: y + 8 }, { x: x + 8, y: y - 8 }], key + ':up', false, pen);
@@ -269,16 +281,16 @@ export class Canvas {
     this.draw(this.generator.path(path, this.options(key, { type: 'path', width: radius * 2, height: radius * 2 })));
   }
 
-  outline(points: Point[], key: string, solidInk = false, style?: FrameStyle): void {
+  outline(points: Point[], key: string, solidInk = false, style?: FrameStyle, bounds?: GradientBounds): void {
     const vertices = points.map(({ x, y }): [number, number] => [x, y]);
     const width = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));
     const height = Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y));
-    const fill = style?.fill === 'none' ? 'none' : style?.background !== undefined ? this.paint(style.background) : solidInk ? this.backend.ink : defaultNodeBackground;
+    const fill = style?.fill === 'none' ? 'none' : style?.background !== undefined ? this.paint(style.background, bounds) : solidInk ? this.backend.ink : defaultNodeBackground;
     const stroke = style?.strokeGradient ?? style?.color;
     const dash = style && pageBorderDash(style);
     const options = this.options(key, { type: 'polygon', width, height }, {
       fill, fillStyle: style?.fill && style.fill !== 'none' ? style.fill : 'solid',
-      ...(stroke !== undefined && { stroke: this.paint(stroke) }),
+      ...(stroke !== undefined && { stroke: this.paint(stroke, bounds) }),
       ...(style?.width !== undefined && { strokeWidth: style.width }),
       ...(style?.roughness !== undefined && { roughness: style.roughness }),
       ...(dash && { strokeLineDash: dash, disableMultiStroke: true }),
@@ -305,7 +317,8 @@ export class Canvas {
     const draw = this.options(key, { type: 'line', width, height }, {
       ...(lineDash && { strokeLineDash: lineDash, disableMultiStroke: true }),
       // Keep the route for interchange while a zero SVG pen adds no ink.
-      ...(style?.width === 0 ? { stroke: 'none' } : stroke !== undefined && { stroke: this.paint(stroke) }),
+      ...(style?.width === 0 ? { stroke: 'none' } :
+        stroke !== undefined && { stroke: this.paint(stroke, typeof stroke === 'string' ? undefined : gradientBounds(points)) }),
       ...(style?.roughness !== undefined && { roughness: style.roughness }),
       ...(style?.width !== undefined && { strokeWidth: style.width }),
     });
@@ -316,7 +329,7 @@ export class Canvas {
     this.draw(this.generator.linearPath(vertices, draw));
   }
 
-  arrow(points: Point[], marker: ArrowMarker, key: string, dashed = false, style?: PageBorder, sourceMarker?: ArrowMarker): void {
+  arrow(points: Point[], marker: ArrowMarker, key: string, dashed = false, style?: ArrowPaint, sourceMarker?: ArrowMarker): void {
     const last = points.length - 1;
     const route = [...points];
     const ends = [
@@ -360,18 +373,23 @@ export class Canvas {
     // Endpoint glyphs retain their ordinary pen. The author's width
     // and pattern belong to the shaft while ink and roughness are shared.
     const roughness = style?.roughness === undefined ? undefined : Math.min(1, style.roughness);
-    const color = style?.color === undefined ? this.backend.ink : this.paint(style.color);
+    const scalar = style?.color === undefined ? this.backend.ink : this.paint(style.color);
+    const gradient = style?.headGradient === undefined ? style?.strokeGradient : style.headGradient;
     for (const { marker, side, vertices } of heads) {
       const headKey = side === 'source' ? `${key}:source-head` : `${key}:head`;
       if (marker === 'open') {
-        this.line(vertices, headKey, false, { color, roughness });
+        this.line(vertices, headKey, false, { color: scalar, strokeGradient: gradient, roughness });
         continue;
       }
-      const fill = marker.endsWith('-filled') || marker === 'triangle-notched' ? color : defaultPageBackground;
+      const filled = marker.endsWith('-filled') || marker === 'triangle-notched';
+      const bounds = gradient ? gradientBounds(vertices) : undefined;
       if (roughness !== undefined) {
-        this.outline(vertices, headKey, false, { color, background: fill, roughness });
+        const background = filled ? gradient ?? scalar : defaultPageBackground;
+        this.outline(vertices, headKey, false, { color: scalar, strokeGradient: gradient, background, roughness }, bounds);
         continue;
       }
+      const color = gradient ? this.paint(gradient, bounds) : scalar;
+      const fill = filled ? color : defaultPageBackground;
       const coordinates = vertices.map(({ x, y }) => `${x},${y}`).join(' ');
       // SVG 2 §13.5.4 applies caps to open subpaths. Matching the cap
       // to the join keeps this closed head editable in legacy Visio,

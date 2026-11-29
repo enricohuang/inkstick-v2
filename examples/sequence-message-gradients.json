@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [{ "id": "Desk" }, { "id": "Records" }],
+  "events": [
+    { "type": "message", "id": "inspect", "from": "Desk", "to": "Records", "label": "Inspect the signed release",
+      "style": {
+        "color": "#364654", "width": 4,
+        "strokeGradient": { "kind": "linear-gradient", "from": "#bd2922", "to": "#294ba7", "direction": "horizontal" },
+        "headGradient": { "kind": "linear-gradient", "from": "#2a7947", "to": "#c7851a", "direction": "vertical" }
+      } },
+    { "type": "message", "id": "acknowledge", "from": "Records", "to": "Desk", "kind": "reply", "label": "Acknowledge the filing", "slant": 24,
+      "style": {
+        "color": "#364654", "dash": [9, 4, 3, 4], "width": 3,
+        "strokeGradient": { "kind": "linear-gradient", "from": "#873b9e", "to": "#2d687a", "direction": "diagonal-down" },
+        "headGradient": null
+      } }
+  ]
+}

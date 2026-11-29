@@ -71,15 +71,21 @@ export function drawSequenceArrow(
   for (const { end, at, inside } of projections) {
     if (end.decoration) route[at] = inset(points[at]!, points[inside]!, end.decoration === 'circle' ? 8 : 7);
   }
-  canvas.arrow(route, shape(target), key, Boolean(stroke.dash), { ...stroke, color }, shape(source));
+  canvas.arrow(route, shape(target), key, Boolean(stroke.dash), {
+    ...stroke, color, strokeGradient: style?.strokeGradient, headGradient: style?.headGradient,
+  }, shape(source));
+  const headGradient = style?.headGradient === undefined ? style?.strokeGradient : style.headGradient;
   for (const { field, end, at } of projections) {
     if (!end.decoration) continue;
     const center = points[at]!;
     const markerKey = end.unknown ? key + ':unknown' : key + ':' + field + '-' + end.decoration;
     const unknown = end.unknown ? ` data-unknown-occurrence="${end.unknown}"` : '';
     canvas.group(`data-end-decoration="${field}:${end.decoration}"${unknown}`, () => {
-      if (end.decoration === 'circle') canvas.ellipse(center, 10, 10, markerKey, true, { fill: color, stroke: color, roughness });
-      else canvas.cross(center, markerKey, { color, roughness });
+      if (end.decoration === 'circle') {
+        const paint = headGradient ?? color;
+        const bounds = headGradient ? { x: center.x - 5, y: center.y - 5, width: 10, height: 10 } : undefined;
+        canvas.ellipse(center, 10, 10, markerKey, true, { fill: paint, stroke: paint, roughness }, bounds);
+      } else canvas.cross(center, markerKey, { color, strokeGradient: headGradient, roughness });
     });
   }
 }

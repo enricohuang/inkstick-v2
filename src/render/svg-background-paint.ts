@@ -2,12 +2,19 @@ import { createHash } from 'node:crypto';
 import { colorHex } from '../colors.js';
 import type { BackgroundPaint, LinearGradient } from '../model.js';
 
-const axes: Record<LinearGradient['direction'], [string, string, string, string]> = {
-  horizontal: ['0%', '50%', '100%', '50%'],
-  vertical: ['50%', '0%', '50%', '100%'],
-  'diagonal-down': ['0%', '0%', '100%', '100%'],
-  'diagonal-up': ['0%', '100%', '100%', '0%'],
+const axes: Record<LinearGradient['direction'], [number, number, number, number]> = {
+  horizontal: [0, 0.5, 1, 0.5],
+  vertical: [0.5, 0, 0.5, 1],
+  'diagonal-down': [0, 0, 1, 1],
+  'diagonal-up': [0, 1, 1, 0],
 };
+
+export interface GradientBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 function stop(color: string, offset: number): string {
   // CSS Color 4 §5.2 and SVG 2 §14.2.4. Carry alpha separately so
@@ -18,16 +25,22 @@ function stop(color: string, offset: number): string {
   return `<stop offset="${offset}%" stop-color="${color.slice(0, 7)}"${alpha}/>`;
 }
 
-/** SVG 2 §14.2.2 uses one bounding-box axis for the painted surface.
- * Identical resolved stops share a stable ID independent of seed and layout.
+/** SVG 2 §§14.2.2.1 and 14.2.4 use a shared vector and color stops.
+ * Shapes use their bounding box. Thin routes and endpoint glyphs pass
+ * measured user-space bounds that keep both axes usable.
  * https://www.w3.org/TR/SVG2/pservers.html#LinearGradients */
-export function svgBackgroundPaint(paint: BackgroundPaint): { fill: string; definition?: string } {
+export function svgBackgroundPaint(paint: BackgroundPaint, bounds?: GradientBounds): { fill: string; definition?: string } {
   if (typeof paint === 'string') return { fill: colorHex(paint)! };
   const from = colorHex(paint.from)!.toLowerCase(), to = colorHex(paint.to)!.toLowerCase();
-  const key = JSON.stringify([paint.direction, from, to]);
+  const key = JSON.stringify([paint.direction, from, to, ...(bounds ? [bounds.x, bounds.y, bounds.width, bounds.height] : [])]);
   const id = 'inkstick-gradient-' + createHash('sha256').update(key).digest('hex');
-  const [x1, y1, x2, y2] = axes[paint.direction];
+  const coordinates = axes[paint.direction];
+  const mapped = bounds
+    ? coordinates.map((part, index) => index % 2 === 0 ? bounds.x + part * bounds.width : bounds.y + part * bounds.height)
+    : coordinates.map(part => (part * 100) + '%');
+  const [x1, y1, x2, y2] = mapped;
+  const units = bounds ? 'userSpaceOnUse' : 'objectBoundingBox';
   return { fill: `url(#${id})`, definition:
-    `<linearGradient id="${id}" gradientUnits="objectBoundingBox" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">` +
+    `<linearGradient id="${id}" gradientUnits="${units}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">` +
     stop(from, 0) + stop(to, 100) + '</linearGradient>' };
 }

@@ -6114,6 +6114,16 @@
                     }
                   ]
                 },
+                "strokeGradient": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/LinearGradient"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "width": {
                   "type": "number",
                   "minimum": 0
@@ -6824,6 +6834,16 @@
                     }
                   ]
                 },
+                "strokeGradient": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/LinearGradient"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "width": {
                   "type": "number",
                   "minimum": 0
@@ -6844,6 +6864,16 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 3
+                },
+                "headGradient": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/LinearGradient"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "messageLabelAlignment": {
                   "type": "string",
@@ -8365,6 +8395,16 @@
                     }
                   ]
                 },
+                "strokeGradient": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/LinearGradient"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "width": {
                   "type": "number",
                   "minimum": 0
@@ -8388,6 +8428,16 @@
                 },
                 "hidden": {
                   "type": "boolean"
+                },
+                "headGradient": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/LinearGradient"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "messageLabelAlignment": {
                   "type": "string",

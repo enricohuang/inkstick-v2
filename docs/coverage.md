@@ -504,6 +504,9 @@ captures the width declared before each message and retains a reusable selector.
 [Sequence Arrow style classes](../examples/sequence-message-class-style.ink)
 capture scalar shaft paint, typography and caption placement per authored row.
 An inline arrow color overrides the captured shaft color.
+[Sequence message gradients](../examples/sequence-message-gradients.json)
+support independent shaft and endpoint paints, inheritance and explicit resets
+while preserving the occurrence geometry.
 [Compact Sequence alignment](../examples/sequence-caption-alignment-source.ink)
 lowers legacy and arrow CSS alignment to located message rules.
 [Sequence caption spans](../examples/sequence-caption-spans.json)

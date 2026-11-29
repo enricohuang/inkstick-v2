@@ -317,8 +317,10 @@ const relationshipStroke = StrokeStyleSchema.extend({
   hidden: z.boolean().optional(),
   text: TextStyleSchema.optional(),
 });
-const sequenceMessageStyle = StrokeStyleSchema.extend({
+const sequenceMessageStyle = PageBorderSchema.extend({
   hidden: z.boolean().optional(),
+  /** A null head paint selects the scalar pen, independently of the shaft. */
+  headGradient: LinearGradientSchema.nullable().optional(),
   messageLabelAlignment: MessageLabelAlignmentSchema.optional(),
   text: TextStyleSchema.optional(),
 });
@@ -363,7 +365,7 @@ export const StyleRuleSchema = z.union([
   z.strictObject({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('port') }),
     style: StyleSchema.omit({ padding: true, margin: true }) }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: sequenceMessageStyle.omit({ hidden: true, headGradient: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({
