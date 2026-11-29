@@ -485,6 +485,8 @@ lower receiving-head pixel shifts while retaining semantic message direction.
 place measured captions above or below the complete shaft across logical pages.
 [Compact Sequence response captions](../examples/sequence-response-captions.ink)
 apply the final response setting to reversed messages and their compact returns.
+[Sequence caption alignment](../examples/sequence-caption-alignment.json)
+places each measured caption relative to the shaft and aligns its lines separately.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

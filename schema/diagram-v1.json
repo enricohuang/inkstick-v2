@@ -6832,6 +6832,16 @@
                 "below"
               ]
             },
+            "labelAlignment": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right",
+                "source",
+                "target"
+              ]
+            },
             "lifecycle": {
               "type": "string",
               "enum": [

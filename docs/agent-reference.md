@@ -1055,6 +1055,12 @@ inherits its activating call’s placement.
 Run `npm run examples -- sequence-response-captions`.
 [Compact Sequence response captions](../examples/sequence-response-captions.ink) · [PlantUML Language Reference Guide §1.6.1](https://pdf.plantuml.net/1.2025.0/PlantUML_Language_Reference_Guide_en.pdf)
 
+Use `labelAlignment: "left"`, `"center"` or `"right"` for a physical
+side of the measured arrow. `"source"` and `"target"` follow the message’s
+ends when it points left or right. Set `style.text.alignment` independently
+to align shorter lines within the caption. Run `npm run examples -- sequence-caption-alignment`.
+[Sequence caption alignment](../examples/sequence-caption-alignment.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

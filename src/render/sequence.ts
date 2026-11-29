@@ -18,7 +18,7 @@ import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frame
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
-import { measureSequenceCaption, sequenceMessageCaptionTop } from './sequence-caption.js';
+import { measureSequenceCaption, sequenceMessageCaptionPlacement, sequenceMessageCaptionTop } from './sequence-caption.js';
 import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
 import { drawSequenceArrow, sequenceArrowEnds } from './sequence-arrows.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
@@ -953,14 +953,16 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const wings = (sourceHalf ? ` data-source-half="${sourceHalf}"` : '') + (targetHalf ? ` data-target-half="${targetHalf}"` : '');
     const labelX = self ? (fromX + loopX) / 2
       : captionCenter(fromX, toX, labelTop, labelTop + labelHeight, labelWidth, layout.lifelines);
-    // PlantUML “Newline” aligns rows within the measured caption. Keep
-    // this anchor inside that area so it preserves the route and its clearance.
+    // PlantUML “Newline” also aligns individual lines within their block.
+    // Explicit row alignment retains its own anchor after the block moves.
     // https://plantuml.com/newline
-    const alignment = event.style?.text?.alignment ?? 'center';
     const opposite = self ? loopX : toX;
+    const placement = event.labelAlignment ?? event.style?.text?.alignment ?? 'center';
+    const side = sequenceMessageCaptionPlacement(placement, fromX, opposite);
+    const alignment = event.style?.text?.alignment ?? (placement === 'source' || placement === 'target' ? 'left' : side);
     const spanLeft = Math.min(fromX, opposite) + 8;
     const spanRight = Math.max(fromX, opposite) - 8;
-    const labelLeft = alignment === 'left' ? spanLeft : alignment === 'right'
+    const labelLeft = side === 'left' ? spanLeft : side === 'right'
       ? Math.max(spanLeft, spanRight - labelWidth) : labelX - labelWidth / 2;
     const labelAnchor = captionAnchor(labelLeft + labelWidth / 2, labelWidth, alignment);
     const receive = event.receiveAt ? ` data-receive-at="${escapeXml(event.receiveAt)}"` : '';

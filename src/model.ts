@@ -276,6 +276,8 @@ export type SequenceHeaderStyle = z.infer<typeof SequenceHeaderStyleSchema>;
 
 export const TextAlignmentSchema = z.enum(['left', 'center', 'right']);
 export type TextAlignment = z.infer<typeof TextAlignmentSchema>;
+export const MessageLabelAlignmentSchema = z.enum(['left', 'center', 'right', 'source', 'target']);
+export type MessageLabelAlignment = z.infer<typeof MessageLabelAlignmentSchema>;
 export const ConditionalTextColorSchema = z.strictObject({
   kind: z.literal('conditional-color'), light: ColorSchema, dark: ColorSchema,
 }).meta({ id: 'ConditionalTextColor' });
@@ -506,6 +508,7 @@ export const MessageSchema = z.strictObject({
   link: HyperlinkSchema.optional(),
   kind: z.enum(['sync', 'async', 'reply', 'create', 'destroy']).default('sync'),
   labelPosition: z.enum(['above', 'below']).optional(),
+  labelAlignment: MessageLabelAlignmentSchema.optional(),
   lifecycle: z.enum(['create', 'destroy']).optional(),
   slant: z.number().int().nonnegative().max(2147483647).optional(),
   // UML 2.5.1 §17.4.4.1 allows both MessageEnds on the same Lifeline.

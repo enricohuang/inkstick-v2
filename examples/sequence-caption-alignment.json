@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "events": [
+    { "type": "message", "id": "request", "from": "Desk", "to": "Tray", "labelAlignment": "source", "label": "Verify the signed receipt" },
+    { "type": "page-break", "title": "Receipt filing" },
+    { "type": "message", "id": "reply", "from": "Tray", "to": "Desk", "kind": "reply", "labelAlignment": "source", "label": "Return the archived copy\nStamp received" },
+    { "type": "message", "id": "ledger", "from": "Tray", "to": "Desk", "labelAlignment": "target", "labelPosition": "below", "style": { "text": { "alignment": "right" } }, "label": "File the receipt\nRecord seal" }
+  ]
+}
