@@ -1,12 +1,13 @@
-import type { TextStyle } from '../model.js';
+import type { Message, TextStyle } from '../model.js';
 import { measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { measureCaptionRows, type TextMetrics } from './text.js';
 
-/** Leave a small gap between the measured message caption and its arrow.
- * The “With newpage” view must keep the same gap after translating rows.
+/** Keep below captions beyond both occurrences, including slanted shafts
+ * and self loops. The “With newpage” view keeps the gap when rows move.
  * https://plantuml.com/sequence-diagram */
-export function sequenceMessageCaptionTop(sendY: number, captionHeight: number): number {
-  return sendY - captionHeight - 5;
+export function sequenceMessageCaptionTop(sendY: number, captionHeight: number,
+  position?: Message['labelPosition'], receiveY = sendY): number {
+  return position === 'below' ? Math.max(sendY, receiveY) + 5 : sendY - captionHeight - 5;
 }
 
 export function measureSequenceCaption(value: string, width: number, text: TextMetrics, size: number,

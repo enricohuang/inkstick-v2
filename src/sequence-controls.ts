@@ -85,7 +85,7 @@ export function sequenceControlDiagnostics(diagram: SequenceDiagram): Diagnostic
       add('sequence-receive-point-scope', at, 'A receiving row cannot cross a group or operand scope.', receiveHint);
     else if (point.rank <= rank)
       add('sequence-receive-point-order', at, 'The receiving point must follow its sending message.', receiveHint);
-    if (event.slant !== undefined)
+    if (event.slant !== undefined || event.labelPosition === 'below')
       add('sequence-receive-point-options', at, 'This explicit receiving row cannot combine with slant,parallel or below-caption placement.', receiveHint);
   }
 

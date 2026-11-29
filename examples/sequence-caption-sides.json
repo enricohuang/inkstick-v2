@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Archive receipt handoff",
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "events": [
+    { "type": "message", "id": "request", "from": "Desk", "to": "Tray", "label": "Verify the signed receipt" },
+    { "type": "page-break", "title": "Filing the copy" },
+    { "type": "message", "id": "receipt", "from": "Tray", "to": "Desk", "kind": "reply", "slant": 28, "labelPosition": "below", "label": "Return the archived copy\nConfirm its filing stamp\nRecord the collection date" },
+    { "type": "message", "id": "followup", "from": "Desk", "to": "Desk", "labelPosition": "below", "label": "Mark the register" }
+  ]
+}

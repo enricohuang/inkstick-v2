@@ -67,9 +67,10 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
   const localRows = prepared.rows.get(index) ?? [];
   const localReferences = prepared.references.get(index) ?? [];
   const visualTop = (row: Row) => {
-    // Page windows retain the full measured caption above its send row.
+    // A below caption starts after the shaft. The first paint on that
+    // row is the send occurrence. Above captions need their full height.
     const captions = 'captionRows' in row ? row.captionRows : undefined;
-    return row.event.type === 'message'
+    return row.event.type === 'message' && row.event.labelPosition !== 'below'
       ? sequenceMessageCaptionTop(row.y, captions ? captionRowsHeight(captions) : row.lines.length * LINE_HEIGHT)
       : row.y;
   };

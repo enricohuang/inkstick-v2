@@ -433,13 +433,20 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           const { labelWidth: _labelWidth, ...content } = measured[rowIndex++]!;
           const self = typeof event.from === 'string' && event.from === event.to;
           const captionHeight = content.captionRows ? captionRowsHeight(content.captionRows) : content.lines.length * LINE_HEIGHT;
+          const below = event.labelPosition === 'below';
           const placed: MessageRow = {
-            ...content, y: y + Math.max(0, captionHeight - LINE_HEIGHT),
+            ...content, y: below ? y : y + Math.max(0, captionHeight - LINE_HEIGHT),
             ...(paged && { page, index: rows.length }),
           };
           const receiveY = placed.y + (self ? 28 : event.slant ?? 0);
           lastOccurrenceY = event.receiveAt ? placed.y : receiveY;
           y = lastOccurrenceY + 72;
+          if (below) {
+            const captionTop = sequenceMessageCaptionTop(placed.y, captionHeight, 'below', receiveY);
+            // A tall caption extends the next row's available space.
+            // The send and receive positions still own lifecycle changes.
+            y = Math.max(y, captionTop + captionHeight + LINE_HEIGHT + 12);
+          }
           if (event.receiveAt) {
             const pending = pendingReceives.get(event.receiveAt) ?? [];
             pending.push(placed);
@@ -909,7 +916,8 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const captions: StyledCaptionRow[] = ('captionRows' in row ? row.captionRows : undefined) ?? lines.map(text => ({ text }));
     const labelWidth = Math.max(0, ...captions.map(caption => caption.width ?? text.measure(caption.text, messageFont)));
     const labelHeight = captionRowsHeight(captions);
-    const labelTop = sequenceMessageCaptionTop(y, labelHeight);
+    const receiveY = ('receiveY' in row ? row.receiveY : undefined) ?? y + (self ? 28 : 0);
+    const labelTop = sequenceMessageCaptionTop(y, labelHeight, event.labelPosition, receiveY);
     const change = messageLifecycle(event);
     const position = (end: MessageEndpoint, other: Lifeline | undefined) => {
       if (typeof end === 'string') return byId.get(end)!.x;
@@ -918,7 +926,6 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     };
     const fromAxis = position(event.from, target);
     const targetAxis = position(event.to, source);
-    const receiveY = ('receiveY' in row ? row.receiveY : undefined) ?? y + (self ? 28 : 0);
     const rightward = self ? event.selfLoopSide !== 'left' : fromAxis < targetAxis;
     const face = (line: Lifeline, at: number, right: boolean) => {
       const spans = spansByParticipant.get(line.participant.id) ?? [];

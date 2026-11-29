@@ -1042,6 +1042,12 @@ keeps its ordinary loop. `return` inherits the shift of its activating call.
 Run `npm run examples -- sequence-slant-source`.
 [Compact Sequence slants](../examples/sequence-slant-source.ink) · [PlantUML Sequence slanted arrows](https://plantuml.com/sequence-diagram)
 
+Set `labelPosition: "below"` to place a caption after the full shaft,
+including its receiving point on a slant or loop. The default is `above`.
+Multiline captions reserve space before the following row. Use `above`
+with a named `receiveAt` row. Run `npm run examples -- sequence-caption-sides`.
+[Sequence caption sides](../examples/sequence-caption-sides.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

@@ -505,6 +505,7 @@ export const MessageSchema = z.strictObject({
   label: text.default(''),
   link: HyperlinkSchema.optional(),
   kind: z.enum(['sync', 'async', 'reply', 'create', 'destroy']).default('sync'),
+  labelPosition: z.enum(['above', 'below']).optional(),
   lifecycle: z.enum(['create', 'destroy']).optional(),
   slant: z.number().int().nonnegative().max(2147483647).optional(),
   // UML 2.5.1 §17.4.4.1 allows both MessageEnds on the same Lifeline.

@@ -6825,6 +6825,13 @@
                 "destroy"
               ]
             },
+            "labelPosition": {
+              "type": "string",
+              "enum": [
+                "above",
+                "below"
+              ]
+            },
             "lifecycle": {
               "type": "string",
               "enum": [

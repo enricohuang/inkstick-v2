@@ -481,6 +481,8 @@ omit arrow and caption paint while preserving counters, anchors and lifetimes.
 select shaft color, dash and visibility while retaining source positions.
 [Compact Sequence slants](../examples/sequence-slant-source.ink)
 lower receiving-head pixel shifts while retaining semantic message direction.
+[Sequence caption sides](../examples/sequence-caption-sides.json)
+place measured captions above or below the complete shaft across logical pages.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.
