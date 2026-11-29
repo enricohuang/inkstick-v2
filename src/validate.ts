@@ -496,6 +496,14 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
           'Keep the known occurrence on its participant and the unknown occurrence at the matching message end.');
       }
     }
+    // UML 2.5.1 §17.4.4.1 represents the unknown end of a found or lost
+    // message with a solid dot. Its known end still accepts a head.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    if ((typeof event.from !== 'string' && event.from.kind !== 'boundary' && event.notation?.sourceHead) ||
+        (typeof event.to !== 'string' && event.to.kind !== 'boundary' && event.notation?.targetHead)) {
+      add('message-endpoint-notation', path + '.notation', 'An unknown occurrence uses its UML solid dot.',
+        'Apply head and decoration overrides only to known participants or boundary view ends.');
+    }
     if (lifetime && typeof event.to !== 'string') {
       add('message-lifecycle-endpoint', lifetimePath, 'Creation and destruction require a participant receiver.',
         'External endpoints do not have a participant lifetime.');

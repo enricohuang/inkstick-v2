@@ -25,7 +25,7 @@ export interface CylinderBounds extends Point {
   cap: number;
 }
 type LinkArea = Point & { width: number; height: number };
-export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'open' | 'diamond' | 'diamond-filled';
+export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'triangle-notched' | 'open' | 'diamond' | 'diamond-filled';
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
 export const defaultPageBackground = '#fcfaf5';
@@ -308,42 +308,56 @@ export class Canvas {
     this.draw(this.generator.linearPath(vertices, draw));
   }
 
-  arrow(points: Point[], marker: Marker, key: string, dashed = false, style?: PageBorder): void {
-    const tip = points.at(-1);
-    const previous = points.slice(0, -1).reverse().find(point => point.x !== tip?.x || point.y !== tip?.y);
-    if (marker === 'none' || !tip || !previous) {
-      this.line(points, key, dashed, style);
-      return;
-    }
-    // Shorten the shaft to the triangle's base so the interior stays hollow.
-    const segment = Math.hypot(tip.x - previous.x, tip.y - previous.y);
-    const ux = (tip.x - previous.x) / segment;
-    const uy = (tip.y - previous.y) / segment;
-    const length = Math.min(16, marker.startsWith('diamond') ? segment / 1.5 : segment);
-    const base = { x: tip.x - ux * length, y: tip.y - uy * length };
-    const radius = length * 0.49;
-    const left = { x: base.x + uy * radius, y: base.y - ux * radius };
-    const right = { x: base.x - uy * radius, y: base.y + ux * radius };
+  arrow(points: Point[], marker: Marker, key: string, dashed = false, style?: PageBorder, sourceMarker?: Marker): void {
+    const last = points.length - 1;
+    const route = [...points];
+    const ends = [
+      { at: 0, marker: sourceMarker ?? 'none', side: 'source' },
+      { at: last, marker, side: 'target' },
+    ] as const;
+    const heads = ends.flatMap(end => {
+      const tip = points[end.at];
+      if (!tip || end.marker === 'none') return [];
+      const neighbors = end.side === 'source' ? points : [...points].reverse();
+      const inside = neighbors.find(point => point.x !== tip.x || point.y !== tip.y);
+      if (!inside) return [];
+      const segment = Math.hypot(tip.x - inside.x, tip.y - inside.y);
+      const ux = (tip.x - inside.x) / segment;
+      const uy = (tip.y - inside.y) / segment;
+      const diamond = end.marker.startsWith('diamond');
+      const measured = sourceMarker !== undefined;
+      const depth = measured ? end.marker === 'open' ? 12 : 17 : 16;
+      const length = Math.min(depth, diamond ? segment / 1.5 : segment);
+      const radius = measured ? 7 * length / depth : length * 0.49;
+      const at = (distance: number, wing = 0) => ({ x: tip.x - ux * distance + uy * wing, y: tip.y - uy * distance - ux * wing });
+      const left = at(length, radius), right = at(length, -radius);
+      // Join each filled glyph at its inner edge. A notch joins the
+      // shaft closer to the tip than the two outer wings.
+      const back = at(length * (diamond ? 1.5 : end.marker === 'triangle-notched' ? 0.6 : 1));
+      if (end.marker !== 'open') route[end.at] = back;
+      const vertices = end.marker === 'open' ? [left, tip, right]
+        : diamond || end.marker === 'triangle-notched' ? [tip, left, back, right] : [tip, left, right];
+      return [{ ...end, vertices }];
+    });
+    this.line(route, key, dashed, style);
     // Endpoint glyphs retain their ordinary pen. The author's width
     // and pattern belong to the shaft while ink and roughness are shared.
     const roughness = style?.roughness === undefined ? undefined : Math.min(1, style.roughness);
     const color = style?.color === undefined ? this.backend.ink : this.paint(style.color);
-    if (marker === 'open') {
-      this.line(points, key, dashed, style);
-      this.line([left, tip, right], `${key}:head`, false, { color, roughness });
-      return;
+    for (const { marker, side, vertices } of heads) {
+      const headKey = side === 'source' ? `${key}:source-head` : `${key}:head`;
+      if (marker === 'open') {
+        this.line(vertices, headKey, false, { color, roughness });
+        continue;
+      }
+      const fill = marker.endsWith('-filled') || marker === 'triangle-notched' ? color : defaultPageBackground;
+      if (roughness !== undefined) {
+        this.outline(vertices, headKey, false, { color, background: fill, roughness });
+        continue;
+      }
+      const coordinates = vertices.map(({ x, y }) => `${x},${y}`).join(' ');
+      this.parts.push(`<polygon points="${coordinates}" fill="${fill}" stroke="${color}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
     }
-    const diamond = marker === 'diamond' || marker === 'diamond-filled';
-    const end = diamond ? { x: tip.x - ux * length * 1.5, y: tip.y - uy * length * 1.5 } : base;
-    const vertices = diamond ? [tip, left, end, right] : [tip, left, right];
-    this.line([...points.slice(0, -1), end], key, dashed, style);
-    const fill = marker.endsWith('-filled') ? color : defaultPageBackground;
-    if (roughness !== undefined) {
-      this.outline(vertices, `${key}:head`, false, { color, background: fill, roughness });
-      return;
-    }
-    const coordinates = vertices.map(({ x, y }) => `${x},${y}`).join(' ');
-    this.parts.push(`<polygon points="${coordinates}" fill="${fill}" stroke="${color}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
   }
 
   visibilityIcon(x: number, y: number, size: number, visibility: 'public' | 'private' | 'protected' | 'package'): void {

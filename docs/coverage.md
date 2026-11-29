@@ -463,6 +463,8 @@ resolve shared appearance before measuring captions and projecting logical pages
 applies the selected face, wrap width, ink and alignment to the measured arrow caption.
 [Sequence message strokes](../examples/sequence-message-strokes.json)
 apply scalar pen settings while preserving message direction and kind.
+[Sequence message heads](../examples/sequence-message-heads.json)
+select filled, open and notched endpoint glyphs independently.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

@@ -1,4 +1,4 @@
-import type { BackgroundPaint, FrameStyle, Hyperlink, TextFormat } from '../model.js';
+import type { BackgroundPaint, FrameStyle, Hyperlink, PageBorder, TextFormat } from '../model.js';
 import { parseRichDocument } from '../rich-blocks.js';
 import type { RichRun } from '../rich-text.js';
 import type { CylinderBounds, DrawingSurface, Marker, Point } from './canvas.js';
@@ -156,17 +156,21 @@ export class TerminalCanvas implements DrawingSurface {
     }
   }
 
-  arrow(points: Point[], marker: Marker, key: string, dashed?: boolean): void {
+  arrow(points: Point[], marker: Marker, key: string, dashed?: boolean, _style?: PageBorder, sourceMarker?: Marker): void {
     this.line(points, key, dashed);
-    const tip = points.at(-1);
-    if (!tip || marker === 'none') return;
-    const previous = points.slice(0, -1).reverse().find(point => point.x !== tip.x || point.y !== tip.y);
-    if (!previous) return;
-    const dx = tip.x - previous.x, dy = tip.y - previous.y;
-    const direction = Math.abs(dx) >= Math.abs(dy) ? dx > 0 ? '>' : '<' : dy > 0 ? 'v' : '^';
-    const glyph = marker === 'diamond' ? (this.format === 'utxt' ? '◇' : 'o')
-      : marker === 'diamond-filled' ? (this.format === 'utxt' ? '◆' : '*') : direction;
-    this.symbol(tip, glyph);
+    const drawHead = (route: Point[], shape: Marker) => {
+      const tip = route[0];
+      if (!tip || shape === 'none') return;
+      const inside = route.find(point => point.x !== tip.x || point.y !== tip.y);
+      if (!inside) return;
+      const dx = tip.x - inside.x, dy = tip.y - inside.y;
+      const direction = Math.abs(dx) >= Math.abs(dy) ? dx > 0 ? '>' : '<' : dy > 0 ? 'v' : '^';
+      const glyph = shape === 'diamond' ? (this.format === 'utxt' ? '◇' : 'o')
+        : shape === 'diamond-filled' ? (this.format === 'utxt' ? '◆' : '*') : direction;
+      this.symbol(tip, glyph);
+    };
+    if (sourceMarker) drawHead(points, sourceMarker);
+    drawHead([...points].reverse(), marker);
   }
 
   rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false): void {

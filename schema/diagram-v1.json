@@ -6862,6 +6862,40 @@
             "notation": {
               "type": "object",
               "properties": {
+                "sourceHead": {
+                  "type": "object",
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "enum": [
+                        "filled",
+                        "notched",
+                        "open"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "shape"
+                  ],
+                  "additionalProperties": false
+                },
+                "targetHead": {
+                  "type": "object",
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "enum": [
+                        "filled",
+                        "notched",
+                        "open"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "shape"
+                  ],
+                  "additionalProperties": false
+                },
                 "line": {
                   "type": "string",
                   "enum": [

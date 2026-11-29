@@ -122,6 +122,7 @@ const headerInset = (frame?: MainframeLayout) => frame ? frame.headerHeight + 16
 const margin = 64;
 const border = 32;
 const externalDistance = (width: number) => Math.max(100, width + 60);
+const fullHead = { filled: 'triangle-filled', open: 'open', notched: 'triangle-notched' } as const;
 
 function headerReach(line: Lifeline, fromLeft: boolean): number {
   const { createX } = sequenceHeadGeometry[line.participant.kind];
@@ -944,7 +945,14 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
 
     // UML 2.5.1 §17.4.4.1 gives an unknown end a filled dot and preserves
     // the head at a known receive end. Column placement can reverse either.
-    const marker = lost ? 'none' : event.kind === 'sync' ? 'triangle-filled' : 'open';
+    // PlantUML Sequence, “Change arrow style”. UML 2.5.1 §17.4.4.1
+    // defines the MessageEnds independently of the selected arrowheads.
+    // https://plantuml.com/sequence-diagram
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const { sourceHead, targetHead } = event.notation ?? {};
+    const marker = lost ? 'none' : targetHead ? fullHead[targetHead.shape] : event.kind === 'sync' ? 'triangle-filled' : 'open';
+    const sourceMarker = sourceHead && !found ? fullHead[sourceHead.shape] : 'none';
+    const sourceMark = sourceMarker !== 'none' ? ` data-source-marker="${sourceMarker}"` : '';
     const labelX = self ? (fromX + loopX) / 2
       : captionCenter(fromX, toX, labelTop, labelTop + labelHeight, labelWidth, layout.lifelines);
     // PlantUML “Newline” aligns rows within the measured caption. Keep
@@ -960,7 +968,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const receive = event.receiveAt ? ` data-receive-at="${escapeXml(event.receiveAt)}"` : '';
     const lifetime = change ? ` data-lifecycle="${change}"` : '';
     const number = 'numberLabel' in row && row.numberLabel !== undefined ? ` data-number="${escapeXml(row.numberLabel)}"` : '';
-    canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${receive}${lifetime}${number}`, () => {
+    canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${sourceMark}${receive}${lifetime}${number}`, () => {
       // PlantUML Sequence “Change arrow style”. Apply the view stroke
       // after choosing the semantic endpoints and marker. A dash array
       // still supplies its own distances under a named line selection.
@@ -970,7 +978,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
         ?? (event.kind === 'reply' || event.kind === 'create' ? 'dashed' : undefined);
       const stroke = sequenceStroke(renderer, event.style, line);
       const color = stroke.color === undefined ? undefined : documentPaletteStroke(stroke.color, renderer);
-      canvas.arrow(points, marker, `message-${index}`, Boolean(stroke.dash), { ...stroke, color });
+      canvas.arrow(points, marker, `message-${index}`, Boolean(stroke.dash), { ...stroke, color }, sourceMarker);
       if (found || lost) {
         const end = found ? points[0]! : points.at(-1)!;
         const roughness = stroke.roughness === undefined ? undefined : Math.min(1, stroke.roughness);

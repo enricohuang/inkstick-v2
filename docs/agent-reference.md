@@ -986,6 +986,13 @@ width. These fields leave the sending and receiving ends in place.
 Run `npm run examples -- sequence-message-strokes`.
 [Sequence message strokes](../examples/sequence-message-strokes.json)
 
+Set `notation.sourceHead.shape` or `notation.targetHead.shape` to
+`filled`, `open` or `notched`. Each option applies to that semantic
+MessageEnd, including when the arrow points left. A found or lost
+occurrence uses the UML solid dot for its unknown end. Run
+`npm run examples -- sequence-message-heads`.
+[Sequence message heads](../examples/sequence-message-heads.json) · [PlantUML Sequence arrow styles](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

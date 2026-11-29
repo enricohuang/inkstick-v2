@@ -480,7 +480,10 @@ export const ExternalMessageEndpointSchema = z.strictObject({
 export type ExternalMessageEndpoint = z.infer<typeof ExternalMessageEndpointSchema>;
 export const MessageEndpointSchema = z.union([id, ExternalMessageEndpointSchema]);
 export type MessageEndpoint = z.infer<typeof MessageEndpointSchema>;
+const sequenceFullHead = z.strictObject({ shape: z.enum(['filled', 'notched', 'open']) });
 export const SequenceArrowSchema = z.strictObject({
+  sourceHead: sequenceFullHead.optional(),
+  targetHead: sequenceFullHead.optional(),
   line: z.enum(['solid', 'dashed']).optional(),
 });
 export type SequenceArrow = z.infer<typeof SequenceArrowSchema>;
