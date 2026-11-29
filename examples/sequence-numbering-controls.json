@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Order review",
+  "participants": [
+    { "id": "Desk", "label": "Receiving desk" },
+    { "id": "Tray", "label": "Review tray" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 10, "increment": 3 },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Open the review" },
+    { "type": "numbering", "action": "stop" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the available slot" },
+    { "type": "numbering", "action": "resume", "increment": 5 },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Enter the dispatch receipt" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Release the signed receipt" }
+  ]
+}

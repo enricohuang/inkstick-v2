@@ -6169,6 +6169,79 @@
           "additionalProperties": false
         },
         {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "numbering"
+                },
+                "action": {
+                  "type": "string",
+                  "const": "start"
+                },
+                "start": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "increment": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "type",
+                "action"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "numbering"
+                },
+                "action": {
+                  "type": "string",
+                  "const": "stop"
+                }
+              },
+              "required": [
+                "type",
+                "action"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "numbering"
+                },
+                "action": {
+                  "type": "string",
+                  "const": "resume"
+                },
+                "increment": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "type",
+                "action"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        {
           "$ref": "#/$defs/SequencePageBreak"
         },
         {

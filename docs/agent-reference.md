@@ -668,6 +668,13 @@ for later messages. Explicit shortcuts and lifetime messages keep their
 authored effects. Run `npm run examples -- sequence-autoactivate`.
 [Sequence automatic activation](../examples/sequence-autoactivate.ink) · [PlantUML Sequence, Lifeline Activation and Destruction](https://plantuml.com/sequence-diagram)
 
+Use ordered `numbering` events to start, pause and resume integer message
+numbers. A start can set `start` and `increment`, and a resume can set
+the increment for later messages. Builders expose `.numbering()`,
+`.stopNumbering()` and `.resumeNumbering()`. A diagram with
+`numbering: true` starts at one. Run `npm run examples -- sequence-numbering-controls`.
+[Sequence numbering controls](../examples/sequence-numbering-controls.json) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

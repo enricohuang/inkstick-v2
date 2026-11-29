@@ -426,6 +426,8 @@ reply to an active call and close its execution in canonical event order.
 keep operand-local call context and retain displayed execution order when needed.
 [Automatic activation](../examples/sequence-autoactivate.ink) uses the
 authored message arrows to expand calls and replies into execution events.
+[Sequence numbering controls](../examples/sequence-numbering-controls.json)
+start, pause and resume integer presentation numbers across operands and pages.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

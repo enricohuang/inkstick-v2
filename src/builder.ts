@@ -2,7 +2,8 @@ import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
   type FrameStyle, type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
-  type SequenceDiagram, type SequenceInput, type SequenceNoteOptions, type SequenceOperand, type SequenceReferenceOptions, type Style,
+  type SequenceDiagram, type SequenceInput, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
+  type SequenceReferenceOptions, type Style,
   type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
 import { defaultRelation } from './registry.js';
@@ -210,6 +211,21 @@ export class SequenceBuilder {
 
   message(from: MessageEndpoint, to: MessageEndpoint, label: string, options: MessageOptions = {}): this {
     this.data.events.push(MessageSchema.parse({ type: 'message', from, to, label, ...options }));
+    return this;
+  }
+
+  numbering(options: Omit<Extract<SequenceNumberingEvent, { action: 'start' }>, 'type' | 'action'> = {}): this {
+    this.data.events.push({ type: 'numbering', action: 'start', ...options });
+    return this;
+  }
+
+  stopNumbering(): this {
+    this.data.events.push({ type: 'numbering', action: 'stop' });
+    return this;
+  }
+
+  resumeNumbering(options: Omit<Extract<SequenceNumberingEvent, { action: 'resume' }>, 'type' | 'action'> = {}): this {
+    this.data.events.push({ type: 'numbering', action: 'resume', ...options });
     return this;
   }
 

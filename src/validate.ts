@@ -6,6 +6,7 @@ import { hasDocumentAnnotations } from './document-annotations.js';
 import { interfaceRealizationClient } from './realizations.js';
 import { jsonDataDiagnostic } from './json-data.js';
 import { messageLifecycle } from './sequence-messages.js';
+import { resolveSequenceNumbering } from './sequence-numbering.js';
 import { sequenceControlDiagnostics } from './sequence-controls.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { visibleSequenceParticipants } from './sequence-participants.js';
@@ -571,6 +572,7 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
     }
   };
   walk(diagram.events, 'events', 0);
+  diagnostics.push(...resolveSequenceNumbering(diagram).diagnostics);
   if (diagram.lifetimePolicy === 'display') add('sequence-lifetime-view', 'lifetimePolicy',
     'Birth and death markers describe a displayed participant axis; a valid single-instance UML lifetime is not asserted.',
     'Omit lifetimePolicy and use separate participant IDs for strict instance validation. Lifetime markers remain passive during UML interchange.', 'warning');

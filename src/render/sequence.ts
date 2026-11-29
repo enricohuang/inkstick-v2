@@ -3,6 +3,7 @@ import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, Se
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
+import { resolveSequenceNumbering } from '../sequence-numbering.js';
 import { visibleSequenceParticipants } from '../sequence-participants.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
@@ -53,7 +54,7 @@ interface MessageRow {
   receiveY?: number;
   lines: string[];
   captionRows?: CaptionRow[];
-  number?: number;
+  number?: number | string;
   numberLabel?: string;
   index?: number;
   page?: number;
@@ -198,9 +199,10 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const rightLoops = new Map<number, number>();
 
   const sourceRows = Array.from(rowsIn(diagram.events));
-  const measured = sourceRows.filter((event): event is Message => event.type === 'message').map((event, index) => {
-    const ordinal = index + 1;
-    const label = diagram.numbering ? `${ordinal}.${event.label ? ' ' + event.label : ''}` : event.label;
+  const { numbers } = resolveSequenceNumbering(diagram);
+  const measured = sourceRows.filter((event): event is Message => event.type === 'message').map(event => {
+    const number = numbers.get(event);
+    const label = number ? `${number.label}. ${event.label}` : event.label;
     const captions = measureCaptionRows(label, 290, text, messageFont);
     const lines = captions.map(row => row.text);
     const width = Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont)));
@@ -223,7 +225,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     return {
       event, lines, labelWidth: width,
       ...(captions.some(row => row.height !== undefined) && { captionRows: captions }),
-      ...(diagram.numbering && { number: ordinal, numberLabel: String(ordinal) }),
+      ...(number && { number: number.value, numberLabel: number.label }),
     };
   });
 
@@ -758,7 +760,8 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const labelAnchor = captionAnchor(labelX, labelWidth, alignment);
     const receive = event.receiveAt ? ` data-receive-at="${escapeXml(event.receiveAt)}"` : '';
     const lifetime = change ? ` data-lifecycle="${change}"` : '';
-    canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${receive}${lifetime}`, () => {
+    const number = 'numberLabel' in row && row.numberLabel !== undefined ? ` data-number="${escapeXml(row.numberLabel)}"` : '';
+    canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${receive}${lifetime}${number}`, () => {
       const dashed = event.notation?.line !== undefined ? event.notation.line === 'dashed'
         : event.kind === 'reply' || event.kind === 'create';
       canvas.arrow(points, marker, `message-${index}`, dashed);

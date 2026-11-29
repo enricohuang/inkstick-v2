@@ -511,11 +511,20 @@ const sequenceDeactivate = z.strictObject({ type: z.literal('deactivate'), parti
 const sequenceSpace = z.strictObject({
   type: z.literal('space'), height: z.number().int().min(0).max(10000), point: SequenceAnchorNameSchema.optional(),
 });
+const sequenceCounter = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+export const SequenceNumberingSchema = z.discriminatedUnion('action', [
+  z.strictObject({ type: z.literal('numbering'), action: z.literal('start'),
+    start: sequenceCounter.optional(), increment: sequenceCounter.optional() }),
+  z.strictObject({ type: z.literal('numbering'), action: z.literal('stop') }),
+  z.strictObject({ type: z.literal('numbering'), action: z.literal('resume'), increment: sequenceCounter.optional() }),
+]);
+export type SequenceNumberingEvent = z.infer<typeof SequenceNumberingSchema>;
 export const SequencePageBreakSchema = z.strictObject({
   type: z.literal('page-break'), title: text.optional(),
 }).meta({ id: 'SequencePageBreak' });
 export type SequencePageBreak = z.infer<typeof SequencePageBreakSchema>;
-type SequenceControl = z.infer<typeof sequenceActivate> | z.infer<typeof sequenceDeactivate> | z.infer<typeof sequenceSpace> | SequencePageBreak;
+type SequenceControl = z.infer<typeof sequenceActivate> | z.infer<typeof sequenceDeactivate> | z.infer<typeof sequenceSpace> |
+  SequenceNumberingEvent | SequencePageBreak;
 
 export interface SequenceOperand<Event = SequenceEvent> {
   guard?: string;
@@ -540,6 +549,7 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
   sequenceActivate,
   sequenceDeactivate,
   sequenceSpace,
+  SequenceNumberingSchema,
   SequencePageBreakSchema,
   z.strictObject({
     type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
