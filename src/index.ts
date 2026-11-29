@@ -6,7 +6,7 @@ export * from './uml.js';
 export { multiplicityContains, parseMultiplicity, type MultiplicityRange, type MultiplicityResult } from './multiplicity.js';
 export { DiagramError, formatDiagnostic, type Diagnostic, type SourceLocation, type SourceSpan, type SourceLog } from './diagnostics.js';
 export { validateModel, parseModel, type ValidationResult } from './validate.js';
-export { validate, validateAsync, parseDiagram, parseDiagramAsync, parseText, parseTextAsync } from './compile.js';
+export { validate, validateAsync, parseDiagram, parseDiagramAsync, parseText, parseTextAsync, parseSequenceText } from './compile.js';
 export { compileText, compileTextAsync, sourceLocation, maxTextLength, type SourceMap, type TextCompilation, type TextDiagramInput } from './text.js';
 export { diagram, GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
 export { planExportPages, renderExportPage, type PageGridLayout, type PageViewport, type PageRenderResult, type LogicalPageViewport } from './render/export-pages.js';

@@ -745,6 +745,7 @@ Compact source takes its numbering locale from `runtime.locale` on SDK
 and MCP preprocess options or from the CLI `--locale` flag.
 Run `npm run examples -- sequence-numbering-territory`.
 [Territory-based numbering](../examples/sequence-numbering-territory.ink) · [Unicode CLDR 48 currency data and license](../third_party/cldr/provenance.json)
+[Sequence numbering guide](number-formats.md)
 
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript

@@ -1,6 +1,6 @@
 import { locateDisplayDiagnostic } from './display-text.js';
 import { DiagramError, withSourceContext, type Diagnostic } from './diagnostics.js';
-import type { Diagram } from './model.js';
+import type { Diagram, SequenceDiagram } from './model.js';
 import { compileText, compileTextAsync, sourceLines, sourceLocation, type TextCompilation } from './text.js';
 import type { AsyncPreprocessOptions, PreprocessOptions } from './preprocess/types.js';
 import { validateModel, type ValidationResult } from './validate.js';
@@ -60,6 +60,18 @@ export async function parseDiagramAsync(input: unknown, options?: AsyncPreproces
 
 export function parseText(source: string, options?: PreprocessOptions): Diagram {
   return parseDiagram(source, options);
+}
+
+/** Read and validate compact source as one Sequence diagram. */
+export function parseSequenceText(source: string, options: PreprocessOptions = {}): SequenceDiagram {
+  const model = parseText(source, options);
+  if (model.type !== 'sequence') {
+    throw new DiagramError([{
+      severity: 'error', code: 'text-diagram-type', path: 'type',
+      message: `Expected a sequence diagram, received ${model.type}.`,
+    }]);
+  }
+  return model;
 }
 
 export function parseTextAsync(source: string, options?: AsyncPreprocessOptions): Promise<Diagram> {

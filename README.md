@@ -356,7 +356,7 @@ date-pattern documentation.
 
 Sequence number formatting follows the documented pattern and symbol rules. Explicit
 locales use the JavaScript runtime for display symbols. [ECMA-402 (2025), §16.3.6](https://tc39.es/ecma402/2025/#sec-intl.numberformat.prototype.formattoparts)
-[PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram) · [Java SE 21 DecimalFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html)
+[PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram) · [Java SE 21 DecimalFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html) · [Sequence numbering guide](docs/number-formats.md)
 
 Territory currency defaults use Unicode CLDR 48.0.0.
 [Currency data provenance](third_party/cldr/provenance.json) · [Unicode License v3](third_party/cldr/LICENSE.txt)
