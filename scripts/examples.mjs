@@ -11,6 +11,7 @@ const exampleEntries = [
   ['activity-conditional', 'activity-conditional.ink'],
   ['activity-fork-join', 'activity-fork-join.json'],
   ['activity-swimlanes', 'activity-swimlanes.json'],
+  ['activity-colored-arrows', 'activity-colored-arrows.ink'],
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],
   ['page-background', 'page-background.json'],

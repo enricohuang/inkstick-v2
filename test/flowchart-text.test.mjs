@@ -33,7 +33,11 @@ test('located action and arrow tokens are carried into the source map', () => {
   const result = compileText(fixture);
   assert.ok(result.ok);
   assert.deepEqual(result.sourceMap.type, { line: 2, column: 9 });
-  assert.deepEqual(result.sourceMap['edges.1.label'], { line: 6, column: 4 });
+  assert.deepEqual(result.sourceMap['edges.1.label'], { line: 6, column: 1 });
+
+  const indented = compileText(fixture.replace('-> code received;', '   -> code received;'));
+  assert.ok(indented.ok);
+  assert.deepEqual(indented.sourceMap['edges.1.label'], { line: 6, column: 4 });
 });
 
 test('an unclosed action has a located semicolon fix', () => {

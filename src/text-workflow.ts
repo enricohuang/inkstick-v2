@@ -1,3 +1,6 @@
+import { colorHex } from './colors.js';
+import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
+import { activityArrowGap, activityLinkPaint, activityPaintedArrow, readActivityArrowPaint, type ActivityArrowPaint } from './text-activity-arrow-paint.js';
 import { TextPageStyles, isPageStyleDirective } from './text-page-style.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
@@ -41,13 +44,15 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     const value = raw.trim();
     if (!value || value.startsWith("'") || /^@startuml$/i.test(value) || isUmlEditionDeclaration(value) ||
         isExportSizingDirective(value) || isPageStyleDirective(value) || isMainframeDirective(value) ||
-        directions.has(value.toLowerCase())) continue;
+        directions.has(value.toLowerCase()) || activityArrowGap.test(value)) continue;
     const explicit = workflowHeader.exec(value)?.[1]?.toLowerCase();
     if (explicit === 'flowchart' || explicit === 'activity') return explicit;
     // A leading colon followed by an actor delimiter can start a Use Case
     // declaration or link. Only action text selects the Activity reader.
     const action = value.startsWith(':') && !/^:[^:]+:(?:$|\s+(?:as\b|[-.<]))/i.test(value);
-    if (boundaryWord.test(value) || action || /^(?:if|else|endif)\b/i.test(value)) return 'activity';
+    const annotation = activityPaintedArrow.test(value) || activityLinkPaint.test(value) || /^->\s*.*;$/.test(value);
+    if (boundaryWord.test(value) || action || /^(?:if|else|endif)\b/i.test(value) ||
+      annotation && lines.some(line => boundaryWord.test(line.trim()))) return 'activity';
     return undefined;
   }
 }
@@ -63,7 +68,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   let tails: Tail[] = [];
   const conditionals: Conditional[] = [];
   const diagnostics: Diagnostic[] = [];
-  let caption: { text: string; location: SourceLocation } | undefined;
+  let pendingArrow: { label?: string; paint?: ActivityArrowPaint; location: SourceLocation } | undefined;
+  let arrowGap: { width: number; location: SourceLocation } | undefined;
   let umlVersion: string | undefined;
   let direction: Direction | undefined;
   let envelope: 'none' | 'open' | 'closed' = 'none';
@@ -77,16 +83,27 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       edges.push({
         from: tail.id, to: id, kind: 'control-flow',
         ...(tail.guard !== undefined && { guard: tail.guard, guardDisplay: tail.guardDisplay }),
-        ...(caption && { label: caption.text }),
+        ...(pendingArrow?.label !== undefined && { label: pendingArrow.label }),
+        ...(pendingArrow?.paint && { style: pendingArrow.paint.style }),
       });
       sourceMap[key] = location;
       if (tail.location) sourceMap[`${key}.guard`] = tail.location;
-      if (caption) sourceMap[`${key}.label`] = caption.location;
+      if (pendingArrow?.label !== undefined) sourceMap[key + '.label'] = pendingArrow.location;
+      if (pendingArrow?.paint) {
+        sourceMap[key + '.style'] = pendingArrow.location;
+        for (const [field, origin] of Object.entries(pendingArrow.paint.origins))
+          sourceMap[key + '.style.' + field] = origin;
+      }
     }
     tails = terminal ? [] : [{ id }];
-    caption = undefined;
+    pendingArrow = undefined;
     return id;
   };
+
+  const warnArrow = (message: string, location: SourceLocation) => diagnostics.push(withSourceContext({
+    severity: 'warning', code: 'text-arrow-noop', path: '$', message, location,
+    hint: 'Put the annotation before a following continuing action to display its caption and paint.',
+  }, lines));
 
   const closeConditional = (frame: Conditional, location: SourceLocation) => {
     // PlantUML Activity guide, “Conditional”. Join the live ends in source
@@ -121,6 +138,15 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       continue;
     }
 
+    const gap = activityArrowGap.exec(value);
+    if (gap) {
+      const rawWidth = gap[1] ?? '';
+      const width = /^\d+$/.test(rawWidth) ? Number(rawWidth) : 0;
+      if (width > 256) return fail('Parallel-arrow separation exceeds 256.', 'Use a gap from 0 through 256.',
+        { code: 'text-unsupported' });
+      arrowGap = { width, location };
+      continue;
+    }
     if (conditionals.length === 0 && sizing.read(value, location)) continue;
     const styleEnd = pageStyles.readBlock(index, location);
     if (styleEnd !== undefined) {
@@ -168,7 +194,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       frame.thenTails = tails;
       const column = otherwise.indices?.[1]?.[0] ?? 0;
       tails = [branchTail(frame.decision, 'false', { ...location, column: location.column + column }, otherwise[1])];
-      caption = undefined;
+      pendingArrow = undefined;
       continue;
     }
     if (/^endif$/i.test(value)) {
@@ -201,9 +227,45 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       append(type === 'activity' ? 'action' : 'process', body.join('\n').slice(0, -1).trim(), location);
       continue;
     }
-    const arrow = /^->\s*(.*?)\s*;$/d.exec(value);
-    if (arrow) {
-      caption = { text: arrow[1]!, location: { ...location, column: location.column + arrow.indices![1]![0] } };
+    const colored = activityPaintedArrow.exec(value);
+    const link = activityLinkPaint.exec(value);
+    const arrow = /^->\s*(.*?)\s*;$/.exec(value);
+    if (colored || link || arrow) {
+      const styleAt = colored && { ...location, column: location.column + colored.indices![1]![0] };
+      const painted = colored && styleAt ? readActivityArrowPaint(colored[1]!, styleAt) : undefined;
+      if (painted && 'code' in painted)
+        return fail(painted.message, painted.hint, { code: painted.code,
+          location: { ...styleAt!, column: styleAt!.column + painted.offset } });
+      if (colored && !painted) {
+        append(type === 'activity' ? 'action' : 'process', value.slice(1), location);
+        continue;
+      }
+      let paint = painted;
+      if (link) {
+        const token = link[1]!;
+        const color = colorHex(token);
+        if (!color) return fail('Color ' + JSON.stringify(token) + ' is not implemented.',
+          'Use a CSS color name or #RGB, #RRGGBB, #RRGGBBAA, or a one-digit gray shorthand.', { code: 'text-unsupported' });
+        paint = { style: { color }, origins: { color: { ...location, column: location.column + link.indices![1]![0] } } };
+      }
+      if (!nodes.length) {
+        if (paint) return fail('Arrow annotation has no preceding activity instruction.', 'Put it after an activity instruction.');
+        warnArrow('Arrow annotation has no preceding activity instruction and is omitted.', location);
+        continue;
+      }
+      let label = arrow?.[1];
+      const caption = colored?.[2];
+      if (caption) {
+        const rows = [caption];
+        while (!rows.at(-1)!.endsWith(';') && index + 1 < lines.length) rows.push(lines[++index]!.trim());
+        if (!rows.at(-1)!.endsWith(';')) return fail('Unclosed arrow annotation.', 'End the arrow caption with a semicolon.');
+        label = rows.join('\n').slice(0, -1).trim() || undefined;
+      }
+      if (!tails.length) {
+        warnArrow('Arrow annotation has no continuing edge and is omitted.', location);
+        continue;
+      }
+      pendingArrow = { label, paint, location };
       continue;
     }
     if (/^(?:if|else|endif|repeat|while|fork|split|partition)\b/i.test(value)) {
@@ -225,9 +287,16 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       hint: 'Add endif to make the branch boundary explicit.',
     }, lines));
   }
+  if (pendingArrow) warnArrow('Arrow annotation has no following control-flow edge and is omitted.', pendingArrow.location);
+  if (arrowGap) for (const [index, edge] of edges.entries()) {
+    if (!edge.style?.parallel) continue;
+    edge.style.parallel = { ...edge.style.parallel, gap: arrowGap.width };
+    sourceMap['edges.' + index + '.style.parallel.gap'] = arrowGap.location;
+  }
   pageStyles.finishGraphHeadPaint(type, edges);
   const exportOptions = sizing.finish();
   const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions);
+  clearInlineGraphArrowGradients(edges, documentStyle.styleRules, sourceMap);
   diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };

@@ -96,7 +96,9 @@ bracketed color, line, width and hidden placement constraints.
 [Graph link paint](../examples/graph-link-paint.ink) shows compact paint
 suffixes for independent scalar shaft and caption ink.
 [Graph parallel arrows](../examples/graph-parallel-arrows.json) show
-width-aware slots, per-shaft paint and endpoint controls on one edge.'
+width-aware slots, per-shaft paint and endpoint controls on one edge.
+[Activity colored arrows](../examples/activity-colored-arrows.ink)
+show compact paint, parallel shaft syntax and source separation.'
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,

@@ -654,6 +654,16 @@ In the builder, call `swimlane(id, label)` and use `within(id, callback)`
 to add the members. Down and up diagrams use columns. Right and left
 diagrams use rows. See the [parcel handoff example](../examples/activity-swimlanes.json).
 
+### Colored Activity arrows
+
+Use `-[#b62531,dashed;#365eaa,dotted]-> Review both copies;` to paint
+two shafts on the next control-flow connector. A comma adds options to
+one shaft. A semicolon inside the brackets starts another shaft.
+`skinparam colorArrowSeparationSpace 7` sets their clear gap across the
+sheet. A later arrow annotation or `link #COLOR` replaces the pending
+caption and paint. Run `npm run examples -- activity-colored-arrows`.
+[Activity colored arrows](../examples/activity-colored-arrows.ink) · [PlantUML Activity arrows](https://plantuml.com/activity-diagram-beta)
+
 ### State regions
 
 Give a compound State or machine frame explicit `region` children. Set

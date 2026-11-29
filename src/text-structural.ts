@@ -11,6 +11,7 @@ import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type Sourc
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import { classArrowStart, classRelationship, plainClassArrow } from './text-class-edges.js';
 import { readGraphArrowOptions } from './text-graph-arrow-options.js';
+import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
 import { readRelationshipPaint } from './text-relationship-paint.js';
 import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from './text-link-style-classes.js';
@@ -1192,18 +1193,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (labels) applyClassifierLabels(node, index, labels.groups, labels.location, sourceMap, true);
     }
   }
-  if (documentStyle.styleRules?.some(({ selector, style }) => selector.target === 'edge' &&
-    (('strokeGradient' in style && style.strokeGradient) || ('headGradient' in style && style.headGradient)))) {
-    // A bracket color supplies both glyph and shaft ink. Keep the
-    // resets with the source color when the sheet contains gradients.
-    for (const [index, edge] of edges.entries()) {
-      if (!edge.style?.color) continue;
-      const path = 'edges.' + index + '.style.';
-      const origin = sourceMap[path + 'color'];
-      edge.style.strokeGradient = edge.style.headGradient = null;
-      if (origin) sourceMap[path + 'strokeGradient'] = sourceMap[path + 'headGradient'] = origin;
-    }
-  }
+  clearInlineGraphArrowGradients(edges, documentStyle.styleRules, sourceMap);
   if (documentStyle.styleRules && edges.some(edge => edge.styleClasses?.length)) {
     const issue = lowerLinkStyleSnapshots(documentStyle.styleRules,
       edges.map((link, index) => ({ link, path: 'edges.' + index })),

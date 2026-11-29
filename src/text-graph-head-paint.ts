@@ -65,8 +65,8 @@ export class TextGraphHeadPaint {
         rank = order;
         selected = rule;
       }
-      // An explicit bracket color owns both shaft and head ink.
-      if (!selected || edge.style?.color !== undefined) continue;
+      // A direct source color or parallel annotation owns the connector's ink.
+      if (!selected || edge.style?.color !== undefined || edge.style?.parallel) continue;
       edge.style = { ...edge.style, ...selected.style };
       map[path + '.style.headColor'] = selected.origin;
       if (selected.style.headGradient) map[path + '.style.headGradient'] = selected.origin;
