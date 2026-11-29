@@ -20,6 +20,7 @@ import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, s
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
 import { measureSequenceCaption, sequenceMessageCaptionTop } from './sequence-caption.js';
 import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
+import { sequenceStroke } from './sequence-strokes.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceParticipant } from './sequence-style-rules.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
@@ -960,13 +961,21 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const lifetime = change ? ` data-lifecycle="${change}"` : '';
     const number = 'numberLabel' in row && row.numberLabel !== undefined ? ` data-number="${escapeXml(row.numberLabel)}"` : '';
     canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${receive}${lifetime}${number}`, () => {
-      const dashed = event.notation?.line !== undefined ? event.notation.line === 'dashed'
-        : event.kind === 'reply' || event.kind === 'create';
-      canvas.arrow(points, marker, `message-${index}`, dashed);
+      // PlantUML Sequence “Change arrow style”. Apply the view stroke
+      // after choosing the semantic endpoints and marker. A dash array
+      // still supplies its own distances under a named line selection.
+      // https://plantuml.com/sequence-diagram
+      const authoredLine = event.style?.line;
+      const line = authoredLine === 'dotted' ? authoredLine : event.notation?.line ?? authoredLine
+        ?? (event.kind === 'reply' || event.kind === 'create' ? 'dashed' : undefined);
+      const stroke = sequenceStroke(renderer, event.style, line);
+      const color = stroke.color === undefined ? undefined : documentPaletteStroke(stroke.color, renderer);
+      canvas.arrow(points, marker, `message-${index}`, Boolean(stroke.dash), { ...stroke, color });
       if (found || lost) {
         const end = found ? points[0]! : points.at(-1)!;
+        const roughness = stroke.roughness === undefined ? undefined : Math.min(1, stroke.roughness);
         canvas.group(`data-unknown-occurrence="${found ? 'found' : 'lost'}"`,
-          () => canvas.ellipse(end, 10, 10, `message-${index}:unknown`, true));
+          () => canvas.ellipse(end, 10, 10, `message-${index}:unknown`, true, { fill: color, stroke: color, roughness }));
       }
       let top = labelTop;
       // SVG 2 §13.8 paints the page-colored outline behind the glyphs.

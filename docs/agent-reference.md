@@ -980,6 +980,12 @@ outline keeps the caption readable where it crosses a stroke. Run
 `npm run examples -- sequence-message-typography`.
 [Sequence message typography](../examples/sequence-message-typography.json)
 
+Set a message's `style.color`, `style.width`, `style.line`,
+`style.dash` or `style.roughness` to choose its stroke. The arrowhead keeps its ordinary
+width. These fields leave the sending and receiving ends in place.
+Run `npm run examples -- sequence-message-strokes`.
+[Sequence message strokes](../examples/sequence-message-strokes.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

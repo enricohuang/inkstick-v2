@@ -188,12 +188,13 @@ export class Canvas {
 
   ellipse(
     center: Point, width: number, height: number, key: string, solidInk = false,
-    paint: { fill?: BackgroundPaint | 'none'; stroke?: BackgroundPaint } = {},
+    paint: { fill?: BackgroundPaint | 'none'; stroke?: BackgroundPaint; roughness?: number } = {},
   ): void {
     const background = paint.fill ?? (solidInk ? this.backend.ink : defaultNodeBackground);
     const options = this.options(key, { type: 'ellipse', width, height }, {
       fill: background === 'none' ? 'none' : this.paint(background), fillStyle: 'solid',
       ...(paint.stroke !== undefined && { stroke: this.paint(paint.stroke) }),
+      ...(paint.roughness !== undefined && { roughness: paint.roughness }),
     });
     this.draw(this.generator.ellipse(center.x, center.y, width, height, options));
   }
@@ -307,11 +308,11 @@ export class Canvas {
     this.draw(this.generator.linearPath(vertices, draw));
   }
 
-  arrow(points: Point[], marker: Marker, key: string, dashed = false): void {
+  arrow(points: Point[], marker: Marker, key: string, dashed = false, style?: PageBorder): void {
     const tip = points.at(-1);
     const previous = points.slice(0, -1).reverse().find(point => point.x !== tip?.x || point.y !== tip?.y);
     if (marker === 'none' || !tip || !previous) {
-      this.line(points, key, dashed);
+      this.line(points, key, dashed, style);
       return;
     }
     // Shorten the shaft to the triangle's base so the interior stays hollow.
@@ -323,18 +324,26 @@ export class Canvas {
     const radius = length * 0.49;
     const left = { x: base.x + uy * radius, y: base.y - ux * radius };
     const right = { x: base.x - uy * radius, y: base.y + ux * radius };
+    // Endpoint glyphs retain their ordinary pen. The author's width
+    // and pattern belong to the shaft while ink and roughness are shared.
+    const roughness = style?.roughness === undefined ? undefined : Math.min(1, style.roughness);
+    const color = style?.color === undefined ? this.backend.ink : this.paint(style.color);
     if (marker === 'open') {
-      this.line(points, key, dashed);
-      this.line([left, tip, right], `${key}:head`);
+      this.line(points, key, dashed, style);
+      this.line([left, tip, right], `${key}:head`, false, { color, roughness });
       return;
     }
     const diamond = marker === 'diamond' || marker === 'diamond-filled';
     const end = diamond ? { x: tip.x - ux * length * 1.5, y: tip.y - uy * length * 1.5 } : base;
-    const vertices = (diamond ? [tip, left, end, right] : [tip, left, right])
-      .map(({ x, y }) => `${x},${y}`).join(' ');
-    this.line([...points.slice(0, -1), end], key, dashed);
-    const fill = marker.endsWith('-filled') ? this.backend.ink : defaultPageBackground;
-    this.parts.push(`<polygon points="${vertices}" fill="${fill}" stroke="${this.backend.ink}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
+    const vertices = diamond ? [tip, left, end, right] : [tip, left, right];
+    this.line([...points.slice(0, -1), end], key, dashed, style);
+    const fill = marker.endsWith('-filled') ? color : defaultPageBackground;
+    if (roughness !== undefined) {
+      this.outline(vertices, `${key}:head`, false, { color, background: fill, roughness });
+      return;
+    }
+    const coordinates = vertices.map(({ x, y }) => `${x},${y}`).join(' ');
+    this.parts.push(`<polygon points="${coordinates}" fill="${fill}" stroke="${color}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
   }
 
   visibilityIcon(x: number, y: number, size: number, visibility: 'public' | 'private' | 'protected' | 'package'): void {

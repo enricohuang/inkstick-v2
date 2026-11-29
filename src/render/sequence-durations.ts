@@ -1,13 +1,12 @@
-import type { PageBorder, SequenceDuration, SequenceEvent } from '../model.js';
+import type { SequenceDuration, SequenceEvent } from '../model.js';
 import type { SequenceAnchorIndex } from '../sequence-controls.js';
 import type { RendererName } from './backend.js';
 import type { DrawingSurface, Point } from './canvas.js';
-import { pageBorderDash } from './page-border.js';
 import { measureSequenceCaption } from './sequence-caption.js';
+import { sequenceStroke } from './sequence-strokes.js';
 import { mergeStyles } from './style-merge.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
-import { excalidrawStrokePattern } from './vendor/excalidraw.js';
 
 const fontSize = 15;
 interface DurationCaption {
@@ -83,23 +82,10 @@ export function placeSequenceDurations(
   return { durations, width: columns.length ? width + 24 : width };
 }
 
-function durationStroke(style: SequenceDuration['style'], renderer: RendererName): PageBorder | undefined {
-  if (!style) return;
-  const { color, line, roughness, width } = style;
-  const pattern = pageBorderDash(style);
-  const defaultWidth = renderer === 'excalidraw' ? 2 : pattern ? 1.8 : 1.6;
-  const base = width ?? (line === 'bold' ? 4 : defaultWidth);
-  // Excalidraw's named pattern uses the pen width before its default
-  // dash adjustment. Explicit widths and arrays retain their authored units.
-  const dash = pattern && renderer === 'excalidraw' && !style.dash
-    ? excalidrawStrokePattern(line === 'dotted', base) : pattern;
-  return { color, roughness, dash, width: width ?? (renderer === 'excalidraw' && dash ? base + 0.5 : base) };
-}
-
 export function drawSequenceDuration(canvas: DrawingSurface, duration: DurationAnnotation, index: number, renderer: RendererName): void {
   const { event, x, fromY, toY, continuedFrom, continuedTo } = duration;
   const key = 'sequence-duration-' + index;
-  const stroke = durationStroke(event.style, renderer);
+  const stroke = event.style && sequenceStroke(renderer, event.style);
   const line = (points: Point[], side: string) => {
     if (stroke?.width !== 0) canvas.line(points, key + ':' + side, false, stroke);
   };

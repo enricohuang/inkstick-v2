@@ -508,7 +508,7 @@ export const MessageSchema = z.strictObject({
   /** Disable display-caption substitution while retaining the numbered prefix. */
   numberInterpolation: z.boolean().optional(),
   notation: SequenceArrowSchema.optional(),
-  style: z.strictObject({ text: TextStyleSchema.optional() }).optional(),
+  style: StrokeStyleSchema.extend({ text: TextStyleSchema.optional() }).optional(),
 });
 export type Message = z.infer<typeof MessageSchema>;
 /** A presentation interval between two authored message sending rows. */
