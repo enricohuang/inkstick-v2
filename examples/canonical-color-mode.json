@@ -1,0 +1,29 @@
+{
+  "type": "class",
+  "title": "Cargo safety seals",
+  "colorMode": "reverse",
+  "seed": 37,
+  "textFormat": "creole",
+  "pageStyle": {
+    "background": { "kind": "linear-gradient", "from": "#ffffff", "to": "#cce8f4", "direction": "vertical" }
+  },
+  "exportOptions": { "svg": { "hoverColor": "#11b3e8" } },
+  "linkOptions": { "color": "#871fa6" },
+  "nodes": [
+    {
+      "id": "Pallet", "kind": "class",
+      "label": "[[https://example.org/seals Seal checklist]]",
+      "style": { "background": "#cc234980", "fill": "solid" }
+    },
+    {
+      "id": "Receipt", "kind": "class", "label": "Inspection receipt",
+      "style": { "background": "#11b3e8", "fill": "dots" }
+    }
+  ],
+  "edges": [
+    {
+      "id": "records", "kind": "dependency", "from": "Pallet", "to": "Receipt",
+      "label": "requires", "style": { "color": "#00ff00", "headColor": "#ff0000" }
+    }
+  ]
+}

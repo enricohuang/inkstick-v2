@@ -20,6 +20,9 @@ export const DiagramThemeSchema = z.enum(diagramThemeNames);
 export type DiagramTheme = z.infer<typeof DiagramThemeSchema>;
 export const ColorSchemeSchema = z.enum(['light', 'dark']);
 export type ColorScheme = z.infer<typeof ColorSchemeSchema>;
+export const colorModes = ['color', 'monochrome', 'reverse'] as const;
+export const ColorModeSchema = z.enum(colorModes);
+export type ColorMode = z.infer<typeof ColorModeSchema>;
 
 export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'association-class', 'component', 'artifact',
@@ -530,6 +533,7 @@ const common = {
   notices: z.array(DocumentTextSchema).max(64).optional(),
   mainframe: MainframeSchema.optional(),
   theme: DiagramThemeSchema.default('paper'),
+  colorMode: ColorModeSchema.optional(),
   colorScheme: ColorSchemeSchema.optional(),
   seed: z.number().int().min(1).max(2147483647).default(23),
   fonts: FontsSchema.optional(),

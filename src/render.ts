@@ -17,6 +17,7 @@ import { sizeExport, type ExportLayout } from './render/export-size.js';
 import { svgToPng } from './render/png.js';
 import { describeDiagramSvg } from './render/svg-accessibility.js';
 import { applySvgHoverPaint } from './render/svg-hover.js';
+import { colorModePaint, projectSvgPaint } from './render/color-mode.js';
 import { responsiveSvg, type ResponsiveAppearance } from './render/svg-appearance.js';
 
 export interface RenderResult {
@@ -77,8 +78,9 @@ async function renderMeasuredScene(
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options);
   const sized = sizeExport(image, diagram.exportOptions);
-  const hoverColor = diagram.exportOptions?.svg?.hoverColor;
-  const svg = describeDiagramSvg(applySvgHoverPaint(sized.svg, hoverColor), diagram, renderer);
+  const hover = diagram.exportOptions?.svg?.hoverColor;
+  const hoverColor = hover === undefined ? undefined : colorModePaint(hover, diagram.colorMode);
+  const svg = describeDiagramSvg(applySvgHoverPaint(projectSvgPaint(sized.svg, diagram.colorMode), hoverColor), diagram, renderer);
   const pages = diagram.exportOptions?.pages;
   const result: RenderResult = {
     ...sized, svg: metadata ? withSvgMetadata(svg, metadata) : svg, renderer, diagnostics,
@@ -92,7 +94,9 @@ async function renderMeasuredScene(
       const { title, ...window } = layout.page!;
       const view = sequencePageDiagram(diagram, index + 1, count, title);
       const pageImage = sizeExport(renderSequenceLayout(view, layout, options), diagram.exportOptions);
-      const pageSvg = describeDiagramSvg(applySvgHoverPaint(pageImage.svg, hoverColor), view, renderer);
+      const pageSvg = describeDiagramSvg(
+        applySvgHoverPaint(projectSvgPaint(pageImage.svg, view.colorMode), hoverColor), view, renderer,
+      );
       return {
         image: {
           ...pageImage, svg: metadata ? withSvgMetadata(pageSvg, metadata) : pageSvg, renderer, diagnostics,

@@ -45,6 +45,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Stereotype-qualified links](../examples/qualified-link-skin.ink) keep a Class caption’s link paint separate from ordinary settings.
 [Compact link colors](../examples/source-link-colors.ink) select inline colors by role and scheme.
 [Responsive SVG colors](../examples/responsive-colors.json) pairs measured light and dark diagrams, with a shared viewport for the SVG and its static fallback.
+[Canonical color modes](../examples/canonical-color-mode.json) project measured paints into grayscale or reverse grayscale with retained source colors.
 
 See the [Class inputs](../examples/class.json) and [rendering example](../examples/class-svg.mjs).
 

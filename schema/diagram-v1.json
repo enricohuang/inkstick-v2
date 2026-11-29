@@ -129,6 +129,14 @@
             "clean"
           ]
         },
+        "colorMode": {
+          "type": "string",
+          "enum": [
+            "color",
+            "monochrome",
+            "reverse"
+          ]
+        },
         "colorScheme": {
           "type": "string",
           "enum": [
@@ -2563,6 +2571,14 @@
             "clean"
           ]
         },
+        "colorMode": {
+          "type": "string",
+          "enum": [
+            "color",
+            "monochrome",
+            "reverse"
+          ]
+        },
         "colorScheme": {
           "type": "string",
           "enum": [
@@ -3094,6 +3110,14 @@
             "blueprint",
             "chalk",
             "clean"
+          ]
+        },
+        "colorMode": {
+          "type": "string",
+          "enum": [
+            "color",
+            "monochrome",
+            "reverse"
           ]
         },
         "colorScheme": {

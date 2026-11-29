@@ -67,6 +67,14 @@ each diagram in a document set. Add `--dark-mode` to select the dark
 fallback for print, raster and editor exports.
 [Responsive cargo handoff](../examples/responsive-colors.json) · [Media Queries Level 5 §12.5](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme)
 
+Set `colorMode` to `monochrome` or `reverse` to project finished diagram
+paints after the renderer measures the drawing. `color` keeps ordinary
+paint. Grayscale uses the integer weighted average of the sRGB channels.
+Reverse subtracts that value from 255. Alpha, authored colors, links and
+the measured positions remain available in the same model.
+Run `npm run examples -- canonical-color-mode`.
+[Cargo seal example](../examples/canonical-color-mode.json) · [PlantUML monochrome and reverse colors](https://plantuml.com/skinparam)
+
 Use an `element` rule for panel, outline and text colors shared across
 boxed classifiers. In compact source, a dark color stays beside its
 ordinary declaration in the cascade. A later `arrow` rule can keep
