@@ -499,8 +499,11 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
     // UML 2.5.1 §17.4.4.1 represents the unknown end of a found or lost
     // message with a solid dot. Its known end still accepts a head.
     // https://www.omg.org/spec/UML/2.5.1/PDF
-    if ((typeof event.from !== 'string' && event.from.kind !== 'boundary' && event.notation?.sourceHead) ||
-        (typeof event.to !== 'string' && event.to.kind !== 'boundary' && event.notation?.targetHead)) {
+    const notation = event.notation;
+    if (notation && (
+      typeof event.from !== 'string' && event.from.kind !== 'boundary' && (notation.sourceHead || notation.sourceDecoration) ||
+      typeof event.to !== 'string' && event.to.kind !== 'boundary' && (notation.targetHead || notation.targetDecoration)
+    )) {
       add('message-endpoint-notation', path + '.notation', 'An unknown occurrence uses its UML solid dot.',
         'Apply head and decoration overrides only to known participants or boundary view ends.');
     }

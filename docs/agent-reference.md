@@ -998,6 +998,12 @@ wing. The wing turns with a slanted message and keeps its selected side
 when the direction reverses. Run `npm run examples -- sequence-half-heads`.
 [Sequence half heads](../examples/sequence-half-heads.json)
 
+Set `notation.sourceDecoration` or `notation.targetDecoration` to
+`circle` or `cross`. A circle leaves space for the selected head. A cross
+serves as the displayed glyph for that end. Run
+`npm run examples -- sequence-message-decorations`.
+[Sequence message decorations](../examples/sequence-message-decorations.json) · [PlantUML Sequence arrow styles](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

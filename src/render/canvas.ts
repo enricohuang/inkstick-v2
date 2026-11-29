@@ -200,6 +200,12 @@ export class Canvas {
     this.draw(this.generator.ellipse(center.x, center.y, width, height, options));
   }
 
+  cross({ x, y }: Point, key: string, paint: Pick<PageBorder, 'color' | 'roughness'> = {}): void {
+    const pen = { ...paint, width: 2 };
+    this.line([{ x: x - 8, y: y - 8 }, { x: x + 8, y: y + 8 }], key + ':down', false, pen);
+    this.line([{ x: x - 8, y: y + 8 }, { x: x + 8, y: y - 8 }], key + ':up', false, pen);
+  }
+
   roundedRectangle(
     x: number, y: number, width: number, height: number, radius: number, key: string, style?: FrameStyle,
   ): void {

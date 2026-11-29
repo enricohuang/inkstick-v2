@@ -179,6 +179,10 @@ export class TerminalCanvas implements DrawingSurface {
     this.line([{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }, { x, y }], key, dashed);
   }
 
+  cross(center: Point): void {
+    this.symbol(center, this.format === 'utxt' ? '×' : 'x');
+  }
+
   frameFill(): void {}
 
   pageOutline(border: PageBorderLayout, sheetWidth: number, sheetHeight: number): void {

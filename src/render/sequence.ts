@@ -7,7 +7,7 @@ import { resolveSequenceNumbering } from '../sequence-numbering.js';
 import { resolveSequenceAnchors } from '../sequence-controls.js';
 import { visibleSequenceParticipants } from '../sequence-participants.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
-import { Canvas, type ArrowMarker, type DrawingSurface, type Point } from './canvas.js';
+import { Canvas, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { documentPaletteStroke } from './document-frame.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
@@ -20,7 +20,7 @@ import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, s
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
 import { measureSequenceCaption, sequenceMessageCaptionTop } from './sequence-caption.js';
 import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
-import { sequenceStroke } from './sequence-strokes.js';
+import { drawSequenceArrow, sequenceArrowEnds } from './sequence-arrows.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceParticipant } from './sequence-style-rules.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
@@ -122,7 +122,6 @@ const headerInset = (frame?: MainframeLayout) => frame ? frame.headerHeight + 16
 const margin = 64;
 const border = 32;
 const externalDistance = (width: number) => Math.max(100, width + 60);
-const fullHead = { filled: 'triangle-filled', open: 'open', notched: 'triangle-notched' } as const;
 
 function headerReach(line: Lifeline, fromLeft: boolean): number {
   const { createX } = sequenceHeadGeometry[line.participant.kind];
@@ -940,21 +939,10 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const points: Point[] = self
       ? [{ x: fromX, y }, { x: loopX, y }, { x: loopX, y: receiveY }, { x: toX, y: receiveY }]
       : [{ x: fromX, y }, { x: toX, y: receiveY }];
-    const found = typeof event.from !== 'string' && event.from.kind === 'found';
-    const lost = typeof event.to !== 'string' && event.to.kind === 'lost';
-
-    // UML 2.5.1 §17.4.4.1 gives an unknown end a filled dot and preserves
-    // the head at a known receive end. Column placement can reverse either.
-    // PlantUML Sequence, “Change arrow style”. UML 2.5.1 §17.4.4.1
-    // defines the MessageEnds independently of the selected arrowheads.
-    // https://plantuml.com/sequence-diagram
-    // https://www.omg.org/spec/UML/2.5.1/PDF
-    const { sourceHead, targetHead } = event.notation ?? {};
-    const marker = lost ? 'none' : targetHead ? fullHead[targetHead.shape] : event.kind === 'sync' ? 'triangle-filled' : 'open';
-    const sourceMarker = sourceHead && !found ? fullHead[sourceHead.shape] : 'none';
+    const ends = sequenceArrowEnds(event);
+    const { marker: sourceMarker, half: sourceHalf } = ends.source;
+    const { marker, half: targetHalf } = ends.target;
     const sourceMark = sourceMarker !== 'none' ? ` data-source-marker="${sourceMarker}"` : '';
-    const sourceHalf = sourceMarker !== 'none' ? sourceHead?.half : undefined;
-    const targetHalf = marker !== 'none' ? targetHead?.half : undefined;
     const wings = (sourceHalf ? ` data-source-half="${sourceHalf}"` : '') + (targetHalf ? ` data-target-half="${targetHalf}"` : '');
     const labelX = self ? (fromX + loopX) / 2
       : captionCenter(fromX, toX, labelTop, labelTop + labelHeight, labelWidth, layout.lifelines);
@@ -972,24 +960,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const lifetime = change ? ` data-lifecycle="${change}"` : '';
     const number = 'numberLabel' in row && row.numberLabel !== undefined ? ` data-number="${escapeXml(row.numberLabel)}"` : '';
     canvas.group(`data-message="${escapeXml(event.id ?? String(index))}" data-kind="${event.kind}" data-target-marker="${marker}"${sourceMark}${wings}${receive}${lifetime}${number}`, () => {
-      // PlantUML Sequence “Change arrow style”. Apply the view stroke
-      // after choosing the semantic endpoints and marker. A dash array
-      // still supplies its own distances under a named line selection.
-      // https://plantuml.com/sequence-diagram
-      const authoredLine = event.style?.line;
-      const line = authoredLine === 'dotted' ? authoredLine : event.notation?.line ?? authoredLine
-        ?? (event.kind === 'reply' || event.kind === 'create' ? 'dashed' : undefined);
-      const stroke = sequenceStroke(renderer, event.style, line);
-      const color = stroke.color === undefined ? undefined : documentPaletteStroke(stroke.color, renderer);
-      const sourceShape: ArrowMarker = sourceHalf ? { marker: sourceMarker, half: sourceHalf } : sourceMarker;
-      const targetShape: ArrowMarker = targetHalf ? { marker, half: targetHalf } : marker;
-      canvas.arrow(points, targetShape, `message-${index}`, Boolean(stroke.dash), { ...stroke, color }, sourceShape);
-      if (found || lost) {
-        const end = found ? points[0]! : points.at(-1)!;
-        const roughness = stroke.roughness === undefined ? undefined : Math.min(1, stroke.roughness);
-        canvas.group(`data-unknown-occurrence="${found ? 'found' : 'lost'}"`,
-          () => canvas.ellipse(end, 10, 10, `message-${index}:unknown`, true, { fill: color, stroke: color, roughness }));
-      }
+      drawSequenceArrow(canvas, event, points, ends, `message-${index}`, renderer);
       let top = labelTop;
       // SVG 2 §13.8 paints the page-colored outline behind the glyphs.
       // The text remains selectable when a Lifeline crosses the caption.

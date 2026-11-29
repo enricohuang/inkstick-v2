@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 47,
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "events": [
+    {
+      "type": "message", "from": "Desk", "to": "Tray", "label": "Verify the signed receipt",
+      "notation": { "sourceDecoration": "circle", "targetDecoration": "cross", "sourceHead": { "shape": "open" } },
+      "style": { "color": "#286580", "width": 3, "dash": [6, 3], "roughness": 0 }
+    },
+    {
+      "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Return the receipt",
+      "notation": { "sourceDecoration": "cross", "targetDecoration": "circle", "targetHead": { "shape": "filled", "half": "bottom" } },
+      "style": { "color": "#286580", "width": 3, "dash": [6, 3], "roughness": 0 }
+    }
+  ]
+}

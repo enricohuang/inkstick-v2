@@ -6910,6 +6910,20 @@
                   ],
                   "additionalProperties": false
                 },
+                "sourceDecoration": {
+                  "type": "string",
+                  "enum": [
+                    "circle",
+                    "cross"
+                  ]
+                },
+                "targetDecoration": {
+                  "type": "string",
+                  "enum": [
+                    "circle",
+                    "cross"
+                  ]
+                },
                 "line": {
                   "type": "string",
                   "enum": [

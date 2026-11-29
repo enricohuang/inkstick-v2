@@ -484,9 +484,12 @@ const sequenceHead = z.strictObject({
   shape: z.enum(['filled', 'notched', 'open']),
   half: z.enum(['top', 'bottom']).optional(),
 });
+const sequenceEndDecoration = z.enum(['circle', 'cross']);
 export const SequenceArrowSchema = z.strictObject({
   sourceHead: sequenceHead.optional(),
   targetHead: sequenceHead.optional(),
+  sourceDecoration: sequenceEndDecoration.optional(),
+  targetDecoration: sequenceEndDecoration.optional(),
   line: z.enum(['solid', 'dashed']).optional(),
 });
 export type SequenceArrow = z.infer<typeof SequenceArrowSchema>;

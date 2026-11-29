@@ -467,6 +467,8 @@ apply scalar pen settings while preserving message direction and kind.
 select filled, open and notched endpoint glyphs independently.
 [Sequence half heads](../examples/sequence-half-heads.json)
 preserve top or bottom wings on reversed, slanted and paginated messages.
+[Sequence message decorations](../examples/sequence-message-decorations.json)
+join circles and crosses to measured shafts while preserving both MessageEnds.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.
