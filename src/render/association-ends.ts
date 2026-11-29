@@ -24,7 +24,8 @@ export function associationNavigation(terminal: Terminal): 'open' | 'non-navigab
 
 export function associationTerminalDisplay(edge: DiagramEdge): TerminalSet | undefined {
   if (edge.endAdornments) return edge.endAdornments;
-  if (edge.kind !== 'association' || (!edge.endNotation && edge.navigation === undefined)) return undefined;
+  if (!['association', 'view-connection'].includes(edge.kind) || (!edge.endNotation && edge.navigation === undefined))
+    return undefined;
   const terminal = (end: AssociationEnd): Terminal | undefined => {
     if (edge.endNotation?.[end] === 'non-navigable') return { navigation: 'non-navigable' };
     if (edge.navigation === end || edge.navigation === 'both') return { navigation: 'navigable' };

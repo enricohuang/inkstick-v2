@@ -100,7 +100,9 @@ suffixes for independent scalar shaft and caption ink.
 [Graph parallel arrows](../examples/graph-parallel-arrows.json) show
 width-aware slots, per-shaft paint and endpoint controls on one edge.
 [Activity colored arrows](../examples/activity-colored-arrows.ink)
-show compact paint, parallel shaft syntax and source separation.'
+show compact paint, parallel shaft syntax and source separation.
+[Package view connections](../examples/package-view-connections.json)
+show drawing-only navigation and literal end labels with XMI retention.'
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,

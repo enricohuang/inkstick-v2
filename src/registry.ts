@@ -6,7 +6,7 @@ export interface Notation {
   direction: 'right' | 'down';
 }
 
-const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency'] as const;
+const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'view-connection'] as const;
 const activityNodes = ['action', 'object-node', 'decision', 'merge', 'initial', 'final', 'flow-final', 'fork', 'join', 'object', 'swimlane'] as const;
 const activityFlows = ['control-flow', 'object-flow'] as const;
 export const containerKinds = new Set<NodeKind>(['swimlane', 'group', 'region', 'package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'system', 'state']);
@@ -22,30 +22,30 @@ export const notation: Record<GraphType, Notation> = {
     direction: 'down',
   },
   object: {
-    nodes: ['object', 'package'], edges: ['link', 'association', 'directed-association', 'dependency', 'realization'], direction: 'right',
+    nodes: ['object', 'package'], edges: ['link', 'association', 'directed-association', 'dependency', 'realization', 'view-connection'], direction: 'right',
   },
   component: { nodes: ['component', 'interface', 'provided-interface', 'required-interface', 'package', 'artifact'], edges: [...structural, 'assembly', 'connector', 'delegation'], direction: 'right' },
   'composite-structure': {
     nodes: ['class', 'component', 'part', 'interface', 'provided-interface', 'required-interface'],
-    edges: ['connector', 'assembly', 'delegation', 'dependency', 'realization'], direction: 'right',
+    edges: ['connector', 'assembly', 'delegation', 'dependency', 'realization', 'view-connection'], direction: 'right',
   },
-  package: { nodes: ['package', 'class', 'interface', 'enumeration', 'datatype', 'component'], edges: ['dependency', 'realization', 'import', 'merge'], direction: 'right' },
+  package: { nodes: ['package', 'class', 'interface', 'enumeration', 'datatype', 'component'], edges: ['dependency', 'realization', 'import', 'merge', 'view-connection'], direction: 'right' },
   deployment: {
     nodes: ['device', 'execution-environment', 'artifact', 'component', 'package', 'provided-interface', 'actor', 'usecase'],
-    edges: ['association', 'dependency', 'realization', 'link'], direction: 'right',
+    edges: ['association', 'dependency', 'realization', 'link', 'view-connection'], direction: 'right',
   },
   'use-case': {
     nodes: ['actor', 'usecase', 'system', 'package'],
-    edges: ['association', 'directed-association', 'generalization', 'include', 'extend', 'dependency', 'realization'],
+    edges: ['association', 'directed-association', 'generalization', 'include', 'extend', 'dependency', 'realization', 'view-connection'],
     direction: 'right',
   },
-  profile: { nodes: ['stereotype', 'metaclass', 'package', 'enumeration'], edges: ['extension', 'generalization', 'dependency', 'realization', 'association', 'import'], direction: 'down' },
-  communication: { nodes: ['object', 'actor', 'component'], edges: ['link', 'message'], direction: 'right' },
+  profile: { nodes: ['stereotype', 'metaclass', 'package', 'enumeration'], edges: ['extension', 'generalization', 'dependency', 'realization', 'association', 'import', 'view-connection'], direction: 'down' },
+  communication: { nodes: ['object', 'actor', 'component'], edges: ['link', 'message', 'view-connection'], direction: 'right' },
   flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output', 'fork', 'join', 'swimlane'], edges: ['control-flow'], direction: 'down' },
   activity: { nodes: activityNodes, edges: activityFlows, direction: 'down' },
   'interaction-overview': { nodes: [...activityNodes, 'interaction'], edges: activityFlows, direction: 'down' },
   state: {
-    nodes: ['state', 'initial', 'final', 'fork', 'join', 'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate', 'group', 'region'], edges: ['transition'], direction: 'right',
+    nodes: ['state', 'initial', 'final', 'fork', 'join', 'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate', 'group', 'region'], edges: ['transition', 'view-connection'], direction: 'right',
   },
 };
 

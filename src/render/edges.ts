@@ -11,6 +11,10 @@ export interface EdgeNotation {
 // UML 2.5.1 §§7.7.4, 9.2.4.2 and 11.5.4. Class model ends
 // retain their UML roles regardless of which direction the route is drawn.
 const classRelations: Record<RelationKind, EdgeNotation> = {
+  // A view connection is drawing data. UML 2.5.1 §§7.7.3.1 and
+  // 11.5.3 define the separate Dependency and Association semantics.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  'view-connection': { source: 'none', target: 'none', dashed: false },
   connector: { source: 'none', target: 'none', dashed: false },
   assembly: { source: 'none', target: 'none', dashed: false },
   delegation: { source: 'none', target: 'none', dashed: false },

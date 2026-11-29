@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "type": "package",
+  "direction": "right",
+  "nodes": [
+    {
+      "id": "Intake",
+      "kind": "package",
+      "label": "Intake"
+    },
+    {
+      "id": "Records",
+      "kind": "package",
+      "label": "Records"
+    },
+    {
+      "id": "Archive",
+      "kind": "package",
+      "label": "Archive"
+    }
+  ],
+  "edges": [
+    {
+      "id": "handoff",
+      "from": "Intake",
+      "to": "Records",
+      "kind": "view-connection",
+      "label": "Receipt handoff",
+      "navigation": "both",
+      "sourceRole": "7..2",
+      "targetRole": "signed copy",
+      "style": {
+        "color": "#386b82",
+        "line": "dotted"
+      }
+    },
+    {
+      "id": "archive",
+      "from": "Records",
+      "to": "Archive",
+      "kind": "dependency",
+      "label": "Archive service"
+    }
+  ]
+}

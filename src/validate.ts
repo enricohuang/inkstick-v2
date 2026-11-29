@@ -260,13 +260,20 @@ export function validateModel(input: unknown): ValidationResult {
       add('guard-display-owner', `${path}.guardDisplay`, 'Guard display requires a guard on the same relationship.',
         'Keep an ordinary caption in label; use guardDisplay only to present an existing guard.');
     }
-    if ((edge.endNotation !== undefined || edge.navigation !== undefined) && edge.kind !== 'association') {
+    if ((edge.endNotation !== undefined || edge.navigation !== undefined) && edge.kind !== 'association' && edge.kind !== 'view-connection') {
       add('end-notation-owner', path, 'The explicit navigation options require a plain Association.',
         'Use the relationship kind for other native arrowheads.');
     }
     if (!backend.allowsEdge(diagram.type, edge.kind)) {
       add('notation', `${path}.kind`, `${edge.kind} is not supported in ${diagram.type} diagrams.`,
         `Use one of: ${allowed.edges.join(', ')}.`);
+    }
+    if (edge.kind === 'view-connection') {
+      for (const field of ['guard', 'guardDisplay', 'trigger', 'effect', 'sequence'] as const) {
+        if (edge[field] === undefined) continue;
+        add('view-connection-semantics', path + '.' + field, 'A view connection has no execution or message semantics.',
+          'Keep displayed text in label/sourceRole/targetRole, or choose a semantic relationship kind.');
+      }
     }
     // State synchronization conditions follow UML 2.5.1 §14.5.11.8
     // and the corresponding UML 1.4/1.5 §2.12 state-machine roles.
@@ -292,7 +299,8 @@ export function validateModel(input: unknown): ValidationResult {
     if ((edge.sourceMultiplicity !== undefined || edge.targetMultiplicity !== undefined) &&
       !['association', 'directed-association', 'aggregation', 'composition', 'link'].includes(edge.kind)) {
       add('multiplicity-kind', path, 'Multiplicity is only supported on associations and links.',
-        'Use sourceRole or targetRole for literal captions on other relationships.');
+        edge.kind === 'view-connection' ? 'For view connections, use sourceRole/targetRole for literal end labels.'
+          : 'Use sourceRole or targetRole for literal captions on other relationships.');
     }
     if (lanes.has(edge.from) || lanes.has(edge.to)) {
       add('swimlane-endpoint', path, 'Connect workflow nodes inside lanes.');
@@ -317,13 +325,18 @@ export function validateModel(input: unknown): ValidationResult {
       const box = nodes.get(edge.associationClass);
       linkClass(edge.associationClass);
       if (diagram.type !== 'class' || !associationKinds.includes(edge.kind)) {
-        add('association-class-kind', attachment, 'An AssociationClass box attaches to an Association in a Class view.');
+        add('association-class-kind', attachment, edge.kind === 'view-connection'
+          ? 'Association classes require a class-diagram association edge.'
+          : 'An AssociationClass box attaches to an Association in a Class view.');
       }
       if (box?.kind !== 'association-class') {
-        add('association-class-reference', attachment, 'Reference a declared AssociationClass box.');
+        add('association-class-reference', attachment, edge.kind === 'view-connection'
+          ? 'Reference a declared association-class node.' : 'Reference a declared AssociationClass box.');
       }
       if (box && (box === source || box === target)) {
-        add('association-class-self', attachment, 'The AssociationClass box cannot also serve as one of this path’s endpoints.');
+        add('association-class-self', attachment, edge.kind === 'view-connection'
+          ? 'An association class cannot be one of its own association endpoints.'
+          : 'The AssociationClass box cannot also serve as one of this path’s endpoints.');
       }
       if (box && source && target && (source.parent !== box.parent || target.parent !== box.parent)) {
         add('association-class-container', attachment, 'An AssociationClass box and both ends require the same visual parent.');

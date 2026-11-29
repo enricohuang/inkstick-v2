@@ -138,6 +138,14 @@ its space. The relationship retains one identity, caption and route.
 Run `npm run examples -- graph-parallel-arrows`.
 [Graph parallel arrows](../examples/graph-parallel-arrows.json)
 
+Use `kind: "view-connection"` or `.viewConnect(from, to, options)` for
+a drawing connection. The route can carry open navigation markers,
+literal end captions, a name, and paint. Use `sourceRole` and
+`targetRole` for a caption such as `7..2`. Drawing XMI retains the view
+edge in its canonical data and projects semantic Dependencies separately.
+Run `npm run examples -- package-view-connections`.
+[Package view connections](../examples/package-view-connections.json) · [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

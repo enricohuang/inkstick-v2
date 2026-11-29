@@ -766,7 +766,8 @@
                   "transition",
                   "message",
                   "extension",
-                  "association-class-binding"
+                  "association-class-binding",
+                  "view-connection"
                 ]
               },
               "label": {

@@ -101,7 +101,7 @@ const legacyNotation: Record<GraphType, Notation> = {
       'class', 'interface', 'datatype', 'enumeration', 'object', 'association', 'association-class', 'group'],
     edges: [...notation.deployment.edges, 'composition'],
   },
-  package: { ...notation.package, edges: ['dependency', 'realization'] },
+  package: { ...notation.package, edges: ['dependency', 'realization', 'view-connection'] },
   state: {
     ...notation.state,
     nodes: notation.state.nodes.filter(kind => !['entry-point', 'exit-point', 'terminate'].includes(kind)),

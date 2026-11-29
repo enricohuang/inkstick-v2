@@ -145,6 +145,7 @@ const exampleEntries = [
   ['interaction-overview', 'interaction-overview.json'],
   ['object', 'object.ink'],
   ['package', 'package.ink'],
+  ['package-view-connections', 'package-view-connections.json'],
   ['profile', 'profile.json'],
   ['sequence', 'sequence.ink'],
   ['sequence-actor', 'sequence-actor.ink'],

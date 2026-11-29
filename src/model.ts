@@ -19,7 +19,7 @@ export const nodeKinds = [
 ] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation', 'include', 'extend',
-  'control-flow', 'object-flow', 'transition', 'message', 'extension', 'association-class-binding',
+  'control-flow', 'object-flow', 'transition', 'message', 'extension', 'association-class-binding', 'view-connection',
 ] as const;
 export type GraphType = typeof graphTypes[number];
 export type DiagramType = typeof diagramTypes[number];
@@ -208,6 +208,10 @@ export const EdgeSchema = z.strictObject({
 });
 export type DiagramEdge = z.infer<typeof EdgeSchema>;
 export type EdgeOptions = Omit<z.input<typeof EdgeSchema>, 'from' | 'to' | 'kind'>;
+export type ViewConnectionOptions = Pick<EdgeOptions,
+  'id' | 'label' | 'labelDirection' | 'endNotation' | 'navigation' | 'sourceRole' | 'targetRole' |
+  'sourceEndLabels' | 'targetEndLabels' | 'sourceQualifierLabel' | 'targetQualifierLabel' |
+  'sourceQualifierTextStyle' | 'targetQualifierTextStyle' | 'layout' | 'style' | 'link'>;
 
 /** Physical export intent is shared across diagram families. */
 export const ExportFitSchema = z.strictObject({
