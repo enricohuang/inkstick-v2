@@ -437,6 +437,14 @@ columns. Use `value: ""` to retain an empty second cell. The
 Run `npm run examples -- object-map`.
 [Map panel example](../examples/object-map.json) · [PlantUML Map table](https://plantuml.com/object-diagram#map-table-or-associative-array)
 
+In compact source, write `map "Dispatch registry" as Registry {` and add
+one `key => value` per line inside the braces. A blank right side keeps
+an empty value cell. Reassigning an exact key retains its first position
+and updates its value. Inkstick's compact `hide` and `show` commands
+leave Map panels visible. Use `remove` to take a Map out of the view.
+Run `npm run examples -- object-map-source`.
+[Compact Map example](../examples/object-map-source.ink)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

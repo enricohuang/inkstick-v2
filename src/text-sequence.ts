@@ -1,6 +1,6 @@
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
-import { mapInlineDisplay, readInlineDisplay, type InlineDisplay } from './text-display.js';
+import { mapInlineDisplay, mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { sequenceGroupCaption, sequenceGroupOpener } from './text-sequence-group-labels.js';
 import { selectsCreole } from './display-text.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
@@ -209,15 +209,6 @@ const openFrame = new RegExp(`^(${fragmentOperators.join('|')})(?=[#\\s]|$)`, 'i
 const nextOperand = /^else(?=\s|$)/i;
 const closeFrame = /^end(?:\s+(.*))?$/i;
 
-function mapSequenceDisplay(sourceMap: SourceMap, path: string, display: InlineDisplay): void {
-  sourceMap[path] = display.location;
-  display.rows.forEach((row, index) => {
-    const displayColumns = display.columns[index]!;
-    sourceMap[`${path}.$display.${index}`] = { ...row, displayColumns,
-      displayOrigins: displayColumns.map((column, offset) => ({ offset, length: 1, location: { ...row, column } })),
-    };
-  });
-}
 
 function replyEndpoint(endpoint: MessageEndpoint): MessageEndpoint {
   if (typeof endpoint === 'string') return endpoint;
@@ -1068,7 +1059,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           ...(alignment && { style: { text: { alignment: alignment.value } } }),
         }, location);
         pageStyles.noteSequenceCaption('divider');
-        mapSequenceDisplay(sourceMap, path + '.label', caption);
+        mapInlineDisplayOrigins(sourceMap, path + '.label', caption);
         if (alignment) sourceMap[path + '.style.text.alignment'] = alignment.location;
         interactionAnchor = true;
         continue;
@@ -1091,7 +1082,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           ...(alignment && { style: { text: { alignment: alignment.value } } }),
         }, location);
         pageStyles.noteSequenceCaption('delay');
-        mapSequenceDisplay(sourceMap, path + '.label', caption);
+        mapInlineDisplayOrigins(sourceMap, path + '.label', caption);
         if (alignment) sourceMap[path + '.style.text.alignment'] = alignment.location;
         continue;
       }
@@ -1125,9 +1116,9 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         };
         const path = append(event, location);
         markPaints(path, paints.origins);
-        mapSequenceDisplay(sourceMap, path + '.label', label);
+        mapInlineDisplayOrigins(sourceMap, path + '.label', label);
         if (secondary && heading?.opener !== undefined) {
-          mapSequenceDisplay(sourceMap, path + '.secondaryLabel', secondary);
+          mapInlineDisplayOrigins(sourceMap, path + '.secondaryLabel', secondary);
           sourceMap[path + '.secondaryLabelNotation'] = at(start + heading.opener);
         }
         if (partition) {
@@ -1198,7 +1189,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           const path = append({ type: 'section', label: caption ? caption.text : '',
             ...(bandPaint && { style: bandPaint }) }, location);
           markPaints(path, paints.origins);
-          if (caption) mapSequenceDisplay(sourceMap, path + '.label', caption);
+          if (caption) mapInlineDisplayOrigins(sourceMap, path + '.label', caption);
           continue;
         }
         const creationError = finishCreationOperand(frame);

@@ -31,6 +31,7 @@ import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useC
 import { orderStateNodes, stateTransition } from './text-state.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
+import { readMapBody, readMapHeader } from './text-object-maps.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { applyClassifierLabels, readClassifierLabels, type ClassifierLabels } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, structuralArrowWithDirection } from './text-qualified-association.js';
@@ -363,6 +364,12 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     const viewFamily = memberViewFamilyHint(value);
     memberView ||= viewFamily === 'compartment';
     wholeView ||= viewFamily === undefined && selectsWholeElementView(value);
+    const map = readMapHeader(value, { line: 1, column: 1 });
+    if (map) {
+      object = true;
+      body = 'mapBody' in map && map.mapBody;
+      continue;
+    }
     const json = readJsonHeader(value, { line: 1, column: 1 });
     if (json) {
       hasJson = true;
@@ -1017,61 +1024,74 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       `This declaration cannot replace the earlier ${previous} identity of "${id}".`,
       'Declare the intended kind before its first use, or use a different alias; only compatible classifier kinds can replace one another.',
       { location: at });
-    const json = !connection && readJsonHeader(value, location);
-    if (json) {
-      if ('issue' in json) return fail(json.issue.message, json.issue.hint!, {
-        location: json.issue.location ?? location, ...(json.issue.code && { code: json.issue.code }),
+    const dataHeader = !connection && !member && (readJsonHeader(value, location) ?? readMapHeader(value, location));
+    if (dataHeader) {
+      if ('issue' in dataHeader) return fail(dataHeader.issue.message, dataHeader.issue.hint!, {
+        location: dataHeader.issue.location ?? location, ...(dataHeader.issue.code && { code: dataHeader.issue.code }),
       });
-      if (type !== 'class' && type !== 'object') return fail('Inline JSON requires a Class or Object source view.',
+      const isMap = 'mapBody' in dataHeader;
+      const panel = isMap ? 'map' : 'json';
+      const dataName = isMap ? 'Map' : 'JSON';
+      if (type !== 'class' && type !== 'object') return fail(`${dataName} requires a Class or Object source view.`,
         'Put the data declaration in its own Class or Object diagram.', { code: 'text-unsupported' });
       const depth = scope.length;
-      const segments = json.name.split('.');
-      const id = segments.at(-1)!;
-      // Qualified JSON names introduce package scopes independently of their
-      // data keys. Existing implicit endpoints can take the declared kind.
+      const literalIdentity = isMap && dataHeader.quotedIdentity;
+      const segments = literalIdentity ? [dataHeader.name] : dataHeader.name.split('.');
+      const id = literalIdentity ? sourceNameId(dataHeader.name) : segments.at(-1)!;
+      // Qualified data panel names introduce package scopes independently
+      // of their keys. Earlier implicit endpoints can take the declared kind.
       for (const segment of segments.slice(0, -1)) {
-        const owner = addNode(segment, json.nameAt, undefined, 'package');
-        if (nodes[owner]!.kind !== 'package') return redeclaration(segment, nodes[owner]!.kind, json.nameAt);
+        const owner = addNode(segment, dataHeader.nameAt, undefined, 'package');
+        if (nodes[owner]!.kind !== 'package') return redeclaration(segment, nodes[owner]!.kind, dataHeader.nameAt);
         declaredNodes.add(owner);
-        scope.push({ index: owner, location: json.nameAt });
+        scope.push({ index: owner, location: dataHeader.nameAt });
       }
       const previous = ids.get(id);
       if (previous !== undefined && declaredNodes.has(previous)) {
         const node = nodes[previous]!;
-        return redeclaration(id, node.objectNotation ?? node.kind, json.nameAt);
+        return redeclaration(id, node.objectNotation ?? node.kind, dataHeader.nameAt);
       }
-      const slot = addNode(id, location, json.label?.text ?? (segments.length > 1 ? json.name : undefined), 'object');
+      const slot = addNode(id, location, dataHeader.label?.text ?? (segments.length > 1 ? dataHeader.name : undefined), 'object');
       declaredNodes.add(slot);
       const key = `nodes.${slot}`;
       const node = nodes[slot]!;
       node.kind = 'object';
-      node.objectNotation = 'json';
+      node.objectNotation = panel;
       const owner = scope.at(-1);
       if (owner) {
         const parent = nodes[owner.index]!;
         node.parent = parent.id;
-        node.qualifiedName = [...parent.qualifiedName ?? [parent.id], id];
+        node.qualifiedName = [...parent.qualifiedName ?? [parent.id], literalIdentity ? dataHeader.name : id];
         expanded.add(owner.index);
       } else {
         delete node.parent;
-        delete node.qualifiedName;
+        if (literalIdentity && id !== dataHeader.name) node.qualifiedName = [dataHeader.name];
+        else delete node.qualifiedName;
       }
       scope.length = depth;
       sourceMap[key] = sourceMap[`${key}.kind`] = sourceMap[`${key}.objectNotation`] = location;
-      sourceMap[`${key}.id`] = json.nameAt;
-      if (json.label) mapInlineDisplay(sourceMap, `${key}.label`, json.label);
-      if (json.stereotype) {
-        node.stereotype = json.stereotype.value;
-        sourceMap[`${key}.stereotype`] = json.stereotype.at;
+      sourceMap[`${key}.id`] = dataHeader.nameAt;
+      if (dataHeader.label) mapInlineDisplay(sourceMap, `${key}.label`, dataHeader.label);
+      if (isMap) {
+        const map = readMapBody(lines, index, location, dataHeader.mapBody, `${key}.mapEntries`, sourceMap);
+        if ('issue' in map) return fail(map.issue.message, map.issue.hint!, { location: map.issue.location });
+        node.mapEntries = map.entries;
+        diagnostics.push(...map.diagnostics);
+        index = map.end;
+        continue;
       }
-      if (json.background) {
-        const { value, at, stops } = json.background;
+      if (dataHeader.stereotype) {
+        node.stereotype = dataHeader.stereotype.value;
+        sourceMap[`${key}.stereotype`] = dataHeader.stereotype.at;
+      }
+      if (dataHeader.background) {
+        const { value, at, stops } = dataHeader.background;
         node.style = { background: value };
         sourceMap[`${key}.style`] = sourceMap[`${key}.style.background`] = at;
         if (stops) for (const [index, field] of ['from', 'to'].entries())
           sourceMap[`${key}.style.background.${field}`] = { ...at, column: at.column + stops[index]! };
       }
-      const data = readJsonBody(lines, index, json.dataColumn, `${key}.jsonData`, sourceMap);
+      const data = readJsonBody(lines, index, dataHeader.dataColumn, `${key}.jsonData`, sourceMap);
       if ('issue' in data) return fail(data.issue.message, data.issue.hint!, {
         location: data.issue.location ?? location, ...(data.issue.code && { code: data.issue.code }),
       });
@@ -1932,6 +1952,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edges.map((link, index) => ({ link, path: 'edges.' + index })),
       { diagram: type, target: 'edge', ownerIds: orderedNodes.map(node => node.id) }, sourceMap, lines);
     if (issue) return { ok: false, diagnostics: [...diagnostics, issue] };
+  }
+  // Compact Inkstick source keeps Map panels across hide and show.
+  // Encode the exemption so canonical JSON and the SDK replay it.
+  if (orderedNodes.some(node => node.objectNotation === 'map')) {
+    for (const { rule } of views) {
+      if (rule.area === 'element' && (rule.action === 'hide' || rule.action === 'show'))
+        rule.excludeNotations = ['object-map'];
+    }
   }
   const graphViews = finishGraphViews(views, orderedNodes, type, !mixingDirective && !edges.length, sourceMap, lines, resolvePortView);
   diagnostics.push(...graphViews.diagnostics);

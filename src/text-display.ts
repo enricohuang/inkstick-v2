@@ -94,3 +94,14 @@ export function mapInlineDisplay(map: SourceMap, path: string, display: { locati
   map[path] = display.location;
   display.rows?.forEach((location, index) => { map[`${path}.$display.${index}`] = location; });
 }
+
+/** Map decoded caption units to their original physical columns. */
+export function mapInlineDisplayOrigins(sourceMap: SourceMap, path: string, display: InlineDisplay): void {
+  sourceMap[path] = display.location;
+  display.rows.forEach((row, index) => {
+    const displayColumns = display.columns[index]!;
+    sourceMap[`${path}.$display.${index}`] = { ...row, displayColumns,
+      displayOrigins: displayColumns.map((column, offset) => ({ offset, length: 1, location: { ...row, column } })),
+    };
+  });
+}

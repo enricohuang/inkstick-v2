@@ -228,6 +228,8 @@ and [native State scope](../examples/state-ancestor-mask-source.ink) show source
 show a compact Interface and JSON panel retained by an ordered view rule.
 [Object Map panels](../examples/object-map.json) show ordered keys,
 spanning rows, and explicit empty values.
+[Compact Map source](../examples/object-map-source.ink)
+shows aliases, literal rows and key replacement.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 
