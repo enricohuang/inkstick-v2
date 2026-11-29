@@ -30,7 +30,8 @@ const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 // PlantUML Sequence, “Use non-letters in participants”. Bare display
 // names and quoted names feed the same participant identity mapping.
 // https://plantuml.com/sequence-diagram
-const bareParticipantName = String.raw`(?:${identifier}|[\p{L}\p{N}_.@]+)`;
+const bareDisplayName = String.raw`[\p{L}\p{N}_.@]+`;
+const bareParticipantName = `(?:${identifier}|${bareDisplayName})`;
 const declaration = new RegExp(`^(?<kind>${participantKindWords})\\s+` +
   `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${bareParticipantName}))?|` +
   `(?<name>${bareParticipantName})(?:\\s+as\\s+(?:(?<reverse>${quotedName})|(?<bareAlias>${bareParticipantName})))?)` +
@@ -38,7 +39,8 @@ const declaration = new RegExp(`^(?<kind>${participantKindWords})\\s+` +
 // PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
-const signal = new RegExp(`^(${quotedName}|${identifier}?|[\\[?])?\\s*(${sequenceArrowToken})\\s*(${quotedName}|${identifier}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'd');
+const signal = new RegExp(`^(${quotedName}|${identifier}?|${bareDisplayName}|[\\[?])?\\s*` +
+  `(${sequenceArrowToken})\\s*(${quotedName}|${bareParticipantName}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'du');
 
 function messageLinkPrefix(line: string) {
   if (!line.includes('[[')) return;
@@ -643,7 +645,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const [leftToken, arrow, rightToken, label] = match.slice(1);
       const [leftColumns, arrowColumns, rightColumns, labelColumns] = match.indices!.slice(1);
       const leftLocation = at(leftColumns?.[0] ?? arrowColumns![0]);
-      const rightLocation = at(rightColumns?.[0] ?? arrowColumns![1]);
+      const rightLocation = rightColumns ? at(rightColumns[0]) : messageLink?.location ??
+        at(line.length - line.slice(arrowColumns![1]).trimStart().length);
       // PlantUML Sequence “Incoming and outgoing messages” and “Short
       // arrows”, https://plantuml.com/sequence-diagram. A side describes the
       // drawing edge. UML 2.5.1 §§17.4.3 and 17.4.4.1 leave the other end
@@ -651,8 +654,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       for (const [token, at] of [[leftToken, leftLocation], [rightToken, rightLocation]] as const)
         if (token === '""') return fail('Participant names cannot be empty.', 'Supply a nonempty name.', { location: at });
       const endpoint = (token: string | undefined, side: 'left' | 'right'): MessageEndpoint => {
-        if (token?.startsWith('"')) return participantId(sourceIdentity(token));
-        return token && validIdentifier.test(token) ? token : { kind: 'boundary', side, ...(token === '?' && { short: true }) };
+        if (!token || token === '[' || token === ']' || token === '?') {
+          return { kind: 'boundary', side, ...(token === '?' && { short: true }) };
+        }
+        return participantId(sourceIdentity(token));
       };
       const left = endpoint(leftToken, 'left');
       const right = endpoint(rightToken, 'right');
@@ -661,8 +666,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           'Replace one boundary marker with a participant ID or a quoted participant name.', { location: rightLocation });
       }
       for (const [id, token, point] of [[left, leftToken, leftLocation], [right, rightToken, rightLocation]] as const) {
-        if (typeof id !== 'string') continue;
-        const display = token?.startsWith('"') ? readInlineDisplay(token, point, true) : undefined;
+        if (typeof id !== 'string' || !token) continue;
+        // Only inferred display captions need display decoding. Every
+        // spelling, including an explicit alias, still resolves by identity.
+        const display = validIdentifier.test(token) ? undefined : readInlineDisplay(token, point, token.startsWith('"'));
         const created = add(id, point, display?.text);
         if (created !== undefined && display) setParticipantCaption(created, display);
       }

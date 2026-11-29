@@ -765,6 +765,12 @@ message endpoint such as `"17"` binds the same declared identity.
 Run `npm run examples -- sequence-display-names-source`.
 [Compact display names](../examples/sequence-display-names-source.ink) · [PlantUML Sequence, Use non-letters in participants](https://plantuml.com/sequence-diagram)
 
+Use bare display names directly in messages, such as `倉庫 -> 17`.
+An undeclared endpoint introduces a Lifeline with the given caption.
+Quoted and bare spellings of the same name refer to that same Lifeline.
+Run `npm run examples -- sequence-bare-endpoints`.
+[Bare Sequence endpoints](../examples/sequence-bare-endpoints.ink) · [PlantUML Sequence, Use non-letters in participants](https://plantuml.com/sequence-diagram)
+
 
 
 

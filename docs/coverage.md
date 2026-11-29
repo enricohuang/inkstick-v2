@@ -283,6 +283,8 @@ use the same role geometry and canonical participant IDs.
 records the authored type location and keeps the canonical message flow.
 [Compact Sequence display names](../examples/sequence-display-names-source.ink)
 keep numeric and Unicode captions and give them stable canonical IDs.
+[Bare Sequence endpoints](../examples/sequence-bare-endpoints.ink)
+resolve declared aliases and infer captions for new numeric, Unicode and qualified names.
 [Compact participant spots](../examples/sequence-participant-spots-source.ink)
 read the marker and its color from a stereotype group's opening prefix.
 [Class](../examples/class-stereotype-delimiters.json) and
