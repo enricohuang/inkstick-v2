@@ -753,6 +753,11 @@ uses the renderer's ordinary text measurement and wrapping.
 Run `npm run examples -- sequence-angle-padding-source`.
 [Compact angle caption example](../examples/sequence-angle-padding-source.ink)
 
+Compact Class and Object angle captions also retain authored padding.
+Run `npm run examples -- class-angle-padding-source`.
+[Compact Class angle caption example](../examples/class-angle-padding-source.ink) · [PlantUML Class, Notes and stereotypes](https://plantuml.com/class-diagram)
+
+
 Write `participant Register <<ledger>> <<receiver>>` for stereotype
 captions in compact source. Place the groups before an `order` modifier
 or owner URL. Run `npm run examples -- sequence-participant-stereotypes-source`.

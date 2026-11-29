@@ -1,4 +1,5 @@
 import { colorHex } from './colors.js';
+import { sourceAngleCaption } from './text-stereotype-caption.js';
 import type { Spot, Stereotype } from './model.js';
 
 export interface ParticipantStereotype {
@@ -9,13 +10,6 @@ export interface ParticipantStereotype {
 
 export function participantStereotypeLabels(groups: readonly ParticipantStereotype[], angle: boolean): Stereotype[] {
   return groups.map(group => angle ? group.angleLabel ?? group.label : group.label);
-}
-
-function angleDisplay(name: string, authored: string, extraAngle: boolean): Stereotype | undefined {
-  // Preserve the authored closing angle run without wrapping it a
-  // second time. Other angle labels retain the spelling inside << >>.
-  if (extraAngle) return { name, label: `<<${authored}>>>`, delimiters: 'none' };
-  return name === authored ? undefined : { name, label: authored };
 }
 
 interface ParticipantSpot {
@@ -76,12 +70,12 @@ export function readParticipantStereotypes(line: string, start: number):
       const name = label.trim();
       if (name) groups.push({
         label: label === name ? name : { name, label },
-        angleLabel: angleDisplay(name, caption, Boolean(trailingAngle)), column,
+        angleLabel: sourceAngleCaption(name, caption + trailingAngle, Boolean(trailingAngle)), column,
       });
     } else {
       const name = (authored + trailingAngle).replace(/^ | $/g, '');
       groups.push({
-        label: name || { name }, angleLabel: angleDisplay(name, authored, Boolean(trailingAngle)), column,
+        label: name || { name }, angleLabel: sourceAngleCaption(name, authored + trailingAngle, Boolean(trailingAngle)), column,
       });
     }
   }

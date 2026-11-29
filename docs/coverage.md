@@ -281,6 +281,8 @@ a diagram-wide default delimiter and can specify individual overrides.
 with the global `skinparam guillemet` property.
 [Compact Sequence angle labels](../examples/sequence-angle-padding-source.ink)
 retain authored caption padding in the canonical model.
+[Compact Class angle labels](../examples/class-angle-padding-source.ink)
+retain the authored spelling and track the classifier caption location.
 [Compact participant stereotypes](../examples/sequence-participant-stereotypes-source.ink)
 read ordered `<<name>>` caption groups before rank and owner links.
 [Compact stereotype view controls](../examples/sequence-stereotype-controls-source.ink)

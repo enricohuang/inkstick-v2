@@ -137,14 +137,20 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     const styles = classifier && !text.terminal ? classifierTextStyles(node, diagramRules) : undefined;
     const nameText = styles?.['node-header'];
     const stereotypeText = styles?.['node-stereotype'];
-    // The same measured rows paint the explicit labels, including multi-line
-    // tag captions. Name emphasis belongs to the heading, not those labels.
+    // Angle display keeps the authored rows and spacing. Other captions
+    // use the measured stereotype rows required by Profile views.
+    // Explicit MaximumWidth sets the limit for styled captions.
+    // https://plantuml.com/style-evolution
+    const stereotypeWidth = diagram.stereotypeDelimiters === 'angle' ? 0 : 340;
     const header: PlacedNode['header'] = [
       ...(stereotypeText
-        ? (explicitLabels ?? markers).flatMap(value => measureStyledCaption(value, 340, text, stereotypeText,
+        ? (explicitLabels ?? markers).flatMap(value => measureStyledCaption(value, stereotypeWidth, text, stereotypeText,
           { underline: false, italic: stereotypeText.italic ?? true }, false))
         : explicitLabels
-        ? explicitLabels.flatMap(value => wrapMeasured(value, 340, text).map(text => ({ text, underline: false })))
+        ? explicitLabels.flatMap(value => {
+          const lines = stereotypeWidth ? wrapMeasured(value, stereotypeWidth, text) : value.split(/\r\n|\r|\n/);
+          return lines.map(text => ({ text, underline: false }));
+        })
         : authoredClassifierLabel ? markers.map(text => ({ text, underline: false })) : markers.map(heading)),
       ...(nameText ? measureStyledCaption(caption, 340, text, nameText, nameStyle) : classifier
         ? measureCaptionRows(caption, 340, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))

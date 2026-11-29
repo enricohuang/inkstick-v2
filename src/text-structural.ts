@@ -18,7 +18,7 @@ import { readUseCaseDeclaration, useCaseEndpoint, useCaseEndpointKind, useCaseRe
 import { orderStateNodes, stateTransition } from './text-state.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
-import { readClassifierLabels } from './text-classifier-labels.js';
+import { applyClassifierLabels, readClassifierLabels, type ClassifierLabel } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifiedClassArrow, qualifierCaptionPattern } from './text-qualified-association.js';
 import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-ports.js';
 import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMemberHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
@@ -234,6 +234,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const descriptionReader = ['component', 'deployment', 'use-case', 'package'].includes(type);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
+  const classifierLabels = new Map<DiagramNode, { groups: ClassifierLabel[]; location: SourceLocation }>();
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
   const scope: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
@@ -784,21 +785,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (groups.length) {
         const node = nodes[index]!;
-        const key = `nodes.${index}`;
-        delete sourceMap[`${key}.stereotype`];
-        node.stereotypes?.forEach((_, index) => delete sourceMap[`${key}.stereotypes.${index}`]);
-        delete node.stereotype;
-        delete node.stereotypes;
-        const first = groups[0]!;
-        if (groups.length === 1 && typeof first.label === 'string') {
-          node.stereotype = first.label;
-          sourceMap[`${key}.stereotype`] = { ...location, column: location.column + first.offset };
-        } else {
-          node.stereotypes = groups.map(group => group.label);
-          groups.forEach((group, index) => {
-            sourceMap[`${key}.stereotypes.${index}`] = { ...location, column: location.column + group.offset };
-          });
-        }
+        classifierLabels.set(node, { groups, location });
+        applyClassifierLabels(node, index, groups, location, sourceMap);
       }
       continue;
     }
@@ -1095,6 +1083,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
+  if (documentStyle.stereotypeDelimiters === 'angle') {
+    for (const [index, node] of orderedNodes.entries()) {
+      const labels = classifierLabels.get(node);
+      if (labels) applyClassifierLabels(node, index, labels.groups, labels.location, sourceMap, true);
+    }
+  }
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(umlVersion !== undefined && { umlVersion }),
