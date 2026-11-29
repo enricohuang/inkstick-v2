@@ -1,6 +1,7 @@
 import { captionRowsHeight, LINE_HEIGHT } from './text.js';
 import { PageIntervalIndex } from './page-intervals.js';
 import type { SequenceLayout, SequencePageWindow } from './sequence.js';
+import { sequenceMessageCaptionTop } from './sequence-caption.js';
 
 type Row = SequenceLayout['rows'][number];
 type Reference = NonNullable<SequenceLayout['references']>[number];
@@ -64,13 +65,18 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
 
   const prepared = geometry(source, count);
   const localRows = prepared.rows.get(index) ?? [];
+  const localReferences = prepared.references.get(index) ?? [];
   const visualTop = (row: Row) => {
     // Page windows retain the full measured caption above its send row.
     const captions = 'captionRows' in row ? row.captionRows : undefined;
     return row.event.type === 'message'
-      ? row.y - (captions ? captionRowsHeight(captions) : row.lines.length * LINE_HEIGHT) : row.y;
+      ? sequenceMessageCaptionTop(row.y, captions ? captionRowsHeight(captions) : row.lines.length * LINE_HEIGHT)
+      : row.y;
   };
-  const lead = index > 0 && localRows.length ? Math.max(0, from + 20 - Math.min(...localRows.map(visualTop))) : 0;
+  // References have their own paint collection but occupy the same
+  // page window as messages and notes.
+  const firstPaint = Math.min(...localRows.map(visualTop), ...localReferences.map(reference => reference.y));
+  const lead = index > 0 ? Math.max(0, from + 20 - firstPaint) : 0;
   const shift = top - from + lead;
   const pageBottom = top + Math.max(0, to - from) + lead + 12;
   const durations = paintOrder(prepared.durations.at(index)).map(duration => {
@@ -87,7 +93,7 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
     ...('receiveY' in row && row.receiveY !== undefined && { receiveY: Math.min(bottom, row.receiveY + shift) }),
   }));
 
-  const references = (prepared.references.get(index) ?? []).map(row => ({ ...row, y: row.y + shift }));
+  const references = localReferences.map(row => ({ ...row, y: row.y + shift }));
   const destructions = (prepared.destructions.get(index) ?? []).map(row => ({ ...row, y: row.y + shift }));
   const lifelines = source.lifelines.map(line => {
     const headerY = line.creationPage === index ? line.headerY + shift : headerTop;

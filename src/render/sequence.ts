@@ -18,6 +18,7 @@ import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frame
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
+import { sequenceMessageCaptionTop } from './sequence-caption.js';
 import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceParticipant } from './sequence-style-rules.js';
@@ -891,6 +892,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const captions: CaptionRow[] = ('captionRows' in row ? row.captionRows : undefined) ?? lines.map(text => ({ text }));
     const labelWidth = Math.max(0, ...captions.map(caption => caption.width ?? text.measure(caption.text, messageFont)));
     const labelHeight = captionRowsHeight(captions);
+    const labelTop = sequenceMessageCaptionTop(y, labelHeight);
     const change = messageLifecycle(event);
     const position = (end: MessageEndpoint, other: Lifeline | undefined) => {
       if (typeof end === 'string') return byId.get(end)!.x;
@@ -927,7 +929,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     // the head at a known receive end. Column placement can reverse either.
     const marker = lost ? 'none' : event.kind === 'sync' ? 'triangle-filled' : 'open';
     const labelX = self ? (fromX + loopX) / 2
-      : captionCenter(fromX, toX, y - labelHeight, y, labelWidth, layout.lifelines);
+      : captionCenter(fromX, toX, labelTop, labelTop + labelHeight, labelWidth, layout.lifelines);
     // PlantUML “Newline” aligns rows within the measured caption. Keep
     // this anchor inside that area so it preserves the route and its clearance.
     // https://plantuml.com/newline
@@ -945,7 +947,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
         canvas.group(`data-unknown-occurrence="${found ? 'found' : 'lost'}"`,
           () => canvas.ellipse(end, 10, 10, `message-${index}:unknown`, true));
       }
-      let top = y - labelHeight;
+      let top = labelTop;
       for (const caption of captions) {
         canvas.text(caption.text, labelAnchor, top, messageFont, alignment, { structured: caption.structured });
         top += caption.height ?? LINE_HEIGHT;

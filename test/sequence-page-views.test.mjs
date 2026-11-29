@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import {
-  diagram, iteratePages, pageExportCount, render, renderPage, renderPageFromResult, renderPages, svgToPng,
+  diagram, iteratePages, pageExportCount, render, renderPage, renderPageFromResult, renderPages, rendererNames, svgToPng,
 } from '@inkstick/core';
 import { pickupPages } from '../examples/sequence-page.mjs';
 
@@ -96,4 +96,30 @@ test('blank pages retain their titles and streaming keeps one bounded interactio
   assert.match(results[1].svg, /Blank/);
   assert.match(results[2].svg, /Resume/);
   await assert.rejects(renderPages(graph, { maxPages: 1 }), /3 pages, above maxPages 1/);
+});
+
+test('the first painted row sets the page clearance while anchored intervals follow their sending rows', async () => {
+  for (const renderer of rendererNames) {
+    const options = { renderer };
+    const builder = diagram('sequence').participant('Desk').participant('Tray')
+      .message('Desk', 'Tray', 'Request authorization', { anchor: 'request' }).pageBreak('Archive');
+    const plain = builder.message('Tray', 'Desk', 'File the signed receipt', { anchor: 'signed', kind: 'reply' }).build();
+    const duration = { type: 'duration', from: 'request', to: 'signed', label: 'Authorization interval' };
+    const whole = await render({ ...plain, events: [...plain.events, duration] }, options);
+    const bare = await render(plain, options);
+    const selected = renderPageFromResult(whole, 2).layout;
+    const send = selected.rows[0];
+    const [interval] = selected.durations;
+    assert.equal(send.y, whole.layout.interactionTop + 20 + 26 + 5);
+    assert.equal(interval.toY, send.y);
+    assert.ok(interval.continuedFrom && !interval.continuedTo);
+    assert.deepEqual(selected.rows, renderPageFromResult(bare, 2).layout.rows);
+    assert.deepEqual(whole.layout.rows, bare.layout.rows);
+
+    const reference = { type: 'reference', over: ['Desk', 'Tray'], label: 'Confirm custody' };
+    const withReference = await render({ ...plain, events: [...plain.events.slice(0, 2), reference, plain.events[2]] }, options);
+    const afterReference = renderPageFromResult(withReference, 2).layout;
+    assert.equal(afterReference.references[0].y, withReference.layout.interactionTop + 20);
+    assert.ok(afterReference.rows[0].y - afterReference.references[0].y > afterReference.references[0].height);
+  }
 });
