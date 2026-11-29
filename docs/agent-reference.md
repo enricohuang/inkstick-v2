@@ -747,6 +747,13 @@ Run `npm run examples -- sequence-numbering-territory`.
 [Territory-based numbering](../examples/sequence-numbering-territory.ink) · [Unicode CLDR 48 currency data and license](../third_party/cldr/provenance.json)
 [Sequence numbering guide](number-formats.md)
 
+A Sequence group is a labeled presentation frame with one ordered
+`events` list. A JSON event uses `type: "group"`, a `label` and `events`.
+Use `.group(label, body => ...)` in a JavaScript builder.
+Counters and executions continue through the group body.
+Run `npm run examples -- sequence-groups`.
+[Ordered Sequence groups](../examples/sequence-groups.json) · [PlantUML Sequence, Grouping message](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

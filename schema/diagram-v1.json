@@ -6315,6 +6315,31 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "group"
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 8000
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "label",
+            "events"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "fragment"
             },
             "operator": {

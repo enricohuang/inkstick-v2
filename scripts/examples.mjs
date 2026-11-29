@@ -195,6 +195,7 @@ const examples = new Map([
     await readFile(new URL('../examples/sequence-numbering-territory.ink', import.meta.url), 'utf8'),
     { runtime: { locale: 'de-DE' } },
   )],
+  ['sequence-groups', 'sequence-groups.json'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

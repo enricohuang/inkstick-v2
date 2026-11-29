@@ -7,6 +7,7 @@ export function sequencePageBreaks(events: readonly SequenceEvent[]): SequencePa
     if (depth > 20) return;
     for (const event of events) {
       if (event.type === 'page-break') result.push(event);
+      else if (event.type === 'group') walk(event.events, depth + 1);
       else if (event.type === 'fragment') {
         for (const operand of event.operands) walk(operand.events, depth + 1);
       }

@@ -12,6 +12,7 @@ function eventData(event: SequenceEvent): unknown {
   if (event.type === 'note') return { type: event.type, over: event.over, label: event.label };
   const data: Record<string, unknown> = { ...event };
   for (const key of ['notation', 'slant', 'height']) delete data[key];
+  if (event.type === 'group') data.events = event.events.map(eventData);
   if (event.type === 'fragment') data.operands = event.operands.map(operand => ({
     guard: operand.guard, events: operand.events.map(eventData),
   }));
@@ -170,6 +171,8 @@ function covered(body: SequenceEvent[]): string[] {
       if (typeof event.to === 'string') result.add(event.to);
     } else if (event.type === 'activate' || event.type === 'deactivate' || event.type === 'destroy') {
       result.add(event.participant);
+    } else if (event.type === 'group') {
+      for (const id of covered(event.events)) result.add(id);
     } else if (event.type === 'fragment') {
       for (const operand of event.operands) for (const id of covered(operand.events)) result.add(id);
     }
@@ -222,7 +225,13 @@ function emitInteraction(context: XmiContext<SequenceDiagram>, plan: Plan, snaps
   const walk = (body: SequenceEvent[], path: string, depth: number) => {
     for (const [index, event] of body.entries()) {
       const at = path + '.' + index;
-      if (event.type === 'fragment') {
+      if (event.type === 'group') {
+        // Grouping controls the visible frame only. UML 2.5.1 §17.6.4.3
+        // gives CombinedFragment an operator and InteractionOperands.
+        // Project this ordered body into its existing Interaction scope.
+        // https://www.omg.org/spec/UML/2.5.1/PDF
+        walk(event.events, at + '.events', depth);
+      } else if (event.type === 'fragment') {
         if (event.viewOnly) {
           diagnose('xmi-fragment-view-only', at + '.viewOnly',
             'This frame, its displayed regions and their contents remain passive; no UML CombinedFragment, InteractionOperand, guard or child trace is asserted.',

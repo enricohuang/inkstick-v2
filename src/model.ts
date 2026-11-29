@@ -547,8 +547,14 @@ interface SequenceFragment<Event> {
   operands: SequenceOperand<Event>[];
 }
 
-export type SequenceEvent = Message | z.infer<typeof sequenceReference> | SequenceNote | z.infer<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEvent>;
-export type SequenceEventInput = z.input<typeof MessageSchema> | z.input<typeof sequenceReference> | SequenceNote | z.input<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEventInput>;
+interface SequenceGroup<Event> {
+  type: 'group';
+  label: string;
+  events: Event[];
+}
+
+export type SequenceEvent = SequenceGroup<SequenceEvent> | Message | z.infer<typeof sequenceReference> | SequenceNote | z.infer<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEvent>;
+export type SequenceEventInput = SequenceGroup<SequenceEventInput> | z.input<typeof MessageSchema> | z.input<typeof sequenceReference> | SequenceNote | z.input<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEventInput>;
 export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> = z.lazy(() => z.discriminatedUnion('type', [
   MessageSchema,
   sequenceReference,
@@ -559,6 +565,7 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
   sequenceSpace,
   SequenceNumberingSchema,
   SequencePageBreakSchema,
+  z.strictObject({ type: z.literal('group'), label: text, events: z.array(SequenceEventSchema) }),
   z.strictObject({
     type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
     viewOnly: z.literal(true).optional(), operands: z.array(z.strictObject({

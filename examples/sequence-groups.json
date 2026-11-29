@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Parcel review",
+  "participants": [
+    { "id": "Desk", "label": "Receiving desk" },
+    { "id": "Tray", "label": "Review station" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 7 },
+    {
+      "type": "group",
+      "label": "Recorded handoff",
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "File the receipt" },
+        {
+          "type": "group",
+          "label": "Receipt audit",
+          "events": [
+            { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the sealed receipt" }
+          ]
+        }
+      ]
+    },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Close the delivery file" }
+  ]
+}

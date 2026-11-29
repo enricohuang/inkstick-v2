@@ -15,7 +15,8 @@ function* locatedEvents(
   for (const [index, event] of events.entries()) {
     const path = scope + '.' + index;
     yield { event, scope, path, rank: rank.value++ };
-    if (event.type === 'fragment') {
+    if (event.type === 'group') yield* locatedEvents(event.events, path + '.events', depth + 1, rank);
+    else if (event.type === 'fragment') {
       for (const [operand, branch] of event.operands.entries())
         yield* locatedEvents(branch.events, path + '.operands.' + operand + '.events', depth + 1, rank);
     }

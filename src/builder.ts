@@ -274,6 +274,13 @@ export class SequenceBuilder {
     return this;
   }
 
+  group(label: string, build: (builder: SequenceBuilder) => void): this {
+    const body = new SequenceBuilder();
+    build(body);
+    this.data.events.push({ type: 'group', label, events: body.data.events });
+    return this;
+  }
+
   fragment(
     operator: Extract<SequenceEvent, { type: 'fragment' }>['operator'],
     operands: (Omit<SequenceOperand, 'events'> & { build: (builder: SequenceBuilder) => void })[],

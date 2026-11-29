@@ -36,7 +36,8 @@ function effects(events: SequenceEvent[], depth = 0): Map<string, number> {
   for (const event of events) {
     const id = lifecycleTarget(event);
     if (id) result.set(id, (result.get(id) ?? 0) | (event.type === 'message' && messageLifecycle(event) === 'create' ? lifetime.live : lifetime.dead));
-    const bodies = event.type === 'fragment' && event.operator !== 'neg' ? event.operands.map(o => o.events) : [];
+    const bodies = event.type === 'group' ? [event.events]
+      : event.type === 'fragment' && event.operator !== 'neg' ? event.operands.map(o => o.events) : [];
     for (const body of bodies) for (const [id, mask] of effects(body, depth + 1)) result.set(id, (result.get(id) ?? 0) | mask);
   }
   return result;
@@ -55,7 +56,8 @@ export function resolveSequenceLifetimes(diagram: SequenceDiagram): SequenceLife
       const id = lifecycleTarget(event);
       if (id && event.type === 'message' && messageLifecycle(event) === 'create') creations.add(id);
       if (id && (conditional||display)) branched.add(id);
-      if (event.type === 'fragment') for (const operand of event.operands) gather(operand.events, true, depth + 1);
+      if (event.type === 'group') gather(event.events, conditional, depth + 1);
+      else if (event.type === 'fragment') for (const operand of event.operands) gather(operand.events, true, depth + 1);
     }
   };
   gather(diagram.events);
@@ -99,6 +101,11 @@ export function resolveSequenceLifetimes(diagram: SequenceDiagram): SequenceLife
         if (state.has(event.participant)) state.set(event.participant, lifetime.dead | (state.get(event.participant)! & lifetime.unborn));
       } else if (event.type === 'activate' || event.type === 'deactivate') {
         alive(state, event.participant, `${p}.participant`);
+      } else if (event.type === 'group') {
+        // PlantUML Sequence, “Grouping message”. A presentation group
+        // has a single ordered body, so its lifetimes continue outward.
+        // https://plantuml.com/sequence-diagram
+        state = walk(event.events, state, `${p}.events`, depth + 1);
       } else if (event.type === 'fragment') {
         const mode = display ? 'ordered' : event.viewOnly ? 'view' : fragmentLifetimeMode(event.operator);
         const entry = new Map(state);

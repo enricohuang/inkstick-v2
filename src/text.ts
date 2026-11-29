@@ -150,5 +150,6 @@ export function compileTextBody(
 
 function hasNumberingControl(events: readonly SequenceEventInput[]): boolean {
   return events.some(event => event.type === 'numbering'
+    || (event.type === 'group' && hasNumberingControl(event.events))
     || (event.type === 'fragment' && event.operands.some(operand => hasNumberingControl(operand.events))));
 }

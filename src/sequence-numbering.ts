@@ -136,7 +136,8 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
       if (expands && 'label' in event && event.label?.includes('%autonumber%')) {
         captions.set(event, substitute(event.label));
       }
-      if (event.type === 'fragment') {
+      if (event.type === 'group') visit(event.events, path + '.events', depth + 1);
+      else if (event.type === 'fragment') {
         // The Inkstick opt-in gives each heading the value at the point
         // where the reader enters it, before any message in that operand.
         for (const [branch, operand] of event.operands.entries()) {

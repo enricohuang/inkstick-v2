@@ -548,7 +548,8 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
             add('sequence-note-alignment', eventPath, 'An aligned note must immediately follow another note.');
         }
       }
-      if (event.type === 'fragment') {
+      if (event.type === 'group') walk(event.events, eventPath + '.events', depth + 1);
+      else if (event.type === 'fragment') {
         // UML 2.5.1 §17.12.3.7, CombinedFragment::opt_loop_break_neg.
         if (!backend.profile.capabilities.combinedFragments)
           add('uml-version-feature', eventPath, `Combined fragments are not implemented for native UML ${diagram.umlVersion}.`,

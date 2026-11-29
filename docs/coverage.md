@@ -448,6 +448,8 @@ can also expand counters in fragment labels, guards and reference frames.
 uses explicit locale and currency symbols with exact counter arithmetic.
 [Compact territory-based numbering](../examples/sequence-numbering-territory.ink)
 uses the source runtime locale and pinned CLDR currency identities.
+[Ordered Sequence groups](../examples/sequence-groups.json) frame a
+single ordered body with nested notes, messages, controls and groups.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

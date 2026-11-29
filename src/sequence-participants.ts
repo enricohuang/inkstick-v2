@@ -23,6 +23,9 @@ export function visibleSequenceParticipants(diagram: SequenceDiagram): SequenceD
           if (event.type === 'reference' || event.position !== 'across')
             for (const id of event.over) linked.add(id);
           break;
+        case 'group':
+          visit(event.events);
+          break;
         case 'fragment':
           for (const operand of event.operands) visit(operand.events);
           break;

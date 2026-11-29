@@ -13,7 +13,7 @@ import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPalette } from './sequence-participant-head.js';
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
-import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
+import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, measureSequenceGroup, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
@@ -122,6 +122,27 @@ function outward(end: ExternalMessageEndpoint, other: Lifeline, labelWidth: numb
   return other.x + (end.side === 'left' ? -distance : distance);
 }
 
+/** A created head inside a PlantUML presentation group needs the
+ * same frame depth clearance on both margins.
+ * https://plantuml.com/sequence-diagram */
+function groupCreationInset(events: readonly SequenceEvent[]): number {
+  let deepestFrame = 0;
+  let hasGroupedCreation = false;
+  const visit = (body: readonly SequenceEvent[], depth: number, grouped: boolean) => {
+    deepestFrame = Math.max(deepestFrame, depth);
+    for (const event of body) {
+      if (event.type === 'group') visit(event.events, depth + 1, true);
+      else if (event.type === 'fragment') {
+        for (const operand of event.operands) visit(operand.events, depth + 1, grouped);
+      } else if (grouped && event.type === 'message' && messageLifecycle(event) === 'create') {
+        hasGroupedCreation = true;
+      }
+    }
+  };
+  visit(events, 0, false);
+  return hasGroupedCreation ? 12 * deepestFrame : 0;
+}
+
 export function layoutSequence(diagram: SequenceDiagram, options: RenderOptions = {}): SequenceLayout {
   return placeSequence(diagram, getDiagramRenderingBackend(diagram, options).text);
 }
@@ -134,7 +155,8 @@ const spotCaptionShift = 15;
 function* rowsIn(events: readonly SequenceEvent[]): Generator<Message | SequenceNote> {
   for (const event of events) {
     if (event.type === 'message' || event.type === 'note') yield event;
-    if (event.type === 'fragment')
+    if (event.type === 'group') yield* rowsIn(event.events);
+    else if (event.type === 'fragment')
       for (const operand of event.operands) yield* rowsIn(operand.events);
   }
 }
@@ -230,8 +252,9 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     };
   });
 
-  let leftNoteMargin = 0;
-  let rightSpace = 0;
+  const creationInset = groupCreationInset(diagram.events);
+  let leftNoteMargin = creationInset;
+  let rightSpace = creationInset;
   const sideNotes = new Map<SequenceNote, { column: number; width: number; side: 'left' | 'right' }>();
   for (const event of sourceRows) {
     if (event.type !== 'note' || (event.position !== 'left' && event.position !== 'right')) continue;
@@ -271,7 +294,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   }
   const lastIndex = lifelines.length - 1;
   const last = lifelines[lastIndex]!;
-  const lastOffset = Math.max(last.width / 2 + margin, (rightLoops.get(lastIndex) ?? 0) + 50);
+  const lastOffset = Math.max(last.width / 2 + margin + (creationInset ? rightSpace : 0), (rightLoops.get(lastIndex) ?? 0) + 50);
+  if (creationInset) rightSpace = 0;
   let leftSpace = 0;
   const previousWidth = last.x + lastOffset;
   for (const { event, labelWidth } of measured) {
@@ -465,6 +489,21 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           y = Math.max(y, top + note.bounds.height + 50);
           break;
         }
+        case 'group': {
+          const inset = Math.min(depth * 12, Math.max(0, (width - 210) / 2));
+          const x = 35 + inset;
+          const label = numberedCaptions.get(event) ?? event.label;
+          const group = measureSequenceGroup(label, x, y, width - 2 * x, text);
+          if (paged) Object.assign(group, { startPage: page, index: frames.length });
+          frames.push(group);
+          y += group.headerHeight + LINE_HEIGHT + 16;
+          place(event.events, depth + 1);
+          y += 12;
+          group.height = y - group.y;
+          if (paged) group.endPage = page;
+          y += LINE_HEIGHT + 16;
+          break;
+        }
         case 'fragment': {
           const x = Math.min(20 + depth * 8, Math.max(20, (width - 150) / 2));
           const label = numberedCaptions.get(event) ?? event.label ?? '';
@@ -582,7 +621,8 @@ function placeLifetimeBands(
   const drawInDisplayOrder = diagram.lifetimePolicy === 'display';
   const walk = (events: readonly SequenceEvent[]) => {
     for (const event of events) {
-      if (event.type === 'fragment') {
+      if (event.type === 'group') walk(event.events);
+      else if (event.type === 'fragment') {
         const frame = frames.get(event)!;
         if (!drawInDisplayOrder) closeAll(frame.y);
         event.operands.forEach((operand, index) => {

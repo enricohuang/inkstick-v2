@@ -1,6 +1,6 @@
 import type { DrawingSurface } from './canvas.js';
 import type { Hyperlink, TextAlignment } from '../model.js';
-import { LINE_HEIGHT, escapeXml, wrapMeasured, type TextMetrics } from './text.js';
+import { LINE_HEIGHT, captionRowsHeight, escapeXml, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -39,6 +39,19 @@ export function measureFrame(
   const labelLines = label ? wrapMeasured(label, width - tabWidth - 25, text, headerFont) : [];
   const headerHeight = Math.max(headerLines.length, labelLines.length) * LINE_HEIGHT + 2 * lineGap;
   return { x, y, width, height: headerHeight, operator, headerLines, labelLines, tabWidth, headerHeight, guards: [] };
+}
+
+/** PlantUML Sequence, “Grouping message”. The heading occupies the
+ * tab, and the ordered group body determines the frame height.
+ * https://plantuml.com/sequence-diagram */
+export function measureSequenceGroup(label: string, x: number, y: number, width: number, text: TextMetrics): SequenceFrame {
+  const captions = measureCaptionRows(label, Math.max(40, width / 2 - 26), text, headerFont, undefined, false);
+  const tabWidth = Math.max(40, ...captions.map(row => (row.width ?? text.measure(row.text, headerFont)) + 26));
+  const headerHeight = Math.max(38, captionRowsHeight(captions) + 14);
+  return {
+    operator: 'group', x, y, width, height: headerHeight, headerHeight, tabWidth, guards: [],
+    headerLines: captions.map(row => row.text), labelLines: [],
+  };
 }
 
 /** PlantUML “Newline” aligns the full guard caption. Derive the text

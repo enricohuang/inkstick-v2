@@ -35,7 +35,8 @@ export function planSequenceXmi(model: SequenceDiagram) {
     for (const [index, event] of body.entries()) {
       const ref: SequenceXmiEvent = { event, path: path + '.' + index, scope, viewOnly };
       events.push(ref);
-      if (event.type === 'fragment') {
+      if (event.type === 'group') walk(event.events, ref.path + '.events', scope, stacks, viewOnly);
+      else if (event.type === 'fragment') {
         const ordered = model.executionOrder === 'display' || fragmentLifetimeMode(event.operator) === 'ordered';
         for (const [index, operand] of event.operands.entries()) {
           const scope = ref.path + '.operands.' + index;
