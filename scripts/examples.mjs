@@ -252,6 +252,8 @@ const exampleEntries = [
   ['sequence-message-class-style', 'sequence-message-class-style.ink'],
   ['sequence-message-gradients', 'sequence-message-gradients.json'],
   ['sequence-message-gradients-source', 'sequence-message-gradients-source.ink'],
+  ['legacy-arrow-color-class', 'legacy-arrow-color-class.ink'],
+  ['legacy-arrow-color-sequence', 'legacy-arrow-color-sequence.ink'],
   ['sequence-caption-alignment-source', 'sequence-caption-alignment-source.ink'],
   ['sequence-caption-spans', 'sequence-caption-spans.json'],
   ['sequence-caption-spans-source', 'sequence-caption-spans-source.ink'],

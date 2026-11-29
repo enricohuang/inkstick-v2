@@ -44,6 +44,8 @@ const responseCaptionKey = /^(?:sequence)?responsemessagebelowarrow$/;
 const messageAlignmentSkin = /^skinparam(?:locked)?\s+(sequencemessagealign|messagealign|sequencereferencealign)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const arrowWidthSkin = /^skinparam(?:locked)?\s+(maxmessagesize|wrapmessagewidth|sequencemaxmessagesize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const arrowWidthKey = /^(maxmessagesize|wrapmessagewidth)$/;
+const legacyArrowColor = /^skinparam(?:locked)?\s+([a-z]*arrowcolor)(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
+const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
 const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|lifeline|delay)?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
@@ -138,6 +140,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
+  legacyArrowColor.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -279,6 +282,14 @@ export class TextPageStyles {
         'legacy', messageAlignment[2] !== undefined);
       return true;
     }
+    const arrowColor = legacyArrowColor.exec(statement);
+    if (arrowColor) {
+      const value = arrowColor[3];
+      if (!value) this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location,
+        'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
+      else this.assignLegacyArrowColor(arrowColor[1]!.toLowerCase(), value, location, arrowColor[2]);
+      return true;
+    }
     const arrowWidth = arrowWidthSkin.exec(statement);
     if (arrowWidth) {
       const key = arrowWidth[1]!.toLowerCase(), value = arrowWidth[3];
@@ -381,7 +392,7 @@ export class TextPageStyles {
       return;
     }
     const style = this.messageAlignmentStyle(value, location, dialect);
-    this.recordSequenceStyle({ selector: { target: 'message', diagram: 'sequence', cascade: 'source-order' }, style }, location, location);
+    this.recordRoleStyle({ selector: { target: 'message', diagram: 'sequence', cascade: 'source-order' }, style }, location, location);
   }
 
   private messageAlignmentStyle(value: string, location: SourceLocation, dialect: 'legacy' | 'css') {
@@ -722,6 +733,8 @@ export class TextPageStyles {
         this.assignMessageAlignment(value, at, 'legacy', (group.stereotype ?? property[2]) !== undefined);
       } else if (arrowWidthKey.test(key)) {
         this.assignLegacyArrowWidth(key, value, at, (group.stereotype ?? property[2]) !== undefined);
+      } else if (!role && legacyArrowColorKey.test(key)) {
+        this.assignLegacyArrowColor(key, value, origin, group.stereotype ?? property[2]);
       } else if (role) {
         this.assignLegacyAnnotationProperty(role, key, value, origin, at, (match[2] ?? property[2])?.trim());
       } else {
@@ -772,6 +785,7 @@ export class TextPageStyles {
         }
       }
     }
+    this.resetScalarArrowDefaults();
     const exportOptions = Object.keys(this.svg).length ? { ...sizing, svg: { ...sizing?.svg, ...this.svg } } : sizing;
     return {
       ...(this.rules.length && { styleRules: this.rules }),
@@ -1061,7 +1075,7 @@ export class TextPageStyles {
     }));
     if (field === 'horizontalalignment') {
       const style = this.messageAlignmentStyle(value, origin, 'css');
-      for (const scope of scopes) this.recordSequenceStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
+      for (const scope of scopes) this.recordRoleStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
       return;
     }
     if (fontProperty(field)) {
@@ -1077,8 +1091,8 @@ export class TextPageStyles {
           origin, 'Use role FontStyle bold, italic, plain or an integer weight from 100 through 900.');
       const style = { text: typography.text };
       for (const scope of scopes) {
-        this.recordSequenceStyle({ selector: { target: 'edge', labelPlacement: 'adjacent', ...scope }, style }, origin, origin);
-        this.recordSequenceStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
+        this.recordRoleStyle({ selector: { target: 'edge', labelPlacement: 'adjacent', ...scope }, style }, origin, origin);
+        this.recordRoleStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
       }
       return;
     }
@@ -1087,11 +1101,38 @@ export class TextPageStyles {
         'Use ArrowHeadColor or CSS HeadColor on graph arrows; sequence and timing use their own line paints.');
       return;
     }
-    const parsed = ['linecolor', 'linethickness', 'linestyle'].includes(field) ? annotationFramePaint(field, value) : undefined;
-    if (!parsed) {
+    if (!['linecolor', 'linethickness', 'linestyle'].includes(field)) {
       this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`, origin);
       return;
     }
+    const paint = this.readArrowPaint(field, value, origin);
+    if (!paint) return;
+    for (const scope of scopes) this.recordArrowPaint(scope, paint, origin);
+  }
+
+  /** PlantUML “Skinparam command” and “Change arrow color”. Keep
+   * legacy declarations in their source order with the stylesheet.
+   * The Sequence and Activity names restrict their consumers.
+   * https://plantuml.com/skinparam
+   * https://plantuml.com/sequence-diagram */
+  private assignLegacyArrowColor(key: string, value: string, origin: SourceLocation, stereotype?: string): void {
+    const families: readonly (DiagramType | undefined)[] | undefined = key === 'arrowcolor' ? [undefined]
+      : key === 'sequencearrowcolor' ? ['sequence'] : key === 'activityarrowcolor' ? diagramScopes.activitydiagram : undefined;
+    if (!families || stereotype === '') {
+      this.warning(`Unregistered skinparam ${key}${stereotype === '' ? '<<>>' : ''} is accepted without an implemented effect.`, origin);
+      return;
+    }
+    const paint = this.readArrowPaint('linecolor', value, origin);
+    if (!paint) return;
+    for (const diagram of families) this.recordArrowPaint({
+      cascade: 'source-order', ...(diagram && { diagram }),
+      ...(stereotype !== undefined && { stereotype: stereotype.trim() }),
+    }, paint, origin);
+  }
+
+  private readArrowPaint(field: string, value: string, origin: SourceLocation) {
+    const parsed = annotationFramePaint(field, value);
+    if (!parsed) return;
     if ('error' in parsed) {
       if (parsed.error === 'unsupported' && field === 'linecolor' && /^#?\?/.test(value)) {
         this.error = { ...this.syntax('Conditional stroke colors are admitted by pinned native syntax but fail during rendering.', origin,
@@ -1105,19 +1146,39 @@ export class TextPageStyles {
     }
     if (parsed.warning) this.warning(parsed.warning, origin, field === 'linecolor'
       ? 'Use two valid colors separated by -, |, / or \\.' : undefined);
-    // PlantUML “Color gradient” defines the four separators. In the
-    // Sequence dialect the first stop paints the shaft and the visible
-    // gradient paints the endpoint. Canonical JSON can paint either.
-    // https://plantuml.com/color
-    const { strokeGradient, ...pen } = parsed.style;
-    const style = strokeGradient ? { ...pen, strokeGradient: null, headGradient: strokeGradient } : pen;
-    for (const scope of scopes) {
-      this.recordSequenceStyle({ selector: { target: 'edge', ...scope }, style }, origin, origin);
-      this.recordSequenceStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
+    return parsed.style;
+  }
+
+  /** PlantUML “Color gradient” defines the four separators. Sequence
+   * uses its first stop on the shaft and the gradient on the head.
+   * Structural shafts retain both stops.
+   * https://plantuml.com/color */
+  private recordArrowPaint(scope: Omit<StyleSelector, 'target'>, paint: FrameStyle, origin: SourceLocation): void {
+    const style = paint.strokeGradient && this.options.sequence
+      ? { ...paint, strokeGradient: null, headGradient: paint.strokeGradient } : paint;
+    this.recordRoleStyle({ selector: { target: 'edge', ...scope }, style }, origin, origin);
+    this.recordRoleStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
+  }
+
+  private resetScalarArrowDefaults(): void {
+    const entries = this.rules.map((rule, index) => ({ rule, path: 'styleRules.' + index }))
+      .filter(({ rule }) => rule.selector.target === 'edge' || rule.selector.target === 'message');
+    const hasGradient = entries.some(({ rule: { style } }) =>
+      ('strokeGradient' in style && style.strokeGradient) || ('headGradient' in style && style.headGradient));
+    if (!hasGradient) return;
+    for (const { rule, path } of entries) {
+      const style = rule.style;
+      if (!('color' in style) || style.color === undefined || ('strokeGradient' in style && style.strokeGradient) ||
+          ('headGradient' in style && style.headGradient)) continue;
+      const clearHead = this.options.sequence && { headGradient: null };
+      rule.style = { ...style, strokeGradient: null, ...clearHead };
+      const at = this.map[path + '.style.color'] ?? this.map[path]!;
+      this.map[path + '.style.strokeGradient'] = at;
+      if (clearHead) this.map[path + '.style.headGradient'] = at;
     }
   }
 
-  private recordSequenceStyle(rule: StyleRule, location: SourceLocation, valueLocation: SourceLocation): StyleRule {
+  private recordRoleStyle(rule: StyleRule, location: SourceLocation, valueLocation: SourceLocation): StyleRule {
     const path = this.recordRule(rule, location);
     for (const name of Object.keys(rule.style)) this.map[`${path}.style.${name}`] = location;
     if ('text' in rule.style && rule.style.text) for (const name of Object.keys(rule.style.text))
@@ -1136,7 +1197,7 @@ export class TextPageStyles {
       ? this.readTypography(field, value, location, skin) : annotationAlignment(value);
     if (parsed) {
       if (parsed.warning) this.warning(parsed.warning, location);
-      const rules = scopes.map(scope => this.recordSequenceStyle({ selector: { target, cascade: 'source-order', ...scope },
+      const rules = scopes.map(scope => this.recordRoleStyle({ selector: { target, cascade: 'source-order', ...scope },
         style: { text: parsed.text } }, location, valueLocation));
       if (parsed.overflow) this.overflowingFontSizes.set(location, rules);
     }
@@ -1159,8 +1220,8 @@ export class TextPageStyles {
       return;
     }
     for (const scope of scopes) {
-      this.recordSequenceStyle({ selector: { target: 'divider-frame', cascade: 'source-order', ...scope }, style: parsed.style }, location, valueLocation);
-      if (parsed.style.background !== undefined) this.recordSequenceStyle({ selector: { target: 'divider-fill', cascade: 'source-order', ...scope },
+      this.recordRoleStyle({ selector: { target: 'divider-frame', cascade: 'source-order', ...scope }, style: parsed.style }, location, valueLocation);
+      if (parsed.style.background !== undefined) this.recordRoleStyle({ selector: { target: 'divider-fill', cascade: 'source-order', ...scope },
         style: { background: parsed.style.background } }, location, valueLocation);
     }
   }
@@ -1190,7 +1251,7 @@ export class TextPageStyles {
       const selector = { cascade: 'source-order' as const, ...scope };
       const rule: StyleRule = isExecution ? { selector: { ...selector, target: 'execution' }, style: parsed.style }
         : { selector: { ...selector, target: role === 'lifeline' ? 'lifeline' : 'lifeline-delay' }, style: scalarStroke };
-      this.recordSequenceStyle(rule, location, valueLocation);
+      this.recordRoleStyle(rule, location, valueLocation);
     }
   }
 

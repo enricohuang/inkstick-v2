@@ -22,26 +22,14 @@ function* messages(events: readonly SequenceEventInput[], parent = 'events'): Ge
  * pen precedence over gradient rules. Record the reset in the model
  * even if a stylesheet declaration appears later in the document.
  * https://plantuml.com/sequence-diagram */
-function clearScalarGradientInheritance(rules: StyleRule[], rows: readonly SourceMessageRow[],
-  map: SourceMap): void {
-  const resets = { strokeGradient: null, headGradient: null };
-  function mark(path: string) {
+function clearInlineSequenceGradients(rows: readonly SourceMessageRow[], map: SourceMap): void {
+  for (const { event, path } of rows) {
+    if (event.style?.color === undefined) continue;
+    event.style = { ...event.style, strokeGradient: null, headGradient: null };
     const origin = map[path + '.style.color'] ?? map[path];
-    if (!origin) return;
+    if (!origin) continue;
     map[path + '.style.strokeGradient'] = origin;
     map[path + '.style.headGradient'] = origin;
-  }
-  for (const [index, rule] of rules.entries()) {
-    const { selector, style } = rule;
-    if ((selector.target === 'edge' || selector.target === 'message') && 'color' in style && style.color !== undefined &&
-        !('headGradient' in style && style.headGradient) && !('strokeGradient' in style && style.strokeGradient)) {
-      rule.style = { ...style, ...resets };
-      mark('styleRules.' + index);
-    }
-  }
-  for (const { event, path } of rows) if (event.style?.color !== undefined) {
-    event.style = { ...event.style, ...resets };
-    mark(path);
   }
 }
 
@@ -63,7 +51,7 @@ export function lowerSequenceMessageStyles(
     (('headGradient' in style && style.headGradient) || ('strokeGradient' in style && style.strokeGradient)));
   if (!classRules && !gradients) return;
   const rows = [...messages(input.events)];
-  if (gradients) clearScalarGradientInheritance(rules, rows, map);
+  if (gradients) clearInlineSequenceGradients(rows, map);
   if (!classRules) return;
   const withClasses = rows.filter(({ event }) => event.styleClasses?.length);
   if (!withClasses.length) return;

@@ -1126,6 +1126,14 @@ head with a gradient and the shaft with the first color. Write a literal
 Run `npm run examples -- sequence-message-gradients-source`.
 [Compact Sequence gradients](../examples/sequence-message-gradients-source.ink) · [PlantUML gradient color syntax](https://plantuml.com/color)
 
+Use `skinparam ArrowColor` for the compact arrow default. A two-color
+value paints the full shaft in Class diagrams and the endpoint in
+Sequence diagrams. Use `skinparam SequenceArrowColor` to scope the
+default to Sequence. Legacy arrow colors and CSS line colors follow
+their written declaration order.
+Run `npm run examples -- legacy-arrow-color-class legacy-arrow-color-sequence`.
+[Class arrow defaults](../examples/legacy-arrow-color-class.ink) · [Sequence arrow defaults](../examples/legacy-arrow-color-sequence.ink) · [PlantUML Skinparam](https://plantuml.com/skinparam)
+
 Use `skinparam sequenceMessageAlign left`, `center`, `right` or `direction`
 for compact Sequence captions. `direction` follows the sending end.
 Arrow CSS `HorizontalAlignment reverseDirection` follows the receiving end.

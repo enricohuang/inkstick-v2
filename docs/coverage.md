@@ -513,6 +513,9 @@ while preserving the occurrence geometry.
 [Compact Sequence gradient source](../examples/sequence-message-gradients-source.ink)
 uses the first CSS line color for the shaft and both stops for endpoint glyphs.
 A literal inline color resets both gradient paints.
+Legacy [Class ArrowColor](../examples/legacy-arrow-color-class.ink) and
+[Sequence ArrowColor](../examples/legacy-arrow-color-sequence.ink) follow
+authored order and retain their diagram-specific gradient placement.
 [Compact Sequence alignment](../examples/sequence-caption-alignment-source.ink)
 lowers legacy and arrow CSS alignment to located message rules.
 [Sequence caption spans](../examples/sequence-caption-spans.json)
