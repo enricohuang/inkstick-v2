@@ -191,7 +191,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       if (target === undefined) return fail('A URL directive needs an earlier participant declaration or reference.',
         'Declare or reference this participant before setting its URL.', { location: url.targetAt });
       nodes[target]!.link = url.link;
-      sourceMap[`participants.${target}.link`] = url.linkAt;
+      pageStyles.bindHyperlink(`participants.${target}.link`, url.link, url.linkAt);
       continue;
     }
     const uml = !match ? readUmlEditionDeclaration(line, location, lines, sourceMap) : undefined;
@@ -259,6 +259,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const tail = line.slice(parsed.end).trimStart();
         if (tail) return fail(tail.startsWith('[[') ? 'A participant has two element links.' : `Unexpected text "${tail}".`,
           'Supply one URL after the participant name or alias.', { location: at(line.length - tail.length) });
+        pageStyles.noteHyperlink();
       }
       const caption = labelToken === undefined ? undefined : readInlineDisplay(labelToken, labelAt, true);
       const id = fields.alias ?? fields.name ?? participantId(sourceIdentity(labelToken!));
@@ -268,7 +269,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         if (caption) setParticipantCaption(created, caption);
         if (parsed && opening !== undefined) {
           nodes[created]!.link = parsed.link;
-          sourceMap[`participants.${created}.link`] = at(opening);
+          pageStyles.bindHyperlink(`participants.${created}.link`, parsed.link, at(opening));
         }
       } else if (parsed) {
         // A declaration moves an existing Lifeline without replacing its
@@ -430,7 +431,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }, location);
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
-      if (messageLink) sourceMap[`${key}.link`] = messageLink.location;
+      if (messageLink) pageStyles.bindHyperlink(`${key}.link`, messageLink.link, messageLink.location);
       if (messageLabel) mapInlineDisplay(sourceMap, `${key}.label`, messageLabel);
       if (alignment) sourceMap[`${key}.style.text.alignment`] = alignment.location;
       continue;
@@ -468,6 +469,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       hint: 'Add an explicit end for each open visual block before appending more messages.',
     }, lines)));
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
+  pageStyles.finishSourceLinks();
   const order = [...participantOrder];
   reorderIndexedLocations(sourceMap, 'participants', order);
   const participants = order.map(index => nodes[index]!);

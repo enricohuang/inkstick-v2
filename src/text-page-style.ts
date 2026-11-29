@@ -5,6 +5,7 @@ import { annotationFontColor } from './text-foreground-paint.js';
 import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
+import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
 import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
@@ -26,7 +27,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
 const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
-const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline'];
+const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
 const linkSkin = new RegExp(String.raw`^skinparam(?:locked)?\s+(${linkSkinNames.join('|')})(?:<<([^<>]+)>>)?(?:\s+(.*))?$`, 'id');
 const svgInteractive = /^!pragma\s+svginteractive(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
@@ -143,12 +144,40 @@ export class TextPageStyles {
   private readonly border: TextPageBorder;
   private readonly svg: SvgExportOptions = {};
   private readonly linkOptions: HyperlinkOptions = {};
+  private readonly sourceHyperlinks = new Map<string, Hyperlink>();
+  private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
+  private topUrlOrigin?: SourceLocation;
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
     private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean } = {}) {
     this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
+  }
+
+  /** PlantUML “Specific SkinParameter for Link”, topurl. The compact
+   * reader captures the preceding base at its first owner clause,
+   * including an absolute URL, tooltip or admitted inactive port URL.
+   * Inline display markup inherits the final diagram-wide prefix.
+   * https://plantuml.com/link */
+  noteHyperlink(): void {
+    this.firstHyperlinkBase ??= { prefix: this.linkOptions.topUrl ?? '', at: this.topUrlOrigin };
+  }
+
+  bindHyperlink(path: string, link: Hyperlink, at: SourceLocation): void {
+    this.noteHyperlink();
+    this.sourceHyperlinks.set(path, link);
+    this.map[path] = at;
+  }
+
+  finishSourceLinks(): void {
+    const base = this.firstHyperlinkBase;
+    if (!base || this.linkOptions.topUrl === undefined) return;
+    for (const [path, link] of this.sourceHyperlinks) {
+      if (link.href === undefined || link.baseUrl !== undefined || hasHyperlinkScheme(link.href)) continue;
+      link.baseUrl = base.prefix;
+      this.map[path + '.baseUrl'] = base.at ?? this.map[path]!;
+    }
   }
 
   read(statement: string, location: SourceLocation): boolean {
@@ -260,6 +289,18 @@ export class TextPageStyles {
   private assignLegacyLinkProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
     switch (key) {
+      case 'topurl':
+        if (!supportedHyperlinkTarget(value)) this.error = {
+          ...this.syntax('This hyperlink base is not supported.', valueLocation, 'Use a passive URL or a relative document prefix.'),
+          code: 'text-unsupported',
+        };
+        else if (qualified) this.warning('Stereotype-qualified topurl has no native link navigation effect; use the global parameter.', location);
+        else {
+          this.linkOptions.topUrl = value;
+          this.topUrlOrigin = location;
+          this.map['linkOptions.topUrl'] = valueLocation;
+        }
+        return true;
       case 'svglinktarget':
         if (!SvgLinkTargetSchema.safeParse(value).success) this.error = this.syntax('Invalid SVG browsing-context target.', valueLocation,
           'Supply a nonempty context such as _top without control characters.');

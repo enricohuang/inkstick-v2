@@ -12,11 +12,14 @@ export class HyperlinkError extends Error {
   constructor(message: string, readonly offset: number, readonly hint: string) { super(message); }
 }
 
+export function hasHyperlinkScheme(target: string): boolean {
+  return /^[a-z][\w+.-]*:/i.test(target);
+}
+
 export function supportedHyperlinkTarget(href: string): boolean {
   const target = href.trim();
-  const hasScheme = /^[a-z][\w+.-]*:/i.test(target);
   return (!href || !!target) && !/[\u0000-\u001f\u007f]/.test(href) &&
-    (!hasScheme || /^(?:https?|mailto|ftp):/i.test(target) || /^latex:\/\/.+/i.test(target));
+    (!hasHyperlinkScheme(target) || /^(?:https?|mailto|ftp):/i.test(target) || /^latex:\/\/.+/i.test(target));
 }
 
 /** The base is a literal source snapshot. Absolute URLs retain the
@@ -24,7 +27,7 @@ export function supportedHyperlinkTarget(href: string): boolean {
  * https://plantuml.com/link */
 function composeTarget({ href, baseUrl }: { href?: string; baseUrl?: string }, topUrl?: string): string | undefined {
   const prefix = baseUrl ?? topUrl;
-  return href && prefix && !/^[a-z][\w+.-]*:/i.test(href) ? prefix + href : href;
+  return href && prefix && !hasHyperlinkScheme(href) ? prefix + href : href;
 }
 
 export function resolveHyperlinkTarget(link: Hyperlink, topUrl?: string): string | undefined {

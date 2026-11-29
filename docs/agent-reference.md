@@ -199,6 +199,15 @@ underline to `false` to clear it while keeping the inline destination.
 Run `npm run examples -- source-link-options`.
 [Source hyperlink settings](../examples/source-link-options.ink) · [PlantUML hyperlink skin parameters](https://plantuml.com/link) · [PlantUML SVG skin parameters](https://plantuml.com/svg)
 
+Set `skinparam topurl` before the first whole-element link to give
+relative owner links a shared prefix. The first whole-element clause
+captures the prefix in effect at that point. Inline captions use the
+final diagram-wide prefix. Run `npm run examples -- source-link-prefixes`
+to see both prefixes in the same drawing.
+The PlantUML 1.2026.8 SVG for this example uses the first prefix on all
+five links.
+[Source hyperlink prefixes](../examples/source-link-prefixes.ink) · [PlantUML topurl](https://plantuml.com/link)
+
 Use the same canonical `link` field on a graph node or relationship.
 A node link covers its drawing. A relationship link covers its route
 and captions. Inline captions can contain their own links, including

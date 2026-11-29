@@ -115,6 +115,7 @@ const examples = new Map([
   ['linked-ports', 'linked-ports.json'],
   ['hyperlink-options', 'hyperlink-options.json'],
   ['source-link-options', 'source-link-options.ink'],
+  ['source-link-prefixes', 'source-link-prefixes.ink'],
   ['linked-sequence-view', 'linked-sequence-view.json'],
   ['sequence-participant-urls', 'sequence-participant-urls.ink'],
   ['sequence-message-urls', 'sequence-message-urls.ink'],

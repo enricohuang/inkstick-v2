@@ -417,6 +417,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         const identity = sourceIdentity(url.target);
         const id = sourceNames.get(identity) ?? identity;
         if (portNames.has(id)) {
+          pageStyles.noteHyperlink();
           diagnostics.push(withSourceContext({
             severity: 'warning', code: 'text-notation-noop', path: '$', location: url.linkAt,
             message: 'Port URL directives have no native hyperlink effect.',
@@ -432,7 +433,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         // source order, including the origin of its current link.
         // https://plantuml.com/link
         nodes[target]!.link = url.link;
-        sourceMap[`nodes.${target}.link`] = url.linkAt;
+        pageStyles.bindHyperlink(`nodes.${target}.link`, url.link, url.linkAt);
         continue;
       }
     }
@@ -554,11 +555,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // metadata and paint warnings, at the original opening bracket.
       // https://plantuml.com/deployment-diagram#port-port-portin-portout
       // https://plantuml.com/link
-      if (port.metadata.hyperlinkAt) diagnostics.push(withSourceContext({
-        severity: 'warning', code: 'text-port-paint-noop', path: '$', location: port.metadata.hyperlinkAt,
-        message: 'Port declaration URLs have no native hyperlink effect.',
-        hint: 'Use canonical port.link to create a clickable boundary port.',
-      }, lines));
+      if (port.metadata.hyperlinkAt) {
+        pageStyles.noteHyperlink();
+        diagnostics.push(withSourceContext({
+          severity: 'warning', code: 'text-port-paint-noop', path: '$', location: port.metadata.hyperlinkAt,
+          message: 'Port declaration URLs have no native hyperlink effect.',
+          hint: 'Use canonical port.link to create a clickable boundary port.',
+        }, lines));
+      }
       continue;
     }
 
@@ -570,7 +574,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const bindElementLink = (index: number) => {
       if (!elementUrl) return;
       nodes[index]!.link = elementUrl.link;
-      sourceMap[`nodes.${index}.link`] = elementUrl.location;
+      pageStyles.bindHyperlink(`nodes.${index}.link`, elementUrl.link, elementUrl.location);
     };
     const redeclaration = (id: string, previous: NodeKind | 'json', at: SourceLocation) => fail(
       `This declaration cannot replace the earlier ${previous} identity of "${id}".`,
@@ -926,7 +930,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (caption) mapStructuralDisplay(sourceMap, `${key}.label`, caption.label);
       else if (labelAt) sourceMap[`${key}.label`] = labelAt;
       if (relationshipUrl) {
-        sourceMap[`${key}.link`] = relationshipUrl.at;
+        pageStyles.bindHyperlink(`${key}.link`, relationshipUrl.link, relationshipUrl.at);
         // PlantUML “Using Hyperlinks”, Links in arrow (or Hyperlinks in
         // link or connection). Class and Object use the native URL
         // suffix. The other readers use the canonical Inkstick link.
@@ -1059,6 +1063,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     for (const { end, caption } of captions) assignStructuralEndCaption(edge, end, caption, displayOnly, `edges.${index}`, sourceMap);
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
+  pageStyles.finishSourceLinks();
   let orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
   if (provisionalEndpoints.size || nodes.some(node => node.objectNotation === 'json')) {
     const order = nodes.some(node => node.objectNotation === 'json')

@@ -189,6 +189,8 @@ suffixes and URL directives with a warning. Inline caption links stay active.
 relative prefix and SVG target, and style inline link text.
 [Source hyperlink settings](../examples/source-link-options.ink) lower
 the SVG browsing context, hyperlink ink and underline to the canonical options.
+[Source hyperlink prefixes](../examples/source-link-prefixes.ink)
+capture the first owner prefix and the final prefix for captions.
 [Graph nodes and relationships](../examples/linked-class-view.json)
 can carry owner links on their measured drawings and captions.
 Component and Composite Structure support assembly connectors with compact
