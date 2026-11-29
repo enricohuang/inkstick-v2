@@ -844,9 +844,9 @@ export class TextPageStyles {
       else if (!arrow.mixed || arrow.stereotypes?.length) this.recordArrowWidth(value, origin, 'css', families, arrow.stereotypes);
       return;
     }
-    if (arrow?.explicit && arrow.families?.length === 1 && arrow.families[0] === 'sequence') {
+    if (arrow?.explicit) {
       if (!arrow.mixed || arrow.stereotypes?.length)
-        this.assignSequenceArrowCss(field, key, value, { ...location, column: declarationColumn }, arrow.stereotypes);
+        this.assignArrowCss(field, key, value, { ...location, column: declarationColumn }, arrow);
       return;
     }
     const sequenceRole = names.find((name): name is SequenceCssRole => sequenceCssRoles.some(role => role === name));
@@ -1068,14 +1068,26 @@ export class TextPageStyles {
    * targets. The Arrow selector shares scalar paint with relationship
    * lines. Only a message uses end-relative caption alignment.
    * https://plantuml.com/style-evolution */
-  private assignSequenceArrowCss(field: string, key: string, value: string, origin: SourceLocation, stereotypes?: string[]): void {
-    const scopes = (stereotypes ?? [undefined]).map(stereotype => ({
-      diagram: 'sequence' as const, cascade: 'source-order' as const,
-      ...(stereotype !== undefined && { stereotype, stereotypePriority: 'first' as const }),
-    }));
+  private assignArrowCss(field: string, key: string, value: string, origin: SourceLocation, selector: PartCssScope): void {
+    const scopes: Omit<StyleSelector, 'target'>[] = (selector.families ?? [undefined]).flatMap(diagram =>
+      (selector.stereotypes ?? [undefined]).map(stereotype => ({
+        cascade: 'source-order',
+        ...(diagram === 'object' ? { diagram: 'class', kind: 'object' } : diagram && { diagram }),
+        ...(stereotype !== undefined && {
+          stereotype, stereotypePriority: 'first',
+          ...(!diagram && { excludeKinds: ['initial', 'final', 'choice'] }),
+        }),
+      })));
     if (field === 'horizontalalignment') {
+      const messageScopes = scopes.filter(scope => !scope.diagram || scope.diagram === 'sequence');
+      if (!messageScopes.length) {
+        this.warning('This alignment declaration has no native effect on the selected text parts.', origin,
+          'Use HorizontalAlignment on prose, participants, notes, sequence arrows, groupHeader, reference or document captions.');
+        return;
+      }
       const style = this.messageAlignmentStyle(value, origin, 'css');
-      for (const scope of scopes) this.recordRoleStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
+      for (const scope of messageScopes)
+        this.recordRoleStyle({ selector: { target: 'message', ...scope, diagram: 'sequence' }, style }, origin, origin);
       return;
     }
     if (fontProperty(field)) {
@@ -1096,7 +1108,7 @@ export class TextPageStyles {
       }
       return;
     }
-    if (field === 'headcolor') {
+    if (field === 'headcolor' && (this.options.sequence || selector.families?.includes('timing'))) {
       this.warning('Arrow head color has no native effect in this diagram dialect.', origin,
         'Use ArrowHeadColor or CSS HeadColor on graph arrows; sequence and timing use their own line paints.');
       return;

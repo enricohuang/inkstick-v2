@@ -82,6 +82,13 @@ for independent glyph paint or pass `null` to select the scalar color.
 Run `npm run examples -- graph-relationship-gradients`.
 [Graph relationship gradients](../examples/graph-relationship-gradients.json) · [SVG 2 linear gradients](https://www.w3.org/TR/SVG2/pservers.html#LinearGradients)
 
+Use an `Arrow` block in compact CSS to paint relationship shafts and
+captions. Nest it under `classDiagram` for the Class, Package, Profile
+and Composite Structure scope. An unqualified `Arrow` supplies shared
+defaults for graph relationships and Sequence messages.
+Run `npm run examples -- graph-arrow-css`.
+[Class Arrow stylesheet](../examples/graph-arrow-css.ink) · [PlantUML style selectors](https://plantuml.com/style-evolution)
+
 Use `type: "object"` with `kind: "object"` nodes for Object diagrams.
 Give the instance a stable ID and optional label such as `cart : Cart`.
 Write slot captions in `attributes` and connect ordinary instances by `link`.
