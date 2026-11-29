@@ -1,9 +1,21 @@
 import { colorHex } from './colors.js';
 import type { Spot, Stereotype } from './model.js';
 
-interface ParticipantStereotype {
+export interface ParticipantStereotype {
   label: Stereotype;
+  angleLabel?: Stereotype;
   column: number;
+}
+
+export function participantStereotypeLabels(groups: readonly ParticipantStereotype[], angle: boolean): Stereotype[] {
+  return groups.map(group => angle ? group.angleLabel ?? group.label : group.label);
+}
+
+function angleDisplay(name: string, authored: string, extraAngle: boolean): Stereotype | undefined {
+  // Preserve the authored closing angle run without wrapping it a
+  // second time. Other angle labels retain the spelling inside << >>.
+  if (extraAngle) return { name, label: `<<${authored}>>>`, delimiters: 'none' };
+  return name === authored ? undefined : { name, label: authored };
 }
 
 interface ParticipantSpot {
@@ -59,12 +71,18 @@ export function readParticipantStereotypes(line: string, start: number):
       // A later spot replaces the circle. Captions and their source
       // locations stay in group order, including captions from earlier spots.
       spot = { marker: { label: prefix[1]!, color }, column };
-      const label = (prefix[3]! + trailingAngle).replace(/^ | $/g, '');
+      const caption = prefix[3]!;
+      const label = (caption + trailingAngle).replace(/^ | $/g, '');
       const name = label.trim();
-      if (name) groups.push({ label: label === name ? name : { name, label }, column });
+      if (name) groups.push({
+        label: label === name ? name : { name, label },
+        angleLabel: angleDisplay(name, caption, Boolean(trailingAngle)), column,
+      });
     } else {
-      const name = authored.replace(/^ | $/g, '') + trailingAngle;
-      groups.push({ label: name || { name }, column });
+      const name = (authored + trailingAngle).replace(/^ | $/g, '');
+      groups.push({
+        label: name || { name }, angleLabel: angleDisplay(name, authored, Boolean(trailingAngle)), column,
+      });
     }
   }
   if (groupCount === 1 && emptyColumn !== undefined) return {

@@ -747,6 +747,12 @@ declared earlier. Use `true` for guillemets. Run
 `npm run examples -- class-guillemets-source sequence-guillemets-source`.
 [Compact Class example](../examples/class-guillemets-source.ink) · [Compact Sequence example](../examples/sequence-guillemets-source.ink) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
 
+Sequence angle captions keep the authored padding in their canonical
+`label` field, with the stereotype identity stored in `name`. The caption
+uses the renderer's ordinary text measurement and wrapping.
+Run `npm run examples -- sequence-angle-padding-source`.
+[Compact angle caption example](../examples/sequence-angle-padding-source.ink)
+
 Write `participant Register <<ledger>> <<receiver>>` for stereotype
 captions in compact source. Place the groups before an `order` modifier
 or owner URL. Run `npm run examples -- sequence-participant-stereotypes-source`.

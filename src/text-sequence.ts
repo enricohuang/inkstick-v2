@@ -4,7 +4,7 @@ import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
 import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
 import { readActivationPaint } from './text-sequence-paints.js';
-import { readParticipantStereotypes } from './text-sequence-stereotypes.js';
+import { participantStereotypeLabels, readParticipantStereotypes, type ParticipantStereotype } from './text-sequence-stereotypes.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
@@ -60,7 +60,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const events: SequenceEventInput[] = [];
   const acrossNotes: SequenceNote[] = [];
   const frames: SourceFrame[] = [];
-  const sourceWarnings: Diagnostic[] = [];
+  const storedStereotypes = new Map<number, { groups: ParticipantStereotype[]; location: SourceLocation }>();
+  const sourceWarnings: (Diagnostic | ((angle: boolean) => Diagnostic | undefined))[] = [];
   const ids = new Map<string, number>();
   const reservedIds = new Set<string>();
   let explicitParticipant = false;
@@ -310,7 +311,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         ...(display.endColumn !== undefined && { endLocation: at(display.endColumn) }),
       });
       const spot = display.spot;
-      const stereotypes = display.groups.map(group => group.label);
+      const stereotypes = display.groups;
       const modifierColumn = line.length - line.slice(display.end).trimStart().length;
       const offset = sourceHyperlinkOpening(line.slice(modifierColumn), true);
       const opening = offset === undefined ? undefined : modifierColumn + offset;
@@ -359,18 +360,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           nodes[created]!.spot = spot.marker;
           sourceMap[`participants.${created}.spot`] = at(spot.column);
         }
-        if (stereotypes.length) {
-          nodes[created]!.stereotypes = stereotypes;
-          for (const [index, group] of display.groups.entries()) {
-            const path = `participants.${created}.stereotypes.${index}`;
-            sourceMap[path] = at(group.column);
-            if (typeof group.label !== 'string') {
-              const inner = at(group.column + 2);
-              sourceMap[path + '.name'] = inner;
-              if (group.label.label !== undefined) sourceMap[path + '.label'] = inner;
-            }
-          }
-        }
+        if (stereotypes.length) storedStereotypes.set(created, { groups: stereotypes, location });
         if (order !== undefined) {
           nodes[created]!.order = order;
           sourceMap[`participants.${created}.order`] = at(modifierColumn);
@@ -385,21 +375,27 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         // PlantUML “Declaring participant” and “Links in sequence diagram”.
         // https://plantuml.com/sequence-diagram
         // https://plantuml.com/link
-        const prior = nodes[ids.get(id)!]!;
+        const previous = ids.get(id)!;
+        const prior = nodes[previous]!;
+        const priorStereotypes = storedStereotypes.get(previous)?.groups ?? [];
         const changedLink = parsed && (prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip);
-        const changedStereotypes = stereotypes.length && JSON.stringify(stereotypes) !== JSON.stringify(prior.stereotypes);
         const changedSpot = spot && (spot.marker.label !== prior.spot?.label || spot.marker.color !== prior.spot?.color);
-        const changed = [caption && caption.text !== prior.label ? 'label' : undefined,
-          changedSpot ? 'spot' : undefined, changedStereotypes ? 'stereotypes' : undefined,
-          order !== undefined && order !== prior.order ? 'order' : undefined,
-          changedLink ? 'link' : undefined, kind !== prior.kind ? 'kind' : undefined].filter(Boolean);
-        if (changed.length) sourceWarnings.push(withSourceContext({
-          severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location,
-          message: `The first declaration of ${id} retains its ${changed.join(', ')}.`,
-          hint: spot || prior.spot || order !== undefined || prior.order !== undefined || stereotypes.length || prior.stereotypes?.length
-            ? 'Put the intended shape, caption and modifiers on the first declaration. Repeated declarations still move the participant and its box membership.'
-            : 'Set changed metadata in the first declaration, or update the URL with url of.',
-        }, lines));
+        sourceWarnings.push(angle => {
+          const changedStereotypes = stereotypes.length && JSON.stringify(participantStereotypeLabels(stereotypes, angle)) !==
+            JSON.stringify(participantStereotypeLabels(priorStereotypes, angle));
+          const changed = [caption && caption.text !== prior.label ? 'label' : undefined,
+            changedSpot ? 'spot' : undefined, changedStereotypes ? 'stereotypes' : undefined,
+            order !== undefined && order !== prior.order ? 'order' : undefined,
+            changedLink ? 'link' : undefined, kind !== prior.kind ? 'kind' : undefined].filter(Boolean);
+          if (!changed.length) return;
+          return withSourceContext({
+            severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location,
+            message: `The first declaration of ${id} retains its ${changed.join(', ')}.`,
+            hint: spot || prior.spot || order !== undefined || prior.order !== undefined || stereotypes.length || priorStereotypes.length
+              ? 'Put the intended shape, caption and modifiers on the first declaration. Repeated declarations still move the participant and its box membership.'
+              : 'Set changed metadata in the first declaration, or update the URL with url of.',
+          }, lines);
+        });
       }
       continue;
     }
@@ -698,13 +694,18 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
   const documentStyle = pageStyles.finish('sequence', annotations.fields, exportOptions);
+  const angleLabels = documentStyle.stereotypeDelimiters === 'angle';
   for (const frame of frames) endOperandExecutions(frame);
   if (sourceMap.executionOrder) sourceWarnings.unshift(withSourceContext({
     severity: 'warning', code: 'sequence-display-executions', path: 'executionOrder', location: sourceMap.executionOrder,
     message: 'Execution spans follow the displayed event order across fragment boundaries.',
     hint: 'This is execution-bar presentation; guards and conditional lifetime traces remain independent. Keep each operand balanced for branch-local executions.',
   }, lines));
-  const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, sourceWarnings, frames.reverse().map(({ event, path, location }) =>
+  const warnings = sourceWarnings.flatMap(warning => {
+    const resolved = typeof warning === 'function' ? warning(angleLabels) : warning;
+    return resolved ? [resolved] : [];
+  });
+  const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, warnings, frames.reverse().map(({ event, path, location }) =>
     withSourceContext({
       severity: 'warning', code: 'sequence-implicit-fragment-end', path, location,
       message: `The ${event.operator} fragment closes implicitly at the diagram end.`,
@@ -712,6 +713,22 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }, lines)));
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   pageStyles.finishSourceLinks();
+  // A later skinparam can change the display spelling of an earlier tag.
+  // Settle the labels and their field origins before reordering the roster.
+  for (const [participant, { groups, location }] of storedStereotypes) {
+    const labels = participantStereotypeLabels(groups, angleLabels);
+    nodes[participant]!.stereotypes = labels;
+    for (const [index, label] of labels.entries()) {
+      const path = `participants.${participant}.stereotypes.${index}`;
+      const at = { ...location, column: location.column + groups[index]!.column };
+      sourceMap[path] = at;
+      if (typeof label === 'string') continue;
+      const inner = { ...at, column: at.column + 2 };
+      sourceMap[path + '.name'] = inner;
+      if (label.label !== undefined) sourceMap[path + '.label'] = inner;
+      if (label.delimiters !== undefined) sourceMap[path + '.delimiters'] = at;
+    }
+  }
   const order = [...participantOrder];
   reorderIndexedLocations(sourceMap, 'participants', order);
   const participants = order.map(index => nodes[index]!);
