@@ -1616,6 +1616,16 @@
             "$ref": "#/$defs/__schema0"
           }
         },
+        "messageLabelAlignment": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "source",
+            "target"
+          ]
+        },
         "view": {
           "$ref": "#/$defs/SequenceView"
         },

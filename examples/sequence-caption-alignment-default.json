@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "messageLabelAlignment": "source",
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "events": [
+    { "type": "message", "id": "request", "from": "Desk", "to": "Tray", "label": "Verify the signed receipt" },
+    { "type": "page-break", "title": "Archive handoff" },
+    { "type": "message", "id": "reply", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Return the archived copy" },
+    { "type": "message", "id": "archive", "from": "Tray", "to": "Desk", "label": "Stamp as filed", "labelAlignment": "target", "labelPosition": "below" },
+    { "type": "message", "id": "sign", "from": "Tray", "to": "Desk", "label": "Register the seal", "style": { "text": { "alignment": "left" } } }
+  ]
+}

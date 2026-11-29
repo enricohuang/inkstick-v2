@@ -658,6 +658,7 @@ export const SequenceSchema = z.strictObject({
   type: z.literal('sequence'),
   participants: z.array(ParticipantSchema),
   events: z.array(SequenceEventSchema),
+  messageLabelAlignment: MessageLabelAlignmentSchema.optional(),
   view: SequenceViewSchema.optional(),
   lifetimePolicy: z.literal('display').optional(),
   executionOrder: z.literal('display').optional(),

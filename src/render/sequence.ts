@@ -886,7 +886,8 @@ function isDivider(row: SequenceLayout['rows'][number]): row is SequenceDividerR
   return row.event.type === 'divider';
 }
 
-function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetrics, renderer: RendererName): void {
+function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetrics, renderer: RendererName,
+  defaultPlacement: SequenceDiagram['messageLabelAlignment']): void {
   const byId = new Map(layout.lifelines.map(line => [line.participant.id, line]));
   const spansByParticipant = new Map<string, ExecutionSpan[]>();
   for (const span of layout.executions ?? []) {
@@ -957,7 +958,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     // Explicit row alignment retains its own anchor after the block moves.
     // https://plantuml.com/newline
     const opposite = self ? loopX : toX;
-    const placement = event.labelAlignment ?? event.style?.text?.alignment ?? 'center';
+    const placement = event.labelAlignment ?? event.style?.text?.alignment ?? defaultPlacement ?? 'center';
     const side = sequenceMessageCaptionPlacement(placement, fromX, opposite);
     const alignment = event.style?.text?.alignment ?? (placement === 'source' || placement === 'target' ? 'left' : side);
     const spanLeft = Math.min(fromX, opposite) + 8;
@@ -1062,7 +1063,7 @@ export function paintSequence(
           { color: 'blue', fill: 'solid', ...span.style }));
     });
     layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index));
-    drawRows(canvas, layout, text, renderer);
+    drawRows(canvas, layout, text, renderer, diagram.messageLabelAlignment);
     layout.durations?.forEach((duration, index) => drawSequenceDuration(canvas, duration, duration.index ?? index, renderer));
     for (const [participantIndex, line] of layout.lifelines.entries()) {
       const id = escapeXml(line.participant.id);

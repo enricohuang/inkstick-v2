@@ -1061,6 +1061,11 @@ ends when it points left or right. Set `style.text.alignment` independently
 to align shorter lines within the caption. Run `npm run examples -- sequence-caption-alignment`.
 [Sequence caption alignment](../examples/sequence-caption-alignment.json)
 
+Set `messageLabelAlignment` on the Sequence diagram for a shared
+caption placement. An individual message’s placement or text alignment
+takes priority. Run `npm run examples -- sequence-caption-alignment-default`.
+[Sequence caption alignment default](../examples/sequence-caption-alignment-default.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

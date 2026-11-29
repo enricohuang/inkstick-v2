@@ -487,6 +487,8 @@ place measured captions above or below the complete shaft across logical pages.
 apply the final response setting to reversed messages and their compact returns.
 [Sequence caption alignment](../examples/sequence-caption-alignment.json)
 places each measured caption relative to the shaft and aligns its lines separately.
+[Sequence caption alignment default](../examples/sequence-caption-alignment-default.json)
+sets shared physical or end-relative placement with per-message overrides.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.
