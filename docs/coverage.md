@@ -131,6 +131,8 @@ shows quoted aliases, nested contents and a typed Artifact.
 show the structural stencil and compact database with independent UML contents.
 [Flowchart database](../examples/flowchart-database.json)
 shows a cylinder between control-flow steps.
+[Database description source](../examples/database-description-source.ink)
+shows a graphical Database in a named Folder.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

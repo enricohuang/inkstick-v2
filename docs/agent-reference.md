@@ -234,6 +234,11 @@ provide visual placement and keep any nested UML identities intact.
 Run `npm run examples -- database-description-stencils flowchart-database`.
 [Database stencils example](../examples/database-description-stencils.json) · [Flowchart database example](../examples/flowchart-database.json) · [PlantUML deployment elements](https://plantuml.com/deployment-diagram)
 
+Write `database` with a plain or quoted name alongside a structural
+declaration to select the Database stencil. In a Sequence conversation
+it declares a participant. Run `npm run examples -- database-description-source`.
+[Database source example](../examples/database-description-source.ink) · [PlantUML declaring participants](https://plantuml.com/sequence-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a
