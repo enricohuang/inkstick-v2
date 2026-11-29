@@ -88,7 +88,9 @@ glyph paint and explicit marker suppression with the semantic ends retained.
 [Compact graph endpoint colors](../examples/graph-head-color-source.ink)
 demonstrate source-ordered `HeadColor` and `ArrowHeadColor`.
 [Graph relationship classes](../examples/graph-relationship-classes.ink)
-show ordered source style groups, scoped head paint and whole-link URLs.'
+show ordered source style groups, scoped head paint and whole-link URLs.
+[Graph qualified shaft styles](../examples/graph-qualified-shafts.ink)
+show source-time capture of shaft colors, width and dash patterns.'
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,

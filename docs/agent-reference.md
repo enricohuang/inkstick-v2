@@ -102,6 +102,13 @@ matching style group in that order wins. The model keeps the groups in
 Run `npm run examples -- graph-relationship-classes`.
 [Graph relationship classes](../examples/graph-relationship-classes.ink) · [PlantUML user-defined style targets](https://plantuml.com/style-evolution)
 
+Qualified `Arrow` blocks apply preceding `LineColor`, `LineThickness` and
+`LineStyle` declarations to a tagged relationship. The first matching group
+wins each shared property. Later groups can add properties the first group
+leaves unspecified. Unqualified defaults apply across the whole sheet.
+Run `npm run examples -- graph-qualified-shafts`.
+[Graph qualified shaft styles](../examples/graph-qualified-shafts.ink)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

@@ -80,6 +80,7 @@ const exampleEntries = [
   ['graph-endpoint-colors', 'graph-endpoint-colors.json'],
   ['graph-head-color-source', 'graph-head-color-source.ink'],
   ['graph-relationship-classes', 'graph-relationship-classes.ink'],
+  ['graph-qualified-shafts', 'graph-qualified-shafts.ink'],
   ['graph-arrow-css', 'graph-arrow-css.ink'],
   ['registered-font-port', registeredPortExample],
   ['registered-font-classifier-source', registeredClassifierSourceExample],

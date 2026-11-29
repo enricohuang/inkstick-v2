@@ -12,6 +12,7 @@ import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.j
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
 import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from './text-link-style-classes.js';
+import { lowerLinkStyleSnapshots } from './text-link-style-snapshots.js';
 import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { containerKinds, umlPortOwners } from './registry.js';
@@ -1144,6 +1145,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const labels = classifierLabels.get(node);
       if (labels) applyClassifierLabels(node, index, labels.groups, labels.location, sourceMap, true);
     }
+  }
+  if (documentStyle.styleRules && edges.some(edge => edge.styleClasses?.length)) {
+    const issue = lowerLinkStyleSnapshots(documentStyle.styleRules,
+      edges.map((link, index) => ({ link, path: 'edges.' + index })),
+      { diagram: type, target: 'edge', ownerIds: orderedNodes.map(node => node.id) }, sourceMap, lines);
+    if (issue) return { ok: false, diagnostics: [...diagnostics, issue] };
   }
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
