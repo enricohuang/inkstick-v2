@@ -109,6 +109,14 @@ leaves unspecified. Unqualified defaults apply across the whole sheet.
 Run `npm run examples -- graph-qualified-shafts`.
 [Graph qualified shaft styles](../examples/graph-qualified-shafts.ink)
 
+Put a comma-separated bracket inside a compact graph arrow for one
+relationship's paint. For example, `-[#358367,dashed,thickness=3]->` uses
+green ink and a dashed shaft. `hidden` keeps the relationship in layout
+and suppresses the shaft and heads. Its caption remains visible. An
+explicit bracket color paints both shaft and head.
+Run `npm run examples -- graph-inline-shafts`.
+[Graph inline shaft options](../examples/graph-inline-shafts.ink) · [PlantUML Class diagram](https://plantuml.com/class-diagram)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

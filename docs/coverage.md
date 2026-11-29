@@ -90,7 +90,9 @@ demonstrate source-ordered `HeadColor` and `ArrowHeadColor`.
 [Graph relationship classes](../examples/graph-relationship-classes.ink)
 show ordered source style groups, scoped head paint and whole-link URLs.
 [Graph qualified shaft styles](../examples/graph-qualified-shafts.ink)
-show source-time capture of shaft colors, width and dash patterns.'
+show source-time capture of shaft colors, width and dash patterns.
+[Graph inline shaft options](../examples/graph-inline-shafts.ink) show
+bracketed color, line, width and hidden placement constraints.'
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,

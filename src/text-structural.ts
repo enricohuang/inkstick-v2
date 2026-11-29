@@ -9,7 +9,8 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import type { DiagramEdge, DiagramNode, GraphType, Hyperlink, NodeKind } from './model.js';
 import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
-import { classRelationship, plainClassArrow } from './text-class-edges.js';
+import { classArrowStart, classRelationship, plainClassArrow } from './text-class-edges.js';
+import { readGraphArrowOptions } from './text-graph-arrow-options.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
 import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from './text-link-style-classes.js';
 import { lowerLinkStyleSnapshots } from './text-link-style-snapshots.js';
@@ -58,6 +59,9 @@ const qualifiedRelationship = new RegExp(
   `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?(?:(?<rightQualifier>${qualifierCaptionPattern})\\s+)?` +
   `(?<right>${simpleEndpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'id',
 );
+const possibleArrowOptions = new RegExp('^' + endpoint + '\\s+' + classArrowStart + '(\\[)', 'd');
+const decoratedQualifierArrow = new RegExp('^' + simpleEndpoint + '\\s+' + qualifierCaptionPattern +
+  '\\s+(' + classArrowStart + '\\[)', 'd');
 const misplacedLinkClass = new RegExp('^' + endpoint + '\\s+' + plainClassArrow + '\\s+(?=<<)');
 const qualifierOpening = new RegExp(`^${simpleEndpoint}\\s+(?:${qualifiedArrow}\\s+)?(\\[)`, 'id');
 const implicitSequenceLinkEnd = new RegExp(`^${identifier}\\s*(?:${sequenceArrowToken})\\s*\\[\\[`);
@@ -852,7 +856,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const fields = tokens.groups!;
       const columns = tokens.indices!.groups!;
       const leftName = fields.left!;
-      const arrow = fields.arrow!;
+      const arrowOptions = readGraphArrowOptions(fields.arrow!);
+      const firstArrowColumn = location.column + columns.arrow![0];
+      if (arrowOptions && 'code' in arrowOptions) return fail(arrowOptions.message, arrowOptions.hint, {
+        code: arrowOptions.code, location: { ...location, column: firstArrowColumn + arrowOptions.offset },
+      });
+      const arrow = arrowOptions?.shape ?? fields.arrow!;
       const rightName = fields.right!;
       const leftData = dataEndpoint.exec(leftName)?.[1], rightData = dataEndpoint.exec(rightName)?.[1];
       const qualified = hasQualifiers(fields);
@@ -884,7 +893,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         ? readRelationshipCaption(fields.label, labelAt, !fields.leftCaption && !fields.rightCaption) : undefined;
       let label = caption?.label.text ?? fields.label?.replace(/^<<([^<>]+)>>$/, '«$1»');
       const start = { ...location, column: location.column + columns.left![0] };
-      const arrowLocation = { ...location, column: location.column + columns.arrow![0] };
+      const arrowLocation = { ...location, column: firstArrowColumn };
       const end = { ...location, column: location.column + columns.right![0] };
       if (leftData) dataAttachments.push({ id: leftData, at: start });
       if (rightData) dataAttachments.push({ id: rightData, at: end });
@@ -957,7 +966,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const edge: DiagramEdge = {
         from: reverse ? right : left,
         to: reverse ? left : right,
-        kind, ...(label !== undefined && { label }), ...(line && { style: { line } }), ...transition,
+        kind, ...(label !== undefined && { label }),
+        ...((line || arrowOptions) && { style: { ...(line && { line }), ...arrowOptions?.paint } }), ...transition,
         ...(labelDirection && { labelDirection }),
         ...(relationshipUrl && { link: relationshipUrl.link }),
         ...(classes && { styleClasses: classes.names }),
@@ -986,6 +996,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         for (const [index, offset] of classes.offsets.entries())
           sourceMap[`${key}.styleClasses.${index}`] = { ...location, column: location.column + offset };
       }
+      if (arrowOptions) {
+        sourceMap[key + '.style'] = arrowLocation;
+        if (line) sourceMap[key + '.style.line'] = arrowLocation;
+        for (const [field, offset] of Object.entries(arrowOptions.offsets))
+          sourceMap[key + '.style.' + field] = { ...location, column: firstArrowColumn + offset };
+      }
       if (caption) mapStructuralDisplay(sourceMap, `${key}.label`, caption.label);
       else if (labelAt) sourceMap[`${key}.label`] = labelAt;
       if (relationshipUrl) {
@@ -1006,6 +1022,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
+    const optionOpening = possibleArrowOptions.exec(value)?.indices?.[1];
+    if (optionOpening && value.indexOf(']', optionOpening[1]) < 0)
+      return fail('Unclosed arrow style options.', 'Close the arrow options with ].', {
+        location: { ...location, column: location.column + optionOpening[0] },
+      });
+    const qualification = decoratedQualifierArrow.exec(value)?.indices?.[1];
+    if (qualification) return fail('Malformed relationship decoration.',
+      'Use one documented head at each end, with one optional compact middle interface symbol.', {
+        location: { ...location, column: location.column + qualification[0] },
+      });
     const qualifier = qualifierOpening.exec(value)?.indices?.[1];
     if (qualifier) {
       return fail('Malformed qualifier caption or relationship.', 'Write brackets and a space between the caption and the relationship arrow.', {
@@ -1144,6 +1170,18 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     for (const [index, node] of orderedNodes.entries()) {
       const labels = classifierLabels.get(node);
       if (labels) applyClassifierLabels(node, index, labels.groups, labels.location, sourceMap, true);
+    }
+  }
+  if (documentStyle.styleRules?.some(({ selector, style }) => selector.target === 'edge' &&
+    (('strokeGradient' in style && style.strokeGradient) || ('headGradient' in style && style.headGradient)))) {
+    // A bracket color supplies both glyph and shaft ink. Keep the
+    // resets with the source color when the sheet contains gradients.
+    for (const [index, edge] of edges.entries()) {
+      if (!edge.style?.color) continue;
+      const path = 'edges.' + index + '.style.';
+      const origin = sourceMap[path + 'color'];
+      edge.style.strokeGradient = edge.style.headGradient = null;
+      if (origin) sourceMap[path + 'strokeGradient'] = sourceMap[path + 'headGradient'] = origin;
     }
   }
   if (documentStyle.styleRules && edges.some(edge => edge.styleClasses?.length)) {

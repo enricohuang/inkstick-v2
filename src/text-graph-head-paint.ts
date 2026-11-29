@@ -65,7 +65,8 @@ export class TextGraphHeadPaint {
         rank = order;
         selected = rule;
       }
-      if (!selected) continue;
+      // An explicit bracket color owns both shaft and head ink.
+      if (!selected || edge.style?.color !== undefined) continue;
       edge.style = { ...edge.style, ...selected.style };
       map[path + '.style.headColor'] = selected.origin;
       if (selected.style.headGradient) map[path + '.style.headGradient'] = selected.origin;
