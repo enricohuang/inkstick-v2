@@ -821,6 +821,13 @@ declaration to choose which width takes effect. A later skin width
 keeps the CSS dash pattern. Run `npm run examples -- root-link-decoration`.
 [Gate receipt example](../examples/root-link-decoration.ink) · [PlantUML link settings](https://plantuml.com/link)
 
+Write `skinparam hyperlinkColor<<review>>` or
+`skinparam hyperlinkUnderline<<review>>` for a stereotype-qualified
+Class or Object caption. Matching ignores case, and ordinary link
+settings still apply to other captions. Run
+`npm run examples -- qualified-link-skin`.
+[Counter guide example](../examples/qualified-link-skin.ink) · [PlantUML stereotype-qualified parameters](https://plantuml.com/skinparam)
+
 Compact source accepts the root `skinparam svgLinkTarget`,
 `hyperlinkColor`, and `hyperlinkUnderline` settings. Set the
 underline to `false` to clear it while keeping the inline destination.

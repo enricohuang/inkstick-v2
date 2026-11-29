@@ -316,7 +316,7 @@ export class TextPageStyles {
     if (link) {
       const value = link[3];
       if (value) this.assignLegacyLinkProperty(link[1]!.toLowerCase(), value, location,
-        { ...location, column: location.column + link.indices![3]![0] }, Boolean(link[2]));
+        { ...location, column: location.column + link.indices![3]![0] }, link[2]);
       else this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
       return true;
     }
@@ -534,18 +534,18 @@ export class TextPageStyles {
   /** PlantUML “Specific SkinParameter for Link” and the SVG guide's
    * “Specific Skin Parameters for SVG” define the legacy link defaults.
    * Root properties apply to the whole view. A stereotype qualifier
-   * keeps the property's value checks and suppresses its root binding.
+   * narrows caption paint to matching elements with the same value checks.
    * https://plantuml.com/link
    * https://plantuml.com/svg */
   private assignLegacyLinkProperty(key: string, value: string, location: SourceLocation,
-    valueLocation: SourceLocation, qualified: boolean): boolean {
+    valueLocation: SourceLocation, qualifier?: string): boolean {
     switch (key) {
       case 'topurl':
         if (!supportedHyperlinkTarget(value)) this.error = {
           ...this.syntax('This hyperlink base is not supported.', valueLocation, 'Use a passive URL or a relative document prefix.'),
           code: 'text-unsupported',
         };
-        else if (qualified) this.warning('Stereotype-qualified topurl has no native link navigation effect; use the global parameter.', location);
+        else if (qualifier !== undefined) this.warning('Stereotype-qualified topurl has no native link navigation effect; use the global parameter.', location);
         else {
           this.linkOptions.topUrl = value;
           this.topUrlOrigin = location;
@@ -555,7 +555,7 @@ export class TextPageStyles {
       case 'svglinktarget':
         if (!SvgLinkTargetSchema.safeParse(value).success) this.error = this.syntax('Invalid SVG browsing-context target.', valueLocation,
           'Supply a nonempty context such as _top without control characters.');
-        else if (qualified) this.warning('Stereotype-qualified svglinktarget has no native link navigation effect; use the global parameter.', location);
+        else if (qualifier !== undefined) this.warning('Stereotype-qualified svglinktarget has no native link navigation effect; use the global parameter.', location);
         else {
           this.linkOptions.target = value;
           this.map['linkOptions.target'] = valueLocation;
@@ -563,7 +563,9 @@ export class TextPageStyles {
         return true;
       case 'hyperlinkcolor': {
         const text = this.readHyperlinkText(value, valueLocation, 'skin');
-        if (text && !qualified) {
+        if (!text) return true;
+        if (qualifier !== undefined) this.recordQualifiedLinkText(qualifier, text, location, valueLocation);
+        else {
           this.linkOptions.color = text.hyperlinkColor;
           this.map['linkOptions.color'] = valueLocation;
           this.recordRoleStyle({ selector: { target: 'element', cascade: 'source-order' }, style: { text } }, location, valueLocation);
@@ -580,7 +582,9 @@ export class TextPageStyles {
           ...this.syntax('This hyperlink underline value is not implemented.', valueLocation, 'Use true, false or a width from 0 through 20.'),
           code: 'text-unsupported',
         };
-        else if (!qualified) {
+        else if (qualifier !== undefined)
+          this.recordQualifiedLinkText(qualifier, { hyperlinkUnderline: checked.data }, location, valueLocation);
+        else {
           this.linkOptions.underline = checked.data;
           this.map['linkOptions.underline'] = valueLocation;
           // A later global skin parameter takes the ordinary CSS width
@@ -598,6 +602,22 @@ export class TextPageStyles {
       }
       default: return false;
     }
+  }
+
+  /** PlantUML “Skinparam”, stereotypes in parameter names. The original
+   * qualifier remains a source caption selector. Apply it case-insensitively
+   * in the usual qualified cascade without changing global link settings.
+   * https://plantuml.com/skinparam */
+  private recordQualifiedLinkText(
+    qualifier: string, text: TextStyle, location: SourceLocation, valueLocation: SourceLocation,
+  ): void {
+    this.recordRoleStyle({
+      selector: {
+        target: 'element', cascade: 'source-order', stereotype: qualifier.trim() || qualifier,
+        stereotypeCase: 'insensitive', stereotypePriority: 'first',
+      },
+      style: { text },
+    }, location, valueLocation);
   }
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
@@ -867,7 +887,7 @@ export class TextPageStyles {
             !this.assignLegacyGraphFont(useCaseArrow ? 'arrowfontname' : key, value, origin, at, qualifier,
           useCaseArrow ? ['use-case'] : undefined) &&
             !this.assignSvgSkinProperty(key, value, at, qualifier !== undefined) &&
-            !this.assignLegacyLinkProperty(key, value, origin, at, qualifier !== undefined)) {
+            !this.assignLegacyLinkProperty(key, value, origin, at, qualifier)) {
           const flat = flatAnnotationProperty.exec(entry);
           if (!group.prefix && flat) this.readFlatAnnotationProperty(flat, entry.length, origin);
           else if (group.prefix || !this.assignLegacyPageProperty(key, value, origin, at, Boolean(property[2])))

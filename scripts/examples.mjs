@@ -217,6 +217,7 @@ const exampleEntries = [
   ['hyperlink-dash', 'hyperlink-dash.json'],
   ['source-link-decoration', 'source-link-decoration.ink'],
   ['root-link-decoration', 'root-link-decoration.ink'],
+  ['qualified-link-skin', 'qualified-link-skin.ink'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
