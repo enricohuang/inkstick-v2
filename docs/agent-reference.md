@@ -322,6 +322,13 @@ these stencils alongside structural Description elements. In Sequence source,
 Run `npm run examples -- people-robustness-description-source`.
 [Native stencil example](../examples/people-robustness-description-source.ink) · [PlantUML Deployment](https://plantuml.com/deployment-diagram) · [PlantUML Sequence participants](https://plantuml.com/sequence-diagram#declaring-participant)
 
+For a language-specific classifier box, set `classifierNotation` or use
+`diagram('class').classifier('protocol', id)`. Annotation and Protocol
+use Interface identity. Entity, Exception, Record, Dataclass, Struct,
+Metaclass and Stereotype use Class identity. An authored `spot` changes
+the derived mark. Build the preview with `npm run examples -- classifier-notations`.
+[Classifier notation example](../examples/classifier-notations.json) · [PlantUML Declarative element](https://plantuml.com/class-diagram#declarative-element) · [OMG UML 2.5.1 §§9.2 and 10.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

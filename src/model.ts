@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { classifierNotations } from './classifier-notations.js';
 import { descriptionShapes } from './description-shapes.js';
 export type { DescriptionShape } from './description-shapes.js';
 import { HyperlinkSchema, supportedHyperlinkTarget } from './hyperlinks.js';
@@ -120,6 +121,8 @@ export const NodeSchema = z.strictObject({
   abstract: z.boolean().optional(),
   interfaceNotation: z.literal('circle').optional(),
   classifierSymbol: z.literal('circle').optional(),
+  classifierNotation: z.enum(classifierNotations).optional(),
+  spot: z.lazy(() => SpotSchema).optional(),
   compactLabel: z.boolean().optional(),
   regionLayout: z.enum(['stacked', 'side-by-side']).optional(),
   descriptionShape: z.enum(descriptionShapes).optional(),

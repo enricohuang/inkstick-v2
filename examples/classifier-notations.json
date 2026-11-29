@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "class",
+  "seed": 59,
+  "nodes": [
+    { "id": "receipt", "kind": "class", "classifierNotation": "entity", "label": "Signed receipt",
+      "attributes": ["number: String"], "operations": ["validate(): Boolean"] },
+    { "id": "reviewer", "kind": "interface", "classifierNotation": "protocol", "label": "Receipt reviewer",
+      "operations": ["review(): Approval"] },
+    { "id": "approval", "kind": "class", "classifierNotation": "record", "label": "Recorded approval",
+      "spot": { "label": "V", "color": "#d7e4bb" }, "attributes": ["accepted: Boolean"] }
+  ],
+  "edges": [
+    { "from": "receipt", "to": "reviewer", "kind": "dependency", "label": "submits" },
+    { "from": "reviewer", "to": "approval", "kind": "dependency", "label": "returns" }
+  ]
+}

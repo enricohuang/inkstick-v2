@@ -1,3 +1,4 @@
+import { classifierNotationDefinitions } from './classifier-notations.js';
 import type { SourceLog } from './diagnostics.js';
 import { calendarTimeZone } from './calendar.js';
 import { transferAuthoring } from './authoring-context.js';
@@ -132,6 +133,13 @@ export function validateModel(input: unknown): ValidationResult {
     }
     if (nodes.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
     const nodePath = `nodes.${index}`;
+    if (node.classifierNotation) {
+      const required = classifierNotationDefinitions[node.classifierNotation].kind;
+      if (node.kind !== required || node.interfaceNotation === 'circle')
+        add('classifier-notation-owner', nodePath + '.classifierNotation',
+          `The ${node.classifierNotation} box notation requires a ${required} classifier.`,
+          'Use the classifier builder or its documented semantic kind; compact circles and unrelated UML elements use separate notation.');
+    }
     if (description) {
       const path = `${nodePath}.descriptionShape`;
       if (node.container && !description.nestable)

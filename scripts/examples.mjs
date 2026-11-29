@@ -181,6 +181,7 @@ const exampleEntries = [
   ['use-case-caption-metrics', 'use-case-caption-metrics.json'],
   ['collections-description-stencil', 'collections-description-stencil.json'],
   ['people-robustness-description-source', 'people-robustness-description-source.ink'],
+  ['classifier-notations', 'classifier-notations.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
   ['graph-explicit-directions', 'graph-explicit-directions.ink'],

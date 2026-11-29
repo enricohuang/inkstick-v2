@@ -1,3 +1,4 @@
+import { classifierSpot } from '../classifier-notations.js';
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
@@ -47,6 +48,8 @@ import {
 
 const Elk = createRequire(import.meta.url)('elkjs/lib/elk.bundled.js') as { new(): ELK };
 const classifierBlockKinds = new Set<DiagramNode['kind']>([...boxedClassifierKinds, 'part']);
+const classifierSpotDiameter = 22;
+const classifierSpotReserve = classifierSpotDiameter + 8;
 
 export interface PlacedNode {
   node: DiagramNode;
@@ -151,7 +154,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       stereotype: 'stereotype', metaclass: 'metaclass',
       device: 'device', 'execution-environment': 'executionEnvironment', artifact: 'artifact',
     };
-    const keyword = node.kind === 'datatype' && node.stereotype === 'primitive'
+    const keyword = node.classifierNotation || node.kind === 'datatype' && node.stereotype === 'primitive'
       ? undefined
       : keywords[node.kind];
     const authoredClassifierLabel = classifierBlockKinds.has(node.kind) && !node.objectNotation && node.stereotype !== undefined;
@@ -161,6 +164,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     const heading = (text: string) => ({ text, ...nameStyle });
     const classifier = classifierBlockKinds.has(node.kind);
     const useCase = node.kind === 'actor' || node.kind === 'usecase';
+    const captionLimit = useCase || node.classifierNotation ? 330 : 340;
     const styles = classifier && !text.terminal ? classifierTextStyles(node, diagramRules) : undefined;
     const nameText = styles?.['node-header'];
     const stereotypeText = styles?.['node-stereotype'];
@@ -179,8 +183,8 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
           return lines.map(text => ({ text, underline: false }));
         })
         : authoredClassifierLabel ? markers.map(text => ({ text, underline: false })) : markers.map(heading)),
-      ...(nameText ? measureStyledCaption(caption, 340, text, nameText, nameStyle) : classifier || useCase
-        ? measureCaptionRows(caption, useCase ? 330 : 340, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
+      ...(nameText ? measureStyledCaption(caption, captionLimit, text, nameText, nameStyle) : classifier || useCase
+        ? measureCaptionRows(caption, captionLimit, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
         : wrapMeasured(caption, node.kind === 'state' ? 330 : 340, text).map(heading)),
     ];
     if (node.jsonData) {
@@ -222,13 +226,14 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       const bounds = qualifiers.filter(q => q.side === side);
       return bounds.length ? bounds.reduce((space, q) => space + q[size] + 12, 24) : 0;
     };
+    const spotSpace = classifierSpot(node) ? classifierSpotReserve : 0;
     const width = Math.max(
       template ? template.width + 64 : 0,
       reserve('north', 'width') + (template?.width ?? 0),
       reserve('south', 'width'),
       node.kind === 'package' || node.kind === 'state' || node.kind === 'system' || component || node.kind === 'artifact' ||
         node.kind === 'part' || database || deployment ? 144 : 192,
-      ...header.map(line => (line.width ?? text.measure(line.text)) + 40),
+      ...header.map(line => (line.width ?? text.measure(line.text)) + 40 + spotSpace),
       ...compartments.flat().map(row => (row.width ?? text.measure(row.text)) + row.leadingWidth + 40),
     ) + decoration + (template ? templateOverhang : 0);
     const headerHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 22) + (template?.height ?? 0) + (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
@@ -657,10 +662,22 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
     }
     const bodyWidth = classifierBody(node).width;
     let headerTop = node.y + (node.template?.height ?? 0) + (database ? 32 : 11);
+    const spot = classifierSpot(node.node);
+    const headingLeft = node.x + (spot ? classifierSpotReserve : 0);
+    if (spot) {
+      const captionHeight = node.header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
+      const x = node.x + 15 + classifierSpotDiameter / 2;
+      const y = headerTop + Math.max(captionHeight, classifierSpotDiameter) / 2;
+      canvas.group(`data-classifier-spot="${escapeXml(node.node.id)}" data-spot-label="${escapeXml(spot.label)}"`, () => {
+        canvas.ellipse({ x, y }, classifierSpotDiameter, classifierSpotDiameter, node.node.id + ':spot', false,
+          { fill: spot.color, fillStyle: 'solid' });
+        canvas.text(spot.label, x, y - 9, 14);
+      });
+    }
     for (const row of node.header) {
       const { text, underline, italic, structured } = row;
-      if (row.appearance) drawStyledCaption(canvas, row, node.x + 20, node.x + bodyWidth - 20, headerTop, 'center', node.node.style?.background);
-      else canvas.text(text, node.x + bodyWidth / 2, headerTop, undefined, 'center', { italic, underline, structured });
+      if (row.appearance) drawStyledCaption(canvas, row, headingLeft + 20, node.x + bodyWidth - 20, headerTop, 'center', node.node.style?.background);
+      else canvas.text(text, (headingLeft + node.x + bodyWidth) / 2, headerTop, undefined, 'center', { italic, underline, structured });
       headerTop += row.height ?? LINE_HEIGHT;
     }
     if (node.jsonTable) drawJsonData(canvas, node, node.jsonTable);

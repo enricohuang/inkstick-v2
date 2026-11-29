@@ -6,6 +6,7 @@ import {
   type SequenceReferenceOptions, type Style,
   type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
+import { classifierNotationDefinitions, type ClassifierNotation } from './classifier-notations.js';
 import { defaultRelation } from './registry.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { jsonData } from './json-data.js';
@@ -28,6 +29,10 @@ export class GraphBuilder {
 
   class(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('class', id, label, options);
+  }
+
+  classifier(notation: ClassifierNotation, id: string, label = id, options: NodeOptions = {}): this {
+    return this.node(classifierNotationDefinitions[notation].kind, id, label, { ...options, classifierNotation: notation });
   }
 
   object(id: string, label = id, options: NodeOptions = {}): this {
