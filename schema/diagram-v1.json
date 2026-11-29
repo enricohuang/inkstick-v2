@@ -6058,6 +6058,9 @@
         "interactive": {
           "type": "boolean"
         },
+        "responsiveColorScheme": {
+          "type": "boolean"
+        },
         "textWidths": {
           "$ref": "#/$defs/TextWidths"
         }

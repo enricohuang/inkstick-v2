@@ -2,6 +2,7 @@ import { DOMParser, type Element } from '@xmldom/xmldom';
 import { colorHex } from '../colors.js';
 import { maxImageBytes } from '../image-metadata.js';
 import { isBrowserStyle } from './svg-browser-style.js';
+import { selectSvgAppearance } from './svg-appearance.js';
 
 export type Matrix = [number, number, number, number, number, number];
 export type Box = { x: number; y: number; width: number; height: number };
@@ -137,6 +138,7 @@ export function readStaticSvg(source: string): Element {
   const root = document.documentElement;
   if (!root || root.localName !== 'svg' || root.namespaceURI !== namespace)
     throw new Error('Scene input needs a complete SVG in the SVG namespace.');
+  selectSvgAppearance(root);
   for (const element of [root, ...Array.from(root.getElementsByTagName('*'))]) {
     if (element.namespaceURI !== namespace || ['foreignObject', 'animate', 'animateMotion', 'animateTransform', 'set', 'feImage'].includes(element.localName ?? ''))
       throw new Error('Scene input needs static SVG.');

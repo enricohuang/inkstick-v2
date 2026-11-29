@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { rendererNames, renderSvg } from '@inkstick/core';
+import { rendererNames, render, renderSvg } from '@inkstick/core';
 
 const profile = await mkdtemp(join(tmpdir(), 'inkstick-svg-browser.'));
 const executable = process.env.INKSTICK_BROWSER || 'google-chrome';
@@ -22,8 +22,18 @@ try {
     const [graph, sequence] = await Promise.all([svg('svg-graph-focus', renderer), svg('svg-sequence-follow', renderer)]);
     return `<section id="${renderer}-graph">${graph}</section><section id="${renderer}-sequence" class="scroll">${sequence}</section>`;
   }));
+  const cargo = JSON.parse(await readFile(new URL('../examples/responsive-colors.json', import.meta.url), 'utf8'));
+  const appearances = await Promise.all(rendererNames.map(async renderer => {
+    const fixed = { ...cargo, exportOptions: { svg: { responsiveColorScheme: false } } };
+    const [paired, light, dark] = await Promise.all([
+      render(cargo, { renderer }),
+      render({ ...fixed, colorScheme: 'light' }, { renderer }),
+      render({ ...fixed, colorScheme: 'dark' }, { renderer }),
+    ]);
+    return { renderer, paired, light, dark };
+  }));
   const page = join(profile, 'examples.html');
-  await writeFile(page, `<!doctype html><meta charset="utf-8"><style>body{margin:0}svg{display:block}.scroll{height:300px;width:760px;overflow:auto;border:2px solid}</style>${sections.join('')}`);
+  await writeFile(page, `<!doctype html><meta charset="utf-8"><style>body{margin:0}svg{display:block}.scroll{height:300px;width:760px;overflow:auto;border:2px solid}#appearance{position:fixed;inset:0;background:white}</style>${sections.join('')}<div id="appearance" hidden></div>`);
   const args = ['--headless', '--disable-gpu', '--disable-dev-shm-usage', '--disable-background-networking',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'];
   if (process.getuid?.() === 0) args.unshift('--no-sandbox');
@@ -116,6 +126,42 @@ try {
     await key(pin, 'Escape', 'Escape');
     assert.equal(await evaluate(selector => document.querySelector(selector).getAttribute('aria-pressed'), pin), 'false');
     console.log(`${renderer} graph focus and Sequence header scrolling passed.`);
+  }
+  // See the same upper-left region in the combined SVG and in a regular,
+  // independently measured render. Capture the larger outer bounds separately.
+  await evaluate(() => {
+    for (const section of document.querySelectorAll('body > section')) section.remove();
+  });
+  // One SVG per document view prevents unrelated standalone exports from
+  // resolving identically named gradient IDs in one another.
+  const show = svg => evaluate(async markup => {
+    const view = document.getElementById('appearance');
+    view.innerHTML = markup;
+    view.hidden = false;
+    await document.fonts.ready;
+  }, svg);
+  for (const { renderer, paired, light, dark } of appearances) {
+    for (const [scheme, expected] of [['light', light], ['dark', dark]]) {
+      await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+      await show(paired.svg);
+      await evaluate(nextPaint);
+      const active = await evaluate(() => {
+        const root = document.querySelector('#appearance > svg');
+        const visible = [...root.children].filter(node =>
+          node.hasAttribute('data-inkstick-color-scheme') && getComputedStyle(node).display !== 'none');
+        const { width, height } = root.getBoundingClientRect();
+        return { scenes: visible.map(node => node.getAttribute('data-inkstick-color-scheme')), width, height };
+      });
+      assert.deepEqual(active, { scenes: [scheme], width: paired.width, height: paired.height });
+      const clip = { x: 0, y: 0, width: expected.width, height: expected.height, scale: 1 };
+      const capture = () => command('Page.captureScreenshot', { format: 'png', clip });
+      const actualPixels = await capture();
+      await show(expected.svg);
+      await evaluate(nextPaint);
+      const control = await capture();
+      assert.equal(actualPixels.data === control.data, true, `${renderer} ${scheme} screenshots differ.`);
+      console.log(`${renderer} responsive ${scheme} viewport and browser screenshot matched.`);
+    }
   }
 } finally {
   socket?.close();

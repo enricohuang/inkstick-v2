@@ -47,6 +47,17 @@ Render the [ferry release example](../examples/source-media-colors.ink)
 with `inkstick render examples/source-media-colors.ink --dark-mode -o ferry.svg`.
 [PlantUML style syntax](https://plantuml.com/style-evolution) · [PlantUML dark media example](https://github.com/plantuml/plantuml/discussions/882) · [Media Queries Level 5 §12.5](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme)
 
+Set `exportOptions.svg.responsiveColorScheme` to `true` for a single SVG
+that follows the viewer's preferred color scheme. The renderer measures two
+complete appearances with the same canonical geometry inputs and seed.
+Their outer viewport uses the larger width and height from both renders.
+Use `image.responsive.light` and `image.responsive.dark` to inspect each
+measurement. `image.layout` and static exports use the root `colorScheme`
+fallback, which defaults to light. Editable metadata retains the flag and
+conditional style rules. Run `npm run examples -- responsive-colors`, then
+open the SVG and switch browser appearance to see the title resize.
+[Responsive cargo handoff](../examples/responsive-colors.json) · [Media Queries Level 5 §12.5](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme)
+
 Use an `element` rule for panel, outline and text colors shared across
 boxed classifiers. In compact source, a dark color stays beside its
 ordinary declaration in the cascade. A later `arrow` rule can keep

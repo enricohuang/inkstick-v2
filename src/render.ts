@@ -2,6 +2,7 @@ import { authoringMetadata } from './authoring-context.js';
 import { withSvgMetadata, type DiagramMetadata } from './image-metadata.js';
 import { GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
+import type { Diagram } from './model.js';
 import type { RenderOptions, RendererName } from './render/backend.js';
 import { renderGraph, type GraphLayout } from './render/graph.js';
 import { renderSequence, renderSequenceLayout, type SequenceLayout } from './render/sequence.js';
@@ -11,11 +12,12 @@ import { sequenceHasPageTemplates, sequencePageDiagram } from './sequence-pages.
 import { validate } from './compile.js';
 import { planExportPages, type PageGridLayout, type PageRenderResult } from './render/export-pages.js';
 import { layoutSequencePage } from './render/sequence-pages.js';
-import { pageExportCount, registerPageSources, renderPageFromResult, type PageExportSummary } from './render/page-sources.js';
+import { logicalPageSource, pageExportCount, registerPageSources, renderPageFromResult, type PageExportSummary } from './render/page-sources.js';
 import { sizeExport, type ExportLayout } from './render/export-size.js';
 import { svgToPng } from './render/png.js';
 import { describeDiagramSvg } from './render/svg-accessibility.js';
 import { applySvgHoverPaint } from './render/svg-hover.js';
+import { responsiveSvg, type ResponsiveAppearance } from './render/svg-appearance.js';
 
 export interface RenderResult {
   svg: string;
@@ -28,6 +30,7 @@ export interface RenderResult {
   export?: ExportLayout;
   pagination?: PageGridLayout;
   pageExports?: PageExportSummary;
+  responsive?: ResponsiveAppearance;
 }
 
 export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
@@ -38,6 +41,39 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
   const metadata: DiagramMetadata | undefined = options.metadata ? {
     version: 1, producer: 'inkstick', model: structuredClone(diagram), renderer, ...authoringMetadata(diagram),
   } : undefined;
+  if (diagram.exportOptions?.svg?.responsiveColorScheme) {
+    const fallback = diagram.colorScheme ?? 'light';
+    const [light, dark] = await Promise.all([
+      renderMeasuredScene({ ...diagram, colorScheme: 'light' }, options, renderer, diagnostics),
+      renderMeasuredScene({ ...diagram, colorScheme: 'dark' }, options, renderer, diagnostics),
+    ]);
+    const pages = diagram.exportOptions.pages;
+    const combine = (light: RenderResult, dark: RenderResult): RenderResult => {
+      const paired = responsiveSvg(light, dark, fallback);
+      return {
+        ...(fallback === 'dark' ? dark : light), ...paired,
+        svg: metadata ? withSvgMetadata(paired.svg, metadata) : paired.svg,
+        ...(pages && { pagination: planExportPages(paired.width, paired.height, pages) }),
+      };
+    };
+    const result = combine(light, dark);
+    const logicalCount = light.pageExports?.logicalCount;
+    // A break is an authored boundary shared by both layouts. Pair by
+    // logical page first so the physical tile offsets use common dimensions.
+    if (logicalCount !== dark.pageExports?.logicalCount)
+      throw new Error('Responsive appearances must retain the same logical page identities.');
+    if (logicalCount !== undefined) registerPageSources(result, logicalCount, index => {
+      const l = logicalPageSource(light, index), d = logicalPageSource(dark, index);
+      return { image: combine(l.image, d.image), logical: (fallback === 'dark' ? d : l).logical };
+    }, pages);
+    return result;
+  }
+  return renderMeasuredScene(diagram, options, renderer, diagnostics, metadata);
+}
+
+async function renderMeasuredScene(
+  diagram: Diagram, options: RenderOptions, renderer: RendererName, diagnostics: Diagnostic[], metadata?: DiagramMetadata,
+): Promise<RenderResult> {
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options);
   const sized = sizeExport(image, diagram.exportOptions);

@@ -36,6 +36,12 @@ export function registerPageSources(
   providers.set(image, { tilesPerPage, pages, render });
 }
 
+export function logicalPageSource(image: RenderResult, index: number): PageSource {
+  const provider = providers.get(image);
+  if (!provider) throw new Error('Logical page export requires a measured page source.');
+  return provider.render(index);
+}
+
 export function pageExportCount(image: RenderResult): number {
   return image.pageExports?.count ?? image.pagination?.count ?? 1;
 }

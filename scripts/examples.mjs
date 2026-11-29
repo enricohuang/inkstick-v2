@@ -212,6 +212,7 @@ const exampleEntries = [
   ['media-graph-heads', 'media-graph-heads.ink'],
   ['scoped-link-paint', 'scoped-link-paint.json'],
   ['source-link-colors', 'source-link-colors.ink'],
+  ['responsive-colors', 'responsive-colors.json'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],

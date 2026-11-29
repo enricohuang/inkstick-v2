@@ -305,6 +305,22 @@ exports measured paths for a standalone TeX file or an embedded picture.
 The [page background example](docs/page-backgrounds.md) sets shared literal
 or gradient paints from canonical JSON and compact source.
 
+## Responsive SVG colors
+
+Set `exportOptions.svg.responsiveColorScheme` to `true` to include each
+independently measured appearance in one SVG. Supporting browsers select
+light or dark using `prefers-color-scheme`. Root `colorScheme` supplies
+the static fallback. Both appearances fit the same outer viewport.
+
+```sh
+npm run examples -- responsive-colors
+```
+
+Open `output/gallery/responsive-colors-inkstick.svg` and switch browser
+appearance. The page paint and title size follow the selected scheme.
+The generated PNG uses the example’s dark fallback.
+[Cargo handoff model](examples/responsive-colors.json) · [Agent reference](docs/agent-reference.md) · [W3C Media Queries Level 5](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme)
+
 ## Attribution
 
 Inkstick follows the OMG UML metamodel and uses its normative machine-readable

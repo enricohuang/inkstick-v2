@@ -22,6 +22,7 @@ export { layoutGraph, type GraphLayout } from './render/graph.js';
 export { getRenderingBackend, rendererNames, type RendererName, type RenderOptions, type RenderingBackend } from './render/backend.js';
 export type { DocumentLayout } from './render/document.js';
 export { layoutSequence, type SequenceLayout, type SequencePageBoundary, type SequencePageWindow } from './render/sequence.js';
+export type { ResponsiveAppearance } from './render/svg-appearance.js';
 export { svgToPng } from './render/png.js';
 export { maxEpsPagePoints, svgEpsViewport, svgToEps, type EpsOptions, type EpsViewport } from './render/eps.js';
 export { iterateEpsDocuments, renderEps, type EpsRenderResult } from './render/eps-documents.js';

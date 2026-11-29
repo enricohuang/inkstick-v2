@@ -40,6 +40,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Conditional graph heads](../examples/media-graph-heads.ink) show captured ordinary and dark paint alongside a direct arrow color.
 [Scoped caption links](../examples/scoped-link-paint.json) show independent inline colors and underlines.
 [Compact link colors](../examples/source-link-colors.ink) select inline colors by role and scheme.
+[Responsive SVG colors](../examples/responsive-colors.json) pairs measured light and dark diagrams, with a shared viewport for the SVG and its static fallback.
 
 See the [Class inputs](../examples/class.json) and [rendering example](../examples/class-svg.mjs).
 

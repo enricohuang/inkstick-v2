@@ -6,12 +6,14 @@ import { withPngDensity } from './png-density.js';
 import { materializeSvgDimensions, svgPhysicalViewport } from './svg-viewport.js';
 import { cjkFontPaths } from './cjk-fonts.js';
 import { withRegisteredFontFiles } from './font-resources.js';
+import { staticSvgAppearance } from './svg-appearance.js';
 
 export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer {
   const scale = options.scale ?? 1;
   if (!Number.isFinite(scale) || scale <= 0 || scale > 8) {
     throw new RangeError('PNG scale must be greater than 0 and at most 8.');
   }
+  svg = staticSvgAppearance(svg);
   const { width, height } = svgPhysicalViewport(svg);
   // Bound the allocation before handing off to the rasterizer.
   const pixels = Math.ceil(width * scale) * Math.ceil(height * scale);

@@ -33,8 +33,9 @@ test('publishes SVG export options for diagrams and referenced document-set entr
   const schema = JSON.parse(await readFile(new URL(`../schema/${name}`, import.meta.url), 'utf8'));
   assert.equal(schema.$defs.ExportOptions.properties.svg.$ref, '#/$defs/SvgExportOptions');
   const properties = schema.$defs.SvgExportOptions.properties;
-  assert.deepEqual(Object.keys(properties), ['title', 'description', 'dimensionStyle', 'hoverColor', 'interactive', 'textWidths']);
+  assert.deepEqual(Object.keys(properties), ['title', 'description', 'dimensionStyle', 'hoverColor', 'interactive', 'responsiveColorScheme', 'textWidths']);
   assert.equal(properties.title.maxLength, 8000);
+  assert.equal(properties.responsiveColorScheme.type, 'boolean');
 });
 
 test('supplies root alternatives for the canonical drawing title and description', async () => {

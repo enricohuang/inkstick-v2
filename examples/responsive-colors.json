@@ -1,0 +1,32 @@
+{
+  "type": "class",
+  "title": "Night cargo handoff",
+  "description": "Dispatch assigns a driver. Open the depot card to review the loading instructions.",
+  "colorScheme": "dark",
+  "textFormat": "creole",
+  "exportOptions": { "svg": { "responsiveColorScheme": true } },
+  "styleRules": [
+    {
+      "selector": { "target": "page" },
+      "colorScheme": "light",
+      "style": { "background": { "kind": "linear-gradient", "from": "#f4f7fb", "to": "#e5edf8", "direction": "vertical" } }
+    },
+    {
+      "selector": { "target": "page" },
+      "colorScheme": "dark",
+      "style": { "background": { "kind": "linear-gradient", "from": "#1b2739", "to": "#26354c", "direction": "vertical" } }
+    },
+    {
+      "selector": { "target": "title" },
+      "colorScheme": "dark",
+      "style": { "text": { "size": 28, "color": "#e5edf8" } }
+    }
+  ],
+  "nodes": [
+    { "id": "Depot", "kind": "class", "label": "Depot [[https://example.org/cargo inspect checklist]]" },
+    { "id": "Driver", "kind": "class", "label": "Driver" }
+  ],
+  "edges": [
+    { "id": "assign", "kind": "association", "from": "Depot", "to": "Driver", "label": "assign vehicle" }
+  ]
+}
