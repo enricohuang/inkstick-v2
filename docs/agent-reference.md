@@ -722,6 +722,11 @@ above the participant name by default. Set `view.stereotypePosition` to
 them. Run `npm run examples -- sequence-participant-stereotypes`.
 [Sequence participant stereotypes](../examples/sequence-participant-stereotypes.json) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
 
+Write `participant Register <<ledger>> <<receiver>>` for stereotype
+captions in compact source. Place the groups before an `order` modifier
+or owner URL. Run `npm run examples -- sequence-participant-stereotypes-source`.
+[Compact participant stereotype captions](../examples/sequence-participant-stereotypes-source.ink) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to

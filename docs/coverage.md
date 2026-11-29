@@ -269,6 +269,8 @@ sets visual Lifeline placement independently of the authored message directions.
 reads the rank after a participant's name or alias.
 [Sequence participant stereotypes](../examples/sequence-participant-stereotypes.json)
 measure their rendered captions in headers and footboxes with view placement controls.
+[Compact participant stereotypes](../examples/sequence-participant-stereotypes-source.ink)
+read ordered `<<name>>` caption groups before rank and owner links.
 
 A categorical Timing track can contain explicit gaps and hidden spans.
 Gaps preserve the authored time range with a dashed trace. Hidden spans

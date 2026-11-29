@@ -157,6 +157,7 @@ const examples = new Map([
   ['sequence-participant-order', 'sequence-participant-order.json'],
   ['sequence-participant-order-source', 'sequence-participant-order-source.ink'],
   ['sequence-participant-stereotypes', 'sequence-participant-stereotypes.json'],
+  ['sequence-participant-stereotypes-source', 'sequence-participant-stereotypes-source.ink'],
   ['sequence-receive-rows', 'sequence-receive-rows.json'],
   ['state', 'state.json'],
   ['state-pseudostates', 'state-pseudostates.json'],

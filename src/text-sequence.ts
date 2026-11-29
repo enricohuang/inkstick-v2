@@ -4,6 +4,7 @@ import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
 import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
 import { readActivationPaint } from './text-sequence-paints.js';
+import { readParticipantStereotypes } from './text-sequence-stereotypes.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
@@ -23,18 +24,11 @@ const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked)(?:\s+|$)/id;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 const declaration = new RegExp(`^(?<kind>participant|actor)\\s+` +
   `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)` +
-  String.raw`(?:\s+(?<order>order)(?<orderTail>(?:\s+.*)?))?$`, 'id');
+  String.raw`(?=$|\s|<<|\[\[)`, 'id');
 // PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
 const signal = new RegExp(`^(${quotedName}|${identifier}?|[\\[?])?\\s*(${sequenceArrowToken})\\s*(${quotedName}|${identifier}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'd');
-
-function participantDeclaration(line: string) {
-  if (!participantHead.test(line)) return;
-  const opening = sourceHyperlinkOpening(line, true);
-  const match = declaration.exec(opening === undefined ? line : line.slice(0, opening).trimEnd());
-  if (match) return { match, opening };
-}
 
 function messageLinkPrefix(line: string) {
   if (!line.includes('[[')) return;
@@ -73,7 +67,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const line = raw.trim();
     if (isMainframeDirective(line)) continue;
     if (/^participant(?:\s|$)/i.test(line)) explicitParticipant = true;
-    const participant = participantDeclaration(line)?.match.groups;
+    const participant = declaration.exec(line)?.groups;
     const name = participant?.alias ?? participant?.name ?? participant?.quoted;
     if (name && validIdentifier.test(sourceIdentity(name))) reservedIds.add(sourceIdentity(name));
     const send = signal.exec(line) ?? messageLinkPrefix(line)?.prefix;
@@ -281,22 +275,30 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       continue;
     }
-    const head = participantDeclaration(line);
-    if (head) {
-      const { match, opening } = head;
-      const fields = match.groups!;
+    const participantMatch = declaration.exec(line);
+    if (participantMatch) {
+      const fields = participantMatch.groups!;
       const labelToken = fields.quoted ?? fields.reverse;
-      const labelAt = at(match.indices!.groups![fields.reverse === undefined ? 'quoted' : 'reverse']?.[0] ?? 0);
+      const labelAt = at(participantMatch.indices!.groups![fields.reverse === undefined ? 'quoted' : 'reverse']?.[0] ?? 0);
       if (labelToken === '""') return fail('Participant names cannot be empty.', 'Supply a nonempty name.', { location: labelAt });
-      const orderColumn = match.indices!.groups!.order?.[0];
+      const display = readParticipantStereotypes(line, participantMatch[0].length);
+      if ('message' in display) return fail(display.message, display.hint, {
+        location: at(display.column), ...(display.code && { code: display.code }),
+      });
+      const stereotypes = display.groups.map(group => group.label);
+      const modifierColumn = line.length - line.slice(display.end).trimStart().length;
+      const offset = sourceHyperlinkOpening(line.slice(modifierColumn), true);
+      const opening = offset === undefined ? undefined : modifierColumn + offset;
+      const modifiers = line.slice(modifierColumn, opening).trimEnd();
+      const orderKeyword = /^order(?=$|\s)/i.exec(modifiers);
       let order: number | undefined;
-      if (orderColumn !== undefined) {
+      if (orderKeyword) {
         // PlantUML Sequence, “Declaring participant”. The order modifier
         // belongs to the first declaration and precedes its element URL.
         // https://plantuml.com/sequence-diagram
-        const value = fields.orderTail!.trimStart();
+        const value = modifiers.slice(orderKeyword[0].length).trimStart();
         const token = /^\S+/.exec(value)?.[0] ?? '';
-        const point = at(match[0].length - value.length);
+        const point = at(modifierColumn + modifiers.length - value.length);
         if (!/^-?\d+$/.test(token)) return fail('Participant order requires a signed integer.',
           'Use order 10, order 0 or order -10.', { location: point });
         order = Number(token);
@@ -304,7 +306,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           'Use an integer from -2147483647 to 2147483647.', { location: point });
         const tail = value.slice(token.length).trimStart();
         if (tail) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
-          'Remove trailing fields; this statement only accepts the documented syntax.', { location: at(match[0].length - tail.length) });
+          'Remove trailing fields; this statement only accepts the documented syntax.',
+          { location: at(modifierColumn + modifiers.length - tail.length) });
+      } else if (modifiers) {
+        return fail(`Unexpected text ${JSON.stringify(modifiers)}.`,
+          'Remove trailing fields; this statement only accepts the documented syntax.', { location: at(modifierColumn) });
       }
       const parsed = opening === undefined ? undefined : readSourceHyperlink(line, opening, at, 'A participant link needs a URL or tooltip.');
       if (parsed && 'issue' in parsed) return fail(parsed.issue.message, parsed.issue.hint, parsed.issue);
@@ -312,6 +318,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const tail = line.slice(parsed.end).trimStart();
         if (/^order(?:\s|$)/i.test(tail)) return fail('Participant order must precede its element link.',
           'Use participant A order 3 [[URL]] #color.', { location: at(line.length - tail.length) });
+        if (tail.startsWith('<<')) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
+          'Remove trailing fields; this statement only accepts the documented syntax.', { location: at(line.length - tail.length) });
         if (tail) return fail(tail.startsWith('[[') ? 'A participant has two element links.' : `Unexpected text "${tail}".`,
           'Supply one URL after the participant name or alias.', { location: at(line.length - tail.length) });
         pageStyles.noteHyperlink();
@@ -322,15 +330,23 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const created = add(id, location, caption?.text, kind);
       if (created !== undefined) {
         if (caption) setParticipantCaption(created, caption);
+        if (stereotypes.length) {
+          nodes[created]!.stereotypes = stereotypes;
+          for (const [index, group] of display.groups.entries()) {
+            const path = `participants.${created}.stereotypes.${index}`;
+            sourceMap[path] = at(group.column);
+            if (typeof group.label !== 'string') sourceMap[path + '.name'] = at(group.column + 2);
+          }
+        }
         if (order !== undefined) {
           nodes[created]!.order = order;
-          sourceMap[`participants.${created}.order`] = at(orderColumn!);
+          sourceMap[`participants.${created}.order`] = at(modifierColumn);
         }
         if (parsed && opening !== undefined) {
           nodes[created]!.link = parsed.link;
           pageStyles.bindHyperlink(`participants.${created}.link`, parsed.link, at(opening));
         }
-      } else if (parsed || order !== undefined) {
+      } else if (parsed || order !== undefined || stereotypes.length) {
         // A declaration moves an existing Lifeline without replacing its
         // first metadata. An explicit url directive has update semantics.
         // PlantUML “Declaring participant” and “Links in sequence diagram”.
@@ -338,13 +354,15 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         // https://plantuml.com/link
         const prior = nodes[ids.get(id)!]!;
         const changedLink = parsed && (prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip);
+        const changedStereotypes = stereotypes.length && JSON.stringify(stereotypes) !== JSON.stringify(prior.stereotypes);
         const changed = [caption && caption.text !== prior.label ? 'label' : undefined,
+          changedStereotypes ? 'stereotypes' : undefined,
           order !== undefined && order !== prior.order ? 'order' : undefined,
           changedLink ? 'link' : undefined, kind !== prior.kind ? 'kind' : undefined].filter(Boolean);
         if (changed.length) sourceWarnings.push(withSourceContext({
           severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location,
           message: `The first declaration of ${id} retains its ${changed.join(', ')}.`,
-          hint: order !== undefined || prior.order !== undefined
+          hint: order !== undefined || prior.order !== undefined || stereotypes.length || prior.stereotypes?.length
             ? 'Put the intended shape, caption and modifiers on the first declaration. Repeated declarations still move the participant and its box membership.'
             : 'Set changed metadata in the first declaration, or update the URL with url of.',
         }, lines));
