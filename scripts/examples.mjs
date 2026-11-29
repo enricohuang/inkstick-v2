@@ -179,6 +179,7 @@ const examples = new Map([
   ['sequence-execution-shortcuts', 'sequence-execution-shortcuts.ink'],
   ['sequence-inline-execution-paints', 'sequence-inline-execution-paints.ink'],
   ['sequence-return-directives', 'sequence-return-directives.ink'],
+  ['sequence-branch-returns', 'sequence-branch-returns.ink'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

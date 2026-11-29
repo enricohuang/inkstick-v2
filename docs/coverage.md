@@ -422,6 +422,8 @@ open and close the semantic participants' executions in written order.
 apply named or literal colors to the generated activation span.
 [Sequence return directives](../examples/sequence-return-directives.ink)
 reply to an active call and close its execution in canonical event order.
+[Sequence branch returns](../examples/sequence-branch-returns.ink)
+keep operand-local call context and retain displayed execution order when needed.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

@@ -656,6 +656,12 @@ the most recent message. The caption is optional.
 Run `npm run examples -- sequence-return-directives`.
 [Sequence return directives](../examples/sequence-return-directives.ink) · [PlantUML Sequence, Return](https://plantuml.com/sequence-diagram)
 
+Each combined-fragment operand starts with the enclosing call context.
+Keep the executions opened in an operand balanced there. A return that
+needs the displayed order across operands emits an execution-order warning.
+Run `npm run examples -- sequence-branch-returns`.
+[Sequence branch returns](../examples/sequence-branch-returns.ink) · [OMG UML 2.5.1, §§17.6.3–17.6.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

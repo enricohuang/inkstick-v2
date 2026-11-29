@@ -13,7 +13,7 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import { fragmentOperators, participantKinds, ParticipantSchema, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
 import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
-import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
+import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, sourceLocation, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
 import { padHyperlinkClause, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = participantIdentifier;
@@ -105,6 +105,12 @@ interface ActiveCall {
   participant: string;
   origin?: MessageOrigin;
 }
+interface OperandEntry {
+  calls: readonly ActiveCall[];
+  executions: ReadonlyMap<string, number>;
+  message?: MessageOrigin;
+  participants: string[];
+}
 interface PendingCreation {
   participant: string;
   location: SourceLocation;
@@ -115,6 +121,7 @@ interface SourceFrame {
   location: SourceLocation;
   executions: Map<string, number>;
   creation?: PendingCreation;
+  entry?: OperandEntry;
 }
 
 // PlantUML Sequence “Grouping message”, https://plantuml.com/sequence-diagram.
@@ -130,7 +137,47 @@ function replyEndpoint(endpoint: MessageEndpoint): MessageEndpoint {
   return { kind, side: endpoint.side };
 }
 
+function executionFlow(events: readonly SequenceEventInput[]): unknown[] {
+  return events.flatMap<unknown>(event => {
+    if (event.type === 'fragment') return [event.operands.map(operand => executionFlow(operand.events))];
+    return event.type === 'activate' || event.type === 'deactivate' || event.type === 'destroy' ? [event] : [];
+  });
+}
+
+function displayExecutionWarning(lines: readonly string[], location: SourceLocation): Diagnostic {
+  return withSourceContext({
+    severity: 'warning', code: 'sequence-display-executions', path: 'executionOrder', location,
+    message: 'Execution spans follow the displayed event order across fragment boundaries.',
+    hint: 'This is execution-bar presentation; guards and conditional lifetime traces remain independent. Keep each operand balanced for branch-local executions.',
+  }, lines);
+}
+
 export function compileSequence(lines: readonly string[]): TextCompilation {
+  const returnInFrames = lines.some(line => returnDirective.test(line.trim())) && lines.some(line => openFrame.test(line.trim()));
+  if (!returnInFrames) return readSequence(lines, 'direct');
+
+  // UML 2.5.1 §§17.6.3–17.6.4 define ordered InteractionOperands.
+  // PlantUML's compact return can also follow the displayed order when
+  // operand entry contexts cannot account for the authored executions.
+  // https://plantuml.com/sequence-diagram
+  const ordinary = readSequence(lines, 'operand');
+  const displayed = readSequence(lines, 'display');
+  if (!displayed.ok || displayed.input.type !== 'sequence') return ordinary;
+  const firstFrame = displayed.input.events.findIndex(event => event.type === 'fragment');
+  if (firstFrame < 0) return ordinary;
+  if (ordinary.ok && ordinary.input.type === 'sequence' && displayed.input.executionOrder !== 'display' &&
+      JSON.stringify(executionFlow(ordinary.input.events)) === JSON.stringify(executionFlow(displayed.input.events))) return ordinary;
+  if (displayed.input.executionOrder === 'display') return displayed;
+
+  const location = displayed.sourceMap[`events.${firstFrame}`] ?? displayed.sourceMap.$!;
+  return {
+    ...displayed, input: { ...displayed.input, executionOrder: 'display' },
+    sourceMap: { ...displayed.sourceMap, executionOrder: location },
+    diagnostics: [displayExecutionWarning(lines, location), ...displayed.diagnostics],
+  };
+}
+
+function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'display'): TextCompilation {
   const nodes: Participant[] = [];
   const participantOrder = new Set<number>();
   const events: SequenceEventInput[] = [];
@@ -231,11 +278,20 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     // A new operand starts with the enclosing request. A request
     // introduced inside the completed operand needs a receiver there.
     const unfinished = pendingCreation;
-    pendingCreation = frame.creation;
+    if (mode !== 'display') pendingCreation = frame.creation;
     if (unfinished && unfinished !== frame.creation) return failAt(unfinished.location,
       'A create directive has no receiving message in this operand.', 'Place the receiving message before the operand ends.');
   };
-  const activeExecutions = new Map<string, number>();
+  let activeExecutions = new Map<string, number>();
+  const restoreOperand = (frame: SourceFrame, sibling: boolean) => {
+    if (!frame.entry) return;
+    activeCalls = [...frame.entry.calls];
+    activeExecutions = new Map(frame.entry.executions);
+    if (sibling) {
+      lastMessage = frame.entry.message;
+      previousMessageParticipants = frame.entry.participants;
+    }
+  };
   const updateExecution = (participant: string, delta: number) => {
     const depth = (activeExecutions.get(participant) ?? 0) + delta;
     if (depth) activeExecutions.set(participant, depth);
@@ -247,7 +303,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
   };
   const endOperandExecutions = (frame: SourceFrame) => {
-    if (!frame.executions.size) return;
+    if (!frame.executions.size || mode === 'operand') return;
     // One unbalanced operand exposes the source's displayed execution
     // order for the drawing. Anchor that choice at the outermost group.
     // UML 2.5.1 §§17.5.3 and 17.12.8 define actual execution occurrences.
@@ -786,7 +842,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         sourceMap[path + '.operands.0'] = location;
         if (caption && guard) mapInlineDisplay(sourceMap, path + '.operands.0.guard', caption);
         if (alignment) sourceMap[path + '.operands.0.style.text.alignment'] = alignment.location;
-        frames.push({ event, path, location, executions: new Map(), creation: pendingCreation });
+        const entry = mode === 'operand' ? {
+          calls: [...activeCalls], executions: new Map(activeExecutions), message: lastMessage,
+          participants: previousMessageParticipants,
+        } : undefined;
+        frames.push({ event, path, location, executions: new Map(), creation: pendingCreation, entry });
         continue;
       }
       const operand = nextOperand.exec(line);
@@ -796,6 +856,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const creationError = finishCreationOperand(frame);
         if (creationError) return creationError;
         endOperandExecutions(frame);
+        restoreOperand(frame, true);
         const path = `${frame.path}.operands.${frame.event.operands.length}`;
         const caption = operand[1] && readInlineDisplay(operand[1], {
           ...location, column: location.column + operand.indices![1]![0],
@@ -824,6 +885,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const creationError = finishCreationOperand(frame);
         if (creationError) return creationError;
         endOperandExecutions(frame);
+        restoreOperand(frame, false);
         frames.pop();
         continue;
       }
@@ -1048,11 +1110,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const documentStyle = pageStyles.finish('sequence', annotations.fields, exportOptions);
   const angleLabels = documentStyle.stereotypeDelimiters === 'angle';
   for (const frame of frames) endOperandExecutions(frame);
-  if (sourceMap.executionOrder) sourceWarnings.unshift(withSourceContext({
-    severity: 'warning', code: 'sequence-display-executions', path: 'executionOrder', location: sourceMap.executionOrder,
-    message: 'Execution spans follow the displayed event order across fragment boundaries.',
-    hint: 'This is execution-bar presentation; guards and conditional lifetime traces remain independent. Keep each operand balanced for branch-local executions.',
-  }, lines));
+  if (sourceMap.executionOrder) sourceWarnings.unshift(displayExecutionWarning(lines, sourceMap.executionOrder));
   const warnings = sourceWarnings.flatMap(warning => {
     const resolved = typeof warning === 'function' ? warning(angleLabels) : warning;
     return resolved ? [resolved] : [];
@@ -1135,7 +1193,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         (hasCreation && (row.code === 'uncreated-lifeline' || row.code === 'duplicate-create'))));
     if (invalid) {
       input.lifetimePolicy = 'display';
-      sourceMap.lifetimePolicy = sourceMap[invalid.path] ?? sourceMap.$!;
+      sourceMap.lifetimePolicy = sourceLocation(sourceMap, invalid.path) ?? sourceMap.$!;
     }
   }
   return { ok: true, input, sourceMap, diagnostics, sourceStyleFamily: 'sequence' };
