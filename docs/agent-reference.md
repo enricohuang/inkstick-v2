@@ -877,6 +877,12 @@ accepts a rail style or an options object as its second argument.
 Run `npm run examples -- sequence-divider-paint`.
 [Sequence divider paint](../examples/sequence-divider-paint.json)
 
+In compact source, write `== Store the signed receipt ==` on its own
+line. Use `====` for a captionless separator and `\n` for a line break
+inside a caption. Quotes and brackets stay in the caption. Run
+`npm run examples -- sequence-dividers-source`.
+[Compact Sequence dividers](../examples/sequence-dividers-source.ink) · [PlantUML Sequence divider syntax](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

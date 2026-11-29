@@ -429,6 +429,8 @@ preserve readable caption runs across body colors and gradients.
 caption and body-wide separator while preserving sequence controls.
 [Divider paint](../examples/sequence-divider-paint.json)
 sets independent rail, badge and band styles on the same measured row.
+[Compact dividers](../examples/sequence-dividers-source.ink) keep their
+ordered position and the source locations of expanded caption rows.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

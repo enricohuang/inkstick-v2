@@ -145,7 +145,7 @@ const openFrame = new RegExp(`^(${fragmentOperators.join('|')})(?=[#\\s]|$)`, 'i
 const nextOperand = /^else(?=\s|$)/i;
 const closeFrame = /^end(?:\s+(.*))?$/i;
 
-function mapGroupDisplay(sourceMap: SourceMap, path: string, display: InlineDisplay): void {
+function mapSequenceDisplay(sourceMap: SourceMap, path: string, display: InlineDisplay): void {
   sourceMap[path] = display.location;
   display.rows.forEach((row, index) => {
     const displayColumns = display.columns[index]!;
@@ -921,6 +921,21 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         }
         continue;
       }
+      if (line.startsWith('==')) {
+        if (line.length < 4 || !line.endsWith('==')) return fail(
+          'Expected a participant ID or a double-quoted name.', 'Close the divider with ==.',
+        );
+        // PlantUML Sequence, “Divider or separator”. Only the two outer
+        // pairs belong to the delimiter. Match display text inside those
+        // pairs without treating its quotes or brackets as participant syntax.
+        // https://plantuml.com/sequence-diagram
+        const rawLabel = line.slice(2, -2);
+        const caption = readInlineDisplay(rawLabel.trim(), at(2 + rawLabel.length - rawLabel.trimStart().length));
+        const path = append({ type: 'divider', label: caption.text }, location);
+        mapSequenceDisplay(sourceMap, path + '.label', caption);
+        interactionAnchor = true;
+        continue;
+      }
       const group = sequenceGroupOpener.exec(line);
       if (group) {
         if (frames.length >= 20) return fail('Message groups/fragments may nest at most 20 levels.');
@@ -951,9 +966,9 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         };
         const path = append(event, location);
         markPaints(path, paints.origins);
-        mapGroupDisplay(sourceMap, path + '.label', label);
+        mapSequenceDisplay(sourceMap, path + '.label', label);
         if (secondary && heading?.opener !== undefined) {
-          mapGroupDisplay(sourceMap, path + '.secondaryLabel', secondary);
+          mapSequenceDisplay(sourceMap, path + '.secondaryLabel', secondary);
           sourceMap[path + '.secondaryLabelNotation'] = at(start + heading.opener);
         }
         if (partition) {
@@ -1024,7 +1039,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           const path = append({ type: 'section', label: caption ? caption.text : '',
             ...(bandPaint && { style: bandPaint }) }, location);
           markPaints(path, paints.origins);
-          if (caption) mapGroupDisplay(sourceMap, path + '.label', caption);
+          if (caption) mapSequenceDisplay(sourceMap, path + '.label', caption);
           continue;
         }
         const creationError = finishCreationOperand(frame);
