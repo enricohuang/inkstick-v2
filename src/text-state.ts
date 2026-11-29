@@ -15,8 +15,8 @@ export function stateTransition(caption: string | undefined): Pick<DiagramEdge, 
 }
 
 export function orderStateNodes(nodes: readonly DiagramNode[], declarations: ReadonlySet<number>, sourceMap: SourceMap): DiagramNode[] {
-  // Explicit State declarations precede inferred vertices in the compiled
-  // model. Keep the inferred vertices and their generated IDs in source order.
+  // Explicit States and visual frames precede inferred vertices. Keep the
+  // inferred vertices and their generated IDs in source order.
   const order = [...declarations, ...Array.from(nodes.keys()).filter(index => !declarations.has(index))];
   reorderIndexedLocations(sourceMap, 'nodes', order);
   return order.map(index => nodes[index]!);

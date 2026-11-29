@@ -6,7 +6,7 @@ import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode, GraphType, Hyperlink, NodeKind } from './model.js';
+import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind } from './model.js';
 import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import {
@@ -20,7 +20,7 @@ import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from
 import { lowerLinkStyleSnapshots } from './text-link-style-snapshots.js';
 import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
-import { containerKinds, umlPortOwners } from './registry.js';
+import { containerKinds, isStateFrame, umlPortOwners } from './registry.js';
 import { readUseCaseDeclaration, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
 import { orderStateNodes, stateTransition } from './text-state.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
@@ -39,7 +39,7 @@ const dataEndpoint = new RegExp(`^(${identifier})::[\\w-]+$`);
 const endpoint = `(?:${simpleEndpoint}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const circleInterface = new RegExp(`^\\(\\)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))$`, 'id');
 const deploymentDeclaration = new RegExp(`^(node|artifact)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))(?:\\s*<<([^<>]+)>>)?(?:\\s*\\{\\s*(.*))?$`, 'id');
-const elementNames = 'class|object|package|interface|enum|datatype|component|artifact|state';
+const elementNames = 'class|object|package|interface|enum|datatype|component|artifact|state|frame';
 const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i');
 const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})`, 'id');
 const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})`, 'id');
@@ -47,6 +47,7 @@ const reverseAliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(
 const quotedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
 const descriptionOpening = /^(?:node|usecase|actor|rectangle)\s|^(?:\[|\(|:[^:])/i;
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
+const stateDescriptionCommand = /^(hide|show)\s+empty\s+description\b/i;
 // A simple color can touch the caption colon. Fix the semicolon
 // token's end before reading the caption so its property colons
 // cannot turn into caption delimiters during regex backtracking.
@@ -275,6 +276,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     const keyword = declaration?.[1]?.toLowerCase();
     if (keyword && ['class', 'enum', 'datatype'].includes(keyword)) return 'class';
     if (keyword === 'state') return 'state';
+    if (keyword === 'frame') continue;
     if (value.startsWith('()')) {
       interfaceOnly = true;
       continue;
@@ -359,7 +361,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const descriptionReader = descriptionDiagram || packageReader;
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
-  const structuralViews = new Map<number, { arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean }>();
+  const structuralViews = new Map<number, {
+    arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean;
+    stateCaption?: { value: string; location: SourceLocation };
+  }>();
   const classifierLabels = new Map<DiagramNode, { groups: ClassifierLabel[]; location: SourceLocation }>();
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
   const scope: { index: number; location: SourceLocation; brace?: SourceLocation }[] = [];
@@ -381,6 +386,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   let nextPortId = 1;
   let hasHeader = false;
   let umlVersion: string | undefined;
+  let stateDescription: { mode: NonNullable<GraphDiagram['stateDescription']>; location: SourceLocation } | undefined;
   let mixingDirective: SourceLocation | undefined;
   let body: { index: number; location: SourceLocation } | undefined;
   const defaultKind: NodeKind = type === 'deployment' ? 'device' : type === 'use-case' ? 'usecase' : type;
@@ -520,6 +526,18 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
     }
     const member = !connection && memberStatement.exec(value);
+    const descriptionCommand = !connection && !member ? stateDescriptionCommand.exec(value) : undefined;
+    if (descriptionCommand) {
+      if (descriptionCommand[0].length !== value.length) return fail('Unexpected text after a State description command.',
+        'Use hide empty description or show empty description on its own line.', {
+          location: { ...location, column: location.column + descriptionCommand[0].length },
+        });
+      // PlantUML State “Change state rendering” makes this a view-wide
+      // policy, even when the command is written inside a State body.
+      // https://plantuml.com/state-diagram
+      stateDescription = { mode: descriptionCommand[1]!.toLowerCase() === 'hide' ? 'nonempty' : 'always', location };
+      continue;
+    }
     if (!connection && !member) {
       const url = readSourceUrlDirective(value, offset => ({ ...location, column: location.column + offset }));
       if (url && 'issue' in url) return fail(url.issue.message, url.issue.hint, url.issue);
@@ -695,7 +713,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const node = nodes[index]!;
       node.kind = kind;
       bindElementLink(index);
-      if (type === 'state' && kind === 'state' && !stateDeclarations.has(index)) {
+      if (type === 'state' && (kind === 'state' || kind === 'group') && !stateDeclarations.has(index)) {
         stateDeclarations.add(index);
         sourceMap[`nodes.${index}`] = sourceMap[`nodes.${index}.kind`] = location;
         const parent = scope.at(-1);
@@ -892,7 +910,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     const visualStencil = visualScopeReader && /^(?:component|artifact)\s/i.test(value);
-    const declaration = structuralDeclaration(value, elementUrl !== undefined || visualStencil);
+    const frameKeyword = /^frame\s/i.test(value);
+    const declaration = frameKeyword && type !== 'state' ? undefined
+      : structuralDeclaration(value, elementUrl !== undefined || visualStencil || frameKeyword);
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -909,9 +929,20 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (prior !== undefined && nodes[prior]!.objectNotation === 'json') {
         return redeclaration(id, 'json', { ...location, column: location.column + nameColumn });
       }
-      let kind = kindOf(declaration.kind);
-      const stencil = visualStencil && (kind === 'component' || kind === 'artifact') ? kind : undefined;
-      if (stencil) {
+      let kind = frameKeyword ? 'group' as const : kindOf(declaration.kind);
+      const stencil = frameKeyword ? 'frame' as const : visualStencil && (kind === 'component' || kind === 'artifact') ? kind : undefined;
+      if (stencil === 'frame') {
+        // PlantUML State “Mainframe and frame”. The local frame owns
+        // visual contents and preserves State transition identities.
+        // https://plantuml.com/state-diagram
+        if (tail === undefined) return fail('A State frame declaration requires a brace body.',
+          'Write frame Panel { and a closing } on a separate line, including for an empty frame.', {
+            location: { ...location, column: location.column + nameColumn },
+          });
+        if (!hasHeader && tail.endsWith('}')) return fail('State source frames require separate brace lines.',
+          'Write frame Panel { and put the closing } on its own line; explicit diagram state permits the inline Inkstick extension.',
+          { location: braceLocation(tail) });
+      } else if (stencil) {
         if (tail === undefined) return fail('A visual container in Class/Object source requires a brace body.',
           'Add { ... } around its children, or {} to preserve an empty scope. Use allowmixing for an ordinary standalone description element.',
           { expected: ['{'] });
@@ -1108,7 +1139,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (captions.length) endCaptions.set(edges.length, captions);
       const key = `edges.${edges.length}`;
       const explicitDirection = qualifiedRelation?.placement;
-      if (structuralViewKinds.has(kind)) structuralViews.set(edges.length, { arrow, parsed: parsedRelation, reverse });
+      if (structuralViewKinds.has(kind) || kind === 'transition') structuralViews.set(edges.length, {
+        arrow, parsed: parsedRelation, reverse,
+        ...(kind === 'transition' && fields.label !== undefined && labelAt && { stateCaption: { value: fields.label, location: labelAt } }),
+      });
       const length = !explicitDirection && left !== right && relation.length > 2 ? relation.length : undefined;
       const defaultLine = classEnds || descriptionReader ? relation.dotted ? 'dashed' : line : undefined;
       const shaftPaint = arrowOptions?.paint.line === 'solid' && defaultLine
@@ -1291,7 +1325,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const to = endpointOwner(edge.to)!;
     const kind = edge.kind;
     const viewRelation = structuralViews.get(index);
-    if (viewRelation && [from, to].some(node => node.kind === 'package' || node.kind === 'group' && node.descriptionShape)) {
+    const frameConnection = kind === 'transition' && (isStateFrame(from) || isStateFrame(to));
+    const structuralScope = kind !== 'transition' && [from, to].some(node =>
+      node.kind === 'package' || node.kind === 'group' && node.descriptionShape);
+    if (viewRelation && (frameConnection || structuralScope)) {
       // PlantUML Class “Packages” permits the declaration after a link.
       // Once the endpoint scopes are known, restore the written ends of
       // graphical links. Dependency and Realization keep their UML roles
@@ -1301,6 +1338,29 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const key = 'edges.' + index;
       const at = sourceMap[key + '.layout']!;
       const view = packageRelationship(viewRelation.arrow, viewRelation.parsed);
+      if (frameConnection) {
+        // The frame endpoint makes this a drawing connection. Its
+        // caption stays literal, including text shaped like a guard.
+        if (!view.navigation || viewRelation.parsed.dotted) return { ok: false, diagnostics: [withSourceContext({
+          severity: 'error', code: 'text-syntax', path: '$', location: at,
+          ...(viewRelation.parsed.dotted && viewRelation.parsed.kind === 'dependency' ? {
+            message: 'State annotation and data connections use the directed solid-arrow grammar.',
+            hint: 'Use --> or <--; notes and data panels retain presentation identity rather than becoming transitions.',
+          } : {
+            message: 'State transitions require a directed arrow.',
+            hint: 'Use --> or <-- between states; unheaded structural associations use a separate structural diagram.',
+          }),
+        }, lines)] };
+        for (const field of ['trigger', 'guard', 'effect'] as const) {
+          delete edge[field];
+          delete sourceMap[`${key}.${field}`];
+        }
+        if (viewRelation.stateCaption) {
+          const label = readInlineDisplay(viewRelation.stateCaption.value, viewRelation.stateCaption.location);
+          edge.label = label.text;
+          mapInlineDisplay(sourceMap, `${key}.label`, label);
+        }
+      }
       if (viewRelation.reverse) {
         restoreWrittenViewEnds(edge, key, sourceMap);
         const captions = endCaptions.get(index);
@@ -1396,6 +1456,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     orderedNodes = order.map(index => nodes[index]!);
   }
   if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
+  if (stateDescription) {
+    if (type === 'state') sourceMap.stateDescription = stateDescription.location;
+    else diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-state-description-noop', path: '$',
+      location: stateDescription.location, message: 'Empty State description controls have no displayed effect without State boxes.',
+      hint: 'Use this directive in a State view; Class compartments use hide/show fields, methods or members.',
+    }, lines));
+  }
   const exportOptions = sizing.finish();
   pageStyles.bindPortStereotypeCase(orderedNodes);
   const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions);
@@ -1418,6 +1485,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(umlVersion !== undefined && { umlVersion }),
+    ...(type === 'state' && stateDescription && { stateDescription: stateDescription.mode }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });
   for (const { edge, node } of placement.appended) {

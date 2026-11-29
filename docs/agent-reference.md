@@ -196,6 +196,13 @@ compartments. Described and composite States reserve room for their
 rows and children. Run `npm run examples -- state-description-panes`.
 [State description panes](../examples/state-description-panes.json) · [PlantUML Change state rendering](https://plantuml.com/state-diagram) · [OMG UML 2.5.1 §14.2.4.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+For compact State source, use `hide empty description` or
+`show empty description` to select the pane policy. Write a local
+`frame` with a multiline brace body to group States visually. State
+endpoints inside the frame keep their Transition roles. Run
+`npm run examples -- state-frame-source`.
+[State frame source](../examples/state-frame-source.ink) · [PlantUML Mainframe and frame](https://plantuml.com/state-diagram)
+
 In native Class or Object syntax, give each `package` a brace body.
 Use multiline braces for visual `component` and `artifact` scopes.
 A multiline Package can also contain ordinary typed Component or

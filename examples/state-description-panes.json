@@ -8,6 +8,6 @@
     { "id": "review", "kind": "state", "parent": "intake", "label": "Review", "body": ["entry / Check the outer seal", "exit / Record the result"] }
   ],
   "edges": [
-    { "from": "queued", "to": "review", "kind": "transition", "label": "receipt selected" }
+    { "from": "queued", "to": "review", "kind": "transition", "trigger": "receipt selected", "layout": { "direction": "down", "priority": "normal" } }
   ]
 }
