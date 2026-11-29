@@ -354,6 +354,15 @@ The heading reserves space for the widest mark or ring. Run
 `npm run examples -- classifier-spot-style`.
 [Canonical spot paint example](../examples/classifier-spot-style.json)
 
+Apply ordered `viewRules` to show or hide classifier spots, stereotype
+captions, attributes, operations, or both member areas. A rule can match
+all elements, an ID, a semantic node kind, a classifier notation, or a
+stereotype name. Use `empty: true` to hide an empty compartment or
+`visibility: "private"` to hide private rows. The canonical members and
+stereotypes remain available for model interchange. Run
+`npm run examples -- classifier-member-views`.
+[Member views example](../examples/classifier-member-views.json) · [PlantUML Class visibility](https://plantuml.com/class-diagram)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

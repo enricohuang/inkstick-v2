@@ -1903,6 +1903,200 @@
             }
           },
           "additionalProperties": false
+        },
+        "viewRules": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "hide",
+                  "show"
+                ]
+              },
+              "selector": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "all"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "id"
+                      },
+                      "value": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "node-kind"
+                      },
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "class",
+                          "object",
+                          "package",
+                          "interface",
+                          "enumeration",
+                          "datatype",
+                          "association",
+                          "association-class",
+                          "component",
+                          "artifact",
+                          "provided-interface",
+                          "required-interface",
+                          "part",
+                          "device",
+                          "execution-environment",
+                          "actor",
+                          "usecase",
+                          "system",
+                          "process",
+                          "terminator",
+                          "decision",
+                          "input-output",
+                          "database",
+                          "action",
+                          "object-node",
+                          "initial",
+                          "final",
+                          "flow-final",
+                          "fork",
+                          "join",
+                          "merge",
+                          "swimlane",
+                          "state",
+                          "choice",
+                          "junction",
+                          "history",
+                          "deep-history",
+                          "entry-point",
+                          "exit-point",
+                          "terminate",
+                          "group",
+                          "region",
+                          "interaction",
+                          "stereotype",
+                          "metaclass"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "classifier-notation"
+                      },
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "class",
+                          "interface",
+                          "annotation",
+                          "entity",
+                          "exception",
+                          "protocol",
+                          "record",
+                          "dataclass",
+                          "struct",
+                          "metaclass",
+                          "stereotype",
+                          "circle",
+                          "diamond"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "stereotype"
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8000
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "area": {
+                "type": "string",
+                "enum": [
+                  "attributes",
+                  "operations",
+                  "members",
+                  "stereotype",
+                  "spot"
+                ]
+              },
+              "empty": {
+                "type": "boolean"
+              },
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "public",
+                  "private",
+                  "protected",
+                  "package"
+                ]
+              }
+            },
+            "required": [
+              "action",
+              "selector",
+              "area"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

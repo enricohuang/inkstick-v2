@@ -4,7 +4,7 @@ import {
   type FrameStyle, type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
   type SequenceDiagram, type SequenceDividerOptions, type SequenceDuration, type SequenceInput, type SequenceGroupOptions, type SequenceHeaderStyle, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
   type SequenceReferenceOptions, type Style,
-  type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
+  type TimingDiagram, type TimingInput, type TimingPoint, type Visibility, type ViewRuleSchema,
 } from './model.js';
 import { classifierNotationDefinitions, type ClassifierNotation } from './classifier-notations.js';
 import { defaultRelation } from './registry.js';
@@ -20,6 +20,11 @@ export class GraphBuilder {
 
   constructor(type: GraphType, options: DiagramOptions = {}) {
     this.data = { ...options, type, nodes: [], edges: [] };
+  }
+
+  view(rule: z.input<typeof ViewRuleSchema>): this {
+    (this.data.viewRules ??= []).push(rule);
+    return this;
   }
 
   node(kind: NodeKind, id: string, label = id, options: NodeOptions = {}): this {

@@ -294,6 +294,19 @@ export function validateModel(input: unknown): ValidationResult {
   const flowEndKinds = ['filled-arrow', 'notched-arrow', 'half-arrow-clockwise', 'half-arrow-counterclockwise'];
   const navigationKinds = [...associationKinds, 'link', 'view-connection', 'dependency'];
   const linkClass = (id: string) => associationClassLinks.set(id, (associationClassLinks.get(id) ?? 0) + 1);
+  diagram.viewRules?.forEach((rule, index) => {
+    const path = `viewRules.${index}`;
+    if (rule.selector.kind === 'id' && !nodes.has(rule.selector.value)) {
+      add('view-reference', `${path}.selector.value`, `Unknown view target "${rule.selector.value}".`,
+        'Use an existing stable node ID. Stereotypes may match no nodes.');
+    }
+    const memberArea = rule.area === 'attributes' || rule.area === 'operations' || rule.area === 'members';
+    if ((rule.empty !== undefined || rule.visibility) && !memberArea)
+      add('view-rule', path, 'Empty/visibility filters require an attribute, operation or member area.');
+    if (rule.empty !== undefined && rule.visibility)
+      add('view-rule', path, 'Empty compartment and member visibility filters must be separate ordered rules.');
+  });
+
   for (const [index, edge] of diagram.edges.entries()) {
     const path = `edges.${index}`;
     if (edge.guardDisplay !== undefined && edge.guard === undefined) {

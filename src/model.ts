@@ -512,6 +512,24 @@ const common = {
   stereotypeDelimiters: z.enum(['guillemet', 'angle']).optional(),
 };
 
+export const ViewSelectorSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('all') }),
+  z.strictObject({ kind: z.literal('id'), value: id }),
+  z.strictObject({ kind: z.literal('node-kind'), value: z.enum(nodeKinds) }),
+  z.strictObject({ kind: z.literal('classifier-notation'), value: z.enum(['class', 'interface', ...classifierNotations, 'circle', 'diamond']) }),
+  z.strictObject({ kind: z.literal('stereotype'), value: text.min(1) }),
+]);
+export type ViewSelector = z.infer<typeof ViewSelectorSchema>;
+
+export const ViewRuleSchema = z.strictObject({
+  action: z.enum(['hide', 'show']),
+  selector: ViewSelectorSchema,
+  area: z.enum(['attributes', 'operations', 'members', 'stereotype', 'spot']),
+  empty: z.boolean().optional(),
+  visibility: VisibilitySchema.optional(),
+});
+export type ViewRule = z.infer<typeof ViewRuleSchema>;
+
 export const GraphSchema = z.strictObject({
   ...common,
   type: z.enum(graphTypes),
@@ -524,6 +542,7 @@ export const GraphSchema = z.strictObject({
   stateDescription: z.enum(['always', 'nonempty']).optional(),
   templateDisplay: z.enum(['box', 'inline']).optional(),
   visibilityIcons: VisibilityIconsSchema.optional(),
+  viewRules: z.array(ViewRuleSchema).min(1).optional(),
 });
 export type GraphDiagram = z.infer<typeof GraphSchema>;
 export type GraphInput = z.input<typeof GraphSchema>;

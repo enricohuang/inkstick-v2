@@ -2,6 +2,7 @@ import { hasRichBlock } from '../rich-blocks.js';
 import { displayedBodyMember, memberLine, visibilitySymbols } from '../members.js';
 import type { DiagramNode, GraphDiagram, Hyperlink, Member, TextStyle, Visibility } from '../model.js';
 import { LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
+import { visibleMember, type ClassifierView } from './classifier-view.js';
 import { measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 
 export interface MeasuredMember extends StyledCaptionRow {
@@ -13,7 +14,8 @@ export interface MeasuredMember extends StyledCaptionRow {
 
 const visibilities = Object.entries(visibilitySymbols) as [Visibility, string][];
 
-export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, text: TextMetrics, typography?: TextStyle): MeasuredMember[][] {
+export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, text: TextMetrics, typography?: TextStyle,
+  view?: ClassifierView): MeasuredMember[][] {
   const iconSize = diagram.visibilityIcons?.size ?? 6;
   const measure = (member: Member, key: string, operation: boolean): MeasuredMember[] => {
     const line = memberLine(member, operation);
@@ -36,23 +38,33 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
       ...(link && { link }),
     }));
   };
-  const body = () => node.body.flatMap((_, index) => measure(displayedBodyMember(node, index), `body.${index}`, false));
+  const visibleRows = (member: Member, key: string, operation: boolean) =>
+    visibleMember(member, operation, node, view) ? measure(member, key, operation) : [];
+  const body = () => node.body.flatMap((_, index) => visibleRows(displayedBodyMember(node, index), `body.${index}`, false));
   if (node.kind === 'state') {
     const behavior = [...body(), ...node.attributes.flatMap((member, index) => measure(member, `attributes.${index}`, false))];
     const constraints = node.constraints.flatMap((value, index) => measure(`{${value}}`, `constraints.${index}`, false));
     return [behavior, constraints].filter(rows => rows.length);
   }
-  const rows = [node.attributes.flatMap((member, index) => measure(member, `attributes.${index}`, false))];
+  const rows: MeasuredMember[][] = [];
+  const fields = node.attributes.flatMap((member, index) => visibleRows(member, `attributes.${index}`, false));
   // UML 2.5.1 §10.2.4 puts native EnumerationLiterals below Features.
   // A compact enumeration body with no Feature rows still draws one cell.
   if (node.kind === 'enumeration' && node.bodyPresentations === undefined) {
-    rows[0]!.push(...body());
+    fields.push(...body());
   }
-  if (node.kind !== 'object' && (node.kind !== 'enumeration' || node.operations.length)) {
-    rows.push(node.operations.flatMap((member, index) => measure(member, `operations.${index}`, true)));
+  if (view?.attributes.visible !== false && (!view?.attributes.omitEmpty || fields.length)) rows.push(fields);
+  if (node.kind !== 'object' && (node.kind !== 'enumeration' || node.operations.length) && view?.operations.visible !== false) {
+    const methods = node.operations.flatMap((member, index) => visibleRows(member, `operations.${index}`, true));
+    if (!view?.operations.omitEmpty || methods.length) rows.push(methods);
   }
   const separateLiterals = node.kind === 'enumeration' && node.bodyPresentations !== undefined;
-  if (node.body.length && (node.kind !== 'enumeration' || separateLiterals)) rows.push(body());
+  const bodyVisible = !view || view.attributes.visible ||
+    node.kind !== 'object' && node.kind !== 'enumeration' && view.operations.visible;
+  if (node.body.length && bodyVisible && (node.kind !== 'enumeration' || separateLiterals)) {
+    const prose = body();
+    if (prose.length) rows.push(prose);
+  }
   if (node.constraints.length) rows.push(node.constraints.flatMap((value, index) => measure(`{${value}}`, `constraints.${index}`, false)));
   return separateLiterals ? rows.filter(section => section.length) : rows;
 }

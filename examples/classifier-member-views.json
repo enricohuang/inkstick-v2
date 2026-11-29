@@ -1,0 +1,30 @@
+{
+  "type": "class",
+  "title": "Dispatch review",
+  "nodes": [
+    {
+      "id": "Manifest",
+      "kind": "class",
+      "label": "Manifest",
+      "classifierNotation": "record",
+      "stereotype": "dispatch",
+      "attributes": ["- warehouseCode: String", "+ departure: DateTime"],
+      "operations": ["+ release(): Boolean"]
+    },
+    {
+      "id": "Scanner",
+      "kind": "interface",
+      "label": "Scanner",
+      "operations": ["+ scan(): Manifest"]
+    }
+  ],
+  "edges": [{ "from": "Scanner", "to": "Manifest", "kind": "dependency" }],
+  "viewRules": [
+    { "action": "hide", "selector": { "kind": "all" }, "area": "members", "empty": true },
+    { "action": "hide", "selector": { "kind": "stereotype", "value": "dispatch" }, "area": "attributes", "visibility": "private" },
+    { "action": "hide", "selector": { "kind": "classifier-notation", "value": "record" }, "area": "spot" },
+    { "action": "hide", "selector": { "kind": "id", "value": "Manifest" }, "area": "operations" },
+    { "action": "show", "selector": { "kind": "id", "value": "Manifest" }, "area": "operations" },
+    { "action": "show", "selector": { "kind": "node-kind", "value": "interface" }, "area": "spot" }
+  ]
+}

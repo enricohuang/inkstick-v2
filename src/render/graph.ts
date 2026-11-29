@@ -1,9 +1,9 @@
-import { classifierSpot } from '../classifier-notations.js';
+import { classifierView, visibleClassifierSpot } from './classifier-view.js';
 import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
-import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagram, TextColor } from '../model.js';
+import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagram, Spot, TextColor } from '../model.js';
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
@@ -58,6 +58,7 @@ export interface PlacedNode {
   height: number;
   header: (StyledCaptionRow & { underline: boolean })[];
   headerHeight: number;
+  spot?: Spot;
   spotMetrics?: SpotMetrics;
   descriptionTop?: number;
   descriptionInset?: number;
@@ -141,11 +142,13 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
   const measurements = diagram.nodes.map((node): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
     if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters);
+    const view = diagram.viewRules && classifierView(node, diagram.viewRules);
     const label = node.label ?? node.id;
     const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;
     const suffix = node.templateParameters && templateDisplay === 'inline' ? '<' + templateCaption(node) + '>' : '';
     const caption = (node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label) + suffix;
-    const explicitLabels = node.stereotypes?.map(value => formatStereotypeLabel(value, diagram.stereotypeDelimiters));
+    const explicitLabels = view?.stereotype === false ? []
+      : node.stereotypes?.map(value => formatStereotypeLabel(value, diagram.stereotypeDelimiters));
     if (interfaceSymbol(node)) return measureInterfaceSymbol(node, caption, text, explicitLabels);
     // UML 2.5.1 §9.8.4 uses an underlined instance heading. Layout still
     // measures the text and keeps the class-like label separate from the ID.
@@ -208,7 +211,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     const deployment = isDeploymentNode(node);
     const database = node.kind === 'database';
     const measuredCompartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind)
-      ? [] : measureCompartments(database ? { ...node, operations: [] } : node, diagram, text, styles?.['node-member']);
+      ? [] : measureCompartments(database ? { ...node, operations: [] } : node, diagram, text, styles?.['node-member'], view);
     // Compact databases only reserve space for authored data rows.
     const compartments = database ? measuredCompartments.filter(rows => rows.length) : measuredCompartments;
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.4.1 distinguish a State's
@@ -226,7 +229,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       const bounds = qualifiers.filter(q => q.side === side);
       return bounds.length ? bounds.reduce((space, q) => space + q[size] + 12, 24) : 0;
     };
-    const spot = classifierSpot(node);
+    const spot = visibleClassifierSpot(node, view);
     const spotMetrics = spot ? measureSpot(spot, node.spotStyle, text) : undefined;
     const spotSpace = spotMetrics?.reserve ?? 0;
     const width = Math.max(
@@ -248,7 +251,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       reserve('east', 'height') + (template?.height ?? 0), reserve('west', 'height') + (template?.height ?? 0) / 2,
     );
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }),
-      ...(spotMetrics && { spotMetrics }) };
+      ...(spotMetrics && { spot, spotMetrics }) };
   });
   const stateRegions = diagram.type === 'state' && diagram.nodes.some(node => node.kind === 'region' ||
     node.kind === 'group' && node.descriptionShape === undefined);
@@ -667,7 +670,7 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
     }
     const bodyWidth = classifierBody(node).width;
     let headerTop = node.y + (node.template?.height ?? 0) + (database ? 32 : 11);
-    const spot = classifierSpot(node.node), metrics = node.spotMetrics;
+    const { spot, spotMetrics: metrics } = node;
     const headingLeft = node.x + (metrics?.reserve ?? 0);
     if (spot && metrics) {
       const captionHeight = node.header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
