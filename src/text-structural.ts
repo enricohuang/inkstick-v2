@@ -41,8 +41,8 @@ const dataEndpoint = new RegExp(`^(${identifier})::[\\w-]+$`);
 const endpoint = `(?:${simpleEndpoint}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const circleInterface = new RegExp(`^\\(\\)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))$`, 'id');
 const deploymentDeclaration = new RegExp(`^(node|artifact)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))(?:\\s*<<([^<>]+)>>)?(?:\\s*\\{\\s*(.*))?$`, 'id');
-const structuralStencilNames = ['file', 'folder', 'action', 'hexagon', 'process'] as const;
-const boxStencilNames = ['rectangle', 'frame', 'card', 'agent', 'label', ...structuralStencilNames] as const;
+const structuralStencilNames = ['file', 'folder', 'action', 'cloud', 'hexagon', 'process'] as const;
+const boxStencilNames = ['rectangle', 'frame', 'card', 'agent', 'label', 'queue', ...structuralStencilNames] as const;
 type BoxStencilName = typeof boxStencilNames[number];
 const boxStencils: ReadonlySet<string> = new Set(boxStencilNames);
 function boxStencilName(name: string | undefined): BoxStencilName | undefined {
@@ -184,7 +184,7 @@ function structuralDeclaration(value: string, linked = false) {
   };
 }
 
-function usesBoxStencil(lines: readonly string[], names: readonly BoxStencilName[]): boolean {
+function usesDescriptionDeclaration(lines: readonly string[], names: readonly string[]): boolean {
   let members = false;
   return lines.some(raw => {
     const value = raw.trim();
@@ -193,10 +193,12 @@ function usesBoxStencil(lines: readonly string[], names: readonly BoxStencilName
       return false;
     }
     members = opensClassifierMembers(value);
-    const box = boxStencilName(declarationHead.exec(value)?.[1]?.toLowerCase());
-    if (!box || !names.includes(box)) return false;
     const link = elementLinkOpening(value);
-    const declaration = structuralDeclaration(link === undefined ? value : value.slice(0, link).trimEnd(), true);
+    const prefix = link === undefined ? value : value.slice(0, link).trimEnd();
+    const kind = declarationHead.exec(prefix)?.[1]?.toLowerCase();
+    if (kind === undefined) return names.includes('node') && deploymentDeclaration.exec(prefix)?.[1]?.toLowerCase() === 'node';
+    if (!names.includes(kind)) return false;
+    const declaration = structuralDeclaration(prefix, true);
     return declaration !== undefined && !declaration.issue;
   });
 }
@@ -281,6 +283,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let boxStencilsUsed = false;
   let flatBoxStencil = false;
   let bareRectanglesOnly = true;
+  let queueParticipant = false;
   let interfaceOnly = false;
   let body = false;
   let classArrow = false;
@@ -316,10 +319,18 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // An implicit State declaration competes with structural visual
     // scopes. A preceding [*] or explicit State header already
     // selects its own grammar before this declaration is reached.
-    if (keyword === 'state') return usesBoxStencil(lines, structuralStencilNames) ? 'class' : 'state';
+    if (keyword === 'state') return usesDescriptionDeclaration(lines, structuralStencilNames) ? 'class' : 'state';
     if (boxKeyword) {
       const stencil = structuralDeclaration(declarationPrefix, true);
       if (stencil && !stencil.issue) {
+        // PlantUML Sequence “Changing participant order” also declares
+        // queue participants. A plain Queue needs another description
+        // declaration to select the structural stencil.
+        // https://plantuml.com/sequence-diagram
+        if (boxKeyword === 'queue' && (stencil.tail === undefined || stencil.tail.endsWith('}'))) {
+          queueParticipant = true;
+          continue;
+        }
         boxStencilsUsed = true;
         flatBoxStencil ||= stencil.tail === undefined;
         bareRectanglesOnly &&= boxKeyword === 'rectangle' && stencil.tail === undefined;
@@ -395,6 +406,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   }
   if (object && !mixing) return 'object';
   if (packages && (deployment || useCase || component || boxStencilsUsed) && usesPackageScopeReader(lines)) return 'package';
+  if (queueParticipant && (packages || component || deployment)) return 'deployment';
   if (deployment || useCase || component || object) return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : 'object';
   if (boxStencilsUsed) {
     if (bareRectanglesOnly && timingRectangleContext(lines)) return undefined;
@@ -416,8 +428,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const packageReader = type === 'package';
   const descriptionReader = descriptionDiagram || packageReader;
   const stencilSource = descriptionReader || type === 'class' ? outsidePageStyleBlocks(outsideDocumentAnnotations(lines)) : [];
-  const descriptionContours = descriptionReader && usesBoxStencil(stencilSource, descriptionStencilCompanions);
-  const structuralClassScope = type === 'class' && usesBoxStencil(stencilSource, structuralStencilNames);
+  const explicitStencils = descriptionReader && usesDescriptionDeclaration(stencilSource, descriptionStencilCompanions);
+  const queueDescription = descriptionReader && usesDescriptionDeclaration(stencilSource, ['queue']) &&
+    (explicitStencils || usesDescriptionDeclaration(stencilSource, ['package', 'rectangle', 'node', 'component', 'artifact']));
+  const descriptionContours = explicitStencils || queueDescription;
+  const structuralClassScope = type === 'class' && usesDescriptionDeclaration(stencilSource, structuralStencilNames);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const structuralViews = new Map<number, {
@@ -915,10 +930,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const { index } = declared;
       const node = nodes[index]!;
       const labelColumns = deployed.indices![2];
-      if (descriptionContours && isNode) {
-        // A description stencil selects the Node contour. Its resolved
-        // Device or ExecutionEnvironment identity is already established.
-        node.descriptionShape = 'node';
+      if (descriptionContours) {
+        // A description stencil selects the contour. Its kind already
+        // carries the Device, ExecutionEnvironment, or Artifact identity.
+        node.descriptionShape = isNode ? 'node' : 'artifact';
         sourceMap[`nodes.${index}.descriptionShape`] = location;
         const nameColumn = deployed.indices![4]?.[0];
         if (nameColumn !== undefined) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + nameColumn };
@@ -989,7 +1004,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // reader continues to use its ordinary Package drawing.
     // https://plantuml.com/deployment-diagram
     const descriptionPackage = descriptionContours && !visualScopeReader && /^package\s/i.test(value);
-    const declaration = structuralDeclaration(value, elementUrl !== undefined || visualStencil || box !== undefined || descriptionPackage);
+    const descriptionComponent = descriptionContours && !visualScopeReader && /^component\s/i.test(value);
+    const declaration = structuralDeclaration(value, elementUrl !== undefined || visualStencil || box !== undefined || descriptionPackage || descriptionComponent);
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -1010,8 +1026,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (structuralClassScope && !hasHeader && kind === 'state') mixedStateLocation ??= location;
       // A free-standing rectangle can be an ordinary visual boundary.
       // Braces select the stencil footprint and its caption band.
-      const stencil = box === 'rectangle' && tail === undefined && !visualScopeReader ? undefined
-        : box ?? (descriptionPackage ? 'package' : visualStencil && (kind === 'component' || kind === 'artifact') ? kind : undefined);
+      const plainRectangle = box === 'rectangle' && tail === undefined && !visualScopeReader && !queueDescription;
+      const plainQueue = box === 'queue' && !visualScopeReader && !queueDescription;
+      const stencil = plainRectangle || plainQueue ? undefined : box ?? (descriptionPackage ? 'package'
+        : descriptionComponent ? 'component' : visualStencil && (kind === 'component' || kind === 'artifact') ? kind : undefined);
       if (stateFrame) {
         // PlantUML State “Mainframe and frame”. The local frame owns
         // visual contents and preserves State transition identities.
@@ -1026,7 +1044,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       } else if (box && tail !== undefined && !descriptionShapeDefinitions[box].nestable) {
         return fail('This description shape cannot contain elements.',
           'Use a nestable shape such as cloud, folder, frame, rectangle or package.', { location: braceLocation(tail) });
-      } else if (box && (type === 'state' && !isStructuralStencil(box) || visualScopeReader && !descriptionShapeDefinitions[box].nestable)) {
+      } else if (box && (type === 'state' && box !== 'queue' && !isStructuralStencil(box) || visualScopeReader && !descriptionShapeDefinitions[box].nestable)) {
         return requireMixing();
       } else if (visualScopeReader && stencil) {
         if (tail === undefined) return fail('A visual container in Class/Object source requires a brace body.',
@@ -1052,7 +1070,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (!hasHeader && (type === 'class' || type === 'object') && kind === 'package' && tail === undefined)
         flatPackages.push({ index, location: { ...location, column: location.column + nameColumn } });
-      if (descriptionPackage || box && type !== 'state' && (stencil || labelColumn !== undefined)) {
+      if (descriptionPackage || descriptionComponent || box && type !== 'state' && (stencil || labelColumn !== undefined)) {
         const offset = labelColumn === undefined ? nameColumn : labelColumn - 1;
         sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + offset };
       } else if (labelColumn !== undefined) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + labelColumn };

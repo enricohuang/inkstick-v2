@@ -221,6 +221,12 @@ outline and their contents retain their own identities. Run
 `npm run examples -- curved-description-stencils`.
 [Curved stencils example](../examples/curved-description-stencils.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram)
 
+Write `cloud` or `queue` with a source name or quoted alias. Multiline
+braces can contain descriptions. A plain `queue` in a conversation
+declares a Sequence participant. A neighboring structural declaration
+can select the Queue stencil. Run `npm run examples -- curved-description-source`.
+[Curved source example](../examples/curved-description-source.ink) · [PlantUML deployment elements](https://plantuml.com/deployment-diagram) · [PlantUML sequence participant declarations](https://plantuml.com/sequence-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

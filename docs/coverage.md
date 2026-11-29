@@ -125,6 +125,8 @@ show structural Action, Process, Hexagon, and typed Deployment Nodes.
 shows named stencils and a nested ExecutionEnvironment declaration.
 [Curved description stencils](../examples/curved-description-stencils.json)
 show Cloud and Queue with measured prose, nesting and route reception.
+[Curved description source](../examples/curved-description-source.ink)
+shows quoted aliases, nested contents and a typed Artifact.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)
