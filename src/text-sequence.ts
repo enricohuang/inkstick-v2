@@ -8,6 +8,7 @@ import { readSequenceAnchorLine } from './text-sequence-anchors.js';
 import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
 import { readSequenceNumbering } from './text-sequence-numbering.js';
 import { readActivationPaint } from './text-sequence-paints.js';
+import { readSequenceArrowOptions } from './text-sequence-arrow-options.js';
 import { readSequenceFramePaints } from './text-sequence-frame-paints.js';
 import { participantStereotypeLabels, readParticipantStereotypes, type ParticipantStereotype } from './text-sequence-stereotypes.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
@@ -58,16 +59,19 @@ const messageShortcut = String.raw`(?:\+\+|--|\*\*|!!)`;
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
 const messageName = `${quotedName}|${identifier}?|${bareDisplayName}`;
-const messageArrowBody = String.raw`[</\\]+-+[>/\\]*|-+[>/\\]+`;
+const arrowOptions = String.raw`\[[^\[\]\r\n]*\]`;
+const arrowShaft = `(?:-+(?:${arrowOptions}-*)?|${arrowOptions}-+)`;
+const messageArrowBody = String.raw`[</\\]+${arrowShaft}[>/\\]*|${arrowShaft}[>/\\]+`;
 const leadingDecoration = String.raw`(?<![\p{L}\p{N}_.@-])[ox]`;
 const trailingBoundary = String.raw`(?=[\[\]?]|\s+[^:\s])`;
 const trailingDecoration = `[ox]${trailingBoundary}`;
 const messageArrowToken = [
   `(?:${leadingDecoration})?(?:${messageArrowBody})(?:${trailingDecoration})?`,
-  String.raw`(?<![\p{L}\p{N}_.@-])x-+` + `(?:${trailingDecoration})?`,
-  `(?:${leadingDecoration})?-+x${trailingBoundary}`,
+  String.raw`(?<![\p{L}\p{N}_.@-])x` + `${arrowShaft}(?:${trailingDecoration})?`,
+  `(?:${leadingDecoration})?${arrowShaft}x${trailingBoundary}`,
 ].join('|');
-const messageArrowParts = /^([ox]?)([</\\]*)(-+)([>/\\]*)([ox]?)$/;
+const messageArrowParts = /^([ox]?)([</\\]*)(-*)(?:\[([^\[\]\r\n]*)\])?(-*)([>/\\]*)([ox]?)$/;
+const strayArrowOption = new RegExp(String.raw`^(?:${messageName}|[\[?])?\s*((?:${leadingDecoration})?[</\\]*-*)(\s*)(\[)(?!\[)`, 'du');
 
 // The enclosing message pattern owns the endpoint tokens. A trailing
 // o or x needs a following operand, and a glued letter in an identity
@@ -1178,17 +1182,30 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       const { paint: paintColumns, paintTail, label: labelColumns } = tokens.indices!.groups!;
       const label = tokens.groups!.label;
       const messageAt = (offset: number) => at(start + offset);
-      const [, leftDecoration, leftHead, shaft, rightHead, rightDecoration] = messageArrowParts.exec(arrow!)!;
+      const [, leftDecoration, leftHead, before, options, after, rightHead, rightDecoration] = messageArrowParts.exec(arrow!)!;
+      const shaft = before! + after!;
+      const shaftOffset = arrowColumns![0] + leftDecoration!.length + leftHead!.length;
+      const optionStart = shaftOffset + before!.length + 1;
       if ([leftHead!, rightHead!].some(head => head.length > 2 || head.length === 2 && head[0] !== head[1])) {
         const issue = fail(`Malformed mixed or repeated arrow head in "${arrow}".`,
           'Use one head character or repeat the same character, for example <-> or --//.',
           { location: messageAt(arrowColumns![0]), endLocation: messageAt(arrowColumns![1]) });
         return events.length ? { ...issue, sourceMap } : issue;
       }
-      if (kind && arrow !== '->' && arrow !== '<-') {
+      const plainArrow = leftDecoration! + leftHead! + shaft + rightHead! + rightDecoration!;
+      if (kind && plainArrow !== '->' && plainArrow !== '<-') {
         return fail('Lifecycle messages use -> or <- after create or destroy.', undefined,
           { location: messageAt(arrowColumns![0]) });
       }
+      const arrowPaint = options === undefined ? undefined : readSequenceArrowOptions(options, optionStart);
+      if (arrowPaint && 'message' in arrowPaint) return fail(arrowPaint.message,
+        arrowPaint.code === 'text-unsupported' ? 'Use a CSS named color or hexadecimal color.' : undefined,
+        { code: arrowPaint.code, location: messageAt(arrowPaint.offset) });
+      for (const bold of arrowPaint?.bold ?? []) sourceWarnings.push(withSourceContext({
+        severity: 'warning', code: 'sequence-arrow-noop', path: '$', location: messageAt(bold),
+        message: 'The sequence bold arrow option is accepted without a stroke change by the pinned native dialect.',
+        hint: 'Use a numeric shaft width in canonical JSON for a wider pen.',
+      }, lines));
       const shortcutAt = shortcutColumns && messageAt(shortcutColumns[0]);
       const actions = shortcutToken === undefined ? undefined : executionShortcuts[shortcutToken];
       if (shortcutToken && shortcutAt) {
@@ -1249,7 +1266,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       const reverse = Boolean(leftHead && !rightHead);
       const receivingHead = reverse ? leftHead! : rightHead!;
       const async = receivingHead.length === 2;
-      const dashed = shaft!.length > 1;
+      const dashed = shaft.length > 1;
       const sourceHead = leftHead && rightHead ? compactHead(leftHead, true) : undefined;
       const wing = receivingHead[0] === '/' || receivingHead[0] === '\\';
       const headlessCross = !leftHead && !rightHead && leftDecoration === 'x' && rightDecoration !== 'x';
@@ -1306,6 +1323,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         for (const frame of frames) if (frame.kind === 'fragment') frame.executions.delete(destroyed);
       }
       interactionAnchor = true;
+      const style = { ...arrowPaint?.paint, ...(alignment && { text: { alignment: alignment.value } }) };
       const message: SourceMessage = {
         type: 'message', from, to,
         // Inkstick lifecycle prefixes select the canonical message kind.
@@ -1318,10 +1336,12 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         ...(leftLoop && { selfLoopSide: 'left' as const }),
         ...(messageLink && { link: messageLink.link }),
         ...(Object.keys(notation).length && { notation }),
-        ...(alignment && { style: { text: { alignment: alignment.value } } }),
+        ...(Object.keys(style).length && { style }),
       };
       const key = append(message, anchorAt ?? location);
       rememberMessage(message, key);
+      for (const [field, offset] of Object.entries(arrowPaint?.offsets ?? {}))
+        sourceMap[`${key}.style.${field}`] = messageAt(offset);
       if (sourceHead || targetHead || sourceDecoration || targetDecoration) {
         const [arrowStart, arrowEnd] = arrowColumns!;
         const first = messageAt(arrowStart), last = messageAt(arrowEnd - 1);
@@ -1339,7 +1359,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         }
         if (sourceDecoration) sourceMap[key + '.notation.sourceDecoration'] = reverse ? last : first;
         if (targetDecoration) sourceMap[key + '.notation.targetDecoration'] = reverse ? first : last;
-        if (notation.line) sourceMap[key + '.notation.line'] = messageAt(arrowStart + leftDecoration!.length + leftHead!.length);
+        if (notation.line) sourceMap[key + '.notation.line'] = messageAt(before!.length ? shaftOffset : optionStart + options!.length + 1);
       }
       if (anchorAt) sourceMap[key + '.anchor'] = anchorAt;
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
@@ -1422,6 +1442,15 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     if (/^(?:alt|opt|loop|note|title)\b/i.test(line)) {
       return fail('This statement is outside the supported Sequence text subset.',
         'Use participant declarations and message arrows.', { code: 'text-unsupported' });
+    }
+    const malformedOptions = strayArrowOption.exec(line);
+    if (malformedOptions) {
+      const bracket = malformedOptions.indices![3]![0];
+      if (/^[#a-z]/i.test(line.slice(bracket + 1)) && !line.slice(bracket + 1).includes(']')) return fail('Unclosed arrow options; close the bracket with ].',
+        'Place a closing ] before the receiving endpoint.', { location: at(bracket), expected: [']'] });
+      const shaft = malformedOptions[1]!;
+      if (shaft && malformedOptions[2]) return fail(`Malformed message arrow ${JSON.stringify(shaft)}.`,
+        'Place arrow options directly against the shaft.', { location: at(malformedOptions.indices![1]![0]) });
     }
     return fail('Expected a message with a sender and receiver.', 'Write an arrow such as Reader -> Library: lookup.');
   }

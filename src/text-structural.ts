@@ -58,6 +58,9 @@ const qualifiedRelationship = new RegExp(
 );
 const qualifierOpening = new RegExp(`^${simpleEndpoint}\\s+(?:${qualifiedArrow}\\s+)?(\\[)`, 'id');
 const implicitSequenceLinkEnd = new RegExp(`^${identifier}\\s*(?:${sequenceArrowToken})\\s*\\[\\[`);
+const sequencePaintOption = String.raw`\[(?:#[\da-z]+|dashed|dotted|hidden|bold)(?=[,\]])[^\[\]]*\]`;
+const sequenceOptionBeforeShaft = new RegExp(String.raw`^${identifier}\s+${sequencePaintOption}-+[>/\\]`, 'i');
+const sequenceOptionAfterSpacedShaft = new RegExp(String.raw`^${identifier}\s+-+\s+${sequencePaintOption}`, 'i');
 const hasQualifiers = (fields: RegExpExecArray['groups']): boolean =>
   fields?.leftQualifier !== undefined || fields?.rightQualifier !== undefined;
 
@@ -209,7 +212,11 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // Visual frame headings and else captions can begin with brackets.
     // Actual relationships still participate in structural detection.
     const qualifier = !link && !sequenceGroupOpener.test(value) && !/^else(?=\s|$)/i.test(value)
-      && qualifierOpening.test(value) && !implicitSequenceLinkEnd.test(value);
+      && qualifierOpening.test(value) && !implicitSequenceLinkEnd.test(value)
+      // PlantUML Sequence “Change arrow color” permits brackets in the
+      // shaft. A detached option after a dash still belongs to its error.
+      // https://plantuml.com/sequence-diagram
+      && !sequenceOptionBeforeShaft.test(value) && !sequenceOptionAfterSpacedShaft.test(value);
     if (link?.leftCaption || link?.rightCaption || hasQualifiers(link) || qualifier ||
         /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }

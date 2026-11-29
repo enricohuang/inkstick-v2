@@ -1028,6 +1028,13 @@ anchors still resolve across pages, and a destruction still ends the
 receiver’s lifeline. Run `npm run examples -- sequence-hidden-messages`.
 [Sequence hidden messages](../examples/sequence-hidden-messages.json) · [OMG UML 2.5.1 §§17.4.3.2–17.4.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Place a bracketed option in the shaft, as in `Desk -[#287D8E]> Tray`.
+Use `dashed` or `dotted` for the compact dashed pen and `hidden` to omit
+the message paint. Separate multiple options with commas, as in
+`-[dashed,#287D8E]>`. A compact `bold` option emits a warning. Set the pen
+width with `style.width` in JSON. Run `npm run examples -- sequence-arrow-options`.
+[Compact Sequence arrow options](../examples/sequence-arrow-options.ink) · [PlantUML Sequence arrow color](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
