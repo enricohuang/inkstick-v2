@@ -3,7 +3,6 @@ import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
 import { documentPaletteStroke } from './document-frame.js';
 import { measureSequenceCaption } from './sequence-caption.js';
-import { sequenceMutedInk } from './sequence-palette.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { captionRowsHeight, FONT_SIZE, LINE_HEIGHT, type TextMetrics } from './text.js';
 import { excalidrawStrokePattern } from './vendor/excalidraw.js';
@@ -33,13 +32,13 @@ export function measureSequenceDelay(
   return { event, y, delayEnd, captions, captionWidth, lines: captions.map(row => row.text) };
 }
 
-export function drawSequenceDelay(canvas: DrawingSurface, row: SequenceDelayRow, width: number, renderer: RendererName): void {
+export function drawSequenceDelay(canvas: DrawingSurface, row: SequenceDelayRow, width: number, mutedInk: string): void {
   canvas.group('data-event="delay"', () => {
     let top = row.y;
     const left = (width - row.captionWidth) / 2;
     for (const caption of row.captions) {
       drawStyledCaption(canvas, caption, left, left + row.captionWidth, top, 'center', undefined,
-        { color: sequenceMutedInk[renderer], halo: true });
+        { color: mutedInk, halo: true });
       top += caption.height ?? LINE_HEIGHT;
     }
   });
@@ -54,7 +53,7 @@ const lifelinePaint = {
  * and delay stroke roles. A participant may select its own delay preset.
  * The event can replace that preset's dash pattern while retaining its
  * width and color. https://plantuml.com/sequence-diagram */
-export function sequenceLifelineStroke(renderer: RendererName, participant: Participant, pause?: SequenceDelayRow): PageBorder {
+export function sequenceLifelineStroke(renderer: RendererName, participant: Participant, mutedInk: string, pause?: SequenceDelayRow): PageBorder {
   const paint = lifelinePaint[renderer];
   const normal = participant.lifelineStyle;
   const selected = participant.lifelineDelayStyle ?? normal;
@@ -75,7 +74,7 @@ export function sequenceLifelineStroke(renderer: RendererName, participant: Part
   const dashed = dash?.some(length => length > 0);
   const boldWidth = renderer === 'excalidraw' && dashed ? 4.5 : 4;
   const width = style?.width ?? (line === 'bold' ? boldWidth : dashed ? paint.dashWidth : paint.solidWidth);
-  const color = style?.color === undefined ? sequenceMutedInk[renderer] : documentPaletteStroke(style.color, renderer);
+  const color = style?.color === undefined ? mutedInk : documentPaletteStroke(style.color, renderer);
   return { color, width, dash, roughness: style?.roughness };
 }
 

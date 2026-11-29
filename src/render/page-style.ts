@@ -1,6 +1,7 @@
 import type { BoxSpacing, Diagram, Insets, PageBorder, PageStyle, StyleRule } from '../model.js';
 
 import { styleSpecificity } from '../style-matching.js';
+import { baseAppearance } from './base-appearance.js';
 
 export function orderedDiagramRules(diagram: Pick<Diagram, 'type' | 'styleRules'>): StyleRule[] {
   const rules = (diagram.styleRules ?? []).filter(rule => !rule.selector.diagram || rule.selector.diagram === diagram.type);
@@ -10,8 +11,8 @@ export function orderedDiagramRules(diagram: Pick<Diagram, 'type' | 'styleRules'
 /** The page selector matches the exact diagram family where qualified.
  * Specificity ranks outrank legacy and CSS source-order rules. Later
  * values win ties, and explicit canonical fields apply last. */
-export function resolvePageStyle(diagram: Pick<Diagram, 'type' | 'pageStyle' | 'styleRules'>): PageStyle {
-  const style: PageStyle = {};
+export function resolvePageStyle(diagram: Pick<Diagram, 'type' | 'theme' | 'pageStyle' | 'styleRules'>): PageStyle {
+  const style: PageStyle = diagram.theme === 'paper' ? {} : { background: baseAppearance(diagram.theme).background };
   let border: PageBorder = {};
   for (const rule of orderedDiagramRules(diagram)) {
     // The rule's target determines which independent surface owns the paint.

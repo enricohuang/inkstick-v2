@@ -14,6 +14,10 @@ import { graphTypes, diagramTypes } from './diagram-families.js';
 export { graphTypes, diagramTypes } from './diagram-families.js';
 export { TextWidthsSchema, type TextWidths } from './text-widths.js';
 
+export const diagramThemeNames = ['paper', 'pastel', 'blueprint', 'chalk', 'clean'] as const;
+export const DiagramThemeSchema = z.enum(diagramThemeNames);
+export type DiagramTheme = z.infer<typeof DiagramThemeSchema>;
+
 export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'association-class', 'component', 'artifact',
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
@@ -72,6 +76,7 @@ export const componentStyles = ['uml1', 'uml2', 'rectangle'] as const;
 export type ComponentStyle = typeof componentStyles[number];
 const nodeStyle = z.strictObject({
   componentStyle: z.enum(componentStyles).optional(), conditionStyle: z.literal('inside').optional(),
+  color: z.lazy(() => ColorSchema).optional(),
   background: z.lazy(() => BackgroundPaintSchema).optional(),
   fill: z.lazy(() => FrameStyleSchema.shape.fill.unwrap()).optional(),
   text: z.lazy(() => TextStyleSchema).optional(),
@@ -512,7 +517,7 @@ const common = {
   legend: DocumentLegendSchema.optional(),
   notices: z.array(DocumentTextSchema).max(64).optional(),
   mainframe: MainframeSchema.optional(),
-  theme: z.literal('paper').default('paper'),
+  theme: DiagramThemeSchema.default('paper'),
   seed: z.number().int().min(1).max(2147483647).default(23),
   fonts: FontsSchema.optional(),
   fontAliases: FontAliasesSchema.optional(),

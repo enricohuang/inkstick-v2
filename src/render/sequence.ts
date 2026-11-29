@@ -17,6 +17,7 @@ import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPal
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
 import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
+import { sequenceMutedInk } from './sequence-palette.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
 import { measureSequenceCaption, sequenceMessageCaptionPlacement, sequenceMessageCaptionTop, sequenceSpanningCaptionStart } from './sequence-caption.js';
@@ -949,7 +950,7 @@ function isDivider(row: SequenceLayout['rows'][number]): row is SequenceDividerR
 }
 
 function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetrics, renderer: RendererName,
-  defaultPlacement: SequenceDiagram['messageLabelAlignment']): void {
+  defaultPlacement: SequenceDiagram['messageLabelAlignment'], mutedInk: string): void {
   const byId = new Map(layout.lifelines.map(line => [line.participant.id, line]));
   const spansByParticipant = new Map<string, ExecutionSpan[]>();
   for (const span of layout.executions ?? []) {
@@ -960,11 +961,11 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
   for (const [rowPosition, row] of layout.rows.entries()) {
     const index = row.index ?? rowPosition;
     if (isDivider(row)) {
-      drawSequenceDivider(canvas, row, layout.contentWidth ?? layout.width, index, renderer);
+      drawSequenceDivider(canvas, row, layout.contentWidth ?? layout.width, index, renderer, mutedInk);
       continue;
     }
     if ('delayEnd' in row) {
-      drawSequenceDelay(canvas, row, layout.contentWidth ?? layout.width, renderer);
+      drawSequenceDelay(canvas, row, layout.contentWidth ?? layout.width, mutedInk);
       continue;
     }
     if ('bounds' in row) {
@@ -1074,6 +1075,7 @@ export function paintSequence(
   diagram: SequenceDiagram, layout: SequenceLayout, document: DocumentLayout, canvas: DrawingSurface, text: TextMetrics,
   renderer: RendererName = 'inkstick',
 ): void {
+  const mutedInk = sequenceMutedInk(renderer, diagram.theme);
   paintDocument(canvas, diagram, document);
   const interactive = diagram.exportOptions?.svg?.interactive === true;
   const showStereotypes = diagram.view?.stereotypes !== false;
@@ -1096,7 +1098,7 @@ export function paintSequence(
         for (const segment of sequenceDelaySegments(start, end, delays)) {
           const key = index ? `${line.participant.id}:lifeline:${index}` : `${line.participant.id}:lifeline`;
           const points = [{ x: line.x, y: segment.start }, { x: line.x, y: segment.end }];
-          const style = sequenceLifelineStroke(renderer, line.participant, segment.pause);
+          const style = sequenceLifelineStroke(renderer, line.participant, mutedInk, segment.pause);
           const kind = segment.pause ? 'delay' : 'normal';
           const segmentMarker = delays.length ? ` data-lifeline-segment="${kind}"` : '';
           if (style.width !== 0) canvas.group(`data-lifeline="${escapeXml(line.participant.id)}"${segmentMarker}`, () =>
@@ -1128,7 +1130,7 @@ export function paintSequence(
           { color: 'blue', fill: 'solid', ...span.style }));
     });
     layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index));
-    drawRows(canvas, layout, text, renderer, diagram.messageLabelAlignment);
+    drawRows(canvas, layout, text, renderer, diagram.messageLabelAlignment, mutedInk);
     layout.durations?.forEach((duration, index) => drawSequenceDuration(canvas, duration, duration.index ?? index, renderer));
     for (const [participantIndex, line] of layout.lifelines.entries()) {
       const id = escapeXml(line.participant.id);

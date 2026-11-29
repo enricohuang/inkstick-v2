@@ -10,6 +10,7 @@ import {
   implementedMetamodelReleases, implementedStructuralSemanticReleases, maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
   getUmlBackend, supportedUmlVersions, umlProfiles, validate, validateDocumentSet, isDocumentSetInput, DocumentSetSchema, type Diagnostic, type SourceLog,
 } from './index.js';
+import { diagramThemeNames } from './model.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
 import { visualArtifactBytes, visualAssetResources } from './mcp-visual-assets.js';
 import { maxMcpVisualBytes, renderMcpDocumentSet } from './mcp-document-exports.js';
@@ -287,6 +288,7 @@ export function createDiagramServer(): McpServer {
         implementationPolicy: { ...selected.rules.implementation, reference: 'docs/uml-editions.md' },
       },
       ...(umlVersion && { selectedUmlVersion: umlVersion, capabilities: selected.profile.capabilities }),
+      themes: diagramThemeNames,
       renderers: {
         default: 'inkstick', supported: rendererNames,
         selection: 'renderer argument to inkstick_render; independent of theme and UML version',

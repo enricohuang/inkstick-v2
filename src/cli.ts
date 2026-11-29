@@ -13,6 +13,7 @@ import {
   planDocumentExports, validateDocumentSet, defaultUmlVersion, supportedUmlVersions, umlProfiles,
   type DocumentExportOptions, type NativeStaticValidationOptions, type SourceLog,
 } from './index.js';
+import { DiagramThemeSchema, diagramThemeNames } from './model.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
 import { parseNativeStateIdentity } from './semantic/state-workspace.js';
 import { parseNativeActivityIdentity } from './semantic/project-activity.js';
@@ -79,6 +80,7 @@ const usage = `Inkstick — declarative UML diagrams
     Interchange selectors: --eclipse-uml2-adapter, --xmi-identity-capabilities, --diagram-profile-capabilities.
     Use --json with any selector.
   inkstick semantic-render <workspace.json|-> --view ID --output-dir NEW_DIR [--renderer inkstick|excalidraw] [--format svg|png] [--umldi JSON] [--json]
+    Semantic base appearance: --theme ${diagramThemeNames.join('|')}.
     Activity render options: --activity JSON --max-activity-steps COUNT
     State render options: --state-machine JSON --region-layout stacked|side-by-side --max-state-steps COUNT
     Sequence and Timing render options: --interaction JSON --max-interaction-steps COUNT
@@ -530,7 +532,7 @@ async function main(): Promise<void> {
     const renderer = z.enum(rendererNames).optional().parse(values.renderer);
     const direction = DirectionSchema.optional().parse(values.direction);
     const format = z.enum(['svg', 'png']).optional().parse(values.format);
-    const theme = z.literal('paper').optional().parse(values.theme);
+    const theme = DiagramThemeSchema.optional().parse(values.theme);
     const sourceName = input === '-' ? '<stdin>' : resolve(input);
     const workspace = await readSourceText(input, true);
     const umlDi = values.umldi === undefined ? undefined :

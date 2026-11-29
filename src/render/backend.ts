@@ -7,6 +7,7 @@ import { formattedTextMetrics } from './rich-layout.js';
 import { textWidthMatcher } from '../text-widths.js';
 import { fontReferences, type FontAliases, type Fonts } from '../fonts.js';
 import { registeredFontResolver } from './registered-fonts.js';
+import { baseAppearance } from './base-appearance.js';
 
 export const rendererNames = ['inkstick', 'excalidraw'] as const;
 export type RendererName = typeof rendererNames[number];
@@ -29,12 +30,16 @@ export interface RenderingBackend {
   readonly text: TextMetrics;
   readonly ink: string;
   readonly strokeWidth: number;
+  readonly appearance?: ReturnType<typeof baseAppearance>;
   roughOptions(input: Options, geometry: PrimitiveGeometry): Options;
 }
 
 export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOptions): RenderingBackend {
-  return getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths,
+  const backend = getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths,
     true, diagram.fonts, diagram.fontAliases);
+  if (diagram.theme === 'paper') return backend;
+  const appearance = baseAppearance(diagram.theme);
+  return { ...backend, appearance, ink: appearance.contrastingInk ?? backend.ink };
 }
 
 export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain',

@@ -1,0 +1,14 @@
+{
+  "type": "class",
+  "title": "Quayside loading",
+  "direction": "right",
+  "theme": "blueprint",
+  "seed": 27,
+  "nodes": [
+    { "id": "Manifest", "kind": "class", "label": "Cargo manifest", "attributes": ["arrival: Time"] },
+    { "id": "Crate", "kind": "class", "label": "Inspected crate", "attributes": ["seal: String"] }
+  ],
+  "edges": [
+    { "from": "Manifest", "to": "Crate", "kind": "directed-association", "label": "records" }
+  ]
+}

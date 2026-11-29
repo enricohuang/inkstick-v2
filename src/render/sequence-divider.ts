@@ -4,7 +4,6 @@ import type { DrawingSurface } from './canvas.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { matchingStyleRules } from '../style-matching.js';
 import { measureSequenceCaption } from './sequence-caption.js';
-import { sequenceMutedInk } from './sequence-palette.js';
 import { mergeStyles } from '../style-merge.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { captionRowsHeight, LINE_HEIGHT, type TextMetrics } from './text.js';
@@ -74,7 +73,7 @@ export function measureSequenceDivider(
 }
 
 export function drawSequenceDivider(
-  canvas: DrawingSurface, row: SequenceDividerRow, width: number, index: number, renderer: RendererName,
+  canvas: DrawingSurface, row: SequenceDividerRow, width: number, index: number, renderer: RendererName, mutedInk: string,
 ): void {
   const { y, bounds, captions, event } = row;
   const { style, labelStyle, bandStyle } = event;
@@ -86,7 +85,7 @@ export function drawSequenceDivider(
       // Legacy rails use a scalar swatch. The badge and band own their
       // independent fills and gradient bounds.
       const rail = {
-        color: style?.color === undefined ? sequenceMutedInk[renderer] : documentPaletteStroke(style.color, renderer),
+        color: style?.color === undefined ? mutedInk : documentPaletteStroke(style.color, renderer),
         width: style?.width, line: style?.line, dash: style?.dash, roughness: style?.roughness,
       };
       for (const offset of [10, 14]) {

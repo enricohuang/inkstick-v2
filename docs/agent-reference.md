@@ -6,6 +6,12 @@ set `from` to the specific class and `to` to the general class. Placement uses
 `direction` or `layout.direction`. Layout supplies coordinates and shape
 markers from the model.
 
+Set `theme` to `paper` (default), `pastel`, `blueprint`, `chalk` or `clean`
+to choose the base appearance. Page styles and authored text and shape
+paint apply over the theme. The renderer selects the drawing implementation and
+its bundled font. Run `npm run examples -- base-appearance`, then change the
+theme in the [loading example](../examples/base-appearance.json) to compare.
+
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
 

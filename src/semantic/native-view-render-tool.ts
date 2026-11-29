@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { DirectionSchema } from '../model.js';
+import { DiagramThemeSchema, DirectionSchema } from '../model.js';
 import { rendererNames } from '../render/backend.js';
 import { nativeAssociationViewOptionsSchema } from './association-captions.js';
 import { nativeInterfaceViewOptionsSchema } from './interface-views.js';
@@ -39,7 +39,7 @@ export function registerNativeViewRenderTool(
       renderer: z.enum(rendererNames).optional(),
       direction: DirectionSchema.optional(),
       seed: z.number().int().min(1).max(2147483647).optional(),
-      theme: z.literal('paper').optional(),
+      theme: DiagramThemeSchema.optional(),
       showAttributes: z.boolean().optional(),
       profileDisplay: z.unknown().optional(),
       umlDi: nativeStructuralUmlDiOptionsSchema.optional(),

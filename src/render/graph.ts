@@ -19,6 +19,8 @@ import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } f
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
+import type { FrameSwatch } from './document-frame.js';
+import { baseAppearance, classifierAccent, themedClassifierSwatch } from './base-appearance.js';
 import { drawMapTable, measureMapTable, type MapTableMetrics } from './object-maps.js';
 import { mapEntryPortId, mapEntryPorts } from './map-entry-endpoints.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
@@ -509,8 +511,15 @@ export function paintGraph(
   // Conditional link ink follows the visible owner fill, including for
   // an owned Port caption drawn beyond the classifier boundary.
   // PlantUML Colors, Automatic Font Color, https://plantuml.com/color.
-  const linkSurface = ({ style, kind }: DiagramNode) => style?.fill === 'none' ? 'transparent'
-    : style?.background ?? (kind === 'actor' ? undefined : defaultNodeBackground);
+  const appearance = diagram.theme === 'paper' ? undefined : baseAppearance(diagram.theme);
+  const swatches = new Map(appearance ? diagram.nodes.map((node, index) => [
+    node.id, themedClassifierSwatch(appearance, node.style?.color ?? classifierAccent(index), renderer, pageBackground),
+  ]) : []);
+  const linkSurface = ({ id, style, kind }: DiagramNode) => {
+    if (style?.fill === 'none') return 'transparent';
+    if (style?.background !== undefined || kind === 'actor') return style?.background;
+    return swatches.get(id)?.[1] ?? defaultNodeBackground;
+  };
   const paintNode = (node: DiagramNode, draw: () => void) => drawFocusNode(canvas, node, interactive,
     () => canvas.withLinkSurface(linkSurface(node), draw));
   const relationships = new Map(diagram.edges.flatMap(edge => edge.id ? [[edge.id, edge]] : []));
@@ -540,7 +549,7 @@ export function paintGraph(
         if (node.lane) return drawSwimlane(canvas, node);
         if (node.node.kind === 'system') return drawUseCase(canvas, node);
         if (isDescriptionNode(node.node)) return drawDescriptionNode(canvas, node);
-        if (node.node.kind !== 'package') return drawClassifierNode(canvas, node);
+        if (node.node.kind !== 'package') return drawClassifierNode(canvas, node, swatches.get(node.node.id));
         canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="package"`, () => {
           // UML 2.5.1 §12.2.4 depicts Package as a tabbed frame. The
           // compound layout reserves the measured header before placing children.
@@ -647,7 +656,7 @@ export function paintGraph(
         const symbol = interfaceSymbol(node.node);
         if (symbol) return drawInterfaceSymbol(canvas, node, symbol);
         if (isDescriptionNode(node.node)) return drawDescriptionNode(canvas, node);
-        drawClassifierNode(canvas, node);
+        drawClassifierNode(canvas, node, swatches.get(node.node.id));
       });
     }
     for (const { node, ports } of layout.nodes) if (ports.length && !hidden.has(node.id))
@@ -691,7 +700,7 @@ function drawInteractionReference(canvas: DrawingSurface, { node, x, y, width, h
   }, node.link, { x, y, width, height });
 }
 
-function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
+function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: FrameSwatch): void {
   canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.5 use rounded State outlines.
     const database = node.node.kind === 'database';
@@ -707,7 +716,7 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
       // outline and the dividers drawn at the measured table positions.
       // https://www.w3.org/TR/SVG2/painting.html
       canvas.rectangle(node.x, body.y, body.width, body.height, node.node.id, false,
-        paint?.background !== undefined || paint?.fill !== undefined ? paint : undefined);
+        colors || paint?.background !== undefined || paint?.fill !== undefined || paint?.color !== undefined ? paint : undefined, colors);
     }
     const bodyWidth = classifierBody(node).width;
     let headerTop = node.y + (node.template?.height ?? 0) + (database ? 32 : 11);
@@ -733,11 +742,14 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
     let y = node.y + node.headerHeight;
     const state = node.node.kind === 'state';
     const stateScope = state && (node.hasChildren || node.node.container);
+    // A classifier's authored outline color also carries the thinner
+    // compartment dividers. Theme color mapping keeps their ink consistent.
+    const divider = node.node.style?.color === undefined ? undefined : { color: colors?.[0] ?? node.node.style.color };
     node.compartments.forEach((rows, index) => {
       if (index === 0 || rows.length || node.compartments[index - 1]?.length) {
         const key = index === 0 ? `${node.node.id}:header` : `${node.node.id}:compartment-${index}`;
         if (state) drawStateDescriptionDivider(canvas, node, y, 'header');
-        else canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], key);
+        else canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], key, false, divider);
       }
       let top = y + 7;
       for (const row of rows) {

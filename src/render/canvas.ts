@@ -4,8 +4,9 @@ import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
 import { gradientBounds, svgBackgroundPaint, type GradientBounds } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
-import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
+import { documentFramePaint, documentPaletteStroke, type FrameSwatch } from './document-frame.js';
 import { documentPattern } from './document-pattern.js';
+import { baseAppearance } from './base-appearance.js';
 import type { ArrowHeadColor, BackgroundPaint, FrameStyle, Hyperlink, HyperlinkOptions, LinearGradient, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
@@ -35,7 +36,7 @@ type ArrowHeadGeometry = { side: 'source' | 'target'; marker: Marker } & (
 );
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
-export const defaultPageBackground = '#fcfaf5';
+export const defaultPageBackground = baseAppearance('paper').background;
 export const defaultNodeBackground = '#fffcf3';
 
 function seedHash(key: string, initial: number): number {
@@ -65,6 +66,14 @@ export class Canvas {
     private readonly linkOptions?: HyperlinkOptions,
   ) {}
 
+  private fallbackNodePaint(): BackgroundPaint {
+    return this.backend.appearance?.contrastingInk ? this.pageBackground ?? this.backend.appearance.background : defaultNodeBackground;
+  }
+
+  private markerBackground(): BackgroundPaint {
+    return this.backend.appearance ? this.pageBackground ?? this.backend.appearance.background : defaultPageBackground;
+  }
+
   private options(key: string, geometry: PrimitiveGeometry, paint: Options = {}): Options {
     return this.backend.roughOptions({
       seed: seedHash(key, this.seed),
@@ -73,6 +82,7 @@ export class Canvas {
       // Sketch strokes must meet the exact attachment point at both ends.
       preserveVertices: true,
       ...paint,
+      ...(paint.roughness === undefined && this.backend.appearance && { roughness: this.backend.appearance.roughness }),
     }, geometry);
   }
 
@@ -133,13 +143,19 @@ export class Canvas {
   }
 
   rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false,
-    paint?: FrameStyle): void {
+    paint?: FrameStyle, colors?: FrameSwatch): void {
+    const appearance = this.backend.appearance;
+    if (appearance && colors) {
+      const style: FrameStyle = { fill: appearance.patterned ? 'hachure' : 'solid', ...paint };
+      this.frameAt(x, y, width, height, `${key}:box`, style, false, true, colors);
+      return;
+    }
     if (paint) {
       this.frameAt(x, y, width, height, `${key}:box`, { color: this.backend.ink, ...paint }, false);
       return;
     }
     const style: Options = {
-      fill: defaultNodeBackground, fillStyle: 'solid',
+      fill: this.paint(this.fallbackNodePaint()), fillStyle: 'solid',
       ...(dashed && { strokeLineDash: [6, 5], disableMultiStroke: true }),
     };
     this.draw(this.generator.rectangle(x, y, width, height, this.options(`${key}:box`, { type: 'rectangle', width, height }, style)));
@@ -173,9 +189,10 @@ export class Canvas {
 
   private frameAt(
     x: number, y: number, width: number, height: number, key: string, style: FrameStyle, legend: boolean, outline = true,
+    colors?: FrameSwatch,
   ): void {
     const geometry = { type: 'rectangle' as const, width, height };
-    const { stroke, fill, hatch } = documentFramePaint(style, legend, this.backend.id);
+    const { stroke, fill, hatch } = documentFramePaint(style, legend, this.backend.id, colors);
     if (fill !== undefined) {
       this.draw(this.generator.rectangle(x, y, width, height, this.options(key + ':fill', geometry, {
         fill: this.paint(fill), fillStyle: 'solid', roughness: 0, stroke: 'none', strokeWidth: 0,
@@ -183,7 +200,7 @@ export class Canvas {
     }
     const dash = pageBorderDash(style);
     const pen = this.options(key, geometry, {
-      stroke: stroke === undefined ? 'none' : this.paint(stroke), roughness: style.roughness ?? 1,
+      stroke: stroke === undefined ? 'none' : this.paint(stroke), roughness: style.roughness ?? this.backend.appearance?.roughness ?? 1,
       strokeWidth: style.width === 0 ? this.backend.strokeWidth : style.width ?? (style.line === 'bold' ? 4 : this.backend.strokeWidth),
       strokeLineDash: dash,
     });
@@ -216,7 +233,7 @@ export class Canvas {
     paint: { fill?: BackgroundPaint | 'none'; stroke?: BackgroundPaint; roughness?: number; fillStyle?: FrameStyle['fill'] } = {},
     bounds?: GradientBounds,
   ): void {
-    const background = paint.fillStyle === 'none' ? undefined : paint.fill ?? (solidInk ? this.backend.ink : defaultNodeBackground);
+    const background = paint.fillStyle === 'none' ? undefined : paint.fill ?? (solidInk ? this.backend.ink : this.fallbackNodePaint());
     const options = this.options(key, { type: 'ellipse', width, height }, {
       fill: background === undefined || background === 'none' ? background : this.paint(background, bounds),
       fillStyle: 'solid',
@@ -272,7 +289,7 @@ export class Canvas {
       this.styledPath(path, geometry, key, style, { x, y });
       return;
     }
-    const paint = this.options(key, geometry, { fill: defaultNodeBackground, fillStyle: 'solid' });
+    const paint = this.options(key, geometry, { fill: this.paint(this.fallbackNodePaint()), fillStyle: 'solid' });
     this.draw(this.generator.path(path, paint));
   }
 
@@ -334,7 +351,7 @@ export class Canvas {
     const x = Math.min(...points.map(p => p.x)), y = Math.min(...points.map(p => p.y));
     const width = Math.max(...points.map(p => p.x)) - x;
     const height = Math.max(...points.map(p => p.y)) - y;
-    const fill = style?.fill === 'none' ? 'none' : style?.background !== undefined ? this.paint(style.background, bounds) : solidInk ? this.backend.ink : defaultNodeBackground;
+    const fill = style?.fill === 'none' ? 'none' : style?.background !== undefined ? this.paint(style.background, bounds) : solidInk ? this.backend.ink : this.paint(this.fallbackNodePaint(), bounds);
     const stroke = style?.strokeGradient ?? style?.color;
     const dash = style && pageBorderDash(style);
     const dottedFill = style?.fill === 'dots';
@@ -356,7 +373,7 @@ export class Canvas {
   tabbedFrame(x: number, y: number, width: number, height: number, tab: number, key: string): void {
     const path = `M ${x} ${y + 18} V ${y} H ${x + tab} L ${x + tab + 10} ${y + 18} H ${x + width} V ${y + height} H ${x} Z`;
     const geometry = { type: 'path' as const, width, height };
-    this.draw(this.generator.path(path, this.options(key, geometry, { fill: defaultNodeBackground, fillStyle: 'solid' })));
+    this.draw(this.generator.path(path, this.options(key, geometry, { fill: this.paint(this.fallbackNodePaint()), fillStyle: 'solid' })));
     this.line([{ x, y: y + 18 }, { x: x + width, y: y + 18 }], `${key}:tab`);
   }
 
@@ -394,9 +411,9 @@ export class Canvas {
         const { x, y } = part.center;
         const bounds = { x: x - radius, y: y - radius, width: part.diameter, height: part.diameter };
         this.ellipse(part.center, part.diameter, part.diameter, partKey, false,
-          { stroke: ink, fill: part.filled ? ink : defaultPageBackground, roughness: pen.roughness }, bounds);
+          { stroke: ink, fill: part.filled ? ink : this.markerBackground(), roughness: pen.roughness }, bounds);
       } else if (part.kind === 'outline') {
-        this.outline(part.points, partKey, false, { ...pen, background: defaultPageBackground },
+        this.outline(part.points, partKey, false, { ...pen, background: this.markerBackground() },
           pen.strokeGradient ? gradientBounds(part.points) : undefined);
       } else {
         this.line(part.points, partKey, false, pen);
@@ -494,7 +511,7 @@ export class Canvas {
       const filled = marker.endsWith('-filled') || marker.endsWith('-notched');
       const bounds = gradient ? gradientBounds(vertices) : undefined;
       if (roughness !== undefined || sketchHeads) {
-        const background = filled ? gradient ?? scalar : defaultPageBackground;
+        const background = filled ? gradient ?? scalar : this.markerBackground();
         this.outline(vertices, headKey, false, { ...pen, background }, bounds);
         // A dotted triangle keeps the two dots behind its base. The short
         // stem joins that base at the shaft center between the dots.
@@ -504,7 +521,7 @@ export class Canvas {
         continue;
       }
       const color = gradient ? this.paint(gradient, bounds) : scalar;
-      const fill = filled ? color : defaultPageBackground;
+      const fill = filled ? color : this.paint(this.markerBackground());
       const coordinates = vertices.map(({ x, y }) => `${x},${y}`).join(' ');
       // SVG 2 §13.5.4 applies caps to open subpaths. Matching the cap
       // to the join keeps this closed head editable in legacy Visio,
