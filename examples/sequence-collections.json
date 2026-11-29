@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Desk", "label": "Dispatch clerk" },
+    {
+      "id": "Register", "kind": "collections", "label": "Reviewed stock cards",
+      "stereotypes": ["warehouse"],
+      "spot": { "label": "R", "color": "#add1b2" },
+      "link": { "href": "https://example.org/warehouse" }
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Register", "label": "Check the stock cards" },
+    { "type": "page-break", "title": "Cards checked" },
+    { "type": "message", "kind": "reply", "from": "Register", "to": "Desk", "label": "Dispatch details verified" }
+  ]
+}

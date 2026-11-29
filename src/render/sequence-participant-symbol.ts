@@ -1,15 +1,13 @@
 import type { Participant } from '../model.js';
-import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
-import { documentPaletteStroke } from './document-frame.js';
 
 type ParticipantSymbol = 'boundary' | 'control' | 'entity';
 export const participantSymbolGeometry = { center: 22, radius: 17, boundaryStem: 26, caption: 64, extraHeight: 70 } as const;
 const participantColors = ['blue', 'green', 'violet', 'orange', 'red', 'yellow', 'gray'] as const;
 
 /** The visible roster assigns colors after ordering and filtering. */
-export function sequenceParticipantStroke(index: number, renderer: RendererName): string {
-  return documentPaletteStroke(participantColors[index % participantColors.length]!, renderer);
+export function sequenceParticipantColor(index: number): typeof participantColors[number] {
+  return participantColors[index % participantColors.length]!;
 }
 
 export function sequenceParticipantSymbol(kind: Participant['kind']): ParticipantSymbol | undefined {

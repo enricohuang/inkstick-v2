@@ -1,5 +1,5 @@
 import { resolvePageStyle } from './page-style.js';
-import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, Style, TextAlignment } from '../model.js';
+import type { BackgroundPaint, ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, Style, TextAlignment } from '../model.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
@@ -7,10 +7,12 @@ import { visibleSequenceParticipants } from '../sequence-participants.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
+import { documentPaletteStroke } from './document-frame.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
-import { drawSequenceParticipantSymbol, participantSymbolGeometry, sequenceParticipantStroke, sequenceParticipantSymbol } from './sequence-participant-symbol.js';
+import { collectionHeadGeometry, drawSequenceCollections } from './sequence-participant-collections.js';
+import { drawSequenceParticipantSymbol, participantSymbolGeometry, sequenceParticipantColor, sequenceParticipantSymbol } from './sequence-participant-symbol.js';
 import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
@@ -168,7 +170,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     const spot = showStereotypes && participant.spot;
     // Reserve a column inside the wrap limit as well as the extra measured
     // width. A long caption can wrap sooner with a visible spot.
-    const captions = measureCaptionRows(participant.label ?? participant.id, spot ? 180 : 220, text);
+    const wrapWidth = spot ? 180 : 210;
+    const captions = measureCaptionRows(participant.label ?? participant.id, wrapWidth, text);
     const label = captions.map(row => row.text);
     // PlantUML Sequence, “Stereotypes and Spots”. Measure each visible
     // stereotype at its own size. These rows
@@ -176,15 +179,16 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     // https://plantuml.com/sequence-diagram
     const stereotypes = showStereotypes
       ? (participant.stereotypes ?? []).flatMap(value => measureCaptionRows(
-        formatStereotypeLabel(value, diagram.stereotypeDelimiters), spot ? 180 : 210, text, stereotypeSize, undefined, false,
+        formatStereotypeLabel(value, diagram.stereotypeDelimiters), wrapWidth, text, stereotypeSize, undefined, false,
       ))
       : [];
-    const padding = 30 + (spot ? spotCaptionWidth : 0);
+    const cardOffset = participant.kind === 'collections' ? collectionHeadGeometry.offset : 0;
+    const padding = 30 + cardOffset + (spot ? spotCaptionWidth : 0);
     const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + padding),
       ...stereotypes.map(row => (row.width ?? text.measure(row.text, stereotypeSize)) + padding));
     const headerY = firstHeaderY;
     const symbol = sequenceParticipantSymbol(participant.kind);
-    const headHeight = symbol ? participantSymbolGeometry.extraHeight : participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22;
+    const headHeight = symbol ? participantSymbolGeometry.extraHeight : participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22 + cardOffset;
     const headerHeight = captionRowsHeight(captions) + captionRowsHeight(stereotypes) + headHeight;
     return {
       participant, width, headerY, headerHeight, label, x: 0, start: headerY + headerHeight, end: 0,
@@ -327,7 +331,9 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     if (!receiver) return;
     const lifecycle = messageLifecycle(event);
     if (lifecycle === 'create') {
-      const center = sequenceParticipantSymbol(receiver.participant.kind) ? participantSymbolGeometry.center : receiver.headerHeight / 2;
+      const kind = receiver.participant.kind;
+      const cardOffset = kind === 'collections' ? collectionHeadGeometry.offset : 0;
+      const center = sequenceParticipantSymbol(kind) ? participantSymbolGeometry.center : (receiver.headerHeight + cardOffset) / 2;
       receiver.headerY = receiveY - center;
       if (paged) receiver.creationPage = page;
       receiver.start = receiver.headerY + receiver.headerHeight;
@@ -615,35 +621,46 @@ function captionAnchor(center: number, width: number, alignment: TextAlignment):
 }
 
 function participantHeader(
-  canvas: DrawingSurface, line: Lifeline, y: number, key: string, text: TextMetrics, showStereotypes: boolean, color: string,
+  canvas: DrawingSurface, line: Lifeline, y: number, key: string, text: TextMetrics, showStereotypes: boolean,
+  palette: { color: string; renderer: RendererName },
 ): void {
-  const actor = line.participant.kind === 'actor';
-  const symbol = sequenceParticipantSymbol(line.participant.kind);
+  const kind = line.participant.kind;
+  const actor = kind === 'actor';
+  const collections = kind === 'collections';
+  const symbol = sequenceParticipantSymbol(kind);
+  const color = documentPaletteStroke(palette.color, palette.renderer);
   const area = { x: line.x - line.width / 2, y, width: line.width, height: line.headerHeight };
   // UML 2.5.1 §17.3.4.1 keeps message geometry on the lifeline center.
   // The participant's URL follows each painted head or footbox. The
   // intervening lifeline remains independent of its caption and link.
   // https://plantuml.com/link, Links in sequence diagram.
   canvas.link(line.participant.link, () => {
+    let surface: BackgroundPaint | undefined;
     if (actor) canvas.group('data-sequence-actor="true"', () => drawActor(canvas, line.x, y, key));
     else if (symbol) drawSequenceParticipantSymbol(canvas, symbol, line.x, y, key, color);
-    else canvas.rectangle(area.x, y, area.width, area.height, key);
+    else if (collections) surface = drawSequenceCollections(canvas, area, key, palette.color, palette.renderer);
+    else {
+      surface = defaultNodeBackground;
+      canvas.rectangle(area.x, y, area.width, area.height, key);
+    }
     const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
     const stereotypes: CaptionRow[] = line.stereotypeRows ?? line.stereotypes?.map(text => ({ text })) ?? [];
     const captionHeight = captionRowsHeight(rows);
     const stereotypeHeight = captionRowsHeight(stereotypes);
-    const labelTop = actor ? actorGeometry.labelTop : symbol ? participantSymbolGeometry.caption : 10;
-    const captionStart = y + labelTop + (actor || symbol ? 0 : 1);
+    const labelTop = actor ? actorGeometry.labelTop
+      : symbol ? participantSymbolGeometry.caption : collections ? collectionHeadGeometry.caption : 10;
+    const captionStart = y + labelTop + (actor || symbol || collections ? 0 : 1);
     let captionTop = captionStart;
     let stereotypeTop = y + labelTop;
     if (line.stereotypePosition === 'bottom') stereotypeTop += captionHeight;
     else captionTop += stereotypeHeight;
     const spot = showStereotypes ? line.participant.spot : undefined;
-    const center = line.x + (spot ? spotCaptionShift : 0);
+    const cardOffset = collections ? collectionHeadGeometry.offset / 2 : 0;
+    const center = line.x - cardOffset + (spot ? spotCaptionShift : 0);
     const alignment = line.participant.style?.text?.alignment ?? 'center';
     const x = alignment === 'center' ? center : captionAnchor(center,
       Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
-    canvas.withLinkSurface(actor || symbol ? undefined : defaultNodeBackground, () => {
+    canvas.withLinkSurface(surface, () => {
       if (spot) {
         // Center the spot beside the complete caption block so changing
         // stereotype placement leaves it aligned. Keep the Lifeline on x.
@@ -836,14 +853,14 @@ export function paintSequence(
     drawRows(canvas, layout, text, renderer);
     for (const [index, line] of layout.lifelines.entries()) {
       const id = escapeXml(line.participant.id);
-      const color = sequenceParticipantStroke(index, renderer);
+      const palette = { color: sequenceParticipantColor(index), renderer };
       const headers = line.headers ?? [line.headerY];
       headers.forEach((y, index) => {
         // Header positions and per-page lifetime projection come from the
         // same measured rows that were selected for the static drawing.
         const follow = interactive ? ` data-svg-header="${y}"${y === initialHeaderY ? ' data-svg-header-initial="true"' : ''}` : '';
         canvas.group(`data-participant="${id}"${follow}`, () =>
-          participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`, text, showStereotypes, color));
+          participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`, text, showStereotypes, palette));
       });
       // PlantUML Sequence, “Removing Foot Boxes”. The footer repeats the
       // visible participant roster. Lifeline strokes and headers follow
@@ -851,7 +868,7 @@ export function paintSequence(
       if (layout.footboxY !== undefined) {
         const y = layout.footboxY;
         canvas.group(`data-footbox="${id}"`, () =>
-          participantHeader(canvas, line, y, `${id}:footbox`, text, showStereotypes, color));
+          participantHeader(canvas, line, y, `${id}:footbox`, text, showStereotypes, palette));
       }
     }
     if (layout.destructions?.length) {

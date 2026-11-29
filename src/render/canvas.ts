@@ -185,14 +185,43 @@ export class Canvas {
     this.draw(this.generator.ellipse(center.x, center.y, width, height, options));
   }
 
-  roundedRectangle(x: number, y: number, width: number, height: number, radius: number, key: string): void {
+  roundedRectangle(
+    x: number, y: number, width: number, height: number, radius: number, key: string, style?: FrameStyle,
+  ): void {
     const right = x + width, bottom = y + height;
     const corner = `A ${radius} ${radius} 0 0 1`;
     const path = `M ${x + radius} ${y} H ${right - radius} ${corner} ${right} ${y + radius} ` +
       `V ${bottom - radius} ${corner} ${right - radius} ${bottom} H ${x + radius} ` +
       `${corner} ${x} ${bottom - radius} V ${y + radius} ${corner} ${x + radius} ${y} Z`;
-    const paint = this.options(key, { type: 'rectangle', width, height, rounded: true }, { fill: defaultNodeBackground, fillStyle: 'solid' });
+    const geometry = { type: 'rectangle', width, height, rounded: true } as const;
+    if (style) {
+      this.styledPath(path, geometry, key, style);
+      return;
+    }
+    const paint = this.options(key, geometry, { fill: defaultNodeBackground, fillStyle: 'solid' });
     this.draw(this.generator.path(path, paint));
+  }
+
+  private styledPath(path: string, geometry: PrimitiveGeometry, key: string, style: FrameStyle): void {
+    const { stroke, fill, hatch } = documentFramePaint(style, false, this.backend.id);
+    if (fill !== undefined) {
+      this.draw(this.generator.path(path, this.options(key + ':fill', geometry, {
+        fill: this.paint(fill), fillStyle: 'solid', roughness: 0, stroke: 'none', strokeWidth: 0,
+      })));
+    }
+    if (hatch) {
+      this.draw(this.generator.path(path, this.options(key + ':pattern', geometry, {
+        fill: hatch.ink, fillStyle: hatch.kind, fillWeight: hatch.width, hachureGap: 8,
+        stroke: 'none', strokeWidth: 0,
+      })));
+    }
+    if (stroke === undefined) return;
+    const dash = pageBorderDash(style);
+    this.draw(this.generator.path(path, this.options(key, geometry, {
+      stroke: this.paint(stroke), strokeLineDash: dash, disableMultiStroke: Boolean(dash),
+      ...(style.roughness !== undefined && { roughness: style.roughness }),
+      ...(style.width !== undefined && { strokeWidth: style.width }),
+    })));
   }
 
   arc(from: Point, to: Point, radius: number, key: string): void {

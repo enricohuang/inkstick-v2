@@ -736,6 +736,13 @@ the receiver's symbol at its visible edge.
 Run `npm run examples -- sequence-participant-symbols`.
 [Sequence participant symbols](../examples/sequence-participant-symbols.json) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
 
+Use `"kind": "collections"` for a Sequence participant drawn as two
+layered record cards. The participant has one Lifeline and uses the same
+IDs, links and page controls as other participants.
+Run `npm run examples -- sequence-collections`.
+[Sequence collections](../examples/sequence-collections.json) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
+
+
 
 Write `participant Register <<(R,#add1b2) receiver>>` to set the
 same spot in compact source. Use a CSS named color or six-digit RGB hex
