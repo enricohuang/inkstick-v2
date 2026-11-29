@@ -40,6 +40,24 @@ test('renderVdx carries authored inline links in both measured styles', async ()
     assert.equal(drawing.xml, svgToVdx(drawing.svg).xml);
     assert.equal(text(rows[0], 'Address'), '#ledger');
     assert.equal(text(rows[0], 'Description'), 'Ledger overview');
+    const [caption, ...otherImages] = drawing.fallbacks;
+    assert.equal(caption.reason, 'pen joins unavailable in legacy VDX');
+    assert.ok(caption.bounds.width > 80);
+    assert.deepEqual(otherImages, []);
+  }
+});
+
+test('VDX keeps both closed Sequence heads editable as filled geometry', async () => {
+  for (const renderer of ['inkstick', 'excalidraw']) {
+    const drawing = await renderVdx('Clerk <-> Desk', { renderer });
+    const rowY = (drawing.svgHeight - drawing.layout.rows[0].y) / drawing.dpi;
+    const filledPen = all(root(drawing.xml), 'Shape').filter(shape => {
+      const centerY = Number(text(shape, 'PinY')) + Number(text(shape, 'Height')) / 2;
+      return Math.abs(rowY - centerY) < 1e-7 && text(shape, 'FillPattern') === '1' && text(shape, 'LineCap') === '0' &&
+        all(shape, 'Geom').length === 1 && all(shape, 'LineTo').length === 3;
+    });
+    assert.deepEqual(drawing.fallbacks, []);
+    assert.equal(filledPen.length, 2);
   }
 });
 

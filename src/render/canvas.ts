@@ -372,7 +372,11 @@ export class Canvas {
         continue;
       }
       const coordinates = vertices.map(({ x, y }) => `${x},${y}`).join(' ');
-      this.parts.push(`<polygon points="${coordinates}" fill="${fill}" stroke="${color}" stroke-width="${this.backend.strokeWidth}" stroke-linejoin="round"/>`);
+      // SVG 2 §13.5.4 applies caps to open subpaths. Matching the cap
+      // to the join keeps this closed head editable in legacy Visio,
+      // which uses one LineCap cell for both properties.
+      // https://www.w3.org/TR/SVG2/painting.html#LineCaps
+      this.parts.push(`<polygon points="${coordinates}" fill="${fill}" stroke="${color}" stroke-width="${this.backend.strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`);
     }
   }
 
