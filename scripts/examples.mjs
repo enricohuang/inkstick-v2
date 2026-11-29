@@ -144,6 +144,7 @@ const examples = new Map([
   ['sequence-centered-notes', 'sequence-centered-notes.json'],
   ['sequence-side-notes', 'sequence-side-notes.json'],
   ['sequence-aligned-notes', 'sequence-aligned-notes.json'],
+  ['sequence-note-source', 'sequence-note-source.ink'],
   ['sequence-receive-rows', 'sequence-receive-rows.json'],
   ['state', 'state.json'],
   ['state-pseudostates', 'state-pseudostates.json'],

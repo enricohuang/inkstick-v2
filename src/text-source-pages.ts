@@ -1,4 +1,3 @@
-import { outsideReferenceBodies } from './text-sequence-reference.js';
 import { outsideDocumentAnnotations } from './text-document-annotations.js';
 import { isPageStyleDirective, outsidePageStyleBlocks } from './text-page-style.js';
 import { isExportSizingDirective } from './text-export-size.js';
@@ -34,7 +33,7 @@ const description = (family: StructuralTextFamily) =>
 export function splitStructuralPages(source: string): SplitPages | undefined {
   if (!/newpage/i.test(source)) return undefined;
   const rows = sourceLines(source);
-  const detection = outsideReferenceBodies(outsidePageStyleBlocks(outsideDocumentAnnotations(rows)));
+  const detection = outsidePageStyleBlocks(outsideDocumentAnnotations(rows));
   if (workflowFamily(detection) || timingFamily(detection, timingHeader) ||
       (!structuralFamily(detection) && timingFamily(detection))) return undefined;
   const boundaries: number[] = [];

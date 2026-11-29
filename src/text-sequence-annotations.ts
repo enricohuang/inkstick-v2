@@ -1,0 +1,159 @@
+import type { Hyperlink } from './hyperlinks.js';
+import type { SequenceNote } from './model.js';
+import { readSourceHyperlink } from './text-hyperlinks.js';
+
+export const participantIdentifier = '[A-Za-z_][A-Za-z0-9_-]*';
+const bareName = new RegExp('^' + participantIdentifier);
+const quotedName = /^"((?:[^"\\]|\\.)*)"/;
+const reference = /^ref\s+over(?=$|\s)\s*/i;
+const centeredNote = /^(\/\s*)?(note|hnote|rnote)\s+(over|across)(?=$|\s|:|\[)\s*/i;
+const endAnnotation = /^end\s*(ref|note|hnote|rnote)$/i;
+
+interface AnnotationParticipant {
+  name: string;
+  quoted: boolean;
+  column: number;
+}
+
+interface AnnotationHeader {
+  participants: AnnotationParticipant[];
+  caption?: { text: string; column: number };
+  link?: { value: Hyperlink; column: number };
+}
+interface ReferenceHeader extends AnnotationHeader {
+  type: 'reference';
+  extraLinks?: number[];
+}
+interface NoteHeader extends AnnotationHeader {
+  type: 'note';
+  shape?: SequenceNote['shape'];
+  position?: 'across';
+  aligned?: true;
+}
+export type SequenceAnnotationHeader = ReferenceHeader | NoteHeader;
+
+interface AnnotationFailure {
+  column: number;
+  message: string;
+  hint: string;
+  code?: string;
+}
+
+const linkHints: Readonly<Record<string, string>> = {
+  'Too many opening hyperlink brackets.': 'Use [[URL]].',
+  'Unclosed hyperlink.': 'Close this link with ]].',
+  'Unclosed quoted link target.': 'Close the quoted URL before its tooltip and label.',
+  'Unexpected text after a quoted link target.': 'Separate the display label with whitespace; put URL braces inside the quotes.',
+};
+
+function skipSpace(line: string, column: number): number {
+  while (column < line.length && /\s/.test(line[column]!)) column++;
+  return column;
+}
+
+function readParticipants(line: string, column: number): { participants: AnnotationParticipant[]; column: number } | AnnotationFailure {
+  const participants: AnnotationParticipant[] = [];
+  for (;;) {
+    column = skipSpace(line, column);
+    const quoted = line[column] === '"';
+    const parsed = (quoted ? quotedName : bareName).exec(line.slice(column));
+    const name = quoted ? parsed?.[1]?.replace(/\\(["\\])/g, '$1') : parsed?.[0];
+    if (!name) return {
+      column, message: 'Expected a participant ID or a double-quoted name.',
+      hint: 'Use a stable ID such as service, or a quoted display name such as "Payment API".',
+    };
+    participants.push({ name, column, quoted });
+    column = skipSpace(line, column + parsed![0].length);
+    if (line[column] !== ',') break;
+    column++;
+  }
+  return { participants, column };
+}
+
+function readAnnotationLink(line: string, column: number): { value: Hyperlink; column: number; end: number } | AnnotationFailure {
+  const parsed = readSourceHyperlink(line, column, offset => ({ line: 1, column: offset + 1 }));
+  if ('issue' in parsed) {
+    const { location, message, hint, code } = parsed.issue;
+    return { column: location.column - 1, message, hint: linkHints[message] ?? hint, code };
+  }
+  return { value: parsed.link, column, end: skipSpace(line, parsed.end) };
+}
+
+function finishHeader(line: string, column: number, header: SequenceAnnotationHeader): SequenceAnnotationHeader | AnnotationFailure {
+  if (line[column] === ':') {
+    column = skipSpace(line, column + 1);
+    header.caption = { text: line.slice(column), column };
+    return header;
+  }
+  if (column < line.length) return {
+    column, message: `Unexpected text ${JSON.stringify(line.slice(column))}.`,
+    hint: 'Remove trailing fields; this statement only accepts the documented syntax.',
+  };
+  return header;
+}
+
+/** PlantUML Sequence, “Reference”, https://plantuml.com/sequence-diagram.
+ * UML 2.5.1 §§17.7.3 and 17.7.4 place an InteractionUse over its
+ * authored Lifelines. The whole-frame URL follows the participant list.
+ * https://plantuml.com/link */
+function readReferenceHeader(line: string): SequenceAnnotationHeader | AnnotationFailure | undefined {
+  const opening = reference.exec(line);
+  if (!opening) return;
+  const found = readParticipants(line, opening[0].length);
+  if ('message' in found) return found;
+  let { column } = found;
+  const header: ReferenceHeader = { type: 'reference', participants: found.participants };
+  while (line.startsWith('[[', column)) {
+    const parsed = readAnnotationLink(line, column);
+    if ('message' in parsed) return parsed;
+    if (header.link) (header.extraLinks ??= []).push(column);
+    else header.link = { value: parsed.value, column };
+    column = parsed.end;
+  }
+  if (line[column] === '#') return {
+    column, message: 'Reference headers do not accept inline colors.',
+    hint: 'Use CSS reference/referenceHeader colors or canonical style/headerStyle.',
+  };
+  return finishHeader(line, column, header);
+}
+
+/** PlantUML Sequence, "Some other notes", "Changing notes shape",
+ * "Note over all participants [across]" and "Several notes aligned
+ * at the same level" define the header and block forms.
+ * https://plantuml.com/sequence-diagram
+ * "Using Hyperlinks", "Links in notes" places one whole-note URL in
+ * the header while the caption keeps its own inline syntax.
+ * https://plantuml.com/link */
+function readNoteHeader(line: string): SequenceAnnotationHeader | AnnotationFailure | undefined {
+  const opening = centeredNote.exec(line);
+  if (!opening) return;
+  const across = opening[3]!.toLowerCase() === 'across';
+  const keyword = opening[2]!.toLowerCase();
+  const bodyStart = opening[0].length;
+  const found = across ? { participants: [], column: bodyStart } : readParticipants(line, bodyStart);
+  if ('message' in found) return found;
+  const shape = keyword === 'hnote' ? 'hexagon' : keyword === 'rnote' ? 'rectangle' : undefined;
+  const header: NoteHeader = {
+    type: 'note', participants: found.participants,
+    ...(shape && { shape }), ...(across && { position: 'across' }), ...(opening[1] && { aligned: true }),
+  };
+  let { column } = found;
+  if (line.startsWith('[[', column)) {
+    const parsed = readAnnotationLink(line, column);
+    if ('message' in parsed) return parsed;
+    header.link = { value: parsed.value, column };
+    column = parsed.end;
+  }
+  return finishHeader(line, column, header);
+}
+
+export function readSequenceAnnotationHeader(line: string) {
+  return readReferenceHeader(line) ?? readNoteHeader(line);
+}
+
+export function closesSequenceAnnotation(line: string, header: SequenceAnnotationHeader): boolean {
+  const token = endAnnotation.exec(line.trim())?.[1]?.toLowerCase();
+  if (header.type === 'reference') return token === 'ref';
+  return token === 'note' || (header.shape === 'hexagon' && token === 'hnote') ||
+    (header.shape === 'rectangle' && token === 'rnote');
+}

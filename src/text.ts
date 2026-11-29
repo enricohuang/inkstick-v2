@@ -11,7 +11,6 @@ import { compileTiming, timingFamily, timingHeader } from './text-timing.js';
 import { outsidePageStyleBlocks } from './text-page-style.js';
 import { outsideDocumentAnnotations } from './text-document-annotations.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
-import { outsideReferenceBodies } from './text-sequence-reference.js';
 import { compileWorkflow, workflowFamily } from './text-workflow.js';
 import { locateSourceEnvelope } from './source-wrappers.js';
 import { configuredSourceEnvelopes } from './text-configured-envelopes.js';
@@ -128,7 +127,7 @@ export function compileTextBody(
   source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings, timeZone?: string,
 ): TextCompilation {
   const lines = sourceLines(source);
-  const detection = pageFamily ? lines : outsideReferenceBodies(outsidePageStyleBlocks(outsideDocumentAnnotations(lines)));
+  const detection = pageFamily ? lines : outsidePageStyleBlocks(outsideDocumentAnnotations(lines));
   const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
   const workflow = pageFamily || explicitTiming ? undefined : workflowFamily(detection);
   const family = pageFamily ?? (workflow || explicitTiming ? undefined : structuralFamily(detection));

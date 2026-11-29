@@ -1,13 +1,13 @@
 import { TextPageStyles } from './text-page-style.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
-import { closingReference, outsideReferenceBodies, participantIdentifier, readReferenceHeader } from './text-sequence-reference.js';
+import { closesSequenceAnnotation, participantIdentifier, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput } from './model.js';
+import { fragmentOperators, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote } from './model.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { padHyperlinkClause, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
@@ -52,11 +52,12 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const nodes: Participant[] = [];
   const participantOrder = new Set<number>();
   const events: SequenceEventInput[] = [];
+  const acrossNotes: SequenceNote[] = [];
   const frames: SourceFrame[] = [];
   const sourceWarnings: Diagnostic[] = [];
   const ids = new Map<string, number>();
   const reservedIds = new Set<string>();
-  for (const raw of outsideReferenceBodies(outsideDocumentAnnotations(lines))) {
+  for (const raw of outsideDocumentAnnotations(lines)) {
     const line = raw.trim();
     if (isMainframeDirective(line)) continue;
     const participant = participantDeclaration(line)?.match.groups;
@@ -67,7 +68,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       for (const token of [send[1], send[3]])
         if (token && validIdentifier.test(sourceIdentity(token))) reservedIds.add(sourceIdentity(token));
     }
-    const header = readReferenceHeader(line);
+    const header = readSequenceAnnotationHeader(line);
     if (header && 'participants' in header)
       for (const participant of header.participants)
         if (validIdentifier.test(participant.name)) reservedIds.add(participant.name);
@@ -291,37 +292,47 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
 
     if (!match) {
-      const reference = readReferenceHeader(line);
-      if (reference) {
-        if ('message' in reference) return fail(reference.message, reference.hint, {
-          location: { ...location, column: location.column + reference.column },
-          ...(reference.code && { code: reference.code }),
+      const annotation = readSequenceAnnotationHeader(line);
+      if (annotation) {
+        if ('message' in annotation) return fail(annotation.message, annotation.hint, {
+          location: { ...location, column: location.column + annotation.column },
+          ...(annotation.code && { code: annotation.code }),
         });
-        const over = reference.participants.map(participant => participantId(participant.name));
-        const display = reference.caption && readInlineDisplay(reference.caption.text, {
-          ...location, column: location.column + reference.caption.column,
+        const over = annotation.participants.map(participant => participantId(participant.name));
+        const display = annotation.caption && readInlineDisplay(annotation.caption.text, {
+          ...location, column: location.column + annotation.caption.column,
         });
         let label = display?.text;
         const start = index + 1;
         if (label === undefined) {
           let closing = start;
-          while (closing < lines.length && !closingReference(lines[closing]!)) closing++;
-          if (closing === lines.length)
-            return fail('Unclosed ref; add end ref.', 'Add end ref after the body.');
+          while (closing < lines.length && !closesSequenceAnnotation(lines[closing]!, annotation)) closing++;
+          if (closing === lines.length) {
+            const token = annotation.type === 'reference' ? 'ref' : 'note';
+            return fail(`Unclosed ${token}; add end ${token}.`, `Add end ${token} after the body.`);
+          }
           label = lines.slice(start, closing).map(row => row.trim()).join('\n');
           index = closing;
         }
-        const link = reference.link;
-        const path = append({ type: 'reference', over, label, ...(link && { link: link.value }) }, location);
+        const link = annotation.link;
+        const fields = { over, label, ...(link && { link: link.value }) };
+        const event: SequenceEventInput = annotation.type === 'note'
+          ? { type: 'note', ...fields, ...(annotation.position && { position: annotation.position }),
+            ...(annotation.shape && { shape: annotation.shape }), ...(annotation.aligned && { aligned: true }) }
+          : { type: 'reference', ...fields };
+        const path = append(event, location);
+        if (event.type === 'note' && event.position === 'across') acrossNotes.push(event);
         if (link) pageStyles.bindHyperlink(path + '.link', link.value, { ...location, column: location.column + link.column });
-        for (const column of reference.extraLinks ?? []) sourceWarnings.push(withSourceContext({
-          severity: 'warning', path: '$', code: 'sequence-reference-extra-link',
-          location: { ...location, column: location.column + column },
-          message: 'A reference frame retains its first whole-frame navigation target.',
-          hint: 'Put additional links inside the caption to give each one a clickable label.',
-        }, lines));
-        sourceMap[path + '.over'] = location;
-        for (const [position, participant] of reference.participants.entries()) {
+        if (annotation.type === 'reference') {
+          sourceMap[path + '.over'] = location;
+          for (const column of annotation.extraLinks ?? []) sourceWarnings.push(withSourceContext({
+            severity: 'warning', path: '$', code: 'sequence-reference-extra-link',
+            location: { ...location, column: location.column + column },
+            message: 'A reference frame retains its first whole-frame navigation target.',
+            hint: 'Put additional links inside the caption to give each one a clickable label.',
+          }, lines));
+        }
+        for (const [position, participant] of annotation.participants.entries()) {
           const at = { ...location, column: location.column + participant.column };
           const id = over[position]!;
           const caption = participant.quoted && !ids.has(id) ? participant.name : undefined;
@@ -330,7 +341,12 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           sourceMap[`${path}.over.${position}`] = at;
         }
         if (display) {
-          mapInlineDisplay(sourceMap, path + '.label', display);
+          // An escaped break changes the displayed line while later
+          // characters still belong to the physical note header.
+          const rows = annotation.type === 'note'
+            ? display.rows.map((row, index) => ({ ...row, displayColumns: display.columns[index] }))
+            : display.rows;
+          mapInlineDisplay(sourceMap, path + '.label', { location: display.location, rows });
         } else {
           for (let row = start; row < index; row++) {
             const raw = lines[row]!;
@@ -482,6 +498,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const order = [...participantOrder];
   reorderIndexedLocations(sourceMap, 'participants', order);
   const participants = order.map(index => nodes[index]!);
+  // PlantUML Sequence, "Note over all participants", includes identities
+  // introduced after the note and retains the final displayed order.
+  // https://plantuml.com/sequence-diagram
+  for (const note of acrossNotes) note.over = participants.map(participant => participant.id);
   // Adjacent markers after PlantUML Sources envelope extraction express
   // an intentional empty drawing. Retained physical blank rows have a
   // distinct native reader outcome. Edition declarations are model metadata.

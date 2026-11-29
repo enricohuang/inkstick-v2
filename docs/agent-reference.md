@@ -630,6 +630,15 @@ list. The tallest caption sets the space before the next event.
 Run `npm run examples -- sequence-aligned-notes`.
 [Aligned Sequence notes](../examples/sequence-aligned-notes.json) · [PlantUML Sequence alignment](https://plantuml.com/sequence-diagram)
 
+Write `note over ID` or `note across` in compact Sequence source.
+Use `rnote` for a rectangle or `hnote` for a hexagon, and prefix a
+following note with `/` for top alignment. Put `[[URL]]` in the header
+before the colon or multiline caption. Close a block with `end note`
+or its matching shaped ending. Run `npm run examples -- sequence-note-source`.
+PlantUML 1.2026.8 exposes the inline caption destination in its SVG
+for this example.
+[Compact Sequence notes](../examples/sequence-note-source.ink) · [PlantUML Sequence note syntax](https://plantuml.com/sequence-diagram) · [PlantUML notes with hyperlinks](https://plantuml.com/link)
+
 ### Sequence receive rows and executions
 
 Set `receiveAt` on a message and give a later `space` event in the same

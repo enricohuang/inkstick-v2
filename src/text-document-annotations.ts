@@ -3,7 +3,7 @@ import type { Diagram, DocumentLegend, DocumentText } from './model.js';
 import { readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { jsonBodyEnd, readJsonHeader } from './text-json-data.js';
 import { isPageBorderBlock } from './text-page-border.js';
-import { closingReference, readReferenceHeader } from './text-sequence-reference.js';
+import { closesSequenceAnnotation, readSequenceAnnotationHeader, type SequenceAnnotationHeader } from './text-sequence-annotations.js';
 import { opensClassifierMembers, type SourceMap } from './text-source.js';
 import { closesTimingNote, opensTimingNote } from './text-timing-notes.js';
 import { svgSizePragma } from './text-width-pragma.js';
@@ -83,11 +83,11 @@ function closingRole(line: string): Role | undefined {
   return closer.exec(line)?.[1]?.toLowerCase() as Role | undefined;
 }
 
-/** Class members and reference bodies own their literal rows. Mask document
+/** Class members and Sequence annotations own their literal rows. Mask document
  * metadata and Timing note bodies for family inference while preserving rows. */
 export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
   let role: Role | undefined;
-  let literal: 'brace' | 'reference' | 'style' | 'timing-note' | undefined;
+  let literal: 'brace' | 'style' | 'timing-note' | SequenceAnnotationHeader | undefined;
   let jsonEnd = -1;
   return lines.map((row, index) => {
     if (index <= jsonEnd) return '';
@@ -97,11 +97,17 @@ export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
       return '';
     }
     if (literal) {
+      if (typeof literal === 'object') {
+        // Shield caption rows before family, style and page inference.
+        // Keep the header and every physical row index.
+        if (closesSequenceAnnotation(text, literal)) literal = undefined;
+        return '';
+      }
       if (literal === 'timing-note') {
         if (closesTimingNote(text) || wrapper.test(text)) literal = undefined;
         return '';
       }
-      const closed = literal === 'brace' ? text === '}' : literal === 'style' ? /^<\/style>/i.test(text) : closingReference(text);
+      const closed = literal === 'brace' ? text === '}' : /^<\/style>/i.test(text);
       if (closed) literal = undefined;
       return row;
     }
@@ -113,8 +119,8 @@ export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
         jsonEnd = jsonBodyEnd(lines, index, json.dataColumn);
         return row;
       }
-      const reference = readReferenceHeader(text);
-      if (reference && 'participants' in reference && !reference.caption) literal = 'reference';
+      const annotation = readSequenceAnnotationHeader(text);
+      if (annotation && 'participants' in annotation && !annotation.caption) literal = annotation;
       if (opensTimingNote(text)) literal = 'timing-note';
       const supplement = opening(text);
       if (supplement) {

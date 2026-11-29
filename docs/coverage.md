@@ -237,6 +237,8 @@ one or more participant headers or the full view and support whole-note links.
 between participant columns or outside the outermost lifelines.
 [Top-aligned Sequence notes](../examples/sequence-aligned-notes.json)
 share one row and leave clearance for the tallest caption.
+[Compact centered notes](../examples/sequence-note-source.ink) lower
+`note over`, `note across`, shaped blocks, alignment and header URLs.
 
 Sequence can display different send and receive rows through a named spacing
 point. An Execution interval can identify its start and finish with a shared
