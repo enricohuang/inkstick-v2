@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 47,
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray" }
+  ],
+  "events": [
+    {
+      "type": "group",
+      "notation": "partition",
+      "label": "Collect signed receipts",
+      "style": { "color": "#345678", "background": "#e1eef6", "dash": [5, 3] },
+      "headerStyle": { "inherit": false, "color": "#783500", "background": "#f9e29e" },
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Check the receipt" }
+      ]
+    },
+    {
+      "type": "fragment",
+      "operator": "opt",
+      "label": "Signature",
+      "style": { "color": "#305b43", "background": "#e5f7eb" },
+      "headerStyle": {
+        "background": { "kind": "linear-gradient", "from": "#bfecd0", "to": "#eff7e5", "direction": "horizontal" }
+      },
+      "operands": [
+        {
+          "guard": "Signed",
+          "events": [
+            { "type": "message", "from": "Tray", "to": "Desk", "label": "Store signed copy" }
+          ]
+        }
+      ]
+    }
+  ]
+}

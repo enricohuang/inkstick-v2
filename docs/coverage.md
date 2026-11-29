@@ -415,6 +415,8 @@ parts of an ordered group and keep counters and lifetimes continuous.
 give the same ordered shape to else in a group or partition.
 [Sequence frame body paint](../examples/sequence-frame-body-paint.json)
 draws authored outlines, fills and seeded patterns on measured frames.
+[Sequence frame tab paint](../examples/sequence-frame-header-paint.json)
+resolves the heading fill and outline independently of the body.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

@@ -835,6 +835,12 @@ Choose a seeded pattern with `fill`, or use `fill: "none"` for an open
 body. Run `npm run examples -- sequence-frame-body-paint`.
 [Sequence frame body paint](../examples/sequence-frame-body-paint.json) · [SVG 2 painting](https://www.w3.org/TR/SVG2/painting.html)
 
+Use `headerStyle` for the tab's background and outline, including the
+centered header of a partition. Its outline starts with the frame's
+scalar paint. With `inherit: false`, the tab starts with its own gray
+outline and background. Run `npm run examples -- sequence-frame-header-paint`.
+[Sequence frame header paint](../examples/sequence-frame-header-paint.json) · [PlantUML Sequence, Color a group message](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

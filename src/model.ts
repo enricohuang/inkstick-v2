@@ -261,6 +261,12 @@ export const FrameStyleSchema = PageBorderSchema.extend({
 }).meta({ id: 'FrameStyle' });
 export type FrameStyle = z.infer<typeof FrameStyleSchema>;
 
+/** A Sequence tab can inherit the frame outline or select its own paint. */
+export const SequenceHeaderStyleSchema = FrameStyleSchema.extend({
+  inherit: z.boolean().optional(),
+}).meta({ id: 'SequenceHeaderStyle' });
+export type SequenceHeaderStyle = z.infer<typeof SequenceHeaderStyleSchema>;
+
 export const TextAlignmentSchema = z.enum(['left', 'center', 'right']);
 export type TextAlignment = z.infer<typeof TextAlignmentSchema>;
 export const ConditionalTextColorSchema = z.strictObject({
@@ -546,11 +552,13 @@ interface SequenceFragment<Event> {
   label?: string;
   viewOnly?: true;
   style?: FrameStyle;
+  headerStyle?: SequenceHeaderStyle;
   operands: SequenceOperand<Event>[];
 }
 
 const sequenceGroupOptions = z.strictObject({
   style: FrameStyleSchema.optional(),
+  headerStyle: SequenceHeaderStyleSchema.optional(),
   notation: z.literal('partition').optional(),
   secondaryLabel: text.optional(),
   secondaryLabelNotation: z.enum(['plain', 'bracketed']).optional(),
@@ -579,7 +587,8 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
   sequenceGroupOptions.extend({ type: z.literal('group'), label: text, events: z.array(SequenceEventSchema) }),
   z.strictObject({
     type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
-    viewOnly: z.literal(true).optional(), style: FrameStyleSchema.optional(), operands: z.array(z.strictObject({
+    viewOnly: z.literal(true).optional(), style: FrameStyleSchema.optional(),
+    headerStyle: SequenceHeaderStyleSchema.optional(), operands: z.array(z.strictObject({
       guard: text.optional(), events: z.array(SequenceEventSchema), style: sequenceCaptionStyle.optional(),
     })).min(1),
   }),

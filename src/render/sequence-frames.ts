@@ -1,5 +1,7 @@
+import type { RendererName } from './backend.js';
+import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import type { DrawingSurface } from './canvas.js';
-import type { FrameStyle, Hyperlink, TextAlignment } from '../model.js';
+import type { FrameStyle, Hyperlink, PageBorder, SequenceHeaderStyle, TextAlignment } from '../model.js';
 import { LINE_HEIGHT, captionRowsHeight, escapeXml, measureCaptionRows, type TextMetrics } from './text.js';
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -11,6 +13,7 @@ export interface SequenceFrame extends Box {
   tabWidth: number;
   headerHeight: number;
   style?: FrameStyle;
+  headerStyle?: SequenceHeaderStyle;
   guards: {
     y: number; lines: string[]; start: number; end: number; startPage?: number; endPage?: number; index?: number; divider?: boolean;
     alignment?: TextAlignment; captionWidth?: number;
@@ -90,7 +93,37 @@ function frameHeading(frame: SequenceFrame): { x: number; alignment: TextAlignme
     : { x: frame.x + 10, alignment: 'left' };
 }
 
-export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, index: number): void {
+function drawStyledSequenceHeader(
+  canvas: DrawingSurface, frame: SequenceFrame, key: string, renderer: RendererName,
+  authored: SequenceHeaderStyle, inherited?: PageBorder,
+): void {
+  // PlantUML Sequence, “Color a group message”, gives the tab and body
+  // separate backgrounds. An independent tab also starts with a fresh
+  // outline and its own neutral default fill.
+  // https://plantuml.com/sequence-diagram
+  const { inherit, ...override } = authored;
+  const shared = inherit === false ? undefined : inherited;
+  const paint: FrameStyle = { ...shared, color: shared?.color ?? 'gray', fill: 'solid', ...override };
+  const { x, y, width, headerHeight, tabWidth } = frame;
+  const fillColor = inherit === false ? 'gray' : paint.color;
+  const underlay = paint.background ?? documentFramePaint({ color: fillColor, fill: 'solid' }, false, renderer).fill;
+  const resolved = { ...paint, background: underlay };
+  if (frame.operator === 'partition') {
+    canvas.rectangle(x, y, width, headerHeight, key, false, resolved);
+    return;
+  }
+  const tabBottom = y + headerHeight - 8;
+  const points = [
+    { x, y }, { x: x + tabWidth + 8, y }, { x: x + tabWidth + 8, y: tabBottom - 10 },
+    { x: x + tabWidth, y: tabBottom }, { x, y: tabBottom },
+  ];
+  const color = paint.width === 0 ? 'transparent' : documentPaletteStroke(paint.color ?? 'gray', renderer);
+  canvas.outline(points, key, false, {
+    ...resolved, color, ...(paint.width === 0 && { strokeGradient: null }),
+  });
+}
+
+export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, index: number, renderer: RendererName): void {
   const { x, y, width, height, headerHeight, tabWidth, style } = frame;
   const tabBottom = y + headerHeight;
   // SVG 2 §§13.4–13.5 treats fill and stroke independently. The tab
@@ -107,7 +140,8 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
     else canvas.line([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height },
       { x, y: y + height }, { x, y }], key + ':box');
     if (!frame.continued) {
-      if (frame.operator === 'partition') {
+      if (frame.headerStyle) drawStyledSequenceHeader(canvas, frame, key + ':header', renderer, frame.headerStyle, headerStroke);
+      else if (frame.operator === 'partition') {
         const paint = headerStroke && { ...headerStroke, color: headerStroke.color ?? 'gray', fill: 'solid' as const };
         canvas.rectangle(x, y, width, headerHeight, key + ':header', false, paint);
       } else if (stroke?.width !== 0) {
