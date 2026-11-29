@@ -494,6 +494,8 @@ resolve rules for placement, measured typography and scalar shaft paint.
 [Sequence message style classes](../examples/sequence-message-style-classes.json)
 apply reusable presentation classes and omit individual message IDs from
 selected rules while preserving the timing anchor and interaction endpoints.
+[Compact Sequence message classes](../examples/sequence-message-style-classes-source.ink)
+lower trailing groups to the canonical class list and retain each source location.
 [Compact Sequence alignment](../examples/sequence-caption-alignment-source.ink)
 lowers legacy and arrow CSS alignment to located message rules.
 [Sequence caption spans](../examples/sequence-caption-spans.json)

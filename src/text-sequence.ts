@@ -11,6 +11,7 @@ import { readActivationPaint } from './text-sequence-paints.js';
 import { readSequenceArrowOptions } from './text-sequence-arrow-options.js';
 import { readSequenceFramePaints } from './text-sequence-frame-paints.js';
 import { participantStereotypeLabels, readParticipantStereotypes, type ParticipantStereotype } from './text-sequence-stereotypes.js';
+import { readSequenceMessageClasses, type MessageClasses } from './text-sequence-message-classes.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
@@ -116,9 +117,11 @@ interface MessageSignal {
   tokens: RegExpExecArray;
   start: number;
   kind?: 'create' | 'destroy';
+  classes?: MessageClasses;
+  classIssue?: Exclude<ReturnType<typeof readSequenceMessageClasses>, MessageClasses>;
 }
 
-function readMessageSignal(line: string): MessageSignal | undefined {
+function readBareMessageSignal(line: string): MessageSignal | undefined {
   const ordinary = signal.exec(line);
   if (ordinary) return { tokens: ordinary, start: 0 };
   const prefix = lifecycleMessage.exec(line);
@@ -130,6 +133,23 @@ function readMessageSignal(line: string): MessageSignal | undefined {
   const tokens = signal.exec(body);
   const left = tokens?.groups?.left;
   if (left && left !== '[' && left !== '?') return { tokens: tokens!, start, kind };
+}
+
+/** Mask the trailing class groups before measuring the endpoint and
+ * label spans. The same slots hold their physical offsets when a link
+ * or timing anchor is also present on the source row. */
+function readMessageSignal(line: string): MessageSignal | undefined {
+  const ordinary = readBareMessageSignal(line);
+  if (!line.includes('<<') || (ordinary?.tokens.groups?.label !== undefined && !ordinary.tokens.groups.paintTail)) return ordinary;
+  for (const { index } of line.matchAll(/<<+/g)) {
+    const head = readBareMessageSignal(line.slice(0, index).trimEnd());
+    if (!head || head.tokens.groups?.label !== undefined || head.tokens.groups?.paintTail !== undefined) continue;
+    const classes = readSequenceMessageClasses(line, index);
+    if ('message' in classes) return { ...head, classIssue: classes };
+    const padded = padHyperlinkClause(line, classes.start, classes.end);
+    return { ...(readBareMessageSignal(padded) ?? head), classes };
+  }
+  return ordinary;
 }
 
 function messageLinkPrefix(line: string) {
@@ -486,7 +506,8 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     };
     let match = readMessageSignal(line);
     let messageLink: { link: Hyperlink; location: SourceLocation } | undefined;
-    const prefix = !match || match.tokens.groups?.paintTail ? messageLinkPrefix(line) : undefined;
+    const classLink = match?.classes && line.startsWith('[[', match.classes.end);
+    const prefix = !match || match.tokens.groups?.paintTail || classLink ? messageLinkPrefix(line) : undefined;
     if (prefix) {
       // PlantUML “Links in sequence diagram” gives the message a
       // whole-element URL before the colon. The padded clause lets the
@@ -496,6 +517,9 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       if ('issue' in parsed) return fail(parsed.issue.message, parsed.issue.hint, parsed.issue);
       const tail = line.slice(parsed.end).trimStart();
       const linked = readMessageSignal(padHyperlinkClause(line, prefix.opening, parsed.end));
+      if (linked?.classes && prefix.opening < linked.classes.start)
+        return fail('Place a sequence hyperlink after its message selectors.',
+          'Write caller -> service <<style>> [[URL]] : caption.', { location: at(prefix.opening) });
       if (tail && !tail.startsWith(':') && !(tail.startsWith('#') && linked)) {
         const message = tail.startsWith('[[') ? 'A message has two element links.'
           : 'Expected : followed by a message label, or the end of the line.';
@@ -1191,7 +1215,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     }
 
     if (match) {
-      const { start, tokens, kind } = match;
+      const { start, tokens, kind, classes, classIssue } = match;
       const { left: leftToken, arrow, right: rightToken, shortcut: shortcutToken, label, leftSlant, rightSlant } = tokens.groups!;
       const { left: leftColumns, arrow: arrowColumns, right: rightColumns, shortcut: shortcutColumns,
         paint: paintColumns, paintTail, label: labelColumns, leftSlant: beforeArrow, rightSlant: afterArrow } = tokens.indices!.groups!;
@@ -1256,6 +1280,16 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       }
       const paint = paintColumns && readActivationPaint(line, start + paintColumns[0]);
       if (paint && 'message' in paint) return fail(paint.message, paint.hint, { code: paint.code, location: at(paint.column) });
+      if (classIssue) return fail(classIssue.message, classIssue.hint,
+        { location: at(classIssue.offset), expected: classIssue.expected });
+      if (classes && (!leftToken || !rightToken || ['[', '?'].includes(leftToken) || [']', '?'].includes(rightToken)))
+        return fail('Trailing message selectors require two participant endpoints.',
+          'Name both participants before <<style>>, or style external messages in canonical JSON/builders.',
+          { location: at(classes.offsets[0]! - 2) });
+      if (classes && classes.end < line.length && line[classes.end] !== ':' && !line.startsWith('[[', classes.end))
+        return fail('Unexpected option after message style groups.',
+          'Put lifetime shortcuts and execution colors before <<style>>, then optional [[URL]] and : caption.',
+          { location: at(classes.end), expected: [':', 'end of line'] });
       if (paintTail) {
         const point = messageAt(paintTail[0]);
         if (messageLink && line.startsWith('[[', start + paintTail[0])) {
@@ -1371,12 +1405,17 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         ...(lifecycle && { lifecycle }),
         ...(slant !== undefined && { slant }),
         ...(anchored && { anchor: anchored.name }),
+        ...(classes && { styleClasses: classes.names }),
         ...(leftLoop && { selfLoopSide: 'left' as const }),
         ...(messageLink && { link: messageLink.link }),
         ...(Object.keys(notation).length && { notation }),
         ...(Object.keys(style).length && { style }),
       };
       const key = append(message, anchorAt ?? location);
+      if (classes) {
+        sourceMap[key + '.styleClasses'] = at(classes.offsets[0]!);
+        for (const [index, offset] of classes.offsets.entries()) sourceMap[`${key}.styleClasses.${index}`] = at(offset);
+      }
       if (slantAt) {
         sourceMap[key + '.slant'] = slantAt;
         if (typeof from !== 'string' || typeof to !== 'string') {

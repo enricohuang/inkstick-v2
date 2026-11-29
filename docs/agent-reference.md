@@ -1080,6 +1080,12 @@ have their own namespace. Inline message style applies last.
 Run `npm run examples -- sequence-message-style-classes`.
 [Sequence message style classes](../examples/sequence-message-style-classes.json) · [PlantUML style targets](https://plantuml.com/style-evolution)
 
+In compact Sequence source, write message classes after the second
+participant and any execution shortcut and color. Put the optional URL and
+caption after the groups, as in `Desk -> Records <<filing>>: File receipt`.
+Run `npm run examples -- sequence-message-style-classes-source`.
+[Compact Sequence message classes](../examples/sequence-message-style-classes-source.ink)
+
 Use `skinparam sequenceMessageAlign left`, `center`, `right` or `direction`
 for compact Sequence captions. `direction` follows the sending end.
 Arrow CSS `HorizontalAlignment reverseDirection` follows the receiving end.
