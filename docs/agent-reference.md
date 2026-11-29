@@ -968,6 +968,11 @@ line. PlantUML uses `!pragma teoz true` for this syntax. Inkstick accepts the
 pragma for portability. Run `npm run examples -- sequence-durations-source`.
 [Compact Sequence durations](../examples/sequence-durations-source.ink) · [PlantUML Sequence anchors and duration](https://plantuml.com/sequence-diagram)
 
+Use a canonical rule with `target: "duration"` to share a pen and caption
+style across a Sequence view. The rule supplies defaults and each duration
+can override individual fields. Run `npm run examples -- sequence-duration-rules`.
+[Sequence duration style rules](../examples/sequence-duration-rules.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

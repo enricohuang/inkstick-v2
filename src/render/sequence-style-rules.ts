@@ -1,4 +1,4 @@
-import type { Participant, StrokeStyle, Style, StyleRule, StyleSelector, TextStyle } from '../model.js';
+import type { Participant, SequenceDuration, StrokeStyle, Style, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { matchingStyleRules } from './style-matching.js';
 import { mergeStyles } from './style-merge.js';
 
@@ -33,4 +33,17 @@ export function styleSequenceParticipant(participant: Participant, rules: readon
 export function sequenceDelayCaptionStyle(rules: readonly StyleRule[]): TextStyle | undefined {
   const readable = matchingStyleRules(rules, {}).filter(({ selector }) => selector.target === 'element' || selector.target === 'delay');
   return mergeStyles(readable.map(rule => rule.style))?.text;
+}
+
+/** PlantUML “Style (or CSS like style)”, Current Working Model. Apply
+ * the shared cascade before measuring a duration column so the chosen
+ * face takes up the same space in whole and paginated views.
+ * https://plantuml.com/style-evolution */
+export function sequenceDurationDefaults(rules: readonly StyleRule[]): SequenceDuration['style'] {
+  const selected = matchingStyleRules(rules, {}).filter(({ selector }) =>
+    selector.target === 'element' || selector.target === 'duration');
+  const style = mergeStyles(selected.map(rule => rule.style));
+  if (!style) return;
+  const { strokeGradient, padding, margin, ...appearance } = style;
+  return appearance;
 }

@@ -4,6 +4,7 @@ import type { RendererName } from './backend.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { pageBorderDash } from './page-border.js';
 import { measureSequenceCaption } from './sequence-caption.js';
+import { mergeStyles } from './style-merge.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 import { excalidrawStrokePattern } from './vendor/excalidraw.js';
@@ -33,11 +34,14 @@ export interface DurationAnnotation extends DurationCaption {
 /** PlantUML Sequence, “Anchors and Duration”, attaches the interval to
  * two named sending rows. Measure its caption early so a tall label has
  * room even at the first row. https://plantuml.com/sequence-diagram */
-export function measureSequenceDurations(index: SequenceAnchorIndex, text: TextMetrics, label: (event: SequenceDuration) => string): DurationCaption[] {
+export function measureSequenceDurations(
+  index: SequenceAnchorIndex, text: TextMetrics, label: (event: SequenceDuration) => string, defaults?: SequenceDuration['style'],
+): DurationCaption[] {
   return index.durations.flatMap(({ event }) => {
     if (!index.anchors.has(event.from) || !index.anchors.has(event.to)) return [];
-    const captions = measureSequenceCaption(label(event), 230, text, fontSize, event.style?.text);
-    return [{ event, captions, lines: captions.map(row => row.text),
+    const styled = defaults ? { ...event, style: mergeStyles([defaults, event.style]) } : event;
+    const captions = measureSequenceCaption(label(event), 230, text, fontSize, styled.style?.text);
+    return [{ event: styled, captions, lines: captions.map(row => row.text),
       labelWidth: Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, fontSize))),
       labelHeight: captionRowsHeight(captions) }];
   });

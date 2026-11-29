@@ -20,7 +20,7 @@ import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, s
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
 import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
-import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './sequence-style-rules.js';
+import { sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceParticipant } from './sequence-style-rules.js';
 import { mergeStyles } from './style-merge.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
@@ -245,7 +245,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const dividerDefaults = sequenceDividerDefaults(rules);
   const delayText = sequenceDelayCaptionStyle(rules);
   const anchors = resolveSequenceAnchors(diagram);
-  const durationCaptions = measureSequenceDurations(anchors, text, event => numberedCaptions.get(event) ?? event.label);
+  const durationCaptions = measureSequenceDurations(anchors, text, event => numberedCaptions.get(event) ?? event.label, sequenceDurationDefaults(rules));
   const measured = sourceRows.filter((event): event is Message => event.type === 'message').map(event => {
     const number = numbers.get(event);
     const caption = numberedCaptions.get(event) ?? event.label;

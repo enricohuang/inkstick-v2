@@ -457,6 +457,8 @@ message send rows, measured interval columns and logical-page continuation.
 sets caption typography independently from the interval stroke.
 [Compact Sequence durations](../examples/sequence-durations-source.ink)
 retain the physical locations of both named sending rows and interval ends.
+[Sequence duration style rules](../examples/sequence-duration-rules.json)
+resolve shared appearance before measuring captions and projecting logical pages.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

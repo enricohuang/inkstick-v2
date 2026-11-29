@@ -309,6 +309,7 @@ export const StyleSchema = FrameStyleSchema.extend({
   text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional(), margin: BoxSpacingSchema.optional(),
 }).meta({ id: 'Style' });
 export type Style = z.infer<typeof StyleSchema>;
+const sequenceDurationStyle = StyleSchema.omit({ strokeGradient: true, padding: true, margin: true });
 
 const PagePaintSchema = z.strictObject({
   background: BackgroundPaintSchema.optional(), margin: BoxSpacingSchema.optional(),
@@ -319,7 +320,7 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
 const graphTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype', 'qualifier', 'edge'] as const;
-const sequenceStyleTargets = ['divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution'] as const;
+const sequenceStyleTargets = ['divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration'] as const;
 export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', ...graphTextTargets, ...sequenceStyleTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),
@@ -353,6 +354,7 @@ export const StyleRuleSchema = z.union([
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(['divider', 'delay', 'execution']) }), style: StyleSchema }),
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('duration') }), style: sequenceDurationStyle }),
 ]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
 
@@ -512,7 +514,7 @@ export type Message = z.infer<typeof MessageSchema>;
 /** A presentation interval between two authored message sending rows. */
 export const SequenceDurationSchema = z.strictObject({
   type: z.literal('duration'), from: SequenceAnchorNameSchema, to: SequenceAnchorNameSchema, label: text.default(''),
-  style: StyleSchema.omit({ strokeGradient: true, padding: true, margin: true }).optional(),
+  style: sequenceDurationStyle.optional(),
 }).meta({ id: 'SequenceDuration' });
 export type SequenceDuration = z.infer<typeof SequenceDurationSchema>;
 export const fragmentOperators = [
