@@ -417,6 +417,8 @@ give the same ordered shape to else in a group or partition.
 draws authored outlines, fills and seeded patterns on measured frames.
 [Sequence frame tab paint](../examples/sequence-frame-header-paint.json)
 resolves the heading fill and outline independently of the body.
+[Compact Sequence frame paint](../examples/sequence-frame-paint-source.ink)
+reads attached tab and spaced body swatches into separate fields.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

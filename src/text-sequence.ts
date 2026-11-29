@@ -7,6 +7,7 @@ import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-s
 import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
 import { readSequenceNumbering } from './text-sequence-numbering.js';
 import { readActivationPaint } from './text-sequence-paints.js';
+import { readSequenceFramePaints } from './text-sequence-frame-paints.js';
 import { participantStereotypeLabels, readParticipantStereotypes, type ParticipantStereotype } from './text-sequence-stereotypes.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
@@ -140,7 +141,7 @@ type SourceFrame = SourceOperandFrame | SourceGroupFrame;
 // PlantUML Sequence “Grouping message”, https://plantuml.com/sequence-diagram.
 // Lower nested authored regions into the same ordered operands as canonical
 // CombinedFragment input (OMG UML 2.5.1 §§17.6.3 and 17.6.4).
-const openFrame = new RegExp(`^(${fragmentOperators.join('|')})(?:\\s+(.*))?$`, 'di');
+const openFrame = new RegExp(`^(${fragmentOperators.join('|')})(?=[#\\s]|$)`, 'i');
 const nextOperand = /^else(?:\s+(.*))?$/di;
 const closeFrame = /^end(?:\s+(.*))?$/i;
 
@@ -413,6 +414,9 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     }
     if (closing) return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
     const at = (offset: number) => ({ ...location, column: location.column + offset });
+    const markPaints = (path: string, origins: Partial<Record<'headerStyle' | 'style', number>>) => {
+      for (const [slot, column] of Object.entries(origins)) sourceMap[`${path}.${slot}.background`] = at(column);
+    };
     let match = readMessageSignal(line);
     let messageLink: { link: Hyperlink; location: SourceLocation } | undefined;
     const prefix = !match || match.tokens.groups?.paintTail ? messageLinkPrefix(line) : undefined;
@@ -920,9 +924,13 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       const group = sequenceGroupOpener.exec(line);
       if (group) {
         if (frames.length >= 20) return fail('Message groups/fragments may nest at most 20 levels.');
-        const partition = group.groups!.kind!.toLowerCase() === 'partition';
-        const start = group.indices!.groups!.heading?.[0] ?? line.length;
-        const authored = group.groups!.heading ?? '';
+        const partition = group[0].toLowerCase() === 'partition';
+        const paints = readSequenceFramePaints(line, group[0].length, partition);
+        if ('issue' in paints) return fail(paints.issue.message, paints.issue.hint, {
+          code: paints.issue.code, location: at(paints.issue.column),
+        });
+        const start = paints.caption;
+        const authored = line.slice(start);
         // PlantUML Sequence, “Partition across the entire width”. A
         // partition has one literal heading, including any final brackets.
         // https://plantuml.com/sequence-diagram
@@ -937,11 +945,12 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           groupCreole ||= selectsCreole({ label: '[' + secondary.text + ']' });
         }
         const event: SourceGroupFrame['event'] = {
-          type: 'group', label: label.text, events: [],
+          type: 'group', label: label.text, events: [], ...paints.options,
           ...(partition && { notation: 'partition' }),
           ...(secondary && { secondaryLabel: secondary.text, secondaryLabelNotation: 'bracketed' }),
         };
         const path = append(event, location);
+        markPaints(path, paints.origins);
         mapGroupDisplay(sourceMap, path + '.label', label);
         if (secondary && heading?.opener !== undefined) {
           mapGroupDisplay(sourceMap, path + '.secondaryLabel', secondary);
@@ -967,15 +976,19 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           'Close a combined fragment before opening another.');
         const operator = open[1]!.toLowerCase() as Fragment['operator'];
         interactionAnchor = true;
-        const caption = open[2] && readInlineDisplay(open[2], {
-          ...location, column: location.column + open.indices![2]![0],
+        const paints = readSequenceFramePaints(line, open[0].length, false);
+        if ('issue' in paints) return fail(paints.issue.message, paints.issue.hint, {
+          code: paints.issue.code, location: at(paints.issue.column),
         });
+        const guardText = line.slice(paints.caption);
+        const caption = guardText && readInlineDisplay(guardText, at(paints.caption));
         const guard = caption ? caption.text : undefined;
         const alignment = caption && caption.alignment;
-        const event: Fragment = { type: 'fragment', operator, operands: [{
+        const event: Fragment = { type: 'fragment', operator, ...paints.options, operands: [{
           events: [], ...(guard && { guard }), ...(alignment && { style: { text: { alignment: alignment.value } } }),
         }] };
         const path = append(event, location);
+        markPaints(path, paints.origins);
         sourceMap[path + '.operands.0'] = location;
         if (caption && guard) mapInlineDisplay(sourceMap, path + '.operands.0.guard', caption);
         if (alignment) sourceMap[path + '.operands.0.style.text.alignment'] = alignment.location;

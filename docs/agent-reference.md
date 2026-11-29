@@ -841,6 +841,12 @@ scalar paint. With `inherit: false`, the tab starts with its own gray
 outline and background. Run `npm run examples -- sequence-frame-header-paint`.
 [Sequence frame header paint](../examples/sequence-frame-header-paint.json) · [PlantUML Sequence, Color a group message](https://plantuml.com/sequence-diagram)
 
+In compact source, `group#gold #aliceblue Review` puts gold on the tab
+and aliceblue on the body. Use the same form with combined fragment and
+partition keywords. Inkstick accepts gradients in both partition swatches.
+Run `npm run examples -- sequence-frame-paint-source`.
+[Compact Sequence frame paints](../examples/sequence-frame-paint-source.ink) · [PlantUML Sequence, Color a group message](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
