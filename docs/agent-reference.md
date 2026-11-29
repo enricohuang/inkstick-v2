@@ -175,6 +175,13 @@ interior space even when the scope is empty. The builder's
 identity. Run `npm run examples -- package-description-stencils`.
 [Package description stencils](../examples/package-description-stencils.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram)
 
+In native Class or Object syntax, give each `package` a brace body.
+Use multiline braces for visual `component` and `artifact` scopes.
+A multiline Package can also contain ordinary typed Component or
+Artifact declarations in the corresponding description reader. Run
+`npm run examples -- mixed-package-scopes`.
+[Mixed Package scopes](../examples/mixed-package-scopes.ink) · [PlantUML Packages and nested elements](https://plantuml.com/deployment-diagram)
+
 Component, Deployment and Use Case compact source also accept named
 outer heads. A bare `-->` in Component and Deployment source gives a
 Dependency with a solid shaft. A plain triangle in Use Case source

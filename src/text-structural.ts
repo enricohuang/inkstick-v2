@@ -175,12 +175,12 @@ function structuralDeclaration(value: string, linked = false) {
 
 export type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state'>;
 
-const packageViewKinds = new Set<DiagramEdge['kind']>([
+const structuralViewKinds = new Set<DiagramEdge['kind']>([
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'connector', 'link',
 ]);
 const oppositeDirection = { left: 'right', right: 'left', up: 'down', down: 'up' } as const;
 
-function restoreWrittenPackageEnds(edge: DiagramEdge, key: string, map: SourceMap): void {
+function restoreWrittenViewEnds(edge: DiagramEdge, key: string, map: SourceMap): void {
   [edge.from, edge.to] = [edge.to, edge.from];
   [map[key + '.from'], map[key + '.to']] = [map[key + '.to']!, map[key + '.from']!];
   if (edge.labelDirection) edge.labelDirection = edge.labelDirection === 'source' ? 'target' : 'source';
@@ -199,6 +199,41 @@ function restoreWrittenPackageEnds(edge: DiagramEdge, key: string, map: SourceMa
   }
 }
 
+function usesPackageScopeReader(lines: readonly string[]): boolean {
+  let hasPackageBody = false;
+  let hasInlinePackage = false;
+  let hasDescription = false;
+  let allDescriptionsHaveBodies = true;
+  for (const raw of lines) {
+    const value = raw.trim();
+    if (isPortDeclaration(value) || /^allow_?mixing$/i.test(value)) return false;
+    const opening = elementLinkOpening(value);
+    const link = opening === undefined ? undefined : readDeclarationHyperlink(value, opening,
+      column => ({ line: 1, column: column + 1 }));
+    const statement = link && 'statement' in link ? link.statement : value;
+    const deployed = deploymentDeclaration.exec(statement);
+    if (deployed?.[1]?.toLowerCase() === 'node') return false;
+    const declaration = structuralDeclaration(statement, true);
+    if (declaration?.issue) continue;
+    if (declaration?.kind === 'package') {
+      hasPackageBody ||= declaration.tail !== undefined;
+      hasInlinePackage ||= declaration.tail?.endsWith('}') === true;
+    } else if (declaration?.kind === 'component' || declaration?.kind === 'artifact' || deployed) {
+      hasDescription = true;
+      allDescriptionsHaveBodies &&= (declaration?.tail ?? deployed?.[6]) !== undefined;
+    } else if (componentDeclaration.test(statement) || readUseCaseDeclaration(statement)?.kind === 'usecase') {
+      hasDescription = true;
+      allDescriptionsHaveBodies = false;
+    }
+  }
+  // PlantUML Deployment “Packages and nested elements” allows a typed
+  // description declaration inside an ordinary multiline package. Compact
+  // Package braces or a set of braced visual scopes select the scope reader.
+  // Port declarations instead require the description reader's ownership.
+  // https://plantuml.com/deployment-diagram
+  return hasDescription && hasPackageBody && (hasInlinePackage || allDescriptionsHaveBodies);
+}
+
 export function structuralFamily(lines: readonly string[]): StructuralTextFamily | undefined {
   let object = false;
   let hasJson = false;
@@ -211,6 +246,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let interfaceOnly = false;
   let body = false;
   let classArrow = false;
+  let mixing = false;
   let sequenceContext: boolean | undefined;
   for (const raw of lines) {
     const value = raw.trim();
@@ -223,6 +259,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       const name = explicit[1]?.toLowerCase();
       return name === 'object' || name === 'package' || name === 'component' || name === 'deployment' || name === 'use-case' || name === 'state' ? name : 'class';
     }
+    if (/^allow_?mixing$/i.test(value)) mixing = true;
     const json = readJsonHeader(value, { line: 1, column: 1 });
     if (json) {
       hasJson = true;
@@ -303,6 +340,8 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // PlantUML Object Diagram, “Display JSON Data” https://plantuml.com/object-diagram
     return joinsImplicitClassifier || interfaceOnly || classArrow || hasJsonArray ? 'class' : 'object';
   }
+  if (object && !mixing) return 'object';
+  if (packages && (deployment || useCase || component) && usesPackageScopeReader(lines)) return 'package';
   return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : object ? 'object' : packages ? 'package' : classArrow || interfaceOnly ? 'class' : undefined;
 }
 
@@ -320,10 +359,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const descriptionReader = descriptionDiagram || packageReader;
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
-  const packageViews = new Map<number, { arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean }>();
+  const structuralViews = new Map<number, { arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean }>();
   const classifierLabels = new Map<DiagramNode, { groups: ClassifierLabel[]; location: SourceLocation }>();
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
-  const scope: { index: number; location: SourceLocation }[] = [];
+  const scope: { index: number; location: SourceLocation; brace?: SourceLocation }[] = [];
+  const flatPackages: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
   const componentStyles: ComponentStyleRule[] = [];
   const expanded = new Set<number>();
@@ -344,6 +384,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   let mixingDirective: SourceLocation | undefined;
   let body: { index: number; location: SourceLocation } | undefined;
   const defaultKind: NodeKind = type === 'deployment' ? 'device' : type === 'use-case' ? 'usecase' : type;
+
+  const markEmptyScope = (index: number, brace?: SourceLocation) => {
+    nodes[index]!.container = true;
+    if (brace) sourceMap[`nodes.${index}.container`] = brace;
+  };
 
   const addNode = (id: string, location: SourceLocation, label?: string, kind: NodeKind = defaultKind) => {
     const index = ids.get(id);
@@ -551,7 +596,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
     if (value === '}' && scope.length) {
       const parent = scope.pop()!;
-      if (!expanded.has(parent.index)) nodes[parent.index]!.container = true;
+      if (!expanded.has(parent.index)) markEmptyScope(parent.index, parent.brace);
       continue;
     }
 
@@ -641,6 +686,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       nodes[index]!.link = elementUrl.link;
       pageStyles.bindHyperlink(`nodes.${index}.link`, elementUrl.link, elementUrl.location);
     };
+    const braceLocation = (tail: string) => ({
+      ...location, column: location.column + value.lastIndexOf('{', value.length - tail.length - 1),
+    });
     const declare = (kind: NodeKind, id: string, isAbstract: boolean, tail: string | undefined, label?: string) => {
       const index = addNode(id, location, label, kind);
       declaredNodes.add(index);
@@ -660,8 +708,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       else delete node.abstract;
       if (tail === undefined) return { index };
       if (kind !== 'class' && containerKinds.has(kind)) {
-        if (tail.trim() === '}') node.container = true;
-        else scope.push({ index, location });
+        const brace = braceLocation(tail);
+        if (tail.trim() === '}') markEmptyScope(index, brace);
+        else scope.push({ index, location, brace });
         return { index };
       }
       const sameLine = tail.endsWith('}');
@@ -742,8 +791,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    const useCase = type === 'use-case' ? readUseCaseDeclaration(value) : undefined;
-    if (useCase) {
+    const visualScopeReader = type === 'class' || type === 'object' || type === 'package' && !hasHeader;
+    const useCase = visualScopeReader || type === 'use-case' ? readUseCaseDeclaration(value) : undefined;
+    const requireMixing = () => fail('Mixed classifiers/objects and description/state elements require allowmixing.',
+      'Add allowmixing or allow_mixing before the first description/state declaration.');
+    if (visualScopeReader && useCase?.kind === 'usecase') return requireMixing();
+    if (type === 'use-case' && useCase) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
       const declared = declare(useCase.kind, id, false, useCase.tail, useCase.label);
       if ('issue' in declared) return failMember(declared);
@@ -799,6 +852,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
     const bracket = componentDeclaration.exec(value);
     if (bracket) {
+      if (visualScopeReader) return requireMixing();
       const label = bracket[1]!;
       const id = bracket[2] ?? sourceNameId(label);
       const declared = declare('component', id, false, bracket[3], label);
@@ -837,7 +891,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       continue;
     }
-    const declaration = structuralDeclaration(value, elementUrl !== undefined);
+    const visualStencil = visualScopeReader && /^(?:component|artifact)\s/i.test(value);
+    const declaration = structuralDeclaration(value, elementUrl !== undefined || visualStencil);
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -855,6 +910,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         return redeclaration(id, 'json', { ...location, column: location.column + nameColumn });
       }
       let kind = kindOf(declaration.kind);
+      const stencil = visualStencil && (kind === 'component' || kind === 'artifact') ? kind : undefined;
+      if (stencil) {
+        if (tail === undefined) return fail('A visual container in Class/Object source requires a brace body.',
+          'Add { ... } around its children, or {} to preserve an empty scope. Use allowmixing for an ordinary standalone description element.',
+          { expected: ['{'] });
+        if (!hasHeader && tail.endsWith('}')) return fail('This visual scope requires separate brace lines in the Class reader.',
+          'Put the closing brace on its own line, or use an explicit Inkstick diagram declaration for inline scope extensions.',
+          { location: braceLocation(tail) });
+        kind = 'group';
+      }
       if (kind === 'interface' && type === 'component') {
         if (tail !== undefined) return fail('Component text interfaces do not support member compartments.',
           'Use a class interface view for contract members.', { code: 'text-unsupported' });
@@ -864,6 +929,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const declared = declare(kind, id, declaration.abstract, tail, display);
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
+      if (stencil) {
+        nodes[index]!.descriptionShape = stencil;
+        sourceMap[`nodes.${index}.descriptionShape`] = location;
+      }
+      if (!hasHeader && (type === 'class' || type === 'object') && kind === 'package' && tail === undefined)
+        flatPackages.push({ index, location: { ...location, column: location.column + nameColumn } });
       if (labelColumn !== undefined) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + labelColumn };
       if (declaration.quotedIdentity && id !== declaration.id) {
         const node = nodes[index]!;
@@ -1037,7 +1108,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (captions.length) endCaptions.set(edges.length, captions);
       const key = `edges.${edges.length}`;
       const explicitDirection = qualifiedRelation?.placement;
-      if (packageViewKinds.has(kind)) packageViews.set(edges.length, { arrow, parsed: parsedRelation, reverse });
+      if (structuralViewKinds.has(kind)) structuralViews.set(edges.length, { arrow, parsed: parsedRelation, reverse });
       const length = !explicitDirection && left !== right && relation.length > 2 ? relation.length : undefined;
       const defaultLine = classEnds || descriptionReader ? relation.dotted ? 'dashed' : line : undefined;
       const shaftPaint = arrowOptions?.paint.line === 'solid' && defaultLine
@@ -1177,7 +1248,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   }
 
   for (const parent of scope.reverse()) {
-    if (!expanded.has(parent.index)) nodes[parent.index]!.container = true;
+    if (!expanded.has(parent.index)) markEmptyScope(parent.index, parent.brace);
     diagnostics.push(withSourceContext({
       severity: 'warning', code: 'text-implicit-close', path: '$',
       message: `${nodes[parent.index]!.kind} block closed implicitly at the end of the diagram.`,
@@ -1219,26 +1290,26 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const from = endpointOwner(edge.from)!;
     const to = endpointOwner(edge.to)!;
     const kind = edge.kind;
-    const packageView = packageViews.get(index);
-    if (packageView && (from.kind === 'package' || to.kind === 'package')) {
+    const viewRelation = structuralViews.get(index);
+    if (viewRelation && [from, to].some(node => node.kind === 'package' || node.kind === 'group' && node.descriptionShape)) {
       // PlantUML Class “Packages” permits the declaration after a link.
-      // Decide view ownership from the final endpoint kinds, then restore
-      // the written ends of the glyphs and their captions. Dependency and
-      // Realization keep their UML roles (2.5.1 §§7.7.3.1 and 7.7.3.4).
+      // Once the endpoint scopes are known, restore the written ends of
+      // graphical links. Dependency and Realization keep their UML roles
+      // (2.5.1 §§7.7.3.1 and 7.7.3.4).
       // https://plantuml.com/class-diagram
       // https://www.omg.org/spec/UML/2.5.1/PDF
       const key = 'edges.' + index;
       const at = sourceMap[key + '.layout']!;
-      const view = packageRelationship(packageView.arrow, packageView.parsed);
-      if (packageView.reverse) {
-        restoreWrittenPackageEnds(edge, key, sourceMap);
+      const view = packageRelationship(viewRelation.arrow, viewRelation.parsed);
+      if (viewRelation.reverse) {
+        restoreWrittenViewEnds(edge, key, sourceMap);
         const captions = endCaptions.get(index);
         if (captions) endCaptions.set(index, captions.map(item => ({ ...item, end: item.end === 'source' ? 'target' : 'source' })));
       }
       edge.kind = 'view-connection';
       sourceMap[key + '.kind'] = at;
       if (edge.layout?.priority === 'normal') edge.layout.direction = edge.from === edge.to ? 'right' : view.direction;
-      else if (edge.layout && packageView.reverse) edge.layout.direction = oppositeDirection[edge.layout.direction];
+      else if (edge.layout && viewRelation.reverse) edge.layout.direction = oppositeDirection[edge.layout.direction];
       if (view.navigation) {
         edge.navigation = view.navigation;
         sourceMap[key + '.navigation'] = at;
@@ -1267,6 +1338,21 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     } else if ((type === 'object' || instance && edge.interfaces) && edge.kind === 'association') {
       edge.kind = 'link';
     }
+  }
+  if (flatPackages.length) {
+    const { index, location } = flatPackages[0]!;
+    const hasConnection = edges.some(edge => endpointOwner(edge.from) === nodes[index] || endpointOwner(edge.to) === nodes[index]);
+    const classifierReader = hasConnection || type === 'object' && edges.length === 0;
+    return { ok: false, diagnostics: [withSourceContext({
+      severity: 'error', code: 'text-syntax', path: '$', location,
+      ...(classifierReader ? {
+        message: 'The Class reader requires package brace bodies.',
+        hint: 'Write package Scope {} or a brace body; flat package declarations use the Description reader.',
+      } : {
+        message: 'Packages in a class diagram require a brace body.',
+        hint: 'Write package Scope { ... }; use package Scope {} for an empty package.', expected: ['{'],
+      }),
+    }, lines)] };
   }
   if (type === 'deployment' || type === 'component') {
     const legacy = umlVersion === '1.4' || umlVersion === '1.5';
