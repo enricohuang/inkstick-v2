@@ -9,7 +9,7 @@ const caption = 'Check the receipt';
 const source = format => 'autonumber 7 ' + JSON.stringify(format) + '\nDesk -> Review : ' + caption;
 const rows = result => result.layout.rows.filter(row => row.event.type === 'message');
 const svgText = (svg, value) => Array.from(new DOMParser().parseFromString(svg, 'image/svg+xml').getElementsByTagName('text'))
-  .find(node => node.textContent.trim() === value);
+  .find(node => node.textContent.trim() === value && node.getAttribute('aria-hidden') !== 'true');
 
 for (const [format, expected, style] of [
   ['<b>[000]', '[007]', { bold: true }],
@@ -91,8 +91,10 @@ for (const renderer of rendererNames) {
     assert.deepEqual(rows(result).map(row => row.numberLabel), ['<b>[007]', '<color:teal><u>008</u>', '<font:monospaced>(009)']);
     const bold = svgText(result.svg, '[007]');
     const regular = svgText(result.svg, 'Open the intake record');
-    assert.ok(bold.getAttribute('stroke-width'));
-    assert.equal(regular.hasAttribute('stroke-width'), false);
+    assert.equal(bold.getAttribute('stroke'), bold.getAttribute('fill'));
+    assert.ok(Number(bold.getAttribute('stroke-width')) < 6);
+    assert.equal(regular.getAttribute('stroke-width'), '6');
+    assert.notEqual(regular.getAttribute('stroke'), regular.getAttribute('fill'));
     assert.equal(svgText(result.svg, '008').getAttribute('fill'), '#008080');
     assert.match(svgText(result.svg, '(009)').getAttribute('font-family'), /Inkstick Mono/);
   });

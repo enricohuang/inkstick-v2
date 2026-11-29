@@ -975,7 +975,8 @@ can override individual fields. Run `npm run examples -- sequence-duration-rules
 
 Use `style.text` on a message to choose its caption face, size,
 ink, wrap width and row alignment. The same measurements reserve its
-space between Lifelines and across logical pages. Run
+space between Lifelines and across logical pages. A page-colored
+outline keeps the caption readable where it crosses a stroke. Run
 `npm run examples -- sequence-message-typography`.
 [Sequence message typography](../examples/sequence-message-typography.json)
 

@@ -61,3 +61,36 @@ test('terminal output retains an authored message irrespective of its vector gly
   assert.doesNotMatch((await render(input)).svg, /Keep this receipt number/);
   assert.match((await renderText(input)).text, /Keep this receipt number/);
 });
+
+test('message captions use the selected page surface as their readable outline', async () => {
+  const background = { kind: 'linear-gradient', from: '#f3e9cb', to: '#adcde5', direction: 'vertical' };
+  const label = 'Keep this receipt number';
+  for (const renderer of rendererNames) {
+    const view = await render(model(undefined, label, { pageStyle: { background } }), { renderer });
+    const glyph = letters(view.svg).find(node => node.textContent === label);
+    assert.equal(glyph.getAttribute('paint-order'), 'stroke fill');
+    assert.equal(glyph.getAttribute('stroke-width'), '6');
+    const id = /^url\(#([^)]*)\)$/.exec(glyph.getAttribute('stroke'))[1];
+    const stops = Array.from(glyph.ownerDocument.getElementById(id).getElementsByTagName('stop'));
+    assert.deepEqual(stops.map(node => node.getAttribute('stop-color')), [background.from, background.to]);
+  }
+});
+
+test('a bold caption has one visible text run and a decorative outline on its selected page', async () => {
+  const label = 'Confirm authorization';
+  const model = { ...example, pageStyle: { background: '#182334' },
+    events: [request, page, { ...reply, label, style: { text: { bold: true, color: '#f8fafc' } } }] };
+  for (const renderer of rendererNames) {
+    const result = await render(model, { renderer });
+    const { svg } = renderPageFromResult(result, 2);
+    const root = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const runs = Array.from(root.getElementsByTagName('text')).filter(node => node.textContent === label);
+    assert.equal(runs.length, 2);
+    const [outline, glyph] = runs;
+    assert.equal(outline.getAttribute('aria-hidden'), 'true');
+    assert.equal(outline.getAttribute('stroke'), '#182334');
+    assert.equal(glyph.getAttribute('fill'), '#f8fafc');
+    assert.equal(glyph.getAttribute('stroke'), '#f8fafc');
+    assert.equal(glyph.getAttribute('transform'), outline.getAttribute('transform'));
+  }
+});

@@ -11,7 +11,10 @@ const alt = (operands, style) => ({ type: 'fragment', operator: 'alt', style, op
 const guard = (guard, style, events = [message]) => ({ guard, style, events });
 const model = (events, fields = {}) => ({ version: 1, type: 'sequence', participants, events, ...fields });
 const xml = svg => new DOMParser().parseFromString(svg, 'image/svg+xml');
-const halos = source => Array.from(xml(source).getElementsByTagName('text')).filter(text => text.getAttribute('stroke-width') === '6');
+const halos = source => Array.from(xml(source).getElementsByTagName('g'))
+  .filter(group => group.hasAttribute('data-sequence-fragment'))
+  .flatMap(group => Array.from(group.getElementsByTagName('text')))
+  .filter(text => text.getAttribute('stroke-width') === '6');
 const paints = source => halos(source).map(node => [node.textContent, node.getAttribute('stroke'), node.getAttribute('paint-order')]);
 
 for (const renderer of rendererNames) {

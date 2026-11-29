@@ -969,9 +969,13 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
           () => canvas.ellipse(end, 10, 10, `message-${index}:unknown`, true));
       }
       let top = labelTop;
+      // SVG 2 §13.8 paints the page-colored outline behind the glyphs.
+      // The text remains selectable when a Lifeline crosses the caption.
+      // https://www.w3.org/TR/SVG2/painting.html#PaintOrder
       for (const caption of captions) {
-        if (caption.appearance) drawStyledCaption(canvas, caption, labelLeft, labelLeft + labelWidth, top, alignment);
-        else canvas.text(caption.text, labelAnchor, top, messageFont, alignment, { structured: caption.structured });
+        if (caption.appearance) drawStyledCaption(canvas, caption, labelLeft, labelLeft + labelWidth, top, alignment,
+          undefined, { halo: true });
+        else canvas.text(caption.text, labelAnchor, top, messageFont, alignment, { structured: caption.structured, halo: true });
         top += caption.height ?? LINE_HEIGHT;
       }
     }, event.link);
