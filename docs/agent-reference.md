@@ -400,6 +400,13 @@ keeps its owner and its containing scopes linked.
 Run `npm run examples -- graph-unlinked-views`.
 [Unlinked view example](../examples/graph-unlinked-views.json) · [PlantUML Class visibility](https://plantuml.com/class-diagram)
 
+Write `class Receipt $public $review` or `portout send $public` to
+tag elements in compact source. Use `hide $review`, `remove @unlinked`,
+or `restore $public` to select elements. A plain Port alias in
+`remove send` resolves to its owning element and Port. Run
+`npm run examples -- graph-tagged-source graph-port-view-source`.
+[Tagged Class source](../examples/graph-tagged-source.ink) · [Port view source](../examples/graph-port-view-source.ink) · [PlantUML tag and unlinked controls](https://plantuml.com/class-diagram)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

@@ -38,7 +38,7 @@ const autoactivationDirective = /^autoactivate(?:\s+(.*))?$/di;
 const numberingDirective = /^autonumber(?:\s+(.*))?$/di;
 const lifecycleMessage = /^(create|destroy)\s+/i;
 const creationKind = new RegExp(`^(?:${participantKindWords})\\s+`, 'i');
-const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
+const sequenceViewDirective = /^(hide|show)\s+(footbox|@?unlinked|stereotypes?)(?:\s+|$)/id;
 const stereotypePositionDirective = /^skinparam\s+stereotypePosition(?:\s+(.*))?$/i;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 // PlantUML Sequence, “Use non-letters in participants”. Bare display
@@ -801,7 +801,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         // https://plantuml.com/sequence-diagram
         const action = selector[1]!.toLowerCase() as 'hide' | 'show';
         const name = selector[2]!.toLowerCase();
-        const field = name === 'stereotype' ? 'stereotypes' : name;
+        const field = name === 'stereotype' ? 'stereotypes' : name === '@unlinked' ? 'unlinked' : name;
         view ??= {};
         if (field === 'footbox') view.footbox = action === 'show';
         else if (field === 'unlinked') view.unlinked = action;

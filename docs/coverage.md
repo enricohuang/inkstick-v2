@@ -218,6 +218,8 @@ show forward aliases and drawing changes without editing the Class records.
 show shared tag selectors and explicit Port ownership in a Component view.
 [Unlinked graph views](../examples/graph-unlinked-views.json)
 show ordered removal, scoped connectivity and an explicitly restored node.
+[Tagged Class source](../examples/graph-tagged-source.ink)
+and [Port view source](../examples/graph-port-view-source.ink) show native view selection.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 

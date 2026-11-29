@@ -1,6 +1,7 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { DiagramNode, NodeKind, ViewRule, ViewSelector } from './model.js';
 import type { LocatedViewRule, ViewReadResult } from './text-member-views.js';
+import { sourceTagName } from './text-view-tags.js';
 import type { SourceMap } from './text-source.js';
 import { matchesViewSelector } from './view-selectors.js';
 
@@ -19,7 +20,7 @@ function wholeViewHead(text: string) {
 export function selectsWholeElementView(text: string): boolean {
   const command = wholeViewHead(text);
   return !!command && !(['hide', 'show'].includes(command.action) &&
-    /^(?:footbox|unlinked|stereotypes?|time-axis)(?:\s|$)|^empty\s+description(?:\s|$)/i.test(command.operand));
+    /^(?:footbox|@?unlinked|stereotypes?|time-axis)(?:\s|$)|^empty\s+description(?:\s|$)/i.test(command.operand));
 }
 
 /** PlantUML Class “Hide classes” treats the unquoted operand as a single
@@ -59,10 +60,12 @@ export function readWholeElementView(text: string, location: SourceLocation, sco
         location: { ...at, column: at.column + offset } };
     }
     if (operand.includes('"')) return noEffect('Quotes remain literal in whole-element selectors. This operand matches no element.');
-    if (operand.startsWith('$') || operand.toLowerCase() === '@unlinked')
-      return { error: 'This selector is outside the supported whole-element source subset.',
-        hint: 'Use an alias, a stereotype or *.', location: at, code: 'text-unsupported' };
-    selector = operand === '*' ? { kind: 'all' } : { kind: 'id', value: operand };
+    if (operand.startsWith('$')) {
+      const value = sourceTagName(operand);
+      if (!value) return { error: 'Invalid tag selector.', hint: 'Use $tag with a valid tag name.', location: at };
+      selector = { kind: 'tag', value };
+    } else if (operand.toLowerCase() === '@unlinked') selector = { kind: 'unlinked' };
+    else selector = operand === '*' ? { kind: 'all' } : { kind: 'id', value: operand };
   }
   return {
     rule: { action, selector, area: 'element' },
@@ -77,7 +80,8 @@ const startsWith = (path: readonly string[], scope: readonly string[]) =>
   scope.every((segment, index) => path[index] === segment);
 
 export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: readonly DiagramNode[],
-  revealLeaf: boolean, sourceMap: SourceMap, lines: readonly string[]) {
+  revealLeaf: boolean, sourceMap: SourceMap, lines: readonly string[],
+  resolvePort: (name: string) => Extract<ViewSelector, { kind: 'port' }> | undefined) {
   const rules: ViewRule[] = [];
   const diagnostics: Diagnostic[] = [];
   const append = (rule: ViewRule, origins: SourceMap) => {
@@ -92,6 +96,14 @@ export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: rea
     if (rule.area !== 'element') {
       append(rule, origins);
     } else if (selector.kind === 'id') {
+      // Deployment “Port [port, portIn, portOut]” uses the source
+      // alias for the boundary square. Bind it after declarations.
+      // https://plantuml.com/deployment-diagram#port-port-portin-portout
+      const port = resolvePort(selector.value);
+      if (port) {
+        append({ ...rule, selector: port }, { ...origins, 'selector.owner': origins['selector.value']! });
+        continue;
+      }
       const selected = nodes.find(node => {
         const path = namePath(node);
         return (scope && [...scope, selector.value].join('.') === path.join('.')) ||
@@ -106,9 +118,9 @@ export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: rea
         if (path.length > scope.length && startsWith(path, scope))
           append({ ...rule, selector: { kind: 'id', value: node.id } }, origins);
       }
-    } else if (scope && selector.kind === 'stereotype') {
+    } else if (scope && (selector.kind === 'stereotype' || selector.kind === 'tag' || selector.kind === 'unlinked')) {
       warning('This namespace-relative whole-element operand matches no literal element.', origins['']!,
-        'Move the stereotype control outside the namespace, or use a local alias.');
+        'Move the tag, stereotype or @unlinked control outside the namespace, or use a local alias.');
     } else append(rule, origins);
   }
 
@@ -119,7 +131,7 @@ export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: rea
     let hiddenAt: SourceLocation | undefined;
     let removed = false;
     for (const [index, rule] of rules.entries()) {
-      if (rule.area !== 'element' || !matchesViewSelector(node, rule.selector)) continue;
+      if (rule.area !== 'element' || !matchesViewSelector(node, rule.selector, true)) continue;
       if (rule.action === 'hide') hiddenAt = sourceMap[`viewRules.${index}`];
       else if (rule.action === 'show') hiddenAt = undefined;
       else removed = rule.action === 'remove';

@@ -1,6 +1,7 @@
 import { classifierNotations } from './classifier-notations.js';
 import type { SourceLocation } from './diagnostics.js';
 import type { NodeKind, ViewRule, ViewSelector } from './model.js';
+import { sourceTagName } from './text-view-tags.js';
 import { sourceIdentity, type SourceMap } from './text-source.js';
 
 const areas = {
@@ -53,7 +54,7 @@ export function memberViewFamilyHint(text: string): 'compartment' | 'heading' | 
  * https://plantuml.com/class-diagram
  * https://www.omg.org/spec/UML/2.5.1/PDF (§9.2.4.1) */
 export function readMemberView(text: string, location: SourceLocation,
-  resolve: (name: string, quoted: boolean) => string | undefined): ViewReadResult | undefined {
+  resolve: (name: string, quoted: boolean) => string | Extract<ViewSelector, { kind: 'port' }> | undefined): ViewReadResult | undefined {
   const command = commandHead(text);
   if (!command) return;
   const { action, area } = command;
@@ -94,6 +95,14 @@ export function readMemberView(text: string, location: SourceLocation,
       selector = { kind: 'node-kind', value: kinds[name as keyof typeof kinds] };
     } else if (token.raw === '*') {
       selector = { kind: 'all' };
+    } else if (name === '@unlinked') {
+      selector = { kind: 'unlinked' };
+    } else if (token.raw.startsWith('$')) {
+      if (memberArea(area))
+        return error(token.start, 'Tag selectors do not select member compartments in native source.', 'Use a stable alias or a quoted source name.');
+      const value = sourceTagName(token.raw);
+      if (!value) return error(token.start, 'Invalid tag selector.', 'Use $tag with a valid tag name.');
+      selector = { kind: 'tag', value };
     } else if (token.raw.startsWith('<<')) {
       const triple = token.raw.startsWith('<<<');
       const bracket = triple ? '>>>' : '>>';
@@ -104,14 +113,14 @@ export function readMemberView(text: string, location: SourceLocation,
       selector = { kind: 'stereotype', value: triple ? `<${label}>` : label };
     } else {
       if (quoted && !token.raw.endsWith('"')) return error(token.start, 'Unclosed quoted selector.', 'Close the quoted source name.');
-      if (!quoted && token.raw.startsWith('$') && memberArea(area))
-        return error(token.start, 'Tag selectors do not select member compartments in native source.', 'Use a stable alias or a quoted source name.');
       if (!quoted && /[:/]/.test(token.raw))
         return error(token.start, 'This member selector requires a quoted name.', 'Quote the qualified owner or use a stable alias.');
       const value = sourceIdentity(token.raw);
       const id = resolve(value, quoted);
       if (!id) return error(token.start, `Unknown view target "${value}" at this statement.`,
         'Declare or reference the element earlier, then use its stable alias.');
+      if (typeof id !== 'string') return { warning: 'This port area filter has no native effect.',
+        hint: 'Use an element filter for the port alias, tag or stereotype.', location: at(token.start) };
       selector = { kind: 'id', value: id };
     }
   }

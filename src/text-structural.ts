@@ -6,11 +6,12 @@ import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind } from './model.js';
+import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind, ViewSelector } from './model.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { classifierNotationDefinitions, classifierNotations, type ClassifierNotation } from './classifier-notations.js';
 import { opensClassifierMembers, reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { memberViewFamilyHint, readMemberView, type LocatedViewRule } from './text-member-views.js';
+import { readDeclarationTags } from './text-view-tags.js';
 import { finishGraphViews, readWholeElementView, selectsWholeElementView } from './text-element-views.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import {
@@ -166,11 +167,13 @@ function structuralDeclaration(value: string, linked = false) {
   const match = named ?? reverse ?? quoted ?? bareElement.exec(value);
   if (!match) return;
   const kind = match[2]!.toLowerCase();
+  const metadata = readDeclarationTags(value, match[0].length);
+  if (metadata.issue) return { issue: metadata.issue };
   const labels = sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype'].includes(kind)
-    ? readClassifierLabels(value, match[0].length, kind === 'object') : undefined;
+    ? readClassifierLabels(metadata.text, match[0].length, kind === 'object') : undefined;
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? match[0].length;
-  const suffix = value.slice(end).trimStart();
+  const suffix = metadata.text.slice(end).trimStart();
   const unquotedAlias = linked && !named && !reverse && !quoted ? /^as\s+\S/.exec(suffix) : null;
   if (unquotedAlias) return { issue: {
     offset: value.length - suffix.length + unquotedAlias[0].length - 1,
@@ -192,7 +195,7 @@ function structuralDeclaration(value: string, linked = false) {
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label, labelColumn: labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0], labels,
+    label, labelColumn: labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0], labels, tags: metadata.tags,
   };
 }
 
@@ -596,6 +599,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const portNames = new Map<string, {
     owner: DiagramNode; declarationOwner: DiagramNode; index: number; keyword: string; identity: string; at: SourceLocation;
   }>();
+  const resolvePortView = (name: string): Extract<ViewSelector, { kind: 'port' }> | undefined => {
+    const draft = portNames.get(name) ?? portNames.get(sourceNames.get(name) ?? '');
+    const port = draft?.owner.ports[draft.index];
+    if (draft && port) return { kind: 'port', owner: draft.owner.id, value: port.id };
+  };
   const stateVertices = new Map<string, string>();
   const stateDeclarations = new Set<number>();
   const declaredNodes = new Set<number>();
@@ -762,6 +770,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const parent = scope.at(-1);
       const owner = parent && nodes[parent.index];
       const view = readMemberView(value, location, (name, quoted) => {
+        const port = resolvePortView(name);
+        if (port) return port;
         if (ids.has(name)) return name;
         if (quoted) {
           return sourceNames.get(name) ?? nodes.find(node => node.qualifiedName?.join('.') === name)?.id;
@@ -1329,6 +1339,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         const node = nodes[index]!;
         node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], declaration.id];
         sourceMap[`nodes.${index}.qualifiedName`] = { ...location, column: location.column + nameColumn };
+      }
+      if (declaration.tags.size) {
+        const node = nodes[index]!;
+        node.tags = [...new Set([...(node.tags ?? []), ...declaration.tags.keys()])];
+        for (const [indexInNode, tag] of node.tags.entries()) {
+          const offset = declaration.tags.get(tag);
+          if (offset !== undefined) sourceMap[`nodes.${index}.tags.${indexInNode}`] = { ...location, column: location.column + offset };
+        }
       }
       if (labels && (labels.groups.length || labels.spot)) {
         const node = nodes[index]!;
@@ -1901,7 +1919,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       { diagram: type, target: 'edge', ownerIds: orderedNodes.map(node => node.id) }, sourceMap, lines);
     if (issue) return { ok: false, diagnostics: [...diagnostics, issue] };
   }
-  const graphViews = finishGraphViews(views, orderedNodes, !mixingDirective && !edges.length, sourceMap, lines);
+  const graphViews = finishGraphViews(views, orderedNodes, !mixingDirective && !edges.length, sourceMap, lines, resolvePortView);
   diagnostics.push(...graphViews.diagnostics);
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
