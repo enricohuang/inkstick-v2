@@ -929,6 +929,13 @@ properties apply to each Lifeline during that interval.
 Run `npm run examples -- sequence-lifeline-strokes`.
 [Participant Lifeline strokes](../examples/sequence-lifeline-strokes.json) · [PlantUML Sequence Lifeline styles](https://plantuml.com/sequence-diagram)
 
+Use `lifeline` and `lifeline-delay` rules to style multiple participants
+with the same stroke defaults. Apply an ID, kind or stereotype selector
+to a specific participant or set of participants. The `delay` role can
+style caption text and supply pause stroke defaults. Run
+`npm run examples -- sequence-lifeline-rules`.
+[Sequence Lifeline rules](../examples/sequence-lifeline-rules.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

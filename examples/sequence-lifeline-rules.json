@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 63,
+  "participants": [{ "id": "Desk" }, { "id": "Tray", "stereotypes": ["Archive"] }],
+  "styleRules": [
+    { "selector": { "target": "lifeline", "diagram": "sequence" }, "style": { "color": "#264c5a", "line": "solid" } },
+    { "selector": { "target": "lifeline-delay", "diagram": "sequence" }, "style": { "color": "#946275", "dash": [3, 2], "width": 2 } },
+    { "selector": { "target": "lifeline-delay", "stereotype": "Archive" }, "style": { "color": "#137070" } },
+    { "selector": { "target": "delay", "diagram": "sequence" }, "style": { "text": { "font": "mono", "color": "#264c5a", "size": 20 } } }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Check the reference number" },
+    { "type": "delay", "label": "Wait for authorization\nRetain the signed receipt" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the filing date" }
+  ]
+}

@@ -1,8 +1,8 @@
-import type { FillStyle, FrameStyle, SequenceDiagram, SequenceEvent, Style, StyleSelector, TextStyle } from '../model.js';
+import type { FillStyle, FrameStyle, SequenceEvent, Style, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
-import { orderedDiagramRules } from './page-style.js';
+import { matchingStyleRules } from './style-matching.js';
 import { measureSequenceCaption } from './sequence-caption.js';
 import { sequenceMutedInk } from './sequence-palette.js';
 import { mergeStyles } from './style-merge.js';
@@ -21,10 +21,9 @@ interface DividerDefaults {
  * General rules supply caption typography. Explicit divider rules
  * own the double rails, and the badge and band have separate paint.
  * https://plantuml.com/style-evolution */
-export function sequenceDividerDefaults(diagram: SequenceDiagram): DividerDefaults {
-  const rules = orderedDiagramRules(diagram).filter(({ selector }: { selector: StyleSelector }) =>
-    selector.id === undefined && selector.kind === undefined && selector.stereotype === undefined && selector.notation === undefined);
-  const from = (...targets: StyleSelector['target'][]) => rules
+export function sequenceDividerDefaults(rules: readonly StyleRule[]): DividerDefaults {
+  const matching = matchingStyleRules(rules, {});
+  const from = (...targets: StyleSelector['target'][]) => matching
     .filter(rule => targets.includes(rule.selector.target)).map(rule => rule.style);
   const badgeRules = from('divider-frame');
   return {

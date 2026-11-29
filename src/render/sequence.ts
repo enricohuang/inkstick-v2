@@ -1,4 +1,4 @@
-import { resolvePageStyle } from './page-style.js';
+import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, Style, TextAlignment } from '../model.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
@@ -18,6 +18,8 @@ import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type Sequ
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
+import { sequenceDelayCaptionStyle, styleSequenceLifeline } from './sequence-style-rules.js';
+import { mergeStyles } from './style-merge.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
 
@@ -195,7 +197,9 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const participants = visible.some(participant => participant.order !== undefined)
     ? [...visible].sort((first, second) => (first.order ?? 0) - (second.order ?? 0)) : visible;
   const showStereotypes = diagram.view?.stereotypes !== false;
-  const lifelines = participants.map<Lifeline>(participant => {
+  const rules = orderedDiagramRules(diagram);
+  const lifelines = participants.map<Lifeline>(authored => {
+    const participant = diagram.styleRules?.length ? styleSequenceLifeline(authored, rules) : authored;
     const spot = showStereotypes && participant.spot;
     // Reserve a column inside the wrap limit as well as the extra measured
     // width. A long caption can wrap sooner with a visible spot.
@@ -232,7 +236,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
 
   const sourceRows = Array.from(rowsIn(diagram.events));
   const { numbers, captions: numberedCaptions, secondaryLabels, guards: numberedGuards } = resolveSequenceNumbering(diagram);
-  const dividerDefaults = sequenceDividerDefaults(diagram);
+  const dividerDefaults = sequenceDividerDefaults(rules);
+  const delayText = sequenceDelayCaptionStyle(rules);
   const measured = sourceRows.filter((event): event is Message => event.type === 'message').map(event => {
     const number = numbers.get(event);
     const caption = numberedCaptions.get(event) ?? event.label;
@@ -500,7 +505,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           break;
         }
         case 'delay': {
-          const row = measureSequenceDelay(event, y, width, text, numberedCaptions.get(event));
+          const styled = delayText ? { ...event, style: mergeStyles([{ text: delayText }, event.style]) } : event;
+          const row = measureSequenceDelay(styled, y, width, text, numberedCaptions.get(event));
           rows.push({ ...row, ...(paged && { page, index: rows.length }) });
           y = row.delayEnd;
           break;

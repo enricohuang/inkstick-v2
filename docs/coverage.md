@@ -445,6 +445,8 @@ caption typography separately from the stroke used during the pause.
 ordered pauses, caption alignment and physical source positions.
 [Participant Lifeline strokes](../examples/sequence-lifeline-strokes.json)
 choose ordinary and paused styles with local event overrides.
+[Lifeline style rules](../examples/sequence-lifeline-rules.json) apply
+normal and pause defaults by diagram, participant and stereotype.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.
