@@ -648,6 +648,14 @@ Run `npm run examples -- sequence-side-note-source`.
 
 ### Sequence receive rows and executions
 
+In compact Sequence source, use `activate ID` and `deactivate ID` to
+begin and finish a bar at the adjacent message. Repeat `activate` to
+nest a bar and close the inner bar first. Balance the directives within
+an operand for branch-local execution. A span carried across operand
+boundaries follows displayed event order. Run
+`npm run examples -- sequence-execution-source`.
+[Compact Sequence executions](../examples/sequence-execution-source.ink) · [PlantUML Sequence, Lifeline Activation and Destruction](https://plantuml.com/sequence-diagram) · [OMG UML 2.5.1 §§17.5.3 and 17.12.8](https://www.omg.org/spec/UML/2.5.1)
+
 Set `receiveAt` on a message and give a later `space` event in the same
 operand the matching `point`. Other sends can appear between those rows.
 Put `activate` or `deactivate` immediately after the point that marks its

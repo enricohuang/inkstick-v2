@@ -1,7 +1,8 @@
 import { TextPageStyles } from './text-page-style.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
-import { closesSequenceAnnotation, participantIdentifier, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
+import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
+import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
@@ -15,6 +16,7 @@ import { padHyperlinkClause, readSourceHyperlink, readSourceUrlDirective, source
 const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
 const participantHead = /^(?:participant|actor)\b/i;
+const executionDirective = /^(activate|deactivate)(?:\s+|$)/i;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 const declaration = new RegExp(`^(?<kind>participant|actor)\\s+` +
   `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)$`, 'id');
@@ -39,7 +41,12 @@ function messageLinkPrefix(line: string) {
 }
 
 type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
-interface SourceFrame { event: Fragment; path: string; location: SourceLocation }
+interface SourceFrame {
+  event: Fragment;
+  path: string;
+  location: SourceLocation;
+  executions: Map<string, number>;
+}
 
 // PlantUML Sequence “Grouping message”, https://plantuml.com/sequence-diagram.
 // Lower nested authored regions into the same ordered operands as canonical
@@ -72,6 +79,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     if (header && 'participants' in header)
       for (const participant of header.participants)
         if (validIdentifier.test(participant.name)) reservedIds.add(participant.name);
+    const execution = !send && executionDirective.exec(line);
+    if (execution) {
+      const participant = readSequenceParticipant(line, execution[0].length, true);
+      if ('name' in participant && validIdentifier.test(participant.name)) reservedIds.add(participant.name);
+    }
   }
   const generatedIds = new Map<string, string>();
   let generatedCount = 0;
@@ -108,6 +120,18 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   let opening: number | undefined;
   let closing: number | undefined;
   let previousMessageParticipants: string[] = [];
+  const activeExecutions = new Map<string, number>();
+  const endOperandExecutions = (frame: SourceFrame) => {
+    if (!frame.executions.size) return;
+    // One unbalanced operand exposes the source's displayed execution
+    // order for the drawing. Anchor that choice at the outermost group.
+    // UML 2.5.1 §§17.5.3 and 17.12.8 define actual execution occurrences.
+    // Compact positioning follows PlantUML “Lifeline Activation and
+    // Destruction”, https://plantuml.com/sequence-diagram.
+    const at = frames[0]?.location ?? frame.location;
+    if (!sourceMap.executionOrder || at.line < sourceMap.executionOrder.line) sourceMap.executionOrder = at;
+    frame.executions.clear();
+  };
   let presentation: SourceLocation | undefined;
   const recordPresentation = (location: SourceLocation) => {
     if (opening !== undefined) presentation ??= location;
@@ -293,6 +317,39 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
 
     if (!match) {
+      const execution = executionDirective.exec(line);
+      if (execution) {
+        const type = execution[1]!.toLowerCase() as 'activate' | 'deactivate';
+        const target = readSequenceParticipant(line, execution[0].length, true);
+        if ('message' in target) return fail(target.message, target.hint, { location: at(target.column) });
+        const tail = line.slice(target.end).trimStart();
+        if (tail) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
+          'Remove trailing fields; this statement only accepts the documented syntax.', { location: at(line.length - tail.length) });
+        const participant = participantId(target.name);
+        const point = at(target.column);
+        const caption = target.quoted ? readInlineDisplay(target.token, point, true).text
+          : participant === target.name ? undefined : target.name;
+        add(participant, point, caption);
+        const depth = activeExecutions.get(participant) ?? 0;
+        if (type === 'deactivate' && !depth) {
+          sourceWarnings.push(withSourceContext({
+            severity: 'warning', code: 'sequence-execution-noop', path: '$', location,
+            message: 'This deactivate directive has no active execution to close.',
+            hint: 'The native source directive is a no-op here. Use activate before closing an execution.',
+          }, lines));
+          continue;
+        }
+        const delta = type === 'activate' ? 1 : -1;
+        activeExecutions.set(participant, depth + delta);
+        for (const frame of frames) {
+          const balance = (frame.executions.get(participant) ?? 0) + delta;
+          if (balance) frame.executions.set(participant, balance);
+          else frame.executions.delete(participant);
+        }
+        const path = append({ type, participant }, location);
+        sourceMap[path + '.participant'] = point;
+        continue;
+      }
       const annotation = readSequenceAnnotationHeader(line);
       if (annotation) {
         if ('message' in annotation) return fail(annotation.message, annotation.hint, {
@@ -383,13 +440,14 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         sourceMap[path + '.operands.0'] = location;
         if (caption && guard) mapInlineDisplay(sourceMap, path + '.operands.0.guard', caption);
         if (alignment) sourceMap[path + '.operands.0.style.text.alignment'] = alignment.location;
-        frames.push({ event, path, location });
+        frames.push({ event, path, location, executions: new Map() });
         continue;
       }
       const operand = nextOperand.exec(line);
       if (operand) {
         const frame = frames.at(-1);
         if (!frame) return fail('else requires an open combined fragment.', 'Place else inside a combined fragment.');
+        endOperandExecutions(frame);
         const path = `${frame.path}.operands.${frame.event.operands.length}`;
         const caption = operand[1] && readInlineDisplay(operand[1], {
           ...location, column: location.column + operand.indices![1]![0],
@@ -413,7 +471,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       const close = closeFrame.exec(line);
       if (close && !/^(?:ref|note)$/i.test(close[1] ?? '')) {
-        if (!frames.pop()) return fail('end requires an open combined fragment.', 'Open a combined fragment before closing it.');
+        const frame = frames.at(-1);
+        if (!frame) return fail('end requires an open combined fragment.', 'Open a combined fragment before closing it.');
+        endOperandExecutions(frame);
+        frames.pop();
         continue;
       }
     }
@@ -488,7 +549,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           expected: ['participant ID', 'quoted name'],
         });
     }
-    if (/^(?:boundary|control|entity|database|queue|collections|alt|opt|loop|note|activate|deactivate|autonumber|title)\b/i.test(line)) {
+    if (/^(?:boundary|control|entity|database|queue|collections|alt|opt|loop|note|autonumber|title)\b/i.test(line)) {
       return fail('This statement is outside the supported Sequence text subset.',
         'Use participant declarations and message arrows.', { code: 'text-unsupported' });
     }
@@ -505,6 +566,12 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
   const documentStyle = pageStyles.finish('sequence', annotations.fields, exportOptions);
+  for (const frame of frames) endOperandExecutions(frame);
+  if (sourceMap.executionOrder) sourceWarnings.unshift(withSourceContext({
+    severity: 'warning', code: 'sequence-display-executions', path: 'executionOrder', location: sourceMap.executionOrder,
+    message: 'Execution spans follow the displayed event order across fragment boundaries.',
+    hint: 'This is execution-bar presentation; guards and conditional lifetime traces remain independent. Keep each operand balanced for branch-local executions.',
+  }, lines));
   const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, sourceWarnings, frames.reverse().map(({ event, path, location }) =>
     withSourceContext({
       severity: 'warning', code: 'sequence-implicit-fragment-end', path, location,
@@ -548,6 +615,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     ok: true, input: { version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,
       ...(umlVersion !== undefined && { umlVersion }),
       ...(sourceMap.emptyView && { emptyView: true }),
+      ...(sourceMap.executionOrder && { executionOrder: 'display' }),
     },
     sourceMap, diagnostics, sourceStyleFamily: 'sequence',
   };

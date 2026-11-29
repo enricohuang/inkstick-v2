@@ -74,7 +74,10 @@ test('keeps ignore-newpage and unwrapped presentation from asserting an empty vi
 });
 
 test('does not turn unsupported controls or populated source into an empty view', () => {
-  assert.equal(compileText(view('scale 2', 'activate Missing')).ok, false);
+  assert.equal(compileText(view('scale 2', 'autonumber invalid arguments')).ok, false);
+  const active = parseText(view('scale 2', 'activate Register'));
+  assert.equal(active.emptyView, undefined);
+  assert.deepEqual(active.events, [{ type: 'activate', participant: 'Register' }]);
   const filled = parseText(view('scale 2', 'A -> B : Prepared'));
   assert.equal(filled.emptyView, undefined);
   assert.equal(filled.events[0].label, 'Prepared');

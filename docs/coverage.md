@@ -246,6 +246,9 @@ Sequence can display different send and receive rows through a named spacing
 point. An Execution interval can identify its start and finish with a shared
 key. Both features preserve authored occurrence order and use measured rows.
 [Delayed confirmation](../examples/sequence-receive-rows.json)
+[Compact Sequence execution spans](../examples/sequence-execution-source.ink)
+lower `activate` and `deactivate`, with displayed order for spans
+that carry across a fragment operand.
 
 A categorical Timing track can contain explicit gaps and hidden spans.
 Gaps preserve the authored time range with a dashed trace. Hidden spans

@@ -1,24 +1,14 @@
 import type { Hyperlink } from './hyperlinks.js';
 import type { SequenceNote } from './model.js';
 import { readSourceHyperlink } from './text-hyperlinks.js';
+import { readSequenceParticipant, type SequenceParticipantToken } from './text-sequence-names.js';
 
-export const participantIdentifier = '[A-Za-z_][A-Za-z0-9_-]*';
-const bareName = new RegExp('^' + participantIdentifier);
-const bareSideName = /^[\p{L}\p{M}\p{N}_.@]+/u;
-const quotedName = /^"((?:[^"\\]|\\.)*)"/;
 const reference = /^ref\s+over(?=$|\s)\s*/i;
 const note = /^(\/\s*)?(note|hnote|rnote)\s+(over|across|left|right)(?=$|[^\p{L}\p{N}_])\s*/iu;
 const endAnnotation = /^end\s*(ref|note|hnote|rnote)$/i;
 
-interface AnnotationParticipant {
-  name: string;
-  quoted: boolean;
-  column: number;
-  token: string;
-}
-
 interface AnnotationHeader {
-  participants: AnnotationParticipant[];
+  participants: SequenceParticipantToken[];
   caption?: { text: string; column: number };
   link?: { value: Hyperlink; column: number };
 }
@@ -54,26 +44,13 @@ function skipSpace(line: string, column: number): number {
 }
 
 function readParticipants(line: string, column: number, side = false):
-  { participants: AnnotationParticipant[]; column: number } | AnnotationFailure {
-  const participants: AnnotationParticipant[] = [];
+  { participants: SequenceParticipantToken[]; column: number } | AnnotationFailure {
+  const participants: SequenceParticipantToken[] = [];
   for (;;) {
-    column = skipSpace(line, column);
-    const quoted = line[column] === '"';
-    const parsed = (quoted ? quotedName : side ? bareSideName : bareName).exec(line.slice(column));
-    const name = quoted ? parsed?.[1]?.replace(/\\(["\\])/g, '$1') : parsed?.[0];
-    if (side && quoted && !name) return parsed ? {
-      column, message: 'Participant names cannot be empty.',
-      hint: 'Supply a participant name, or omit the endpoint entirely for a boundary message.',
-    } : {
-      column, message: 'Unclosed quoted name.', hint: 'Add a closing double quote on this line.',
-    };
-    if (!name) return {
-      column, message: 'Expected a participant ID or a double-quoted name.',
-      hint: 'Use a stable ID such as service, or a quoted display name such as "Payment API".',
-    };
-    const token = parsed![0];
-    participants.push({ name, column, quoted, token });
-    column = skipSpace(line, column + token.length);
+    const participant = readSequenceParticipant(line, skipSpace(line, column), side);
+    if ('message' in participant) return participant;
+    participants.push(participant);
+    column = skipSpace(line, participant.end);
     if (side || line[column] !== ',') break;
     column++;
   }
