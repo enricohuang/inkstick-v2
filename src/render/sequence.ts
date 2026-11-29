@@ -10,6 +10,7 @@ import { documentLayout, paintDocument, type DocumentLayout } from './document.j
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
+import { drawSequenceParticipantSymbol, participantSymbolGeometry, sequenceParticipantStroke, sequenceParticipantSymbol } from './sequence-participant-symbol.js';
 import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
@@ -108,10 +109,17 @@ const margin = 64;
 const border = 32;
 const externalDistance = (width: number) => Math.max(100, width + 60);
 
-const headerReach = (line: Lifeline) => line.participant.kind === 'actor' ? 18 : line.width / 2;
+function headerReach(line: Lifeline, fromLeft: boolean): number {
+  const kind = line.participant.kind;
+  if (kind === 'actor') return 18;
+  const symbol = sequenceParticipantSymbol(kind);
+  // A creation arrow can approach the Boundary's stem or its circle.
+  if (symbol) return symbol === 'boundary' && fromLeft ? participantSymbolGeometry.boundaryStem : participantSymbolGeometry.radius;
+  return line.width / 2;
+}
 
 function outward(end: ExternalMessageEndpoint, other: Lifeline, labelWidth: number, creates: boolean): number {
-  const distance = externalDistance(labelWidth) + (creates ? headerReach(other) : 0);
+  const distance = externalDistance(labelWidth) + (creates ? headerReach(other, end.side === 'left') : 0);
   return other.x + (end.side === 'left' ? -distance : distance);
 }
 
@@ -175,8 +183,9 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + padding),
       ...stereotypes.map(row => (row.width ?? text.measure(row.text, stereotypeSize)) + padding));
     const headerY = firstHeaderY;
-    const headerHeight = captionRowsHeight(captions) + captionRowsHeight(stereotypes) +
-      (participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22);
+    const symbol = sequenceParticipantSymbol(participant.kind);
+    const headHeight = symbol ? participantSymbolGeometry.extraHeight : participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22;
+    const headerHeight = captionRowsHeight(captions) + captionRowsHeight(stereotypes) + headHeight;
     return {
       participant, width, headerY, headerHeight, label, x: 0, start: headerY + headerHeight, end: 0,
       ...(captions.some(row => row.height !== undefined) && { captionRows: captions }),
@@ -199,7 +208,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     const from = typeof event.from === 'string' ? indices.get(event.from) : undefined;
     const to = typeof event.to === 'string' ? indices.get(event.to) : undefined;
     const receiver = to === undefined ? undefined : lifelines[to];
-    const reach = receiver && messageLifecycle(event) === 'create' ? headerReach(receiver) : 0;
+    const reach = receiver && messageLifecycle(event) === 'create'
+      ? headerReach(receiver, from !== undefined && to !== undefined && from < to) : 0;
     const reservation = Math.max(width, 40) + 60 + reach;
     if (from !== undefined && from === to) {
       loops.set(from, Math.max(loops.get(from) ?? 0, reservation));
@@ -317,7 +327,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     if (!receiver) return;
     const lifecycle = messageLifecycle(event);
     if (lifecycle === 'create') {
-      receiver.headerY = receiveY - receiver.headerHeight / 2;
+      const center = sequenceParticipantSymbol(receiver.participant.kind) ? participantSymbolGeometry.center : receiver.headerHeight / 2;
+      receiver.headerY = receiveY - center;
       if (paged) receiver.creationPage = page;
       receiver.start = receiver.headerY + receiver.headerHeight;
       births.set(event, receiver.headerY);
@@ -604,9 +615,10 @@ function captionAnchor(center: number, width: number, alignment: TextAlignment):
 }
 
 function participantHeader(
-  canvas: DrawingSurface, line: Lifeline, y: number, key: string, text: TextMetrics, showStereotypes: boolean,
+  canvas: DrawingSurface, line: Lifeline, y: number, key: string, text: TextMetrics, showStereotypes: boolean, color: string,
 ): void {
   const actor = line.participant.kind === 'actor';
+  const symbol = sequenceParticipantSymbol(line.participant.kind);
   const area = { x: line.x - line.width / 2, y, width: line.width, height: line.headerHeight };
   // UML 2.5.1 §17.3.4.1 keeps message geometry on the lifeline center.
   // The participant's URL follows each painted head or footbox. The
@@ -614,14 +626,16 @@ function participantHeader(
   // https://plantuml.com/link, Links in sequence diagram.
   canvas.link(line.participant.link, () => {
     if (actor) canvas.group('data-sequence-actor="true"', () => drawActor(canvas, line.x, y, key));
+    else if (symbol) drawSequenceParticipantSymbol(canvas, symbol, line.x, y, key, color);
     else canvas.rectangle(area.x, y, area.width, area.height, key);
     const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
     const stereotypes: CaptionRow[] = line.stereotypeRows ?? line.stereotypes?.map(text => ({ text })) ?? [];
     const captionHeight = captionRowsHeight(rows);
     const stereotypeHeight = captionRowsHeight(stereotypes);
-    const captionStart = y + (actor ? actorGeometry.labelTop : 11);
+    const labelTop = actor ? actorGeometry.labelTop : symbol ? participantSymbolGeometry.caption : 10;
+    const captionStart = y + labelTop + (actor || symbol ? 0 : 1);
     let captionTop = captionStart;
-    let stereotypeTop = y + (actor ? actorGeometry.labelTop : 10);
+    let stereotypeTop = y + labelTop;
     if (line.stereotypePosition === 'bottom') stereotypeTop += captionHeight;
     else captionTop += stereotypeHeight;
     const spot = showStereotypes ? line.participant.spot : undefined;
@@ -629,12 +643,13 @@ function participantHeader(
     const alignment = line.participant.style?.text?.alignment ?? 'center';
     const x = alignment === 'center' ? center : captionAnchor(center,
       Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
-    canvas.withLinkSurface(actor ? undefined : defaultNodeBackground, () => {
+    canvas.withLinkSurface(actor || symbol ? undefined : defaultNodeBackground, () => {
       if (spot) {
         // Center the spot beside the complete caption block so changing
         // stereotype placement leaves it aligned. Keep the Lifeline on x.
         const marker = { x: area.x + 22, y: captionStart + 1 + (captionHeight + stereotypeHeight) / 2 };
-        canvas.ellipse(marker, spotSize, spotSize, `${key}:spot`, false, spot.color);
+        // The spot inherits the participant's outline and owns its fill.
+        canvas.ellipse(marker, spotSize, spotSize, `${key}:spot`, false, { fill: spot.color, stroke: color });
         canvas.text(spot.label, marker.x, marker.y - 10, 14);
       }
       for (const row of stereotypes) {
@@ -717,7 +732,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     // UML 2.5.1 §17.3.4 places a created instance's head at the receive
     // occurrence. The creation arrow meets its head from its actual sender.
     const toX = change === 'create' && target
-      ? targetAxis + (rightward ? -1 : 1) * headerReach(target)
+      ? targetAxis + (rightward ? -1 : 1) * headerReach(target, rightward)
       : target ? face(target, receiveY, !rightward || self) : targetAxis;
     const loopX = fromX + Math.max(80, labelWidth + 35);
     const points: Point[] = self
@@ -819,15 +834,16 @@ export function paintSequence(
     });
     layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index));
     drawRows(canvas, layout, text, renderer);
-    for (const line of layout.lifelines) {
+    for (const [index, line] of layout.lifelines.entries()) {
       const id = escapeXml(line.participant.id);
+      const color = sequenceParticipantStroke(index, renderer);
       const headers = line.headers ?? [line.headerY];
       headers.forEach((y, index) => {
         // Header positions and per-page lifetime projection come from the
         // same measured rows that were selected for the static drawing.
         const follow = interactive ? ` data-svg-header="${y}"${y === initialHeaderY ? ' data-svg-header-initial="true"' : ''}` : '';
         canvas.group(`data-participant="${id}"${follow}`, () =>
-          participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`, text, showStereotypes));
+          participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`, text, showStereotypes, color));
       });
       // PlantUML Sequence, “Removing Foot Boxes”. The footer repeats the
       // visible participant roster. Lifeline strokes and headers follow
@@ -835,7 +851,7 @@ export function paintSequence(
       if (layout.footboxY !== undefined) {
         const y = layout.footboxY;
         canvas.group(`data-footbox="${id}"`, () =>
-          participantHeader(canvas, line, y, `${id}:footbox`, text, showStereotypes));
+          participantHeader(canvas, line, y, `${id}:footbox`, text, showStereotypes, color));
       }
     }
     if (layout.destructions?.length) {

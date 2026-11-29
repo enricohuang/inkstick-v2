@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Counter", "kind": "boundary", "label": "Intake counter" },
+    { "id": "Review", "kind": "control", "label": "Stock review", "stereotypes": ["coordination"] },
+    {
+      "id": "Receipt", "kind": "entity", "label": "Shipment receipt",
+      "spot": { "label": "R", "color": "#add1b2" },
+      "link": { "href": "https://example.org/warehouse" }
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Counter", "to": "Review", "label": "Review the checked quantity" },
+    { "type": "message", "kind": "create", "from": "Review", "to": "Receipt", "label": "Record the verified count" },
+    { "type": "page-break", "title": "Review completed" },
+    { "type": "message", "kind": "reply", "from": "Receipt", "to": "Counter", "label": "Release the shipment receipt" }
+  ]
+}

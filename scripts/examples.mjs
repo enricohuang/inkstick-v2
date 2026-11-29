@@ -164,6 +164,7 @@ const examples = new Map([
   ['class-guillemets-source', 'class-guillemets-source.ink'],
   ['sequence-guillemets-source', 'sequence-guillemets-source.ink'],
   ['sequence-angle-padding-source', 'sequence-angle-padding-source.ink'],
+  ['sequence-participant-symbols', 'sequence-participant-symbols.json'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],
   ['sequence-participant-stereotypes-source', 'sequence-participant-stereotypes-source.ink'],
   ['sequence-stereotype-controls-source', 'sequence-stereotype-controls-source.ink'],

@@ -1345,7 +1345,10 @@
                 "type": "string",
                 "enum": [
                   "participant",
-                  "actor"
+                  "actor",
+                  "boundary",
+                  "control",
+                  "entity"
                 ]
               },
               "order": {

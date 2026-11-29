@@ -429,7 +429,8 @@ export const SpotSchema = z.strictObject({
 });
 export type Spot = z.infer<typeof SpotSchema>;
 
-export const participantKinds = ['participant', 'actor'] as const;
+// PlantUML Sequence, “Declaring participant”, chooses the header symbol.
+export const participantKinds = ['participant', 'actor', 'boundary', 'control', 'entity'] as const;
 const sequenceCaptionStyle = z.strictObject({
   text: TextStyleSchema.pick({ alignment: true }).optional(),
 });

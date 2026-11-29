@@ -271,6 +271,8 @@ reads the rank after a participant's name or alias.
 measure their rendered captions in headers and footboxes with view placement controls.
 [Sequence participant spots](../examples/sequence-participant-spots.json)
 paint a colored one-character marker beside the caption in each header and footbox.
+[Sequence participant symbols](../examples/sequence-participant-symbols.json)
+use Boundary, Control and Entity heads with corresponding creation attachment points.
 [Compact participant spots](../examples/sequence-participant-spots-source.ink)
 read the marker and its color from a stereotype group's opening prefix.
 [Class](../examples/class-stereotype-delimiters.json) and
