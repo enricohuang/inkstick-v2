@@ -18,7 +18,7 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import { fragmentOperators, participantKinds, ParticipantSchema, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceArrow, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
 import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
-import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, sourceLocation, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
+import { reorderIndexedLocations, sourceIdentity, sourceLocation, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
 import { padHyperlinkClause, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = participantIdentifier;
@@ -58,8 +58,20 @@ const messageShortcut = String.raw`(?:\+\+|--|\*\*|!!)`;
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
 const messageName = `${quotedName}|${identifier}?|${bareDisplayName}`;
-const twoSidedAngleArrow = /^(<+)(-+)(>+)$/;
-const signal = new RegExp(`^(${messageName}|[\\[?])?\\s*(<+-+>+|${sequenceArrowToken})\\s*(${messageName}|[\\]?])?` +
+const messageArrowToken = String.raw`[</\\]+-+[>/\\]*|-+[>/\\]+`;
+const messageArrowParts = /^([</\\]*)(-+)([>/\\]*)$/;
+
+function compactHead(value: string, leftOfShaft: boolean): NonNullable<SequenceArrow['targetHead']> {
+  const shape = value.length === 2 ? 'open' : 'filled';
+  if (value[0] !== '/' && value[0] !== '\\') return { shape };
+  // PlantUML “Change arrow style” mirrors slash and backslash across
+  // the sender and receiver. Resolve the visible wing in drawing space.
+  // https://plantuml.com/sequence-diagram
+  const slash = value[0] === '/';
+  const half = slash ? (leftOfShaft ? 'top' : 'bottom') : (leftOfShaft ? 'bottom' : 'top');
+  return { shape, half };
+}
+const signal = new RegExp(`^(${messageName}|[\\[?])?\\s*(${messageArrowToken})\\s*(${messageName}|[\\]?])?` +
   `(?:\\s*(${messageShortcut}+))?` +
   String.raw`(?:\s*(?<paint>#[^\s:]*)(?:\s+(?<paintTail>[^\s:].*?))?)?(?:\s*:\s*(?<label>.*))?$`, 'du');
 
@@ -1152,10 +1164,10 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       const { paint: paintColumns, paintTail, label: labelColumns } = tokens.indices!.groups!;
       const label = tokens.groups!.label;
       const messageAt = (offset: number) => at(start + offset);
-      const twoSided = twoSidedAngleArrow.exec(arrow!);
-      if (twoSided && (twoSided[1]!.length > 2 || twoSided[3]!.length > 2)) {
+      const [, leftHead, shaft, rightHead] = messageArrowParts.exec(arrow!)!;
+      if ([leftHead!, rightHead!].some(head => head.length > 2 || head.length === 2 && head[0] !== head[1])) {
         const issue = fail(`Malformed mixed or repeated arrow head in "${arrow}".`,
-          'Use one or two angle characters at each end, for example <-> or <<-->>.',
+          'Use one head character or repeat the same character, for example <-> or --//.',
           { location: messageAt(arrowColumns![0]), endLocation: messageAt(arrowColumns![1]) });
         return events.length ? { ...issue, sourceMap } : issue;
       }
@@ -1220,14 +1232,16 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       // spelling gives one Message a second head. Its semantic sender
       // remains on the left and its receiving head selects the sort.
       // https://plantuml.com/sequence-diagram
-      const reverse = !twoSided && arrow!.startsWith('<');
-      const async = twoSided ? twoSided[3]!.length === 2 : arrow!.includes('<<') || arrow!.includes('>>');
-      const dashed = arrow!.includes('--');
-      const notation: SequenceArrow | undefined = twoSided ? {
-        sourceHead: { shape: twoSided[1]!.length === 2 ? 'open' : 'filled' },
-        targetHead: { shape: async ? 'open' : 'filled' },
-        ...(async && dashed && { line: 'dashed' }),
-      } : async && dashed ? { line: 'dashed' } : undefined;
+      const reverse = !rightHead;
+      const receivingHead = reverse ? leftHead! : rightHead;
+      const async = receivingHead.length === 2;
+      const dashed = shaft!.length > 1;
+      const sourceHead = leftHead && rightHead ? compactHead(leftHead, true) : undefined;
+      const wing = receivingHead[0] === '/' || receivingHead[0] === '\\';
+      const targetHead = sourceHead || wing ? compactHead(receivingHead, reverse) : undefined;
+      const notation: SequenceArrow = {
+        ...(sourceHead && { sourceHead }), ...(targetHead && { targetHead }), ...(async && dashed && { line: 'dashed' }),
+      };
       const messageLabel = labelColumns && readInlineDisplay(label!, messageAt(labelColumns[0]));
       const alignment = messageLabel?.alignment;
       const from = reverse ? right : left;
@@ -1283,18 +1297,25 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         ...(anchored && { anchor: anchored.name }),
         ...(leftLoop && { selfLoopSide: 'left' as const }),
         ...(messageLink && { link: messageLink.link }),
-        ...(notation && { notation }),
+        ...(Object.keys(notation).length && { notation }),
         ...(alignment && { style: { text: { alignment: alignment.value } } }),
       };
       const key = append(message, anchorAt ?? location);
       rememberMessage(message, key);
-      if (twoSided) {
+      if (sourceHead || targetHead) {
         const [arrowStart, arrowEnd] = arrowColumns!;
-        const source = messageAt(arrowStart);
-        sourceMap[key + '.notation'] = source;
-        sourceMap[key + '.notation.sourceHead.shape'] = source;
-        sourceMap[key + '.notation.targetHead.shape'] = messageAt(arrowEnd - twoSided[3]!.length);
-        if (notation?.line) sourceMap[key + '.notation.line'] = messageAt(arrowStart + twoSided[1]!.length);
+        const first = messageAt(arrowStart);
+        sourceMap[key + '.notation'] = first;
+        if (sourceHead) {
+          sourceMap[key + '.notation.sourceHead.shape'] = first;
+          if (sourceHead.half) sourceMap[key + '.notation.sourceHead.half'] = first;
+        }
+        if (targetHead) {
+          const last = reverse ? first : messageAt(arrowEnd - rightHead.length);
+          sourceMap[key + '.notation.targetHead.shape'] = last;
+          if (targetHead.half) sourceMap[key + '.notation.targetHead.half'] = last;
+        }
+        if (notation.line) sourceMap[key + '.notation.line'] = messageAt(arrowStart + leftHead!.length);
       }
       if (anchorAt) sourceMap[key + '.anchor'] = anchorAt;
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;

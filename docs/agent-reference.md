@@ -1010,6 +1010,12 @@ repeated dashes for a dashed shaft. Run
 `npm run examples -- sequence-bidirectional-source`.
 [Compact bidirectional Sequence arrows](../examples/sequence-bidirectional-source.ink) · [PlantUML Sequence arrow styles](https://plantuml.com/sequence-diagram)
 
+Use a slash or backslash in place of an angle head for a compact half
+head. For example, `Desk -\ Tray` puts the upper wing on the receiver.
+Repeat the same slash to draw an open wing. Run
+`npm run examples -- sequence-half-heads-source`.
+[Compact Sequence half heads](../examples/sequence-half-heads-source.ink) · [PlantUML Sequence arrow styles](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
