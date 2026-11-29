@@ -115,6 +115,8 @@ view markers, endpoint paint and native model preservation.
 endpoint catalogue's square, round, crow-foot, barred and half-arrow glyphs.
 [Compact interface views](../examples/compact-interface-views.json) show
 measured ball and socket glyphs on both ends and within the shaft.
+[Compact interface source](../examples/compact-interface-source.ink) shows
+end assemblies, middle cuts and independent outer glyphs.
 [Compact interface fills](../examples/compact-interface-fills.json) show
 per-position scalar, gradient and patterned interiors.
 [Logical relationship lengths](../examples/graph-logical-length.json)

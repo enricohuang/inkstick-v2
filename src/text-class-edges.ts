@@ -1,11 +1,27 @@
-import type { AssociationEndNotation, DiagramEdge, Direction, RelationKind } from './model.js';
+import type { AssociationEndNotation, DiagramEdge, Direction, InterfaceSymbols, RelationKind } from './model.js';
 
 const leftHead = String.raw`(?:<\|:|<\|\||<<|<\|?|[o*#x+}^@])`;
 const rightHead = String.raw`(?:\|\|>|:\|>|>>|\|?>|\\\\|//|[o*#x+{^@])`;
+const leftMarker = String.raw`(?:${leftHead}|0\)|\)|0)`;
+const middleMarker = String.raw`(?:\(0\)|\(0|0\)|0)`;
+const rightMarker = String.raw`(?:${rightHead}|\(0|\(|0)`;
 const shaftToken = '[-.=~]+';
-export const classArrowStart = String.raw`${leftHead}?${shaftToken}`;
-export const plainClassArrow = String.raw`${classArrowStart}(?:\[[^\[\]]*\]${shaftToken})?${rightHead}?`;
-const arrowParts = new RegExp(String.raw`^(${leftHead})?(${shaftToken})(${rightHead})?$`, 'd');
+const options = String.raw`\[[^\[\]]*\]`;
+const paintedRun = `${shaftToken}${options}${shaftToken}`;
+// PlantUML Deployment, “Type of '0' arrow or circle arrow”. The
+// middle marker separates two shaft runs. One bracket group can belong
+// to either run or touch the marker. Count only the shaft characters.
+// https://plantuml.com/deployment-diagram
+const shaftForms = [
+  shaftToken, paintedRun, `${shaftToken}${middleMarker}${shaftToken}`,
+  `${paintedRun}${middleMarker}${shaftToken}`, `${shaftToken}${middleMarker}${paintedRun}`,
+  `${shaftToken}${options}${middleMarker}${shaftToken}`, `${shaftToken}${middleMarker}${options}${shaftToken}`,
+];
+export const classArrowStart = `${leftMarker}?${shaftToken}`;
+export const plainClassArrow = `${leftMarker}?(?:${shaftForms.join('|')})${rightMarker}?`;
+const arrowParts = new RegExp(
+  `^(?<left>${leftMarker})?(?<shaft>${shaftToken})(?:(?<middle>${middleMarker})(?<tail>${shaftToken}))?(?<right>${rightMarker})?$`, 'd',
+);
 
 type NamedEnd = NonNullable<AssociationEndNotation['source']>;
 const endViews: Readonly<Partial<Record<string, NamedEnd>>> = {
@@ -15,6 +31,25 @@ const endViews: Readonly<Partial<Record<string, NamedEnd>>> = {
   '<||': 'barred-triangle', '||>': 'barred-triangle', '\\\\': 'half-arrow-clockwise', '//': 'half-arrow-counterclockwise',
 };
 const wholePart = (end: string) => end === 'o' ? 'aggregation' : end === '*' ? 'composition' : undefined;
+const sourceSymbols: Readonly<Partial<Record<string, InterfaceSymbols['source']>>> = {
+  '0': 'provided', ')': 'required', '0)': 'assembly',
+};
+const middleSymbols: Readonly<Partial<Record<string, InterfaceSymbols['middle']>>> = {
+  '0': 'provided', '(0': 'assembly-left', '0)': 'assembly-right', '(0)': 'assembly-both',
+};
+const targetSymbols: Readonly<Partial<Record<string, InterfaceSymbols['target']>>> = {
+  '0': 'provided', '(': 'required', '(0': 'assembly',
+};
+
+function physicalViews(left: string, right: string) {
+  const source = endViews[left], target = endViews[right];
+  const sourceOpen = left === '<', targetOpen = right === '>';
+  const navigation: DiagramEdge['navigation'] = sourceOpen && targetOpen ? 'both' : sourceOpen ? 'source' : targetOpen ? 'target' : undefined;
+  return {
+    ...(source || target ? { endNotation: { ...(source && { source }), ...(target && { target }) } } : {}),
+    ...(navigation && { navigation }),
+  };
+}
 
 interface ClassRelationship {
   kind: RelationKind;
@@ -23,6 +58,7 @@ interface ClassRelationship {
   length: number;
   dotted: boolean;
   endNotation?: AssociationEndNotation;
+  interfaces?: InterfaceSymbols;
   navigation?: DiagramEdge['navigation'];
   line?: NonNullable<DiagramEdge['style']>['line'];
 }
@@ -40,16 +76,13 @@ export function packageRelationship(arrow: string, parsed: ClassRelationship): C
 }
 
 function writtenRelationship(arrow: string, parsed: ClassRelationship): ClassRelationship {
-  const [, left = '', shaft, right = ''] = arrowParts.exec(arrow)!;
-  const source = endViews[left], target = endViews[right];
-  const sourceOpen = left === '<', targetOpen = right === '>';
-  const navigation = sourceOpen && targetOpen ? 'both' : sourceOpen ? 'source' : targetOpen ? 'target' : undefined;
-  const line = parsed.dotted ? 'dashed' : shaft!.includes('~') ? 'dotted' : shaft!.includes('=') ? 'bold' : undefined;
+  const { left = '', right = '', shaft = '', tail = '' } = arrowParts.exec(arrow)!.groups!;
+  const runs = shaft + tail;
+  const line = parsed.dotted ? 'dashed' : runs.includes('~') ? 'dotted' : runs.includes('=') ? 'bold' : undefined;
   return {
     kind: 'view-connection', direction: parsed.length > 1 ? 'down' : 'right', reverse: false,
     length: parsed.length, dotted: parsed.dotted,
-    ...(source || target ? { endNotation: { ...(source && { source }), ...(target && { target }) } } : {}),
-    ...(navigation && { navigation }), ...(line && { line }),
+    ...physicalViews(left, right), ...(parsed.interfaces && { interfaces: parsed.interfaces }), ...(line && { line }),
   };
 }
 
@@ -66,6 +99,7 @@ export function descriptionRelationship(
 ): ClassRelationship {
   if (parsed.kind === 'dependency' || parsed.kind === 'realization') return parsed;
   const view = writtenRelationship(arrow, parsed);
+  if (view.interfaces) return { ...view, kind: family === 'component' ? 'connector' : 'association' };
   const whole = parsed.kind === 'aggregation' || parsed.kind === 'composition';
   if (parsed.endNotation || (whole && family !== 'component') ||
       (family === 'deployment' && parsed.kind === 'generalization')) return { ...view, kind: 'association' };
@@ -82,8 +116,10 @@ export function isDescriptionArrow(arrow: string): boolean {
 
 export function lateTildeOffset(arrow: string): number | undefined {
   const parts = arrowParts.exec(arrow)!;
-  const late = /[-.=]+(~)/d.exec(parts[2]!);
-  if (late) return parts.indices![2]![0] + late.indices![1]![0];
+  for (const run of ['shaft', 'tail']) {
+    const late = /[-.=]+(~)/d.exec(parts.groups![run] ?? '');
+    if (late) return parts.indices!.groups![run]![0] + late.indices![1]![0];
+  }
 }
 
 /** PlantUML Class, “Relations between classes” and “Changing arrows
@@ -93,15 +129,21 @@ export function lateTildeOffset(arrow: string): number | undefined {
  * the same semantic whole and part together.
  * https://plantuml.com/class-diagram */
 export function classRelationship(arrow: string): ClassRelationship {
-  const [, left = '', shaft, right = ''] = arrowParts.exec(arrow)!;
-  const length = shaft!.length;
-  const dotted = shaft!.includes('.');
+  const { left = '', middle = '', right = '', shaft = '', tail = '' } = arrowParts.exec(arrow)!.groups!;
+  const runs = shaft + tail;
+  const length = runs.length;
+  const dotted = runs.includes('.');
   const layout = { length, dotted };
   const forward = length > 1 ? 'down' : 'right';
   const backward = length > 1 ? 'up' : 'left';
   const sourceOpen = left === '<';
   const targetOpen = right === '>';
-  const source = endViews[left], target = endViews[right];
+  const source = sourceSymbols[left], center = middleSymbols[middle], target = targetSymbols[right];
+  const views = physicalViews(left, right);
+  if (source || center || target) return {
+    kind: 'association', ...layout, reverse: false, direction: forward, ...views,
+    interfaces: { ...(source && { source }), ...(center && { middle: center }), ...(target && { target }) },
+  };
   const whole = wholePart(left) ?? wholePart(right);
   if (whole && (wholePart(left) && (!right || targetOpen) || wholePart(right) && (!left || sourceOpen))) {
     const reverse = Boolean(wholePart(right));
@@ -112,11 +154,7 @@ export function classRelationship(arrow: string): ClassRelationship {
     const reverse = left === '<|';
     return { kind: dotted ? 'realization' : 'generalization', ...layout, reverse, direction: reverse ? backward : forward };
   }
-  if (source || target) return {
-    kind: 'association', ...layout, reverse: false, direction: forward,
-    endNotation: { ...(source && { source }), ...(target && { target }) },
-    ...(sourceOpen ? { navigation: 'source' } : targetOpen ? { navigation: 'target' } : {}),
-  };
+  if (views.endNotation) return { kind: 'association', ...layout, reverse: false, direction: forward, ...views };
   if (sourceOpen && targetOpen) return {
     kind: dotted ? 'dependency' : 'association', ...layout, reverse: false, direction: forward, navigation: 'both',
   };

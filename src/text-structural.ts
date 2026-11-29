@@ -69,6 +69,7 @@ const qualifiedRelationship = new RegExp(
 );
 const possibleArrowOptions = new RegExp('^' + endpoint + '\\s+' + classArrowStart + '(\\[)', 'd');
 const malformedClassArrow = new RegExp('^' + endpoint + String.raw`\s+([-.*o#x+{}^<>|]+)(?=\s)`, 'd');
+const malformedInterfaceArrow = new RegExp('^' + endpoint + String.raw`\s+([-.~=0()<>|*o#x+{}^@]+)(?=\s)`, 'd');
 const incompleteHalfHead = new RegExp('^' + endpoint + String.raw`\s+[-.=~]+[/\\]\s+(.+)$`, 'd');
 const decoratedQualifierArrow = new RegExp('^' + simpleEndpoint + '\\s+' + qualifierCaptionPattern +
   '\\s+(' + classArrowStart + '\\[)', 'd');
@@ -920,7 +921,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
             });
         }
       }
-      if (!descriptionReader && (isDescriptionArrow(arrow) || !classEnds && (parsedRelation.endNotation || parsedRelation.navigation))) return fail(
+      if (!descriptionReader && (isDescriptionArrow(arrow) || !classEnds &&
+          (parsedRelation.endNotation || parsedRelation.navigation || parsedRelation.interfaces))) return fail(
         'The named arrow ends are outside this compact source reader.',
         'Use canonical endNotation and navigation for a graphical relationship in this family.',
         { code: 'text-unsupported', location: arrowLocation },
@@ -1023,6 +1025,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         ...(labelDirection && { labelDirection }),
         ...(navigation && { navigation }),
         ...(relation.endNotation && { endNotation: relation.endNotation }),
+        ...(relation.interfaces && { interfaces: relation.interfaces }),
         ...(relationshipUrl && { link: relationshipUrl.link }),
         ...(classes && { styleClasses: classes.names }),
         ...(showKindLabel !== undefined && { showKindLabel }),
@@ -1046,6 +1049,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[key + '.kind'] = packageView ? arrowLocation : location;
       if (navigation) sourceMap[key + '.navigation'] = arrowLocation;
       if (relation.endNotation) sourceMap[key + '.endNotation'] = arrowLocation;
+      if (relation.interfaces) sourceMap[key + '.interfaces'] = arrowLocation;
       sourceMap[`${key}.from`] = reverse ? end : start;
       sourceMap[`${key}.to`] = reverse ? start : end;
       if (classes) {
@@ -1119,6 +1123,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         'Write two slashes or two backslashes for a half-arrow head.',
         { location: { ...location, column: location.column + incomplete.indices![1]![0] } });
     }
+    const malformedInterface = malformedInterfaceArrow.exec(value);
+    if (malformedInterface && malformedInterface[1]!.includes('0') && /[-.~=]/.test(malformedInterface[1]!))
+      return fail('Malformed relationship decoration.', 'Use at most one compact interface symbol between the shaft runs.',
+        { location: { ...location, column: location.column + malformedInterface.indices![1]![0] } });
     const name = /^(?:class|object|interface|enum|datatype|node|artifact)\b/i.exec(value);
     const misplaced = misplacedLinkClass.exec(value);
     return fail('Expected an element source name or quoted name.',
@@ -1192,7 +1200,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edge.linkNotation = kind;
       edge.kind = 'link';
       sourceMap[`edges.${index}.linkNotation`] = sourceMap[`edges.${index}.layout`]!;
-    } else if (type === 'object' && edge.kind === 'association') {
+    } else if ((type === 'object' || instance && edge.interfaces) && edge.kind === 'association') {
       edge.kind = 'link';
     }
   }

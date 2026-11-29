@@ -185,6 +185,14 @@ the model keeps the connection's endpoint IDs. Run
 `npm run examples -- compact-interface-views`.
 [Compact interface views](../examples/compact-interface-views.json) · [OMG UML 2.5.1 §§10.4.4 and 11.2.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Compact source uses `0` for a provided interface, `)` at the source or
+`(` at the target for a required socket, and `0)` or `(0` for an
+end assembly. A middle `-0-`, `-(0-`, `-0)-` or `-(0)-` selects
+the corresponding symbol between the shaft runs. One outer glyph can
+still appear at each free end. Object source retains instance links.
+Run `npm run examples -- compact-interface-source`.
+[Compact interface source](../examples/compact-interface-source.ink) · [PlantUML circle arrows](https://plantuml.com/deployment-diagram)
+
 Use `interfaces.fills.source`, `interfaces.fills.middle` or
 `interfaces.fills.target` to paint a provided or assembly ball. Each
 position accepts a `background`, a `fill` pattern, or `fill: "none"`.
