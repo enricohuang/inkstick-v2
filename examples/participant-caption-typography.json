@@ -1,0 +1,35 @@
+{
+  "type": "sequence",
+  "title": "Freight approval",
+  "textFormat": "creole",
+  "participants": [
+    {
+      "id": "Desk",
+      "header": "Approval desk\n[[https://example.org/approval Review register]]",
+      "style": {
+        "background": "#e6f0fa",
+        "fill": "solid",
+        "text": {
+          "font": "mono",
+          "size": 26,
+          "alignment": "left",
+          "wrapWidth": 300,
+          "color": "#28546d",
+          "hyperlinkColor": "#863f5a",
+          "hyperlinkUnderline": 2,
+          "hyperlinkDash": [3, 2]
+        }
+      }
+    },
+    {
+      "id": "Yard",
+      "kind": "control",
+      "label": "Freight inspector",
+      "style": { "text": { "size": 22, "bold": true, "wrapWidth": 110 } }
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Yard", "label": "Confirm dispatch approval" },
+    { "type": "message", "from": "Yard", "to": "Desk", "label": "Release manifest", "kind": "reply" }
+  ]
+}

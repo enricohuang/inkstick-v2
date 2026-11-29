@@ -12,7 +12,7 @@ import { documentLayout, paintDocument, type DocumentLayout } from './document.j
 import { documentPaletteStroke } from './document-frame.js';
 import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
-import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
+import { escapeXml, captionRowsHeight, FONT_SIZE, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPalette } from './sequence-participant-head.js';
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
 import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
@@ -48,7 +48,7 @@ interface Lifeline {
   headerHeight: number;
   spotMetrics?: SpotMetrics;
   label: string[];
-  captionRows?: CaptionRow[];
+  captionRows?: StyledCaptionRow[];
   stereotypes?: string[];
   stereotypeRows?: CaptionRow[];
   stereotypePosition?: 'bottom';
@@ -238,7 +238,15 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     // PlantUML Sequence “Declaring participant on multiline”.
     // https://plantuml.com/sequence-diagram#declaring-participant-on-multiline
     const blankHeader = participant.header === '';
-    const captions = blankHeader ? [] : measureCaptionRows(participant.header ?? participant.label ?? participant.id, wrapWidth, text);
+    const style = participant.style?.text;
+    const typography = style && Object.entries(style).some(([key, value]) => key !== 'alignment' && value !== undefined)
+      ? style : undefined;
+    // Measure and paint with the same face through both headers and
+    // footboxes. Alignment alone changes the anchor of the existing rows.
+    // CSS Fonts 4 §5, https://www.w3.org/TR/css-fonts-4/#font-matching-algorithm
+    const captions = blankHeader ? [] : measureSequenceCaption(
+      participant.header ?? participant.label ?? participant.id, wrapWidth, text, FONT_SIZE, typography,
+    );
     const label = captions.map(row => row.text);
     // PlantUML Sequence, “Stereotypes and Spots”. Measure each visible
     // stereotype at its own size. These rows
@@ -888,7 +896,7 @@ function participantHeader(
   // https://plantuml.com/link, Links in sequence diagram.
   canvas.link(line.participant.link, () => {
     const surface = drawSequenceParticipantHead(canvas, kind, area, key, palette, paint);
-    const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
+    const rows: StyledCaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
     const stereotypes: CaptionRow[] = line.stereotypeRows ?? line.stereotypes?.map(text => ({ text })) ?? [];
     const captionHeight = captionRowsHeight(rows);
     const stereotypeHeight = captionRowsHeight(stereotypes);
@@ -900,8 +908,9 @@ function participantHeader(
     const spot = showStereotypes ? line.participant.spot : undefined;
     const center = line.x + head.captionOffsetX + (line.spotMetrics ? line.spotMetrics.reserve / 2 : spot ? spotCaptionShift : 0);
     const alignment = captionStyle?.alignment ?? 'center';
-    const x = alignment === 'center' ? center : captionAnchor(center,
-      Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
+    const halfWidth = alignment === 'center' ? 0 : Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))) / 2;
+    const left = center - halfWidth, right = center + halfWidth;
+    const x = alignment === 'left' ? left : alignment === 'right' ? right : center;
     canvas.withLinkSurface(surface, () => {
       if (spot && line.spotMetrics) {
         const metrics = line.spotMetrics;
@@ -924,7 +933,8 @@ function participantHeader(
       const underlined = line.participant.headerUnderline === true;
       const caption = () => {
         for (const row of rows) {
-          canvas.text(row.text, x, captionTop, undefined, alignment, {
+          if (row.appearance) drawStyledCaption(canvas, { ...row, underline: underlined }, left, right, captionTop, alignment, surface);
+          else canvas.text(row.text, x, captionTop, undefined, alignment, {
             structured: row.structured, ...(underlined && { underline: true, typography: { underline: true } }),
           });
           captionTop += row.height ?? LINE_HEIGHT;

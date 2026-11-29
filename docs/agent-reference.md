@@ -1947,6 +1947,13 @@ stroke. `width: 0` hides it. Lifeline strokes are controlled separately.
 Run `npm run examples -- participant-head-outline`.
 [Certified seal transfer](../examples/participant-head-outline.json)
 
+Use `participant.style.text` to select the caption face, size, alignment
+and wrap width. The measured face repeats in the head and footbox.
+An explicit wrap width of zero uses authored line breaks alone.
+Use the caption's hyperlink fields to style its inline links. Run
+`npm run examples -- participant-caption-typography`.
+[Freight approval](../examples/participant-caption-typography.json)
+
 In compact source, put the participant color after the alias, any order
 and any owner link. For example, `participant Desk order 2 #lightblue`
 selects a solid fill, and `actor Gate #palegreen|darkseagreen` selects a
