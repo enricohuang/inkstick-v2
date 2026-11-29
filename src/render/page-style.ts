@@ -3,8 +3,13 @@ import type { BoxSpacing, Diagram, Insets, PageBorder, PageStyle, StyleRule } fr
 import { styleSpecificity } from '../style-matching.js';
 import { baseAppearance } from './base-appearance.js';
 
-export function orderedDiagramRules(diagram: Pick<Diagram, 'type' | 'styleRules'>): StyleRule[] {
-  const rules = (diagram.styleRules ?? []).filter(rule => !rule.selector.diagram || rule.selector.diagram === diagram.type);
+export function orderedDiagramRules(diagram: Pick<Diagram, 'type' | 'colorScheme' | 'styleRules'>): StyleRule[] {
+  // Select the variant before applying specificity and authored order.
+  // Unqualified rules participate in both variants. A named appearance
+  // can supply dark paints while the model's implicit scheme stays light.
+  const scheme = diagram.colorScheme ?? 'light';
+  const rules = (diagram.styleRules ?? []).filter(({ colorScheme, selector }) =>
+    (colorScheme === undefined || colorScheme === scheme) && (selector.diagram === undefined || selector.diagram === diagram.type));
   return rules.sort((a, b) => styleSpecificity(a.selector) - styleSpecificity(b.selector));
 }
 

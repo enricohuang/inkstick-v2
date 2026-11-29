@@ -436,31 +436,32 @@ export const StyleSelectorSchema = z.strictObject({
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
 const noKindSelector = { not: { properties: { selector: { required: ['kind'] } } } };
 const documentSelector = StyleSelectorSchema.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
+const styleRuleBase = z.strictObject({ colorScheme: ColorSchemeSchema.optional() });
 export const StyleRuleSchema = z.union([
-  z.strictObject({ selector: documentSelector.omit({ id: true, stereotype: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
+  styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.')
     .meta(noKindSelector),
-  z.strictObject({ selector: documentSelector.omit({ id: true, stereotype: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
+  styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page-border rules support stroke paints and optional diagram scope.')
     .meta(noKindSelector),
-  z.strictObject({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
-  z.strictObject({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('port') }),
+  styleRuleBase.extend({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
+  styleRuleBase.extend({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('port') }),
     style: StyleSchema.omit({ padding: true, margin: true }) }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: sequenceMessageStyle.omit({ hidden: true, headGradient: true }) }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: sequenceMessageStyle.omit({ hidden: true, headGradient: true }) }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({
     target: z.literal('edge'), labelPlacement: z.enum(['adjacent', 'node']).optional(),
   }), style: relationshipStroke.omit({ hidden: true, parallel: true }) })
     .refine(rule => rule.style.headColor === undefined || !['sequence', 'timing'].includes(rule.selector.diagram ?? ''),
       'Head colors belong to graph edge rules; use ordinary line paints on other surfaces.'),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(['divider', 'delay', 'execution']) }), style: StyleSchema }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('duration') }), style: sequenceDurationStyle }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum(['divider', 'delay', 'execution']) }), style: StyleSchema }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('duration') }), style: sequenceDurationStyle }),
 ]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
 

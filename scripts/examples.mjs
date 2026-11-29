@@ -206,6 +206,7 @@ const exampleEntries = [
   ['base-appearance', 'base-appearance.json'],
   ['base-theme-source', 'base-theme-source.ink'],
   ['dark-color-scheme', 'dark-color-scheme.json'],
+  ['scheme-style-rules', 'scheme-style-rules.json'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],

@@ -24,6 +24,12 @@ authored page background and explicit classifier paint still apply.
 Use `npm run examples -- dark-color-scheme` to see the contrast on the
 [inspection queue](../examples/dark-color-scheme.json).
 
+A `styleRules` entry may specify `colorScheme`. The renderer selects
+matching and unqualified entries before applying the normal cascade.
+When a diagram omits `colorScheme`, `light` rules apply. A diagram's
+`theme` sets its base paint. Run `npm run examples -- scheme-style-rules`
+to try [day and night relationship colors](../examples/scheme-style-rules.json).
+
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
 

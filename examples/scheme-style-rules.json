@@ -1,0 +1,20 @@
+{
+  "type": "class",
+  "title": "Arrival screening",
+  "theme": "clean",
+  "colorScheme": "dark",
+  "direction": "right",
+  "nodes": [
+    { "id": "Reception", "kind": "class", "label": "Shipment reception" },
+    { "id": "Record", "kind": "class", "label": "Inspection record" }
+  ],
+  "edges": [
+    { "id": "record", "from": "Reception", "to": "Record", "kind": "dependency", "label": "writes receipt" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "page" }, "style": { "background": "#f6fff9" } },
+    { "colorScheme": "dark", "selector": { "target": "page" }, "style": { "background": "#19392c" } },
+    { "colorScheme": "light", "selector": { "target": "edge", "id": "record" }, "style": { "color": "#26563e" } },
+    { "colorScheme": "dark", "selector": { "target": "edge", "id": "record" }, "style": { "color": "#8af4b4" } }
+  ]
+}
