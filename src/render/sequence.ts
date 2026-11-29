@@ -13,7 +13,7 @@ import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPalette } from './sequence-participant-head.js';
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
-import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
+import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
@@ -388,6 +388,9 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     }
     if (lifecycle === 'destroy') destroy(event, receiver, receiveY);
   };
+  const captionPlacement = (alignment: TextAlignment | undefined, captions: readonly CaptionRow[]) => alignment && {
+    alignment, captionWidth: Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont))),
+  };
   const place = (events: readonly SequenceEvent[], depth: number, owner?: SequenceFrame) => {
     for (const event of events) {
       switch (event.type) {
@@ -559,6 +562,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           if (paged) previous.endPage = page;
           owner.guards.push({
             y, start, end: y, lines: captions.map(row => row.text), divider: true,
+            ...(event.style && { style: event.style }),
+            ...captionPlacement(event.style?.text?.alignment, captions),
             ...(paged && { startPage: page, index: owner.guards.length }),
           });
           y += captionRowsHeight(captions) + LINE_HEIGHT + 16;
@@ -587,12 +592,12 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
             const guard = numberedGuards.get(operand) ?? operand.guard;
             const captions = measureSequenceGuard(guard, nested.width - 48, text);
             const lines = captions.map(row => row.text);
-            const alignment = operand.style?.text?.alignment;
             const start = operandIndex === 0 ? nested.y : y - 6;
             const band: SequenceFrame['guards'][number] = {
               y, lines, start, end: y, divider: operandIndex > 0,
               ...(paged && { startPage: page, index: operandIndex }),
-              ...(alignment && { alignment, captionWidth: Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont))) }),
+              ...(operand.style && { style: operand.style }),
+              ...captionPlacement(operand.style?.text?.alignment, captions),
             };
             const previousBand = nested.guards.at(-1);
             if (previousBand) previousBand.end = start;
@@ -919,8 +924,10 @@ export function paintSequence(
   canvas.translate(document.body.x, document.body.y, () => {
     if (layout.mainframe) canvas.group('data-sequence-mainframe="true"', () =>
       drawMainframe(canvas, layout.mainframe!, 'sequence'));
-    layout.frames?.forEach((frame, index) => drawSequenceFrame(canvas, frame, frame.index ?? index, renderer));
-    const captionBoxes = (layout.frames ?? []).flatMap(frame => frameCaptionBoxes(frame, text));
+    const frames = layout.frames ?? [];
+    frames.forEach((frame, index) => drawSequenceFrameFills(canvas, frame, frame.index ?? index));
+    frames.forEach((frame, index) => drawSequenceFrame(canvas, frame, frame.index ?? index, renderer));
+    const captionBoxes = frames.flatMap(frame => frameCaptionBoxes(frame, text));
     for (const line of layout.lifelines) {
       const ranges = line.segments ?? [{ start: line.start, end: line.end }];
       const obstructions = captionBoxes.filter(box => box.x <= line.x && box.x + box.width >= line.x)

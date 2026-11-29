@@ -174,6 +174,8 @@ export class TerminalCanvas implements DrawingSurface {
     this.line([{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }, { x, y }], key, dashed);
   }
 
+  frameFill(): void {}
+
   pageOutline(border: PageBorderLayout, sheetWidth: number, sheetHeight: number): void {
     // Use cell extents for the four outside edges. Rounding the SVG
     // stroke center can otherwise add a column just beyond the viewport.

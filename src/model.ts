@@ -537,14 +537,18 @@ export const SequencePageBreakSchema = z.strictObject({
   type: z.literal('page-break'), title: text.optional(),
 }).meta({ id: 'SequencePageBreak' });
 export type SequencePageBreak = z.infer<typeof SequencePageBreakSchema>;
-const sequenceSection = z.strictObject({ type: z.literal('section'), label: text });
+const sequenceBandStyle = FrameStyleSchema.extend(sequenceCaptionStyle.shape);
+type SequenceBandStyle = z.infer<typeof sequenceBandStyle>;
+const sequenceSection = z.strictObject({
+  type: z.literal('section'), label: text, style: sequenceBandStyle.optional(),
+});
 type SequenceControl = z.infer<typeof sequenceSection> | z.infer<typeof sequenceActivate> | z.infer<typeof sequenceDeactivate> | z.infer<typeof sequenceSpace> |
   SequenceNumberingEvent | SequencePageBreak;
 
 export interface SequenceOperand<Event = SequenceEvent> {
   guard?: string;
   events: Event[];
-  style?: SequenceCaptionStyle;
+  style?: SequenceBandStyle;
 }
 interface SequenceFragment<Event> {
   type: 'fragment';
@@ -589,7 +593,7 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
     type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
     viewOnly: z.literal(true).optional(), style: FrameStyleSchema.optional(),
     headerStyle: SequenceHeaderStyleSchema.optional(), operands: z.array(z.strictObject({
-      guard: text.optional(), events: z.array(SequenceEventSchema), style: sequenceCaptionStyle.optional(),
+      guard: text.optional(), events: z.array(SequenceEventSchema), style: sequenceBandStyle.optional(),
     })).min(1),
   }),
 ]));

@@ -419,6 +419,8 @@ draws authored outlines, fills and seeded patterns on measured frames.
 resolves the heading fill and outline independently of the body.
 [Compact Sequence frame paint](../examples/sequence-frame-paint-source.ink)
 reads attached tab and spaced body swatches into separate fields.
+[Sequence operand and section paint](../examples/sequence-frame-band-paint.json)
+uses each measured band to place its own inherited or explicit fill.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

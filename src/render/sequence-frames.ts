@@ -16,7 +16,7 @@ export interface SequenceFrame extends Box {
   headerStyle?: SequenceHeaderStyle;
   guards: {
     y: number; lines: string[]; start: number; end: number; startPage?: number; endPage?: number; index?: number; divider?: boolean;
-    alignment?: TextAlignment; captionWidth?: number;
+    alignment?: TextAlignment; captionWidth?: number; style?: FrameStyle;
   }[];
   index?: number;
   startPage?: number;
@@ -123,6 +123,24 @@ function drawStyledSequenceHeader(
   });
 }
 
+/** Paint measured bands in event order before the outlines and Lifelines.
+ * SVG 2 §13.4 applies a separate fill to each closed region. An authored
+ * band fill can clear the body underlay while leaving the frame boundary.
+ * https://www.w3.org/TR/SVG2/painting.html#FillProperties */
+export function drawSequenceFrameFills(canvas: DrawingSurface, frame: SequenceFrame, index: number): void {
+  const { x, y, width, height, style, guards } = frame;
+  const divided = guards.length > 0;
+  const regions = divided ? guards : [{ start: y, end: y + height, style: undefined, index: undefined }];
+  for (const [offset, region] of regions.entries()) {
+    const paint = { ...style, ...region.style };
+    if (region.end <= region.start || paint.fill === 'none' || (!paint.fill && paint.background === undefined)) continue;
+    const slot = region.index ?? offset;
+    const marker = divided ? `data-operand-fill="${index}:${slot}"` : `data-frame-fill="${index}"`;
+    canvas.group(marker, () => canvas.frameFill(x, region.start, width, region.end - region.start,
+      `sequence-frame-${index}:fill:${slot}`, paint));
+  }
+}
+
 export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, index: number, renderer: RendererName): void {
   const { x, y, width, height, headerHeight, tabWidth, style } = frame;
   const tabBottom = y + headerHeight;
@@ -136,7 +154,7 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
   // UML 2.5.1 §17.6.4.3 places the CombinedFragment descriptor
   // in the upper-left tab of its rectangular boundary.
   canvas.group(`data-sequence-fragment="${escapeXml(frame.operator)}"`, () => {
-    if (style) canvas.rectangle(x, y, width, height, key + ':box', false, style);
+    if (style) canvas.rectangle(x, y, width, height, key + ':box', false, { ...style, fill: 'none' });
     else canvas.line([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height },
       { x, y: y + height }, { x, y }], key + ':box');
     if (!frame.continued) {

@@ -274,8 +274,8 @@ export class SequenceBuilder {
     return this;
   }
 
-  section(label = ''): this {
-    this.data.events.push({ type: 'section', label });
+  section(label = '', style?: SequenceOperand['style']): this {
+    this.data.events.push({ type: 'section', label, ...(style && { style }) });
     return this;
   }
 

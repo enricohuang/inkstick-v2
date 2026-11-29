@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 63,
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray" }
+  ],
+  "events": [
+    {
+      "type": "group",
+      "notation": "partition",
+      "label": "Process the signed receipt",
+      "style": { "color": "#38526a", "background": "#e3edf4" },
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Verify receipt" },
+        { "type": "section", "label": "Store signed copy", "style": { "background": "#ceeafa" } },
+        { "type": "message", "from": "Tray", "to": "Desk", "label": "Confirm signature" },
+        { "type": "section", "label": "Release file", "style": { "fill": "none" } },
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Record approval" }
+      ]
+    },
+    {
+      "type": "fragment",
+      "operator": "alt",
+      "operands": [
+        {
+          "guard": "Approved",
+          "style": { "background": "#daede0", "text": { "alignment": "right" } },
+          "events": [
+            { "type": "message", "from": "Tray", "to": "Desk", "label": "Archive the receipt" }
+          ]
+        },
+        {
+          "guard": "Reopened",
+          "style": { "background": "#fce699", "color": "#494322", "fill": "dots" },
+          "events": [
+            { "type": "message", "from": "Tray", "to": "Desk", "label": "Request a newer copy" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -847,6 +847,13 @@ partition keywords. Inkstick accepts gradients in both partition swatches.
 Run `npm run examples -- sequence-frame-paint-source`.
 [Compact Sequence frame paints](../examples/sequence-frame-paint-source.ink) · [PlantUML Sequence, Color a group message](https://plantuml.com/sequence-diagram)
 
+An operand or visual section can provide its own `style.background` and
+`style.fill`. Each band starts with its frame's body paint. Setting
+`fill: "none"` clears that band's underlay. The builder accepts options
+on operands and an optional style argument in `.section(label, style)`.
+Run `npm run examples -- sequence-frame-band-paint`.
+[Sequence frame band paint](../examples/sequence-frame-band-paint.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

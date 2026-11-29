@@ -141,7 +141,13 @@ export class Canvas {
     this.frameAt(x, y, width, height, `document:${role}`, style, role === 'legend');
   }
 
-  private frameAt(x: number, y: number, width: number, height: number, key: string, style: FrameStyle, legend: boolean): void {
+  frameFill(x: number, y: number, width: number, height: number, key: string, style: FrameStyle): void {
+    this.frameAt(x, y, width, height, key, { color: this.backend.ink, ...style }, false, false);
+  }
+
+  private frameAt(
+    x: number, y: number, width: number, height: number, key: string, style: FrameStyle, legend: boolean, outline = true,
+  ): void {
     const geometry = { type: 'rectangle' as const, width, height };
     const { stroke, fill, hatch } = documentFramePaint(style, legend, this.backend.id);
     if (fill !== undefined) {
@@ -163,7 +169,7 @@ export class Canvas {
       this.paintDefinitions.add(pattern.definition);
       this.parts.push(`<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${pattern.fill}"/>`);
     }
-    if (stroke === undefined) return;
+    if (!outline || stroke === undefined) return;
     this.draw(this.generator.rectangle(x, y, width, height, {
       ...pen, ...(style.width !== undefined && { strokeWidth: style.width }), strokeLineDash: resolvedDash,
     }));
