@@ -98,6 +98,14 @@ export type NodeStereotype = Stereotype;
 const descriptionShape = z.enum(['frame', 'component', 'artifact']);
 export type DescriptionShape = z.infer<typeof descriptionShape>;
 
+/** Ordered display prose. A section carries its own separator and caption. */
+export const DescriptionSectionSchema = z.strictObject({
+  separator: z.enum(['none', 'solid', 'dotted', 'double', 'thin']).default('solid'),
+  title: text.optional(),
+  rows: z.array(text).default([]),
+});
+export type DescriptionSection = z.infer<typeof DescriptionSectionSchema>;
+
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
@@ -116,6 +124,7 @@ export const NodeSchema = z.strictObject({
   compactLabel: z.boolean().optional(),
   regionLayout: z.enum(['stacked', 'side-by-side']).optional(),
   descriptionShape: descriptionShape.optional(),
+  descriptionSections: z.array(DescriptionSectionSchema).min(1).optional(),
   objectNotation: z.literal('json').optional(),
   jsonData: JsonDataSchema.optional(),
   templateParameters: z.array(text.regex(/\S/, 'A template parameter label cannot be blank.')).min(1).optional(),

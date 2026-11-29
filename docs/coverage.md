@@ -111,6 +111,8 @@ show physical triangles and an independently bold filled arrow.
 the final declaration selects a view connection and literal end labels.
 [Package description stencils](../examples/package-description-stencils.json)
 show empty and occupied visual scopes with independent UML identities.
+[Description prose](../examples/description-box-prose.json) shows measured
+section titles, separator strokes, and room for nested Packages.
 [Mixed Package scopes](../examples/mixed-package-scopes.ink) show visual
 Component and Artifact scopes written with multiline braces.
 [Description outer views](../examples/description-outer-views.ink)

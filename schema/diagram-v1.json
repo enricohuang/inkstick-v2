@@ -330,6 +330,39 @@
                   "artifact"
                 ]
               },
+              "descriptionSections": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "separator": {
+                      "default": "solid",
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "solid",
+                        "dotted",
+                        "double",
+                        "thin"
+                      ]
+                    },
+                    "title": {
+                      "type": "string",
+                      "maxLength": 8000
+                    },
+                    "rows": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 8000
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "objectNotation": {
                 "type": "string",
                 "const": "json"

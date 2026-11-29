@@ -7,7 +7,7 @@ import { memberCompartmentHeight } from './members.js';
 import { expanded, overlaps, routeOrthogonal, simplifyRoute, type Rectangle } from './orthogonal-routing.js';
 import { fitWorkflowEnds } from './workflow.js';
 
-type Measure = Pick<PlacedNode, 'node' | 'width' | 'height' | 'headerHeight' | 'header' | 'compartments'>;
+type Measure = Pick<PlacedNode, 'node' | 'width' | 'height' | 'headerHeight' | 'header' | 'compartments' | 'descriptionProse'>;
 type Scope = Rectangle & { measurement?: Measure; children: Scope[] };
 
 export interface RegionSeparator {
@@ -37,7 +37,8 @@ export async function placeStateRegions(
   const measure = async (item?: Measure): Promise<Scope> => {
     const children = await Promise.all((childrenOf.get(item?.node.id) ?? []).map(child => measure(child)));
     const box = { x: 0, y: 0, width: item?.width ?? 0, height: item?.height ?? 0, measurement: item, children };
-    const header = item ? item.headerHeight + item.compartments.reduce((total, rows) => total + memberCompartmentHeight(rows), 0) : 0;
+    const header = item ? item.headerHeight + (item.descriptionProse?.height ?? 0) +
+      item.compartments.reduce((total, rows) => total + memberCompartmentHeight(rows), 0) : 0;
     if (!children.length) return box;
     if (item?.node.regionLayout) {
       // UML 2.5.1 §14.2.4.3 shows Regions as adjoining compartments.
@@ -192,7 +193,7 @@ function routeStateTransitions(
           : [{ x: x + 6, y: y - height / 2 }, { x: x - width - 6, y: y - height / 2 }];
       }));
       const headers = nodes.filter(node => ancestors.has(node.node.id) || node.regionArea)
-        .map(node => ({ ...node, height: node.headerHeight }));
+        .map(node => ({ ...node, height: node.headerHeight + (node.descriptionProse?.height ?? 0) }));
       const occupied = [...padded, ...headers, ...captions];
       const available = (position: Point) => position.x >= 0 && position.y >= 0 &&
         !occupied.some(box => overlaps({ ...position, width, height }, box));

@@ -146,6 +146,9 @@ export function validateModel(input: unknown): ValidationResult {
         add('description-members', nodePath, 'Structural descriptions use prose sections rather than classifier members.',
           'Put prose in descriptionSections; keep attributes and operations on classifier nodes.');
     }
+    if (node.descriptionSections && !description)
+      add('description-sections-owner', `${nodePath}.descriptionSections`, 'Description sections require a structural stencil, use case or actor.',
+        'Use literal prose sections; classifier bodies use memberCompartments.');
     // PlantUML Object Diagram, “Display JSON Data on Class or Object
     // diagram”. Display objects own a value tree independently of UML
     // Instances, members and ports. https://plantuml.com/object-diagram

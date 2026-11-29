@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "type": "package",
+  "textFormat": "creole",
+  "nodes": [
+    {
+      "id": "intake",
+      "kind": "group",
+      "descriptionShape": "artifact",
+      "label": "Intake manifest",
+      "descriptionSections": [
+        { "separator": "double", "title": "Before handling", "rows": ["Record the **arrival code**", "Check the outer seal"] },
+        { "separator": "dotted", "title": "After handling", "rows": ["Move the receipt into the storage bin"] }
+      ]
+    },
+    { "id": "storage", "kind": "package", "parent": "intake", "label": "Storage bin" },
+    {
+      "id": "dispatch",
+      "kind": "group",
+      "descriptionShape": "component",
+      "label": "Dispatch desk",
+      "descriptionSections": [
+        { "separator": "thin", "title": "Handoff", "rows": ["Send a signed copy"] },
+        { "separator": "none", "rows": ["Keep the original at intake"] }
+      ]
+    }
+  ],
+  "edges": [
+    { "kind": "view-connection", "from": "intake", "to": "dispatch", "navigation": "target" }
+  ]
+}

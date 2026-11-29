@@ -9,6 +9,7 @@ import { formatStereotypeLabel } from './stereotype-label.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
+import { descriptionInset, drawDescriptionProse, measureDescriptionProse, type DescriptionProse } from './description-prose.js';
 import { edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
@@ -54,6 +55,7 @@ export interface PlacedNode {
   header: (StyledCaptionRow & { underline: boolean })[];
   headerHeight: number;
   descriptionTop?: number;
+  descriptionProse?: DescriptionProse;
   depth: number;
   hasChildren: boolean;
   compartments: MeasuredMember[][];
@@ -127,7 +129,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     if (own) own.push(qualifier);
     else qualifiersByOwner.set(qualifier.owner, [qualifier]);
   }
-  const measurements = diagram.nodes.map(node => {
+  const measurements = diagram.nodes.map((node): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
     const label = node.label ?? node.id;
     if (hasDescriptionIcon(node)) {
@@ -141,12 +143,15 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       ];
       const header = lines.flatMap(value => measureCaptionRows(value, 280, text).map(row => ({ ...row, underline: false })));
       const headerHeight = header.reduce((height, row) => height + (row.height ?? LINE_HEIGHT), top + 12);
-      const width = Math.max(144, ...header.map(row => (row.width ?? text.measure(row.text)) + 44)) +
+      const prose = node.descriptionSections && measureDescriptionProse(node.descriptionSections, text);
+      const width = Math.max(144, (prose?.width ?? 0) + 2 * descriptionInset,
+        ...header.map(row => (row.width ?? text.measure(row.text)) + 2 * descriptionInset)) +
         (style === 'uml1' ? componentGutter : 0);
       // An explicitly empty scope has the same header and interior
       // clearance as a scope whose children are placed by ELK below.
-      const height = Math.max(72, headerHeight + (node.container ? 50 : 8));
-      return { node, header, width, height, headerHeight, compartments: [], descriptionTop: top };
+      const height = Math.max(72, headerHeight + (prose?.height ?? 0) + (node.container ? 50 : 8));
+      return { node, header, width, height, headerHeight, compartments: [], descriptionTop: top,
+        ...(prose && { descriptionProse: prose }) };
     }
     const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;
     const suffix = node.templateParameters && templateDisplay === 'inline' ? '<' + templateCaption(node) + '>' : '';
@@ -314,13 +319,13 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     };
   });
   root.children = (childIndexes.get(undefined) ?? []).map(index => graphNodes[index]!);
-  for (const [index, { node, headerHeight, height, compartments }] of measurements.entries()) {
+  for (const [index, { node, headerHeight, height, compartments, descriptionProse }] of measurements.entries()) {
     const children = childIndexes.get(node.id);
     if (!children?.length) continue;
     graphNodes[index]!.children = children.map(child => graphNodes[child]!);
     // UML 2.5.1 §11.2.4 places the parts below the ordinary classifier
     // compartments. Reserve the measured member rows as well as the heading.
-    const contentTop = (compartments.length ? height : headerHeight) + 20;
+    const contentTop = (compartments.length ? height : headerHeight + (descriptionProse?.height ?? 0)) + 20;
     graphNodes[index]!.layoutOptions = {
       ...graphNodes[index]!.layoutOptions,
       'elk.padding': `[top=${contentTop},left=${componentView(node) === 'uml1' ? 30 + componentGutter : 30},bottom=30,right=30]`,
@@ -699,6 +704,8 @@ function drawDescriptionNode(canvas: DrawingSurface, node: PlacedNode): void {
         drawStyledCaption(canvas, row, left, node.x + node.width, top, 'center', node.node.style?.background);
         top += row.height ?? LINE_HEIGHT;
       }
+      if (node.descriptionProse) drawDescriptionProse(canvas, node.descriptionProse, node.node.id,
+        left + descriptionInset, node.x + node.width - descriptionInset, node.y + node.headerHeight);
       return;
     }
     if (style) drawComponent(canvas, node, style);

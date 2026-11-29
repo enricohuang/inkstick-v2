@@ -175,6 +175,13 @@ interior space even when the scope is empty. The builder's
 identity. Run `npm run examples -- package-description-stencils`.
 [Package description stencils](../examples/package-description-stencils.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram)
 
+Give a Component or Artifact stencil ordered `descriptionSections`.
+Each section accepts a `title`, literal `rows`, and a `separator` of
+`none`, `solid`, `dotted`, `double`, or `thin`. The section defaults
+to a solid separator. A scope's children start below the prose. Run
+`npm run examples -- description-box-prose`.
+[Description prose example](../examples/description-box-prose.json) · [PlantUML description blocks](https://plantuml.com/deployment-diagram)
+
 In native Class or Object syntax, give each `package` a brace body.
 Use multiline braces for visual `component` and `artifact` scopes.
 A multiline Package can also contain ordinary typed Component or
