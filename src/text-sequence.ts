@@ -22,6 +22,7 @@ const validIdentifier = new RegExp('^' + identifier + '$');
 // display choice on the same Lifeline declaration. https://plantuml.com/sequence-diagram
 const participantKindWords = participantKinds.join('|');
 const participantHead = new RegExp(String.raw`^(?:${participantKindWords})\b`, 'i');
+const sequenceTypeMarker = /^sequence(?=$|\s)/;
 const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
 const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
 const stereotypePositionDirective = /^skinparam\s+stereotypePosition(?:\s+(.*))?$/i;
@@ -181,11 +182,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const line = raw.trim();
     if (!line || line.startsWith("'")) continue;
     const location = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
-    const fail = (message: string, hint: string, details: Partial<Diagnostic> = {}): TextCompilation => ({
+    const fail = (message: string, hint?: string, details: Partial<Diagnostic> = {}): TextCompilation => ({
       ok: false,
       diagnostics: [withSourceContext({
-        severity: 'error', code: 'text-syntax', path: '$', location, message, hint, ...details,
+        severity: 'error', code: 'text-syntax', path: '$', location, message,
+        ...(hint !== undefined && { hint }), ...details,
       }, lines)],
+      ...(sourceMap.type && { sourceMap }),
     });
     if (/^@startuml$/i.test(line) && !opening && nodes.length === 0) {
       opening = location.line;
@@ -217,6 +220,20 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       match = signal.exec(padHyperlinkClause(line, prefix.opening, parsed.end));
       messageLink = { link: parsed.link, location: at(prefix.opening) };
+    }
+    const marker = !match && sequenceTypeMarker.exec(line);
+    if (marker) {
+      // The compact type marker supplies an authored location after the
+      // reader has selected Sequence. A message may also use that ID.
+      const earlier = sourceMap.type;
+      if (earlier) return fail('Duplicate type declaration.',
+        `Keep one declaration; the first is at ${earlier.line}:${earlier.column}.`);
+      sourceMap.type = location;
+      sourceMap.events = { line: lines.length, column: 1 };
+      const trailing = line.slice(marker[0].length).trimStart();
+      if (trailing) return fail('Use sequence on its own; declare the language with uml 2.5.1.', undefined,
+        { location: at(line.length - trailing.length) });
+      continue;
     }
     const url = !match ? readSourceUrlDirective(line, at, validIdentifier) : undefined;
     if (url && 'issue' in url) return fail(url.issue.message, url.issue.hint, url.issue);
@@ -754,10 +771,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   if (opening && closing && !participants.length && !events.length) {
     const firstBodyLine = opening + 1;
     const body = lines.slice(opening, closing - 1).filter((row, index) =>
-      !row.trimStart().startsWith("'") && sourceMap.umlVersion?.line !== firstBodyLine + index);
+      !row.trimStart().startsWith("'") && sourceMap.umlVersion?.line !== firstBodyLine + index &&
+      sourceMap.type?.line !== firstBodyLine + index);
     if (!body.length) sourceMap.emptyView = { line: opening, column: 1 };
     else if (body.every(row => !row.trim())) return {
-      ok: false, diagnostics: [...diagnostics, withSourceContext({
+      ok: false, ...(sourceMap.type && { sourceMap }), diagnostics: [...diagnostics, withSourceContext({
         severity: 'error', code: 'text-syntax', path: '$', location: { line: firstBodyLine, column: 1 },
         message: 'An empty UML envelope contains retained blank body rows.',
         hint: 'Remove the blank rows between @startuml and @enduml, or add diagram content. JSON/builders can use emptyView: true.',

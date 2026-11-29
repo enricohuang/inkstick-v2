@@ -145,7 +145,11 @@ function* compilePacket(
       sourceMap[prefix + '.id'] = document.start;
       if (document.sourceIdLocation) sourceMap[prefix + '.sourceId'] = document.sourceIdLocation;
       if (document.outputNameLocation) sourceMap[prefix + '.outputName'] = document.outputNameLocation;
-      if (!compiled.ok) continue;
+      if (!compiled.ok) {
+        if (compiled.sourceMap) for (const [local, physical] of Object.entries(located.sourceMap))
+          sourceMap[path(local)] = physical;
+        continue;
+      }
       if (svg && 'diagnostic' in svg) {
         diagnostics.push({ ...svg.diagnostic, path: path(svg.diagnostic.path) });
         continue;

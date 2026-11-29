@@ -38,10 +38,8 @@ export function locatePreprocessed(
   compiled: TextCompilation, expansion: PreprocessedSource, root: string, sourceName?: string,
 ): { diagnostics: Diagnostic[]; sourceMap: SourceMap } {
   const sourceMap: SourceMap = {};
-  if (compiled.ok) {
-    for (const [path, location] of Object.entries(compiled.sourceMap))
-      sourceMap[path] = expandedLocation(location, expansion);
-  }
+  for (const [path, location] of Object.entries(compiled.sourceMap ?? {}))
+    sourceMap[path] = expandedLocation(location, expansion);
   const locate = (location: SourceLocation | undefined) => location && expandedLocation(location, expansion);
   const excerpts = new Map<string, string[]>();
   const diagnostics = compiled.diagnostics.map(diagnostic => {

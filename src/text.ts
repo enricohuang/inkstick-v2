@@ -85,7 +85,10 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
   if (expanded) {
     const located = locatePreprocessed(compiled, expanded, source, options?.sourceName);
     const diagnostics = [...transport.diagnostics, ...expanded.diagnostics, ...located.diagnostics];
-    if (!compiled.ok) return { ok: false, diagnostics, ...(expanded.logs.length && { logs: expanded.logs }) };
+    if (!compiled.ok) return {
+      ok: false, diagnostics, ...(expanded.logs.length && { logs: expanded.logs }),
+      ...(compiled.sourceMap && { sourceMap: located.sourceMap }),
+    };
     const svg = readSourceSvgOptions(expanded);
     if (svg && 'diagnostic' in svg) return { ok: false, diagnostics: [...diagnostics, svg.diagnostic],
       ...(expanded.logs.length && { logs: expanded.logs }) };
@@ -97,7 +100,7 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
   if (!transport.wrapped) return compiled;
   const located = locateSourceEnvelope(compiled, document, lines);
   const diagnostics = [...transport.diagnostics, ...located.diagnostics];
-  return compiled.ok ? { ...compiled, sourceMap: located.sourceMap, diagnostics } : { ok: false, diagnostics };
+  return compiled.ok || compiled.sourceMap ? { ...compiled, sourceMap: located.sourceMap, diagnostics } : { ok: false, diagnostics };
 }
 
 export function compileText(source: string, options?: PreprocessOptions): TextCompilation {

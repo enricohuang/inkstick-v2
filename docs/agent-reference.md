@@ -754,6 +754,12 @@ The same form works for `boundary`, `control`, `entity`, `collections` and
 `queue`. Run `npm run examples -- sequence-participant-kinds-source`.
 [Compact participant kinds](../examples/sequence-participant-kinds-source.ink) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
 
+A lowercase `sequence` on its own line is an optional type marker in
+compact Inkstick Sequence source. Put `uml 2.5.1` on its own line to
+record the UML edition. Run `npm run examples -- sequence-type-marker`.
+[Sequence type marker example](../examples/sequence-type-marker.ink)
+
+
 
 
 

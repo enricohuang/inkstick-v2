@@ -266,8 +266,6 @@ export function locateSourceEnvelope(
     ...(row.endLocation && { endLocation: position(row.endLocation) }),
   }, lines));
   const sourceMap: SourceMap = { $: document.start };
-  if (compiled.ok) {
-    for (const [path, local] of Object.entries(compiled.sourceMap)) if (path !== '$') sourceMap[path] = position(local);
-  }
+  for (const [path, local] of Object.entries(compiled.sourceMap ?? {})) if (path !== '$') sourceMap[path] = position(local);
   return { diagnostics, sourceMap };
 }
