@@ -1,10 +1,10 @@
-import type { Member, Visibility } from './model.js';
+import type { Hyperlink, Member, Visibility } from './model.js';
 
 const visibility: Record<string, Visibility> = {
   '+': 'public', '-': 'private', '#': 'protected', '~': 'package',
 };
 
-function parameters(value: string): string[] {
+function parameters(value: string, preserveMalformed = false): string[] {
   const fields: string[] = [];
   let start = 0;
   let depth = 0;
@@ -13,41 +13,101 @@ function parameters(value: string): string[] {
     if ('(<[{'.includes(character)) depth++;
     else if (')>]}'.includes(character)) depth--;
     else if (character === ',' && depth === 0) {
-      fields.push(value.slice(start, index).trim());
+      const field = value.slice(start, index).trim();
+      if (!field && preserveMalformed) return [value.trim()];
+      fields.push(field);
       start = index + 1;
     }
   }
   const last = value.slice(start).trim();
   if (last) fields.push(last);
+  else if (start && preserveMalformed) return [value.trim()];
   return fields;
 }
 
-export function lowerClassMember(row: string): { field: 'attributes' | 'operations'; member: Member } {
+type StructuredMember = Exclude<Member, string>;
+type MemberField = 'attributes' | 'operations';
+interface LoweredMember { field: MemberField; member: Member }
+
+function memberParts(row: string, displayKinds = false) {
   const modifiers = new Set<string>();
   // Public PlantUML Class guide, “Static and abstract”. These modifiers affect
   // the authored member row; the renderer receives parsed presentation flags.
-  const source = row.replace(/\{(static|classifier|abstract)\}/gi, (_, modifier: string) => {
+  // The same guide's “Defining fields and methods” section defines the
+  // optional {field} and {method} display overrides.
+  // https://plantuml.com/class-diagram
+  const tokens = displayKinds ? /\{(static|classifier|abstract|field|method)\}/gi : /\{(static|classifier|abstract)\}/gi;
+  const text = row.replace(tokens, (_, modifier: string) => {
     modifiers.add(modifier.toLowerCase());
     return '';
   }).trim();
+  return { text, modifiers };
+}
+
+function modifierPresentation(modifiers: ReadonlySet<string>) {
+  return {
+    ...((modifiers.has('static') || modifiers.has('classifier')) && { static: true }),
+    ...(modifiers.has('abstract') && { abstract: true }),
+  };
+}
+
+function structuredMember(source: string, modifiers: ReadonlySet<string>, linked = false): StructuredMember | undefined {
   const match = /^([+#~\-])?\s*([A-Za-z_][\w-]*)(?:\((.*)\))?(?:\s*:\s*([^=]+?))?(?:\s*=\s*(.+))?$/.exec(source);
-  if (!match) return { field: 'attributes', member: row };
+  if (!match) return;
   const [, prefix, name, argumentsText, typeText, value] = match;
+  if (linked && (modifiers.has('field') && argumentsText !== undefined || typeText === undefined && value !== undefined)) return;
   const signature = typeText?.trim().match(/^(.*?)(?:\s*\[([^\]]+)\])?$/);
   const type = signature?.[1]?.trim();
   const multiplicity = signature?.[2]?.trim();
-  const operation = argumentsText !== undefined;
   return {
-    field: operation ? 'operations' : 'attributes',
+    name: name!,
+    ...(prefix && { visibility: visibility[prefix]! }),
+    ...(type && { type }),
+    ...(value !== undefined && { value: value.trim() }),
+    ...(argumentsText !== undefined && { parameters: parameters(argumentsText, linked) }),
+    ...(multiplicity && { multiplicity }),
+    ...modifierPresentation(modifiers),
+  };
+}
+
+export function lowerClassMember(row: string): LoweredMember {
+  const { text, modifiers } = memberParts(row);
+  const member = structuredMember(text, modifiers);
+  return { field: member?.parameters === undefined ? 'attributes' : 'operations', member: member ?? row };
+}
+
+/** Free-form rows still need a typed address for their own URL. Object
+ * methods keep their authored caption and display kind in the slot column.
+ * PlantUML Class guide, "Defining fields and methods", and Object guide,
+ * "Adding fields". https://plantuml.com/class-diagram
+ * https://plantuml.com/object-diagram */
+export function lowerLinkedClassMember(row: string, link: Hyperlink, objectSlot: boolean): LoweredMember {
+  const { text, modifiers } = memberParts(row, true);
+  const display = text || row;
+  const member = structuredMember(text, modifiers, true);
+  const method = modifiers.has('method') || (!modifiers.has('field') && text.includes('('));
+  const field = method && !objectSlot ? 'operations' : 'attributes';
+  if (!member) {
+    const prefix = visibility[display[0]!];
+    const presentation = modifierPresentation(modifiers);
+    const styledField = modifiers.has('field') || presentation.static || presentation.abstract;
+    return { field, member: {
+      name: display, display, ...(prefix && { visibility: prefix }), ...presentation,
+      ...(objectSlot && (method || styledField) && { displayKind: method ? 'method' : 'field' }),
+      link,
+    } };
+  }
+  if (objectSlot && (method || modifiers.has('field'))) {
+    const { parameters: _parameters, ...slot } = member;
+    return { field, member: { ...slot, display, displayKind: method ? 'method' : 'field', link } };
+  }
+  return {
+    field,
     member: {
-      name: name!,
-      ...(prefix && { visibility: visibility[prefix]! }),
-      ...(type && { type }),
-      ...(value !== undefined && { value: value.trim() }),
-      ...(operation && { parameters: parameters(argumentsText) }),
-      ...(multiplicity && { multiplicity }),
-      ...((modifiers.has('static') || modifiers.has('classifier')) && { static: true }),
-      ...(modifiers.has('abstract') && { abstract: true }),
+      ...member,
+      ...(method && member.parameters === undefined && { display, parameters: [] }),
+      ...(method && member.type?.startsWith(':') && { display }),
+      link,
     },
   };
 }

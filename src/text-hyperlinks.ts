@@ -33,6 +33,33 @@ export function readSourceHyperlink(value: string, start: number, at: SourceColu
   }
 }
 
+/** PlantUML “Using Hyperlinks”, Links in class diagram, reserves a
+ * three-bracket clause for a whole field or method. Keep inline caption
+ * links in the row and let its ordinary member reader classify the text.
+ * https://plantuml.com/link */
+export function readMemberHyperlink(value: string, at: SourceColumn) {
+  const start = value.indexOf('[[[');
+  if (start < 0) return;
+  if (value[start + 3] === '[') return hyperlinkIssue(at, start, 'Too many opening hyperlink brackets.', 'Use [[[URL]]].');
+  try {
+    const parsed = parseInlineLink(value, start, 3);
+    if (!parsed) return hyperlinkIssue(at, start, 'Unclosed hyperlink.', 'Close this link with ]]].');
+    if (parsed.literal) return;
+    if (parsed.link.href === undefined && parsed.link.tooltip === undefined)
+      return hyperlinkIssue(at, start, 'An element link needs a URL or tooltip.',
+        'Use [[URL]] or [[{Tooltip}]]; empty links are supported only in display text.');
+    if (value.slice(parsed.end).trim()) return hyperlinkIssue(at, parsed.end, 'A member link must follow the member text.',
+      'Place [[[URL]]] at the end of the field or method row.');
+    const text = value.slice(0, start).trimEnd();
+    if (!text) return hyperlinkIssue(at, start, 'A member link needs field or method text.',
+      'Add a field or method before [[[URL]]].');
+    return { text, link: parsed.link, location: at(start) };
+  } catch (error) {
+    if (!(error instanceof HyperlinkError)) throw error;
+    return hyperlinkIssue(at, error.offset, error.message, error.hint, 'text-unsupported');
+  }
+}
+
 const urlCommand = /^url(?=\s|$)/;
 const urlTarget = /^url\s+(?:of|for)\s+/;
 const quotedTarget = /^"(?:[^"\\]|\\.)*"/;

@@ -195,6 +195,8 @@ capture the first owner prefix and the final prefix for captions.
 can carry owner links on their measured drawings and captions.
 [Typed Class members](../examples/linked-class-members.json) can link an
 attribute or operation caption independently of its classifier.
+[Compact member URLs](../examples/class-member-urls.ink) give a Class,
+Interface, DataType, or Object row a destination using `[[[URL]]]`.
 Component and Composite Structure support assembly connectors with compact
 ball and socket marks or separately named interface nodes.
 

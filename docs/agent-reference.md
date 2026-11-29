@@ -199,8 +199,8 @@ underline to `false` to clear it while keeping the inline destination.
 Run `npm run examples -- source-link-options`.
 [Source hyperlink settings](../examples/source-link-options.ink) · [PlantUML hyperlink skin parameters](https://plantuml.com/link) · [PlantUML SVG skin parameters](https://plantuml.com/svg)
 
-Set `skinparam topurl` before the first whole-element link to give
-relative owner links a shared prefix. The first whole-element clause
+Set `skinparam topurl` before the first diagram-scoped link to give
+relative owner links a shared prefix. The first diagram-scoped clause
 captures the prefix in effect at that point. Inline captions use the
 final diagram-wide prefix. Run `npm run examples -- source-link-prefixes`
 to see both prefixes in the same drawing.
@@ -220,6 +220,14 @@ its caption. Wrapped lines share the member destination. Visibility icons
 stay with the classifier, and inline caption links keep their own destinations.
 Run `npm run examples -- linked-class-members`.
 [Linked Class members](../examples/linked-class-members.json) · [PlantUML links in class diagrams](https://plantuml.com/link)
+
+Put `[[[URL]]]` at the end of a compact Class field or method, or an
+Object slot. Write `[[[URL{Tooltip}]]]` for a destination and tooltip,
+or `[[[{Tooltip}]]]` for hover text. Two-bracket links within captions
+can still open separate destinations. Relative member URLs keep their
+authored form when `skinparam topurl` sets the diagram-wide prefix.
+Run `npm run examples -- class-member-urls`.
+[Compact member URLs](../examples/class-member-urls.ink) · [PlantUML links in class diagrams](https://plantuml.com/link)
 
 In compact graph source, use `url of NAME is [[URL]]` after declaring
 or referencing the node. `url for` is equivalent. Use the declared alias

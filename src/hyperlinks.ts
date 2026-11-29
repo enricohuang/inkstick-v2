@@ -72,15 +72,15 @@ function unquotedTooltip(body: string): { open: number; close: number } | undefi
 
 /** PlantUML “Using Hyperlinks”, Format definition and Links contained
  * curly bracket sections, https://plantuml.com/link. */
-export function parseInlineLink(source: string, start: number): LabelledLink | undefined {
-  const close = source.indexOf(']]', start + 2);
+export function parseInlineLink(source: string, start: number, brackets: 2 | 3 = 2): LabelledLink | undefined {
+  const close = source.indexOf(brackets === 3 ? ']]]' : ']]', start + brackets);
   if (close < 0) return;
-  const end = close + 2;
-  const raw = source.slice(start + 2, close);
+  const end = close + brackets;
+  const raw = source.slice(start + brackets, close);
   const body = raw.trim();
   const literal = (offset: number, message: string, hint: string): LabelledLink => ({
     link: {}, label: '', end,
-    literal: { offset: start + 2 + raw.search(/\S/) + offset, message, hint },
+    literal: { offset: start + brackets + raw.search(/\S/) + offset, message, hint },
   });
   let href = '', tooltip: string | undefined, label = '';
 

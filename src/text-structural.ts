@@ -8,7 +8,7 @@ import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { DiagramEdge, DiagramNode, GraphType, Hyperlink, NodeKind } from './model.js';
 import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
-import { lowerClassMember } from './text-class-members.js';
+import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
 import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
@@ -21,7 +21,7 @@ import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { readClassifierLabels } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifiedClassArrow, qualifierCaptionPattern } from './text-qualified-association.js';
 import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-ports.js';
-import { padHyperlinkClause, readDeclarationHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
+import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMemberHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bracketName = '\\[([^\\[\\]]+)\\]';
@@ -311,49 +311,22 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       node.body.push(value);
       return;
     }
-    const lowered = lowerClassMember(value);
-    if (node.kind === 'enumeration' && lowered.field === 'attributes') {
+    if (node.kind === 'enumeration' && (value.includes('[[[') || lowerClassMember(value).field === 'attributes')) {
       sourceMap[`nodes.${index}.body.${node.body.length}`] = location;
       node.body.push(value);
       return;
     }
-    const { field, member } = node.kind === 'object'
+    const linked = node.kind === 'enumeration' ? undefined
+      : readMemberHyperlink(value, offset => ({ ...location, column: location.column + offset }));
+    if (linked && 'issue' in linked) return linked;
+    const { field, member } = linked ? lowerLinkedClassMember(linked.text, linked.link, node.kind === 'object') : node.kind === 'object'
       ? { field: 'attributes' as const, member: value }
-      : lowered;
-    const rows = nodes[index]![field];
-    sourceMap[`nodes.${index}.${field}.${rows.length}`] = location;
+      : lowerClassMember(value);
+    const rows = node[field];
+    const key = `nodes.${index}.${field}.${rows.length}`;
+    sourceMap[key] = location;
+    if (linked) pageStyles.bindHyperlink(key + '.link', linked.link, linked.location, 'member');
     rows.push(member);
-  };
-  const declare = (kind: NodeKind, id: string, isAbstract: boolean, tail: string | undefined, location: SourceLocation, label?: string) => {
-    const index = addNode(id, location, label, kind);
-    declaredNodes.add(index);
-    const node = nodes[index]!;
-    node.kind = kind;
-    if (type === 'state' && kind === 'state' && !stateDeclarations.has(index)) {
-      stateDeclarations.add(index);
-      sourceMap[`nodes.${index}`] = sourceMap[`nodes.${index}.kind`] = location;
-      const parent = scope.at(-1);
-      if (parent) {
-        node.parent = nodes[parent.index]!.id;
-        expanded.add(parent.index);
-      } else delete node.parent;
-    }
-    if (isAbstract && kind !== 'object' && kind !== 'package') nodes[index]!.abstract = true;
-    else delete nodes[index]!.abstract;
-    if (tail === undefined) return index;
-    if (kind !== 'class' && containerKinds.has(kind)) {
-      if (tail.trim() === '}') nodes[index]!.container = true;
-      else scope.push({ index, location });
-      return index;
-    }
-    if (tail.endsWith('}')) {
-      const inline = tail.slice(0, -1).trim();
-      if (inline) addMember(index, inline, location);
-    } else {
-      body = { index, location };
-      if (tail) addMember(index, tail, location);
-    }
-    return index;
   };
 
   for (let index = 0; index < lines.length; index++) {
@@ -367,6 +340,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         severity: 'error', code: 'text-syntax', path: '$', location, message, hint, ...details,
       }, lines)],
     });
+    const failMember = ({ issue }: ReturnType<typeof hyperlinkIssue>) => fail(issue.message, issue.hint, issue);
 
     if (!body && /^@startuml$/i.test(value) && envelope === 'none' && nodes.length === 0 && !hasHeader) {
       envelope = 'open';
@@ -387,7 +361,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // Only a standalone closing brace ends a multiline member body. A
       // declaration-shaped row within it remains literal member data.
       if (value === '}') body = undefined;
-      else addMember(body.index, value, location);
+      else {
+        const result = addMember(body.index, value, location);
+        if (result) return failMember(result);
+      }
       continue;
     }
 
@@ -576,6 +553,40 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       nodes[index]!.link = elementUrl.link;
       pageStyles.bindHyperlink(`nodes.${index}.link`, elementUrl.link, elementUrl.location);
     };
+    const declare = (kind: NodeKind, id: string, isAbstract: boolean, tail: string | undefined, label?: string) => {
+      const index = addNode(id, location, label, kind);
+      declaredNodes.add(index);
+      const node = nodes[index]!;
+      node.kind = kind;
+      bindElementLink(index);
+      if (type === 'state' && kind === 'state' && !stateDeclarations.has(index)) {
+        stateDeclarations.add(index);
+        sourceMap[`nodes.${index}`] = sourceMap[`nodes.${index}.kind`] = location;
+        const parent = scope.at(-1);
+        if (parent) {
+          node.parent = nodes[parent.index]!.id;
+          expanded.add(parent.index);
+        } else delete node.parent;
+      }
+      if (isAbstract && kind !== 'object' && kind !== 'package') node.abstract = true;
+      else delete node.abstract;
+      if (tail === undefined) return { index };
+      if (kind !== 'class' && containerKinds.has(kind)) {
+        if (tail.trim() === '}') node.container = true;
+        else scope.push({ index, location });
+        return { index };
+      }
+      const sameLine = tail.endsWith('}');
+      const row = sameLine ? tail.slice(0, -1).trim() : tail;
+      const starts = { ...location, column: location.column + value.length - tail.length };
+      if (!sameLine) {
+        if (row.includes('[[[')) return hyperlinkIssue(() => starts, 0, `Unexpected text "${row}".`,
+          'Use the documented statement syntax; put declarations on separate lines.');
+        body = { index, location };
+      }
+      const result = row ? addMember(index, row, starts) : undefined;
+      return result ?? { index };
+    };
     const redeclaration = (id: string, previous: NodeKind | 'json', at: SourceLocation) => fail(
       `This declaration cannot replace the earlier ${previous} identity of "${id}".`,
       'Declare the intended kind before its first use, or use a different alias; only compatible classifier kinds can replace one another.',
@@ -646,8 +657,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const useCase = type === 'use-case' ? readUseCaseDeclaration(value) : undefined;
     if (useCase) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
-      const index = declare(useCase.kind, id, false, useCase.tail, location, useCase.label);
-      bindElementLink(index);
+      const declared = declare(useCase.kind, id, false, useCase.tail, useCase.label);
+      if ('issue' in declared) return failMember(declared);
+      const { index } = declared;
       if (useCase.label !== undefined) {
         const at = { ...location, column: location.column + useCase.offset };
         sourceMap[`nodes.${index}.label`] = at;
@@ -676,8 +688,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // the exact executionEnvironment keyword lowers to that model kind.
       const environment = keyword!.toLowerCase() === 'node' && stereotype === 'executionEnvironment';
       const kind = keyword!.toLowerCase() === 'artifact' ? 'artifact' : environment ? 'execution-environment' : 'device';
-      const index = declare(kind, id, false, tail, location, label);
-      bindElementLink(index);
+      const declared = declare(kind, id, false, tail, label);
+      if ('issue' in declared) return failMember(declared);
+      const { index } = declared;
       const node = nodes[index]!;
       const labelColumns = deployed.indices![2];
       if (label && labelColumns) {
@@ -700,7 +713,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (bracket) {
       const label = bracket[1]!;
       const id = bracket[2] ?? sourceNameId(label);
-      bindElementLink(declare('component', id, false, bracket[3], location, label));
+      const declared = declare('component', id, false, bracket[3], label);
+      if ('issue' in declared) return failMember(declared);
       if (id !== label && !bracket[2]) nodes[ids.get(id)!]!.qualifiedName ??= [label];
       continue;
     }
@@ -759,8 +773,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         kind = 'provided-interface';
       }
       const display = type === 'package' && kind === 'package' && label !== undefined && !declaration.quotedIdentity ? id : label;
-      const index = declare(kind, id, declaration.abstract, tail, location, display);
-      bindElementLink(index);
+      const declared = declare(kind, id, declaration.abstract, tail, display);
+      if ('issue' in declared) return failMember(declared);
+      const { index } = declared;
       if (labelColumn !== undefined) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + labelColumn };
       if (declaration.quotedIdentity && id !== declaration.id) {
         const node = nodes[index]!;
@@ -791,7 +806,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const index = addNode(member[1]!, location);
       if (nodes[index]!.objectNotation === 'json') return fail('JSON panels do not accept source description or member rows.',
         'Put the data in the JSON declaration, or attach a note to the whole node.');
-      addMember(index, member[2]!, { ...location, column: location.column + member.indices![2]![0] });
+      const result = addMember(index, member[2]!, { ...location, column: location.column + member.indices![2]![0] });
+      if (result) return failMember(result);
       continue;
     }
 

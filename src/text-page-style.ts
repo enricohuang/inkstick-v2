@@ -144,7 +144,7 @@ export class TextPageStyles {
   private readonly border: TextPageBorder;
   private readonly svg: SvgExportOptions = {};
   private readonly linkOptions: HyperlinkOptions = {};
-  private readonly sourceHyperlinks = new Map<string, Hyperlink>();
+  private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
   private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
   private topUrlOrigin?: SourceLocation;
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
@@ -164,19 +164,21 @@ export class TextPageStyles {
     this.firstHyperlinkBase ??= { prefix: this.linkOptions.topUrl ?? '', at: this.topUrlOrigin };
   }
 
-  bindHyperlink(path: string, link: Hyperlink, at: SourceLocation): void {
-    this.noteHyperlink();
-    this.sourceHyperlinks.set(path, link);
+  bindHyperlink(path: string, link: Hyperlink, at: SourceLocation, scope: 'diagram' | 'member' = 'diagram'): void {
+    if (scope === 'diagram') this.noteHyperlink();
+    this.sourceHyperlinks.set(path, { link, scope });
     this.map[path] = at;
   }
 
   finishSourceLinks(): void {
-    const base = this.firstHyperlinkBase;
-    if (!base || this.linkOptions.topUrl === undefined) return;
-    for (const [path, link] of this.sourceHyperlinks) {
+    if (this.linkOptions.topUrl === undefined) return;
+    for (const [path, { link, scope }] of this.sourceHyperlinks) {
       if (link.href === undefined || link.baseUrl !== undefined || hasHyperlinkScheme(link.href)) continue;
-      link.baseUrl = base.prefix;
-      this.map[path + '.baseUrl'] = base.at ?? this.map[path]!;
+      // Triple-bracket member clauses stay relative to the document and
+      // do not capture the prefix used by node or relationship clauses.
+      const base = scope === 'diagram' ? this.firstHyperlinkBase : undefined;
+      link.baseUrl = base?.prefix ?? '';
+      this.map[path + '.baseUrl'] = base?.at ?? this.map[path]!;
     }
   }
 
