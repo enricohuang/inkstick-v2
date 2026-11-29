@@ -9,7 +9,7 @@ import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPage
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
 import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
-import type { SourceMap } from './text-source.js';
+import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
 import { FontNameSchema } from './fonts.js';
@@ -707,6 +707,7 @@ export class TextPageStyles {
       return start;
     }
     const scopes: (string | null)[] = [];
+    const firstRule = this.rules.length;
     let pendingMedia: SourceLocation | undefined;
     let dark = false;
     for (let index = start + 1; index < end && !this.error; index++) {
@@ -777,6 +778,7 @@ export class TextPageStyles {
         'Close each selector with } before </style>.');
     else if (!this.error && this.lines[end]!.trim().toLowerCase() !== '</style>')
       this.error = this.syntax('</style> must close on its own line.', { line: end + 1, column: 1 });
+    if (dark && !this.error) this.pairMediaColors(firstRule);
     return end;
   }
 
@@ -901,6 +903,37 @@ export class TextPageStyles {
     this.diagnostics.push(withSourceContext({
       severity: 'warning', code: 'text-style-noop', path: '$', message, location, ...(hint && { hint }),
     }, this.lines));
+  }
+
+  /** PlantUML Style discussion #882 pairs a dark color with its
+   * ordinary declaration. Keeping that cascade position lets a later
+   * arrow rule retain its ordinary value in both schemes.
+   * https://github.com/plantuml/plantuml/discussions/882 */
+  private pairMediaColors(first: number): void {
+    const anchors = new Map<string, number>();
+    const variants = new Map<number, number[]>();
+    const order: number[] = [];
+    for (const [index, rule] of this.rules.entries()) {
+      if (index < first) {
+        order.push(index);
+        continue;
+      }
+      const textFields = 'text' in rule.style && rule.style.text ? Object.keys(rule.style.text).sort() : [];
+      const key = JSON.stringify([rule.selector, Object.keys(rule.style).sort(), textFields]);
+      if (rule.colorScheme === undefined) anchors.set(key, index);
+      const anchor = rule.colorScheme === 'dark' ? anchors.get(key) : undefined;
+      if (anchor === undefined) order.push(index);
+      else {
+        const prior = variants.get(anchor);
+        if (prior) prior.push(index);
+        else variants.set(anchor, [index]);
+      }
+    }
+    if (!variants.size) return;
+    const positions = order.flatMap(index => [index, ...variants.get(index) ?? []]);
+    const paired = positions.map(index => this.rules[index]!);
+    for (const [index, rule] of paired.entries()) this.rules[index] = rule;
+    reorderIndexedLocations(this.map, 'styleRules', positions);
   }
 
   private darkProperty(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number): void {
@@ -1049,6 +1082,22 @@ export class TextPageStyles {
           this.pendingWidths.push({ width, location, valueLocation, family: this.textRuleScopes(role, family) });
         } else this.warning(`Style ${scopes.join(' ')} ${key} has no annotation wrapping effect. Use MaximumWidth on a legend.`, location);
       } else this.assignAnnotationPaint(role, scopes, key, value, location, valueLocation, family);
+      return;
+    }
+    if (role === 'element' && (!parents.length || family) && darkColorProperties.has(field)) {
+      // PlantUML Style Evolution “Available properties”. An element
+      // color supplies the common shape and arrow layer. Specific role
+      // properties keep their authored order within the style element.
+      // https://plantuml.com/style-evolution
+      const paint = field === 'fontcolor'
+        ? this.readTypography('fontcolor', value, declaration, false)
+        : this.parseFramePaint(field, value, location);
+      if (!paint) return;
+      const style = 'text' in paint ? { text: paint.text } : paint.style;
+      for (const diagram of family ?? [undefined]) {
+        this.recordRoleStyle({ selector: { target: 'element', cascade: 'source-order', ...(diagram && { diagram }) }, style },
+          { ...location, column: declarationColumn }, valueLocation);
+      }
       return;
     }
     if (role === 'document' && key.toLowerCase() === 'margin') {

@@ -208,6 +208,7 @@ const exampleEntries = [
   ['dark-color-scheme', 'dark-color-scheme.json'],
   ['scheme-style-rules', 'scheme-style-rules.json'],
   ['source-media-colors', 'source-media-colors.ink'],
+  ['structural-element-colors', 'structural-element-colors.ink'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],

@@ -47,6 +47,13 @@ Render the [ferry release example](../examples/source-media-colors.ink)
 with `inkstick render examples/source-media-colors.ink --dark-mode -o ferry.svg`.
 [PlantUML style syntax](https://plantuml.com/style-evolution) · [PlantUML dark media example](https://github.com/plantuml/plantuml/discussions/882) · [Media Queries Level 5 §12.5](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme)
 
+Use an `element` rule for panel, outline and text colors shared across
+boxed classifiers. In compact source, a dark color stays beside its
+ordinary declaration in the cascade. A later `arrow` rule can keep
+its own line color in both schemes. Run
+`npm run examples -- structural-element-colors`.
+[Shared inspection colors](../examples/structural-element-colors.ink)
+
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
 

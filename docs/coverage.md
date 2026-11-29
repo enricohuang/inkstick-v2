@@ -36,6 +36,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Dark color scheme](../examples/dark-color-scheme.json) shows a neutral dark page and conditional classifier captions.
 [Scheme-specific style rules](../examples/scheme-style-rules.json) select page and relationship paints together.
 [Compact dark media colors](../examples/source-media-colors.ink) share conditional page, title and relationship paint through the canonical model.
+[Shared structural element colors](../examples/structural-element-colors.ink) preserve the specific arrow paint across both schemes.
 
 See the [Class inputs](../examples/class.json) and [rendering example](../examples/class-svg.mjs).
 

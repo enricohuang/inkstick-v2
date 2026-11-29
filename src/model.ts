@@ -436,6 +436,8 @@ export const StyleSelectorSchema = z.strictObject({
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
 const noKindSelector = { not: { properties: { selector: { required: ['kind'] } } } };
 const documentSelector = StyleSelectorSchema.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
+const elementStyle = sequenceMessageStyle.omit({ hidden: true, headGradient: true })
+  .extend(FrameStyleSchema.pick({ background: true, fill: true }).shape);
 const styleRuleBase = z.strictObject({ colorScheme: ColorSchemeSchema.optional() });
 export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
@@ -448,7 +450,7 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('port') }),
     style: StyleSchema.omit({ padding: true, margin: true }) }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: sequenceMessageStyle.omit({ hidden: true, headGradient: true }) }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: elementStyle }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({

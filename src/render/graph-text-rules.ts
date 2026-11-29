@@ -41,6 +41,19 @@ export function classifierTextStyles(node: DiagramNode, diagramRules: readonly S
   return { 'node-header': part('node-header'), 'node-member': part('node-member'), 'node-stereotype': part('node-stereotype') };
 }
 
+/** An element rule supplies the box paint. Explicit node paint applies
+ * over that layer. The same rule's text is selected by the caption
+ * cascade, so role-specific text is still more precise than the box. */
+export function styleGraphElement(node: DiagramNode, rules: readonly StyleRule[]): DiagramNode {
+  const paint: NonNullable<DiagramNode['style']> = {};
+  for (const { style } of matchingGraphTextRules(rules, node, node)) {
+    if ('color' in style && style.color !== undefined) paint.color = style.color;
+    if ('background' in style && style.background !== undefined) paint.background = style.background;
+    if ('fill' in style && style.fill !== undefined) paint.fill = style.fill;
+  }
+  return Object.keys(paint).length ? { ...node, style: { ...paint, ...node.style } } : node;
+}
+
 /** PlantUML “Style (or CSS like style)”, Arrow and user-defined
  * targets. Project reusable appearance before placing name labels.
  * An edge's presentation classes do not change either UML end.
@@ -51,8 +64,11 @@ export function styleRelationship(edge: DiagramEdge, rules: readonly StyleRule[]
   });
   if (!selected.length) return edge;
   const paints = selected.map(({ style }) => {
-    if (!('messageLabelAlignment' in style)) return style;
-    const { messageLabelAlignment, ...paint } = style;
+    if (!('messageLabelAlignment' in style || 'background' in style || 'fill' in style)) return style;
+    const paint = { ...style };
+    if ('messageLabelAlignment' in paint) delete paint.messageLabelAlignment;
+    if ('background' in paint) delete paint.background;
+    if ('fill' in paint) delete paint.fill;
     return paint;
   });
   const appearance = mergeStyles([...paints, edge.style]);

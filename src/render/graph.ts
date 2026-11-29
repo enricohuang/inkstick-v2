@@ -26,7 +26,7 @@ import { mapEntryPortId, mapEntryPorts } from './map-entry-endpoints.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
-import { classifierTextStyles, styleRelationship } from './graph-text-rules.js';
+import { classifierTextStyles, styleGraphElement, styleRelationship } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortView } from './ports.js';
 import { drawAssembly, drawAssemblyStems, drawAssemblySymbol, placeAssemblyGlyphs } from './assembly.js';
@@ -144,6 +144,13 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
   const uniformDirection = diagram.edges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
   const direction = uniformDirection ?? diagram.direction ?? notation[diagram.type].direction;
   const diagramRules = orderedDiagramRules(diagram);
+  const elementRules = diagramRules.filter(rule => rule.selector.target === 'element');
+  if (elementRules.length) {
+    diagram = {
+      ...diagram, nodes: diagram.nodes.map(node => classifierBlockKinds.has(node.kind)
+        ? styleGraphElement(node, elementRules) : node),
+    };
+  }
   const edgeRules = diagramRules.filter(({ selector }) => selector.target === 'element' || selector.target === 'edge');
   if (edgeRules.length) diagram = { ...diagram, edges: diagram.edges.map(edge => styleRelationship(edge, edgeRules)) };
   const qualifierMetrics = measureQualifiers(diagram, direction, text, diagramRules);
@@ -513,8 +520,9 @@ export function paintGraph(
   // PlantUML Colors, Automatic Font Color, https://plantuml.com/color.
   const appearance = diagram.theme === 'paper' && diagram.colorScheme !== 'dark'
     ? undefined : baseAppearance(diagram.theme, diagram.colorScheme);
+  const placedNodes = new Map(appearance ? layout.nodes.map(({ node }) => [node.id, node]) : []);
   const swatches = new Map(appearance ? diagram.nodes.map((node, index) => [
-    node.id, themedClassifierSwatch(appearance, index, renderer, pageBackground, node.style?.color),
+    node.id, themedClassifierSwatch(appearance, index, renderer, pageBackground, placedNodes.get(node.id)?.style?.color),
   ]) : []);
   const linkSurface = ({ id, style, kind }: DiagramNode) => {
     if (style?.fill === 'none') return 'transparent';

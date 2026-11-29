@@ -7309,6 +7309,22 @@
                 },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
+                },
+                "background": {
+                  "$ref": "#/$defs/BackgroundPaint"
+                },
+                "fill": {
+                  "type": "string",
+                  "enum": [
+                    "solid",
+                    "hachure",
+                    "cross-hatch",
+                    "dots",
+                    "zigzag",
+                    "dashed",
+                    "zigzag-line",
+                    "none"
+                  ]
                 }
               },
               "additionalProperties": false
