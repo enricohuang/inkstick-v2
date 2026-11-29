@@ -50,14 +50,16 @@ export function escapeXml(value: string): string {
     .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 }
 
-export function wrapMeasured(value: string, width: number, text: TextMetrics, size = FONT_SIZE): string[] {
+export function wrapMeasured(value: string, width: number, text: TextMetrics, size = FONT_SIZE,
+  trimTrailingSpace = true): string[] {
   if (text.authoredLines) return text.authoredLines(value, width, size);
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const result: string[] = [];
   for (const paragraph of value.split(/\r\n|\r|\n/)) {
     let line = '';
     const tabbed = paragraph.includes('\t');
-    const words = tabbed ? paragraph.match(/\t|[^\s]+|[^\S\t]+/g)! : paragraph.trim().split(/\s+/);
+    const plain = trimTrailingSpace ? paragraph.trim() : paragraph.trimStart();
+    const words = tabbed ? paragraph.match(/\t|[^\s]+|[^\S\t]+/g)! : plain.split(/\s+/);
     let separator = '';
     for (const word of words) {
       if (word === '\t') {

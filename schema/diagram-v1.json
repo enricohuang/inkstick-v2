@@ -597,7 +597,30 @@
               },
               "objectNotation": {
                 "type": "string",
-                "const": "json"
+                "enum": [
+                  "map",
+                  "json"
+                ]
+              },
+              "mapEntries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "maxLength": 8000
+                    },
+                    "value": {
+                      "type": "string",
+                      "maxLength": 8000
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
               },
               "jsonData": {
                 "$ref": "#/$defs/JsonData"
@@ -2156,6 +2179,7 @@
                     "classifier-box",
                     "interface-circle",
                     "association-diamond",
+                    "object-map",
                     "object-json"
                   ]
                 }

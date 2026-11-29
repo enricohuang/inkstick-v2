@@ -9,7 +9,7 @@ import { boxedClassifierKinds } from './registry.js';
 export const classifierSymbols = ['circle', 'diamond'] as const;
 export type ClassifierSymbol = typeof classifierSymbols[number];
 
-export const nodeNotations = ['classifier-box', 'interface-circle', 'association-diamond', 'object-json'] as const;
+export const nodeNotations = ['classifier-box', 'interface-circle', 'association-diamond', 'object-map', 'object-json'] as const;
 export type NodeNotation = typeof nodeNotations[number];
 const boxed: ReadonlySet<NodeKind> = new Set(boxedClassifierKinds);
 
@@ -18,6 +18,7 @@ const boxed: ReadonlySet<NodeKind> = new Set(boxedClassifierKinds);
  * keeps its data notation even though the semantic kind is Object.
  * https://plantuml.com/class-diagram#declarative-element */
 export function nodeNotation(node: Pick<DiagramNode, 'kind' | 'interfaceNotation' | 'objectNotation' | 'descriptionShape'>): NodeNotation | undefined {
+  if (node.objectNotation === 'map') return 'object-map';
   if (node.objectNotation === 'json') return 'object-json';
   if (node.kind === 'association') return 'association-diamond';
   if (node.interfaceNotation === 'circle' || node.descriptionShape === 'circle' ||

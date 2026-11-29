@@ -50,6 +50,11 @@ function defaultDescription(diagram: Diagram): string {
   const view = projectGraphView(diagram);
   const nodes = view.diagram.nodes.filter(node => !view.hidden.has(node.id)).map(node => {
     const label = `${display(node.label ?? node.id)} (${node.kind})`;
+    if (node.objectNotation === 'map') {
+      const entries = (node.mapEntries ?? []).map(({ key, value }) =>
+        value === undefined ? display(key) : `${display(key)} = ${display(value)}`);
+      return `${label}, entries: ${entries.join('; ')}`;
+    }
     return node.objectNotation === 'json' && node.jsonData ? `${label}, JSON data: ${jsonDataText(node.jsonData)}` : label;
   });
   const edges = view.diagram.edges.filter(edge => !graphViewEdgeHidden(edge, view)).map(edge => {

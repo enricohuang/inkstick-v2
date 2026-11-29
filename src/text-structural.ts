@@ -1013,7 +1013,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const result = row ? addMember(index, row, starts) : undefined;
       return result ?? { index };
     };
-    const redeclaration = (id: string, previous: NodeKind | 'classifier' | 'json', at: SourceLocation) => fail(
+    const redeclaration = (id: string, previous: NodeKind | 'classifier' | NonNullable<DiagramNode['objectNotation']>, at: SourceLocation) => fail(
       `This declaration cannot replace the earlier ${previous} identity of "${id}".`,
       'Declare the intended kind before its first use, or use a different alias; only compatible classifier kinds can replace one another.',
       { location: at });

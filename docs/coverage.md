@@ -226,6 +226,8 @@ show a visible scope outline with its contents omitted from the layout.
 and [native State scope](../examples/state-ancestor-mask-source.ink) show source masking and retained State outlines.
 [Notation exclusions](../examples/graph-notation-exclusions.json)
 show a compact Interface and JSON panel retained by an ordered view rule.
+[Object Map panels](../examples/object-map.json) show ordered keys,
+spanning rows, and explicit empty values.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 

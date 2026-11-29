@@ -108,6 +108,9 @@ export const DescriptionSectionSchema = z.strictObject({
 });
 export type DescriptionSection = z.infer<typeof DescriptionSectionSchema>;
 
+export const MapEntrySchema = z.strictObject({ key: text, value: text.optional() });
+export type MapEntry = z.infer<typeof MapEntrySchema>;
+
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
@@ -131,7 +134,8 @@ export const NodeSchema = z.strictObject({
   regionLayout: z.enum(['stacked', 'side-by-side']).optional(),
   descriptionShape: z.enum(descriptionShapes).optional(),
   descriptionSections: z.array(DescriptionSectionSchema).min(1).optional(),
-  objectNotation: z.literal('json').optional(),
+  objectNotation: z.enum(['map', 'json']).optional(),
+  mapEntries: z.array(MapEntrySchema).optional(),
   jsonData: JsonDataSchema.optional(),
   templateParameters: z.array(text.regex(/\S/, 'A template parameter label cannot be blank.')).min(1).optional(),
   templateCaption: text.regex(/\S/, 'A template caption cannot be blank.').optional(),

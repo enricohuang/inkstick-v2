@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "title": "Dispatch directory",
+  "seed": 47,
+  "nodes": [
+    {
+      "id": "Directory",
+      "kind": "object",
+      "label": "Parcel directory",
+      "objectNotation": "map",
+      "mapEntries": [
+        { "key": "Scheduled departures" },
+        { "key": "Dock 4", "value": "Ready by noon" },
+        { "key": "Dock 7", "value": "" },
+        { "key": "Night counter", "value": "Queue opening\nAfter 18:00" }
+      ],
+      "style": { "background": "#e7eff7", "fill": "solid" }
+    }
+  ],
+  "edges": []
+}

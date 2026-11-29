@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import {
   MessageSchema, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
-  type FrameStyle, type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
+  type FrameStyle, type GraphType, type MapEntry, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
   type SequenceDiagram, type SequenceDividerOptions, type SequenceDuration, type SequenceInput, type SequenceGroupOptions, type SequenceHeaderStyle, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
   type SequenceReferenceOptions, type Style,
   type TimingDiagram, type TimingInput, type TimingPoint, type Visibility, type ViewRuleSchema,
@@ -42,6 +42,10 @@ export class GraphBuilder {
 
   object(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('object', id, label, options);
+  }
+
+  map(id: string, label = id, entries: MapEntry[] = [], options: NodeOptions = {}): this {
+    return this.object(id, label, { ...options, objectNotation: 'map', mapEntries: entries });
   }
 
   json(id: string, label = id, value: unknown = null, options: NodeOptions = {}): this {

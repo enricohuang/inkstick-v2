@@ -429,6 +429,14 @@ is `record`. Its exclusion notation is `classifier-box`.
 Run `npm run examples -- graph-notation-exclusions`.
 [Notation exclusion example](../examples/graph-notation-exclusions.json)
 
+Use `objectNotation: "map"` with ordered `mapEntries` for a keyed table
+in a Class or Object diagram. Omit `value` to let a row's key span both
+columns. Use `value: ""` to retain an empty second cell. The
+`map(id, label, entries)` builder accepts the same rows. Use
+`object-map` to exempt this table from an ordered view rule.
+Run `npm run examples -- object-map`.
+[Map panel example](../examples/object-map.json) · [PlantUML Map table](https://plantuml.com/object-diagram#map-table-or-associative-array)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

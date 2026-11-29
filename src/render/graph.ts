@@ -19,6 +19,7 @@ import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } f
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
+import { drawMapTable, measureMapTable, type MapTableMetrics } from './object-maps.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
@@ -71,6 +72,7 @@ export interface PlacedNode {
   ports: PlacedPort[];
   template?: TemplateMetrics;
   jsonTable?: JsonTableMetrics;
+  mapTable?: MapTableMetrics;
   interfaceOpening?: Point;
   lane?: { readonly columns: boolean; readonly headerSize: number };
   regionArea?: boolean;
@@ -178,7 +180,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
     const heading = (text: string) => ({ text, ...nameStyle });
     const classifier = classifierBlockKinds.has(node.kind);
     const useCase = node.kind === 'actor' || node.kind === 'usecase';
-    const captionLimit = useCase || node.classifierNotation ? 330 : 340;
+    const captionLimit = useCase || node.classifierNotation || node.objectNotation === 'map' ? 330 : 340;
     const styles = classifier && !text.terminal ? classifierTextStyles(node, diagramRules) : undefined;
     const nameText = styles?.['node-header'];
     const stereotypeText = styles?.['node-stereotype'];
@@ -201,6 +203,16 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
         ? measureCaptionRows(caption, captionLimit, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
         : wrapMeasured(caption, node.kind === 'state' ? 330 : 340, text).map(heading)),
     ];
+    if (node.objectNotation === 'map') {
+      for (const constraint of node.constraints) {
+        header.push(...measureCaptionRows(`{${constraint}}`, 330, text).map(row => ({ ...row, underline: false })));
+      }
+      const headerHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 22);
+      const headerWidth = Math.max(0, ...header.map(row => (row.width ?? text.measure(row.text)) + 40));
+      const mapTable = measureMapTable(node.mapEntries ?? [], text, headerWidth, styles?.['node-member']);
+      return { node, header, headerHeight, width: mapTable.width, height: headerHeight + mapTable.height,
+        compartments: [], mapTable };
+    }
     if (node.jsonData) {
       for (const constraint of node.constraints) {
         header.push(...measureCaptionRows(`{${constraint}}`, 340, text).map(row => ({ ...row, underline: false })));
@@ -709,6 +721,7 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
       headerTop += row.height ?? LINE_HEIGHT;
     }
     if (node.jsonTable) drawJsonData(canvas, node, node.jsonTable);
+    if (node.mapTable) drawMapTable(canvas, node, node.mapTable);
     // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted
     // rows inside the same measured compartments used for routing.
     let y = node.y + node.headerHeight;

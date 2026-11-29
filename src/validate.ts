@@ -171,19 +171,35 @@ export function validateModel(input: unknown): ValidationResult {
     // PlantUML Object Diagram, “Display JSON Data on Class or Object
     // diagram”. Display objects own a value tree independently of UML
     // Instances, members and ports. https://plantuml.com/object-diagram
+    if (node.objectNotation && (node.kind !== 'object' || (diagram.type !== 'object' && diagram.type !== 'class')))
+      add('map-owner', `${nodePath}.objectNotation`, 'Map/JSON presentation requires an object data panel in an object, class or state view.');
     if (node.objectNotation === 'json') {
-      if (node.kind !== 'object' || (diagram.type !== 'object' && diagram.type !== 'class'))
-        add('map-owner', `${nodePath}.objectNotation`, 'Map/JSON presentation requires an object data panel in an object, class or state view.');
       if (!node.jsonData)
         add('json-data-required', `${nodePath}.jsonData`, 'JSON presentation requires explicit data.',
           'Use a typed null value for null, or an object/array tree for structured data.');
       if (node.attributes.length || node.operations.length || node.body.length ||
-          node.templateParameters || node.ports.length || regionChildren.has(node.id))
+          node.templateParameters || node.ports.length || node.mapEntries || regionChildren.has(node.id))
         add('json-data-body', nodePath, 'JSON views use an ordered data tree rather than classifier members, child UML elements, map entries, templates or ports.',
           'Put nested data in jsonData; keep UML elements in a separate container.');
     } else if (node.jsonData) {
       add('json-data-owner', `${nodePath}.jsonData`, 'JSON data requires objectNotation json.',
         'Use the json builder or an object with JSON presentation.');
+    }
+    if (node.mapEntries && node.objectNotation !== 'map')
+      add('map-owner', `${nodePath}.mapEntries`, 'Map entries require objectNotation map.');
+    if (node.objectNotation === 'map') {
+      if (node.container)
+        add('container-owner', `${nodePath}.container`, 'A Map panel has its own table scope.',
+          'Place the panel and its related elements in a separate container.');
+      if (node.attributes.length || node.operations.length || node.body.length || node.templateParameters || node.ports.length)
+        add('map-body', nodePath, 'Map panels require keyed entries.',
+          'Put cells in mapEntries. Use separate classifiers for members, templates or ports.');
+      const keys = new Set<string>();
+      for (const [index, { key }] of (node.mapEntries ?? []).entries()) {
+        if (keys.has(key)) add('map-key', `${nodePath}.mapEntries.${index}.key`, 'Map keys must be unique and are case-sensitive.',
+          'Keep one row per exact key.');
+        keys.add(key);
+      }
     }
     if (node.stereotype !== undefined && node.stereotypes !== undefined) {
       add('stereotype-conflict', `nodes.${index}.stereotypes`, 'A node cannot specify both single and ordered stereotype labels.',
