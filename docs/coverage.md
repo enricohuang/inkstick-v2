@@ -269,6 +269,8 @@ sets visual Lifeline placement independently of the authored message directions.
 reads the rank after a participant's name or alias.
 [Sequence participant stereotypes](../examples/sequence-participant-stereotypes.json)
 measure their rendered captions in headers and footboxes with view placement controls.
+[Sequence participant spots](../examples/sequence-participant-spots.json)
+paint a colored one-character marker beside the caption in each header and footbox.
 [Compact participant stereotypes](../examples/sequence-participant-stereotypes-source.ink)
 read ordered `<<name>>` caption groups before rank and owner links.
 [Compact stereotype view controls](../examples/sequence-stereotype-controls-source.ink)

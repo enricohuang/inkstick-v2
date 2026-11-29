@@ -173,8 +173,9 @@ export class Canvas {
     this.parts.push(`<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" fill="${this.backend.ink}"/>`);
   }
 
-  ellipse(center: Point, width: number, height: number, key: string, solidInk = false): void {
-    const paint = this.options(key, { type: 'ellipse', width, height }, { fill: solidInk ? this.backend.ink : defaultNodeBackground, fillStyle: 'solid' });
+  ellipse(center: Point, width: number, height: number, key: string, solidInk = false, fill?: BackgroundPaint): void {
+    const background = fill === undefined ? (solidInk ? this.backend.ink : defaultNodeBackground) : this.paint(fill);
+    const paint = this.options(key, { type: 'ellipse', width, height }, { fill: background, fillStyle: 'solid' });
     this.draw(this.generator.ellipse(center.x, center.y, width, height, paint));
   }
 

@@ -722,6 +722,13 @@ above the participant name by default. Set `view.stereotypePosition` to
 them. Run `npm run examples -- sequence-participant-stereotypes`.
 [Sequence participant stereotypes](../examples/sequence-participant-stereotypes.json) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
 
+Set `spot` on a participant to an object such as
+`{"label":"R","color":"#add1b2"}`. The colored circle appears in each
+header and footbox beside the caption, including on selected pages.
+`view.stereotypes: false` also hides the spot.
+Run `npm run examples -- sequence-participant-spots`.
+[Sequence participant spots](../examples/sequence-participant-spots.json) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
+
 Write `participant Register <<ledger>> <<receiver>>` for stereotype
 captions in compact source. Place the groups before an `order` modifier
 or owner URL. Run `npm run examples -- sequence-participant-stereotypes-source`.

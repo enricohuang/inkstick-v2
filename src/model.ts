@@ -418,6 +418,16 @@ export type GraphDiagram = z.infer<typeof GraphSchema>;
 export type GraphInput = z.input<typeof GraphSchema>;
 export type DiagramOptions = Omit<GraphInput, 'type' | 'nodes' | 'edges'>;
 
+// PlantUML Sequence, “Stereotypes and Spots” describes the single-character
+// marker. Count Unicode code points so a supplementary character also fits.
+// https://plantuml.com/sequence-diagram
+export const SpotSchema = z.strictObject({
+  label: z.string().refine(value => Array.from(value).length === 1, 'A spot contains one character.')
+    .meta({ minLength: 1, maxLength: 1 }),
+  color: ColorSchema,
+});
+export type Spot = z.infer<typeof SpotSchema>;
+
 export const participantKinds = ['participant', 'actor'] as const;
 const sequenceCaptionStyle = z.strictObject({
   text: TextStyleSchema.pick({ alignment: true }).optional(),
@@ -430,6 +440,7 @@ export const ParticipantSchema = z.strictObject({
   kind: z.enum(participantKinds).default('participant'),
   order: z.number().int().min(-2147483647).max(2147483647).optional(),
   stereotypes: z.array(StereotypeSchema).min(1).optional(),
+  spot: SpotSchema.optional(),
   style: sequenceCaptionStyle.optional(),
 });
 export type Participant = z.infer<typeof ParticipantSchema>;

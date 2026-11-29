@@ -120,6 +120,9 @@ export function layoutSequence(diagram: SequenceDiagram, options: RenderOptions 
 }
 
 const stereotypeSize = 15;
+const spotSize = 24;
+const spotCaptionWidth = 30;
+const spotCaptionShift = 15;
 
 function* rowsIn(events: readonly SequenceEvent[]): Generator<Message | SequenceNote> {
   for (const event of events) {
@@ -152,17 +155,23 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   // https://plantuml.com/sequence-diagram
   const participants = visible.some(participant => participant.order !== undefined)
     ? [...visible].sort((first, second) => (first.order ?? 0) - (second.order ?? 0)) : visible;
+  const showStereotypes = diagram.view?.stereotypes !== false;
   const lifelines = participants.map<Lifeline>(participant => {
-    const captions = measureCaptionRows(participant.label ?? participant.id, 220, text);
+    const spot = showStereotypes && participant.spot;
+    // Reserve a column inside the wrap limit as well as the extra measured
+    // width. A long caption can wrap sooner with a visible spot.
+    const captions = measureCaptionRows(participant.label ?? participant.id, spot ? 180 : 220, text);
     const label = captions.map(row => row.text);
     // PlantUML Sequence, “Stereotypes and Spots”. Measure each visible
-    // stereotype at its own size and 210 px wrap width. These rows
+    // stereotype at its own size. These rows
     // reserve space in both the linked header and footbox.
     // https://plantuml.com/sequence-diagram
-    const stereotypes = diagram.view?.stereotypes === false ? []
-      : (participant.stereotypes ?? []).flatMap(value => measureCaptionRows(formatStereotypeLabel(value), 210, text, stereotypeSize, undefined, false));
-    const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + 30),
-      ...stereotypes.map(row => (row.width ?? text.measure(row.text, stereotypeSize)) + 30));
+    const stereotypes = showStereotypes
+      ? (participant.stereotypes ?? []).flatMap(value => measureCaptionRows(formatStereotypeLabel(value), spot ? 180 : 210, text, stereotypeSize, undefined, false))
+      : [];
+    const padding = 30 + (spot ? spotCaptionWidth : 0);
+    const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + padding),
+      ...stereotypes.map(row => (row.width ?? text.measure(row.text, stereotypeSize)) + padding));
     const headerY = firstHeaderY;
     const headerHeight = captionRowsHeight(captions) + captionRowsHeight(stereotypes) +
       (participant.kind === 'actor' ? actorGeometry.labelTop + 6 : 22);
@@ -592,7 +601,9 @@ function captionAnchor(center: number, width: number, alignment: TextAlignment):
   return center;
 }
 
-function participantHeader(canvas: DrawingSurface, line: Lifeline, y: number, key: string, text: TextMetrics): void {
+function participantHeader(
+  canvas: DrawingSurface, line: Lifeline, y: number, key: string, text: TextMetrics, showStereotypes: boolean,
+): void {
   const actor = line.participant.kind === 'actor';
   const area = { x: line.x - line.width / 2, y, width: line.width, height: line.headerHeight };
   // UML 2.5.1 §17.3.4.1 keeps message geometry on the lifeline center.
@@ -602,18 +613,30 @@ function participantHeader(canvas: DrawingSurface, line: Lifeline, y: number, ke
   canvas.link(line.participant.link, () => {
     if (actor) canvas.group('data-sequence-actor="true"', () => drawActor(canvas, line.x, y, key));
     else canvas.rectangle(area.x, y, area.width, area.height, key);
-    let captionTop = y + (actor ? actorGeometry.labelTop : 11);
     const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
     const stereotypes: CaptionRow[] = line.stereotypeRows ?? line.stereotypes?.map(text => ({ text })) ?? [];
+    const captionHeight = captionRowsHeight(rows);
+    const stereotypeHeight = captionRowsHeight(stereotypes);
+    const captionStart = y + (actor ? actorGeometry.labelTop : 11);
+    let captionTop = captionStart;
     let stereotypeTop = y + (actor ? actorGeometry.labelTop : 10);
-    if (line.stereotypePosition === 'bottom') stereotypeTop += captionRowsHeight(rows);
-    else captionTop += captionRowsHeight(stereotypes);
+    if (line.stereotypePosition === 'bottom') stereotypeTop += captionHeight;
+    else captionTop += stereotypeHeight;
+    const spot = showStereotypes ? line.participant.spot : undefined;
+    const center = line.x + (spot ? spotCaptionShift : 0);
     const alignment = line.participant.style?.text?.alignment ?? 'center';
-    const x = alignment === 'center' ? line.x : captionAnchor(line.x,
+    const x = alignment === 'center' ? center : captionAnchor(center,
       Math.max(0, ...rows.map(row => row.width ?? text.measure(row.text))), alignment);
     canvas.withLinkSurface(actor ? undefined : defaultNodeBackground, () => {
+      if (spot) {
+        // Center the spot beside the complete caption block so changing
+        // stereotype placement leaves it aligned. Keep the Lifeline on x.
+        const marker = { x: area.x + 22, y: captionStart + 1 + (captionHeight + stereotypeHeight) / 2 };
+        canvas.ellipse(marker, spotSize, spotSize, `${key}:spot`, false, spot.color);
+        canvas.text(spot.label, marker.x, marker.y - 10, 14);
+      }
       for (const row of stereotypes) {
-        canvas.text(row.text, line.x, stereotypeTop, stereotypeSize);
+        canvas.text(row.text, center, stereotypeTop, stereotypeSize);
         stereotypeTop += row.height ?? LINE_HEIGHT;
       }
       for (const row of rows) {
@@ -752,6 +775,7 @@ export function paintSequence(
 ): void {
   paintDocument(canvas, diagram, document);
   const interactive = diagram.exportOptions?.svg?.interactive === true;
+  const showStereotypes = diagram.view?.stereotypes !== false;
   const initialHeaderY = layout.defaultHeaderY ?? firstHeaderY + headerInset(layout.mainframe);
   canvas.translate(document.body.x, document.body.y, () => {
     if (layout.mainframe) drawSequenceFrame(canvas, layout.mainframe, -1, true);
@@ -801,14 +825,15 @@ export function paintSequence(
         // same measured rows that were selected for the static drawing.
         const follow = interactive ? ` data-svg-header="${y}"${y === initialHeaderY ? ' data-svg-header-initial="true"' : ''}` : '';
         canvas.group(`data-participant="${id}"${follow}`, () =>
-          participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`, text));
+          participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`, text, showStereotypes));
       });
       // PlantUML Sequence, “Removing Foot Boxes”. The footer repeats the
       // visible participant roster. Lifeline strokes and headers follow
       // their own occurrence intervals. https://plantuml.com/sequence-diagram
       if (layout.footboxY !== undefined) {
         const y = layout.footboxY;
-        canvas.group(`data-footbox="${id}"`, () => participantHeader(canvas, line, y, `${id}:footbox`, text));
+        canvas.group(`data-footbox="${id}"`, () =>
+          participantHeader(canvas, line, y, `${id}:footbox`, text, showStereotypes));
       }
     }
     if (layout.destructions?.length) {
