@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "type": "class",
+  "nodes": [
+    { "id": "Intake", "kind": "class", "label": "Intake record" },
+    { "id": "Archive", "kind": "class", "label": "Archive entry" },
+    { "id": "Retention", "kind": "class", "label": "Retention folder" }
+  ],
+  "styleRules": [
+    {
+      "selector": { "target": "edge", "styleClass": "filing" },
+      "style": {
+        "color": "#354759", "width": 4,
+        "strokeGradient": { "kind": "linear-gradient", "from": "#bb2025", "to": "#2b479e", "direction": "horizontal" },
+        "headGradient": { "kind": "linear-gradient", "from": "#2a7947", "to": "#d8a530", "direction": "vertical" }
+      }
+    }
+  ],
+  "edges": [
+    { "id": "file", "from": "Intake", "to": "Archive", "kind": "directed-association",
+      "label": "file the signed release", "layout": { "direction": "right" }, "styleClasses": ["filing"] },
+    { "id": "retain", "from": "Retention", "to": "Archive", "kind": "composition",
+      "label": "retain the archived copy", "styleClasses": ["filing"], "style": { "headGradient": null } }
+  ]
+}

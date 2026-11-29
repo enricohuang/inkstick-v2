@@ -1,4 +1,4 @@
-import type { StrokeStyle } from '../model.js';
+import type { PageBorder } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { drawSocket } from './interface-symbol.js';
@@ -117,7 +117,7 @@ function sliceRoute(points: readonly Point[], from: number, to: number): Point[]
 }
 
 export function drawAssembly(
-  canvas: DrawingSurface, points: readonly Point[], glyph: AssemblyGlyph, key: string, dashed: boolean, pen?: StrokeStyle,
+  canvas: DrawingSurface, points: readonly Point[], glyph: AssemblyGlyph, key: string, dashed: boolean, pen?: PageBorder,
 ): void {
   // The provider's stem stops at the ball while the consumer's stem meets
   // the back of the socket. Leave the intervening gap clear of shaft ink.

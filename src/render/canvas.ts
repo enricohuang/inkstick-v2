@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
 import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
-import { svgBackgroundPaint, type GradientBounds } from './svg-background-paint.js';
+import { gradientBounds, svgBackgroundPaint, type GradientBounds } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { documentPattern } from './document-pattern.js';
@@ -28,16 +28,6 @@ type LinkArea = Point & { width: number; height: number };
 export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'triangle-notched' | 'open' | 'diamond' | 'diamond-filled';
 export type ArrowMarker = Marker | { marker: Marker; half: 'top' | 'bottom' };
 type ArrowPaint = PageBorder & { headGradient?: LinearGradient | null };
-
-function gradientBounds(points: readonly Point[]): GradientBounds {
-  const xs = points.map(({ x }) => x), ys = points.map(({ y }) => y);
-  const left = Math.min(...xs), top = Math.min(...ys);
-  const width = Math.max(...xs) - left, height = Math.max(...ys) - top;
-  // SVG 2 §14.2.2.1 needs a usable vector even for a flat connector.
-  const wide = Math.max(1, width), high = Math.max(1, height);
-  return { x: left - (wide - width) / 2, y: top - (high - height) / 2, width: wide, height: high };
-}
-
 
 const rough = createRequire(import.meta.url)('roughjs') as { generator(): RoughGenerator };
 export const defaultPageBackground = '#fcfaf5';

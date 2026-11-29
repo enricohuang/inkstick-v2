@@ -80,6 +80,9 @@ Compact Class source supports flat and nested `skinparam` font names for those r
 [Graph relationship paint](../examples/graph-relationship-style.json) applies
 scalar shaft colors, widths and patterns from inline appearance or reusable
 class and ID rules. Caption typography uses the same ordered selection.
+[Graph relationship gradients](../examples/graph-relationship-gradients.json)
+give canonical shafts and marker glyphs independent paint servers and retain
+their route geometry and relationship direction.
 They also accept [compact arrow font declarations](../examples/registered-font-relationship.ink).
 
 PNG is available for each family in the table. SVG is the source scene for PNG,

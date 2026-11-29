@@ -313,8 +313,9 @@ export const StyleSchema = FrameStyleSchema.extend({
 }).meta({ id: 'Style' });
 export type Style = z.infer<typeof StyleSchema>;
 const sequenceDurationStyle = StyleSchema.omit({ strokeGradient: true, padding: true, margin: true });
-const relationshipStroke = StrokeStyleSchema.extend({
+const relationshipStroke = PageBorderSchema.extend({
   hidden: z.boolean().optional(),
+  headGradient: LinearGradientSchema.nullable().optional(),
   text: TextStyleSchema.optional(),
 });
 const sequenceMessageStyle = PageBorderSchema.extend({

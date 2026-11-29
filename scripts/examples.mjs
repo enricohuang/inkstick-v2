@@ -76,6 +76,7 @@ const exampleEntries = [
   ['registered-font-relationship-source', registeredRelationshipSourceExample],
   ['registered-font-relationship-fallback', 'registered-font-relationship.ink'],
   ['graph-relationship-style', 'graph-relationship-style.json'],
+  ['graph-relationship-gradients', 'graph-relationship-gradients.json'],
   ['registered-font-port', registeredPortExample],
   ['registered-font-classifier-source', registeredClassifierSourceExample],
   ['registered-font-classifier-fallback', 'registered-font-classifier.ink'],

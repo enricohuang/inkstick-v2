@@ -16,6 +16,16 @@ export interface GradientBounds {
   height: number;
 }
 
+export function gradientBounds(points: readonly { x: number; y: number }[]): GradientBounds {
+  const xs = points.map(({ x }) => x), ys = points.map(({ y }) => y);
+  const left = Math.min(...xs), top = Math.min(...ys);
+  const width = Math.max(...xs) - left, height = Math.max(...ys) - top;
+  // SVG 2 §14.2.2.1 needs a usable vector even for a flat connector.
+  const wide = Math.max(1, width), high = Math.max(1, height);
+  return { x: left - (wide - width) / 2, y: top - (high - height) / 2, width: wide, height: high };
+}
+
+
 function stop(color: string, offset: number): string {
   // CSS Color 4 §5.2 and SVG 2 §14.2.4. Carry alpha separately so
   // independent SVG consumers agree on stop color and opacity.

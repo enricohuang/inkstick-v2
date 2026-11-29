@@ -1,4 +1,4 @@
-import type { DiagramEdge, DiagramNode, RelationKind, StrokeStyle } from '../model.js';
+import type { DiagramEdge, DiagramNode, RelationKind } from '../model.js';
 import type { Marker } from './canvas.js';
 import type { RendererName } from './backend.js';
 
@@ -43,7 +43,7 @@ export function edgeNotation(edge: DiagramEdge): EdgeNotation {
 /** Authored width and dash arrays use logical units. Excalidraw's
  * pinned shape-options adapter supplies its own default dashed pen.
  * See the source and license in ./vendor/excalidraw.ts. */
-export function edgeShaftPaint(style: StrokeStyle | undefined, renderer: RendererName): StrokeStyle | undefined {
+export function edgeShaftPaint(style: DiagramEdge['style'], renderer: RendererName): DiagramEdge['style'] {
   if (!style || style.width !== undefined) return style;
   if (style.line === 'bold') return { ...style, width: 4 };
   if (renderer === 'inkstick' && (style.dash?.some(length => length > 0) || style.line === 'dashed' || style.line === 'dotted'))

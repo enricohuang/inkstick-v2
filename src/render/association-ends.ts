@@ -1,8 +1,9 @@
-import type { DiagramEdge, RelationshipEndLabels, StrokeStyle, TextStyle } from '../model.js';
+import type { DiagramEdge, RelationshipEndLabels, TextStyle } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedEdgeLabel, PlacedNode } from './graph.js';
 import { LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { measureStyledCaption, styledCaptionExtent } from './styled-caption.js';
+import { gradientBounds } from './svg-background-paint.js';
 
 export const associationEnds = ['source', 'target'] as const;
 export type AssociationEnd = typeof associationEnds[number];
@@ -64,7 +65,7 @@ export function drawAssociationTerminals(
   points: readonly Point[],
   key: string,
   dashed: boolean,
-  pen?: StrokeStyle,
+  pen?: DiagramEdge['style'],
 ): void {
   const route = points.filter((point, index) =>
     index === 0 || point.x !== points[index - 1]!.x || point.y !== points[index - 1]!.y);
@@ -72,8 +73,10 @@ export function drawAssociationTerminals(
   const source = terminalGeometry(adornments.source, route, route.length === 2)!;
   const target = terminalGeometry(adornments.target, [...route].reverse(), route.length === 2)!;
   canvas.line([source.shaftStart, ...route.slice(1, -1), target.shaftStart], key, dashed, pen);
-  const mark = pen?.color === undefined && pen?.roughness === undefined ? undefined :
-    { color: pen?.color, roughness: pen?.roughness };
+  const head = pen?.headGradient === undefined ? pen?.strokeGradient : pen.headGradient;
+  const mark = !head && pen?.color === undefined && pen?.roughness === undefined ? undefined : {
+    color: pen?.color, roughness: pen?.roughness, strokeGradient: head,
+  };
   for (const [end, geometry] of [['source', source], ['target', target]] as const) {
     const terminal = adornments[end];
     if (!terminal) continue;
@@ -82,7 +85,9 @@ export function drawAssociationTerminals(
     if (terminal.wholePart) {
       canvas.group(`data-association-mark="${end}" data-mark="${associationMarker(terminal)}"`, () => {
         const diamond = [tip, paint(12, 7), paint(24), paint(12, -7)];
-        canvas.outline(diamond, endKey + ':diamond', terminal.wholePart === 'composition', mark);
+        const filled = terminal.wholePart === 'composition';
+        const style = mark && { ...mark, ...(filled && { background: head ?? pen?.color }) };
+        canvas.outline(diamond, endKey + ':diamond', filled, style, head ? gradientBounds(diamond) : undefined);
       });
     }
 

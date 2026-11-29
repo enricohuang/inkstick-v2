@@ -76,6 +76,12 @@ relationships. Inline paint applies after the rule cascade.
 Run `npm run examples -- graph-relationship-style`.
 [Relationship stroke and caption example](../examples/graph-relationship-style.json)
 
+Use `style.strokeGradient` to paint a relationship shaft with two colors.
+The endpoint glyphs inherit the shaft gradient. Use `style.headGradient`
+for independent glyph paint or pass `null` to select the scalar color.
+Run `npm run examples -- graph-relationship-gradients`.
+[Graph relationship gradients](../examples/graph-relationship-gradients.json) · [SVG 2 linear gradients](https://www.w3.org/TR/SVG2/pservers.html#LinearGradients)
+
 Use `type: "object"` with `kind: "object"` nodes for Object diagrams.
 Give the instance a stable ID and optional label such as `cart : Cart`.
 Write slot captions in `attributes` and connect ordinary instances by `link`.
