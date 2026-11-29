@@ -236,6 +236,7 @@ const exampleEntries = [
   ['source-participant-background', 'source-participant-background.ink'],
   ['canonical-participant-header', 'canonical-participant-header.json'],
   ['source-participant-header', 'source-participant-header.ink'],
+  ['source-participant-underline', 'source-participant-underline.ink'],
   ['sequence-branches', 'sequence-branches.ink'],
   ['sequence-references', 'sequence-references.ink'],
   ['sequence-boundaries', 'sequence-boundaries.ink'],

@@ -1714,6 +1714,11 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   const order = [...participantOrder];
   reorderIndexedLocations(sourceMap, 'participants', order);
   const participants = order.map(index => nodes[index]!);
+  const underline = pageStyles.participantUnderlineAt;
+  if (underline) participants.forEach((participant, index) => {
+    participant.headerUnderline = true;
+    sourceMap['participants.' + index + '.headerUnderline'] = underline;
+  });
   // PlantUML Sequence, "Note over all participants", includes identities
   // introduced after the note and retains the final displayed order.
   // https://plantuml.com/sequence-diagram

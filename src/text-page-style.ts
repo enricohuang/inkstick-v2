@@ -34,7 +34,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome|sequenceparticipant)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -63,7 +63,7 @@ const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope}
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*)?\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const graphSkinSubgroup = /^(class(?:attribute|stereotype)?|attribute|stereotype|arrow|state|usecase|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$/i;
+const graphSkinSubgroup = /^(class(?:attribute|stereotype)?|attribute|stereotype|arrow|state|usecase|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$/i;
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 type ArrowWidthDeclaration = { width: number; origin: SourceLocation; families: readonly DiagramType[]; stereotypes?: string[] };
@@ -184,6 +184,7 @@ export class TextPageStyles {
   private readonly linkOptions: HyperlinkOptions = {};
   private theme?: string;
   private colorMode?: ColorMode;
+  private participantUnderline?: { enabled: boolean; location: SourceLocation };
   private stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
   private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
   private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
@@ -196,6 +197,10 @@ export class TextPageStyles {
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
     private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean } = {}) {
     this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
+  }
+
+  get participantUnderlineAt(): SourceLocation | undefined {
+    return this.participantUnderline?.enabled ? this.participantUnderline.location : undefined;
   }
 
   /** PlantUML “Specific SkinParameter for Link”, topurl. The compact
@@ -403,7 +408,7 @@ export class TextPageStyles {
     if (!value) {
       const message = 'A skinparam property needs a value; blocks need separate closing lines.';
       if (key === 'defaultfontname') this.error = this.missingFont(location);
-      else if (key === 'guillemet') this.error = this.syntax(message, location,
+      else if (key === 'guillemet' || key === 'sequenceparticipant') this.error = this.syntax(message, location,
         'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
       else this.error = this.syntax(message, valueLocation);
       return true;
@@ -623,6 +628,10 @@ export class TextPageStyles {
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
+    if (key === 'sequenceparticipant') {
+      this.assignParticipantUnderline(value, valueLocation, qualified);
+      return true;
+    }
     if (key.endsWith('monochrome')) {
       if (key !== 'monochrome' || qualified) {
         this.warning('Qualified monochrome has no native paint effect.', location,
@@ -673,6 +682,22 @@ export class TextPageStyles {
       return this.border.readGlobalProperty(key, value, valueLocation, qualified);
     }
     return true;
+  }
+
+  /** PlantUML Sequence, “Skinparam”, demonstrates sequenceParticipant
+   * underline. The final global declaration controls captions throughout
+   * the Interaction. A qualifier has no effect and cannot reset it.
+   * https://plantuml.com/sequence-diagram#skinparam */
+  private assignParticipantUnderline(value: string, at: SourceLocation, qualified: boolean): void {
+    if (qualified) {
+      this.warning('Qualified sequenceParticipant has no native underline effect.', at,
+        'Use the global skinparam sequenceParticipant underline.');
+      return;
+    }
+    const enabled = /^underline$/i.test(value);
+    this.participantUnderline = { enabled, location: at };
+    if (!enabled) this.warning('This sequenceParticipant value disables global header underlining.', at,
+      'Use the unquoted value underline to enable the decoration.');
   }
 
   /** PlantUML “Skinparam”, Changing colors and fonts. Route legacy
@@ -873,7 +898,7 @@ export class TextPageStyles {
       const nested = !role && (svgSubgroup.exec(entry) ?? graphSkinSubgroup.exec(entry));
       if (nested) {
         const prefix = group.prefix + nested[1]!.toLowerCase();
-        if (/^(?:class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|delay|lifeline))$/.test(prefix) ||
+        if (/^(?:class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|delay|lifeline)?)$/.test(prefix) ||
           [...svgSkinNames, ...linkSkinNames].some(key => key.startsWith(prefix))) {
           groups.push({ prefix, stereotype: group.stereotype ?? nested[2] });
           continue;
@@ -886,7 +911,9 @@ export class TextPageStyles {
       }
       const key = group.prefix + property[1]!.toLowerCase(), value = property[3]!;
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
-      if (responseCaptionKey.test(key)) {
+      if (!role && key === 'sequenceparticipant') {
+        this.assignParticipantUnderline(value, at, (group.stereotype ?? property[2]) !== undefined);
+      } else if (responseCaptionKey.test(key)) {
         this.assignResponseCaption(value, origin, true);
       } else if (key === 'sequencemessagealign') {
         this.assignMessageAlignment(value, at, 'legacy', (group.stereotype ?? property[2]) !== undefined);
@@ -924,6 +951,10 @@ export class TextPageStyles {
   } {
     const border = this.border.finish();
     this.error = this.border.error;
+    if (type !== 'sequence' && this.participantUnderline) {
+      this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
+        'Use Sequence source, or canonical Participant.headerUnderline for individual captions.');
+    }
     if (!this.error) this.checkFontSizes(type, annotations);
     // Compact wrap defaults are collected in their own source order
     // and lower after the ordinary text and frame declarations.

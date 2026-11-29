@@ -1958,6 +1958,13 @@ can precede the opening bracket. Run
 `npm run examples -- source-participant-header`.
 [Cargo seal review](../examples/source-participant-header.ink) · [PlantUML multiline participants](https://plantuml.com/sequence-diagram#declaring-participant-on-multiline)
 
+Use `skinparam sequenceParticipant underline` to underline participant
+captions, including inferred participants and footboxes. The last global
+value applies across the whole Sequence. Set `Participant underline`
+inside a multiline `skinparam sequence` block for the same result.
+Run `npm run examples -- source-participant-underline`.
+[Cold storage handoff](../examples/source-participant-underline.ink) · [PlantUML Sequence Skinparam](https://plantuml.com/sequence-diagram#skinparam)
+
 Use `"kind": "collections"` for a Sequence participant drawn as two
 layered record cards. The participant has one Lifeline and uses the same
 IDs, links and page controls as other participants.
