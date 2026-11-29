@@ -491,6 +491,8 @@ places each measured caption relative to the shaft and aligns its lines separate
 sets shared physical or end-relative placement with per-message overrides.
 [Sequence message style rules](../examples/sequence-message-rules.json)
 resolve rules for placement, measured typography and scalar shaft paint.
+[Compact Sequence alignment](../examples/sequence-caption-alignment-source.ink)
+lowers legacy and arrow CSS alignment to located message rules.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

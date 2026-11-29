@@ -1073,6 +1073,13 @@ Match rules before measuring the caption, then apply the message’s inline styl
 Run `npm run examples -- sequence-message-rules`.
 [Sequence message style rules](../examples/sequence-message-rules.json) · [PlantUML style cascade](https://plantuml.com/style-evolution)
 
+Use `skinparam sequenceMessageAlign left`, `center`, `right` or `direction`
+for compact Sequence captions. `direction` follows the sending end.
+Arrow CSS `HorizontalAlignment reverseDirection` follows the receiving end.
+The legacy `reverseDirection` value falls back to left with a warning.
+Run `npm run examples -- sequence-caption-alignment-source`.
+[Compact Sequence alignment](../examples/sequence-caption-alignment-source.ink) · [PlantUML Skinparam text alignment](https://plantuml.com/skinparam)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

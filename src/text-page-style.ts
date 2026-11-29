@@ -39,6 +39,7 @@ const delaySkinKey = /^(sequence)?delay(fontcolor|fontsize|fontstyle|fontname)$/
 const flatSequenceSkin = /^skinparam(?:locked)?\s+((?:sequence)?(?:divider|lifeline|delay)[a-z]+)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const responseCaptionSkin = /^skinparam(?:locked)?\s+((?:sequence)?responsemessagebelowarrow)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/i;
 const responseCaptionKey = /^(?:sequence)?responsemessagebelowarrow$/;
+const messageAlignmentSkin = /^skinparam(?:locked)?\s+(sequencemessagealign|messagealign|sequencereferencealign)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
 const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|lifeline|delay)?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
@@ -130,7 +131,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 
 export const isPageStyleDirective = (statement: string): boolean =>
   declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
-  flatGraphFont.test(statement) || responseCaptionSkin.test(statement) ||
+  flatGraphFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -259,6 +260,16 @@ export class TextPageStyles {
       else this.assignResponseCaption(value, location, Boolean(captionPolicy[2]) || captionPolicy[1]!.toLowerCase().startsWith('sequence'));
       return true;
     }
+    const messageAlignment = messageAlignmentSkin.exec(statement);
+    if (messageAlignment) {
+      const key = messageAlignment[1]!.toLowerCase(), value = messageAlignment[3];
+      if (!value) this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location,
+        'Write skinparam sequenceMessageAlign left, center, right or direction.');
+      else if (key !== 'sequencemessagealign') this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
+      else this.assignMessageAlignment(value, { ...location, column: location.column + messageAlignment.indices![3]![0] },
+        'legacy', messageAlignment[2] !== undefined);
+      return true;
+    }
     const sequenceStyle = flatSequenceSkin.exec(statement);
     if (sequenceStyle) {
       const key = sequenceStyle[1]!.toLowerCase();
@@ -312,6 +323,27 @@ export class TextPageStyles {
       this.responseCaptionBelowAt = value.toLowerCase() === 'true' ? location : undefined;
       if (!/^(true|false)$/i.test(value)) this.warning('This ResponseMessageBelowArrow value selects the native false fallback.', location);
     }
+  }
+
+  /** PlantUML Skinparam “Text Alignment” and Language Reference Guide
+   * 1.2025.0 §1.6 describe the physical sides and direction choices.
+   * In the pinned native renderer the legacy reverseDirection spelling
+   * falls back to left. Arrow CSS uses it to select the receiving side.
+   * https://plantuml.com/skinparam */
+  private assignMessageAlignment(value: string, location: SourceLocation, dialect: 'legacy' | 'css', qualified = false): void {
+    if (qualified) {
+      this.warning('Qualified sequencemessagealign has no native alignment effect.', location);
+      return;
+    }
+    const token = value.toLowerCase();
+    const alignment = token === 'right' || token === 'center' ? token : 'left';
+    const messageLabelAlignment = token === 'direction' ? 'source' : token === 'reversedirection' && dialect === 'css' ? 'target' : alignment;
+    if (token === 'reversedirection' && dialect === 'legacy')
+      this.warning('The pinned native message-alignment skin parameter uses the left fallback for reverseDirection.', location);
+    else if (!['left', 'center', 'right', 'direction', 'reversedirection'].includes(token))
+      this.warning('This alignment value selects the native left fallback on lenient text consumers.', location);
+    this.recordSequenceStyle({ selector: { target: 'message', diagram: 'sequence', cascade: 'source-order' },
+      style: { text: { alignment }, messageLabelAlignment } }, location, location);
   }
 
   /** PlantUML SVG, “Specific Skin Parameters for SVG”. Dimension style
@@ -606,6 +638,8 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (responseCaptionKey.test(key)) {
         this.assignResponseCaption(value, origin, true);
+      } else if (key === 'sequencemessagealign') {
+        this.assignMessageAlignment(value, at, 'legacy', (group.stereotype ?? property[2]) !== undefined);
       } else if (role) {
         this.assignLegacyAnnotationProperty(role, key, value, origin, at, (match[2] ?? property[2])?.trim());
       } else {
@@ -676,6 +710,11 @@ export class TextPageStyles {
     if (responseCaptionKey.test(field)) {
       this.warning('CSS ResponseMessageBelowArrow has no native caption effect.', { ...location, column: declarationColumn });
       return;
+    }
+    if (this.options.sequence && field === 'horizontalalignment' && names.every(name =>
+      ['root', 'element', 'sequencediagram', 'arrow'].includes(name))) {
+      this.assignMessageAlignment(value, { ...location, column: declarationColumn }, 'css');
+      if (role === 'arrow') return;
     }
     const sequenceRole = names.find((name): name is SequenceCssRole => sequenceCssRoles.some(role => role === name));
     const sequenceScope = sequenceRole && cssPartScope(scopes, sequenceRole);
