@@ -418,6 +418,8 @@ select canonical create and destroy kinds with semantic arrow direction.
 add a lifecycle to regular arrows and handle externally bound messages.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
+[Left-facing compact self messages](../examples/sequence-left-self-messages.ink)
+select the left loop only when both endpoint names resolve to one Lifeline.
 
 [Image maps](image-maps.md) expose measured inline links and passive tooltips
 as rectangular HTML areas. The SDK can return the matching PNG and map.

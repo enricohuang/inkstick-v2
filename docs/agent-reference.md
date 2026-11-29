@@ -644,6 +644,11 @@ builders accept the same field in the fourth argument to `.message()`.
 Run `npm run examples -- sequence-self-loop-sides`.
 [Sequence self loop geometry](../examples/sequence-self-loop-sides.json) · [OMG UML 2.5.1, §17.4.4.1](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Sequence, Message to Self](https://plantuml.com/sequence-diagram)
 
+Write `Register <- Register` in compact source for a left-facing self
+message. For `Register <-- Register`, the loop also retains the dashed
+reply. Run `npm run examples -- sequence-left-self-messages`.
+[Left-facing compact self messages](../examples/sequence-left-self-messages.ink) · [PlantUML Sequence, Message to Self](https://plantuml.com/sequence-diagram)
+
 ### Sequence frames
 
 Put each CombinedFragment operand in a separate `operands` entry with its

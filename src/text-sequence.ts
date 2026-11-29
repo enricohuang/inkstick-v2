@@ -810,6 +810,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const alignment = messageLabel?.alignment;
       const from = reverse ? right : left;
       const to = reverse ? left : right;
+      // PlantUML Sequence, “Message to Self”. Resolve both identities
+      // before interpreting the left-facing spelling as a left loop.
+      // https://plantuml.com/sequence-diagram
+      const leftLoop = reverse && typeof from === 'string' && from === to;
       // PlantUML Sequence, “Shortcut syntax for activation, deactivation,
       // creation”. When the receiver is outside the view, !! ends the
       // known sender after the outgoing message. A boundary ** warns.
@@ -860,12 +864,14 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         // UML 2.5.1 §17.4.4.1 ties creation to the receiving MessageEnd.
         // Keep the compact arrow style independent of the lifetime change.
         ...(lifecycle && { lifecycle }),
+        ...(leftLoop && { selfLoopSide: 'left' as const }),
         ...(messageLink && { link: messageLink.link }),
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
         ...(alignment && { style: { text: { alignment: alignment.value } } }),
       }, location);
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
+      if (leftLoop) sourceMap[`${key}.selfLoopSide`] = messageAt(arrowColumns![0]);
       const lifecycleAt = creation?.location ?? shortcutAt;
       if (lifecycle && lifecycleAt) sourceMap[`${key}.lifecycle`] = lifecycleAt;
       if (shortcutAt) sourceMap[`${key}.shortcuts`] = shortcutAt;
