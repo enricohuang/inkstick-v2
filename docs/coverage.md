@@ -123,6 +123,8 @@ shows quoted aliases and nested scopes with a graphical link.
 show structural Action, Process, Hexagon, and typed Deployment Nodes.
 [Polygonal description source](../examples/polygonal-description-source.ink)
 shows named stencils and a nested ExecutionEnvironment declaration.
+[Curved description stencils](../examples/curved-description-stencils.json)
+show Cloud and Queue with measured prose, nesting and route reception.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

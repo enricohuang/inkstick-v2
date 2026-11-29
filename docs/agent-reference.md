@@ -215,6 +215,12 @@ its typed Device or `<<executionEnvironment>>` role and uses
 the measured Node stencil. Run `npm run examples -- polygonal-description-source`.
 [Polygonal source example](../examples/polygonal-description-source.ink) · [PlantUML Declaring element](https://plantuml.com/deployment-diagram)
 
+Use `descriptionShape` values `cloud` and `queue` for nestable
+visual groups with curved boundaries. Their connectors meet the measured
+outline and their contents retain their own identities. Run
+`npm run examples -- curved-description-stencils`.
+[Curved stencils example](../examples/curved-description-stencils.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

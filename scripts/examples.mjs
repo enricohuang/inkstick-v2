@@ -163,6 +163,7 @@ const exampleEntries = [
   ['folded-description-source', 'folded-description-source.ink'],
   ['polygonal-description-stencils', 'polygonal-description-stencils.json'],
   ['polygonal-description-source', 'polygonal-description-source.ink'],
+  ['curved-description-stencils', 'curved-description-stencils.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
   ['graph-explicit-directions', 'graph-explicit-directions.ink'],
   ['graph-painted-directions', 'graph-painted-directions.ink'],

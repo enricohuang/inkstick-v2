@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "type": "package",
+  "seed": 47,
+  "nodes": [
+    { "id": "network", "kind": "group", "descriptionShape": "cloud", "label": "Document network",
+      "descriptionSections": [{ "separator": "solid", "rows": ["Verify the receipt before sending"] }],
+      "style": { "background": "#d9e7f3", "fill": "dots" } },
+    { "id": "batch", "kind": "package", "label": "Verified documents", "parent": "network" },
+    { "id": "outbox", "kind": "group", "descriptionShape": "queue", "label": "Review outbox",
+      "style": { "background": "#eddfc9" } },
+    { "id": "archive", "kind": "package", "label": "Records archive" }
+  ],
+  "edges": [
+    { "from": "network", "to": "outbox", "kind": "view-connection", "label": "submit the approved batch",
+      "navigation": "target", "layout": { "direction": "right" } },
+    { "from": "outbox", "to": "archive", "kind": "view-connection", "label": "deliver the records",
+      "navigation": "target", "layout": { "direction": "right" } }
+  ]
+}

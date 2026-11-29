@@ -8,7 +8,7 @@ import { formatStereotypeLabel } from './stereotype-label.js';
 import { drawStyledCaption } from './styled-caption.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 
-const proseInset = (shape: DescriptionShape) => ['action', 'hexagon', 'process'].includes(shape) ? 36 : descriptionInset;
+const proseInset = (shape: DescriptionShape) => ['action', 'cloud', 'hexagon', 'process'].includes(shape) ? 36 : descriptionInset;
 
 export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionShape, text: TextMetrics,
   delimiters: GraphDiagram['stereotypeDelimiters']) {
@@ -28,7 +28,8 @@ export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionS
     (style === 'uml1' ? componentGutter : 0);
   // An explicitly empty scope has the same header and interior
   // clearance as a scope whose children are placed by graph layout.
-  const height = Math.max(72, headerHeight + (prose?.height ?? 0) + (node.container ? 50 : 8));
+  const clearance = node.container ? 50 : shape === 'cloud' ? 18 : 8;
+  const height = Math.max(72, headerHeight + (prose?.height ?? 0) + clearance);
   return { node, header, width, height, headerHeight, compartments: [], descriptionTop: top,
     ...(shape === 'frame' && { descriptionTab: Math.max(70, headerWidth + 28) }),
     ...(prose && { descriptionProse: prose }) };
@@ -69,6 +70,15 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
             canvas.line([shoulder, { x: shoulder.x, y: y + height }], node.id + ':side');
           });
         }
+        return;
+      case 'cloud':
+        canvas.outline(cloudOutline(placed), node.id, false, paint, placed);
+        return;
+      case 'queue':
+        canvas.outline(queueOutline(placed), node.id, false, paint, placed);
+        canvas.group('data-description-queue-cap="true"', () => canvas.ellipse({
+          x: x + width - queueCap, y: y + height / 2,
+        }, 2 * queueCap, height, node.id + ':cap', false, { fill: 'none' }));
         return;
       case 'frame':
       case 'rectangle': canvas.rectangle(x, y, width, height, node.id, false, paint);
@@ -153,6 +163,61 @@ function angledOutline(shape: AngledShape, { x, y, width, height }: Rectangle): 
   return outline;
 }
 
+/** PlantUML Deployment “Declaring element” treats Cloud and Queue as
+ * nestable stencils. The sampled contour also drives route reception,
+ * which keeps links on the rounded hull at a noncentral offset.
+ * https://plantuml.com/deployment-diagram */
+function cloudOutline({ x, y, width, height }: Rectangle): Point[] {
+  const outline: Point[] = [];
+  const corner = 20, lobe = 5;
+  const right = x + width, bottom = y + height;
+  const span = (from: Point, to: Point, outward: Point) => {
+    const count = Math.max(2, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 24));
+    const samples = count * 8;
+    for (let sample = 0; sample < samples; sample++) {
+      const fraction = sample / samples;
+      const offset = lobe * Math.sin(Math.PI * (sample % 8) / 8);
+      outline.push({
+        x: from.x + fraction * (to.x - from.x) + outward.x * offset,
+        y: from.y + fraction * (to.y - from.y) + outward.y * offset,
+      });
+    }
+  };
+  const turning = (cx: number, cy: number, start: number) => {
+    for (let sample = 0; sample < 8; sample++) {
+      const angle = start + sample * Math.PI / 16;
+      outline.push({ x: cx + corner * Math.cos(angle), y: cy + corner * Math.sin(angle) });
+    }
+  };
+  span({ x: x + corner, y: y + lobe }, { x: right - corner, y: y + lobe }, { x: 0, y: -1 });
+  turning(right - corner, y + corner, 3 * Math.PI / 2);
+  span({ x: right - lobe, y: y + corner }, { x: right - lobe, y: bottom - corner }, { x: 1, y: 0 });
+  turning(right - corner, bottom - corner, 0);
+  span({ x: right - corner, y: bottom - lobe }, { x: x + corner, y: bottom - lobe }, { x: 0, y: 1 });
+  turning(x + corner, bottom - corner, Math.PI / 2);
+  span({ x: x + lobe, y: bottom - corner }, { x: x + lobe, y: y + corner }, { x: -1, y: 0 });
+  turning(x + corner, y + corner, Math.PI);
+  return outline;
+}
+
+const queueCap = 12;
+
+function queueOutline({ x, y, width, height }: Rectangle): Point[] {
+  const outline: Point[] = [];
+  const steps = 64, right = x + width;
+  const cap = (xCenter: number, sign: number, top: number) => {
+    for (let sample = 0; sample <= steps; sample++) {
+      const fraction = sample / steps;
+      const progression = fraction * fraction * (3 - 2 * fraction);
+      const bulge = 4 * queueCap * fraction * (1 - fraction);
+      outline.push({ x: xCenter + sign * bulge, y: top + sign * height * progression });
+    }
+  };
+  cap(right - queueCap, 1, y);
+  cap(x + queueCap, -1, y + height);
+  return outline;
+}
+
 export function fitDescriptionEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
   const outlines = new Map<string, Point[]>();
   for (const node of nodes) {
@@ -161,6 +226,8 @@ export function fitDescriptionEnds(nodes: readonly PlacedNode[], edges: readonly
       outlines.set(node.node.id, foldedOutline(shape, node).outline);
     else if (shape === 'action' || shape === 'hexagon' || shape === 'node' || shape === 'process')
       outlines.set(node.node.id, angledOutline(shape, node));
+    else if (shape === 'cloud' || shape === 'queue')
+      outlines.set(node.node.id, shape === 'cloud' ? cloudOutline(node) : queueOutline(node));
   }
   if (!outlines.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {

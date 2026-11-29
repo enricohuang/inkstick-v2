@@ -1,8 +1,8 @@
 import type { NodeKind } from './model.js';
 
 export const descriptionShapes = [
-  'action', 'agent', 'artifact', 'card', 'component', 'file', 'folder', 'frame',
-  'hexagon', 'label', 'node', 'package', 'process', 'rectangle',
+  'action', 'agent', 'artifact', 'card', 'cloud', 'component', 'file', 'folder', 'frame',
+  'hexagon', 'label', 'node', 'package', 'process', 'queue', 'rectangle',
 ] as const;
 export type DescriptionShape = typeof descriptionShapes[number];
 
@@ -21,6 +21,7 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   agent: { keyword: 'agent', kind: 'group', nestable: false },
   artifact: { keyword: 'artifact', kind: 'artifact', nestable: true },
   card: { keyword: 'card', kind: 'group', nestable: true },
+  cloud: { keyword: 'cloud', kind: 'group', nestable: true },
   component: { keyword: 'component', kind: 'component', nestable: true },
   file: { keyword: 'file', kind: 'group', nestable: true },
   folder: { keyword: 'folder', kind: 'group', nestable: true },
@@ -30,5 +31,6 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   node: { keyword: 'node', kind: 'device', nestable: true },
   package: { keyword: 'package', kind: 'package', nestable: true },
   process: { keyword: 'process', kind: 'group', nestable: true },
+  queue: { keyword: 'queue', kind: 'group', nestable: true },
   rectangle: { keyword: 'rectangle', kind: 'group', nestable: true },
 };

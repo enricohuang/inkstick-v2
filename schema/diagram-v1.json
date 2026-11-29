@@ -329,6 +329,7 @@
                   "agent",
                   "artifact",
                   "card",
+                  "cloud",
                   "component",
                   "file",
                   "folder",
@@ -338,6 +339,7 @@
                   "node",
                   "package",
                   "process",
+                  "queue",
                   "rectangle"
                 ]
               },

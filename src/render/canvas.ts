@@ -84,6 +84,20 @@ export class Canvas {
     }
   }
 
+  /** SVG 2 §14.3. The closed face limits a deterministic dot tile.
+   * Rough.js places its dot fill with global randomness, so it cannot
+   * supply the seeded pattern for these outlines.
+   * https://www.w3.org/TR/SVG2/pservers.html#Patterns */
+  private drawDottedFill(drawing: Drawable, key: string, ink: string, width: number, origin: Point): void {
+    const base = { ...drawing, sets: drawing.sets.filter(set => set.type === 'fillPath') };
+    this.draw(base);
+    const dots = documentPattern('dots', seedHash(key + ':pattern', this.seed), ink, width, origin.x, origin.y);
+    this.paintDefinitions.add(dots.definition);
+    const aperture = this.generator.toPaths(base)[0];
+    if (aperture) this.parts.push(`<path d="${aperture.d}" fill="${dots.fill}"/>`);
+    this.draw({ ...drawing, sets: drawing.sets.filter(set => set.type !== 'fillPath') });
+  }
+
   group(attributes: string, draw: () => void, link?: Hyperlink, area?: LinkArea): void {
     this.parts.push(`<g ${attributes}>`);
     this.link(link, draw, area);
@@ -214,22 +228,17 @@ export class Canvas {
     // SVG 2 §§13.4–13.5 and 14.3. Reuse the ball aperture for the
     // seeded pattern, between the base fill and the outline.
     // https://www.w3.org/TR/SVG2/pservers.html#Patterns
-    const base = { ...drawing, sets: drawing.sets.filter(set => set.type === 'fillPath') };
-    this.draw(base);
     const ink = typeof paint.stroke === 'string' ? this.paint(paint.stroke) : this.backend.ink;
     const { hatch } = documentFramePaint({ color: ink, background, fill: pattern }, false, this.backend.id);
     if (pattern === 'dots') {
-      const dots = documentPattern(pattern, seedHash(key + ':pattern', this.seed), hatch!.ink, hatch!.width,
-        center.x - width / 2, center.y - height / 2);
-      this.paintDefinitions.add(dots.definition);
-      const aperture = this.generator.toPaths(base)[0];
-      if (aperture) this.parts.push(`<path d="${aperture.d}" fill="${dots.fill}"/>`);
-    } else {
-      this.draw(this.generator.ellipse(center.x, center.y, width, height, {
-        ...options, stroke: 'none', fill: hatch!.ink, fillStyle: pattern,
-        fillWeight: hatch!.width, seed: seedHash(key + ':pattern', this.seed),
-      }));
+      this.drawDottedFill(drawing, key, hatch!.ink, hatch!.width, { x: center.x - width / 2, y: center.y - height / 2 });
+      return;
     }
+    this.draw({ ...drawing, sets: drawing.sets.filter(set => set.type === 'fillPath') });
+    this.draw(this.generator.ellipse(center.x, center.y, width, height, {
+      ...options, stroke: 'none', fill: hatch!.ink, fillStyle: pattern,
+      fillWeight: hatch!.width, seed: seedHash(key + ':pattern', this.seed),
+    }));
     this.draw({ ...drawing, sets: drawing.sets.filter(set => set.type !== 'fillPath') });
   }
 
@@ -314,20 +323,26 @@ export class Canvas {
 
   outline(points: Point[], key: string, solidInk = false, style?: FrameStyle, bounds?: GradientBounds): void {
     const vertices = points.map(({ x, y }): [number, number] => [x, y]);
-    const width = Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x));
-    const height = Math.max(...points.map(p => p.y)) - Math.min(...points.map(p => p.y));
+    const x = Math.min(...points.map(p => p.x)), y = Math.min(...points.map(p => p.y));
+    const width = Math.max(...points.map(p => p.x)) - x;
+    const height = Math.max(...points.map(p => p.y)) - y;
     const fill = style?.fill === 'none' ? 'none' : style?.background !== undefined ? this.paint(style.background, bounds) : solidInk ? this.backend.ink : defaultNodeBackground;
     const stroke = style?.strokeGradient ?? style?.color;
     const dash = style && pageBorderDash(style);
+    const dottedFill = style?.fill === 'dots';
     const options = this.options(key, { type: 'polygon', width, height }, {
-      fill, fillStyle: style?.fill && style.fill !== 'none' ? style.fill : 'solid',
+      fill, fillStyle: style?.fill && style.fill !== 'none' && !dottedFill ? style.fill : 'solid',
       ...(stroke !== undefined && { stroke: this.paint(stroke, bounds) }),
       ...(style?.width !== undefined && { strokeWidth: style.width }),
       ...(style?.roughness !== undefined && { roughness: style.roughness }),
       ...(dash && { strokeLineDash: dash, disableMultiStroke: true }),
     });
     if (style?.dash) options.strokeLineDash = dash;
-    this.draw(this.generator.polygon(vertices, options));
+    const drawing = this.generator.polygon(vertices, options);
+    if (dottedFill) {
+      const { hatch } = documentFramePaint({ ...style, color: style.color ?? this.backend.ink }, false, this.backend.id);
+      this.drawDottedFill(drawing, key, hatch!.ink, hatch!.width, { x, y });
+    } else this.draw(drawing);
   }
 
   tabbedFrame(x: number, y: number, width: number, height: number, tab: number, key: string): void {
