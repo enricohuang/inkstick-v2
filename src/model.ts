@@ -570,6 +570,7 @@ export const TimingMessageSchema = z.strictObject({ from: TimingPointSchema, to:
 export type TimingMessage = z.infer<typeof TimingMessageSchema>;
 export const TimingNoteSchema = TimingPointSchema.extend({
   label: text, position: z.enum(['top', 'bottom']).default('top'), shape: z.enum(['folded', 'plain']).default('folded'),
+  link: HyperlinkSchema.optional(),
 });
 export type TimingNote = z.infer<typeof TimingNoteSchema>;
 export const TimingTickSchema = z.strictObject({ at: z.number(), label: text.optional() });

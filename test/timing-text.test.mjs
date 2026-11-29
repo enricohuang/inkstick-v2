@@ -283,7 +283,9 @@ test('the inspection example draws folded notes and plain point captions separat
   const source = await readFile(new URL('../examples/timing-inspection.ink', import.meta.url), 'utf8');
   for (const renderer of ['inkstick', 'excalidraw']) {
     const { layout, svg } = await render(source, { renderer });
-    assert.deepEqual(layout.notes.map(({ note }) => [note.at, note.shape]), [[4, 'plain'], [4, 'folded'], [12, 'plain']]);
+    assert.deepEqual(layout.notes.map(({ index, note }) => [index, note.at, note.shape]), [
+      [0, 4, 'plain'], [2, 12, 'plain'], [1, 4, 'folded'],
+    ]);
     assert.match(svg, /data-timing-note-shape="folded"/);
     assert.match(svg, /data-timing-note-shape="plain"/);
   }

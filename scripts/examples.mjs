@@ -151,6 +151,7 @@ const examples = new Map([
   ['timing-anchors', 'timing-anchors.ink'],
   ['timing-handoff', 'timing-handoff.ink'],
   ['timing-inspection', 'timing-inspection.ink'],
+  ['timing-note-links', 'timing-note-links.json'],
   ['timing-windows', 'timing-windows.ink'],
   ['timing-scale', 'timing-scale.ink'],
   ['timing-ribbons', 'timing-ribbons.ink'],

@@ -2057,6 +2057,9 @@
                   "folded",
                   "plain"
                 ]
+              },
+              "link": {
+                "$ref": "#/$defs/Hyperlink"
               }
             },
             "required": [

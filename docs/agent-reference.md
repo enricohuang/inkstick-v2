@@ -652,6 +652,12 @@ For a manual ruler, give `timeTicks` numeric `at` positions and optional
 text labels. Labels can show exact decimals independently of plot spacing.
 [Exact ruler example](../examples/timing-exact-captions.json)
 
+Set `link` on a canonical Timing note to make its measured callout
+clickable. The `note()` builder accepts the same object. A tooltip alone
+shows a hover hint, and links inside the caption retain their own
+destinations. Run `npm run examples -- timing-note-links`.
+[Timing note links](../examples/timing-note-links.json) · [PlantUML Using notes](https://plantuml.com/timing-diagram#using-notes)
+
 ### Native Timing views
 
 For a native Timing view, define exact time strings and qualified samples

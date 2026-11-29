@@ -67,6 +67,9 @@ interface TimingNoteLayout {
   lines: string[];
 }
 
+const timingNoteFont = 14;
+const timingNoteInset = { folded: 14, plain: 6 };
+
 interface TimingTickLayout {
   x: number;
   at: number;
@@ -170,9 +173,10 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const notes: TimingNoteLayout[] = [];
   const notesFor = (track: string, position: TimingNote['position']) => {
     const boxes = (notesByTrack.get(track) ?? []).filter(item => item.note.position === position).map(({ note, index }) => {
-      const lines = wrapMeasured(note.label, 184, text, 15);
-      const width = Math.max(48, ...lines.map(line => text.measure(line, 15) + 24));
-      const height = Math.max(1, lines.length) * LINE_HEIGHT + 14;
+      const padding = timingNoteInset[note.shape] * 2;
+      const lines = note.label ? wrapMeasured(note.label, 320 - padding, text, timingNoteFont) : [];
+      const width = Math.max(12, ...lines.map(line => text.measure(line, timingNoteFont))) + padding;
+      const height = lines.length * LINE_HEIGHT + padding;
       const anchor = { x: xAt(note.at), y: 0 };
       const x = Math.max(24, anchor.x - width / 2);
       return { note, index, anchor, lines, width, height, x, y: 0 };
@@ -252,6 +256,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const bottomNotes = notesFor(track.id, 'bottom');
     for (const [index, box] of bottomNotes.boxes.entries()) box.y = y + 8 + bottomNotes.bands.offsets[index]!;
     if (bottomNotes.boxes.length) y += bottomNotes.bands.height + 8;
+    // Track bands determine paint and hit-test order. Each box keeps
+    // its canonical index for source mappings and seeded ink.
     for (const box of [...topNotes.boxes, ...bottomNotes.boxes]) {
       box.anchor.y = ribbon ? (box.note.position === 'top' ? signalTop : signalBottom)
         : valueY(timingValueAt(track, box.note.at, startTime), stateY, center, analog);
@@ -344,7 +350,6 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     axisTitleY = y + 20 + bands.height;
     height = axisTitleY + 26;
   }
-  notes.sort((a, b) => a.index - b.index);
   return {
     width, height, startTime, endTime, xOrigin, plotWidth, scale, plotBottom: y, tracks, ticks, constraints, messages,
     ...(cycleView && { plotStartTime: plotStart, plotEndTime: plotEnd }),
@@ -567,17 +572,25 @@ export function paintTiming(
     for (const { x, y, width, height, note, anchor, index, lines } of layout.notes ?? []) {
       const key = `timing:note:${index}`;
       const join = { x: Math.max(x + 6, Math.min(x + width - 6, anchor.x)), y: note.position === 'top' ? y + height : y };
+      const inset = timingNoteInset[note.shape];
+      const folded = note.shape === 'folded';
+      // PlantUML Timing, “Using notes”, binds the callout to its track
+      // and authored time. SVG 2 §16.2 lets the complete callout share
+      // one navigation target, with separate anchors for inline spans.
+      // https://plantuml.com/timing-diagram#using-notes
+      // https://www.w3.org/TR/SVG2/linking.html#Links
       canvas.group(`data-timing-note="${index}" data-timing-note-shape="${note.shape}"`, () => {
         canvas.line([anchor, join], key + ':anchor', true);
-        if (note.shape === 'folded') {
+        if (folded) {
           const fold = 12;
           canvas.outline([{ x, y }, { x: x + width - fold, y }, { x: x + width, y: y + fold },
             { x: x + width, y: y + height }, { x, y: y + height }], key);
           canvas.line([{ x: x + width - fold, y }, { x: x + width - fold, y: y + fold },
             { x: x + width, y: y + fold }], key + ':fold');
         }
-        lines.forEach((line, index) => canvas.text(line, x + width / 2, y + 7 + index * LINE_HEIGHT, 15));
-      });
+        lines.forEach((line, index) => canvas.text(line, folded ? x + inset : x + width / 2,
+          y + inset + index * LINE_HEIGHT, timingNoteFont, folded ? 'left' : 'center'));
+      }, note.link, { x, y, width, height });
     }
     if (diagram.timeAxis !== 'hidden') {
       canvas.line([{ x: xOrigin, y: plotBottom }, { x: right, y: plotBottom }], 'timing:axis');

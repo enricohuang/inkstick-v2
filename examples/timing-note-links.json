@@ -1,0 +1,40 @@
+{
+  "type": "timing",
+  "title": "Intake valve inspection",
+  "duration": 18,
+  "unit": "s",
+  "textFormat": "creole",
+  "linkOptions": { "topUrl": "https://example.org/control/", "target": "control-manual" },
+  "tracks": [
+    {
+      "id": "Valve",
+      "label": "Intake valve",
+      "states": ["Closed", "Open"],
+      "initial": "Closed",
+      "changes": [{ "at": 5, "state": "Open" }, { "at": 12, "state": "Closed" }]
+    }
+  ],
+  "notes": [
+    {
+      "track": "Valve",
+      "at": 5,
+      "label": "Inspect the valve [[checklist leak checklist]]",
+      "link": { "href": "procedure", "tooltip": "Intake inspection procedure" }
+    },
+    {
+      "track": "Valve",
+      "at": 12,
+      "label": "Record the closed state",
+      "position": "bottom",
+      "shape": "plain",
+      "link": { "tooltip": "Save the returned reading with the work order" }
+    },
+    {
+      "track": "Valve",
+      "at": 16,
+      "label": "File inspection results",
+      "shape": "plain",
+      "link": { "href": "results", "baseUrl": "https://example.org/archive/" }
+    }
+  ]
+}
