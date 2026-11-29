@@ -253,6 +253,8 @@ export const PageBorderSchema = z.strictObject({
   roughness: z.number().min(0).max(3).optional(),
 }).meta({ id: 'PageBorder' });
 export type PageBorder = z.infer<typeof PageBorderSchema>;
+export const StrokeStyleSchema = PageBorderSchema.omit({ strokeGradient: true }).meta({ id: 'StrokeStyle' });
+export type StrokeStyle = z.infer<typeof StrokeStyleSchema>;
 
 /** Paint for a measured document frame, independent of its lettering. */
 export const FrameStyleSchema = PageBorderSchema.extend({
@@ -459,6 +461,8 @@ export const ParticipantSchema = z.strictObject({
   stereotypes: z.array(StereotypeSchema).min(1).optional(),
   spot: SpotSchema.optional(),
   style: sequenceCaptionStyle.optional(),
+  lifelineStyle: StrokeStyleSchema.optional(),
+  lifelineDelayStyle: StrokeStyleSchema.optional(),
 });
 export type Participant = z.infer<typeof ParticipantSchema>;
 

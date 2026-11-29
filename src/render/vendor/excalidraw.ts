@@ -18,6 +18,10 @@ function adjustRoughness(element: PrimitiveGeometry, roughness: number): number 
   return Math.min(roughness / (maxSize < 10 ? 3 : 2), 2.5);
 }
 
+export function excalidrawStrokePattern(dotted: boolean, strokeWidth: number): number[] {
+  return dotted ? [1, 5 + strokeWidth] : [8, 8 + strokeWidth];
+}
+
 /** Upstream's seeded stroke/fill policy, adapted to Inkstick primitives. */
 export function generateRoughOptions(element: PrimitiveGeometry, input: Options): Options {
   const strokeWidth = input.strokeWidth ?? 2;
@@ -26,7 +30,7 @@ export function generateRoughOptions(element: PrimitiveGeometry, input: Options)
   const dotted = dashed && input.strokeLineDash![0] === 1;
   return {
     ...input,
-    strokeLineDash: dotted ? [1, 5 + strokeWidth] : dashed ? [8, 8 + strokeWidth] : undefined,
+    strokeLineDash: dashed ? excalidrawStrokePattern(dotted, strokeWidth) : undefined,
     disableMultiStroke: dashed,
     strokeWidth: dashed ? strokeWidth + 0.5 : strokeWidth,
     fillWeight: strokeWidth / 2,

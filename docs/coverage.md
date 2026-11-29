@@ -443,6 +443,8 @@ caption rows and dotted Lifeline intervals across logical pages.
 caption typography separately from the stroke used during the pause.
 [Compact Sequence delays](../examples/sequence-delays-source.ink) retain
 ordered pauses, caption alignment and physical source positions.
+[Participant Lifeline strokes](../examples/sequence-lifeline-strokes.json)
+choose ordinary and paused styles with local event overrides.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

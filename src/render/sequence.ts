@@ -16,7 +16,7 @@ import { sequenceParticipantColor } from './sequence-participant-symbol.js';
 import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
-import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceDelayStroke, type SequenceDelayRow } from './sequence-delay.js';
+import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
@@ -969,12 +969,11 @@ export function paintSequence(
         for (const segment of sequenceDelaySegments(start, end, delays)) {
           const key = index ? `${line.participant.id}:lifeline:${index}` : `${line.participant.id}:lifeline`;
           const points = [{ x: line.x, y: segment.start }, { x: line.x, y: segment.end }];
-          if (delays.length) {
-            const kind = segment.pause ? 'delay' : 'normal';
-            const style = sequenceDelayStroke(renderer, segment.pause);
-            if (style.width !== 0) canvas.group(`data-lifeline="${escapeXml(line.participant.id)}" data-lifeline-segment="${kind}"`, () =>
-              canvas.line(points, key, false, style));
-          } else canvas.line(points, key, true);
+          const style = sequenceLifelineStroke(renderer, line.participant, segment.pause);
+          const kind = segment.pause ? 'delay' : 'normal';
+          const segmentMarker = delays.length ? ` data-lifeline-segment="${kind}"` : '';
+          if (style.width !== 0) canvas.group(`data-lifeline="${escapeXml(line.participant.id)}"${segmentMarker}`, () =>
+            canvas.line(points, key, false, style));
           index++;
         }
       };

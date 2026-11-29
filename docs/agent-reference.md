@@ -922,6 +922,13 @@ break, or `\l` and `\r` to align the caption. Run
 `npm run examples -- sequence-delays-source`.
 [Compact Sequence delays](../examples/sequence-delays-source.ink) · [PlantUML Sequence delay syntax](https://plantuml.com/sequence-diagram)
 
+Set `lifelineStyle` on a participant to choose its ordinary stroke.
+`lifelineDelayStyle` selects its stroke during a pause. If omitted, the
+ordinary stroke supplies the pause defaults. A delay's inline stroke
+properties apply to each Lifeline during that interval.
+Run `npm run examples -- sequence-lifeline-strokes`.
+[Participant Lifeline strokes](../examples/sequence-lifeline-strokes.json) · [PlantUML Sequence Lifeline styles](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

@@ -1,4 +1,4 @@
-import type { PageBorder, SequenceEvent } from '../model.js';
+import type { PageBorder, Participant, SequenceEvent } from '../model.js';
 import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
 import { documentPaletteStroke } from './document-frame.js';
@@ -6,6 +6,7 @@ import { measureSequenceCaption } from './sequence-caption.js';
 import { sequenceMutedInk } from './sequence-palette.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { captionRowsHeight, FONT_SIZE, LINE_HEIGHT, type TextMetrics } from './text.js';
+import { excalidrawStrokePattern } from './vendor/excalidraw.js';
 
 export interface SequenceDelayRow {
   event: Extract<SequenceEvent, { type: 'delay' }>;
@@ -45,19 +46,35 @@ export function drawSequenceDelay(canvas: DrawingSurface, row: SequenceDelayRow,
 }
 
 const lifelinePaint = {
-  inkstick: { dashed: [6, 5], dotted: [1, 5], dashWidth: 1.8, solidWidth: 1.6 },
-  excalidraw: { dashed: [8, 10], dotted: [1, 7], dashWidth: 2.5, solidWidth: 2 },
+  inkstick: { dashWidth: 1.8, solidWidth: 1.6 },
+  excalidraw: { dashWidth: 2.5, solidWidth: 2 },
 };
 
-export function sequenceDelayStroke(renderer: RendererName, pause?: SequenceDelayRow): PageBorder {
+/** PlantUML Sequence, “Style for Solid Lifeline”, uses separate normal
+ * and delay stroke roles. A participant may select its own delay preset.
+ * The event can replace that preset's dash pattern while retaining its
+ * width and color. https://plantuml.com/sequence-diagram */
+export function sequenceLifelineStroke(renderer: RendererName, participant: Participant, pause?: SequenceDelayRow): PageBorder {
   const paint = lifelinePaint[renderer];
-  const style = pause?.event.style;
+  const normal = participant.lifelineStyle;
+  const selected = participant.lifelineDelayStyle ?? normal;
+  const local = pause?.event.style;
+  const style = pause ? { ...selected, ...local } : normal;
   const line = style?.line;
-  const dash = style?.dash ?? (line === 'dotted' ? paint.dotted : !pause || line === 'dashed' ? paint.dashed
-    : line === undefined ? [1, 4] : undefined);
-  const width = style?.width ?? (line === 'bold' ? 4 : dash?.some(length => length > 0) ? paint.dashWidth : paint.solidWidth);
-  // The paused segment receives the scalar line color. Its centered
-  // caption has its own foreground and page contrast.
+  let dash = local?.line !== undefined && local.dash === undefined ? undefined : style?.dash;
+  if (dash === undefined) {
+    if (line === undefined && pause) dash = [1, 4];
+    else if (line === undefined || line === 'dotted' || line === 'dashed') {
+      const dotted = line === 'dotted';
+      // A named Excalidraw pattern has a gap derived from the selected
+      // pen. An authored dash array supplies its own distances.
+      dash = renderer === 'excalidraw' ? excalidrawStrokePattern(dotted, style?.width ?? paint.solidWidth)
+        : dotted ? [1, 5] : [6, 5];
+    }
+  }
+  const dashed = dash?.some(length => length > 0);
+  const boldWidth = renderer === 'excalidraw' && dashed ? 4.5 : 4;
+  const width = style?.width ?? (line === 'bold' ? boldWidth : dashed ? paint.dashWidth : paint.solidWidth);
   const color = style?.color === undefined ? sequenceMutedInk[renderer] : documentPaletteStroke(style.color, renderer);
   return { color, width, dash, roughness: style?.roughness };
 }

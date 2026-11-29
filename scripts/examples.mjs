@@ -220,6 +220,7 @@ const examples = new Map([
   ['sequence-delays', 'sequence-delays.json'],
   ['sequence-delay-appearance', 'sequence-delay-appearance.json'],
   ['sequence-delays-source', 'sequence-delays-source.ink'],
+  ['sequence-lifeline-strokes', 'sequence-lifeline-strokes.json'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

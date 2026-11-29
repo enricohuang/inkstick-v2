@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 63,
+  "participants": [
+    {
+      "id": "Desk",
+      "lifelineStyle": { "line": "solid", "width": 2, "color": "#245b70" },
+      "lifelineDelayStyle": { "dash": [6, 2, 3, 2], "color": "#7a4150" }
+    },
+    { "id": "Tray", "lifelineStyle": { "line": "dotted", "width": 1, "color": "#326938" } }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Request authorization" },
+    { "type": "delay", "label": "Await the signed receipt" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the receipt number" },
+    { "type": "delay", "label": "File the receipt", "style": { "line": "solid", "color": "#254967" } },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Confirm custody" }
+  ]
+}
