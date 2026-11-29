@@ -89,6 +89,13 @@ defaults for graph relationships and Sequence messages.
 Run `npm run examples -- graph-arrow-css`.
 [Class Arrow stylesheet](../examples/graph-arrow-css.ink) · [PlantUML style selectors](https://plantuml.com/style-evolution)
 
+The SDK exposes `parseBackgroundPaint` for scalar colors and two-stop
+gradients, `parseTextColor` for foreground choices, and `resolveTextColor`
+for a selected background. `PaintError` includes the offset of an invalid
+gradient stop. Use `ColorSchema` to validate canonical CSS literals.
+Run `node examples/paint-values.mjs` after building.
+[SDK paint example](../examples/paint-values.mjs) · [PlantUML color forms](https://plantuml.com/color)
+
 Use `type: "object"` with `kind: "object"` nodes for Object diagrams.
 Give the instance a stable ID and optional label such as `cart : Cart`.
 Write slot captions in `attributes` and connect ordinary instances by `link`.

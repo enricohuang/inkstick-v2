@@ -1,9 +1,9 @@
 import { colorHex } from './colors.js';
 import type { TextColor } from './model.js';
 import { backgroundValue } from './text-colors.js';
+import { foregroundLiteral as literal } from './paint.js';
 
 type Foreground = { color: TextColor; warning?: string } | { error: string };
-const literal = (value: string): string | undefined => colorHex(value) ?? colorHex('#' + value);
 
 /** PlantUML “Colors”, Automatic Font Color, documents the light and
  * dark branches. Source fallbacks and quoting are resolved here so the

@@ -153,6 +153,15 @@ export const namedColors: Readonly<Record<string, string>> = {
 };
 
 export const namedColorNames = Object.keys(namedColors);
+export const paletteColorNames = ['blue', 'green', 'violet', 'orange', 'red', 'yellow', 'gray'] as const;
+
+/** PlantUML “Choosing colors”, Archimate colors. These source aliases
+ * lower to the observed swatch values. The canonical CSS enum is separate.
+ * https://plantuml.com/color */
+const sourceColorAliases: Readonly<Record<string, string>> = {
+  application: '#c2f0ff', business: '#ffffcc', implementation: '#ffe0e0',
+  motivation: '#ccccff', physical: '#97ff97', strategy: '#f8e7c0', technology: '#c9ffc9',
+};
 
 /** PlantUML “Colors” (https://plantuml.com/color) includes 1- and
  * 3-digit hexadecimal shorthand. */
@@ -165,6 +174,7 @@ export function normalizeColor(value: string): string | undefined {
     return undefined;
   }
   const name = token.toLowerCase();
+  if (Object.hasOwn(sourceColorAliases, name)) return sourceColorAliases[name];
   return Object.hasOwn(namedColors, name) ? name : undefined;
 }
 

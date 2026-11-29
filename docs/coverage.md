@@ -85,6 +85,8 @@ give canonical shafts and marker glyphs independent paint servers and retain
 their route geometry and relationship direction.
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
+[SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,
+gradient decoding with error offsets, and foreground contrast selection.
 They also accept [compact arrow font declarations](../examples/registered-font-relationship.ink).
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
