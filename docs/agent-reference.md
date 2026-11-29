@@ -1073,6 +1073,13 @@ Match rules before measuring the caption, then apply the message’s inline styl
 Run `npm run examples -- sequence-message-rules`.
 [Sequence message style rules](../examples/sequence-message-rules.json) · [PlantUML style cascade](https://plantuml.com/style-evolution)
 
+Attach reusable presentation groups to a message with `styleClasses`.
+Use `selector.styleClass` for an exact match and `selector.excludeIds`
+to omit selected message IDs. Message IDs and timing anchors each
+have their own namespace. Inline message style applies last.
+Run `npm run examples -- sequence-message-style-classes`.
+[Sequence message style classes](../examples/sequence-message-style-classes.json) · [PlantUML style targets](https://plantuml.com/style-evolution)
+
 Use `skinparam sequenceMessageAlign left`, `center`, `right` or `direction`
 for compact Sequence captions. `direction` follows the sending end.
 Arrow CSS `HorizontalAlignment reverseDirection` follows the receiving end.

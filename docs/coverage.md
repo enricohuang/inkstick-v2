@@ -491,6 +491,9 @@ places each measured caption relative to the shaft and aligns its lines separate
 sets shared physical or end-relative placement with per-message overrides.
 [Sequence message style rules](../examples/sequence-message-rules.json)
 resolve rules for placement, measured typography and scalar shaft paint.
+[Sequence message style classes](../examples/sequence-message-style-classes.json)
+apply reusable presentation classes and omit individual message IDs from
+selected rules while preserving the timing anchor and interaction endpoints.
 [Compact Sequence alignment](../examples/sequence-caption-alignment-source.ink)
 lowers legacy and arrow CSS alignment to located message rules.
 [Sequence caption spans](../examples/sequence-caption-spans.json)

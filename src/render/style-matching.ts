@@ -6,28 +6,31 @@ interface StyleSubject {
   kind?: string;
   notation?: StyleSelector['notation'];
   stereotypes?: readonly (string | undefined)[];
+  styleClasses?: readonly string[];
 }
 
 export function matchingStyleRules(rules: readonly StyleRule[], subject: StyleSubject): StyleRule[] {
-  const { id, kind, notation, stereotypes = [] } = subject;
+  const { id, kind, notation, stereotypes = [], styleClasses = [] } = subject;
   const ranks = new Map<StyleRule, number>();
   const matching = rules.filter(rule => {
     const selector: StyleSelector = rule.selector;
     if (selector.id !== undefined && selector.id !== id
+      || id !== undefined && selector.excludeIds?.includes(id)
       || selector.kind !== undefined && selector.kind !== kind
       || kind !== undefined && selector.excludeKinds?.includes(kind)
       || selector.notation !== undefined && selector.notation !== notation) return false;
-    const stereotype = selector.stereotype;
-    if (stereotype === undefined) return true;
-    const position = stereotypes.findIndex(name => selector.stereotypeCase === 'insensitive'
+    const { stereotype, styleClass } = selector;
+    if (stereotype === undefined && styleClass === undefined) return true;
+    const position = stereotype === undefined ? -1 : stereotypes.findIndex(name => selector.stereotypeCase === 'insensitive'
       ? name?.toLowerCase() === stereotype.toLowerCase() : name === stereotype);
-    if (position < 0) return false;
-    if (selector.stereotypePriority === 'first') ranks.set(rule, position);
+    const matchesClass = styleClass !== undefined && styleClasses.includes(styleClass);
+    if (position < 0 && !matchesClass) return false;
+    if (selector.stereotypePriority === 'first') ranks.set(rule, position >= 0 ? position : stereotypes.length);
     return true;
   });
   // PlantUML Style, “Adding user defined style targets (stereotype)”.
-  // At equal specificity the first displayed label wins the property
-  // tie. Apply later labels first so their other properties survive.
+  // Apply later displayed labels first so their other properties survive.
+  // Exact classes are a set. Source order breaks ties between class rules.
   // https://plantuml.com/style-evolution
   return ranks.size ? matching.sort((a, b) => styleSpecificity(a.selector) - styleSpecificity(b.selector)
     || (ranks.get(b) ?? 0) - (ranks.get(a) ?? 0)) : matching;

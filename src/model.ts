@@ -336,7 +336,10 @@ export const StyleSelectorSchema = z.strictObject({
   kind: z.string().min(1).max(80).optional(),
   excludeKinds: z.array(z.string().min(1).max(80)).min(1).max(64).optional(),
   id: id.optional(),
+  excludeIds: z.array(id).min(1).max(8000).optional(),
   stereotype: text.optional(),
+  /** An exact presentation class match, independent of UML stereotypes. */
+  styleClass: text.optional(),
   stereotypeCase: z.literal('insensitive').optional(),
   stereotypePriority: z.literal('first').optional(),
   notation: z.literal('classifier-box').optional(),
@@ -355,9 +358,7 @@ export const StyleRuleSchema = z.union([
   z.strictObject({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('port') }),
     style: StyleSchema.omit({ padding: true, margin: true }) }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: z.strictObject({
-    text: TextStyleSchema.optional(), messageLabelAlignment: MessageLabelAlignmentSchema.optional(),
-  }) }),
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
@@ -507,7 +508,9 @@ export type SequenceArrow = z.infer<typeof SequenceArrowSchema>;
 export const SequenceAnchorNameSchema = z.string().min(1).max(8000)
   .regex(/^[\p{L}\p{N}_]+$/u, 'Use letters, digits or underscores for an anchor name.');
 export const MessageSchema = z.strictObject({
+  /** Stable presentation identity, independent of the timing anchor. */
   id: id.optional(),
+  styleClasses: z.array(text).min(1).max(64).optional(),
   type: z.literal('message'),
   // UML 2.5.1 §17.4.3.5 distinguishes the send and receive ends.
   // Participant column order cannot determine message direction.

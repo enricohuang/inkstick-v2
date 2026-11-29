@@ -40,7 +40,11 @@ export function styleSequenceMessages(diagram: SequenceDiagram, rules: readonly 
   function project(events: readonly SequenceEvent[]): SequenceEvent[] {
     return events.map(event => {
       if (event.type === 'message') {
-        const source = matchingStyleRules(messageRules, { id: event.id, kind: event.kind });
+        // Source stylesheet label selectors can address presentation
+        // classes. No UML stereotype application is added to the message.
+        const source = matchingStyleRules(messageRules, {
+          id: event.id, kind: event.kind, styleClasses: event.styleClasses, stereotypes: event.styleClasses,
+        });
         if (source.length) return { ...event, style: mergeStyles([...source.map(rule => rule.style), event.style]) };
       }
       if (event.type === 'group') return { ...event, events: project(event.events) };

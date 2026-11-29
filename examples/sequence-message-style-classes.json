@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Desk", "label": "Intake desk" },
+    { "id": "Records", "label": "Records room" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "message", "styleClass": "filing" },
+      "style": { "color": "#326b7b", "width": 2.5 } },
+    { "selector": { "target": "message", "styleClass": "receipt", "excludeIds": ["manual"] },
+      "style": { "text": { "color": "#9e3e24", "bold": true } } }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Records", "label": "File the signed release",
+      "id": "submit", "anchor": "submitted", "styleClasses": ["filing", "receipt"] },
+    { "type": "group", "label": "Manual review", "events": [
+      { "type": "message", "from": "Records", "to": "Desk", "label": "Return the marked copy",
+        "id": "manual", "kind": "reply", "styleClasses": ["filing", "receipt"] }
+    ] }
+  ]
+}
