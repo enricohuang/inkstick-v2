@@ -342,18 +342,21 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           break;
         }
         case 'reference': {
-          const axes = event.over.map(id => lifelines[indices.get(id)!]!.x);
-          const left = Math.min(...axes);
-          const right = Math.max(...axes);
-          const horizontalMargin = Math.min(64, Math.min(left - 16, width - right - 16));
-          const span = right - left + horizontalMargin * 2;
-          const lines = wrapMeasured(event.label, span - 28, text, messageFont);
-          const height = lines.length * LINE_HEIGHT + 42;
+          // UML 2.5.1 §17.7.4. The ref frame spans the represented
+          // Lifelines. Their measured header extents set the frame width,
+          // and the caption wraps at its drawing font size.
+          const covered = event.over.map(id => lifelines[indices.get(id)!]!);
+          const left = Math.min(...covered.map(line => line.x - line.width / 2 - 12));
+          const right = Math.max(...covered.map(line => line.x + line.width / 2 + 12));
+          const span = right - left;
+          const lines = wrapMeasured(event.label, span - 36, text);
+          const height = lines.length * LINE_HEIGHT + 56;
           references.push({
-            x: left - horizontalMargin, y: y - 18, width: span, height, lines, tabWidth: 36,
+            x: left, y, width: span, height, lines, tabWidth: 52,
+            ...(event.link && { link: event.link }),
             ...(paged && { page, index: references.length }),
           });
-          y += height + 38;
+          y += height + 50;
           break;
         }
         case 'fragment': {

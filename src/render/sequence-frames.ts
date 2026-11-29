@@ -1,5 +1,5 @@
 import type { DrawingSurface } from './canvas.js';
-import type { TextAlignment } from '../model.js';
+import type { Hyperlink, TextAlignment } from '../model.js';
 import { LINE_HEIGHT, escapeXml, wrapMeasured, type TextMetrics } from './text.js';
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -23,6 +23,7 @@ export interface SequenceFrame extends Box {
 export interface SequenceReference extends Box {
   lines: string[];
   tabWidth: number;
+  link?: Hyperlink;
   index?: number;
   page?: number;
 }
@@ -95,13 +96,17 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
 }
 
 export function drawSequenceReference(canvas: DrawingSurface, reference: SequenceReference, index: number): void {
-  const { x, y, width, height, lines, tabWidth } = reference;
-  // The referenced Interaction is represented by a passive ref frame
-  // spanning its Lifelines in the view. See UML 2.5.1 §17.7.4.
+  const { x, y, width, height, lines, tabWidth, link } = reference;
+  // UML 2.5.1 §17.7.4 places the "ref" tab inside the InteractionUse
+  // boundary. SVG 2 §16.2 binds that measured frame as one destination.
+  // Any explicitly linked caption span retains its independent anchor.
+  // https://www.w3.org/TR/SVG2/linking.html#Links
+  const key = 'sequence-reference-' + index;
   canvas.group('data-sequence-reference="true"', () => {
-    canvas.tabbedFrame(x, y, width, height, tabWidth, 'sequence-reference-' + index);
-    canvas.text('ref', x + 8, y + 1, 12, 'left');
+    canvas.rectangle(x, y, width, height, key);
+    canvas.line([{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: y + 30 }, { x, y: y + 30 }], key + ':tab');
+    canvas.text('ref', x + 10, y + lineGap, headerFont, 'left');
     lines.forEach((line, position) =>
-      canvas.text(line, x + width / 2, y + 28 + position * LINE_HEIGHT, headerFont));
-  });
+      canvas.text(line, x + width / 2, y + 40 + position * LINE_HEIGHT));
+  }, link, reference);
 }

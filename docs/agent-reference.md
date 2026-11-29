@@ -256,6 +256,12 @@ Use independent inline links for particular caption words. Run
 `npm run examples -- linked-sequence-view` for an example.
 [Linked Sequence view](../examples/linked-sequence-view.json) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+Set `link` on a canonical Sequence `reference` to make the measured
+`ref` frame clickable. The builder accepts it in the third argument to
+`reference(over, label, { link })`. Inline links within the frame can
+open other destinations. Run `npm run examples -- linked-sequence-references`.
+[Linked Sequence references](../examples/linked-sequence-references.json) · [OMG UML 2.5.1, §17.7.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Compact Sequence source accepts a participant URL after its name or
 alias. Use `url of NAME is [[URL]]` to update an already introduced
 participant. A later declaration moves the existing lifeline and retains

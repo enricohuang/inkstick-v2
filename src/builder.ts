@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
   type FrameStyle, type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
-  type SequenceDiagram, type SequenceInput, type SequenceOperand, type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
+  type SequenceDiagram, type SequenceInput, type SequenceOperand, type SequenceReferenceOptions, type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
 import { defaultRelation } from './registry.js';
 import { jsonData } from './json-data.js';
@@ -237,8 +237,8 @@ export class SequenceBuilder {
     return this;
   }
 
-  reference(over: string | string[], label: string): this {
-    this.data.events.push({ type: 'reference', over: typeof over === 'string' ? [over] : over, label });
+  reference(over: string | string[], label: string, options: SequenceReferenceOptions = {}): this {
+    this.data.events.push({ ...options, type: 'reference', over: typeof over === 'string' ? [over] : over, label });
     return this;
   }
 

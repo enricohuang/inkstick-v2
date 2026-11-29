@@ -119,6 +119,7 @@ const examples = new Map([
   ['source-link-options', 'source-link-options.ink'],
   ['source-link-prefixes', 'source-link-prefixes.ink'],
   ['linked-sequence-view', 'linked-sequence-view.json'],
+  ['linked-sequence-references', 'linked-sequence-references.json'],
   ['sequence-participant-urls', 'sequence-participant-urls.ink'],
   ['sequence-message-urls', 'sequence-message-urls.ink'],
   ['composite-structure', 'composite-structure.json'],

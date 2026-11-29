@@ -5741,6 +5741,9 @@
         {
           "type": "object",
           "properties": {
+            "link": {
+              "$ref": "#/$defs/Hyperlink"
+            },
             "type": {
               "type": "string",
               "const": "reference"

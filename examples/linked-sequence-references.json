@@ -1,0 +1,33 @@
+{
+  "type": "sequence",
+  "title": "Dispatch reconciliation",
+  "textFormat": "creole",
+  "linkOptions": { "topUrl": "https://example.org/dispatch/", "target": "dispatch-guide" },
+  "participants": [
+    { "id": "Receiving", "label": "Receiving desk" },
+    { "id": "Inventory", "label": "Inventory records" },
+    { "id": "Carrier", "label": "Carrier" }
+  ],
+  "events": [
+    {
+      "type": "reference",
+      "over": ["Receiving", "Inventory"],
+      "label": "Review [[snapshot current stock]]",
+      "link": { "href": "verification", "tooltip": "Run the receiving verification" }
+    },
+    { "type": "message", "from": "Receiving", "to": "Inventory", "label": "Reserve the scanned parcels" },
+    { "type": "page-break", "title": "Seal the container" },
+    {
+      "type": "reference",
+      "over": ["Inventory", "Carrier"],
+      "label": "Check all labels\nSeal the container",
+      "link": { "href": "release", "baseUrl": "https://example.org/handoff/" }
+    },
+    {
+      "type": "reference",
+      "over": ["Carrier"],
+      "label": "Confirm acceptance",
+      "link": { "tooltip": "Record the carrier's acknowledgement" }
+    }
+  ]
+}
