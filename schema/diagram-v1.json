@@ -5791,6 +5791,9 @@
                 "hexagon"
               ]
             },
+            "aligned": {
+              "type": "boolean"
+            },
             "link": {
               "$ref": "#/$defs/Hyperlink"
             },

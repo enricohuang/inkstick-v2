@@ -1,0 +1,24 @@
+{
+  "type": "sequence",
+  "linkOptions": { "topUrl": "https://example.org/dispatch/" },
+  "participants": [{ "id": "Desk" }, { "id": "Register" }, { "id": "Collection" }],
+  "events": [
+    { "type": "note", "over": ["Desk"], "label": "Open the log", "link": { "href": "log" } },
+    {
+      "type": "note",
+      "over": ["Register"],
+      "aligned": true,
+      "shape": "rectangle",
+      "label": "Check the seal\nNote the count\nKeep the receipt"
+    },
+    {
+      "type": "note",
+      "over": ["Collection"],
+      "aligned": true,
+      "shape": "hexagon",
+      "label": "Sign here",
+      "link": { "href": "handoff" }
+    },
+    { "type": "message", "from": "Desk", "to": "Collection", "label": "Release the sealed carton" }
+  ]
+}

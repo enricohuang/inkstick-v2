@@ -396,9 +396,15 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           // An across row follows displayed lifeline order while the
           // canonical annotation keeps the authored ID list.
           const viewEvent = across ? { ...event, over: covered.map(line => line.participant.id) } : event;
-          const note = measureSequenceNote(viewEvent, left, width, y, text);
+          // PlantUML Sequence, "Several notes aligned at the same level".
+          // Successive aligned notes share one top. The row cursor keeps
+          // the largest occupied height within the group.
+          // https://plantuml.com/sequence-diagram
+          const previous = event.aligned ? rows.at(-1) : undefined;
+          const top = previous?.event.type === 'note' ? previous.y : y;
+          const note = measureSequenceNote(viewEvent, left, width, top, text);
           rows.push({ ...note, ...(paged && { page, index: rows.length }) });
-          y += note.bounds.height + 50;
+          y = Math.max(y, top + note.bounds.height + 50);
           break;
         }
         case 'fragment': {

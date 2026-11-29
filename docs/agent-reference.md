@@ -624,6 +624,12 @@ covered participant on that side. The note reserves the space its
 caption needs. Run `npm run examples -- sequence-side-notes`.
 [Side Sequence notes](../examples/sequence-side-notes.json) · [PlantUML Sequence notes beside a participant](https://plantuml.com/sequence-diagram)
 
+Set `aligned: true` on each following note to align it with the
+preceding note's top. Add the notes consecutively in the same event
+list. The tallest caption sets the space before the next event.
+Run `npm run examples -- sequence-aligned-notes`.
+[Aligned Sequence notes](../examples/sequence-aligned-notes.json) · [PlantUML Sequence alignment](https://plantuml.com/sequence-diagram)
+
 ### Sequence receive rows and executions
 
 Set `receiveAt` on a message and give a later `space` event in the same

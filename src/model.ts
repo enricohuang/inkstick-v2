@@ -479,6 +479,7 @@ const sequenceReference = SequenceReferenceOptionsSchema.extend({ type: z.litera
 export const SequenceNoteOptionsSchema = z.strictObject({
   position: z.enum(['over', 'left', 'right', 'across']).optional(),
   shape: z.enum(['folded', 'rectangle', 'hexagon']).optional(),
+  aligned: z.boolean().optional(),
   link: HyperlinkSchema.optional(),
 }).meta({ id: 'SequenceNoteOptions' });
 export type SequenceNoteOptions = z.infer<typeof SequenceNoteOptionsSchema>;

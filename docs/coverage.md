@@ -235,6 +235,8 @@ accept a whole-frame URL on both inline and multiline headers.
 one or more participant headers or the full view and support whole-note links.
 [Side Sequence notes](../examples/sequence-side-notes.json) reserve space
 between participant columns or outside the outermost lifelines.
+[Top-aligned Sequence notes](../examples/sequence-aligned-notes.json)
+share one row and leave clearance for the tallest caption.
 
 Sequence can display different send and receive rows through a named spacing
 point. An Execution interval can identify its start and finish with a shared
