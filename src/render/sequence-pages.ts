@@ -72,6 +72,7 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
   const headerTop = source.defaultHeaderY ?? 32;
   const rows = localRows.map(row => ({
     ...row, y: row.y + shift,
+    ...('delayEnd' in row && { delayEnd: row.delayEnd + shift }),
     ...('receiveY' in row && row.receiveY !== undefined && { receiveY: Math.min(bottom, row.receiveY + shift) }),
   }));
 

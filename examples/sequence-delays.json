@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 47,
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 7 },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Verify the original receipt" },
+    { "type": "activate", "participant": "Tray" },
+    { "type": "delay", "label": "Wait for approval\nReview the authorization" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm custody" },
+    { "type": "deactivate", "participant": "Tray" }
+  ]
+}

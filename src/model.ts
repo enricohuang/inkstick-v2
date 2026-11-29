@@ -528,6 +528,7 @@ const sequenceDeactivate = z.strictObject({ type: z.literal('deactivate'), parti
 const sequenceSpace = z.strictObject({
   type: z.literal('space'), height: z.number().int().min(0).max(10000), point: SequenceAnchorNameSchema.optional(),
 });
+const sequenceDelay = z.strictObject({ type: z.literal('delay'), label: text });
 const sequenceCounter = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const sequenceCounterStart = z.union([
   sequenceCounter,
@@ -557,7 +558,7 @@ const sequenceSection = z.strictObject({
   type: z.literal('section'), label: text, style: sequenceBandStyle.optional(),
 });
 type SequenceControl = z.infer<typeof sequenceDivider> | z.infer<typeof sequenceSection> | z.infer<typeof sequenceActivate> | z.infer<typeof sequenceDeactivate> | z.infer<typeof sequenceSpace> |
-  SequenceNumberingEvent | SequencePageBreak;
+  z.infer<typeof sequenceDelay> | SequenceNumberingEvent | SequencePageBreak;
 
 export interface SequenceOperand<Event = SequenceEvent> {
   guard?: string;
@@ -599,6 +600,7 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
   sequenceActivate,
   sequenceDeactivate,
   sequenceSpace,
+  sequenceDelay,
   SequenceNumberingSchema,
   SequencePageBreakSchema,
   sequenceSection,

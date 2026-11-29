@@ -3,6 +3,7 @@ import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { orderedDiagramRules } from './page-style.js';
+import { sequenceMutedInk } from './sequence-palette.js';
 import { mergeStyles } from './style-merge.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import {
@@ -58,9 +59,6 @@ export interface SequenceDividerRow {
   page?: number;
 }
 
-// Excalidraw's rail uses Open Color 1.9.1 gray 600. See the pinned
-// palette and complete license in third_party/open-color.
-const railColor = { inkstick: '#768295', excalidraw: '#868e96' } as const;
 const dividerFont = 15;
 
 /** PlantUML Sequence, “Divider or separator”. The rails span the
@@ -97,7 +95,7 @@ export function drawSequenceDivider(
       // Legacy rails use a scalar swatch. The badge and band own their
       // independent fills and gradient bounds.
       const rail = {
-        color: style?.color === undefined ? railColor[renderer] : documentPaletteStroke(style.color, renderer),
+        color: style?.color === undefined ? sequenceMutedInk[renderer] : documentPaletteStroke(style.color, renderer),
         width: style?.width, line: style?.line, dash: style?.dash, roughness: style?.roughness,
       };
       for (const offset of [10, 14]) {

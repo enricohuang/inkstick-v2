@@ -437,6 +437,8 @@ measures and draws the selected font and resolves conditional color on the badge
 independent defaults to the rails, caption, badge and band.
 [Compact divider styles](../examples/sequence-divider-style-source.ink)
 lower `separator` CSS and `SequenceDivider` aliases to the same rules.
+[Sequence delays](../examples/sequence-delays.json) reserve measured
+caption rows and dotted Lifeline intervals across logical pages.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

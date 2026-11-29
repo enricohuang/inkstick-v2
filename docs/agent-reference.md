@@ -905,6 +905,12 @@ the badge outline. The `SequenceDividerFontName`,
 Run `npm run examples -- sequence-divider-style-source`.
 [Compact divider styling](../examples/sequence-divider-style-source.ink) · [PlantUML CSS styles](https://plantuml.com/style-evolution) · [PlantUML skinparam](https://plantuml.com/skinparam)
 
+An ordered `delay` event reserves a dotted Lifeline interval. Put the
+caption in `label`, or use `.delay(label)` in the builder. Lifetimes,
+open executions and message numbering continue across the pause.
+Run `npm run examples -- sequence-delays`.
+[Sequence delays](../examples/sequence-delays.json) · [PlantUML Sequence delay notation](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

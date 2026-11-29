@@ -281,6 +281,11 @@ export class SequenceBuilder {
     return this;
   }
 
+  delay(label = '…'): this {
+    this.data.events.push({ type: 'delay', label });
+    return this;
+  }
+
   section(label = '', style?: SequenceOperand['style']): this {
     this.data.events.push({ type: 'section', label, ...(style && { style }) });
     return this;

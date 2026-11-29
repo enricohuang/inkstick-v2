@@ -217,6 +217,7 @@ const examples = new Map([
   ['sequence-divider-typography', 'sequence-divider-typography.json'],
   ['sequence-divider-rules', 'sequence-divider-rules.json'],
   ['sequence-divider-style-source', 'sequence-divider-style-source.ink'],
+  ['sequence-delays', 'sequence-delays.json'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

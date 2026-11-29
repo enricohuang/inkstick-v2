@@ -16,6 +16,8 @@ import { sequenceParticipantColor } from './sequence-participant-symbol.js';
 import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
+import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, type SequenceDelayRow } from './sequence-delay.js';
+import { sequenceMutedInk } from './sequence-palette.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
@@ -92,7 +94,7 @@ export interface SequenceLayout {
   width: number;
   height: number;
   lifelines: Lifeline[];
-  rows: (MessageRow | PointRow | SequenceNoteRow | SequenceDividerRow)[];
+  rows: (MessageRow | PointRow | SequenceNoteRow | SequenceDividerRow | SequenceDelayRow)[];
   executions?: ExecutionSpan[];
   footboxY?: number;
   contentWidth?: number;
@@ -498,6 +500,12 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           y += Math.max(LINE_HEIGHT, divider.bounds.height) + 40;
           break;
         }
+        case 'delay': {
+          const row = measureSequenceDelay(event, y, width, text, numberedCaptions.get(event));
+          rows.push({ ...row, ...(paged && { page, index: rows.length }) });
+          y = row.delayEnd;
+          break;
+        }
         case 'note': {
           const across = event.position === 'across';
           const covered = across ? lifelines : event.over.map(id => lifelines[indices.get(id)!]!);
@@ -842,6 +850,10 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
       drawSequenceDivider(canvas, row, layout.contentWidth ?? layout.width, index, renderer);
       continue;
     }
+    if ('delayEnd' in row) {
+      drawSequenceDelay(canvas, row, layout.contentWidth ?? layout.width, renderer);
+      continue;
+    }
     if ('bounds' in row) {
       drawSequenceNote(canvas, row, index, renderer);
       continue;
@@ -947,6 +959,7 @@ export function paintSequence(
     frames.forEach((frame, index) => drawSequenceFrameFills(canvas, frame, frame.index ?? index));
     frames.forEach((frame, index) => drawSequenceFrame(canvas, frame, frame.index ?? index, renderer));
     const captionBoxes = frames.flatMap(frame => frameCaptionBoxes(frame, text));
+    const delays = layout.rows.filter((row): row is SequenceDelayRow => 'delayEnd' in row);
     for (const line of layout.lifelines) {
       const ranges = line.segments ?? [{ start: line.start, end: line.end }];
       const obstructions = captionBoxes.filter(box => box.x <= line.x && box.x + box.width >= line.x)
@@ -954,9 +967,18 @@ export function paintSequence(
       let index = 0;
       const paint = (start: number, end: number) => {
         if (end <= start) return;
-        const key = index ? `${line.participant.id}:lifeline:${index}` : `${line.participant.id}:lifeline`;
-        canvas.line([{ x: line.x, y: start }, { x: line.x, y: end }], key, true);
-        index++;
+        for (const segment of sequenceDelaySegments(start, end, delays)) {
+          const key = index ? `${line.participant.id}:lifeline:${index}` : `${line.participant.id}:lifeline`;
+          const points = [{ x: line.x, y: segment.start }, { x: line.x, y: segment.end }];
+          if (delays.length) {
+            const kind = segment.delayed ? 'delay' : 'normal';
+            const dash = segment.delayed ? [1, 4] : renderer === 'inkstick' ? [6, 5] : [8, 10];
+            const width = renderer === 'inkstick' ? 1.8 : 2.5;
+            canvas.group(`data-lifeline="${escapeXml(line.participant.id)}" data-lifeline-segment="${kind}"`, () =>
+              canvas.line(points, key, false, { color: sequenceMutedInk[renderer], width, dash }));
+          } else canvas.line(points, key, true);
+          index++;
+        }
       };
       for (const range of ranges) {
         let start = range.start;
