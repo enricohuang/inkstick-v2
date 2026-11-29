@@ -49,7 +49,7 @@ const boxStencils: ReadonlySet<string> = new Set(boxStencilNames);
 function boxStencilName(name: string | undefined): BoxStencilName | undefined {
   return name && boxStencils.has(name) ? name as BoxStencilName : undefined;
 }
-const elementNames = ['class', 'object', 'package', 'interface', 'enum', 'datatype', 'component', 'artifact', 'state', ...boxStencilNames].join('|');
+const elementNames = ['class', 'object', 'package', 'interface', 'circle', 'enum', 'datatype', 'component', 'artifact', 'state', ...boxStencilNames].join('|');
 const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i');
 const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})`, 'id');
 const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})`, 'id');
@@ -185,7 +185,7 @@ function structuralDeclaration(value: string, linked = false) {
   };
 }
 
-function usesDescriptionDeclaration(lines: readonly string[], names: readonly string[]): boolean {
+function usesDescriptionDeclaration(lines: readonly string[], names: readonly string[], flat = false): boolean {
   let members = false;
   return lines.some(raw => {
     const value = raw.trim();
@@ -200,7 +200,7 @@ function usesDescriptionDeclaration(lines: readonly string[], names: readonly st
     if (kind === undefined) return names.includes('node') && deploymentDeclaration.exec(prefix)?.[1]?.toLowerCase() === 'node';
     if (!names.includes(kind)) return false;
     const declaration = structuralDeclaration(prefix, true);
-    return declaration !== undefined && !declaration.issue;
+    return declaration !== undefined && !declaration.issue && (!flat || declaration.tail === undefined);
   });
 }
 
@@ -280,14 +280,19 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let hasJsonArray = false;
   const dataNames = new Set<string>();
   let packages = false;
+  let packageScope = false;
   let component = false;
   let deployment = false;
   let useCase = false;
+  let actor = false;
+  let circleDeclared = false;
   let boxStencilsUsed = false;
   let flatBoxStencil = false;
   let bareRectanglesOnly = true;
   let participantStencil = false;
   let interfaceOnly = false;
+  let flatInterface = false;
+  let interfaceBody = false;
   let body = false;
   let classArrow = false;
   let mixing = false;
@@ -348,13 +353,23 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       deployment = true;
       continue;
     }
-    if (readUseCaseDeclaration(declarationPrefix)?.kind === 'usecase') {
+    const role = readUseCaseDeclaration(declarationPrefix)?.kind;
+    actor ||= role === 'actor';
+    if (role === 'usecase') {
       useCase = true;
+      continue;
+    }
+    if (keyword === 'circle') {
+      const circle = structuralDeclaration(declarationPrefix, true);
+      if (circle && !circle.issue) circleDeclared = true;
       continue;
     }
     if (keyword === 'interface') {
       interfaceOnly = true;
-      const tail = structuralDeclaration(value)?.tail;
+      const declared = structuralDeclaration(declarationPrefix, true);
+      const tail = declared?.tail;
+      interfaceBody ||= tail !== undefined;
+      flatInterface ||= declared !== undefined && !declared.issue && tail === undefined;
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
@@ -374,6 +389,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     if (declaration?.[1]?.toLowerCase() === 'package') {
       packages = true;
+      packageScope ||= structuralDeclaration(declarationPrefix, true)?.tail !== undefined;
       continue;
     }
     // A stencil keyword can also be a Sequence participant alias. Only
@@ -407,15 +423,24 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // PlantUML Object Diagram, “Display JSON Data” https://plantuml.com/object-diagram
     return joinsImplicitClassifier || interfaceOnly || classArrow || hasJsonArray ? 'class' : 'object';
   }
-  if (object && !mixing) return 'object';
+  if (object && !mixing) return circleDeclared ? 'class' : 'object';
+  // PlantUML Deployment “Declaring element”. A flat Interface can
+  // participate in a description view. An Interface member body and an
+  // Interface nested in a plain Package keep the classifier reader.
+  // https://plantuml.com/deployment-diagram
+  if (interfaceBody && !component) return 'class';
+  if (circleDeclared && actor) return 'use-case';
   if (packages && (deployment || useCase || component || boxStencilsUsed) && usesPackageScopeReader(lines)) return 'package';
+  if (flatInterface && packages && !deployment && !useCase && !component && !boxStencilsUsed && !participantStencil)
+    return packageScope ? 'class' : 'deployment';
+  if (circleDeclared && packages || flatInterface && participantStencil) return 'deployment';
   if (participantStencil && (packages || component || deployment || boxStencilsUsed)) return 'deployment';
   if (deployment || useCase || component || object) return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : 'object';
   if (boxStencilsUsed) {
     if (bareRectanglesOnly && timingRectangleContext(lines)) return undefined;
     return flatBoxStencil ? 'deployment' : 'class';
   }
-  return packages ? 'package' : classArrow || interfaceOnly ? 'class' : undefined;
+  return packages ? 'package' : classArrow || interfaceOnly || circleDeclared ? 'class' : undefined;
 }
 
 export function compileStructural(lines: readonly string[], type: StructuralTextFamily, allowEmptyPage = false,
@@ -432,9 +457,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const descriptionReader = descriptionDiagram || packageReader;
   const stencilSource = descriptionReader || type === 'class' ? outsidePageStyleBlocks(outsideDocumentAnnotations(lines)) : [];
   const explicitStencils = descriptionReader && usesDescriptionDeclaration(stencilSource, descriptionStencilCompanions);
+  const explicitFamily = stencilSource.some(line => /^\s*diagram\s+\S/i.test(line));
+  const descriptionCircle = descriptionDiagram && !explicitFamily && usesDescriptionDeclaration(stencilSource, ['circle'], true);
+  const descriptionInterface = type === 'deployment' && !explicitFamily && usesDescriptionDeclaration(stencilSource, ['interface'], true);
   const sequenceStencilDescription = descriptionReader && usesDescriptionDeclaration(stencilSource, sequenceStencilNames) &&
-    (explicitStencils || usesDescriptionDeclaration(stencilSource, ['package', 'rectangle', 'node', 'component', 'artifact']));
-  const descriptionContours = explicitStencils || sequenceStencilDescription;
+    (explicitStencils || descriptionInterface || usesDescriptionDeclaration(stencilSource, ['package', 'rectangle', 'node', 'component', 'artifact']));
+  const structuralContours = explicitStencils || sequenceStencilDescription;
+  const descriptionContours = structuralContours || descriptionCircle || descriptionInterface;
   const structuralClassScope = type === 'class' && usesDescriptionDeclaration(stencilSource, structuralStencilNames);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
@@ -912,8 +941,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
 
     const deployed = deploymentDeclaration.exec(value);
-    if (deployed && (type === 'deployment' || type === 'component' && deployed[1]?.toLowerCase() === 'artifact')) {
+    if (deployed && (type === 'deployment' || type === 'component' && deployed[1]?.toLowerCase() === 'artifact' ||
+        visualScopeReader && deployed[1]?.toLowerCase() === 'node')) {
       const [, keyword, rawLabel, alias, name, qualifier, tail] = deployed;
+      if (visualScopeReader && tail === undefined) return fail('A visual container in Class/Object source requires a brace body.',
+        'Add { ... } around its children, or {} to preserve an empty scope. Use allowmixing for an ordinary standalone description element.',
+        { expected: ['{'] });
       if (tail?.trim() === '}' && !hasHeader) {
         return fail('This visual scope requires separate brace lines in the Class reader.',
           'Put the closing brace on its own line, or use an explicit Inkstick diagram declaration for inline scope extensions.',
@@ -927,13 +960,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // shape. UML 2.5.1 §19.4.4 distinguishes ExecutionEnvironment;
       // the exact executionEnvironment keyword lowers to that model kind.
       const environment = isNode && stereotype === 'executionEnvironment';
-      const kind = isNode ? environment ? 'execution-environment' : 'device' : 'artifact';
+      const kind = visualScopeReader ? 'group' : isNode ? environment ? 'execution-environment' : 'device' : 'artifact';
       const declared = declare(kind, id, false, tail, label);
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
       const node = nodes[index]!;
       const labelColumns = deployed.indices![2];
-      if (descriptionContours) {
+      if (descriptionContours || visualScopeReader) {
         // A description stencil selects the contour. Its kind already
         // carries the Device, ExecutionEnvironment, or Artifact identity.
         node.descriptionShape = isNode ? 'node' : 'artifact';
@@ -1000,6 +1033,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     const visualStencil = visualScopeReader && /^(?:component|artifact)\s/i.test(value);
     const box = boxStencilName(declarationHead.exec(value)?.[1]?.toLowerCase());
+    const circleDeclaration = /^circle\s/i.test(value);
     const stateFrame = type === 'state' && box === 'frame';
     // PlantUML Deployment, “Declaring element” and “Packages and nested
     // elements”. A Package declared in this description reader keeps its
@@ -1007,8 +1041,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // reader continues to use its ordinary Package drawing.
     // https://plantuml.com/deployment-diagram
     const descriptionPackage = descriptionContours && !visualScopeReader && /^package\s/i.test(value);
-    const descriptionComponent = descriptionContours && !visualScopeReader && /^component\s/i.test(value);
-    const declaration = structuralDeclaration(value, elementUrl !== undefined || visualStencil || box !== undefined || descriptionPackage || descriptionComponent);
+    const descriptionComponent = structuralContours && !visualScopeReader && /^component\s/i.test(value);
+    const typedDescriptionInterface = descriptionInterface && /^interface\s/i.test(value);
+    const declaration = structuralDeclaration(value, elementUrl !== undefined || visualStencil || box !== undefined ||
+      descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration);
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -1025,14 +1061,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (prior !== undefined && nodes[prior]!.objectNotation === 'json') {
         return redeclaration(id, 'json', { ...location, column: location.column + nameColumn });
       }
-      let kind: NodeKind = box ? 'group' : kindOf(declaration.kind);
+      let kind: NodeKind = box ? 'group' : circleDeclaration
+        ? descriptionCircle ? 'group' : type === 'component' ? 'provided-interface' : 'interface'
+        : kindOf(declaration.kind);
       if (structuralClassScope && !hasHeader && kind === 'state') mixedStateLocation ??= location;
       // A free-standing rectangle can be an ordinary visual boundary.
       // Braces select the stencil footprint and its caption band.
-      const plainRectangle = box === 'rectangle' && tail === undefined && !visualScopeReader && !sequenceStencilDescription;
+      const plainRectangle = box === 'rectangle' && tail === undefined && !visualScopeReader && !descriptionContours;
       const plainSequenceStencil = isSequenceStencil(box) && !visualScopeReader && !sequenceStencilDescription;
       const stencil = plainRectangle || plainSequenceStencil ? undefined : box ?? (descriptionPackage ? 'package'
-        : descriptionComponent ? 'component' : visualStencil && (kind === 'component' || kind === 'artifact') ? kind : undefined);
+        : descriptionComponent ? 'component' : typedDescriptionInterface ? 'interface' : circleDeclaration && descriptionCircle ? 'circle'
+        : visualStencil && (kind === 'component' || kind === 'artifact') ? kind : undefined);
+      // The long circle spelling shares the named classifier glyph used
+      // by (). Its caption may have an alias, and it has no member body.
+      if (circleDeclaration && tail !== undefined && tail !== '}') return fail(
+        'Compact circles and association diamonds do not open multiline bodies.',
+        'Use an ordinary classifier box for members; an inline empty {} is accepted on the long declarations.',
+        { location: braceLocation(tail) });
       if (stateFrame) {
         // PlantUML State “Mainframe and frame”. The local frame owns
         // visual contents and preserves State transition identities.
@@ -1058,7 +1103,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           { location: braceLocation(tail) });
         kind = 'group';
       }
-      if (kind === 'interface' && type === 'component') {
+      if (kind === 'interface' && (type === 'component' || typedDescriptionInterface)) {
         if (tail !== undefined) return fail('Component text interfaces do not support member compartments.',
           'Use a class interface view for contract members.', { code: 'text-unsupported' });
         kind = 'provided-interface';
@@ -1071,12 +1116,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         nodes[index]!.descriptionShape = stencil;
         sourceMap[`nodes.${index}.descriptionShape`] = location;
       }
+      if (circleDeclaration && !descriptionCircle) {
+        nodes[index]!.classifierSymbol = 'circle';
+        if (kind === 'interface') nodes[index]!.interfaceNotation = 'circle';
+        sourceMap[`nodes.${index}.classifierSymbol`] = location;
+      }
       if (!hasHeader && (type === 'class' || type === 'object') && kind === 'package' && tail === undefined)
         flatPackages.push({ index, location: { ...location, column: location.column + nameColumn } });
-      if (descriptionPackage || descriptionComponent || box && type !== 'state' && (stencil || labelColumn !== undefined)) {
+      if (descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration ||
+          box && type !== 'state' && (stencil || labelColumn !== undefined)) {
         const offset = labelColumn === undefined ? nameColumn : labelColumn - 1;
-        sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + offset };
-      } else if (labelColumn !== undefined) sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + labelColumn };
+        if (labelColumn !== undefined || !circleDeclaration || descriptionCircle)
+          sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + offset };
+      } else if (labelColumn !== undefined) {
+        sourceMap[`nodes.${index}.label`] = {
+          ...location, column: location.column + labelColumn - (declaration.kind === 'interface' ? 1 : 0),
+        };
+      }
       if (declaration.quotedIdentity && id !== declaration.id) {
         const node = nodes[index]!;
         node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], declaration.id];
@@ -1455,9 +1511,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const kind = edge.kind;
     const viewRelation = structuralViews.get(index);
     const stateViewConnection = kind === 'transition' && (stateStencil(from) || stateStencil(to));
-    const groupConnection = kind !== 'transition' && (from.kind === 'group' || to.kind === 'group');
+    const descriptionConnection = kind !== 'transition' && (from.kind === 'group' || to.kind === 'group' ||
+      from.descriptionShape === 'interface' || to.descriptionShape === 'interface');
     const packageConnection = structuralViewKinds.has(kind) && (from.kind === 'package' || to.kind === 'package');
-    if (viewRelation && (stateViewConnection || groupConnection || packageConnection)) {
+    if (viewRelation && (stateViewConnection || descriptionConnection || packageConnection)) {
       // PlantUML Class “Packages” permits the declaration after a link.
       // Once the endpoint scopes are known, restore the written ends of
       // graphical links. Dependency and Realization keep their UML roles
@@ -1466,7 +1523,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // https://www.omg.org/spec/UML/2.5.1/PDF
       const key = 'edges.' + index;
       const at = viewRelation.arrowLocation;
-      const view = groupConnection || stateViewConnection ? graphicalRelationship(viewRelation.arrow, viewRelation.parsed)
+      const view = descriptionConnection || stateViewConnection ? graphicalRelationship(viewRelation.arrow, viewRelation.parsed)
         : packageRelationship(viewRelation.arrow, viewRelation.parsed);
       if (stateViewConnection) {
         // The stencil endpoint makes this a drawing connection. Its
@@ -1499,8 +1556,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edge.kind = 'view-connection';
       sourceMap[key + '.kind'] = at;
       // The solid Dependency default belongs to typed description
-      // endpoints. A group uses the written arrow and authored paint.
-      if (groupConnection && viewRelation.readerSolid && edge.style) {
+      // endpoints. A group or description Interface uses the written
+      // arrow and authored paint.
+      if (descriptionConnection && viewRelation.readerSolid && edge.style) {
         delete edge.style.line;
         delete sourceMap[key + '.style.line'];
         if (!Object.keys(edge.style).length) {

@@ -139,6 +139,8 @@ shows an open rim, a nested File, and a graphical link.
 show nested ovals, measured prose, and retained Package identities.
 [Circle and Interface stencils](../examples/circular-description-stencils.json)
 show measured external captions and a retained Interface identity.
+[Circle and Interface source](../examples/circular-description-source.ink)
+shows aliases and independent classifier and graphical roles.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

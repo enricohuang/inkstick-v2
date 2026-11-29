@@ -255,6 +255,13 @@ identity. Links meet the ball and route around the caption below it.
 Run `npm run examples -- circular-description-stencils`.
 [Circle and Interface example](../examples/circular-description-stencils.json) · [PlantUML declaration shapes](https://plantuml.com/deployment-diagram) · [OMG UML 2.5.1 §10.4.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+In a Deployment description view, a declaration such as `node Host`
+can establish the structural context for `interface` and `circle`.
+With Class syntax, `circle` declares a compact named Interface and an
+ordinary `interface` can hold operations. Run
+`npm run examples -- circular-description-source`.
+[Circle and Interface source example](../examples/circular-description-source.ink) · [PlantUML declaration shapes](https://plantuml.com/deployment-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a
