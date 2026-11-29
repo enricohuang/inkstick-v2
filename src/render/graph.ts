@@ -544,7 +544,8 @@ export function paintGraph(
         }
         if (assembly) drawAssemblySymbol(canvas, assembly, key, pen);
       }, edge.link), true);
-      for (const glyph of compact) drawCompactInterface(canvas, glyph, edgeId, key + ':interface:' + glyph.position);
+      for (const glyph of compact) drawCompactInterface(canvas, glyph, edgeId, key + ':interface:' + glyph.position,
+        edge.interfaces?.fills?.[glyph.position], pen);
     });
     for (const link of layout.associationClassLinks ?? []) {
       const edge = diagram.edges[link.edgeIndex]!;

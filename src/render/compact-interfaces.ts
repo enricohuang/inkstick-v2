@@ -1,11 +1,11 @@
-import type { InterfaceSymbols } from '../model.js';
+import type { InterfaceFill, InterfaceSymbols, PageBorder } from '../model.js';
 import { sliceRoute, straightRuns } from './assembly.js';
 import { defaultPageBackground, type DrawingSurface, type Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { drawSocket } from './interface-symbol.js';
 import { escapeXml } from './text.js';
 
-type Position = keyof InterfaceSymbols;
+type Position = 'source' | 'middle' | 'target';
 type Kind = NonNullable<InterfaceSymbols[Position]>;
 type Bounds = Point & { width: number; height: number };
 type Run = ReturnType<typeof straightRuns>[number];
@@ -125,14 +125,22 @@ export function compactInterfaceRoute(points: readonly Point[], glyphs: readonly
   return parts;
 }
 
-export function drawCompactInterface(canvas: DrawingSurface, glyph: CompactInterfaceGlyph, edgeId: string, key: string): void {
+export function drawCompactInterface(
+  canvas: DrawingSurface, glyph: CompactInterfaceGlyph, edgeId: string, key: string,
+  fill?: InterfaceFill, stroke?: Pick<PageBorder, 'color' | 'roughness'>,
+): void {
   const { position, kind, center, direction } = glyph;
   const opposite = { x: -direction.x, y: -direction.y };
   const side = socketSide(position, kind);
   canvas.group(`data-interface-edge="${escapeXml(edgeId)}" data-interface-position="${position}" data-interface-kind="${kind}"`, () => {
-    if (kind !== 'required') canvas.ellipse(center, ball * 2, ball * 2, key + ':ball', false, { fill: defaultPageBackground });
-    if (kind === 'required') drawSocket(canvas, center, position === 'source' ? direction : opposite, socket, key + ':socket');
-    if (side === 'left' || side === 'both') drawSocket(canvas, center, direction, socket, key + ':left');
-    if (side === 'right' || side === 'both') drawSocket(canvas, center, opposite, socket, key + ':right');
+    // The ball has its own fill. Socket and ball outlines use the ordinary
+    // connector color at the backend pen width, independent of shaft dash,
+    // gradient, width and outer arrowhead suppression.
+    if (kind !== 'required') canvas.ellipse(center, ball * 2, ball * 2, key + ':ball', false, {
+      fill: fill?.background ?? defaultPageBackground, fillStyle: fill?.fill, stroke: stroke?.color, roughness: stroke?.roughness,
+    });
+    if (kind === 'required') drawSocket(canvas, center, position === 'source' ? direction : opposite, socket, key + ':socket', stroke);
+    if (side === 'left' || side === 'both') drawSocket(canvas, center, direction, socket, key + ':left', stroke);
+    if (side === 'right' || side === 'both') drawSocket(canvas, center, opposite, socket, key + ':right', stroke);
   });
 }

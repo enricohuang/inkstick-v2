@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Catalog intake colors",
+  "direction": "down",
+  "seed": 83,
+  "nodes": [
+    { "id": "Collector", "kind": "class", "label": "Envelope collector" },
+    { "id": "Review", "kind": "class", "label": "Review station" },
+    { "id": "Index", "kind": "class", "label": "Catalog index" },
+    { "id": "Repository", "kind": "class", "label": "Records repository" }
+  ],
+  "edges": [
+    {
+      "id": "receive",
+      "kind": "view-connection",
+      "from": "Collector",
+      "to": "Review",
+      "interfaces": {
+        "source": "assembly",
+        "target": "required",
+        "fills": { "source": { "background": "#75bfa6" } }
+      },
+      "style": { "color": "#346851", "line": "dashed", "width": 4 }
+    },
+    {
+      "id": "register",
+      "kind": "view-connection",
+      "from": "Review",
+      "to": "Index",
+      "interfaces": {
+        "middle": "assembly-both",
+        "fills": {
+          "middle": {
+            "background": { "kind": "linear-gradient", "from": "#e1a04380", "to": "#7455ad", "direction": "horizontal" },
+            "fill": "solid"
+          }
+        }
+      }
+    },
+    {
+      "id": "file",
+      "kind": "view-connection",
+      "from": "Index",
+      "to": "Repository",
+      "interfaces": {
+        "source": "provided",
+        "target": "provided",
+        "fills": { "source": { "fill": "none" }, "target": { "background": "#e9a85d", "fill": "dots" } }
+      },
+      "style": { "headColor": "none" }
+    }
+  ]
+}

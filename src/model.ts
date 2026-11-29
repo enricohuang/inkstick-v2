@@ -171,6 +171,11 @@ export const InterfaceSymbolsSchema = z.strictObject({
   source: interfaceEnd.optional(),
   middle: z.enum(['provided', 'assembly-left', 'assembly-right', 'assembly-both']).optional(),
   target: interfaceEnd.optional(),
+  fills: z.strictObject({
+    source: z.lazy(() => InterfaceFillSchema).optional(),
+    middle: z.lazy(() => InterfaceFillSchema).optional(),
+    target: z.lazy(() => InterfaceFillSchema).optional(),
+  }).optional(),
 }).refine(value => value.source !== undefined || value.middle !== undefined || value.target !== undefined,
   'Declare at least one interface symbol.')
   .meta({ minProperties: 1, anyOf: [{ required: ['source'] }, { required: ['middle'] }, { required: ['target'] }] });
@@ -292,6 +297,8 @@ export const FillStyleSchema = FrameStyleSchema.pick({
   background: true, fill: true, roughness: true,
 }).meta({ id: 'FillStyle' });
 export type FillStyle = z.infer<typeof FillStyleSchema>;
+export const InterfaceFillSchema = FrameStyleSchema.pick({ background: true, fill: true }).meta({ id: 'InterfaceFill' });
+export type InterfaceFill = z.infer<typeof InterfaceFillSchema>;
 
 /** A Sequence tab can inherit the frame outline or select its own paint. */
 export const SequenceHeaderStyleSchema = FrameStyleSchema.extend({

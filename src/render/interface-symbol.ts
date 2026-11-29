@@ -1,4 +1,4 @@
-import type { DiagramNode } from '../model.js';
+import type { DiagramNode, PageBorder } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
@@ -33,10 +33,13 @@ function fromCenter(center: Point, axis: Point): Point {
 }
 
 /** UML 2.5.1 §10.4.4. The opening faces away from the socket's stem. */
-export function drawSocket(canvas: DrawingSurface, center: Point, opening: Point, radius: number, key: string): void {
+export function drawSocket(
+  canvas: DrawingSurface, center: Point, opening: Point, radius: number, key: string,
+  paint?: Pick<PageBorder, 'color' | 'roughness'>,
+): void {
   const dx = -opening.y * radius;
   const dy = opening.x * radius;
-  canvas.arc({ x: center.x + dx, y: center.y + dy }, { x: center.x - dx, y: center.y - dy }, radius, key);
+  canvas.arc({ x: center.x + dx, y: center.y + dy }, { x: center.x - dx, y: center.y - dy }, radius, key, paint);
 }
 
 export function drawInterfaceSymbol(canvas: DrawingSurface, node: PlacedNode, symbol: InterfaceSymbol): void {

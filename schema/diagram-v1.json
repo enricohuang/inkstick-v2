@@ -1517,6 +1517,21 @@
                       "required",
                       "assembly"
                     ]
+                  },
+                  "fills": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "$ref": "#/$defs/InterfaceFill"
+                      },
+                      "middle": {
+                        "$ref": "#/$defs/InterfaceFill"
+                      },
+                      "target": {
+                        "$ref": "#/$defs/InterfaceFill"
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false,
@@ -8858,6 +8873,28 @@
             {
               "type": "null"
             }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "InterfaceFill": {
+      "type": "object",
+      "properties": {
+        "background": {
+          "$ref": "#/$defs/BackgroundPaint"
+        },
+        "fill": {
+          "type": "string",
+          "enum": [
+            "solid",
+            "hachure",
+            "cross-hatch",
+            "dots",
+            "zigzag",
+            "dashed",
+            "zigzag-line",
+            "none"
           ]
         }
       },

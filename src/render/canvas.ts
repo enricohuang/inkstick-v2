@@ -195,16 +195,42 @@ export class Canvas {
 
   ellipse(
     center: Point, width: number, height: number, key: string, solidInk = false,
-    paint: { fill?: BackgroundPaint | 'none'; stroke?: BackgroundPaint; roughness?: number } = {},
+    paint: { fill?: BackgroundPaint | 'none'; stroke?: BackgroundPaint; roughness?: number; fillStyle?: FrameStyle['fill'] } = {},
     bounds?: GradientBounds,
   ): void {
-    const background = paint.fill ?? (solidInk ? this.backend.ink : defaultNodeBackground);
+    const background = paint.fillStyle === 'none' ? undefined : paint.fill ?? (solidInk ? this.backend.ink : defaultNodeBackground);
     const options = this.options(key, { type: 'ellipse', width, height }, {
-      fill: background === 'none' ? 'none' : this.paint(background, bounds), fillStyle: 'solid',
+      fill: background === undefined || background === 'none' ? background : this.paint(background, bounds),
+      fillStyle: 'solid',
       ...(paint.stroke !== undefined && { stroke: this.paint(paint.stroke, bounds) }),
       ...(paint.roughness !== undefined && { roughness: paint.roughness }),
     });
-    this.draw(this.generator.ellipse(center.x, center.y, width, height, options));
+    const drawing = this.generator.ellipse(center.x, center.y, width, height, options);
+    const pattern = paint.fillStyle;
+    if (!pattern || pattern === 'solid' || pattern === 'none' || background === undefined || background === 'none') {
+      this.draw(drawing);
+      return;
+    }
+    // SVG 2 §§13.4–13.5 and 14.3. Reuse the ball aperture for the
+    // seeded pattern, between the base fill and the outline.
+    // https://www.w3.org/TR/SVG2/pservers.html#Patterns
+    const base = { ...drawing, sets: drawing.sets.filter(set => set.type === 'fillPath') };
+    this.draw(base);
+    const ink = typeof paint.stroke === 'string' ? this.paint(paint.stroke) : this.backend.ink;
+    const { hatch } = documentFramePaint({ color: ink, background, fill: pattern }, false, this.backend.id);
+    if (pattern === 'dots') {
+      const dots = documentPattern(pattern, seedHash(key + ':pattern', this.seed), hatch!.ink, hatch!.width,
+        center.x - width / 2, center.y - height / 2);
+      this.paintDefinitions.add(dots.definition);
+      const aperture = this.generator.toPaths(base)[0];
+      if (aperture) this.parts.push(`<path d="${aperture.d}" fill="${dots.fill}"/>`);
+    } else {
+      this.draw(this.generator.ellipse(center.x, center.y, width, height, {
+        ...options, stroke: 'none', fill: hatch!.ink, fillStyle: pattern,
+        fillWeight: hatch!.width, seed: seedHash(key + ':pattern', this.seed),
+      }));
+    }
+    this.draw({ ...drawing, sets: drawing.sets.filter(set => set.type !== 'fillPath') });
   }
 
   cross({ x, y }: Point, key: string, paint: Pick<PageBorder, 'color' | 'strokeGradient' | 'roughness'> = {}): void {
@@ -278,9 +304,12 @@ export class Canvas {
     })));
   }
 
-  arc(from: Point, to: Point, radius: number, key: string): void {
+  arc(from: Point, to: Point, radius: number, key: string, paint: Pick<PageBorder, 'color' | 'roughness'> = {}): void {
     const path = `M ${from.x} ${from.y} A ${radius} ${radius} 0 0 1 ${to.x} ${to.y}`;
-    this.draw(this.generator.path(path, this.options(key, { type: 'path', width: radius * 2, height: radius * 2 })));
+    this.draw(this.generator.path(path, this.options(key, { type: 'path', width: radius * 2, height: radius * 2 }, {
+      ...(paint.color !== undefined && { stroke: this.paint(paint.color) }),
+      ...(paint.roughness !== undefined && { roughness: paint.roughness }),
+    })));
   }
 
   outline(points: Point[], key: string, solidInk = false, style?: FrameStyle, bounds?: GradientBounds): void {

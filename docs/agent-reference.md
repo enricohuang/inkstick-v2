@@ -185,6 +185,13 @@ the model keeps the connection's endpoint IDs. Run
 `npm run examples -- compact-interface-views`.
 [Compact interface views](../examples/compact-interface-views.json) · [OMG UML 2.5.1 §§10.4.4 and 11.2.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Use `interfaces.fills.source`, `interfaces.fills.middle` or
+`interfaces.fills.target` to paint a provided or assembly ball. Each
+position accepts a `background`, a `fill` pattern, or `fill: "none"`.
+Socket outlines follow the relationship color. Run
+`npm run examples -- compact-interface-fills`.
+[Compact interface fills](../examples/compact-interface-fills.json)
+
 For JSON and builders, set `layout.direction` and `layout.length` on
 a relationship to request greater separation along the graph's rank
 axis. Lengths 1 and 2 use the ordinary measured gap. Lengths 3 through

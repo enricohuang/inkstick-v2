@@ -98,8 +98,8 @@ export function validateModel(input: unknown): ValidationResult {
       ? { ...result, ok: result.ok && !diagnostics.some(row => row.severity === 'error'), diagnostics: [...diagnostics, ...result.diagnostics] }
       : result;
   }
-  const add = (code: string, path: string, message: string, hint?: string) => {
-    diagnostics.push({ severity: 'error', code, path, message, ...(hint && { hint }) });
+  const add = (code: string, path: string, message: string, hint?: string, severity: Diagnostic['severity'] = 'error') => {
+    diagnostics.push({ severity, code, path, message, ...(hint && { hint }) });
   };
   if (diagram.type === 'timing') {
     validateTiming(diagram, add);
@@ -326,6 +326,14 @@ export function validateModel(input: unknown): ValidationResult {
     const target = resolveEndpoint(edge.to, `${path}.to`);
     if (edge.interfaces) {
       const at = path + '.interfaces';
+      for (const position of ['source', 'middle', 'target'] as const) {
+        if (!edge.interfaces.fills?.[position]) continue;
+        const fill = at + '.fills.' + position;
+        if (!edge.interfaces[position]) add('interface-fill-target', fill,
+          'An interface fill needs a symbol at that position.', 'Declare a source, middle or target interface glyph before assigning its fill.');
+        else if (edge.interfaces[position] === 'required') add('interface-fill-unused', fill,
+          'A required socket has no ball interior to fill.', 'Apply fills to provided or assembly symbols; sockets retain their independent outline.', 'warning');
+      }
       const structural = ['class', 'component', 'composite-structure', 'deployment', 'use-case'].includes(diagram.type) &&
         ['association', 'connector', 'assembly'].includes(edge.kind);
       const instance = (diagram.type === 'class' || diagram.type === 'object') &&
