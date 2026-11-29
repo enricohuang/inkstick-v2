@@ -141,6 +141,7 @@ const examples = new Map([
   ['sequence-boundaries', 'sequence-boundaries.ink'],
   ['sequence-message-ends', 'sequence-message-ends.json'],
   ['sequence-operands', 'sequence-operands.json'],
+  ['sequence-centered-notes', 'sequence-centered-notes.json'],
   ['sequence-receive-rows', 'sequence-receive-rows.json'],
   ['state', 'state.json'],
   ['state-pseudostates', 'state-pseudostates.json'],

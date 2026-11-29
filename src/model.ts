@@ -476,6 +476,14 @@ export const SequenceReferenceOptionsSchema = z.strictObject({ link: HyperlinkSc
   .meta({ id: 'SequenceReferenceOptions' });
 export type SequenceReferenceOptions = z.infer<typeof SequenceReferenceOptionsSchema>;
 const sequenceReference = SequenceReferenceOptionsSchema.extend({ type: z.literal('reference'), over: z.array(id).min(1), label: text });
+export const SequenceNoteOptionsSchema = z.strictObject({
+  position: z.enum(['over', 'across']).optional(),
+  shape: z.enum(['folded', 'rectangle', 'hexagon']).optional(),
+  link: HyperlinkSchema.optional(),
+}).meta({ id: 'SequenceNoteOptions' });
+export type SequenceNoteOptions = z.infer<typeof SequenceNoteOptionsSchema>;
+const sequenceNote = SequenceNoteOptionsSchema.extend({ type: z.literal('note'), over: z.array(id).min(1), label: text });
+export type SequenceNote = z.infer<typeof sequenceNote>;
 const sequenceDestroy = z.strictObject({ type: z.literal('destroy'), participant: id });
 const sequenceActivate = z.strictObject({ type: z.literal('activate'), participant: id, execution: id.optional() });
 const sequenceDeactivate = z.strictObject({ type: z.literal('deactivate'), participant: id, execution: id.optional() });
@@ -501,11 +509,12 @@ interface SequenceFragment<Event> {
   operands: SequenceOperand<Event>[];
 }
 
-export type SequenceEvent = Message | z.infer<typeof sequenceReference> | z.infer<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEvent>;
-export type SequenceEventInput = z.input<typeof MessageSchema> | z.input<typeof sequenceReference> | z.input<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEventInput>;
+export type SequenceEvent = Message | z.infer<typeof sequenceReference> | SequenceNote | z.infer<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEvent>;
+export type SequenceEventInput = z.input<typeof MessageSchema> | z.input<typeof sequenceReference> | SequenceNote | z.input<typeof sequenceDestroy> | SequenceControl | SequenceFragment<SequenceEventInput>;
 export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> = z.lazy(() => z.discriminatedUnion('type', [
   MessageSchema,
   sequenceReference,
+  sequenceNote,
   sequenceDestroy,
   sequenceActivate,
   sequenceDeactivate,

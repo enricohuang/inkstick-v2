@@ -526,12 +526,15 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
         }
         active.set(event.participant, Math.max(0, count + (event.type === 'activate' ? 1 : -1)));
       }
-      if (event.type === 'reference') {
-        if (!backend.profile.capabilities.combinedFragments)
+      if (event.type === 'reference' || event.type === 'note') {
+        if (event.type === 'reference' && !backend.profile.capabilities.combinedFragments)
           add('uml-version-feature', eventPath, `Interaction-use reference frames are not implemented for native UML ${diagram.umlVersion}.`);
         event.over.forEach((id, participant) => check(id, `${eventPath}.over.${participant}`));
-        if (new Set(event.over).size !== event.over.length)
+        const distinct = new Set(event.over).size;
+        if (distinct !== event.over.length)
           add('sequence-annotation-participants', `${eventPath}.over`, 'An annotation cannot repeat participants.');
+        if (event.type === 'note' && event.position === 'across' && distinct !== diagram.participants.length)
+          add('sequence-annotation-participants', `${eventPath}.over`, 'An across note must cover every participant.');
       }
       if (event.type === 'fragment') {
         // UML 2.5.1 §17.12.3.7, CombinedFragment::opt_loop_break_neg.

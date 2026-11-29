@@ -3,13 +3,14 @@ import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, Se
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
-import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
+import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
 import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
+import { drawSequenceNote, measureSequenceNote, type SequenceNoteRow } from './sequence-notes.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 
 type Fragment = Extract<SequenceEvent, { type: 'fragment' }>;
@@ -80,7 +81,7 @@ export interface SequenceLayout {
   width: number;
   height: number;
   lifelines: Lifeline[];
-  rows: (MessageRow | PointRow)[];
+  rows: (MessageRow | PointRow | SequenceNoteRow)[];
   executions?: ExecutionSpan[];
   footboxY?: number;
   mainframe?: SequenceFrame;
@@ -359,6 +360,19 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           y += height + 50;
           break;
         }
+        case 'note': {
+          const across = event.position === 'across';
+          const covered = across ? lifelines : event.over.map(id => lifelines[indices.get(id)!]!);
+          const left = Math.min(...covered.map(line => line.x - line.width / 2));
+          const right = Math.max(...covered.map(line => line.x + line.width / 2));
+          // An across row follows displayed lifeline order while the
+          // canonical annotation keeps the authored ID list.
+          const viewEvent = across ? { ...event, over: covered.map(line => line.participant.id) } : event;
+          const note = measureSequenceNote(viewEvent, left, right - left, y, text);
+          rows.push({ ...note, ...(paged && { page, index: rows.length }) });
+          y += note.bounds.height + 50;
+          break;
+        }
         case 'fragment': {
           const x = Math.min(20 + depth * 8, Math.max(20, (width - 150) / 2));
           const nested = measureFrame(event.operator, event.label ?? '', x, y - 36, width - x * 2, text);
@@ -563,7 +577,7 @@ function captionCenter(
   return nearest ?? middle;
 }
 
-function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetrics): void {
+function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetrics, renderer: RendererName): void {
   const byId = new Map(layout.lifelines.map(line => [line.participant.id, line]));
   const spansByParticipant = new Map<string, ExecutionSpan[]>();
   for (const span of layout.executions ?? []) {
@@ -573,6 +587,10 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
   }
   for (const [rowPosition, row] of layout.rows.entries()) {
     const index = row.index ?? rowPosition;
+    if ('bounds' in row) {
+      drawSequenceNote(canvas, row, index, renderer);
+      continue;
+    }
     const { event, y, lines } = row;
     if (event.type !== 'message') continue;
     const source = typeof event.from === 'string' ? byId.get(event.from) : undefined;
@@ -650,7 +668,7 @@ export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceL
   const backend = getDiagramRenderingBackend(diagram, options);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background, diagram.linkOptions);
-  paintSequence(diagram, layout, document, canvas, backend.text);
+  paintSequence(diagram, layout, document, canvas, backend.text, backend.id);
   const { width, height } = document;
   const drawing = canvas.svg(width, height);
   const svg = diagram.exportOptions?.svg?.interactive ? addSequenceHeaderFollow(drawing, backend.ink) : drawing;
@@ -659,6 +677,7 @@ export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceL
 
 export function paintSequence(
   diagram: SequenceDiagram, layout: SequenceLayout, document: DocumentLayout, canvas: DrawingSurface, text: TextMetrics,
+  renderer: RendererName = 'inkstick',
 ): void {
   paintDocument(canvas, diagram, document);
   const interactive = diagram.exportOptions?.svg?.interactive === true;
@@ -698,7 +717,7 @@ export function paintSequence(
           Math.max(6, span.end - span.start), 'sequence-execution-' + (span.index ?? index)));
     });
     layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index));
-    drawRows(canvas, layout, text);
+    drawRows(canvas, layout, text, renderer);
     for (const line of layout.lifelines) {
       const id = escapeXml(line.participant.id);
       const headers = line.headers ?? [line.headerY];

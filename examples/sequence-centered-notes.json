@@ -1,0 +1,35 @@
+{
+  "type": "sequence",
+  "textFormat": "creole",
+  "linkOptions": { "topUrl": "https://example.org/dispatch/" },
+  "participants": [
+    { "id": "Clerk", "label": "Intake clerk" },
+    { "id": "Register", "label": "Dispatch register" },
+    { "id": "Carrier", "label": "Carrier" }
+  ],
+  "events": [
+    {
+      "type": "note",
+      "position": "across",
+      "over": ["Clerk", "Register", "Carrier"],
+      "label": "Check the [[schedule delivery schedule]] before packing",
+      "link": { "href": "procedures", "tooltip": "Dispatch procedures" }
+    },
+    { "type": "message", "from": "Clerk", "to": "Register", "label": "Reserve the shipment code" },
+    {
+      "type": "note",
+      "over": ["Clerk", "Register"],
+      "shape": "rectangle",
+      "label": "Retain one signed record",
+      "link": { "tooltip": "File a copy with the dispatch register" }
+    },
+    { "type": "page-break", "title": "Handoff" },
+    {
+      "type": "note",
+      "over": ["Carrier"],
+      "shape": "hexagon",
+      "label": "Sign here",
+      "link": { "href": "acceptance" }
+    }
+  ]
+}

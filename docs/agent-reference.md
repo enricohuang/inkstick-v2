@@ -612,6 +612,13 @@ with their operand. Use `mainframe: {label: "Interaction name"}` to enclose
 the view in an Interaction frame.
 [Parcel handoff Sequence](../examples/sequence-operands.json)
 
+Use a Sequence `note` event to put a caption over the participant IDs in
+`over`. Set `position: "across"` with every ID to span all lifelines.
+Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
+for a whole-note destination. The builder spells this
+`note(over, label, options)`. Run `npm run examples -- sequence-centered-notes`.
+[Centered Sequence notes](../examples/sequence-centered-notes.json) · [PlantUML Sequence notes](https://plantuml.com/sequence-diagram)
+
 ### Sequence receive rows and executions
 
 Set `receiveAt` on a message and give a later `space` event in the same
