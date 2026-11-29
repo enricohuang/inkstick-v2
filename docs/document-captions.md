@@ -81,3 +81,10 @@ npm run examples -- document-notices
 ```
 
 [Notice example](../examples/document-notices.json)
+
+A compact title can include a link such as
+`title [[https://example.org/dispatch Open the dispatch checklist]]`.
+The title uses the same measured caption box with the default underline
+and with an explicit link width or color. Try
+`npm run examples -- linked-document-title`.
+[Dispatch checklist](../examples/linked-document-title.ink) · [PlantUML titles](https://plantuml.com/commons) · [PlantUML links](https://plantuml.com/link)

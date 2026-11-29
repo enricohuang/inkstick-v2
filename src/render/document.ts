@@ -1,3 +1,4 @@
+import { parseRichText } from '../rich-text.js';
 import type { Diagram, DocumentText, FrameStyle, Insets, TextFormat } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import { boxInsets, orderedDiagramRules, resolvePageStyle } from './page-style.js';
@@ -127,7 +128,14 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
       || hasDocumentFrame(field?.style) || hasDocumentFrame(field?.frameStyle)
       ? measureDocumentBox(role, field, text) : undefined;
   const headerBox = intoBox('header', header);
-  const titleBox = intoBox('title', title);
+  // A title containing a measured link uses the caption box whether the
+  // link takes the default ink or an explicit style supplies its paint.
+  // PlantUML “Common commands”, Title, and “Using Hyperlinks”.
+  // https://plantuml.com/commons
+  // https://plantuml.com/link
+  const linkedTitle = title && diagram.textFormat === 'creole' && !text.terminal &&
+    parseRichText(title.text).runs.some(({ style }) => style.href !== undefined || style.tooltip !== undefined);
+  const titleBox = linkedTitle ? measureDocumentBox('title', title, text) : intoBox('title', title);
   const footerBox = intoBox('footer', footer);
   const caption = measureDocumentBox('caption', resolveDocumentText(rules, 'caption', diagram.caption), text);
   const legend = measureDocumentBox('legend', resolveDocumentText(rules, 'legend', diagram.legend), text);

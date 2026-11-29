@@ -23,6 +23,7 @@ const exampleEntries = [
   ['page-border-source', 'page-border.ink'],
   ['document-captions', 'document-captions.json'],
   ['document-captions-source', 'document-captions.ink'],
+  ['linked-document-title', 'linked-document-title.ink'],
   ['document-annotations', 'document-annotations.ink'],
   ['document-cover', 'document-cover.ink'],
   ['document-mainframe', 'document-mainframe.json'],
