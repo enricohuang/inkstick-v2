@@ -175,6 +175,30 @@ function structuralDeclaration(value: string, linked = false) {
 
 export type StructuralTextFamily = Extract<GraphType, 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state'>;
 
+const packageViewKinds = new Set<DiagramEdge['kind']>([
+  'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'connector', 'link',
+]);
+const oppositeDirection = { left: 'right', right: 'left', up: 'down', down: 'up' } as const;
+
+function restoreWrittenPackageEnds(edge: DiagramEdge, key: string, map: SourceMap): void {
+  [edge.from, edge.to] = [edge.to, edge.from];
+  [map[key + '.from'], map[key + '.to']] = [map[key + '.to']!, map[key + '.from']!];
+  if (edge.labelDirection) edge.labelDirection = edge.labelDirection === 'source' ? 'target' : 'source';
+  const { sourceQualifierLabel, targetQualifierLabel } = edge;
+  if (targetQualifierLabel === undefined) delete edge.sourceQualifierLabel;
+  else edge.sourceQualifierLabel = targetQualifierLabel;
+  if (sourceQualifierLabel === undefined) delete edge.targetQualifierLabel;
+  else edge.targetQualifierLabel = sourceQualifierLabel;
+  const qualifierOrigins = Object.entries(map).filter(([path]) => path.startsWith(key + '.sourceQualifierLabel') ||
+    path.startsWith(key + '.targetQualifierLabel'));
+  for (const [path] of qualifierOrigins) delete map[path];
+  for (const [path, origin] of qualifierOrigins) {
+    const tail = path.slice(key.length + 1);
+    const side = tail.startsWith('source') ? 'target' : 'source';
+    map[key + '.' + side + tail.slice(6)] = origin;
+  }
+}
+
 export function structuralFamily(lines: readonly string[]): StructuralTextFamily | undefined {
   let object = false;
   let hasJson = false;
@@ -296,6 +320,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const descriptionReader = descriptionDiagram || packageReader;
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
+  const packageViews = new Map<number, { arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean }>();
   const classifierLabels = new Map<DiagramNode, { groups: ClassifierLabel[]; location: SourceLocation }>();
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
   const scope: { index: number; location: SourceLocation }[] = [];
@@ -1012,6 +1037,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (captions.length) endCaptions.set(edges.length, captions);
       const key = `edges.${edges.length}`;
       const explicitDirection = qualifiedRelation?.placement;
+      if (packageViewKinds.has(kind)) packageViews.set(edges.length, { arrow, parsed: parsedRelation, reverse });
       const length = !explicitDirection && left !== right && relation.length > 2 ? relation.length : undefined;
       const defaultLine = classEnds || descriptionReader ? relation.dotted ? 'dashed' : line : undefined;
       const shaftPaint = arrowOptions?.paint.line === 'solid' && defaultLine
@@ -1193,6 +1219,44 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const from = endpointOwner(edge.from)!;
     const to = endpointOwner(edge.to)!;
     const kind = edge.kind;
+    const packageView = packageViews.get(index);
+    if (packageView && (from.kind === 'package' || to.kind === 'package')) {
+      // PlantUML Class “Packages” permits the declaration after a link.
+      // Decide view ownership from the final endpoint kinds, then restore
+      // the written ends of the glyphs and their captions. Dependency and
+      // Realization keep their UML roles (2.5.1 §§7.7.3.1 and 7.7.3.4).
+      // https://plantuml.com/class-diagram
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      const key = 'edges.' + index;
+      const at = sourceMap[key + '.layout']!;
+      const view = packageRelationship(packageView.arrow, packageView.parsed);
+      if (packageView.reverse) {
+        restoreWrittenPackageEnds(edge, key, sourceMap);
+        const captions = endCaptions.get(index);
+        if (captions) endCaptions.set(index, captions.map(item => ({ ...item, end: item.end === 'source' ? 'target' : 'source' })));
+      }
+      edge.kind = 'view-connection';
+      sourceMap[key + '.kind'] = at;
+      if (edge.layout?.priority === 'normal') edge.layout.direction = edge.from === edge.to ? 'right' : view.direction;
+      else if (edge.layout && packageView.reverse) edge.layout.direction = oppositeDirection[edge.layout.direction];
+      if (view.navigation) {
+        edge.navigation = view.navigation;
+        sourceMap[key + '.navigation'] = at;
+      } else {
+        delete edge.navigation;
+        delete sourceMap[key + '.navigation'];
+      }
+      if (view.endNotation) {
+        edge.endNotation = view.endNotation;
+        sourceMap[key + '.endNotation'] = at;
+      }
+      if (view.line && edge.style?.line === undefined) {
+        edge.style = { ...edge.style, line: view.line };
+        sourceMap[key + '.style'] ??= at;
+        sourceMap[key + '.style.line'] = at;
+      }
+      continue;
+    }
     const instance = from.kind === 'object' || to.kind === 'object';
     if (instance && (kind === 'composition' || kind === 'aggregation' || kind === 'generalization' || kind === 'realization')) {
       // UML 2.5.1 §§9.2 and 9.8 distinguish a Classifier from an
@@ -1229,7 +1293,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // Classify the captions after any Instance link lowering so a
     // displayed inheritance name keeps its own role.
     // https://plantuml.com/class-diagram#label-on-relations
-    const displayOnly = ['dependency', 'realization', 'generalization'].includes(edge.linkNotation ?? edge.kind) ||
+    const displayOnly = ['view-connection', 'dependency', 'realization', 'generalization'].includes(edge.linkNotation ?? edge.kind) ||
       edge.endNotation?.source === 'generalization' || edge.endNotation?.target === 'generalization' ||
       (type === 'package' && (endpointOwner(edge.from)?.kind === 'package' || endpointOwner(edge.to)?.kind === 'package'));
     for (const { end, caption } of captions) assignStructuralEndCaption(edge, end, caption, displayOnly, `edges.${index}`, sourceMap);

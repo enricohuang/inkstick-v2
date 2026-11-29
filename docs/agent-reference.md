@@ -160,6 +160,13 @@ backslashes. Bare dotted triangles retain Realization semantics.
 Run `npm run examples -- package-outer-views`.
 [Package outer endpoint views](../examples/package-outer-views.ink) · [PlantUML description arrow heads](https://plantuml.com/deployment-diagram)
 
+Mixed Class and Object views can use Package declarations with brace
+bodies. A graphical link incident on a Package keeps its written ends,
+including when the declaration follows the link. Dotted Dependencies
+and Realizations retain their semantic clients and suppliers. Run
+`npm run examples -- mixed-package-views`.
+[Mixed Package views](../examples/mixed-package-views.ink) · [PlantUML Class packages](https://plantuml.com/class-diagram)
+
 Component, Deployment and Use Case compact source also accept named
 outer heads. A bare `-->` in Component and Deployment source gives a
 Dependency with a solid shaft. A plain triangle in Use Case source
