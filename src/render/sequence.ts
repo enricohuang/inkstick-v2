@@ -194,7 +194,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   });
   const indices = new Map(lifelines.map(({ participant }, index) => [participant.id, index]));
   const gaps = lifelines.slice(1).map((line, index) => (lifelines[index]!.width + line.width) / 2 + margin);
-  const loops = new Map<number, number>();
+  const leftLoops = new Map<number, number>();
+  const rightLoops = new Map<number, number>();
 
   const sourceRows = Array.from(rowsIn(diagram.events));
   const measured = sourceRows.filter((event): event is Message => event.type === 'message').map((event, index) => {
@@ -210,6 +211,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
       ? headerReach(receiver, from !== undefined && to !== undefined && from < to) : 0;
     const reservation = Math.max(width, 40) + 60 + reach;
     if (from !== undefined && from === to) {
+      const loops = event.selfLoopSide === 'left' ? leftLoops : rightLoops;
       loops.set(from, Math.max(loops.get(from) ?? 0, reservation));
     } else if (from !== undefined && to !== undefined) {
       const left = Math.min(from, to);
@@ -248,20 +250,25 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     else rightSpace = Math.max(rightSpace, width - 24);
   }
 
-  // Reserve loop ink and its caption before fixing the next participant column.
+  // PlantUML Sequence, “Message to Self”. Reserve the selected neighbor
+  // gap or outer margin from the same metrics used to draw the label.
+  // https://plantuml.com/sequence-diagram
   for (const [index, line] of lifelines.entries()) {
     const before = lifelines[index - 1];
     if (!before) {
-      line.x = margin + line.width / 2 + leftNoteMargin;
+      line.x = Math.max(margin + line.width / 2 + leftNoteMargin, (leftLoops.get(index) ?? 0) + 50);
       continue;
     }
-    const reserve = loops.get(index - 1);
-    const gap = reserve === undefined ? gaps[index - 1]! : Math.max(gaps[index - 1]!, reserve + line.width / 2 + 30);
+    const rightReserve = rightLoops.get(index - 1);
+    const leftReserve = leftLoops.get(index);
+    const gap = Math.max(gaps[index - 1]!,
+      rightReserve === undefined ? 0 : rightReserve + line.width / 2 + 30,
+      leftReserve === undefined ? 0 : leftReserve + before.width / 2 + 30);
     line.x = before.x + gap;
   }
   const lastIndex = lifelines.length - 1;
   const last = lifelines[lastIndex]!;
-  const lastOffset = Math.max(last.width / 2 + margin, (loops.get(lastIndex) ?? 0) + 50);
+  const lastOffset = Math.max(last.width / 2 + margin, (rightLoops.get(lastIndex) ?? 0) + 50);
   let leftSpace = 0;
   const previousWidth = last.x + lastOffset;
   for (const { event, labelWidth } of measured) {
@@ -716,7 +723,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const fromAxis = position(event.from, target);
     const targetAxis = position(event.to, source);
     const receiveY = ('receiveY' in row ? row.receiveY : undefined) ?? y + (self ? 28 : 0);
-    const rightward = fromAxis < targetAxis || self;
+    const rightward = self ? event.selfLoopSide !== 'left' : fromAxis < targetAxis;
     const face = (line: Lifeline, at: number, right: boolean) => {
       const spans = spansByParticipant.get(line.participant.id) ?? [];
       for (let index = spans.length - 1; index >= 0; index--) {
@@ -728,10 +735,11 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const fromX = source ? face(source, y, rightward) : fromAxis;
     // UML 2.5.1 §17.3.4 places a created instance's head at the receive
     // occurrence. The creation arrow meets its head from its actual sender.
+    // The two ends of a self loop meet the same execution face.
     const toX = change === 'create' && target
       ? targetAxis + (rightward ? -1 : 1) * headerReach(target, rightward)
-      : target ? face(target, receiveY, !rightward || self) : targetAxis;
-    const loopX = fromX + Math.max(80, labelWidth + 35);
+      : target ? face(target, receiveY, self ? rightward : !rightward) : targetAxis;
+    const loopX = fromX + (rightward ? 1 : -1) * Math.max(80, labelWidth + 35);
     const points: Point[] = self
       ? [{ x: fromX, y }, { x: loopX, y }, { x: loopX, y: receiveY }, { x: toX, y: receiveY }]
       : [{ x: fromX, y }, { x: toX, y: receiveY }];

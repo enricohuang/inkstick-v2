@@ -5938,6 +5938,13 @@
               "minimum": 0,
               "maximum": 2147483647
             },
+            "selfLoopSide": {
+              "type": "string",
+              "enum": [
+                "left",
+                "right"
+              ]
+            },
             "anchor": {
               "type": "string",
               "minLength": 1,

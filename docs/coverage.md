@@ -416,6 +416,8 @@ apply the shared declaration modifiers with a default participant shape.
 select canonical create and destroy kinds with semantic arrow direction.
 [Sequence lifetime shortcuts](../examples/sequence-lifetime-shortcuts.ink)
 add a lifecycle to regular arrows and handle externally bound messages.
+[Canonical self messages](../examples/sequence-self-loop-sides.json)
+reserve the chosen side of their Lifeline and join its execution face.
 
 [Image maps](image-maps.md) expose measured inline links and passive tooltips
 as rectangular HTML areas. The SDK can return the matching PNG and map.

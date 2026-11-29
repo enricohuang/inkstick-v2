@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Dispatch checks",
+  "seed": 14,
+  "participants": [
+    { "id": "Intake", "label": "Intake counter" },
+    { "id": "Clerk", "label": "Dispatch clerk" },
+    { "id": "Register", "label": "Dispatch register" }
+  ],
+  "events": [
+    { "type": "message", "from": "Intake", "to": "Intake", "selfLoopSide": "left", "label": "Verify the case file" },
+    { "type": "message", "from": "Intake", "to": "Clerk", "label": "Request the release" },
+    { "type": "message", "from": "Clerk", "to": "Clerk", "selfLoopSide": "right", "label": "Review the dispatch cards" },
+    { "type": "message", "from": "Clerk", "to": "Register", "label": "Record the reviewed cards" },
+    { "type": "message", "from": "Register", "to": "Register", "selfLoopSide": "left", "kind": "reply", "label": "Confirm the registered release" }
+  ]
+}

@@ -475,6 +475,9 @@ export const MessageSchema = z.strictObject({
   kind: z.enum(['sync', 'async', 'reply', 'create', 'destroy']).default('sync'),
   lifecycle: z.enum(['create', 'destroy']).optional(),
   slant: z.number().int().nonnegative().max(2147483647).optional(),
+  // UML 2.5.1 §17.4.4.1 allows both MessageEnds on the same Lifeline.
+  // The loop side selects drawing space for those same two occurrences.
+  selfLoopSide: z.enum(['left', 'right']).optional(),
   anchor: SequenceAnchorNameSchema.optional(),
   // UML 2.5.1 §§17.4.3 and 17.4.4.1 distinguish sending and receiving
   // occurrences. A named later row displays that separation without a clock.

@@ -638,6 +638,12 @@ incoming boundary message to create the receiver.
 Run `npm run examples -- sequence-lifetime-shortcuts`.
 [Sequence lifetime shortcuts](../examples/sequence-lifetime-shortcuts.ink) · [PlantUML Sequence, Shortcut syntax for activation, deactivation, creation](https://plantuml.com/sequence-diagram)
 
+A canonical self message can use `selfLoopSide: "left"` to give the loop
+the space to the left of its Lifeline. The default is `"right"`. JavaScript
+builders accept the same field in the fourth argument to `.message()`.
+Run `npm run examples -- sequence-self-loop-sides`.
+[Sequence self loop geometry](../examples/sequence-self-loop-sides.json) · [OMG UML 2.5.1, §17.4.4.1](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Sequence, Message to Self](https://plantuml.com/sequence-diagram)
+
 ### Sequence frames
 
 Put each CombinedFragment operand in a separate `operands` entry with its
