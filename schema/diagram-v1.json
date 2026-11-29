@@ -343,7 +343,8 @@
                   "process",
                   "queue",
                   "rectangle",
-                  "stack"
+                  "stack",
+                  "storage"
                 ]
               },
               "descriptionSections": {

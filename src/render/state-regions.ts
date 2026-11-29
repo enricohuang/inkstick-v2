@@ -6,8 +6,10 @@ import type { GraphLayout, PlacedEdge, PlacedEdgeLabel, PlacedNode } from './gra
 import { memberCompartmentHeight } from './members.js';
 import { expanded, overlaps, routeOrthogonal, simplifyRoute, type Rectangle } from './orthogonal-routing.js';
 import { fitWorkflowEnds } from './workflow.js';
+import { moveOvalText, ovalPadding } from './oval-description-layout.js';
 
-type Measure = Pick<PlacedNode, 'node' | 'width' | 'height' | 'headerHeight' | 'header' | 'compartments' | 'descriptionProse'>;
+type Measure = Pick<PlacedNode, 'node' | 'width' | 'height' | 'headerHeight' | 'header' | 'compartments' |
+  'descriptionTop' | 'descriptionInset' | 'descriptionProse'>;
 type Scope = Rectangle & { measurement?: Measure; children: Scope[] };
 
 function scopeHeaderHeight(node: Measure): number {
@@ -107,6 +109,17 @@ export async function placeStateRegions(
     }
     box.width = Math.max(box.width, positioned.width ?? 0);
     box.height = Math.max(box.height, positioned.height ?? 0);
+    if (item?.node.descriptionShape === 'storage') {
+      const padding = ovalPadding(box.width, box.height);
+      for (const child of children) {
+        child.x += padding.x;
+        child.y += padding.y;
+      }
+      box.width += 2 * padding.x;
+      box.height += 2 * padding.y;
+      box.measurement = { ...item };
+      moveOvalText(box.measurement, padding);
+    }
     return box;
   };
 

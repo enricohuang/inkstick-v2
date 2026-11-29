@@ -135,6 +135,8 @@ shows a cylinder between control-flow steps.
 shows a graphical Database in a named Folder.
 [Stack description source](../examples/stack-description-source.ink)
 shows an open rim, a nested File, and a graphical link.
+[Storage description stencils](../examples/storage-description-stencils.json)
+show nested ovals, measured prose, and retained Package identities.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

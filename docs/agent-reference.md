@@ -244,6 +244,11 @@ group with an open rim. Its side walls receive links inside the
 projecting shoulders. Run `npm run examples -- stack-description-source`.
 [Stack source example](../examples/stack-description-source.ink) · [PlantUML deployment elements](https://plantuml.com/deployment-diagram)
 
+Use `descriptionShape: "storage"` for oval visual scopes. The oval
+fits the measured child rectangles and its caption and prose remain
+inside the curved boundary. Run `npm run examples -- storage-description-stencils`.
+[Storage example](../examples/storage-description-stencils.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

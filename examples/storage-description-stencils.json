@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "package",
+  "seed": 67,
+  "nodes": [
+    { "id": "vault", "kind": "group", "descriptionShape": "storage", "label": "Signed record vault",
+      "descriptionSections": [{ "separator": "solid", "rows": ["Hold the signed copy for audit"] }] },
+    { "id": "drawer", "kind": "group", "descriptionShape": "storage", "label": "Delivery records",
+      "parent": "vault", "style": { "background": "#d9e7f3", "fill": "dots" } },
+    { "id": "receipts", "kind": "package", "label": "Approved receipts", "parent": "drawer" },
+    { "id": "archive", "kind": "package", "label": "Dispatch archive" }
+  ],
+  "edges": [
+    { "from": "vault", "to": "archive", "kind": "view-connection", "label": "send the approved receipts",
+      "navigation": "target", "layout": { "direction": "right" } }
+  ]
+}

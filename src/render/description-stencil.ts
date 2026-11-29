@@ -4,11 +4,12 @@ import { componentGutter, componentView, drawArtifact, drawComponent, stencilBod
 import { descriptionInset, drawDescriptionProse, measureDescriptionProse } from './description-prose.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { polygonReception, type Rectangle } from './orthogonal-routing.js';
+import { ovalPadding } from './oval-description-layout.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
 import { drawStyledCaption } from './styled-caption.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 
-const proseInset = (shape: DescriptionShape) => ['action', 'cloud', 'hexagon', 'process'].includes(shape) ? 36 : descriptionInset;
+const proseInset = (shape: DescriptionShape) => ['action', 'cloud', 'hexagon', 'process', 'storage'].includes(shape) ? 36 : descriptionInset;
 
 export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionShape, text: TextMetrics,
   delimiters: GraphDiagram['stereotypeDelimiters']) {
@@ -29,8 +30,18 @@ export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionS
     (style === 'uml1' ? componentGutter : 0);
   // An explicitly empty scope has the same header and interior
   // clearance as a scope whose children are placed by graph layout.
-  const clearance = node.container ? 50 : shape === 'cloud' || shape === 'database' ? 18 : 8;
+  const clearance = node.container && shape !== 'storage' ? 50 : ['cloud', 'database', 'storage'].includes(shape) ? 18 : 8;
   const height = Math.max(72, headerHeight + (prose?.height ?? 0) + clearance);
+  if (shape === 'storage') {
+    const padding = ovalPadding(width, height);
+    return {
+      node, header, compartments: [], ...(prose && { descriptionProse: prose }),
+      width: width + 2 * padding.x,
+      height: Math.max(height + 2 * padding.y, node.container ? headerHeight + padding.y + (prose?.height ?? 0) + 50 : 0),
+      headerHeight: headerHeight + padding.y, descriptionTop: top + padding.y,
+      descriptionInset: proseInset(shape) + padding.x,
+    };
+  }
   return { node, header, width, height, headerHeight, compartments: [], descriptionTop: top,
     ...(shape === 'frame' && { descriptionTab: Math.max(70, headerWidth + 28) }),
     ...(prose && { descriptionProse: prose }) };
@@ -91,6 +102,10 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
         });
         return;
       }
+      case 'storage':
+        canvas.group('data-description-storage="true"', () => canvas.ellipse({ x: x + width / 2, y: y + height / 2 },
+          width, height, node.id, false, { fill: paint?.background, fillStyle: paint?.fill }, placed));
+        return;
       case 'frame':
       case 'rectangle': canvas.rectangle(x, y, width, height, node.id, false, paint);
     }
@@ -111,8 +126,9 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
     drawStyledCaption(canvas, row, left, headingRight, top, 'center', node.style?.background);
     top += row.height ?? LINE_HEIGHT;
   }
+  const inset = placed.descriptionInset ?? proseInset(shape);
   if (placed.descriptionProse) drawDescriptionProse(canvas, placed.descriptionProse, node.id,
-    left + proseInset(shape), x + width - proseInset(shape), y + headerHeight);
+    left + inset, x + width - inset, y + headerHeight);
   if (node.regionLayout) {
     // UML 2.5.1 §14.2.4.4.1 separates the State header and its Regions.
     // A visual frame can present those same Regions below its heading.
@@ -253,6 +269,13 @@ function stackFace({ x, y, width, height }: Rectangle): [Point, Point, Point, Po
   return [{ x: left, y }, { x: right, y }, { x: right, y: bottom }, { x: left, y: bottom }];
 }
 
+function ellipseOutline({ x, y, width, height }: Rectangle): Point[] {
+  return Array.from({ length: 96 }, (_, index) => {
+    const angle = index * Math.PI / 48;
+    return { x: x + width * (1 + Math.cos(angle)) / 2, y: y + height * (1 + Math.sin(angle)) / 2 };
+  });
+}
+
 /** PlantUML Deployment “Declaring element” gives the database a cylinder
  * and cap. The compact Database kind shares the drawable with the
  * description stencil and uses its smaller heading and cap.
@@ -278,6 +301,7 @@ export function fitDescriptionEnds(nodes: readonly PlacedNode[], edges: readonly
       outlines.set(node.node.id, shape === 'cloud' ? cloudOutline(node) : queueOutline(node));
     else if (shape === 'database') outlines.set(node.node.id, databaseOutline(node, 15));
     else if (shape === 'stack') outlines.set(node.node.id, stackFace(node));
+    else if (shape === 'storage') outlines.set(node.node.id, ellipseOutline(node));
   }
   if (!outlines.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {

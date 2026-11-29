@@ -2,7 +2,7 @@ import type { NodeKind } from './model.js';
 
 export const descriptionShapes = [
   'action', 'agent', 'artifact', 'card', 'cloud', 'component', 'database', 'file', 'folder', 'frame',
-  'hexagon', 'label', 'node', 'package', 'process', 'queue', 'rectangle', 'stack',
+  'hexagon', 'label', 'node', 'package', 'process', 'queue', 'rectangle', 'stack', 'storage',
 ] as const;
 export type DescriptionShape = typeof descriptionShapes[number];
 
@@ -35,4 +35,5 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   queue: { keyword: 'queue', kind: 'group', nestable: true },
   rectangle: { keyword: 'rectangle', kind: 'group', nestable: true },
   stack: { keyword: 'stack', kind: 'group', nestable: true },
+  storage: { keyword: 'storage', kind: 'group', nestable: true },
 };

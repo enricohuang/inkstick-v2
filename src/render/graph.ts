@@ -32,6 +32,7 @@ import { expandGraphEdgeLengths, graphRankPadding } from './graph-edge-lengths.j
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
 import { placeStateRegions, type RegionSeparator } from './state-regions.js';
+import { layoutOvalScopes, type OvalScope } from './oval-description-layout.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
@@ -56,6 +57,7 @@ export interface PlacedNode {
   header: (StyledCaptionRow & { underline: boolean })[];
   headerHeight: number;
   descriptionTop?: number;
+  descriptionInset?: number;
   descriptionTab?: number;
   descriptionProse?: DescriptionProse;
   depth: number;
@@ -315,6 +317,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     };
   });
   root.children = (childIndexes.get(undefined) ?? []).map(index => graphNodes[index]!);
+  const ovalScopes: OvalScope[] = [];
   for (const [index, { node, headerHeight, height, compartments, descriptionProse }] of measurements.entries()) {
     const children = childIndexes.get(node.id);
     if (!children?.length) continue;
@@ -322,6 +325,8 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     // UML 2.5.1 §11.2.4 places the parts below the ordinary classifier
     // compartments. Reserve the measured member rows as well as the heading.
     const contentTop = (compartments.length ? height : headerHeight + (descriptionProse?.height ?? 0)) + 20;
+    if (node.descriptionShape === 'storage')
+      ovalScopes.push({ node: graphNodes[index]!, metrics: measurements[index]!, contentTop });
     graphNodes[index]!.layoutOptions = {
       ...graphNodes[index]!.layoutOptions,
       'elk.padding': `[top=${contentTop},left=${componentView(node) === 'uml1' ? 30 + componentGutter : 30},bottom=30,right=30]`,
@@ -351,7 +356,8 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       ]
       : [{ id: `edge-${index}`, sources, targets, labels }];
   });
-  const result = await new Elk().layout(root);
+  const elk = new Elk();
+  const result = await layoutOvalScopes(root, ovalScopes, node => elk.layout(node));
   const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();
   const routes = new Map<string, { edge: ElkExtendedEdge; scope: Point }>();
   const pending = [{ box: result, point: { x: 0, y: 0 }, depth: -1 }];
