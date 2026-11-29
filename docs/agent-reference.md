@@ -153,6 +153,13 @@ client and supplier. Quoted end captions remain literal, and the brackets
 accept the layered paint options. Run `npm run examples -- package-view-source`.
 [Package source view connections](../examples/package-view-source.ink) · [PlantUML description links](https://plantuml.com/deployment-diagram)
 
+On a Package view connection, `<|--`, `--*`, `--||>` and `==>>` select
+a source triangle, filled diamond, barred triangle and bold filled
+arrow respectively. A target half-arrow uses two slashes or two
+backslashes. Bare dotted triangles retain Realization semantics.
+Run `npm run examples -- package-outer-views`.
+[Package outer endpoint views](../examples/package-outer-views.ink) · [PlantUML description arrow heads](https://plantuml.com/deployment-diagram)
+
 Use `endNotation.source` and `endNotation.target` to name endpoint
 glyphs independently. The SDK exports the accepted names as
 `associationEndNotations`. An explicit glyph takes precedence over

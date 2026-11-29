@@ -9,7 +9,7 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import type { DiagramEdge, DiagramNode, GraphType, Hyperlink, NodeKind } from './model.js';
 import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
-import { classArrowStart, classRelationship, plainClassArrow } from './text-class-edges.js';
+import { classArrowStart, classRelationship, isDescriptionArrow, lateTildeOffset, packageRelationship, plainClassArrow } from './text-class-edges.js';
 import { readGraphArrowOptions } from './text-graph-arrow-options.js';
 import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
@@ -67,6 +67,7 @@ const qualifiedRelationship = new RegExp(
 );
 const possibleArrowOptions = new RegExp('^' + endpoint + '\\s+' + classArrowStart + '(\\[)', 'd');
 const malformedClassArrow = new RegExp('^' + endpoint + String.raw`\s+([-.*o#x+{}^<>|]+)(?=\s)`, 'd');
+const incompleteHalfHead = new RegExp('^' + endpoint + String.raw`\s+[-.=~]+[/\\]\s+(.+)$`, 'd');
 const decoratedQualifierArrow = new RegExp('^' + simpleEndpoint + '\\s+' + qualifierCaptionPattern +
   '\\s+(' + classArrowStart + '\\[)', 'd');
 const misplacedLinkClass = new RegExp('^' + endpoint + '\\s+' + plainClassArrow + '\\s+(?=<<)');
@@ -895,23 +896,42 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           location: { ...location, column: location.column + columns.arrow![0] + qualifiedRelation.issue },
         });
       }
-      const relation = qualifiedRelation ?? classRelationship(arrow);
+      const parsedRelation = qualifiedRelation ?? classRelationship(arrow);
       const classEnds = type === 'class' || type === 'object';
       const arrowLocation = { ...location, column: firstArrowColumn };
-      if (!classEnds && (relation.endNotation || relation.navigation)) return fail(
+      const packageReader = type === 'package';
+      // The opening << occupies classifier stereotype syntax in this reader.
+      if (packageReader && arrow.startsWith('<<')) return fail(
+        'Unknown classifier stereotype target ' + JSON.stringify(leftName) + '.',
+        'Use a filled arrow at the written target, or choose endNotation.source in the canonical model.',
+      );
+      if (packageReader) {
+        const tilde = lateTildeOffset(arrow);
+        if (tilde !== undefined) {
+          const rawArrow = fields.arrow!;
+          const option = rawArrow.indexOf('[');
+          const expansion = option !== -1 && option <= tilde ? rawArrow.indexOf(']') + 1 - option : 0;
+          return fail('Expected an element source name or quoted name.',
+            'Use a source name, a qualified name or a quoted display name with a stable alias.', {
+              location: { ...location, column: firstArrowColumn + tilde + expansion },
+              expected: ['element ID', 'qualified name', 'quoted name'],
+            });
+        }
+      }
+      if (!packageReader && (isDescriptionArrow(arrow) || !classEnds && (parsedRelation.endNotation || parsedRelation.navigation))) return fail(
         'The named arrow ends are outside this compact source reader.',
         'Use canonical endNotation and navigation for a graphical relationship in this family.',
         { code: 'text-unsupported', location: arrowLocation },
       );
-      if (relation.length > 8000) return fail('Relationship shaft exceeds the 8000-character limit.',
+      if (parsedRelation.length > 8000) return fail('Relationship shaft exceeds the 8000-character limit.',
         'Use 8000 or fewer shaft characters, or specify an explicit placement direction.',
         { code: 'text-unsupported', location: arrowLocation });
       const delimited = (name: string) => name.startsWith('[') || name.startsWith('"') || useCaseEndpointKind(name) !== undefined;
       const elementName = (name: string) => name.startsWith('"') ? sourceIdentity(name) : delimited(name) ? name.slice(1, -1) : name;
       // PlantUML State “Start/End state”. The same token is initial at
       // the semantic source and final at the semantic destination.
-      const leftVertex = type === 'state' && leftName === '[*]' ? relation.reverse ? 'final' : 'initial' : undefined;
-      const rightVertex = type === 'state' && rightName === '[*]' ? relation.reverse ? 'initial' : 'final' : undefined;
+      const leftVertex = type === 'state' && leftName === '[*]' ? parsedRelation.reverse ? 'final' : 'initial' : undefined;
+      const rightVertex = type === 'state' && rightName === '[*]' ? parsedRelation.reverse ? 'initial' : 'final' : undefined;
       const left = leftVertex ? stateVertex(leftVertex) : leftData ?? sourceNameId(elementName(leftName));
       const right = rightVertex ? stateVertex(rightVertex) : rightData ?? sourceNameId(elementName(rightName));
       // A written keyword caption belongs to this Dependency's view.
@@ -941,19 +961,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       // PlantUML Component's solid arrow still expresses a Dependency.
       // Canonical shaft style records the solid stroke independently.
+      const packageArrow = packageReader && nodes[ids.get(left)!]?.kind === 'package' && nodes[ids.get(right)!]?.kind === 'package'
+        ? packageRelationship(arrow) : undefined;
+      const relation = packageArrow ?? parsedRelation;
       let kind = relation.kind;
-      let line: 'solid' | 'dashed' | undefined;
+      let line = packageArrow?.line;
       if (classEnds && relation.dotted && ['association', 'aggregation', 'composition'].includes(kind)) line = 'dashed';
-      const packageView = type === 'package' && (kind === 'association' || kind === 'directed-association') &&
-        nodes[ids.get(left)!]?.kind === 'package' && nodes[ids.get(right)!]?.kind === 'package';
-      const navigation = packageView && kind === 'directed-association' ? relation.reverse ? 'source' : 'target' : relation.navigation;
-      if (packageView) {
-        // PlantUML Deployment “Linking or arrow” uses description ends.
-        // Preserve the written Package order. The mark selects its view end.
-        // https://plantuml.com/deployment-diagram
-        kind = 'view-connection';
-        if (arrow.includes('.')) line = 'dashed';
-      }
+      const packageView = kind === 'view-connection';
+      const navigation = relation.navigation;
       let showKindLabel: false | undefined;
       const transition = type === 'state' ? stateTransition(label) : {};
       if (type === 'state') {
@@ -1005,8 +1020,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const key = `edges.${edges.length}`;
       const explicitDirection = qualifiedRelation?.placement;
       const length = !explicitDirection && left !== right && relation.length > 2 ? relation.length : undefined;
-      const shaftPaint = arrowOptions?.paint.line === 'solid' && classEnds && relation.dotted
-        ? { ...arrowOptions.paint, line: 'dashed' as const } : arrowOptions?.paint;
+      const defaultLine = classEnds || packageReader ? relation.dotted ? 'dashed' : line : undefined;
+      const shaftPaint = arrowOptions?.paint.line === 'solid' && defaultLine
+        ? { ...arrowOptions.paint, line: defaultLine } : arrowOptions?.paint;
       const edge: DiagramEdge = {
         from: reverse ? right : left,
         to: reverse ? left : right,
@@ -1104,6 +1120,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (malformed && /[-.]/.test(malformed[1]!)) return fail('Expected a graph relationship arrow.',
         'Use one head per end, with dashes or dots between the heads.',
         { location: { ...location, column: location.column + malformed.indices![1]![0] } });
+    }
+    if (type === 'package') {
+      const incomplete = incompleteHalfHead.exec(value);
+      if (incomplete) return fail('Unexpected text ' + JSON.stringify(incomplete[1]) + '.',
+        'Write two slashes or two backslashes for a half-arrow head.',
+        { location: { ...location, column: location.column + incomplete.indices![1]![0] } });
     }
     const name = /^(?:class|object|interface|enum|datatype|node|artifact)\b/i.exec(value);
     const misplaced = misplacedLinkClass.exec(value);

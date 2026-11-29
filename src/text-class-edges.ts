@@ -1,15 +1,18 @@
 import type { AssociationEndNotation, DiagramEdge, Direction, RelationKind } from './model.js';
 
-const leftHead = String.raw`(?:<\|?|[o*#x+}^])`;
-const rightHead = String.raw`(?:\|?>|[o*#x+{^])`;
-export const classArrowStart = String.raw`${leftHead}?[-.]+`;
-export const plainClassArrow = String.raw`${classArrowStart}(?:\[[^\[\]]*\][-.]+)?${rightHead}?`;
-const arrowParts = new RegExp(String.raw`^(${leftHead})?([-.]+)(${rightHead})?$`);
+const leftHead = String.raw`(?:<\|:|<\|\||<<|<\|?|[o*#x+}^@])`;
+const rightHead = String.raw`(?:\|\|>|:\|>|>>|\|?>|\\\\|//|[o*#x+{^@])`;
+const shaftToken = '[-.=~]+';
+export const classArrowStart = String.raw`${leftHead}?${shaftToken}`;
+export const plainClassArrow = String.raw`${classArrowStart}(?:\[[^\[\]]*\]${shaftToken})?${rightHead}?`;
+const arrowParts = new RegExp(String.raw`^(${leftHead})?(${shaftToken})(${rightHead})?$`, 'd');
 
 type NamedEnd = NonNullable<AssociationEndNotation['source']>;
 const endViews: Readonly<Partial<Record<string, NamedEnd>>> = {
   o: 'aggregation', '*': 'composition', '<|': 'generalization', '|>': 'generalization', '^': 'generalization',
   x: 'non-navigable', '#': 'square', '+': 'encircled-plus', '}': 'crow-foot', '{': 'crow-foot',
+  '@': 'filled-circle', '>>': 'filled-arrow', '<|:': 'dotted-triangle', ':|>': 'dotted-triangle',
+  '<||': 'barred-triangle', '||>': 'barred-triangle', '\\\\': 'half-arrow-clockwise', '//': 'half-arrow-counterclockwise',
 };
 const wholePart = (end: string) => end === 'o' ? 'aggregation' : end === '*' ? 'composition' : undefined;
 
@@ -21,6 +24,41 @@ interface ClassRelationship {
   dotted: boolean;
   endNotation?: AssociationEndNotation;
   navigation?: DiagramEdge['navigation'];
+}
+
+const descriptionMark = /[~=@/\\]|<<|>>|\|\||:/;
+
+/** PlantUML Deployment “All type of arrow line” and “Type of arrow head”.
+ * A Package view keeps written identity and can show either physical end.
+ * A bare dotted directed head or triangle still lowers to a semantic
+ * Dependency or Realization through the regular structural path.
+ * https://plantuml.com/deployment-diagram */
+export function packageRelationship(arrow: string): ClassRelationship & {
+  line?: 'solid' | 'dashed' | 'dotted' | 'bold';
+} {
+  const parsed = classRelationship(arrow);
+  if (parsed.kind === 'dependency' || parsed.kind === 'realization') return parsed;
+  const [, left = '', shaft, right = ''] = arrowParts.exec(arrow)!;
+  const source = endViews[left], target = endViews[right];
+  const sourceOpen = left === '<', targetOpen = right === '>';
+  const navigation = sourceOpen && targetOpen ? 'both' : sourceOpen ? 'source' : targetOpen ? 'target' : undefined;
+  const line = parsed.dotted ? 'dashed' : shaft!.includes('~') ? 'dotted' : shaft!.includes('=') ? 'bold' : undefined;
+  return {
+    kind: 'view-connection', direction: parsed.length > 1 ? 'down' : 'right', reverse: false,
+    length: parsed.length, dotted: parsed.dotted,
+    ...(source || target ? { endNotation: { ...(source && { source }), ...(target && { target }) } } : {}),
+    ...(navigation && { navigation }), ...(line && { line }),
+  };
+}
+
+export function isDescriptionArrow(arrow: string): boolean {
+  return descriptionMark.test(arrow);
+}
+
+export function lateTildeOffset(arrow: string): number | undefined {
+  const parts = arrowParts.exec(arrow)!;
+  const late = /[-.=]+(~)/d.exec(parts[2]!);
+  if (late) return parts.indices![2]![0] + late.indices![1]![0];
 }
 
 /** PlantUML Class, “Relations between classes” and “Changing arrows

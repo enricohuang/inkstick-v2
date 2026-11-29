@@ -105,6 +105,8 @@ show compact paint, parallel shaft syntax and source separation.
 show drawing-only navigation and literal end labels with XMI retention.
 [Package source view connections](../examples/package-view-source.ink)
 show written end order, layered paint and an explicit dotted Dependency.
+[Package outer endpoint views](../examples/package-outer-views.ink)
+show physical triangles and an independently bold filled arrow.
 [Graph named ends](../examples/graph-named-ends.json) show independent
 view markers, endpoint paint and native model preservation.
 [Graph extended ends](../examples/graph-extended-ends.json) show the
