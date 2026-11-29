@@ -13,6 +13,10 @@ export function sourceLines(source: string): string[] {
   return source.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
 }
 
+export function sourceIdentity(token: string): string {
+  return token.startsWith('"') ? token.slice(1, -1).replace(/\\(["\\])/g, '$1') : token;
+}
+
 export const opensClassifierMembers = (statement: string): boolean =>
   /^(?:abstract\s+)?(?:class|interface|enum|datatype|object)\s+.*\{[^}]*$/i.test(statement);
 

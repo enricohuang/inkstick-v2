@@ -12,7 +12,7 @@ export function hyperlinkIssue(at: SourceColumn, offset: number, message: string
  * A whole element clause requires a destination or tooltip. A display
  * span can retain empty or malformed markup as literal text instead.
  * https://plantuml.com/link */
-export function readSourceHyperlink(value: string, start: number, at: SourceColumn) {
+export function readSourceHyperlink(value: string, start: number, at: SourceColumn, empty = 'An element link needs a URL or tooltip.') {
   const fail = (offset: number, message: string, hint: string, code?: string) =>
     hyperlinkIssue(at, offset, message, hint, code);
   if (value.startsWith('[[[', start))
@@ -25,7 +25,7 @@ export function readSourceHyperlink(value: string, start: number, at: SourceColu
       return fail(offset, message, hint);
     }
     if (parsed.link.href === undefined && parsed.link.tooltip === undefined)
-      return fail(start, 'An element link needs a URL or tooltip.', 'Use [[URL]] or [[{Tooltip}]]; empty links are supported only in display text.');
+      return fail(start, empty, 'Use [[URL]] or [[{Tooltip}]]; empty links are supported only in display text.');
     return { link: parsed.link, end: parsed.end };
   } catch (error) {
     if (!(error instanceof HyperlinkError)) throw error;
@@ -49,7 +49,7 @@ interface SourceUrlDirective {
  * target in the reader's source-order identity table after parsing the
  * complete clause.
  * https://plantuml.com/link */
-export function readSourceUrlDirective(value: string, at: SourceColumn):
+export function readSourceUrlDirective(value: string, at: SourceColumn, participantName?: RegExp):
   SourceUrlDirective | ReturnType<typeof hyperlinkIssue> | undefined {
   if (!urlCommand.test(value)) return;
   const fail = (offset: number, message: string, hint: string, code?: string) =>
@@ -61,7 +61,10 @@ export function readSourceUrlDirective(value: string, at: SourceColumn):
   const rest = value.slice(start);
   const token = (rest[0] === '"' ? quotedTarget : /^\S+/).exec(rest)?.[0];
   if (!token) return fail(start, 'Unclosed quoted name.', 'Close the element name with a double quote.');
-  if (token === '""') return fail(start, 'Element names cannot be empty.', 'Supply an element identity.');
+  if (token === '""') return fail(start, participantName ? 'Participant names cannot be empty.' : 'Element names cannot be empty.',
+    'Supply a name or alias.');
+  if (participantName && !token.startsWith('"') && !participantName.test(token))
+    return fail(start, 'Expected a participant ID or a double-quoted name.', 'Use an earlier participant name or alias.');
   if (token.startsWith('[') || token.startsWith('(')) {
     const endpoint = token === '()' ? value.length - value.slice(start + token.length).trimStart().length : start;
     return fail(endpoint, 'Whole-endpoint URL directives need an element identity.', 'Use the element name or its declared alias.', 'text-unsupported');

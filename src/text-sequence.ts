@@ -9,16 +9,26 @@ import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { fragmentOperators, type MessageEndpoint, type Participant, type SequenceEventInput } from './model.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
-import { reorderIndexedLocations, type SourceMap, type TextCompilation } from './text-source.js';
+import { reorderIndexedLocations, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
+import { readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
-const declaration = new RegExp(`^(participant|actor)\\s+(${identifier})$`, 'i');
-const alias = new RegExp(`^(participant|actor)\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})$`, 'id');
+const participantHead = /^(?:participant|actor)\b/i;
+const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
+const declaration = new RegExp(`^(?<kind>participant|actor)\\s+` +
+  `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)$`, 'id');
 // PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
-const signal = new RegExp(`^(${identifier}?|[\\[?])?\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${identifier}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'd');
+const signal = new RegExp(`^(${quotedName}|${identifier}?|[\\[?])?\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${quotedName}|${identifier}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'd');
+
+function participantDeclaration(line: string) {
+  if (!participantHead.test(line)) return;
+  const opening = sourceHyperlinkOpening(line, true);
+  const match = declaration.exec(opening === undefined ? line : line.slice(0, opening).trimEnd());
+  if (match) return { match, opening };
+}
 
 type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
 interface SourceFrame { event: Fragment; path: string; location: SourceLocation }
@@ -35,17 +45,19 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const participantOrder = new Set<number>();
   const events: SequenceEventInput[] = [];
   const frames: SourceFrame[] = [];
+  const sourceWarnings: Diagnostic[] = [];
   const ids = new Map<string, number>();
   const reservedIds = new Set<string>();
   for (const raw of outsideReferenceBodies(outsideDocumentAnnotations(lines))) {
     const line = raw.trim();
     if (isMainframeDirective(line)) continue;
-    const actor = declaration.exec(line)?.[2] ?? alias.exec(line)?.[3];
-    if (actor) reservedIds.add(actor);
+    const participant = participantDeclaration(line)?.match.groups;
+    const name = participant?.alias ?? participant?.name ?? participant?.quoted;
+    if (name && validIdentifier.test(sourceIdentity(name))) reservedIds.add(sourceIdentity(name));
     const send = signal.exec(line);
     if (send) {
       for (const token of [send[1], send[3]])
-        if (token && validIdentifier.test(token)) reservedIds.add(token);
+        if (token && validIdentifier.test(sourceIdentity(token))) reservedIds.add(sourceIdentity(token));
     }
     const header = readReferenceHeader(line);
     if (header && 'participants' in header)
@@ -112,6 +124,15 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     return created;
   };
 
+  const setParticipantCaption = (index: number, caption: ReturnType<typeof readInlineDisplay>) => {
+    const path = `participants.${index}`;
+    mapInlineDisplay(sourceMap, path + '.label', caption);
+    if (caption.alignment) {
+      nodes[index]!.style = { text: { alignment: caption.alignment.value } };
+      sourceMap[path + '.style.text.alignment'] = caption.alignment.location;
+    }
+  };
+
   for (let index = 0; index < lines.length; index++) {
     const raw = lines[index]!;
     const line = raw.trim();
@@ -133,6 +154,18 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
     if (closing) return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
     const match = signal.exec(line);
+    const at = (offset: number) => ({ ...location, column: location.column + offset });
+    const url = !match ? readSourceUrlDirective(line, at, validIdentifier) : undefined;
+    if (url && 'issue' in url) return fail(url.issue.message, url.issue.hint, url.issue);
+    if (url) {
+      const identity = sourceIdentity(url.target);
+      const target = ids.get(generatedIds.get(identity) ?? identity);
+      if (target === undefined) return fail('A URL directive needs an earlier participant declaration or reference.',
+        'Declare or reference this participant before setting its URL.', { location: url.targetAt });
+      nodes[target]!.link = url.link;
+      sourceMap[`participants.${target}.link`] = url.linkAt;
+      continue;
+    }
     const uml = !match ? readUmlEditionDeclaration(line, location, lines, sourceMap) : undefined;
     if (uml) {
       if ('diagnostic' in uml) return { ok: false, diagnostics: [uml.diagnostic] };
@@ -185,27 +218,46 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       continue;
     }
-    // PlantUML Sequence “Declaring participant” uses the actor silhouette
-    // while the ID and every message endpoint still identify a lifeline.
-    const aliased = alias.exec(line);
-    if (aliased) {
-      const id = aliased[3]!;
-      const quoted = readInlineDisplay('"' + aliased[2]! + '"', {
-        ...location, column: location.column + aliased.indices![2]![0] - 1,
-      }, true);
-      const created = add(id, location, quoted.text, aliased[1]!.toLowerCase() as Participant['kind']);
-      if (created === undefined) continue;
-      const path = `participants.${created}`;
-      mapInlineDisplay(sourceMap, path + '.label', quoted);
-      if (quoted.alignment) {
-        nodes[created]!.style = { text: { alignment: quoted.alignment.value } };
-        sourceMap[path + '.style.text.alignment'] = quoted.alignment.location;
+    const head = participantDeclaration(line);
+    if (head) {
+      const { match, opening } = head;
+      const fields = match.groups!;
+      const labelToken = fields.quoted ?? fields.reverse;
+      const labelAt = at(match.indices!.groups![fields.reverse === undefined ? 'quoted' : 'reverse']?.[0] ?? 0);
+      if (labelToken === '""') return fail('Participant names cannot be empty.', 'Supply a nonempty name.', { location: labelAt });
+      const parsed = opening === undefined ? undefined : readSourceHyperlink(line, opening, at, 'A participant link needs a URL or tooltip.');
+      if (parsed && 'issue' in parsed) return fail(parsed.issue.message, parsed.issue.hint, parsed.issue);
+      if (parsed) {
+        const tail = line.slice(parsed.end).trimStart();
+        if (tail) return fail(tail.startsWith('[[') ? 'A participant has two element links.' : `Unexpected text "${tail}".`,
+          'Supply one URL after the participant name or alias.', { location: at(line.length - tail.length) });
       }
-      continue;
-    }
-    const named = declaration.exec(line);
-    if (named) {
-      add(named[2]!, location, undefined, named[1]!.toLowerCase() as Participant['kind']);
+      const caption = labelToken === undefined ? undefined : readInlineDisplay(labelToken, labelAt, true);
+      const id = fields.alias ?? fields.name ?? participantId(sourceIdentity(labelToken!));
+      const kind = fields.kind!.toLowerCase() as Participant['kind'];
+      const created = add(id, location, caption?.text, kind);
+      if (created !== undefined) {
+        if (caption) setParticipantCaption(created, caption);
+        if (parsed && opening !== undefined) {
+          nodes[created]!.link = parsed.link;
+          sourceMap[`participants.${created}.link`] = at(opening);
+        }
+      } else if (parsed) {
+        // A declaration moves an existing Lifeline without replacing its
+        // first metadata. An explicit url directive has update semantics.
+        // PlantUML “Declaring participant” and “Links in sequence diagram”.
+        // https://plantuml.com/sequence-diagram
+        // https://plantuml.com/link
+        const prior = nodes[ids.get(id)!]!;
+        const changedLink = prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip;
+        const changed = [caption && caption.text !== prior.label ? 'label' : undefined,
+          changedLink ? 'link' : undefined, kind !== prior.kind ? 'kind' : undefined].filter(Boolean);
+        if (changed.length) sourceWarnings.push(withSourceContext({
+          severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location,
+          message: `The first declaration of ${id} retains its ${changed.join(', ')}.`,
+          hint: 'Set changed metadata in the first declaration, or update the URL with url of.',
+        }, lines));
+      }
       continue;
     }
 
@@ -313,16 +365,24 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       // arrows”, https://plantuml.com/sequence-diagram. A side describes the
       // drawing edge. UML 2.5.1 §§17.4.3 and 17.4.4.1 leave the other end
       // outside the shown Interaction, so it must not create a Lifeline.
-      const endpoint = (token: string | undefined, side: 'left' | 'right'): MessageEndpoint =>
-        token && validIdentifier.test(token) ? token : { kind: 'boundary', side, ...(token === '?' && { short: true }) };
+      for (const [token, at] of [[leftToken, leftLocation], [rightToken, rightLocation]] as const)
+        if (token === '""') return fail('Participant names cannot be empty.', 'Supply a nonempty name.', { location: at });
+      const endpoint = (token: string | undefined, side: 'left' | 'right'): MessageEndpoint => {
+        if (token?.startsWith('"')) return participantId(sourceIdentity(token));
+        return token && validIdentifier.test(token) ? token : { kind: 'boundary', side, ...(token === '?' && { short: true }) };
+      };
       const left = endpoint(leftToken, 'left');
       const right = endpoint(rightToken, 'right');
       if (typeof left !== 'string' && typeof right !== 'string') {
         return fail('A sequence message needs at least one participant endpoint.',
           'Replace one boundary marker with a participant ID or a quoted participant name.', { location: rightLocation });
       }
-      if (typeof left === 'string') add(left, leftLocation);
-      if (typeof right === 'string') add(right, rightLocation);
+      for (const [id, token, point] of [[left, leftToken, leftLocation], [right, rightToken, rightLocation]] as const) {
+        if (typeof id !== 'string') continue;
+        const display = token?.startsWith('"') ? readInlineDisplay(token, point, true) : undefined;
+        const created = add(id, point, display?.text);
+        if (created !== undefined && display) setParticipantCaption(created, display);
+      }
 
       // Independently follow PlantUML Sequence “Basic Examples” and “Change
       // arrow style”. Reverse spelling changes which token is the sender.
@@ -347,7 +407,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       continue;
     }
 
-    const participant = /^(?:participant|actor)\b/i.exec(line);
+    const participant = participantHead.exec(line);
     if (participant) {
       return fail('Expected a participant ID or a double-quoted name.',
         'Use a stable ID such as service, or a quoted display name such as "Payment API".', {
@@ -372,7 +432,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
   const documentStyle = pageStyles.finish('sequence', annotations.fields, exportOptions);
-  const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, frames.reverse().map(({ event, path, location }) =>
+  const diagnostics = sizing.diagnostics.concat(pageStyles.diagnostics, sourceWarnings, frames.reverse().map(({ event, path, location }) =>
     withSourceContext({
       severity: 'warning', code: 'sequence-implicit-fragment-end', path, location,
       message: `The ${event.operator} fragment closes implicitly at the diagram end.`,

@@ -227,6 +227,13 @@ Use independent inline links for particular caption words. Run
 `npm run examples -- linked-sequence-view` for an example.
 [Linked Sequence view](../examples/linked-sequence-view.json) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+Compact Sequence source accepts a participant URL after its name or
+alias. Use `url of NAME is [[URL]]` to update an already introduced
+participant. A later declaration moves the existing lifeline and retains
+its first declaration's metadata. Run
+`npm run examples -- sequence-participant-urls`.
+[Sequence participant URLs](../examples/sequence-participant-urls.ink) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

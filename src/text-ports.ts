@@ -3,6 +3,7 @@ import type { Port } from './model.js';
 import { readInlineDisplay } from './text-display.js';
 import { readInlinePortPaint } from './text-port-paints.js';
 import { readPortMetadata } from './text-port-metadata.js';
+import { sourceIdentity } from './text-source.js';
 
 const command = /^(portin|portout|port)(?=\s|$)/;
 const barePortName = /^[\p{L}\p{N}_.]+$/u;
@@ -13,10 +14,6 @@ export const portSourceName = String.raw`(?:"(?:[^"\\]|\\.)+"|[\p{L}\p{N}_.]+)`;
 
 export function isPortDeclaration(value: string): boolean {
   return command.test(value);
-}
-
-export function portSourceIdentity(token: string): string {
-  return token.startsWith('"') ? token.slice(1, -1).replace(/\\(["\\])/g, '$1') : token;
 }
 
 const nameToken = /^(?:"(?:[^"\\]|\\.)*"|(?:(?!\[\[)[^\s"#$<])+)/;
@@ -54,7 +51,7 @@ export function readPortDeclaration(value: string, location: SourceLocation) {
   const paint = tail.startsWith('#') ? readInlinePortPaint(tail, at(value.length - tail.length)) : undefined;
   if (paint && 'issue' in paint) return paint;
   if (tail && !paint) return issue(value.length - tail.length, `Unexpected text "${tail}".`, nameHint);
-  const identity = portSourceIdentity(name.token);
+  const identity = sourceIdentity(name.token);
   const labelSource = labelToken ?? (nodeId.test(identity) ? undefined : name);
   const label = labelSource && {
     display: readInlineDisplay(labelSource.token, at(labelSource.offset), labelSource.quoted), at: at(labelSource.offset),

@@ -7,7 +7,7 @@ import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { DiagramEdge, DiagramNode, GraphType, Hyperlink, NodeKind } from './model.js';
-import { reorderIndexedLocations, type SourceMap, type TextCompilation } from './text-source.js';
+import { reorderIndexedLocations, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
@@ -20,7 +20,7 @@ import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { readClassifierLabels } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifiedClassArrow, qualifierCaptionPattern } from './text-qualified-association.js';
-import { isPortDeclaration, portSourceIdentity, portSourceName, readPortDeclaration } from './text-ports.js';
+import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-ports.js';
 import { padHyperlinkClause, readDeclarationHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
@@ -410,7 +410,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const url = readSourceUrlDirective(value, offset => ({ ...location, column: location.column + offset }));
       if (url && 'issue' in url) return fail(url.issue.message, url.issue.hint, url.issue);
       if (url) {
-        const identity = portSourceIdentity(url.target);
+        const identity = sourceIdentity(url.target);
         const id = sourceNames.get(identity) ?? identity;
         if (portNames.has(id)) {
           diagnostics.push(withSourceContext({
@@ -809,7 +809,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       const relation = qualifiedRelation ?? classRelationship(arrow);
       const delimited = (name: string) => name.startsWith('[') || name.startsWith('"') || useCaseEndpointKind(name) !== undefined;
-      const elementName = (name: string) => name.startsWith('"') ? portSourceIdentity(name) : delimited(name) ? name.slice(1, -1) : name;
+      const elementName = (name: string) => name.startsWith('"') ? sourceIdentity(name) : delimited(name) ? name.slice(1, -1) : name;
       // PlantUML State “Start/End state”. The same token is initial at
       // the semantic source and final at the semantic destination.
       const leftVertex = type === 'state' && leftName === '[*]' ? relation.reverse ? 'final' : 'initial' : undefined;
