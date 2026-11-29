@@ -314,6 +314,8 @@ the static fallback. Both appearances fit the same outer viewport.
 
 ```sh
 npm run examples -- responsive-colors
+inkstick render examples/source-media-colors.ink --responsive-colors --metadata -o ferry.svg
+inkstick render examples/source-media-colors.ink --responsive-colors --dark-mode -o ferry.png
 ```
 
 Open `output/gallery/responsive-colors-inkstick.svg` and switch browser

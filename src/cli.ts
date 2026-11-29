@@ -92,6 +92,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
     Appearance for validate, compile and render: --theme NAME, --seed NUMBER, --dark-mode.
+    Use --responsive-colors to let the SVG switch between measured light/dark appearances.
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
@@ -260,13 +261,28 @@ interface AppearanceOverrides {
   theme?: string;
   seed?: number;
   colorScheme?: 'dark';
+  responsiveColors?: true;
 }
+
+const settingsRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The CLI overrides presentation on each diagram before validation.
  * Keep its editable source context when the override creates a new model. */
 function applyAppearance<T>(diagram: T, overrides: AppearanceOverrides): T {
   if (diagram === null || typeof diagram !== 'object' || Array.isArray(diagram)) return diagram;
-  const changed = { ...diagram, ...overrides };
+  const { responsiveColors, ...appearance } = overrides;
+  const changed = { ...diagram, ...appearance };
+  if (responsiveColors) {
+    const exportOptions = 'exportOptions' in diagram ? diagram.exportOptions : undefined;
+    if (exportOptions === undefined || settingsRecord(exportOptions)) {
+      const svg = exportOptions?.svg;
+      // Update one leaf while retaining authored sizing and accessible labels.
+      // Malformed settings still reach the ordinary validator.
+      if (svg === undefined || settingsRecord(svg))
+        Object.assign(changed, { exportOptions: { ...exportOptions, svg: { ...svg, responsiveColorScheme: true } } });
+    }
+  }
   transferAuthoring(diagram, changed);
   return changed;
 }
@@ -364,6 +380,7 @@ async function main(): Promise<void> {
       seed: { type: 'string' },
       theme: { type: 'string' },
       'dark-mode': { type: 'boolean' },
+      'responsive-colors': { type: 'boolean' },
       umldi: { type: 'string' },
       'profile-display': { type: 'string' },
       'show-operations': { type: 'boolean' },
@@ -619,6 +636,8 @@ async function main(): Promise<void> {
     throw new Error('Use native view flags with semantic-render and discovery flags with semantic-capabilities.');
   }
   if (values['dark-mode'] && !diagramCommand) throw new Error('--dark-mode applies to validate, compile and render.');
+  if (values['responsive-colors'] && !diagramCommand)
+    throw new Error('--responsive-colors applies to validate, compile and render.');
   if (command === 'semantic-xmi-export' || command === 'semantic-xmi-import') {
     const exporting = command === 'semantic-xmi-export';
     const allowed = ['json', 'output', ...xmiSharedFlags, ...(exporting ? xmiExportFlags : xmiImportFlags)];
@@ -803,11 +822,12 @@ async function main(): Promise<void> {
   if (command !== 'render' && selected)
     throw new Error('Document selection and artifact options apply to render.');
   const overrideAppearance: AppearanceOverrides | undefined =
-    values.theme !== undefined || values.seed !== undefined || values['dark-mode']
+    values.theme !== undefined || values.seed !== undefined || values['dark-mode'] || values['responsive-colors']
       ? {
         ...(values.theme !== undefined && { theme: values.theme }),
         ...(values.seed !== undefined && { seed: Number(values.seed) }),
         ...(values['dark-mode'] && { colorScheme: 'dark' }),
+        ...(values['responsive-colors'] && { responsiveColors: true }),
       }
       : undefined;
   const rawSource = await readSource(input);

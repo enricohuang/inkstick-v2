@@ -56,6 +56,15 @@ measurement. `image.layout` and static exports use the root `colorScheme`
 fallback, which defaults to light. Editable metadata retains the flag and
 conditional style rules. Run `npm run examples -- responsive-colors`, then
 open the SVG and switch browser appearance to see the title resize.
+
+```sh
+inkstick compile examples/source-media-colors.ink --responsive-colors -o ferry.json
+inkstick render ferry.json --dark-mode --metadata -o ferry.svg
+```
+
+The CLI `--responsive-colors` option writes the canonical setting for
+each diagram in a document set. Add `--dark-mode` to select the dark
+fallback for print, raster and editor exports.
 [Responsive cargo handoff](../examples/responsive-colors.json) · [Media Queries Level 5 §12.5](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme)
 
 Use an `element` rule for panel, outline and text colors shared across
