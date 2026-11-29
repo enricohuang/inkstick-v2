@@ -286,6 +286,13 @@ The underlying Use Case and its relationships remain available in XMI.
 Run `npm run examples -- use-case-description-stencils`.
 [Use Case stencils example](../examples/use-case-description-stencils.json) · [OMG UML 2.5.1 §§18.1.4 and 18.2.5](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Usecases description](https://plantuml.com/use-case-diagram)
 
+For native Business Actor and Business Use Case stencils, use `actor/` or
+`usecase/`, or put the slash after the short form's closing delimiter.
+Use an alias for repeated references to a caption with spaces. The
+Use Case reader keeps the Actor and Use Case roles for typed associations,
+Include and Extend. Run `npm run examples -- business-description-source`.
+[Business notation example](../examples/business-description-source.ink) · [PlantUML Business Use Case](https://plantuml.com/use-case-diagram#business-use-case)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

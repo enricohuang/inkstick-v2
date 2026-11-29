@@ -183,6 +183,9 @@ family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,
 gradient decoding with error offsets, and foreground contrast selection.
 They also accept [compact arrow font declarations](../examples/registered-font-relationship.ink).
+[Native business notation](../examples/business-description-source.ink)
+covers slash declarations, typed Use Case links and graphical
+Description links.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

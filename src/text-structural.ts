@@ -22,7 +22,7 @@ import { lowerLinkStyleSnapshots } from './text-link-style-snapshots.js';
 import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { containerKinds, isStateFrame, umlPortOwners } from './registry.js';
-import { readUseCaseDeclaration, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
+import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
 import { orderStateNodes, stateTransition } from './text-state.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
@@ -55,7 +55,7 @@ const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifi
 const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})`, 'id');
 const reverseAliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})\\s+as\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
 const quotedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
-const descriptionOpening = /^(?:node|usecase|actor|rectangle)\s|^(?:\[|\(|:[^:])/i;
+const descriptionOpening = /^(?:node|usecase\/?|actor\/?|rectangle)\s|^(?:\[|\(|:[^:])/i;
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const stateDescriptionCommand = /^(hide|show)\s+empty\s+description\b/i;
 // A simple color can touch the caption colon. Fix the semicolon
@@ -204,6 +204,24 @@ function usesDescriptionDeclaration(lines: readonly string[], names: readonly st
   });
 }
 
+function usesBusinessDescription(lines: readonly string[]): boolean {
+  let members = false;
+  return lines.some(raw => {
+    const value = raw.trim();
+    if (members) {
+      if (value === '}') members = false;
+      return false;
+    }
+    members = opensClassifierMembers(value);
+    if (!value.includes('/')) return false;
+    const opening = elementLinkOpening(value);
+    const head = opening === undefined ? value : value.slice(0, opening).trimEnd();
+    if (readUseCaseDeclaration(head)?.businessOffset !== undefined) return true;
+    const link = (readStructuralConnection(value)?.tokens ?? relationshipLinkPrefix(value)?.prefix)?.groups;
+    return link !== undefined && [link.left!, link.right!].some(isBusinessUseCaseEndpoint);
+  });
+}
+
 const descriptionStencilCompanions = ['frame', 'card', 'agent', 'label', ...structuralStencilNames] as const;
 const isStructuralStencil = (shape: DiagramNode['descriptionShape']) =>
   structuralStencilNames.some(name => name === shape);
@@ -285,6 +303,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let deployment = false;
   let useCase = false;
   let actor = false;
+  let business = false;
   let circleDeclared = false;
   let boxStencilsUsed = false;
   let deploymentStencil = false;
@@ -355,9 +374,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       deployment = true;
       continue;
     }
-    const role = readUseCaseDeclaration(declarationPrefix)?.kind;
-    actor ||= role === 'actor';
-    if (role === 'usecase') {
+    const useCaseDeclaration = readUseCaseDeclaration(declarationPrefix);
+    actor ||= useCaseDeclaration?.kind === 'actor';
+    business ||= useCaseDeclaration?.businessOffset !== undefined;
+    if (useCaseDeclaration?.kind === 'usecase') {
       useCase = true;
       continue;
     }
@@ -377,7 +397,14 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     const link = /[\[(:"]|<</.test(value) ? (readStructuralConnection(value)?.tokens ?? relationshipLinkPrefix(value)?.prefix)?.groups : undefined;
     if (link?.left === '[*]' || link?.right === '[*]') return 'state';
-    if (link && [link.left!, link.right!].some(end => useCaseEndpointKind(end) !== undefined)) useCase = true;
+    if (link) {
+      const ends = [link.left!, link.right!];
+      const caseEnd = ends.some(end => useCaseEndpointKind(end) === 'usecase');
+      const businessEnd = ends.some(isBusinessUseCaseEndpoint);
+      business ||= businessEnd;
+      actor ||= businessEnd && ends.some(end => useCaseEndpointKind(end) === 'actor');
+      useCase ||= caseEnd || !businessEnd && ends.some(end => useCaseEndpointKind(end) === 'actor');
+    }
     // A bracketed arrow can be a literal Component caption. With explicit
     // Sequence context it instead remains available for the message reader
     // to report a missing participant. See PlantUML Component “Components”
@@ -431,6 +458,15 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   // Interface nested in a plain Package keep the classifier reader.
   // https://plantuml.com/deployment-diagram
   if (interfaceBody && !component) return 'class';
+  // A Business Actor can stand alone in a Description diagram. A case
+  // or Package selects the Use Case view when all stencils fit that view.
+  // PlantUML Use Case, “Business Use Case” and “Use package”.
+  // https://plantuml.com/use-case-diagram
+  if (business) {
+    if (deployment || deploymentStencil || component || circleDeclared || flatInterface || participantStencil) return 'deployment';
+    if (useCase || actor && packages) return 'use-case';
+    if (actor) return 'deployment';
+  }
   if (circleDeclared && actor) return 'use-case';
   if (packages && (deployment || useCase || component || boxStencilsUsed) && usesPackageScopeReader(lines)) return 'package';
   if (flatInterface && packages && !deployment && !useCase && !component && !boxStencilsUsed && !participantStencil)
@@ -467,7 +503,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const sequenceStencilDescription = descriptionReader && usesDescriptionDeclaration(stencilSource, sequenceStencilNames) &&
     (explicitStencils || descriptionInterface || usesDescriptionDeclaration(stencilSource, ['package', 'rectangle', 'node', 'component', 'artifact']));
   const structuralContours = explicitStencils || sequenceStencilDescription;
-  const descriptionContours = structuralContours || descriptionCircle || descriptionInterface;
+  const businessDescription = descriptionReader && usesBusinessDescription(stencilSource);
+  const descriptionContours = structuralContours || descriptionCircle || descriptionInterface || businessDescription;
   const structuralClassScope = type === 'class' && usesDescriptionDeclaration(stencilSource, structuralStencilNames);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
@@ -933,22 +970,45 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
 
     const visualScopeReader = type === 'class' || type === 'object' || type === 'package' && !hasHeader;
-    const useCase = visualScopeReader || type === 'use-case' ? readUseCaseDeclaration(value) : undefined;
+    const useCase = visualScopeReader || type === 'use-case' || businessDescription ? readUseCaseDeclaration(value) : undefined;
     const requireMixing = () => fail('Mixed classifiers/objects and description/state elements require allowmixing.',
       'Add allowmixing or allow_mixing before the first description/state declaration.');
-    if (visualScopeReader && useCase?.kind === 'usecase') return requireMixing();
-    if (type === 'use-case' && useCase) {
+    if (visualScopeReader && (useCase?.kind === 'usecase' || useCase?.businessOffset !== undefined)) return requireMixing();
+    if (useCase && (type === 'use-case' || businessDescription) && !(businessDescription && useCase.kind === 'system')) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
-      const declared = declare(useCase.kind, id, false, useCase.tail, useCase.label);
+      const stencil = businessDescription && useCase.kind !== 'system'
+        ? useCaseDescriptionShape(useCase.kind, useCase.businessOffset !== undefined) : undefined;
+      const prior = ids.get(id);
+      const earlier = prior === undefined ? undefined : nodes[prior]!;
+      // An inferred ordinary shorthand has the plain contour even
+      // though its canonical node can omit descriptionShape.
+      if (stencil && earlier && !implicitDescriptionRoles.has(prior!) &&
+          (earlier.kind !== useCase.kind || (earlier.descriptionShape ?? earlier.kind) !== stencil)) {
+        return fail(`This declaration cannot replace the earlier description identity of "${id}".`,
+          'Declare the intended kind before its first use, or use a different alias; only compatible classifier kinds can replace one another.', {
+            location: { ...location, column: location.column + useCase.nameOffset },
+          });
+      }
+      // A stable delimited code is already its own display text. A human
+      // caption and an explicit alias keep separate display and identity.
+      const caption = stencil && !useCase.keyword && useCase.alias === undefined && id === useCase.name
+        ? undefined : useCase.label;
+      const declared = declare(useCase.kind, id, false, useCase.tail, caption, useCase.nameOffset);
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
-      if (useCase.label !== undefined) {
+      const key = `nodes.${index}`;
+      const node = nodes[index]!;
+      if (stencil) {
+        node.descriptionShape = stencil;
+        sourceMap[key + '.kind'] = location;
+        sourceMap[key + '.descriptionShape'] = { ...location, column: location.column + (useCase.businessOffset ?? 0) };
+      }
+      if (caption !== undefined || stencil && useCase.keyword) {
         const at = { ...location, column: location.column + useCase.offset };
-        sourceMap[`nodes.${index}.label`] = at;
+        sourceMap[key + '.label'] = at;
         if (id !== useCase.name && useCase.alias === undefined) {
-          const node = nodes[index]!;
           node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], useCase.name];
-          sourceMap[`nodes.${index}.qualifiedName`] = at;
+          sourceMap[key + '.qualifiedName'] = at;
         }
       }
       continue;
@@ -1252,7 +1312,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         'Use 8000 or fewer shaft characters, or specify an explicit placement direction.',
         { code: 'text-unsupported', location: arrowLocation });
       const delimited = (name: string) => name.startsWith('[') || name.startsWith('"') || useCaseEndpointKind(name) !== undefined;
-      const elementName = (name: string) => name.startsWith('"') ? sourceIdentity(name) : delimited(name) ? name.slice(1, -1) : name;
+      const elementName = (name: string) => name.startsWith('"') ? sourceIdentity(name)
+        : isBusinessUseCaseEndpoint(name) ? useCaseCaption(name) : delimited(name) ? name.slice(1, -1) : name;
       // PlantUML State “Start/End state”. The same token is initial at
       // the semantic source and final at the semantic destination.
       const leftVertex = type === 'state' && leftName === '[*]' ? parsedRelation.reverse ? 'final' : 'initial' : undefined;
@@ -1281,17 +1342,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         // an unadorned endpoint in the Description reader. Its first
         // use fixes a visual Interface role without a UML Interface.
         // https://plantuml.com/deployment-diagram
-        const implied = implicitDescription && !vertex && !delimited(name) && !ids.has(id);
-        const endpointKind = implied ? 'group' : vertex ?? (bracketed ? 'component' : useCaseEndpointKind(name) ?? defaultKind);
+        const first = !ids.has(id);
+        const implied = (implicitDescription || businessDescription) && !vertex && !delimited(name) && first;
+        const caseKind = useCaseEndpointKind(name);
+        const endpointKind = implied ? 'group' : vertex ?? (bracketed ? 'component' : caseKind ?? defaultKind);
         const index = addNode(id, point, undefined, endpointKind);
         const node = nodes[index]!;
         if (implied) {
-          node.descriptionShape = 'interface';
+          node.descriptionShape = businessDescription ? 'actor' : 'interface';
           implicitDescriptionRoles.set(index, declaredNodes.size || hasHeader ? 'unspecified' : 'classifier');
+        } else if (first && caseKind && isBusinessUseCaseEndpoint(name)) {
+          node.descriptionShape = useCaseDescriptionShape(caseKind, true);
+          sourceMap[`nodes.${index}.descriptionShape`] = { ...point, column: point.column + name.length - 1 };
         }
         if (label && label !== id && !node.qualifiedName) {
           node.label = label;
           node.qualifiedName = [label];
+          if (businessDescription) sourceMap[`nodes.${index}.label`] = point;
         }
       }
       const packageArrow = packageReader && nodes[ids.get(left)!]?.kind === 'package' && nodes[ids.get(right)!]?.kind === 'package'
@@ -1531,6 +1598,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
   const endpointOwner = (value: string) => nodes[ids.get(value.split('.', 1)[0]!)!];
   const stateStencil = (node: DiagramNode) => isStateFrame(node) || node.kind === 'group' && isStructuralStencil(node.descriptionShape);
+  // Actor and Use Case retain their UML relationship kinds in the
+  // Use Case view. Their silhouettes can also be used in Deployment.
+  // UML 2.5.1 §§18.1.4 and 18.2.5.
+  const opaqueDescription = (node: DiagramNode) => node.kind === 'group' || node.descriptionShape === 'interface' ||
+    businessDescription && type !== 'use-case' && node.descriptionShape !== undefined &&
+      (node.kind === 'actor' || node.kind === 'usecase');
   for (const [index, edge] of edges.entries()) {
     edge.from = portEndpoint(edge.from);
     edge.to = portEndpoint(edge.to);
@@ -1539,8 +1612,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const kind = edge.kind;
     const viewRelation = structuralViews.get(index);
     const stateViewConnection = kind === 'transition' && (stateStencil(from) || stateStencil(to));
-    const descriptionConnection = kind !== 'transition' && (from.kind === 'group' || to.kind === 'group' ||
-      from.descriptionShape === 'interface' || to.descriptionShape === 'interface');
+    const descriptionConnection = kind !== 'transition' && (opaqueDescription(from) || opaqueDescription(to));
     const packageConnection = structuralViewKinds.has(kind) && (from.kind === 'package' || to.kind === 'package');
     if (viewRelation && (stateViewConnection || descriptionConnection || packageConnection)) {
       // PlantUML Class “Packages” permits the declaration after a link.

@@ -49,7 +49,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     if (explicit === 'flowchart' || explicit === 'activity') return explicit;
     // A leading colon followed by an actor delimiter can start a Use Case
     // declaration or link. Only action text selects the Activity reader.
-    const action = value.startsWith(':') && !/^:[^:]+:(?:$|\s+(?:as\b|[-.<]))/i.test(value);
+    const action = value.startsWith(':') && !/^:[^:]+:\/?(?:$|\s+(?:as\b|[-.<]))/i.test(value);
     const annotation = activityPaintedArrow.test(value) || activityLinkPaint.test(value) || /^->\s*.*;$/.test(value);
     if (boundaryWord.test(value) || action || /^(?:if|else|endif)\b/i.test(value) ||
       annotation && lines.some(line => boundaryWord.test(line.trim()))) return 'activity';
