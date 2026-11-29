@@ -1004,6 +1004,12 @@ serves as the displayed glyph for that end. Run
 `npm run examples -- sequence-message-decorations`.
 [Sequence message decorations](../examples/sequence-message-decorations.json) · [PlantUML Sequence arrow styles](https://plantuml.com/sequence-diagram)
 
+Write `Desk <-> Tray` for a compact message with two heads. The left
+participant sends the message. Use a repeated angle for an open head and
+repeated dashes for a dashed shaft. Run
+`npm run examples -- sequence-bidirectional-source`.
+[Compact bidirectional Sequence arrows](../examples/sequence-bidirectional-source.ink) · [PlantUML Sequence arrow styles](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

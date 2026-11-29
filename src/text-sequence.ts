@@ -15,7 +15,7 @@ import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, participantKinds, ParticipantSchema, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
+import { fragmentOperators, participantKinds, ParticipantSchema, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceArrow, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
 import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, sourceLocation, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
@@ -58,7 +58,8 @@ const messageShortcut = String.raw`(?:\+\+|--|\*\*|!!)`;
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
 const messageName = `${quotedName}|${identifier}?|${bareDisplayName}`;
-const signal = new RegExp(`^(${messageName}|[\\[?])?\\s*(${sequenceArrowToken})\\s*(${messageName}|[\\]?])?` +
+const twoSidedAngleArrow = /^(<+)(-+)(>+)$/;
+const signal = new RegExp(`^(${messageName}|[\\[?])?\\s*(<+-+>+|${sequenceArrowToken})\\s*(${messageName}|[\\]?])?` +
   `(?:\\s*(${messageShortcut}+))?` +
   String.raw`(?:\s*(?<paint>#[^\s:]*)(?:\s+(?<paintTail>[^\s:].*?))?)?(?:\s*:\s*(?<label>.*))?$`, 'du');
 
@@ -1151,6 +1152,13 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       const { paint: paintColumns, paintTail, label: labelColumns } = tokens.indices!.groups!;
       const label = tokens.groups!.label;
       const messageAt = (offset: number) => at(start + offset);
+      const twoSided = twoSidedAngleArrow.exec(arrow!);
+      if (twoSided && (twoSided[1]!.length > 2 || twoSided[3]!.length > 2)) {
+        const issue = fail(`Malformed mixed or repeated arrow head in "${arrow}".`,
+          'Use one or two angle characters at each end, for example <-> or <<-->>.',
+          { location: messageAt(arrowColumns![0]), endLocation: messageAt(arrowColumns![1]) });
+        return events.length ? { ...issue, sourceMap } : issue;
+      }
       if (kind && arrow !== '->' && arrow !== '<-') {
         return fail('Lifecycle messages use -> or <- after create or destroy.', undefined,
           { location: messageAt(arrowColumns![0]) });
@@ -1208,9 +1216,18 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       // Independently follow PlantUML Sequence “Basic Examples” and “Change
       // arrow style”. Reverse spelling changes which token is the sender.
       // First appearance still determines the order of inferred lifelines.
-      const reverse = arrow!.startsWith('<');
-      const async = arrow!.includes('<<') || arrow!.includes('>>');
+      // PlantUML Sequence, “Change arrow style”. A bidirectional
+      // spelling gives one Message a second head. Its semantic sender
+      // remains on the left and its receiving head selects the sort.
+      // https://plantuml.com/sequence-diagram
+      const reverse = !twoSided && arrow!.startsWith('<');
+      const async = twoSided ? twoSided[3]!.length === 2 : arrow!.includes('<<') || arrow!.includes('>>');
       const dashed = arrow!.includes('--');
+      const notation: SequenceArrow | undefined = twoSided ? {
+        sourceHead: { shape: twoSided[1]!.length === 2 ? 'open' : 'filled' },
+        targetHead: { shape: async ? 'open' : 'filled' },
+        ...(async && dashed && { line: 'dashed' }),
+      } : async && dashed ? { line: 'dashed' } : undefined;
       const messageLabel = labelColumns && readInlineDisplay(label!, messageAt(labelColumns[0]));
       const alignment = messageLabel?.alignment;
       const from = reverse ? right : left;
@@ -1266,11 +1283,19 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         ...(anchored && { anchor: anchored.name }),
         ...(leftLoop && { selfLoopSide: 'left' as const }),
         ...(messageLink && { link: messageLink.link }),
-        ...(async && dashed && { notation: { line: 'dashed' as const } }),
+        ...(notation && { notation }),
         ...(alignment && { style: { text: { alignment: alignment.value } } }),
       };
       const key = append(message, anchorAt ?? location);
       rememberMessage(message, key);
+      if (twoSided) {
+        const [arrowStart, arrowEnd] = arrowColumns!;
+        const source = messageAt(arrowStart);
+        sourceMap[key + '.notation'] = source;
+        sourceMap[key + '.notation.sourceHead.shape'] = source;
+        sourceMap[key + '.notation.targetHead.shape'] = messageAt(arrowEnd - twoSided[3]!.length);
+        if (notation?.line) sourceMap[key + '.notation.line'] = messageAt(arrowStart + twoSided[1]!.length);
+      }
       if (anchorAt) sourceMap[key + '.anchor'] = anchorAt;
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
@@ -1299,6 +1324,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           // and shortcut positions, including an authored element link.
           sourceMap[`${path}.from`] = sourceMap[`${key}.from`]!;
           sourceMap[`${path}.to`] = sourceMap[`${key}.to`]!;
+          if (messageLabel) mapInlineDisplay(sourceMap, `${path}.label`, messageLabel);
           if (shortcutAt) sourceMap[`${path}.shortcuts`] = shortcutAt;
           if (leftLoop) sourceMap[`${path}.selfLoopSide`] = sourceMap[`${key}.selfLoopSide`]!;
           if (messageLink) sourceMap[`${path}.link`] = messageLink.location;

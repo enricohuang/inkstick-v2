@@ -469,6 +469,8 @@ select filled, open and notched endpoint glyphs independently.
 preserve top or bottom wings on reversed, slanted and paginated messages.
 [Sequence message decorations](../examples/sequence-message-decorations.json)
 join circles and crosses to measured shafts while preserving both MessageEnds.
+[Compact bidirectional Sequence arrows](../examples/sequence-bidirectional-source.ink)
+select both heads on one Message and preserve the authored endpoint and head locations.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.
