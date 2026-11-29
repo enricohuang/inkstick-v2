@@ -639,6 +639,13 @@ PlantUML 1.2026.8 exposes the inline caption destination in its SVG
 for this example.
 [Compact Sequence notes](../examples/sequence-note-source.ink) · [PlantUML Sequence note syntax](https://plantuml.com/sequence-diagram) · [PlantUML notes with hyperlinks](https://plantuml.com/link)
 
+Write `note left of ID` or `note right of ID` to place the note beside
+one participant. Omit `of ID` to use the preceding message's participants.
+A self-message or boundary message contributes one participant. Use a
+header URL for the whole note and caption links for individual phrases.
+Run `npm run examples -- sequence-side-note-source`.
+[Compact Sequence side notes](../examples/sequence-side-note-source.ink) · [PlantUML Sequence, Notes on messages](https://plantuml.com/sequence-diagram)
+
 ### Sequence receive rows and executions
 
 Set `receiveAt` on a message and give a later `space` event in the same

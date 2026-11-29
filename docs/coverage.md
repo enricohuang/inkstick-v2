@@ -239,6 +239,8 @@ between participant columns or outside the outermost lifelines.
 share one row and leave clearance for the tallest caption.
 [Compact centered notes](../examples/sequence-note-source.ink) lower
 `note over`, `note across`, shaped blocks, alignment and header URLs.
+[Compact side notes](../examples/sequence-side-note-source.ink) select
+a named participant or inherit the preceding message's participants.
 
 Sequence can display different send and receive rows through a named spacing
 point. An Execution interval can identify its start and finish with a shared

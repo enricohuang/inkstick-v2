@@ -4,15 +4,17 @@ import { readSourceHyperlink } from './text-hyperlinks.js';
 
 export const participantIdentifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const bareName = new RegExp('^' + participantIdentifier);
+const bareSideName = /^[\p{L}\p{M}\p{N}_.@]+/u;
 const quotedName = /^"((?:[^"\\]|\\.)*)"/;
 const reference = /^ref\s+over(?=$|\s)\s*/i;
-const centeredNote = /^(\/\s*)?(note|hnote|rnote)\s+(over|across)(?=$|\s|:|\[)\s*/i;
+const note = /^(\/\s*)?(note|hnote|rnote)\s+(over|across|left|right)(?=$|[^\p{L}\p{N}_])\s*/iu;
 const endAnnotation = /^end\s*(ref|note|hnote|rnote)$/i;
 
 interface AnnotationParticipant {
   name: string;
   quoted: boolean;
   column: number;
+  token: string;
 }
 
 interface AnnotationHeader {
@@ -27,7 +29,7 @@ interface ReferenceHeader extends AnnotationHeader {
 interface NoteHeader extends AnnotationHeader {
   type: 'note';
   shape?: SequenceNote['shape'];
-  position?: 'across';
+  position?: 'across' | 'left' | 'right';
   aligned?: true;
 }
 export type SequenceAnnotationHeader = ReferenceHeader | NoteHeader;
@@ -51,20 +53,28 @@ function skipSpace(line: string, column: number): number {
   return column;
 }
 
-function readParticipants(line: string, column: number): { participants: AnnotationParticipant[]; column: number } | AnnotationFailure {
+function readParticipants(line: string, column: number, side = false):
+  { participants: AnnotationParticipant[]; column: number } | AnnotationFailure {
   const participants: AnnotationParticipant[] = [];
   for (;;) {
     column = skipSpace(line, column);
     const quoted = line[column] === '"';
-    const parsed = (quoted ? quotedName : bareName).exec(line.slice(column));
+    const parsed = (quoted ? quotedName : side ? bareSideName : bareName).exec(line.slice(column));
     const name = quoted ? parsed?.[1]?.replace(/\\(["\\])/g, '$1') : parsed?.[0];
+    if (side && quoted && !name) return parsed ? {
+      column, message: 'Participant names cannot be empty.',
+      hint: 'Supply a participant name, or omit the endpoint entirely for a boundary message.',
+    } : {
+      column, message: 'Unclosed quoted name.', hint: 'Add a closing double quote on this line.',
+    };
     if (!name) return {
       column, message: 'Expected a participant ID or a double-quoted name.',
       hint: 'Use a stable ID such as service, or a quoted display name such as "Payment API".',
     };
-    participants.push({ name, column, quoted });
-    column = skipSpace(line, column + parsed![0].length);
-    if (line[column] !== ',') break;
+    const token = parsed![0];
+    participants.push({ name, column, quoted, token });
+    column = skipSpace(line, column + token.length);
+    if (side || line[column] !== ',') break;
     column++;
   }
   return { participants, column };
@@ -117,7 +127,7 @@ function readReferenceHeader(line: string): SequenceAnnotationHeader | Annotatio
   return finishHeader(line, column, header);
 }
 
-/** PlantUML Sequence, "Some other notes", "Changing notes shape",
+/** PlantUML Sequence, "Notes on messages", "Some other notes", "Changing notes shape",
  * "Note over all participants [across]" and "Several notes aligned
  * at the same level" define the header and block forms.
  * https://plantuml.com/sequence-diagram
@@ -125,17 +135,21 @@ function readReferenceHeader(line: string): SequenceAnnotationHeader | Annotatio
  * the header while the caption keeps its own inline syntax.
  * https://plantuml.com/link */
 function readNoteHeader(line: string): SequenceAnnotationHeader | AnnotationFailure | undefined {
-  const opening = centeredNote.exec(line);
+  const opening = note.exec(line);
   if (!opening) return;
-  const across = opening[3]!.toLowerCase() === 'across';
+  const placement = opening[3]!.toLowerCase() as NonNullable<SequenceNote['position']>;
+  const side = placement === 'left' || placement === 'right';
   const keyword = opening[2]!.toLowerCase();
-  const bodyStart = opening[0].length;
-  const found = across ? { participants: [], column: bodyStart } : readParticipants(line, bodyStart);
+  let bodyStart = opening[0].length;
+  const of = side ? /^of\s+/i.exec(line.slice(bodyStart)) : undefined;
+  if (of) bodyStart += of[0].length;
+  const implicit = side && !of && (bodyStart === line.length || line[bodyStart] === ':' || line.startsWith('[[', bodyStart));
+  const found = placement === 'across' || implicit ? { participants: [], column: bodyStart } : readParticipants(line, bodyStart, side);
   if ('message' in found) return found;
   const shape = keyword === 'hnote' ? 'hexagon' : keyword === 'rnote' ? 'rectangle' : undefined;
   const header: NoteHeader = {
     type: 'note', participants: found.participants,
-    ...(shape && { shape }), ...(across && { position: 'across' }), ...(opening[1] && { aligned: true }),
+    ...(shape && { shape }), ...(placement !== 'over' && { position: placement }), ...(opening[1] && { aligned: true }),
   };
   let { column } = found;
   if (line.startsWith('[[', column)) {

@@ -107,6 +107,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   let ignoreNewpages = false;
   let opening: number | undefined;
   let closing: number | undefined;
+  let previousMessageParticipants: string[] = [];
   let presentation: SourceLocation | undefined;
   const recordPresentation = (location: SourceLocation) => {
     if (opening !== undefined) presentation ??= location;
@@ -298,6 +299,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           location: { ...location, column: location.column + annotation.column },
           ...(annotation.code && { code: annotation.code }),
         });
+        const side = annotation.type === 'note' && (annotation.position === 'left' || annotation.position === 'right');
         const over = annotation.participants.map(participant => participantId(participant.name));
         const display = annotation.caption && readInlineDisplay(annotation.caption.text, {
           ...location, column: location.column + annotation.caption.column,
@@ -313,6 +315,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           }
           label = lines.slice(start, closing).map(row => row.trim()).join('\n');
           index = closing;
+        }
+        if (side && !over.length) {
+          if (!previousMessageParticipants.length) return fail('A note on a message needs a preceding message.',
+            'Write note left/right of participantId, or put a message before this note.');
+          over.push(...previousMessageParticipants);
         }
         const link = annotation.link;
         const fields = { over, label, ...(link && { link: link.value }) };
@@ -335,9 +342,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         for (const [position, participant] of annotation.participants.entries()) {
           const at = { ...location, column: location.column + participant.column };
           const id = over[position]!;
-          const caption = participant.quoted && !ids.has(id) ? participant.name : undefined;
+          const caption = ids.has(id) ? undefined : side && participant.quoted
+            ? readInlineDisplay(participant.token, at, true).text
+            : participant.quoted || (side && participant.name !== id) ? participant.name : undefined;
           add(id, at, caption);
-          if (caption) sourceMap[`participants.${ids.get(id)!}.label`] = { ...at, column: at.column + 1 };
+          if (caption) sourceMap[`participants.${ids.get(id)!}.label`] = { ...at, column: at.column + Number(participant.quoted) };
           sourceMap[`${path}.over.${position}`] = at;
         }
         if (display) {
@@ -447,8 +456,17 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         ...location, column: location.column + labelColumns[0],
       });
       const alignment = messageLabel?.alignment;
+      const from = reverse ? right : left;
+      const to = reverse ? left : right;
+      // PlantUML Sequence, “Notes on messages”. A side note without an
+      // explicit target follows the last authored message through page
+      // and operand boundaries. Use sender/receiver order and keep only
+      // the actual Lifelines for self, found and lost messages.
+      // https://plantuml.com/sequence-diagram
+      previousMessageParticipants = [from, to].filter((endpoint, index): endpoint is string =>
+        typeof endpoint === 'string' && (index === 0 || endpoint !== from));
       const key = append({
-        type: 'message', from: reverse ? right : left, to: reverse ? left : right,
+        type: 'message', from, to,
         label: messageLabel?.text ?? '', kind: async ? 'async' : dashed ? 'reply' : 'sync',
         ...(messageLink && { link: messageLink.link }),
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
