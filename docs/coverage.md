@@ -119,6 +119,8 @@ show frame tabs, rounded cards, transparent labels and nested groups.
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)
 show semantic relationship ends and independent short placement tokens.
+[Painted structural directions](../examples/graph-painted-directions.ink)
+show independent State Transition placement, thickness and stroke ink.
 [State description panes](../examples/state-description-panes.json) show
 the compact empty leaf policy and the measured space for authored rows.
 [State frame source](../examples/state-frame-source.ink) authors the same

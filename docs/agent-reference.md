@@ -204,6 +204,12 @@ model ends. A visual group or Package connection keeps its written
 direction and navigation end. Run `npm run examples -- graph-explicit-directions`.
 [Structural direction example](../examples/graph-explicit-directions.ink) · [PlantUML Class arrow orientation](https://plantuml.com/class-diagram) · [PlantUML State arrow direction](https://plantuml.com/state-diagram)
 
+Combine a direction and bracket paint within one structural arrow.
+`-ri[#navy,dashed]->` selects rightward placement and a dashed blue
+shaft. The color, line style and direction keep their own source spans.
+Run `npm run examples -- graph-painted-directions`.
+[Painted directions](../examples/graph-painted-directions.ink) · [PlantUML State line color and style](https://plantuml.com/state-diagram)
+
 State views reserve a description compartment below each leaf State
 heading. Set `stateDescription: "nonempty"` to collapse empty leaf
 compartments. Described and composite States reserve room for their

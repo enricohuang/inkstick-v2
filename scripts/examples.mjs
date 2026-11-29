@@ -161,6 +161,7 @@ const exampleEntries = [
   ['description-rectangles', 'description-rectangles.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
   ['graph-explicit-directions', 'graph-explicit-directions.ink'],
+  ['graph-painted-directions', 'graph-painted-directions.ink'],
   ['state-description-panes', 'state-description-panes.json'],
   ['state-frame-source', 'state-frame-source.ink'],
   ['mixed-package-scopes', 'mixed-package-scopes.ink'],

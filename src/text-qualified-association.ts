@@ -2,7 +2,10 @@ import type { Direction } from './model.js';
 import { classRelationship } from './text-class-edges.js';
 
 export const qualifierCaptionPattern = String.raw`\[[^\[\]]*\]`;
-const shaft = '[-.]+(?:[A-Za-z]+[-.]+)?';
+const directionWord = '[A-Za-z]+';
+const bracketPaint = String.raw`\[[^\[\]]*\]`;
+const directionClause = `(?:${directionWord}(?:${bracketPaint})?|${bracketPaint}${directionWord})`;
+const shaft = `[-.]+(?:${directionClause}[-.]+)?`;
 export const qualifiedArrow = `(?:<\\|?${shaft}|[o*]${shaft}|${shaft}(?:\\|>|[o*>])?)`;
 
 const directions = new Map<string, Direction>([

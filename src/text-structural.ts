@@ -1040,12 +1040,21 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const fields = tokens.groups!;
       const columns = tokens.indices!.groups!;
       const leftName = fields.left!;
-      const arrowOptions = readGraphArrowOptions(fields.arrow!, descriptionReader);
+      const rawArrow = fields.arrow!;
+      const arrowOptions = readGraphArrowOptions(rawArrow, descriptionReader);
       const firstArrowColumn = location.column + columns.arrow![0];
       if (arrowOptions && 'code' in arrowOptions) return fail(arrowOptions.message, arrowOptions.hint, {
         code: arrowOptions.code, location: { ...location, column: firstArrowColumn + arrowOptions.offset },
       });
-      const arrow = arrowOptions?.shape ?? fields.arrow!;
+      const arrow = arrowOptions?.shape ?? rawArrow;
+      const paintOpening = rawArrow.indexOf('[');
+      // PlantUML State “Change line color and style” combines a direction
+      // with bracket paint. Keep placement and paint origins in the same
+      // authored arrow after removing the paint for shape classification.
+      // https://plantuml.com/state-diagram
+      const sourceInArrow = (offset: number) => ({
+        ...location, column: firstArrowColumn + offset + (paintOpening >= 0 && paintOpening <= offset ? rawArrow.length - arrow.length : 0),
+      });
       const paintColumn = columns.paint?.[0];
       const paintAt = paintColumn === undefined ? undefined : { ...location, column: location.column + paintColumn };
       if (classes && paintAt && relationshipUrl && paintAt.column > relationshipUrl.at.column)
@@ -1068,16 +1077,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const parsedRelation = structuralArrowWithDirection(arrow);
       if (parsedRelation.issue) {
         const { token, offset } = parsedRelation.issue;
-        const column = firstArrowColumn + offset;
+        const at = sourceInArrow(offset);
         return fail(`Unknown relationship direction ${JSON.stringify(token)}.`, 'Use left/right/up/down, their first letter, or le/ri/do.', {
-          location: { ...location, column }, endLocation: { ...location, column: column + token.length },
+          location: at, endLocation: { ...at, column: at.column + token.length },
           expected: ['relationship direction'],
         });
       }
       const classEnds = type === 'class' || type === 'object';
       const arrowLocation = { ...location, column: firstArrowColumn };
       const layoutLocation = parsedRelation.directionOffset === undefined ? arrowLocation
-        : { ...location, column: firstArrowColumn + parsedRelation.directionOffset };
+        : sourceInArrow(parsedRelation.directionOffset);
       // The opening << occupies classifier stereotype syntax in this reader.
       if (packageReader && arrow.startsWith('<<')) return fail(
         'Unknown classifier stereotype target ' + JSON.stringify(leftName) + '.',
@@ -1086,12 +1095,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (packageReader && arrow.includes('~')) {
         const tilde = lateTildeOffset(arrow);
         if (tilde !== undefined) {
-          const rawArrow = fields.arrow!;
-          const option = rawArrow.indexOf('[');
-          const expansion = option !== -1 && option <= tilde ? rawArrow.indexOf(']') + 1 - option : 0;
           return fail('Expected an element source name or quoted name.',
             'Use a source name, a qualified name or a quoted display name with a stable alias.', {
-              location: { ...location, column: firstArrowColumn + tilde + expansion },
+              location: sourceInArrow(tilde),
               expected: ['element ID', 'qualified name', 'quoted name'],
             });
         }
