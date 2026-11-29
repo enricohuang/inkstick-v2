@@ -1,6 +1,7 @@
-import type { SequenceEvent } from '../model.js';
+import type { FrameStyle, SequenceEvent } from '../model.js';
 import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
+import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import {
   captionRowsHeight, LINE_HEIGHT, measureCaptionRows, type CaptionRow, type TextMetrics,
 } from './text.js';
@@ -37,16 +38,32 @@ export function measureSequenceDivider(
 export function drawSequenceDivider(
   canvas: DrawingSurface, row: SequenceDividerRow, width: number, index: number, renderer: RendererName,
 ): void {
-  const { y, bounds, captions } = row;
+  const { y, bounds, captions, event } = row;
+  const { style, labelStyle, bandStyle } = event;
   const key = 'sequence-divider-' + index;
   canvas.group('data-event="divider"', () => {
-    const rail = { color: railColor[renderer] };
-    for (const offset of [10, 14]) {
-      canvas.line([{ x: 48, y: y + offset }, { x: width - 48, y: y + offset }], key + ':' + offset, false, rail);
+    if (bandStyle) {
+      canvas.frameFill(48, y + 10, width - 96, 4, key + ':band', { fill: 'solid', ...bandStyle });
+    } else if (style?.width !== 0) {
+      // Legacy rails use a scalar swatch. The badge and band own their
+      // independent fills and gradient bounds.
+      const rail = {
+        color: style?.color === undefined ? railColor[renderer] : documentPaletteStroke(style.color, renderer),
+        width: style?.width, line: style?.line, dash: style?.dash, roughness: style?.roughness,
+      };
+      for (const offset of [10, 14]) {
+        canvas.line([{ x: 48, y: y + offset }, { x: width - 48, y: y + offset }], key + ':' + offset, false, rail);
+      }
     }
-    if (bounds.height > 0) canvas.roundedRectangle(bounds.x, y - 3, bounds.width, bounds.height, 4, key + ':badge', {
-      color: 'gray', fill: 'solid', width: 0,
-    });
+    const badge: FrameStyle = { color: 'gray', fill: 'solid' };
+    if (bounds.height > 0) {
+      if (labelStyle) {
+        const background = documentFramePaint(badge, false, renderer).fill;
+        canvas.rectangle(bounds.x, y - 3, bounds.width, bounds.height, key + ':badge', false, { ...badge, background, ...labelStyle });
+      } else {
+        canvas.roundedRectangle(bounds.x, y - 3, bounds.width, bounds.height, 4, key + ':badge', { ...badge, width: 0 });
+      }
+    }
     let top = y;
     for (const caption of captions) {
       canvas.text(caption.text, width / 2, top, 15, 'center', { structured: caption.structured });

@@ -871,6 +871,12 @@ the event list, including inside frames or across selected pages.
 Run `npm run examples -- sequence-dividers`.
 [Sequence dividers](../examples/sequence-dividers.json) · [PlantUML Sequence, Divider or separator](https://plantuml.com/sequence-diagram)
 
+A divider's `style` controls its rails. Use `labelStyle` for the caption
+badge and `bandStyle` for a filled band across the body. The builder
+accepts a rail style or an options object as its second argument.
+Run `npm run examples -- sequence-divider-paint`.
+[Sequence divider paint](../examples/sequence-divider-paint.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

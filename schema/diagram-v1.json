@@ -6560,6 +6560,15 @@
         {
           "type": "object",
           "properties": {
+            "style": {
+              "$ref": "#/$defs/FrameStyle"
+            },
+            "labelStyle": {
+              "$ref": "#/$defs/FrameStyle"
+            },
+            "bandStyle": {
+              "$ref": "#/$defs/FillStyle"
+            },
             "type": {
               "type": "string",
               "const": "divider"
@@ -6936,6 +6945,33 @@
       "required": [
         "type"
       ],
+      "additionalProperties": false
+    },
+    "FillStyle": {
+      "type": "object",
+      "properties": {
+        "background": {
+          "$ref": "#/$defs/BackgroundPaint"
+        },
+        "fill": {
+          "type": "string",
+          "enum": [
+            "solid",
+            "hachure",
+            "cross-hatch",
+            "dots",
+            "zigzag",
+            "dashed",
+            "zigzag-line",
+            "none"
+          ]
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3
+        }
+      },
       "additionalProperties": false
     },
     "SequenceHeaderStyle": {

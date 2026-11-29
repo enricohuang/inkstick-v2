@@ -261,6 +261,11 @@ export const FrameStyleSchema = PageBorderSchema.extend({
 }).meta({ id: 'FrameStyle' });
 export type FrameStyle = z.infer<typeof FrameStyleSchema>;
 
+export const FillStyleSchema = FrameStyleSchema.pick({
+  background: true, fill: true, roughness: true,
+}).meta({ id: 'FillStyle' });
+export type FillStyle = z.infer<typeof FillStyleSchema>;
+
 /** A Sequence tab can inherit the frame outline or select its own paint. */
 export const SequenceHeaderStyleSchema = FrameStyleSchema.extend({
   inherit: z.boolean().optional(),
@@ -537,7 +542,11 @@ export const SequencePageBreakSchema = z.strictObject({
   type: z.literal('page-break'), title: text.optional(),
 }).meta({ id: 'SequencePageBreak' });
 export type SequencePageBreak = z.infer<typeof SequencePageBreakSchema>;
-const sequenceDivider = z.strictObject({ type: z.literal('divider'), label: text });
+export const SequenceDividerOptionsSchema = z.strictObject({
+  style: FrameStyleSchema.optional(), labelStyle: FrameStyleSchema.optional(), bandStyle: FillStyleSchema.optional(),
+});
+export type SequenceDividerOptions = z.infer<typeof SequenceDividerOptionsSchema>;
+const sequenceDivider = SequenceDividerOptionsSchema.extend({ type: z.literal('divider'), label: text });
 const sequenceBandStyle = FrameStyleSchema.extend(sequenceCaptionStyle.shape);
 type SequenceBandStyle = z.infer<typeof sequenceBandStyle>;
 const sequenceSection = z.strictObject({

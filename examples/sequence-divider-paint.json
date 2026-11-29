@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 47,
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray" }
+  ],
+  "events": [
+    {
+      "type": "divider",
+      "label": "Review intake",
+      "style": { "color": "#315170", "dash": [4, 2, 1, 2], "width": 3 },
+      "labelStyle": { "color": "#986323", "background": "#ffeebb", "width": 2 }
+    },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Approve the receipt" },
+    {
+      "type": "divider",
+      "label": "Store the signed copy",
+      "bandStyle": {
+        "background": { "kind": "linear-gradient", "from": "#c4efdb", "to": "#a2dabc", "direction": "horizontal" }
+      },
+      "labelStyle": { "background": "#e4eef8", "width": 0 }
+    },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the archive number" }
+  ]
+}

@@ -212,6 +212,7 @@ const examples = new Map([
   ['sequence-band-paint-source', 'sequence-band-paint-source.ink'],
   ['sequence-frame-guard-halos', 'sequence-frame-guard-halos.json'],
   ['sequence-dividers', 'sequence-dividers.json'],
+  ['sequence-divider-paint', 'sequence-divider-paint.json'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

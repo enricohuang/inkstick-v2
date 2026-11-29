@@ -427,6 +427,8 @@ binds a spaced else swatch to its operand or section.
 preserve readable caption runs across body colors and gradients.
 [Sequence dividers](../examples/sequence-dividers.json) draw a measured
 caption and body-wide separator while preserving sequence controls.
+[Divider paint](../examples/sequence-divider-paint.json)
+sets independent rail, badge and band styles on the same measured row.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

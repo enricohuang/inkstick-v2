@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import {
   MessageSchema, type DiagramOptions, type EdgeOptions, type GraphDiagram, type GraphInput,
   type FrameStyle, type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
-  type SequenceDiagram, type SequenceInput, type SequenceGroupOptions, type SequenceHeaderStyle, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
+  type SequenceDiagram, type SequenceDividerOptions, type SequenceInput, type SequenceGroupOptions, type SequenceHeaderStyle, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
   type SequenceReferenceOptions, type Style,
   type TimingDiagram, type TimingInput, type TimingPoint, type Visibility,
 } from './model.js';
@@ -274,8 +274,10 @@ export class SequenceBuilder {
     return this;
   }
 
-  divider(label: string): this {
-    this.data.events.push({ type: 'divider', label });
+  divider(label: string, paint?: FrameStyle | SequenceDividerOptions): this {
+    const options = paint && ('style' in paint || 'labelStyle' in paint || 'bandStyle' in paint)
+      ? paint : paint && { style: paint as FrameStyle };
+    this.data.events.push({ type: 'divider', label, ...options });
     return this;
   }
 
