@@ -459,6 +459,12 @@ produces a warning and connects to the whole Map. Run
 `npm run examples -- map-entry-source`.
 [Compact Map row links](../examples/map-entry-source.ink) · [PlantUML Object, Map table or associative array](https://plantuml.com/object-diagram#map-table-or-associative-array)
 
+Inside a Map body, use `first scan *-> Label` to make a spanning row
+and link it to an element already declared as `Label`. Use `*-->` for
+a vertical placement hint. A later assignment can update the cell while
+the link retains the same key. Run `npm run examples -- map-inline-edges`.
+[Inline Map row links](../examples/map-inline-edges.ink)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

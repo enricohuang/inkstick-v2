@@ -234,6 +234,8 @@ shows aliases, literal rows and key replacement.
 show a relationship anchored to measured key rows in two tables.
 [Compact Map row links](../examples/map-entry-source.ink)
 show explicit keyed source and destination ends.
+[Inline Map row links](../examples/map-inline-edges.ink)
+show spanning cells that lead to declared elements.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 

@@ -1140,10 +1140,30 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[`${key}.id`] = dataHeader.nameAt;
       if (dataHeader.label) mapInlineDisplay(sourceMap, `${key}.label`, dataHeader.label);
       if (isMap) {
-        const map = readMapBody(lines, index, location, dataHeader.mapBody, `${key}.mapEntries`, sourceMap);
+        const map = readMapBody(lines, index, location, dataHeader.mapBody, `${key}.mapEntries`, sourceMap, name => {
+          const target = name.includes('.')
+            ? nodes.findIndex(candidate => sourcePath(candidate).join('.') === name) : ids.get(name);
+          if (target !== undefined && declaredNodes.has(target)) return nodes[target]!.id;
+        });
         if ('issue' in map) return fail(map.issue.message, map.issue.hint!, { location: map.issue.location });
         node.mapEntries = map.entries;
         diagnostics.push(...map.diagnostics);
+        for (const { key: entry, target, keyAt, targetAt, arrowAt, shaftLength } of map.links) {
+          const self = id === target;
+          const length = !self && shaftLength > 2 ? shaftLength : undefined;
+          const edgePath = `edges.${edges.length}`;
+          edges.push({
+            from: id, to: target, fromEntry: entry, kind: 'dependency', style: { line: 'solid' },
+            layout: { direction: self || shaftLength === 1 ? 'right' : 'down', priority: 'normal',
+              ...(length !== undefined && { length }) },
+          });
+          sourceMap[edgePath] = keyAt;
+          for (const field of ['from', 'fromEntry', 'kind', 'trigger', 'guard', 'effect']) sourceMap[`${edgePath}.${field}`] = keyAt;
+          sourceMap[`${edgePath}.to`] = targetAt;
+          for (const field of ['layout', 'layout.direction', 'layout.priority', 'style', 'style.line'])
+            sourceMap[`${edgePath}.${field}`] = arrowAt;
+          if (length !== undefined) sourceMap[`${edgePath}.layout.length`] = arrowAt;
+        }
         index = map.end;
         continue;
       }
@@ -1325,8 +1345,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // identity. Keep it available to later member view controls.
     // https://plantuml.com/class-diagram
     const nativeClassNames = type === 'class' && ['class', 'interface', 'enum', 'datatype'].some(name => name === keyword);
+    const nativeObjectName = classRows && keyword === 'object';
     const declaration = box === 'entity' && !sharedPeopleDescription ? undefined
-      : structuralDeclaration(value, nativeClassNames || elementUrl !== undefined || visualStencil || box !== undefined ||
+      : structuralDeclaration(value, nativeClassNames || nativeObjectName || elementUrl !== undefined || visualStencil || box !== undefined ||
         classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration);
     if (declaration?.issue) {
       const { issue } = declaration;

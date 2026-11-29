@@ -202,6 +202,7 @@ const exampleEntries = [
   ['object-map-source', 'object-map-source.ink'],
   ['map-entry-endpoints', 'map-entry-endpoints.json'],
   ['map-entry-source', 'map-entry-source.ink'],
+  ['map-inline-edges', 'map-inline-edges.ink'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],

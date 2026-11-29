@@ -55,14 +55,34 @@ export function readMapHeader(statement: string, location: SourceLocation): MapH
 
 interface LocatedEntry {
   key: InlineDisplay;
-  value: InlineDisplay;
+  value?: InlineDisplay;
   at: SourceLocation;
 }
 
+interface MapRowLink {
+  key: string;
+  target: string;
+  keyAt: SourceLocation;
+  targetAt: SourceLocation;
+  arrowAt: SourceLocation;
+  shaftLength: number;
+}
+
+interface MapBody {
+  entries: MapEntry[];
+  links: MapRowLink[];
+  end: number;
+  diagnostics: Diagnostic[];
+}
+
+const mapRowArrow = /\*(-+)>/;
+const declaredMapTarget = /^[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*$/;
+
 export function readMapBody(lines: readonly string[], first: number, declaration: SourceLocation, mapBody: boolean,
-  path: string, sourceMap: SourceMap): { entries: MapEntry[]; end: number; diagnostics: Diagnostic[] } | { issue: MapIssue } {
-  if (!mapBody) return { entries: [], end: first, diagnostics: [] };
+  path: string, sourceMap: SourceMap, resolveTarget: (name: string) => string | undefined): MapBody | { issue: MapIssue } {
+  if (!mapBody) return { entries: [], links: [], end: first, diagnostics: [] };
   const saved = new Map<string, LocatedEntry>();
+  const links: MapRowLink[] = [];
   const diagnostics: Diagnostic[] = [];
   for (let index = first + 1; index < lines.length; index++) {
     const raw = lines[index]!;
@@ -72,24 +92,47 @@ export function readMapBody(lines: readonly string[], first: number, declaration
         const entry = `${path}.${index}`;
         sourceMap[entry] = at;
         mapInlineDisplayOrigins(sourceMap, entry + '.key', key);
-        mapInlineDisplayOrigins(sourceMap, entry + '.value', value);
-        return { key: key.text, value: value.text };
+        if (value) mapInlineDisplayOrigins(sourceMap, entry + '.value', value);
+        return { key: key.text, ...(value && { value: value.text }) };
       });
-      return { entries, end: index, diagnostics };
+      return { entries, links, end: index, diagnostics };
     }
     if (/^@enduml$/i.test(value)) break;
     if (!value || value.startsWith("'")) continue;
     const at = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
-    const delimiter = value.indexOf('=>');
-    if (delimiter < 0) return { issue: { location: at, message: 'Expected a keyed Map row.', hint: mapHint } };
+    const assignment = value.indexOf('=>');
+    const link = assignment < 0 ? mapRowArrow.exec(value) : undefined;
+    if (!link && assignment < 0) return { issue: { location: at, message: 'Expected => or *-> in a map row.', hint: mapHint } };
+    const delimiter = link?.index ?? assignment;
     const left = value.slice(0, delimiter).trimEnd();
-    const tail = value.slice(delimiter + 2);
+    const tail = value.slice(delimiter + (link?.[0].length ?? 2));
     const right = tail.trimStart();
     const key = readInlineDisplay(left, at);
-    const display = readInlineDisplay(right, { ...at, column: at.column + delimiter + 2 + tail.length - right.length });
+    const rightAt = { ...at, column: at.column + value.length - right.length };
+    let display: InlineDisplay | undefined;
+    if (link) {
+      if (!declaredMapTarget.test(right)) return { issue: {
+        location: rightAt, message: 'Expected a declared element alias after the map row arrow.',
+        hint: 'Write the source alias, or its qualified path, of an element declared above the Map.',
+      } };
+      const target = resolveTarget(right);
+      if (target === undefined) return { issue: {
+        location: rightAt, message: `Map row target ${JSON.stringify(right)} has not been declared.`,
+        hint: 'Declare the target before the Map and use its source alias.',
+      } };
+      // PlantUML Object “Map table or associative array” lets a row
+      // carry an edge in place of a textual value. A later assignment
+      // can update the displayed cell while earlier links keep its key.
+      // https://plantuml.com/object-diagram#map-table-or-associative-array
+      links.push({ key: key.text, target, keyAt: at, targetAt: rightAt,
+        arrowAt: { ...at, column: at.column + delimiter }, shaftLength: link[1]!.length });
+    } else {
+      display = readInlineDisplay(right, rightAt);
+    }
     if (saved.has(key.text)) diagnostics.push(withSourceContext({
       severity: 'warning', code: 'text-notation-noop', path: '$', location: at,
-      message: 'This Map key replaces its earlier value.', hint: 'Keep one assignment per key when replacements are unintended.',
+      message: `Map key ${JSON.stringify(key.text)} replaces its previous value.`,
+      endLocation: { ...at, column: at.column + left.length },
     }, lines));
     // Updating a key leaves its original position and gives it the new
     // physical source location. Source blanks after => are empty cells.
