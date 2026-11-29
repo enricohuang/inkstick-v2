@@ -199,10 +199,11 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const rightLoops = new Map<number, number>();
 
   const sourceRows = Array.from(rowsIn(diagram.events));
-  const { numbers } = resolveSequenceNumbering(diagram);
+  const { numbers, captions: numberedCaptions } = resolveSequenceNumbering(diagram);
   const measured = sourceRows.filter((event): event is Message => event.type === 'message').map(event => {
     const number = numbers.get(event);
-    const label = number ? number.prefix + event.label : event.label;
+    const caption = numberedCaptions.get(event) ?? event.label;
+    const label = number ? number.prefix + caption : caption;
     const captions = measureCaptionRows(label, 290, text, messageFont);
     const lines = captions.map(row => row.text);
     const width = Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont)));
@@ -237,7 +238,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     const side = event.position;
     const columns = event.over.map(id => indices.get(id)!);
     const column = side === 'left' ? Math.min(...columns) : Math.max(...columns);
-    const width = sequenceSideNoteWidth(event.label, text);
+    const width = sequenceSideNoteWidth(numberedCaptions.get(event) ?? event.label, text);
     sideNotes.set(event, { column, width, side });
     // PlantUML Sequence, "Some other notes". Reserve the measured
     // width toward the neighboring lane. On the outer lanes the note
@@ -459,7 +460,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           // https://plantuml.com/sequence-diagram
           const previous = event.aligned ? rows.at(-1) : undefined;
           const top = previous?.event.type === 'note' ? previous.y : y;
-          const note = measureSequenceNote(viewEvent, left, width, top, text);
+          const note = measureSequenceNote(viewEvent, left, width, top, text, numberedCaptions.get(event));
           rows.push({ ...note, ...(paged && { page, index: rows.length }) });
           y = Math.max(y, top + note.bounds.height + 50);
           break;

@@ -715,6 +715,15 @@ attributes that contain numeric pattern characters such as `0` or `#`.
 Run `npm run examples -- sequence-autonumber-rich`.
 [Rich counter prefixes](../examples/sequence-autonumber-rich.ink) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram) · [PlantUML Creole, Legacy HTML](https://plantuml.com/creole)
 
+Use `%autonumber%` in a message or note to insert the most recently
+displayed count. A numbered message can use its own count. A paused
+message or a note uses the last displayed count, which is empty
+before the first number. Compact `return` captions keep their written
+text. Canonical messages can set `numberInterpolation: false` to do the
+same. The visible prefix counts those messages normally.
+Run `npm run examples -- sequence-autonumber-captions`.
+[Sequence counter captions](../examples/sequence-autonumber-captions.ink) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

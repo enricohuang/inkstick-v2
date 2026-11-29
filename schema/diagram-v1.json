@@ -5957,6 +5957,9 @@
               "maxLength": 8000,
               "pattern": "^[\\p{L}\\p{N}_]+$"
             },
+            "numberInterpolation": {
+              "type": "boolean"
+            },
             "notation": {
               "type": "object",
               "properties": {

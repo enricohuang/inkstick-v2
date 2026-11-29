@@ -1,7 +1,7 @@
 import type { Diagnostic } from './diagnostics.js';
 import { fontReferences } from './fonts.js';
 import { createRichTextContext, parseRichText, RichTextError, serializeRichRuns } from './rich-text.js';
-import type { Message, SequenceDiagram, SequenceEvent } from './model.js';
+import type { Message, SequenceDiagram, SequenceEvent, SequenceNote } from './model.js';
 import { compileCounterFormat, NumberFormatError } from './sequence-number-format.js';
 
 interface MessageNumber {
@@ -18,12 +18,14 @@ const safeInteger = BigInt(Number.MAX_SAFE_INTEGER);
  * https://plantuml.com/sequence-diagram */
 export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   const numbers = new Map<Message, MessageNumber>();
+  const captions = new Map<Message | SequenceNote, string>();
   const diagnostics: Diagnostic[] = [];
   let fields = [1n];
   let delimiters: string[] = [];
   let step = 1n;
   let started = diagram.numbering;
   let visible = started;
+  let last = '';
   let formatter: ReturnType<typeof compileCounterFormat> | undefined;
 
   const fontNames = diagram.textFormat === 'creole' ? fontReferences(diagram.fonts, diagram.fontAliases) : undefined;
@@ -106,14 +108,25 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
         const scalar = fields.length === 1;
         const value = scalar && fields[0]! <= safeInteger ? Number(fields[0]) : exact;
         const label = scalar && formatter ? formatter(fields[0]!) : exact;
+        last = label;
         const prefix = scalar && formatter ? displayPrefix(label) : label;
         numbers.set(event, { value, label, prefix: prefix + (scalar && !formatter ? '. ' : ' ') });
-        const last = fields.length - 1;
-        fields[last] = fields[last]! + step;
+        const trailingField = fields.length - 1;
+        fields[trailingField] = fields[trailingField]! + step;
+      }
+      if ((event.type === 'message' && event.numberInterpolation !== false) || event.type === 'note') {
+        if (!event.label.includes('%autonumber%')) continue;
+        // PlantUML Sequence “Message sequence numbering” uses the last
+        // displayed count. The exact lowercase bold tags of a number are
+        // presentation of its prefix. Other markup follows caption scope.
+        // A callback keeps replacement metacharacters in the count literal.
+        // https://plantuml.com/sequence-diagram
+        const value = fontNames ? last.replace(/<\/?b>/g, '') : last;
+        captions.set(event, event.label.replaceAll('%autonumber%', () => value));
       }
     }
   };
 
   visit(diagram.events, 'events', 0);
-  return { numbers, diagnostics };
+  return { numbers, captions, diagnostics };
 }

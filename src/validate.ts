@@ -540,8 +540,13 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
           add('sequence-annotation-participants', `${eventPath}.over`, 'An annotation cannot repeat participants.');
         if (event.type === 'note' && event.position === 'across' && distinct !== diagram.participants.length)
           add('sequence-annotation-participants', `${eventPath}.over`, 'An across note must cover every participant.');
-        if (event.type === 'note' && event.aligned && events[index - 1]?.type !== 'note')
-          add('sequence-note-alignment', eventPath, 'An aligned note must immediately follow another note.');
+        if (event.type === 'note' && event.aligned) {
+          // Numbering controls change view state without occupying a row.
+          let previous = index - 1;
+          while (events[previous]?.type === 'numbering') previous--;
+          if (events[previous]?.type !== 'note')
+            add('sequence-note-alignment', eventPath, 'An aligned note must immediately follow another note.');
+        }
       }
       if (event.type === 'fragment') {
         // UML 2.5.1 §17.12.3.7, CombinedFragment::opt_loop_break_neg.

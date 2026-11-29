@@ -718,6 +718,9 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const message: SourceMessage = {
           type: 'message', from: replyEndpoint(call.message.to), to: replyEndpoint(call.message.from),
           kind: 'reply', label: caption?.text ?? '',
+          // Compact return preserves the written caption, while its reply
+          // still moves the displayed sequence counter in event order.
+          ...(caption?.text.includes('%autonumber%') && { numberInterpolation: false }),
           ...(call.message.selfLoopSide && { selfLoopSide: call.message.selfLoopSide }),
         };
         const path = append(message, location);

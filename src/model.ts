@@ -482,6 +482,8 @@ export const MessageSchema = z.strictObject({
   // UML 2.5.1 §§17.4.3 and 17.4.4.1 distinguish sending and receiving
   // occurrences. A named later row displays that separation without a clock.
   receiveAt: SequenceAnchorNameSchema.optional(),
+  /** Disable display-caption substitution while retaining the numbered prefix. */
+  numberInterpolation: z.boolean().optional(),
   notation: SequenceArrowSchema.optional(),
   style: sequenceCaptionStyle.optional(),
 });
