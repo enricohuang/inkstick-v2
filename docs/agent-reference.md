@@ -293,6 +293,12 @@ Use Case reader keeps the Actor and Use Case roles for typed associations,
 Include and Extend. Run `npm run examples -- business-description-source`.
 [Business notation example](../examples/business-description-source.ink) · [PlantUML Business Use Case](https://plantuml.com/use-case-diagram#business-use-case)
 
+A bare or quoted endpoint that first appears in a Use Case link uses the
+Actor silhouette and a graphical connection. Declare the Actor before
+the link, or use `:Actor:` shorthand, to author a UML Actor identity.
+Run `npm run examples -- implicit-use-case-actors`.
+[Implicit Actor example](../examples/implicit-use-case-actors.ink) · [PlantUML Basic example](https://plantuml.com/use-case-diagram#basic-example) · [OMG UML 2.5.1 §18.2.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

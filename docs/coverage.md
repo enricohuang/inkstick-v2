@@ -186,6 +186,8 @@ They also accept [compact arrow font declarations](../examples/registered-font-r
 [Native business notation](../examples/business-description-source.ink)
 covers slash declarations, typed Use Case links and graphical
 Description links.
+[Implicit Use Case Actors](../examples/implicit-use-case-actors.ink)
+show the graphical Actor silhouette alongside typed Actors and use cases.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

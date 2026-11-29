@@ -64,7 +64,7 @@ const stateDescriptionCommand = /^(hide|show)\s+empty\s+description\b/i;
 const relationshipTail = String.raw`(?:\s+(?=(?<paint>#(?:(?:line|text|back|header):\S*|[a-zA-Z0-9]+(?=[:\s]|$)|\S*)))\k<paint>)?(?:\s*:\s*(?<label>.*)|(?<=:)\s+.*)?$`;
 const relationshipArrow = `(?:${plainClassArrow}|${qualifiedArrow})`;
 const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${relationshipArrow})\\s+(?<right>${endpoint})${relationshipTail}`, 'd');
-const portRelationship = new RegExp(
+const extendedRelationship = new RegExp(
   `^(?<left>(?:${portSourceName}|${endpoint}))\\s+(?<arrow>${relationshipArrow})\\s+(?<right>(?:${portSourceName}|${endpoint}))${relationshipTail}`, 'du',
 );
 const leftEndpoint = `(?:${identifier}?(?:::[\\w-]+?)?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
@@ -94,14 +94,14 @@ const sequenceOptionAfterSpacedShaft = new RegExp(String.raw`^${identifier}\s+-+
 const hasQualifiers = (fields: RegExpExecArray['groups']): boolean =>
   fields?.leftQualifier !== undefined || fields?.rightQualifier !== undefined;
 
-function structuralRelationship(value: string, ownedPorts = false): RegExpExecArray | null {
+function structuralRelationship(value: string, extendedNames = false): RegExpExecArray | null {
   const plain = relationship.exec(value);
   if (plain) return plain;
   const qualified = value.includes('[') ? qualifiedRelationship.exec(value) : null;
   if (hasQualifiers(qualified?.groups)) return qualified;
   const captioned = value.includes('"') ? captionedRelationship.exec(value) : null;
   if (captioned?.groups?.leftCaption || captioned?.groups?.rightCaption) return captioned;
-  return ownedPorts ? portRelationship.exec(value) : null;
+  return extendedNames ? extendedRelationship.exec(value) : null;
 }
 
 interface StructuralConnection {
@@ -115,17 +115,17 @@ interface StructuralConnection {
  * endpoint spans at their physical columns.
  * https://plantuml.com/style-evolution
  * https://plantuml.com/class-diagram#label-on-relations */
-function readStructuralConnection(value: string, ownedPorts = false): StructuralConnection | undefined {
-  const ordinary = structuralRelationship(value, ownedPorts);
+function readStructuralConnection(value: string, extendedNames = false): StructuralConnection | undefined {
+  const ordinary = structuralRelationship(value, extendedNames);
   if (ordinary) return { tokens: ordinary };
   if (!value.includes('<<')) return;
   for (const { index } of value.matchAll(/<<+/g)) {
-    const head = structuralRelationship(value.slice(0, index).trimEnd(), ownedPorts);
+    const head = structuralRelationship(value.slice(0, index).trimEnd(), extendedNames);
     if (!head || head.groups?.label !== undefined) continue;
     const classes = readLinkStyleClasses(value, index);
     if ('message' in classes) return { tokens: head, issue: classes };
     const padded = padHyperlinkClause(value, classes.start, classes.end);
-    const tokens = structuralRelationship(padded, ownedPorts);
+    const tokens = structuralRelationship(padded, extendedNames);
     if (tokens && (tokens.indices!.groups!.paint?.[0] ?? -1) <= classes.start) return { tokens, classes };
     return { tokens: head, issue: {
       message: 'Unexpected option after relationship style groups.',
@@ -135,11 +135,11 @@ function readStructuralConnection(value: string, ownedPorts = false): Structural
   }
 }
 
-function relationshipLinkPrefix(value: string, ownedPorts = false) {
+function relationshipLinkPrefix(value: string, extendedNames = false) {
   if (!value.includes('[[')) return;
   const opening = sourceHyperlinkOpening(value, true);
   if (opening === undefined) return;
-  const prefix = structuralRelationship(value.slice(0, opening).trimEnd(), ownedPorts);
+  const prefix = structuralRelationship(value.slice(0, opening).trimEnd(), extendedNames);
   if (prefix && prefix.groups?.label === undefined) return { opening, prefix };
 }
 
@@ -204,6 +204,15 @@ function usesDescriptionDeclaration(lines: readonly string[], names: readonly st
   });
 }
 
+function possibleDescriptionLink(value: string) {
+  const link = (readStructuralConnection(value)?.tokens ?? relationshipLinkPrefix(value)?.prefix)?.groups;
+  if (link || !value.includes('"')) return link;
+  // A quoted name also suits Sequence and Class. Require a written
+  // Actor or Use Case delimiter before choosing the Description reader.
+  const extended = (readStructuralConnection(value, true)?.tokens ?? relationshipLinkPrefix(value, true)?.prefix)?.groups;
+  if (extended && [extended.left!, extended.right!].some(end => useCaseEndpointKind(end) !== undefined)) return extended;
+}
+
 function usesBusinessDescription(lines: readonly string[]): boolean {
   let members = false;
   return lines.some(raw => {
@@ -217,7 +226,7 @@ function usesBusinessDescription(lines: readonly string[]): boolean {
     const opening = elementLinkOpening(value);
     const head = opening === undefined ? value : value.slice(0, opening).trimEnd();
     if (readUseCaseDeclaration(head)?.businessOffset !== undefined) return true;
-    const link = (readStructuralConnection(value)?.tokens ?? relationshipLinkPrefix(value)?.prefix)?.groups;
+    const link = possibleDescriptionLink(value);
     return link !== undefined && [link.left!, link.right!].some(isBusinessUseCaseEndpoint);
   });
 }
@@ -303,6 +312,8 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let deployment = false;
   let useCase = false;
   let actor = false;
+  let keywordActor = false;
+  let delimitedActor = false;
   let business = false;
   let circleDeclared = false;
   let boxStencilsUsed = false;
@@ -375,7 +386,11 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       continue;
     }
     const useCaseDeclaration = readUseCaseDeclaration(declarationPrefix);
-    actor ||= useCaseDeclaration?.kind === 'actor';
+    if (useCaseDeclaration?.kind === 'actor') {
+      actor = true;
+      keywordActor ||= useCaseDeclaration.keyword;
+      delimitedActor ||= !useCaseDeclaration.keyword;
+    }
     business ||= useCaseDeclaration?.businessOffset !== undefined;
     if (useCaseDeclaration?.kind === 'usecase') {
       useCase = true;
@@ -395,7 +410,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
-    const link = /[\[(:"]|<</.test(value) ? (readStructuralConnection(value)?.tokens ?? relationshipLinkPrefix(value)?.prefix)?.groups : undefined;
+    const link = /[\[(:"]|<</.test(value) ? possibleDescriptionLink(value) : undefined;
     if (link?.left === '[*]' || link?.right === '[*]') return 'state';
     if (link) {
       const ends = [link.left!, link.right!];
@@ -475,6 +490,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   if (deploymentStencil && (component || useCase)) return 'deployment';
   if (participantStencil && (packages || component || deployment || boxStencilsUsed)) return 'deployment';
   if (deployment || useCase || component || object) return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : 'object';
+  if (keywordActor && packages || delimitedActor && !packages) return 'use-case';
   if (boxStencilsUsed) {
     if (bareRectanglesOnly && timingRectangleContext(lines)) return undefined;
     return flatBoxStencil ? 'deployment' : 'class';
@@ -504,7 +520,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     (explicitStencils || descriptionInterface || usesDescriptionDeclaration(stencilSource, ['package', 'rectangle', 'node', 'component', 'artifact']));
   const structuralContours = explicitStencils || sequenceStencilDescription;
   const businessDescription = descriptionReader && usesBusinessDescription(stencilSource);
-  const descriptionContours = structuralContours || descriptionCircle || descriptionInterface || businessDescription;
+  const packageActors = type === 'use-case' && usesDescriptionDeclaration(stencilSource, ['package']) &&
+    stencilSource.some(line => /^\s*actor\s/i.test(line));
+  const peopleContours = businessDescription || packageActors;
+  const descriptionContours = structuralContours || descriptionCircle || descriptionInterface || peopleContours;
+  const extendedEndpoints = portReader || type === 'use-case';
   const structuralClassScope = type === 'class' && usesDescriptionDeclaration(stencilSource, structuralStencilNames);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
@@ -658,17 +678,17 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    let connection = readStructuralConnection(value, portReader);
+    let connection = readStructuralConnection(value, extendedEndpoints);
     let relationshipUrl: { link: Hyperlink; at: SourceLocation } | undefined;
     if (!connection) {
-      const decorated = relationshipLinkPrefix(value, portReader);
+      const decorated = relationshipLinkPrefix(value, extendedEndpoints);
       if (decorated) {
         const { opening, prefix } = decorated;
         const at = (offset: number) => ({ ...location, column: location.column + offset });
         const parsed = readSourceHyperlink(value, opening, at);
         if ('issue' in parsed) return fail(parsed.issue.message, parsed.issue.hint, parsed.issue);
         value = padHyperlinkClause(value, opening, parsed.end);
-        connection = readStructuralConnection(value, portReader);
+        connection = readStructuralConnection(value, extendedEndpoints);
         if (!connection) return fail('Malformed relationship decoration.',
           'Use one [[URL]] after the second endpoint and place any caption after a colon.', {
             location: at(prefix.indices!.groups!.arrow![0]),
@@ -974,9 +994,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const requireMixing = () => fail('Mixed classifiers/objects and description/state elements require allowmixing.',
       'Add allowmixing or allow_mixing before the first description/state declaration.');
     if (visualScopeReader && (useCase?.kind === 'usecase' || useCase?.businessOffset !== undefined)) return requireMixing();
-    if (useCase && (type === 'use-case' || businessDescription) && !(businessDescription && useCase.kind === 'system')) {
+    if (useCase && (type === 'use-case' || businessDescription) && !(peopleContours && useCase.kind === 'system')) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
-      const stencil = businessDescription && useCase.kind !== 'system'
+      const stencil = peopleContours && useCase.kind !== 'system'
         ? useCaseDescriptionShape(useCase.kind, useCase.businessOffset !== undefined) : undefined;
       const prior = ids.get(id);
       const earlier = prior === undefined ? undefined : nodes[prior]!;
@@ -998,9 +1018,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const { index } = declared;
       const key = `nodes.${index}`;
       const node = nodes[index]!;
+      if (stencil || type === 'use-case' && earlier) sourceMap[key + '.kind'] = location;
       if (stencil) {
         node.descriptionShape = stencil;
-        sourceMap[key + '.kind'] = location;
         sourceMap[key + '.descriptionShape'] = { ...location, column: location.column + (useCase.businessOffset ?? 0) };
       }
       if (caption !== undefined || stencil && useCase.keyword) {
@@ -1338,27 +1358,32 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           continue;
         }
         const label = !vertex && (delimited(name) || portReader && id !== name) ? elementName(name) : undefined;
-        // PlantUML Deployment “Linking elements” creates a symbol for
-        // an unadorned endpoint in the Description reader. Its first
-        // use fixes a visual Interface role without a UML Interface.
-        // https://plantuml.com/deployment-diagram
         const first = !ids.has(id);
-        const implied = (implicitDescription || businessDescription) && !vertex && !delimited(name) && first;
         const caseKind = useCaseEndpointKind(name);
+        // PlantUML Use Case “Basic example” permits an Actor endpoint
+        // with no declaration. The default silhouette is graphical.
+        // The Actor metaclass in UML 2.5.1 §18.2.1 requires a typed role.
+        // PlantUML Deployment “Linking elements” also admits a bare
+        // graphical Interface when no Actor/Use Case context selects it.
+        // https://plantuml.com/use-case-diagram
+        // https://plantuml.com/deployment-diagram
+        const assumedActor = (type === 'use-case' || businessDescription) && !caseKind && !bracketed;
+        const assumedInterface = implicitDescription && !delimited(name);
+        const implied = first && !vertex && (assumedActor || assumedInterface);
         const endpointKind = implied ? 'group' : vertex ?? (bracketed ? 'component' : caseKind ?? defaultKind);
         const index = addNode(id, point, undefined, endpointKind);
         const node = nodes[index]!;
         if (implied) {
-          node.descriptionShape = businessDescription ? 'actor' : 'interface';
-          implicitDescriptionRoles.set(index, declaredNodes.size || hasHeader ? 'unspecified' : 'classifier');
+          node.descriptionShape = assumedActor ? 'actor' : 'interface';
+          implicitDescriptionRoles.set(index, assumedActor || declaredNodes.size || hasHeader ? 'unspecified' : 'classifier');
         } else if (first && caseKind && isBusinessUseCaseEndpoint(name)) {
           node.descriptionShape = useCaseDescriptionShape(caseKind, true);
           sourceMap[`nodes.${index}.descriptionShape`] = { ...point, column: point.column + name.length - 1 };
         }
-        if (label && label !== id && !node.qualifiedName) {
+        if (label && (label !== id || implied && assumedActor) && (!node.qualifiedName || implied && assumedActor)) {
           node.label = label;
-          node.qualifiedName = [label];
-          if (businessDescription) sourceMap[`nodes.${index}.label`] = point;
+          if (label !== id) node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], label];
+          if (type === 'use-case' || businessDescription) sourceMap[`nodes.${index}.label`] = point;
         }
       }
       const packageArrow = packageReader && nodes[ids.get(left)!]?.kind === 'package' && nodes[ids.get(right)!]?.kind === 'package'
