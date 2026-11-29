@@ -295,6 +295,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       if (reference) {
         if ('message' in reference) return fail(reference.message, reference.hint, {
           location: { ...location, column: location.column + reference.column },
+          ...(reference.code && { code: reference.code }),
         });
         const over = reference.participants.map(participant => participantId(participant.name));
         const display = reference.caption && readInlineDisplay(reference.caption.text, {
@@ -310,7 +311,15 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           label = lines.slice(start, closing).map(row => row.trim()).join('\n');
           index = closing;
         }
-        const path = append({ type: 'reference', over, label }, location);
+        const link = reference.link;
+        const path = append({ type: 'reference', over, label, ...(link && { link: link.value }) }, location);
+        if (link) pageStyles.bindHyperlink(path + '.link', link.value, { ...location, column: location.column + link.column });
+        for (const column of reference.extraLinks ?? []) sourceWarnings.push(withSourceContext({
+          severity: 'warning', path: '$', code: 'sequence-reference-extra-link',
+          location: { ...location, column: location.column + column },
+          message: 'A reference frame retains its first whole-frame navigation target.',
+          hint: 'Put additional links inside the caption to give each one a clickable label.',
+        }, lines));
         sourceMap[path + '.over'] = location;
         for (const [position, participant] of reference.participants.entries()) {
           const at = { ...location, column: location.column + participant.column };

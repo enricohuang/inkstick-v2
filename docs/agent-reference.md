@@ -262,6 +262,14 @@ Set `link` on a canonical Sequence `reference` to make the measured
 open other destinations. Run `npm run examples -- linked-sequence-references`.
 [Linked Sequence references](../examples/linked-sequence-references.json) · [OMG UML 2.5.1, §17.7.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+In compact Sequence source, place `[[URL]]` after the participant list
+in `ref over`. A colon starts an inline caption. A header without a
+colon reads through `end ref`. Repeated URL clauses keep the first
+destination and emit a warning. Run `npm run examples -- sequence-reference-urls`.
+PlantUML 1.2026.8 exposes the inline caption destination in its SVG for
+this example.
+[Compact reference URLs](../examples/sequence-reference-urls.ink) · [PlantUML Sequence reference frames](https://plantuml.com/sequence-diagram) · [PlantUML hyperlink clause format](https://plantuml.com/link)
+
 Compact Sequence source accepts a participant URL after its name or
 alias. Use `url of NAME is [[URL]]` to update an already introduced
 participant. A later declaration moves the existing lifeline and retains

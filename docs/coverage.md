@@ -229,6 +229,8 @@ their selected lifelines.
 [Parcel handoff Sequence](../examples/sequence-operands.json)
 [Canonical Sequence reference links](../examples/linked-sequence-references.json)
 cover the measured frame and preserve independent inline links and page selection.
+[Compact Sequence reference links](../examples/sequence-reference-urls.ink)
+accept a whole-frame URL on both inline and multiline headers.
 
 Sequence can display different send and receive rows through a named spacing
 point. An Execution interval can identify its start and finish with a shared
