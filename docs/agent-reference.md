@@ -452,6 +452,13 @@ reaches the table wall at the measured cell.
 Run `npm run examples -- map-entry-endpoints`.
 [Map row endpoints](../examples/map-entry-endpoints.json)
 
+In compact Object or Class source, write `Desk --> Ledger::intake` to
+connect to the `intake` row, or use a keyed endpoint on both sides.
+Declare the Map first and use its unquoted source alias. A missing key
+produces a warning and connects to the whole Map. Run
+`npm run examples -- map-entry-source`.
+[Compact Map row links](../examples/map-entry-source.ink) · [PlantUML Object, Map table or associative array](https://plantuml.com/object-diagram#map-table-or-associative-array)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

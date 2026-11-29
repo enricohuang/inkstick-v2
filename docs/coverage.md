@@ -232,6 +232,8 @@ spanning rows, and explicit empty values.
 shows aliases, literal rows and key replacement.
 [Map row endpoints](../examples/map-entry-endpoints.json)
 show a relationship anchored to measured key rows in two tables.
+[Compact Map row links](../examples/map-entry-source.ink)
+show explicit keyed source and destination ends.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 
