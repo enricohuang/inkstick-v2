@@ -145,6 +145,8 @@ shows aliases and independent classifier and graphical roles.
 show a scoped graphical Interface and a bracketed Component.
 [Storage description source](../examples/storage-description-source.ink)
 shows nested ovals authored with aliases and braces.
+[Actor and Person stencils](../examples/people-description-stencils.json)
+show exterior captions and the Business Actor mark.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

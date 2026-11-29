@@ -586,6 +586,7 @@ export function paintGraph(
       if (node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren) continue;
       paintNode(node.node, () => {
         if (node.node.kind === 'association') return drawAssociationHub(canvas, node);
+        if (node.node.descriptionShape) return drawDescriptionNode(canvas, node);
         if (node.node.kind === 'actor' || node.node.kind === 'usecase') return drawUseCase(canvas, node);
         if (workflowShapes.has(node.node.kind)) return drawWorkflow(canvas, node);
         if (node.node.kind === 'interaction') return drawInteractionReference(canvas, node);

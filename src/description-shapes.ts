@@ -1,8 +1,9 @@
 import type { NodeKind } from './model.js';
 
 export const descriptionShapes = [
-  'action', 'agent', 'artifact', 'card', 'circle', 'cloud', 'component', 'database', 'file', 'folder', 'frame',
-  'hexagon', 'interface', 'label', 'node', 'package', 'process', 'queue', 'rectangle', 'stack', 'storage',
+  'action', 'actor', 'actor-business', 'agent', 'artifact', 'card', 'circle', 'cloud',
+  'component', 'database', 'file', 'folder', 'frame', 'hexagon', 'interface', 'label',
+  'node', 'package', 'person', 'process', 'queue', 'rectangle', 'stack', 'storage',
 ] as const;
 export type DescriptionShape = typeof descriptionShapes[number];
 
@@ -19,6 +20,8 @@ export interface DescriptionShapeDefinition {
  * https://plantuml.com/deployment-diagram */
 export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionShapeDefinition> = {
   action: { keyword: 'action', kind: 'group', nestable: true },
+  actor: { keyword: 'actor', kind: 'actor', nestable: false, externalLabel: true },
+  'actor-business': { keyword: 'actor/', kind: 'actor', nestable: false, externalLabel: true },
   agent: { keyword: 'agent', kind: 'group', nestable: false },
   artifact: { keyword: 'artifact', kind: 'artifact', nestable: true },
   card: { keyword: 'card', kind: 'group', nestable: true },
@@ -34,6 +37,7 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   label: { keyword: 'label', kind: 'group', nestable: false },
   node: { keyword: 'node', kind: 'device', nestable: true },
   package: { keyword: 'package', kind: 'package', nestable: true },
+  person: { keyword: 'person', kind: 'group', nestable: false, externalLabel: true },
   process: { keyword: 'process', kind: 'group', nestable: true },
   queue: { keyword: 'queue', kind: 'group', nestable: true },
   rectangle: { keyword: 'rectangle', kind: 'group', nestable: true },

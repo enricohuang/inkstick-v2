@@ -274,6 +274,12 @@ from text. Multiline braces can hold another Storage or other
 elements. Run `npm run examples -- storage-description-source`.
 [Storage source example](../examples/storage-description-source.ink) · [PlantUML nesting](https://plantuml.com/deployment-diagram)
 
+Use `descriptionShape` values `actor`, `actor-business`, and `person`
+for figures with external captions. The Actor stencils can carry a
+UML Actor identity, and Person is a visual group. The diagonal marks
+the Business Actor view. Run `npm run examples -- people-description-stencils`.
+[People stencils example](../examples/people-description-stencils.json) · [OMG UML 2.5.1 §§18.1.4 and 18.2.1](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Business Actor](https://plantuml.com/use-case-diagram#business-use-case)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

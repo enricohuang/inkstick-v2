@@ -7,6 +7,7 @@ import type { PlacedEdge, PlacedNode } from './graph.js';
 import { descriptionCircleRadius } from './interface-symbol.js';
 import { polygonReception, type Rectangle } from './orthogonal-routing.js';
 import { ovalPadding } from './oval-description-layout.js';
+import { drawPeopleStencil, peopleStencil } from './people-stencil.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
 import { drawStyledCaption } from './styled-caption.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
@@ -19,7 +20,7 @@ export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionS
   const external = descriptionShapeDefinitions[shape].externalLabel;
   const tallHeader = ['artifact', 'database', 'folder', 'node', 'package'].includes(shape)
     || shape === 'component' && (style === undefined || style === 'uml2');
-  const top = external ? 48 : tallHeader ? 42 : 20;
+  const top = external ? peopleStencil(shape)?.captionTop ?? 48 : tallHeader ? 42 : 20;
   const lines = [
     ...(node.stereotypes ?? (node.stereotype ? [node.stereotype] : [])).map(value => formatStereotypeLabel(value, delimiters)),
     node.label ?? node.id,
@@ -64,6 +65,10 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
         return;
       case 'agent':
       case 'card': return canvas.roundedRectangle(x, y, width, height, shape === 'card' ? 12 : 4, node.id, paint);
+      case 'actor':
+      case 'actor-business':
+      case 'person':
+        return drawPeopleStencil(canvas, placed, shape, paint);
       case 'file':
       case 'folder':
       case 'package': {

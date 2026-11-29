@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "deployment",
+  "seed": 79,
+  "nodes": [
+    { "id": "sender", "kind": "actor", "descriptionShape": "actor", "label": "Dispatch clerk" },
+    { "id": "office", "kind": "actor", "descriptionShape": "actor-business", "label": "Review office",
+      "style": { "background": "#d9e7f3", "fill": "dots" } },
+    { "id": "witness", "kind": "group", "descriptionShape": "person", "label": "Receipt witness",
+      "descriptionSections": [{ "separator": "solid", "rows": ["Confirm the signed receipt"] }] }
+  ],
+  "edges": [
+    { "from": "sender", "to": "office", "kind": "view-connection", "label": "hand off the record", "navigation": "target",
+      "layout": { "direction": "right" } },
+    { "from": "office", "to": "witness", "kind": "view-connection", "label": "verify the transfer", "navigation": "target",
+      "layout": { "direction": "right" } }
+  ]
+}

@@ -3,6 +3,7 @@ import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
+import { peopleStencil } from './people-stencil.js';
 
 const { headY, headRadius, armY, armReach, labelTop: actorLabelTop } = actorGeometry;
 
@@ -34,7 +35,8 @@ export function drawUseCase(canvas: DrawingSurface, node: PlacedNode): void {
 }
 
 export function fitUseCaseEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const shapes = new Map(nodes.filter(({ node }) => node.kind === 'actor' || node.kind === 'usecase').map(node => [node.node.id, node]));
+  const shapes = new Map(nodes.filter(({ node }) => node.kind === 'actor' || node.kind === 'usecase' || peopleStencil(node.descriptionShape))
+    .map(node => [node.node.id, node]));
   if (!shapes.size) return;
   for (const edge of edges) for (const end of ['from', 'to'] as const) {
     const node = shapes.get(edge.edge[end]);
@@ -45,7 +47,9 @@ export function fitUseCaseEnds(nodes: readonly PlacedNode[], edges: readonly Pla
     if (nextIndex < 0) continue;
     const next = points[nextIndex]!;
     const horizontal = Math.abs(first.y - next.y) <= Math.abs(first.x - next.x);
-    const entrance = node.node.kind === 'actor' ? actorEntrance(node, first, next, horizontal) : [ellipseEntrance(node, first, horizontal)];
+    const stencil = peopleStencil(node.node.descriptionShape);
+    const entrance = node.node.kind === 'actor' || stencil
+      ? actorEntrance(node, first, next, horizontal, stencil) : [ellipseEntrance(node, first, horizontal)];
     const route = [...entrance, ...points.slice(nextIndex)];
     edge.points = end === 'from' ? route : route.reverse();
   }
@@ -66,14 +70,14 @@ function projection(ratio: number): number {
   return Math.sqrt(Math.max(0, 1 - ratio ** 2));
 }
 
-function actorEntrance(node: PlacedNode, first: Point, next: Point, horizontal: boolean): Point[] {
+function actorEntrance(node: PlacedNode, first: Point, next: Point, horizontal: boolean, body?: { width: number; height: number }): Point[] {
   const center = node.x + node.width / 2;
   if (!horizontal && next.y < first.y) {
-    const tip = { x: center, y: node.y + headY - headRadius };
+    const tip = { x: center, y: node.y + (body ? 0 : headY - headRadius) };
     return [tip, { x: tip.x, y: next.y }];
   }
   const side = horizontal ? Math.sign(next.x - first.x) : next.x >= center ? 1 : -1;
-  const tip = { x: center + side * armReach, y: node.y + armY };
+  const tip = { x: center + side * (body ? body.width / 2 : armReach), y: node.y + (body ? body.height / 2 : armY) };
   if (horizontal) return [tip, { x: next.x, y: tip.y }];
   // A route from below goes around the caption before reaching the actor.
   const clearX = side > 0 ? node.x + node.width + 10 : node.x - 10;
