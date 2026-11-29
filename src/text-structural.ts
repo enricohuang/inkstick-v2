@@ -6,11 +6,12 @@ import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind, ViewRule } from './model.js';
+import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind } from './model.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { classifierNotationDefinitions, classifierNotations, type ClassifierNotation } from './classifier-notations.js';
 import { opensClassifierMembers, reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
-import { readMemberView, selectsClassifierMemberView } from './text-member-views.js';
+import { memberViewFamilyHint, readMemberView, type LocatedViewRule } from './text-member-views.js';
+import { finishGraphViews, readWholeElementView, selectsWholeElementView } from './text-element-views.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import {
   classArrowStart, classRelationship, descriptionRelationship, graphicalRelationship, isDescriptionArrow, lateTildeOffset, packageRelationship, plainClassArrow,
@@ -32,6 +33,7 @@ import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { applyClassifierLabels, readClassifierLabels, type ClassifierLabels } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, structuralArrowWithDirection } from './text-qualified-association.js';
 import { sequenceGroupOpener } from './text-sequence-group-labels.js';
+import { isSequenceConversationLine } from './text-sequence.js';
 import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-ports.js';
 import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMemberHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
@@ -338,7 +340,8 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let interfaceBody = false;
   let body = false;
   let classArrow = false;
-  let classifierView = false;
+  let memberView = false;
+  let wholeView = false;
   let mixing = false;
   let sequenceContext: boolean | undefined;
   for (const raw of lines) {
@@ -353,7 +356,9 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       return name === 'object' || name === 'package' || name === 'component' || name === 'deployment' || name === 'use-case' || name === 'state' ? name : 'class';
     }
     if (/^allow_?mixing$/i.test(value)) mixing = true;
-    classifierView ||= selectsClassifierMemberView(value);
+    const viewFamily = memberViewFamilyHint(value);
+    memberView ||= viewFamily === 'compartment';
+    wholeView ||= viewFamily === undefined && selectsWholeElementView(value);
     const json = readJsonHeader(value, { line: 1, column: 1 });
     if (json) {
       hasJson = true;
@@ -521,13 +526,17 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   if (participantStencil && (packages || component || deployment || boxStencilsUsed || useCase)) return 'deployment';
   if (entityParticipant && (component || deployment || boxStencilsUsed || useCase || actor && packages)) return 'deployment';
   if (deployment || useCase || component || object) return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : 'object';
-  if (keywordActor && packages || delimitedActor && !packages) return 'use-case';
+  if (keywordActor && (packages || wholeView && !precedingParticipant) || delimitedActor && !packages) return 'use-case';
   if (entityParticipant && packages) return 'class';
   if (boxStencilsUsed) {
     if (bareRectanglesOnly && timingRectangleContext(lines)) return undefined;
     return flatBoxStencil ? 'deployment' : 'class';
   }
-  return packages ? 'package' : classArrow || interfaceOnly || circleDeclared || classifierView && !precedingParticipant ? 'class' : undefined;
+  if (packages) return 'package';
+  if (classArrow || interfaceOnly || circleDeclared) return 'class';
+  if (!precedingParticipant && wholeView) return 'class';
+  if (memberView && !precedingParticipant && !keywordActor && !participantStencil &&
+      !entityParticipant && !lines.some(line => isSequenceConversationLine(line.trim()))) return 'class';
 }
 
 export function compileStructural(lines: readonly string[], type: StructuralTextFamily, allowEmptyPage = false,
@@ -573,7 +582,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     readerSolid?: boolean;
     stateCaption?: { value: string; location: SourceLocation };
   }>();
-  const viewRules: ViewRule[] = [];
+  const views: LocatedViewRule[] = [];
   const classifierLabels = new Map<DiagramNode, { labels: ClassifierLabels; location: SourceLocation }>();
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
   const scope: { index: number; location: SourceLocation; brace?: SourceLocation }[] = [];
@@ -750,21 +759,22 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     if (!connection && !member) {
+      const parent = scope.at(-1);
+      const owner = parent && nodes[parent.index];
       const view = readMemberView(value, location, (name, quoted) => {
         if (ids.has(name)) return name;
         if (quoted) {
           return sourceNames.get(name) ?? nodes.find(node => node.qualifiedName?.join('.') === name)?.id;
         }
-      });
-      if (view && 'error' in view) return fail(view.error, view.hint, { location: view.location });
+      }) ?? readWholeElementView(value, location, owner && (owner.qualifiedName ?? [owner.id]));
+      if (view && 'error' in view) return fail(view.error, view.hint, { location: view.location, code: view.code ?? 'text-syntax' });
       if (view && 'warning' in view) {
         diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-notation-noop', path: '$',
           message: view.warning, hint: view.hint, location: view.location }, lines));
         continue;
       }
       if (view) {
-        const key = `viewRules.${viewRules.push(view.rule) - 1}`;
-        for (const [field, at] of Object.entries(view.origins)) sourceMap[field ? `${key}.${field}` : key] = at;
+        views.push(view);
         continue;
       }
       const url = readSourceUrlDirective(value, offset => ({ ...location, column: location.column + offset }));
@@ -1891,10 +1901,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       { diagram: type, target: 'edge', ownerIds: orderedNodes.map(node => node.id) }, sourceMap, lines);
     if (issue) return { ok: false, diagnostics: [...diagnostics, issue] };
   }
+  const graphViews = finishGraphViews(views, orderedNodes, !mixingDirective && !edges.length, sourceMap, lines);
+  diagnostics.push(...graphViews.diagnostics);
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(umlVersion !== undefined && { umlVersion }),
-    ...(viewRules.length && { viewRules }),
+    ...(graphViews.rules.length && { viewRules: graphViews.rules }),
     ...(type === 'state' && stateDescription && { stateDescription: stateDescription.mode }),
     ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
   });

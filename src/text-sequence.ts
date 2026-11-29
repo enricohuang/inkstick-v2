@@ -153,6 +153,10 @@ function readMessageSignal(line: string): MessageSignal | undefined {
   return ordinary;
 }
 
+export function isSequenceConversationLine(line: string): boolean {
+  return Boolean(readMessageSignal(line) ?? messageLinkPrefix(line));
+}
+
 function messageLinkPrefix(line: string) {
   if (!line.includes('[[')) return;
   const opening = sourceHyperlinkOpening(line, true);
@@ -806,6 +810,29 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         sourceMap['view.' + field] = location;
         recordPresentation(location);
         continue;
+      }
+      const remainingView = /^(hide|show)(?=\s|$)\s*/i.exec(line);
+      if (remainingView) {
+        const area = /(?:^|\s)(circle|fields|attributes|methods|members)$/i.exec(line)?.[1]?.toLowerCase();
+        if (area) {
+          // PlantUML Sequence visibility documents the footbox and
+          // participants. Class compartment and spot controls have
+          // no display effect on a selected Sequence reader.
+          // https://plantuml.com/sequence-diagram
+          const circle = area === 'circle';
+          sourceWarnings.push(withSourceContext({
+            severity: 'warning', code: circle ? 'sequence-circle-visibility' : 'sequence-member-visibility', path: '$',
+            location: at(line.length - area.length),
+            message: circle ? 'Native sequence circle visibility controls have no effect.'
+              : 'Native sequence member visibility controls have no effect.',
+            hint: 'Use global footbox, unlinked or stereotype visibility for Sequence views.',
+          }, lines));
+          continue;
+        }
+        const start = remainingView[0].length;
+        return fail(start === line.length ? 'A sequence visibility directive needs a view area.'
+          : 'Unknown sequence visibility area or trailing text.',
+          'Use hide/show footbox, unlinked or stereotype.', { location: at(start) });
       }
       const numberingLine = numberingDirective.exec(line);
       if (numberingLine) {

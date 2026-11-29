@@ -378,6 +378,13 @@ layout. Restoring an element preserves its hide or show setting.
 Run `npm run examples -- graph-element-views`.
 [Whole-element view example](../examples/graph-element-views.json) · [PlantUML Class visibility](https://plantuml.com/class-diagram)
 
+Compact graph source supports `hide Draft`, `show Draft`,
+`remove OldArchive` and `restore OldArchive`. Use an unquoted stable alias,
+`<<stereotype>>` or `*`. A whole-element command can refer to a later
+declaration. In a named scope, a wildcard selects that scope's contents.
+Run `npm run examples -- graph-element-source`.
+[Compact whole-element example](../examples/graph-element-source.ink)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

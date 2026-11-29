@@ -212,6 +212,8 @@ show ordered heading and compartment controls with stable member addresses.
 show source-ordered filters by visibility, quoted identity, and stereotype.
 [Whole graph element views](../examples/graph-element-views.json)
 show hidden placement and removed relationships with shared semantic data.
+[Compact whole-element controls](../examples/graph-element-source.ink)
+show forward aliases and drawing changes without editing the Class records.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
 

@@ -16,9 +16,14 @@ const visibilities = ['public', 'private', 'protected', 'package'] as const;
 
 type Area = ViewRule['area'];
 type Token = { raw: string; start: number };
-type MemberViewResult =
-  | { rule: ViewRule; origins: SourceMap }
-  | { error: string; hint: string; location: SourceLocation }
+export interface LocatedViewRule {
+  rule: ViewRule;
+  origins: SourceMap;
+  scope?: readonly string[];
+}
+export type ViewReadResult =
+  | LocatedViewRule
+  | { error: string; hint: string; location: SourceLocation; code?: string }
   | { warning: string; hint: string; location: SourceLocation };
 
 function memberArea(area: Area): boolean {
@@ -35,9 +40,9 @@ function commandHead(text: string) {
     area: areas[area as keyof typeof areas] };
 }
 
-export function selectsClassifierMemberView(text: string): boolean {
+export function memberViewFamilyHint(text: string): 'compartment' | 'heading' | undefined {
   const command = commandHead(text);
-  return !!command && (memberArea(command.area) || command.area === 'spot');
+  if (command) return memberArea(command.area) ? 'compartment' : 'heading';
 }
 
 /** PlantUML Class “Hide attributes, methods...” accepts a prefix and
@@ -48,7 +53,7 @@ export function selectsClassifierMemberView(text: string): boolean {
  * https://plantuml.com/class-diagram
  * https://www.omg.org/spec/UML/2.5.1/PDF (§9.2.4.1) */
 export function readMemberView(text: string, location: SourceLocation,
-  resolve: (name: string, quoted: boolean) => string | undefined): MemberViewResult | undefined {
+  resolve: (name: string, quoted: boolean) => string | undefined): ViewReadResult | undefined {
   const command = commandHead(text);
   if (!command) return;
   const { action, area } = command;

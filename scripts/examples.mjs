@@ -189,6 +189,7 @@ const exampleEntries = [
   ['classifier-member-views', 'classifier-member-views.json'],
   ['classifier-member-source', 'classifier-member-source.ink'],
   ['graph-element-views', 'graph-element-views.json'],
+  ['graph-element-source', 'graph-element-source.ink'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
