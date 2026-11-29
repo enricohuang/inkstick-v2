@@ -162,6 +162,15 @@ filled, notched and half arrows.
 Run `npm run examples -- graph-named-ends graph-extended-ends`.
 [Graph named ends](../examples/graph-named-ends.json) · [Graph extended ends](../examples/graph-extended-ends.json) · [PlantUML description arrow heads](https://plantuml.com/deployment-diagram)
 
+For JSON and builders, set `layout.direction` and `layout.length` on
+a relationship to request greater separation along the graph's rank
+axis. Lengths 1 and 2 use the ordinary measured gap. Lengths 3 through
+8000 add logical `spacing` units, subject to existing space for measured
+captions, containment, and fixed lanes. Self-loops retain their normal
+clearance. The model keeps the original endpoints in each direction.
+Run `npm run examples -- graph-logical-length`.
+[Logical relationship lengths](../examples/graph-logical-length.json)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

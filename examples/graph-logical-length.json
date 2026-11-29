@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Dispatch relationship spacing",
+  "direction": "right",
+  "seed": 59,
+  "nodes": [
+    { "id": "Depot", "kind": "class", "label": "Dispatch depot" },
+    { "id": "Logbook", "kind": "class", "label": "Receipt logbook" },
+    { "id": "Archive", "kind": "class", "label": "Records archive" }
+  ],
+  "edges": [
+    {
+      "id": "receive",
+      "kind": "directed-association",
+      "from": "Depot",
+      "to": "Logbook",
+      "layout": { "direction": "right", "length": 4 },
+      "style": { "color": "#356485" }
+    },
+    {
+      "id": "record",
+      "kind": "dependency",
+      "from": "Logbook",
+      "to": "Archive",
+      "layout": { "direction": "right", "length": 2 },
+      "style": { "color": "#358367" }
+    }
+  ]
+}

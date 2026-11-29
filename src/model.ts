@@ -135,6 +135,7 @@ export type NodeOptions = Omit<z.input<typeof NodeSchema>, 'id' | 'kind' | 'labe
 // a Generalization relates the specific classifier (from) to the general one (to).
 export const EdgeLayoutSchema = z.strictObject({
   direction: DirectionSchema,
+  length: z.number().int().positive().max(8000).optional(),
   priority: z.enum(['normal', 'strong']).optional(),
 });
 

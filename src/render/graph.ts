@@ -23,6 +23,7 @@ import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortView
 import { drawAssembly, drawAssemblyStems, drawAssemblySymbol, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
 import { graphEdgeVisible, placeParallelShafts } from './parallel-arrows.js';
 import { placeParallelGraphInk } from './parallel-arrow-layout.js';
+import { expandGraphEdgeLengths, graphRankPadding } from './graph-edge-lengths.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
 import { placeStateRegions, type RegionSeparator } from './state-regions.js';
@@ -264,7 +265,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       ...(hierarchy && { 'elk.hierarchyHandling': 'INCLUDE_CHILDREN' }),
       'elk.padding': '[top=40,left=48,bottom=40,right=48]',
       'elk.spacing.nodeNode': String(diagram.spacing),
-      'elk.layered.spacing.nodeNodeBetweenLayers': String(diagram.spacing + 36),
+      'elk.layered.spacing.nodeNodeBetweenLayers': String(diagram.spacing + graphRankPadding),
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       'elk.randomSeed': String(diagram.seed),
     },
@@ -341,10 +342,6 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       ports: placedPorts(node.node, placed.box.ports ?? [], placed.point, ids, portViews),
     };
   });
-  const qualifiers = nodes.flatMap(node => {
-    const ports = positions.get(ids.get(node.node.id)!)?.box.ports ?? [];
-    return placeQualifiers(node, qualifiersByOwner.get(node.node.id) ?? [], ports);
-  });
   const associationClassLinks: AssociationClassLink[] = [];
   const routePoints = (id: string): Point[] => {
     const route = routes.get(id);
@@ -369,6 +366,11 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     }
     return { edge, points, labels };
   });
+  const expansion = expandGraphEdgeLengths(diagram, direction, nodes, edges, associationClassLinks);
+  const qualifiers = nodes.flatMap(node => {
+    const ports = positions.get(ids.get(node.node.id)!)?.box.ports ?? [];
+    return placeQualifiers(node, qualifiersByOwner.get(node.node.id) ?? [], ports);
+  });
   fitClassicComponentEnds(nodes, edges);
   fitInterfaceEnds(nodes, edges);
   fitUseCaseEnds(nodes, edges);
@@ -384,7 +386,10 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
   attachQualifiers(qualifiers, edges);
   const ownershipDots = placeOwnershipDots(edges, qualifiers);
   const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
-  const size = { width: Math.ceil(result.width ?? 0), height: Math.ceil(result.height ?? 0) };
+  const size = {
+    width: Math.ceil((result.width ?? 0) + (expansion?.width ?? 0)),
+    height: Math.ceil((result.height ?? 0) + (expansion?.height ?? 0)),
+  };
   placeAssociationLabels(nodes, edges, size, text, { edgeStyles, decorations: qualifiers, plain: diagram.textFormat === 'plain' });
   return {
     ...size, nodes, edges,

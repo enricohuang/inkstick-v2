@@ -109,6 +109,8 @@ show written end order, layered paint and an explicit dotted Dependency.
 view markers, endpoint paint and native model preservation.
 [Graph extended ends](../examples/graph-extended-ends.json) show the
 endpoint catalogue's square, round, crow-foot, barred and half-arrow glyphs.
+[Logical relationship lengths](../examples/graph-logical-length.json)
+show measured rank separation and retained endpoint direction.
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,

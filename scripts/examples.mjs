@@ -88,6 +88,7 @@ const exampleEntries = [
   ['graph-parallel-arrows', 'graph-parallel-arrows.json'],
   ['graph-named-ends', 'graph-named-ends.json'],
   ['graph-extended-ends', 'graph-extended-ends.json'],
+  ['graph-logical-length', 'graph-logical-length.json'],
   ['graph-arrow-css', 'graph-arrow-css.ink'],
   ['registered-font-port', registeredPortExample],
   ['registered-font-classifier-source', registeredClassifierSourceExample],

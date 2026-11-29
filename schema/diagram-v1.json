@@ -1502,6 +1502,11 @@
                       "up"
                     ]
                   },
+                  "length": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 8000
+                  },
                   "priority": {
                     "type": "string",
                     "enum": [
