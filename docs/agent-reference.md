@@ -806,6 +806,14 @@ when inline links use dashes or their link underline is switched off.
 Run `npm run examples -- hyperlink-dash`.
 [Depot batch links](../examples/hyperlink-dash.json) · [SVG 2 §13.5.6](https://www.w3.org/TR/SVG2/painting.html#StrokeDashing)
 
+In compact stylesheets, use `HyperlinkUnderlineThickness` and
+`HyperlinkUnderlineStyle` on arrow labels and document captions.
+A positive thickness selects the linked stroke width. Zero clears the
+stroke, and a value such as `5-2` uses a five-unit dash and two-unit gap.
+For Class header and member captions, set the canonical text style.
+Run `npm run examples -- source-link-decoration`.
+[Freight receipt example](../examples/source-link-decoration.ink) · [PlantUML style syntax](https://plantuml.com/style-evolution)
+
 Compact source accepts the root `skinparam svgLinkTarget`,
 `hyperlinkColor`, and `hyperlinkUnderline` settings. Set the
 underline to `false` to clear it while keeping the inline destination.

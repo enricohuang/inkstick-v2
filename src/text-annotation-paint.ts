@@ -32,15 +32,19 @@ function numericLength(raw: string): number | undefined {
 function lineStyle(value: string): PaintValue {
   const named = value.toLowerCase();
   if (named === 'solid' || named === 'dashed' || named === 'dotted' || named === 'bold') return { style: { line: named } };
+  return numericStrokePattern(value, 'LineStyle');
+}
+
+export function numericStrokePattern(value: string, property: 'LineStyle' | 'HyperlinkUnderlineStyle'): PaintValue {
   const lengths = value.split(value.includes(',') ? ',' : '-').filter(token => token.length > 0);
   const dash = lengths[0] === undefined ? undefined : numericLength(lengths[0]);
   const gap = lengths[1] === undefined ? dash : numericLength(lengths[1]);
-  const solid = { style: { line: 'solid' as const }, warning: 'This LineStyle uses the native solid fallback.' };
+  const solid = { style: { line: 'solid' as const }, warning: `This ${property} uses the native solid fallback.` };
   if (dash === undefined || gap === undefined) return solid;
   if (!Number.isFinite(dash) || !Number.isFinite(gap)) return { error: 'unsupported', message: 'This stroke pattern has a nonfinite length.' };
   if (gap < 0) return solid;
   return { style: dash === 0 ? { line: 'solid' } : { dash: [Math.abs(dash), gap] },
-    ...(lengths.length > 2 && { warning: 'LineStyle uses only the first two numeric lengths in the native source dialect.' }) };
+    ...(lengths.length > 2 && { warning: `${property} uses only the first two numeric lengths in the native source dialect.` }) };
 }
 
 export function annotationFramePaint(key: string, value: string): PaintValue | undefined {

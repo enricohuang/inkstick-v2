@@ -3,7 +3,7 @@ import { colorHex } from './colors.js';
 import { maxStyleRules } from './style-limits.js';
 import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-paint.js';
 import { graphTypes } from './diagram-families.js';
-import { annotationFramePaint, annotationRole, annotationRoles, type AnnotationRole } from './text-annotation-paint.js';
+import { annotationFramePaint, annotationRole, annotationRoles, numericStrokePattern, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
 import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
@@ -74,6 +74,9 @@ type SequenceCssRole = typeof sequenceCssRoles[number];
 type FontProperty = 'fontcolor' | 'fontname' | 'fontstyle' | 'fontsize';
 const fontProperty = (value: string): value is FontProperty =>
   value === 'fontcolor' || value === 'fontname' || value === 'fontstyle' || value === 'fontsize';
+type HyperlinkDecorationProperty = 'hyperlinkunderlinethickness' | 'hyperlinkunderlinestyle';
+const hyperlinkDecorationProperty = (value: string): value is HyperlinkDecorationProperty =>
+  value === 'hyperlinkunderlinethickness' || value === 'hyperlinkunderlinestyle';
 
 /** PlantUML Style “Current Working Model” passes rules through root,
  * diagram, element and optional stereotype scope to the selected role.
@@ -1017,7 +1020,7 @@ export class TextPageStyles {
     }
     if (arrow?.explicit) {
       if (!arrow.mixed || arrow.stereotypes?.length)
-        this.assignArrowCss(field, key, value, { ...location, column: declarationColumn }, arrow, stylesheet, dark);
+        this.assignArrowCss(field, key, value, { ...location, column: declarationColumn }, valueLocation, arrow, stylesheet, dark);
       return;
     }
     const sequenceRole = names.find((name): name is SequenceCssRole => sequenceCssRoles.some(role => role === name));
@@ -1076,6 +1079,11 @@ export class TextPageStyles {
       }
       return;
     }
+    if (hyperlinkDecorationProperty(field) && graphCssFontScope(scopes, diagramScopes)?.role === 'class') {
+      this.warning(`Style ${key} has no native underline effect on classifier text.`,
+        { ...location, column: declarationColumn }, 'Set canonical text decoration on the header or member style.');
+      return;
+    }
     if (field === 'hyperlinkcolor') {
       const origin = { ...location, column: declarationColumn };
       const scope = graphCssFontScope(scopes, diagramScopes);
@@ -1104,6 +1112,10 @@ export class TextPageStyles {
       if (field === 'hyperlinkcolor') {
         const origin = { ...location, column: declarationColumn };
         const text = this.readHyperlinkText(value, origin, 'css');
+        if (text) this.recordAnnotationText(role, text, origin, valueLocation, family);
+      } else if (role !== 'root' && hyperlinkDecorationProperty(field)) {
+        const origin = { ...location, column: declarationColumn };
+        const text = this.readHyperlinkDecoration(field, value, origin);
         if (text) this.recordAnnotationText(role, text, origin, valueLocation, family);
       } else if (fontProperty(field))
         this.assignAnnotationTypography(role, field, value, declaration, valueLocation, { family });
@@ -1279,8 +1291,8 @@ export class TextPageStyles {
    * targets. The Arrow selector shares scalar paint with relationship
    * lines. Only a message uses end-relative caption alignment.
    * https://plantuml.com/style-evolution */
-  private assignArrowCss(field: string, key: string, value: string, origin: SourceLocation, selector: PartCssScope,
-    stylesheet: number, dark: boolean): void {
+  private assignArrowCss(field: string, key: string, value: string, origin: SourceLocation, valueLocation: SourceLocation,
+    selector: PartCssScope, stylesheet: number, dark: boolean): void {
     const scopes: Omit<StyleSelector, 'target'>[] = (selector.families ?? [undefined]).flatMap(diagram =>
       (selector.stereotypes ?? [undefined]).map(stereotype => ({
         cascade: 'source-order',
@@ -1300,6 +1312,15 @@ export class TextPageStyles {
       const style = this.messageAlignmentStyle(value, origin, 'css');
       for (const scope of messageScopes)
         this.recordRoleStyle({ selector: { target: 'message', ...scope, diagram: 'sequence' }, style }, origin, origin);
+      return;
+    }
+    if (hyperlinkDecorationProperty(field)) {
+      const text = this.readHyperlinkDecoration(field, value, origin);
+      if (!text) return;
+      for (const scope of scopes) {
+        this.recordRoleStyle({ selector: { target: 'edge', ...scope }, style: { text } }, origin, valueLocation);
+        this.recordRoleStyle({ selector: { target: 'message', ...scope }, style: { text } }, origin, valueLocation);
+      }
       return;
     }
     if (fontProperty(field) || field === 'hyperlinkcolor') {
@@ -1505,6 +1526,38 @@ export class TextPageStyles {
     }
     if (color.warning) this.warning(color.warning.replace(/^This (.+) FontColor /, 'This hyperlink $1 color '), location);
     return { hyperlinkColor: color.color };
+  }
+
+  /** PlantUML Style “Properties that can be styled” describes numeric
+   * LineStyle values. PlantUML 1.2026.8 also applies the numeric pattern
+   * to a link underline. A zero first length restores a solid stroke.
+   * https://plantuml.com/style-evolution
+   * https://plantuml.com/link */
+  private readHyperlinkDecoration(
+    property: HyperlinkDecorationProperty, value: string, location: SourceLocation,
+  ): TextStyle | undefined {
+    if (property === 'hyperlinkunderlinestyle') {
+      const parsed = numericStrokePattern(value, 'HyperlinkUnderlineStyle');
+      if ('error' in parsed) {
+        this.error = { ...this.syntax(parsed.message, location, 'Use finite dash and gap lengths.'), code: 'text-unsupported' };
+        return;
+      }
+      if (parsed.warning) this.warning(parsed.warning, location);
+      return { hyperlinkDash: parsed.style.dash ?? [] };
+    }
+    const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+    if (!decimal.test(value)) {
+      this.warning('HyperlinkUnderlineThickness uses the native zero fallback.', location);
+      return { hyperlinkUnderline: 0 };
+    }
+    const thickness = Math.abs(Number(value));
+    const checked = HyperlinkUnderlineSchema.safeParse(thickness);
+    if (!checked.success) {
+      this.error = { ...this.syntax('Hyperlink underline thickness exceeds the supported range.', location,
+        'Use a finite thickness from 0 through 20.'), code: 'text-unsupported' };
+      return;
+    }
+    return { hyperlinkUnderline: thickness };
   }
 
   private readTypography(property: FontProperty, value: string, location: SourceLocation, skin: boolean):
