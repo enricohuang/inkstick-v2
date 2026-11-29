@@ -6,7 +6,9 @@ import type { SourceMap } from './text-source.js';
 
 type MessageInput = Extract<SequenceEventInput, { type: 'message' }>;
 
-function* messages(events: readonly SequenceEventInput[], parent = 'events'): Generator<{ event: MessageInput; path: string }> {
+type SourceMessageRow = { event: MessageInput; path: string };
+
+function* messages(events: readonly SequenceEventInput[], parent = 'events'): Generator<SourceMessageRow> {
   for (const [index, event] of events.entries()) {
     const path = parent + '.' + index;
     if (event.type === 'message') yield { event, path };
@@ -16,21 +18,53 @@ function* messages(events: readonly SequenceEventInput[], parent = 'events'): Ge
   }
 }
 
+/** PlantUML Sequence, “Change arrow color”, gives a literal source
+ * pen precedence over gradient rules. Record the reset in the model
+ * even if a stylesheet declaration appears later in the document.
+ * https://plantuml.com/sequence-diagram */
+function clearScalarGradientInheritance(rules: StyleRule[], rows: readonly SourceMessageRow[],
+  map: SourceMap): void {
+  const resets = { strokeGradient: null, headGradient: null };
+  function mark(path: string) {
+    const origin = map[path + '.style.color'] ?? map[path];
+    if (!origin) return;
+    map[path + '.style.strokeGradient'] = origin;
+    map[path + '.style.headGradient'] = origin;
+  }
+  for (const [index, rule] of rules.entries()) {
+    const { selector, style } = rule;
+    if ((selector.target === 'edge' || selector.target === 'message') && 'color' in style && style.color !== undefined &&
+        !('headGradient' in style && style.headGradient) && !('strokeGradient' in style && style.strokeGradient)) {
+      rule.style = { ...style, ...resets };
+      mark('styleRules.' + index);
+    }
+  }
+  for (const { event, path } of rows) if (event.style?.color !== undefined) {
+    event.style = { ...event.style, ...resets };
+    mark(path);
+  }
+}
+
 /** PlantUML “Style (or CSS like style)”, “Adding user defined style
  * targets (stereotype)”. Its source reader captures qualified paint at
  * the message's row. Freeze the matching declarations as an ordinary
  * ID rule and exclude that message from the reusable qualified rules.
  * This keeps canonical JSON and builders free to use dynamic selection.
  * https://plantuml.com/style-evolution */
-export function captureSequenceMessageStyles(
+export function lowerSequenceMessageStyles(
   input: Pick<SequenceInput, 'styleRules' | 'participants' | 'events'>, map: SourceMap, lines: readonly string[],
 ): Diagnostic | undefined {
   const rules = input.styleRules;
   if (!rules?.length) return;
   const selectors: StyleSelector[] = rules.filter(({ selector }) =>
     selector.target === 'edge' || selector.target === 'message' || selector.target === 'element').map(rule => rule.selector);
-  if (!selectors.some(selector => selector.stereotype !== undefined || selector.styleClass !== undefined)) return;
+  const classRules = selectors.some(selector => selector.stereotype !== undefined || selector.styleClass !== undefined);
+  const gradients = rules.some(({ selector, style }) => selector.target === 'message' &&
+    (('headGradient' in style && style.headGradient) || ('strokeGradient' in style && style.strokeGradient)));
+  if (!classRules && !gradients) return;
   const rows = [...messages(input.events)];
+  if (gradients) clearScalarGradientInheritance(rules, rows, map);
+  if (!classRules) return;
   const withClasses = rows.filter(({ event }) => event.styleClasses?.length);
   if (!withClasses.length) return;
 

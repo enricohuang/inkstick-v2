@@ -251,6 +251,7 @@ const exampleEntries = [
   ['sequence-message-class-width', 'sequence-message-class-width.ink'],
   ['sequence-message-class-style', 'sequence-message-class-style.ink'],
   ['sequence-message-gradients', 'sequence-message-gradients.json'],
+  ['sequence-message-gradients-source', 'sequence-message-gradients-source.ink'],
   ['sequence-caption-alignment-source', 'sequence-caption-alignment-source.ink'],
   ['sequence-caption-spans', 'sequence-caption-spans.json'],
   ['sequence-caption-spans-source', 'sequence-caption-spans-source.ink'],

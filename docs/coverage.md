@@ -510,6 +510,9 @@ An inline arrow color overrides the captured shaft color.
 [Sequence message gradients](../examples/sequence-message-gradients.json)
 support independent shaft and endpoint paints, inheritance and explicit resets
 while preserving the occurrence geometry.
+[Compact Sequence gradient source](../examples/sequence-message-gradients-source.ink)
+uses the first CSS line color for the shaft and both stops for endpoint glyphs.
+A literal inline color resets both gradient paints.
 [Compact Sequence alignment](../examples/sequence-caption-alignment-source.ink)
 lowers legacy and arrow CSS alignment to located message rules.
 [Sequence caption spans](../examples/sequence-caption-spans.json)

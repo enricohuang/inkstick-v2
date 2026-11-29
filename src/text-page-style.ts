@@ -1082,26 +1082,38 @@ export class TextPageStyles {
       }
       return;
     }
+    if (field === 'headcolor') {
+      this.warning('Arrow head color has no native effect in this diagram dialect.', origin,
+        'Use ArrowHeadColor or CSS HeadColor on graph arrows; sequence and timing use their own line paints.');
+      return;
+    }
     const parsed = ['linecolor', 'linethickness', 'linestyle'].includes(field) ? annotationFramePaint(field, value) : undefined;
     if (!parsed) {
       this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`, origin);
       return;
     }
     if ('error' in parsed) {
+      if (parsed.error === 'unsupported' && field === 'linecolor' && /^#?\?/.test(value)) {
+        this.error = { ...this.syntax('Conditional stroke colors are admitted by pinned native syntax but fail during rendering.', origin,
+          'Use a literal stroke color and conditional FontColor or HyperlinkColor for foreground contrast.'), code: 'text-unsupported' };
+        return;
+      }
       this.error = this.syntax(parsed.message, origin,
         parsed.error === 'syntax' ? 'Use a CSS color name or a hexadecimal color.' : 'Use a finite stroke width or finite dash and gap lengths.');
       if (parsed.error === 'unsupported') this.error.code = 'text-unsupported';
       return;
     }
+    if (parsed.warning) this.warning(parsed.warning, origin, field === 'linecolor'
+      ? 'Use two valid colors separated by -, |, / or \\.' : undefined);
+    // PlantUML “Color gradient” defines the four separators. In the
+    // Sequence dialect the first stop paints the shaft and the visible
+    // gradient paints the endpoint. Canonical JSON can paint either.
+    // https://plantuml.com/color
     const { strokeGradient, ...pen } = parsed.style;
-    if (strokeGradient !== undefined) {
-      this.warning('Arrow gradient strokes need independent shaft and head paint.', origin);
-      return;
-    }
-    if (parsed.warning) this.warning(parsed.warning, origin);
+    const style = strokeGradient ? { ...pen, strokeGradient: null, headGradient: strokeGradient } : pen;
     for (const scope of scopes) {
-      this.recordSequenceStyle({ selector: { target: 'edge', ...scope }, style: pen }, origin, origin);
-      this.recordSequenceStyle({ selector: { target: 'message', ...scope }, style: pen }, origin, origin);
+      this.recordSequenceStyle({ selector: { target: 'edge', ...scope }, style }, origin, origin);
+      this.recordSequenceStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
     }
   }
 

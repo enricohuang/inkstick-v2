@@ -1120,6 +1120,12 @@ color. Both gradients also work in `message` style rules.
 Run `npm run examples -- sequence-message-gradients`.
 [Sequence shaft and head gradients](../examples/sequence-message-gradients.json) · [SVG 2 linear gradients](https://www.w3.org/TR/SVG2/pservers.html#LinearGradients)
 
+In a compact Sequence `Arrow` CSS block, two `LineColor` stops paint the
+head with a gradient and the shaft with the first color. Write a literal
+`LineColor` or a bracketed arrow color to select scalar paint again.
+Run `npm run examples -- sequence-message-gradients-source`.
+[Compact Sequence gradients](../examples/sequence-message-gradients-source.ink) · [PlantUML gradient color syntax](https://plantuml.com/color)
+
 Use `skinparam sequenceMessageAlign left`, `center`, `right` or `direction`
 for compact Sequence captions. `direction` follows the sending end.
 Arrow CSS `HorizontalAlignment reverseDirection` follows the receiving end.
