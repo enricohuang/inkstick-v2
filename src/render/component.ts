@@ -1,4 +1,4 @@
-import type { ComponentStyle, DiagramNode } from '../model.js';
+import type { ComponentStyle, DiagramNode, FrameStyle } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 
@@ -11,37 +11,49 @@ export function componentView(node: DiagramNode): ComponentStyle | undefined {
 const tabRows = [12, 28];
 const tabHeight = 9;
 
+function stencilBodyPaint({ descriptionShape, style }: DiagramNode): FrameStyle | undefined {
+  if (descriptionShape && (style?.background !== undefined || style?.fill !== undefined))
+    return { background: style.background, fill: style.fill };
+}
+
 export function drawComponent(canvas: DrawingSurface, node: PlacedNode, style: ComponentStyle): void {
   const { x, y, width, height } = node;
   const key = node.node.id;
+  const stencil = node.node.descriptionShape === 'component';
   const gutter = style === 'uml1' ? componentGutter : 0;
   canvas.group(`data-component-style="${style}"`, () => {
-    canvas.rectangle(x + gutter, y, width - gutter, height, key);
+    canvas.rectangle(x + gutter, y, width - gutter, height, key, false, stencilBodyPaint(node.node));
     if (style === 'uml1') {
       for (const row of tabRows) canvas.group('data-component-tab="true"', () =>
         canvas.rectangle(x, y + row, componentGutter + 8, tabHeight, `${key}:tab:${row}`));
     } else if (style === 'uml2') {
       // UML 2.5.1 §11.6.4 places the Component glyph inside its frame.
-      const left = x + width - 30;
-      const top = y + 12;
+      const left = x + width - (stencil ? 31 : 30);
+      const top = y + (stencil ? 10 : 12);
       canvas.group('data-component-icon="true"', () => {
-        canvas.rectangle(left, top, 18, 24, `${key}:icon`);
-        for (const row of [5, 15]) canvas.rectangle(left - 5, top + row, 9, 6, `${key}:icon:${row}`);
+        canvas.rectangle(left, top, stencil ? 20 : 18, 24, `${key}:icon`);
+        for (const row of [5, stencil ? 16 : 15]) canvas.rectangle(left - 5, top + row, 9, 6, `${key}:icon:${row}`);
       });
     }
   });
 }
 
 export function drawArtifact(canvas: DrawingSurface, { node, x, y, width, height }: PlacedNode): void {
-  canvas.rectangle(x, y, width, height, node.id);
-  const left = x + width - 27;
-  const top = y + 12;
+  const stencil = node.descriptionShape === 'artifact';
+  canvas.rectangle(x, y, width, height, node.id, false, stencilBodyPaint(node));
+  // UML 2.5.1 §19.3.4 and fig. 19.9 depict the folded document.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  const left = x + width - (stencil ? 26 : 27);
+  const top = y + (stencil ? 10 : 12);
+  const fold = stencil ? 9 : 10;
+  const right = left + (stencil ? 16 : 17);
+  const bottom = top + (stencil ? 24 : 25);
   canvas.group('data-artifact-icon="true"', () => {
     canvas.outline([
-      { x: left, y: top }, { x: left + 10, y: top }, { x: left + 17, y: top + 7 },
-      { x: left + 17, y: top + 25 }, { x: left, y: top + 25 },
+      { x: left, y: top }, { x: left + fold, y: top }, { x: right, y: top + 7 },
+      { x: right, y: bottom }, { x: left, y: bottom },
     ], `${node.id}:icon`);
-    canvas.line([{ x: left + 10, y: top }, { x: left + 10, y: top + 7 }, { x: left + 17, y: top + 7 }], `${node.id}:fold`);
+    canvas.line([{ x: left + fold, y: top }, { x: left + fold, y: top + 7 }, { x: right, y: top + 7 }], `${node.id}:fold`);
   });
 }
 

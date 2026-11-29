@@ -167,6 +167,14 @@ and Realizations retain their semantic clients and suppliers. Run
 `npm run examples -- mixed-package-views`.
 [Mixed Package views](../examples/mixed-package-views.ink) · [PlantUML Class packages](https://plantuml.com/class-diagram)
 
+Set `descriptionShape` to `component` or `artifact` on a `kind: "group"`
+node to give a visual scope an icon. Set `container: true` to reserve
+interior space even when the scope is empty. The builder's
+`description` method creates the corresponding typed element. Use
+`node('group', ...)` to keep the presentation separate from UML
+identity. Run `npm run examples -- package-description-stencils`.
+[Package description stencils](../examples/package-description-stencils.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram)
+
 Component, Deployment and Use Case compact source also accept named
 outer heads. A bare `-->` in Component and Deployment source gives a
 Dependency with a solid shaft. A plain triangle in Use Case source

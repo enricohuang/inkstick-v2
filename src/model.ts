@@ -95,6 +95,9 @@ export type Stereotype = z.infer<typeof StereotypeSchema>;
 export const NodeStereotypeSchema = StereotypeSchema;
 export type NodeStereotype = Stereotype;
 
+const descriptionShape = z.enum(['frame', 'component', 'artifact']);
+export type DescriptionShape = z.infer<typeof descriptionShape>;
+
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
@@ -112,7 +115,7 @@ export const NodeSchema = z.strictObject({
   classifierSymbol: z.literal('circle').optional(),
   compactLabel: z.boolean().optional(),
   regionLayout: z.enum(['stacked', 'side-by-side']).optional(),
-  descriptionShape: z.literal('frame').optional(),
+  descriptionShape: descriptionShape.optional(),
   objectNotation: z.literal('json').optional(),
   jsonData: JsonDataSchema.optional(),
   templateParameters: z.array(text.regex(/\S/, 'A template parameter label cannot be blank.')).min(1).optional(),

@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import {
-  MessageSchema, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
+  MessageSchema, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
   type FrameStyle, type GraphType, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
   type SequenceDiagram, type SequenceDividerOptions, type SequenceDuration, type SequenceInput, type SequenceGroupOptions, type SequenceHeaderStyle, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
   type SequenceReferenceOptions, type Style,
@@ -79,6 +79,10 @@ export class GraphBuilder {
 
   component(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('component', id, label, options);
+  }
+
+  description(shape: DescriptionShape, id: string, label = id, options: NodeOptions = {}): this {
+    return this.node(shape === 'frame' ? 'group' : shape, id, label, { ...options, descriptionShape: shape });
   }
 
   part(id: string, label = id, options: NodeOptions = {}): this {

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "package",
+  "nodes": [
+    { "id": "receiving", "kind": "group", "descriptionShape": "artifact", "label": "Receiving\nmanifest", "container": true },
+    { "id": "returns", "kind": "package", "label": "Returns", "parent": "receiving" },
+    { "id": "sorting", "kind": "group", "descriptionShape": "component", "label": "Sorting gate", "container": true }
+  ],
+  "edges": [
+    { "from": "receiving", "to": "sorting", "kind": "view-connection", "navigation": "target", "label": "transfer slip" }
+  ]
+}

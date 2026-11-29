@@ -61,3 +61,7 @@ export function defaultRelation(type: GraphType): RelationKind {
 export function isStateFrame(node: Pick<DiagramNode, 'kind' | 'descriptionShape'>): boolean {
   return node.kind === 'group' && node.descriptionShape === 'frame';
 }
+
+export function hasDescriptionIcon(node: Pick<DiagramNode, 'descriptionShape'>): boolean {
+  return node.descriptionShape === 'component' || node.descriptionShape === 'artifact';
+}

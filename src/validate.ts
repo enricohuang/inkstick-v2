@@ -12,7 +12,7 @@ import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequ
 import { visibleSequenceParticipants } from './sequence-participants.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
-import { containerKinds, umlPortOwners } from './registry.js';
+import { containerKinds, hasDescriptionIcon, umlPortOwners } from './registry.js';
 import { analogRange, clockCycleBounds, timingValueStates, timingWindow } from './timing.js';
 import { timingDatePattern } from './timing-time.js';
 import { parseMultiplicity } from './multiplicity.js';
@@ -123,12 +123,29 @@ export function validateModel(input: unknown): ValidationResult {
   }
   const nodes = new Map<string, GraphDiagram['nodes'][number]>();
   for (const [index, node] of diagram.nodes.entries()) {
-    if (!backend.allowsNode(diagram.type, node.kind)) {
+    const description = hasDescriptionIcon(node);
+    if (!(description && node.kind === 'group') && !backend.allowsNode(diagram.type, node.kind)) {
       add('notation', `nodes.${index}.kind`, `${node.kind} is not supported in ${diagram.type} diagrams for UML ${diagram.umlVersion}.`,
         `Use one of: ${allowed.nodes.join(', ')}.`);
     }
     if (nodes.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
     const nodePath = `nodes.${index}`;
+    if (description) {
+      const path = `${nodePath}.descriptionShape`;
+      // PlantUML Deployment “Nestable elements” allows these silhouettes
+      // around other elements. The explicit kind determines UML identity,
+      // including whether the node contributes an XMI model element.
+      // https://plantuml.com/deployment-diagram
+      if ((node.kind !== 'group' && node.kind !== node.descriptionShape) || !backend.allowsEdge(diagram.type, 'view-connection'))
+        add('description-shape-owner', path, 'Structural stencils require an explicit UML identity or an opaque group in a structural graph.',
+          'Use description(shape,id,label,options), or group presentation without claiming a UML metaclass.');
+      if (node.classifierSymbol || node.objectNotation || node.templateParameters)
+        add('description-shape-conflict', path, 'A structural stencil has its own silhouette and prose layout.',
+          'Keep classifier/activity/map presentation fields on separate elements.');
+      if (node.attributes.length || node.operations.length || node.body.length)
+        add('description-members', nodePath, 'Structural descriptions use prose sections rather than classifier members.',
+          'Put prose in descriptionSections; keep attributes and operations on classifier nodes.');
+    }
     // PlantUML Object Diagram, “Display JSON Data on Class or Object
     // diagram”. Display objects own a value tree independently of UML
     // Instances, members and ports. https://plantuml.com/object-diagram
