@@ -7,7 +7,7 @@ import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { DiagramEdge, DiagramNode, GraphType, Hyperlink, NodeKind } from './model.js';
-import { reorderIndexedLocations, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
+import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { lowerClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
@@ -56,6 +56,7 @@ const qualifiedRelationship = new RegExp(
   `(?<right>${simpleEndpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'id',
 );
 const qualifierOpening = new RegExp(`^${simpleEndpoint}\\s+(?:${qualifiedArrow}\\s+)?(\\[)`, 'id');
+const implicitSequenceLinkEnd = new RegExp(`^${identifier}\\s*(?:${sequenceArrowToken})\\s*\\[\\[`);
 const hasQualifiers = (fields: RegExpExecArray['groups']): boolean =>
   fields?.leftQualifier !== undefined || fields?.rightQualifier !== undefined;
 
@@ -202,7 +203,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
-    if (link?.leftCaption || link?.rightCaption || hasQualifiers(link) || !link && qualifierOpening.test(value) ||
+    // A boundary message can put its URL immediately after the arrow.
+    // PlantUML “Links in sequence diagram”, https://plantuml.com/link.
+    const qualifier = !link && qualifierOpening.test(value) && !implicitSequenceLinkEnd.test(value);
+    if (link?.leftCaption || link?.rightCaption || hasQualifiers(link) || qualifier ||
         /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }
   if (!deployment && !useCase && !component && !object && hasJson) {

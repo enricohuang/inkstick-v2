@@ -234,6 +234,13 @@ its first declaration's metadata. Run
 `npm run examples -- sequence-participant-urls`.
 [Sequence participant URLs](../examples/sequence-participant-urls.ink) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+Put a whole-message `[[URL]]` after the second endpoint and before the
+caption's colon. A message can also carry its own tooltip and inline
+caption links. Run `npm run examples -- sequence-message-urls`.
+PlantUML 1.2026.8 accepts the message URL spelling and exposes the inline
+caption link in its SVG for this example.
+[Sequence message URLs](../examples/sequence-message-urls.ink) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
+
 Use `assembly` with the provider as `from` and the consumer as `to`.
 The builder spells this `assemble(provider, consumer)`. Between components,
 classes or parts, the ball and socket appear on the route. With explicitly

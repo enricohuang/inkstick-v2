@@ -50,6 +50,8 @@ attach navigation to the relationship while preserving caption links.
 participant headers and footboxes, message routes and captions.
 [Compact Sequence participant URLs](../examples/sequence-participant-urls.ink)
 accept declaration suffixes and in-order link updates.
+[Compact Sequence message URLs](../examples/sequence-message-urls.ink)
+cover self messages, boundary signals and combined-fragment operands.
 
 Sequence text supports participant declarations and aliases, implicit participants,
 and ordinary synchronous, asynchronous and reply arrows. See

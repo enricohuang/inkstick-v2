@@ -116,6 +116,7 @@ const examples = new Map([
   ['hyperlink-options', 'hyperlink-options.json'],
   ['linked-sequence-view', 'linked-sequence-view.json'],
   ['sequence-participant-urls', 'sequence-participant-urls.ink'],
+  ['sequence-message-urls', 'sequence-message-urls.ink'],
   ['composite-structure', 'composite-structure.json'],
   ['deployment', 'deployment.json'],
   ['deployment-bindings', 'deployment-bindings.json'],

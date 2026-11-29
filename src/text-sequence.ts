@@ -7,10 +7,10 @@ import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, type MessageEndpoint, type Participant, type SequenceEventInput } from './model.js';
+import { fragmentOperators, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput } from './model.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
-import { reorderIndexedLocations, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
-import { readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
+import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
+import { padHyperlinkClause, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
@@ -21,13 +21,21 @@ const declaration = new RegExp(`^(?<kind>participant|actor)\\s+` +
 // PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
-const signal = new RegExp(`^(${quotedName}|${identifier}?|[\\[?])?\\s*(-{1,2}>{1,2}|<{1,2}-{1,2})\\s*(${quotedName}|${identifier}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'd');
+const signal = new RegExp(`^(${quotedName}|${identifier}?|[\\[?])?\\s*(${sequenceArrowToken})\\s*(${quotedName}|${identifier}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'd');
 
 function participantDeclaration(line: string) {
   if (!participantHead.test(line)) return;
   const opening = sourceHyperlinkOpening(line, true);
   const match = declaration.exec(opening === undefined ? line : line.slice(0, opening).trimEnd());
   if (match) return { match, opening };
+}
+
+function messageLinkPrefix(line: string) {
+  if (!line.includes('[[')) return;
+  const opening = sourceHyperlinkOpening(line, true);
+  if (opening === undefined) return;
+  const prefix = signal.exec(line.slice(0, opening).trimEnd());
+  if (prefix && prefix[4] === undefined) return { prefix, opening };
 }
 
 type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
@@ -54,7 +62,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const participant = participantDeclaration(line)?.match.groups;
     const name = participant?.alias ?? participant?.name ?? participant?.quoted;
     if (name && validIdentifier.test(sourceIdentity(name))) reservedIds.add(sourceIdentity(name));
-    const send = signal.exec(line);
+    const send = signal.exec(line) ?? messageLinkPrefix(line)?.prefix;
     if (send) {
       for (const token of [send[1], send[3]])
         if (token && validIdentifier.test(sourceIdentity(token))) reservedIds.add(sourceIdentity(token));
@@ -153,8 +161,28 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       continue;
     }
     if (closing) return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
-    const match = signal.exec(line);
     const at = (offset: number) => ({ ...location, column: location.column + offset });
+    let match = signal.exec(line);
+    let messageLink: { link: Hyperlink; location: SourceLocation } | undefined;
+    const prefix = match ? undefined : messageLinkPrefix(line);
+    if (prefix) {
+      // PlantUML “Links in sequence diagram” gives the message a
+      // whole-element URL before the colon. The padded clause lets the
+      // signal reader keep original columns for its endpoints and label.
+      // https://plantuml.com/link
+      const parsed = readSourceHyperlink(line, prefix.opening, at);
+      if ('issue' in parsed) return fail(parsed.issue.message, parsed.issue.hint, parsed.issue);
+      const tail = line.slice(parsed.end).trimStart();
+      if (tail && !tail.startsWith(':')) {
+        const message = tail.startsWith('[[') ? 'A message has two element links.'
+          : 'Expected : followed by a message label, or the end of the line.';
+        return fail(message, 'Supply one [[URL]] after the second endpoint, followed by an optional : label.', {
+          location: at(line.length - tail.length),
+        });
+      }
+      match = signal.exec(padHyperlinkClause(line, prefix.opening, parsed.end));
+      messageLink = { link: parsed.link, location: at(prefix.opening) };
+    }
     const url = !match ? readSourceUrlDirective(line, at, validIdentifier) : undefined;
     if (url && 'issue' in url) return fail(url.issue.message, url.issue.hint, url.issue);
     if (url) {
@@ -358,9 +386,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     if (match) {
       const [leftToken, arrow, rightToken, label] = match.slice(1);
       const [leftColumns, arrowColumns, rightColumns, labelColumns] = match.indices!.slice(1);
-      const atColumn = (offset: number) => ({ ...location, column: location.column + offset });
-      const leftLocation = atColumn(leftColumns?.[0] ?? arrowColumns![0]);
-      const rightLocation = atColumn(rightColumns?.[0] ?? arrowColumns![1]);
+      const leftLocation = at(leftColumns?.[0] ?? arrowColumns![0]);
+      const rightLocation = at(rightColumns?.[0] ?? arrowColumns![1]);
       // PlantUML Sequence “Incoming and outgoing messages” and “Short
       // arrows”, https://plantuml.com/sequence-diagram. A side describes the
       // drawing edge. UML 2.5.1 §§17.4.3 and 17.4.4.1 leave the other end
@@ -397,11 +424,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const key = append({
         type: 'message', from: reverse ? right : left, to: reverse ? left : right,
         label: messageLabel?.text ?? '', kind: async ? 'async' : dashed ? 'reply' : 'sync',
+        ...(messageLink && { link: messageLink.link }),
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
         ...(alignment && { style: { text: { alignment: alignment.value } } }),
       }, location);
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
+      if (messageLink) sourceMap[`${key}.link`] = messageLink.location;
       if (messageLabel) mapInlineDisplay(sourceMap, `${key}.label`, messageLabel);
       if (alignment) sourceMap[`${key}.style.text.alignment`] = alignment.location;
       continue;

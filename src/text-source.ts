@@ -17,6 +17,8 @@ export function sourceIdentity(token: string): string {
   return token.startsWith('"') ? token.slice(1, -1).replace(/\\(["\\])/g, '$1') : token;
 }
 
+export const sequenceArrowToken = '-{1,2}>{1,2}|<{1,2}-{1,2}';
+
 export const opensClassifierMembers = (statement: string): boolean =>
   /^(?:abstract\s+)?(?:class|interface|enum|datatype|object)\s+.*\{[^}]*$/i.test(statement);
 
