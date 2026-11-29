@@ -1,7 +1,7 @@
 import type { NodeKind } from './model.js';
 
 export const descriptionShapes = [
-  'action', 'agent', 'artifact', 'card', 'cloud', 'component', 'file', 'folder', 'frame',
+  'action', 'agent', 'artifact', 'card', 'cloud', 'component', 'database', 'file', 'folder', 'frame',
   'hexagon', 'label', 'node', 'package', 'process', 'queue', 'rectangle',
 ] as const;
 export type DescriptionShape = typeof descriptionShapes[number];
@@ -23,6 +23,7 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   card: { keyword: 'card', kind: 'group', nestable: true },
   cloud: { keyword: 'cloud', kind: 'group', nestable: true },
   component: { keyword: 'component', kind: 'component', nestable: true },
+  database: { keyword: 'database', kind: 'group', nestable: true },
   file: { keyword: 'file', kind: 'group', nestable: true },
   folder: { keyword: 'folder', kind: 'group', nestable: true },
   frame: { keyword: 'frame', kind: 'group', nestable: true },

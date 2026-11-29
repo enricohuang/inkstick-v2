@@ -227,6 +227,13 @@ declares a Sequence participant. A neighboring structural declaration
 can select the Queue stencil. Run `npm run examples -- curved-description-source`.
 [Curved source example](../examples/curved-description-source.ink) · [PlantUML deployment elements](https://plantuml.com/deployment-diagram) · [PlantUML sequence participant declarations](https://plantuml.com/sequence-diagram)
 
+Use `description('database', ...)` for the structural Database
+stencil with measured prose. The `database` node kind also provides
+a compact cylinder in Deployment and Flowchart diagrams. Both
+provide visual placement and keep any nested UML identities intact.
+Run `npm run examples -- database-description-stencils flowchart-database`.
+[Database stencils example](../examples/database-description-stencils.json) · [Flowchart database example](../examples/flowchart-database.json) · [PlantUML deployment elements](https://plantuml.com/deployment-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

@@ -1,4 +1,4 @@
-import type { DescriptionShape, DiagramNode, GraphDiagram } from '../model.js';
+import type { DescriptionShape, DiagramNode, FrameStyle, GraphDiagram } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { componentGutter, componentView, drawArtifact, drawComponent, stencilBodyPaint } from './component.js';
 import { descriptionInset, drawDescriptionProse, measureDescriptionProse } from './description-prose.js';
@@ -13,7 +13,8 @@ const proseInset = (shape: DescriptionShape) => ['action', 'cloud', 'hexagon', '
 export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionShape, text: TextMetrics,
   delimiters: GraphDiagram['stereotypeDelimiters']) {
   const style = componentView(node);
-  const tallHeader = ['artifact', 'folder', 'node', 'package'].includes(shape) || shape === 'component' && (style === undefined || style === 'uml2');
+  const tallHeader = ['artifact', 'database', 'folder', 'node', 'package'].includes(shape)
+    || shape === 'component' && (style === undefined || style === 'uml2');
   const top = tallHeader ? 42 : 20;
   const lines = [
     ...(node.stereotypes ?? (node.stereotype ? [node.stereotype] : [])).map(value => formatStereotypeLabel(value, delimiters)),
@@ -28,7 +29,7 @@ export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionS
     (style === 'uml1' ? componentGutter : 0);
   // An explicitly empty scope has the same header and interior
   // clearance as a scope whose children are placed by graph layout.
-  const clearance = node.container ? 50 : shape === 'cloud' ? 18 : 8;
+  const clearance = node.container ? 50 : shape === 'cloud' || shape === 'database' ? 18 : 8;
   const height = Math.max(72, headerHeight + (prose?.height ?? 0) + clearance);
   return { node, header, width, height, headerHeight, compartments: [], descriptionTop: top,
     ...(shape === 'frame' && { descriptionTab: Math.max(70, headerWidth + 28) }),
@@ -74,6 +75,8 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
       case 'cloud':
         canvas.outline(cloudOutline(placed), node.id, false, paint, placed);
         return;
+      case 'database':
+        return drawDatabase(canvas, placed, paint);
       case 'queue':
         canvas.outline(queueOutline(placed), node.id, false, paint, placed);
         canvas.group('data-description-queue-cap="true"', () => canvas.ellipse({
@@ -218,6 +221,34 @@ function queueOutline({ x, y, width, height }: Rectangle): Point[] {
   return outline;
 }
 
+function databaseOutline({ x, y, width, height }: Rectangle, radius: number): Point[] {
+  const steps = 64;
+  const outline: Point[] = [];
+  for (let sample = 0; sample <= steps; sample++) {
+    const angle = Math.PI + sample * Math.PI / steps;
+    outline.push({ x: x + width * (1 + Math.cos(angle)) / 2, y: y + radius * (1 + Math.sin(angle)) });
+  }
+  for (let sample = 0; sample <= steps; sample++) {
+    const fraction = sample / steps;
+    const progression = fraction * fraction * (3 - 2 * fraction);
+    outline.push({ x: x + width * (1 - progression), y: y + height - radius + 4 * radius * fraction * (1 - fraction) });
+  }
+  return outline;
+}
+
+/** PlantUML Deployment “Declaring element” gives the database a cylinder
+ * and cap. The compact Database kind shares the drawable with the
+ * description stencil and uses its smaller heading and cap.
+ * https://plantuml.com/deployment-diagram */
+export function drawDatabase(canvas: DrawingSurface, placed: PlacedNode, paint?: FrameStyle): void {
+  const { node, x, y, width } = placed;
+  const radius = node.descriptionShape === 'database' ? 15 : 14;
+  canvas.outline(databaseOutline(placed, radius), node.id, false, paint, placed);
+  canvas.group('data-database-cap="true"', () => canvas.ellipse({ x: x + width / 2, y: y + radius },
+    width, 2 * radius, node.id + ':cap', false,
+    { fill: paint?.background, stroke: paint?.color, fillStyle: paint?.fill }, placed));
+}
+
 export function fitDescriptionEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
   const outlines = new Map<string, Point[]>();
   for (const node of nodes) {
@@ -228,6 +259,7 @@ export function fitDescriptionEnds(nodes: readonly PlacedNode[], edges: readonly
       outlines.set(node.node.id, angledOutline(shape, node));
     else if (shape === 'cloud' || shape === 'queue')
       outlines.set(node.node.id, shape === 'cloud' ? cloudOutline(node) : queueOutline(node));
+    else if (shape === 'database') outlines.set(node.node.id, databaseOutline(node, 15));
   }
   if (!outlines.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {

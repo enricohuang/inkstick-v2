@@ -10,7 +10,7 @@ import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetr
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import type { DescriptionProse } from './description-prose.js';
-import { drawDescriptionStencil, fitDescriptionEnds, measureDescriptionStencil } from './description-stencil.js';
+import { drawDatabase, drawDescriptionStencil, fitDescriptionEnds, measureDescriptionStencil } from './description-stencil.js';
 import { edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
@@ -199,8 +199,11 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     }
     const plainPart = node.kind === 'part' && ![node.attributes, node.operations, node.body, node.constraints].some(rows => rows.length);
     const deployment = isDeploymentNode(node);
-    const compartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind)
-      ? [] : measureCompartments(node, diagram, text, styles?.['node-member']);
+    const database = node.kind === 'database';
+    const measuredCompartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind)
+      ? [] : measureCompartments(database ? { ...node, operations: [] } : node, diagram, text, styles?.['node-member']);
+    // Compact databases only reserve space for authored data rows.
+    const compartments = database ? measuredCompartments.filter(rows => rows.length) : measuredCompartments;
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.4.1 distinguish a State's
     // internal behavior compartment from the region area. PlantUML
     // State “Change state rendering” can hide an empty leaf compartment.
@@ -220,15 +223,16 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       template ? template.width + 64 : 0,
       reserve('north', 'width') + (template?.width ?? 0),
       reserve('south', 'width'),
-      node.kind === 'package' || node.kind === 'state' || component || node.kind === 'artifact' || node.kind === 'part' || deployment ? 144 : 192,
+      node.kind === 'package' || node.kind === 'state' || component || node.kind === 'artifact' ||
+        node.kind === 'part' || database || deployment ? 144 : 192,
       ...header.map(line => (line.width ?? text.measure(line.text)) + 40),
       ...compartments.flat().map(row => (row.width ?? text.measure(row.text)) + row.leadingWidth + 40),
     ) + decoration + (template ? templateOverhang : 0);
     const headerHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 22) + (template?.height ?? 0) + (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
+    const bodyClearance = node.container && (node.kind === 'state' || database) ? 50 : database ? 24 : 0;
     const height = Math.max(
       component === 'uml1' ? 50 : 0,
-      headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0) +
-        (node.kind === 'state' && node.container ? 50 : 0),
+      headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0) + bodyClearance,
       reserve('east', 'height') + (template?.height ?? 0), reserve('west', 'height') + (template?.height ?? 0) / 2,
     );
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }) };
@@ -628,7 +632,12 @@ function drawInteractionReference(canvas: DrawingSurface, { node, x, y, width, h
 function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
   canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.5 use rounded State outlines.
+    const database = node.node.kind === 'database';
     if (node.node.kind === 'state') canvas.roundedRectangle(node.x, node.y, node.width, node.height, 14, node.node.id);
+    else if (database) {
+      const style = node.node.style;
+      drawDatabase(canvas, node, style && { background: style.background, fill: style.fill });
+    }
     else {
       const body = classifierBody(node);
       const paint = node.node.style;
@@ -639,7 +648,7 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode): void {
         paint?.background !== undefined || paint?.fill !== undefined ? paint : undefined);
     }
     const bodyWidth = classifierBody(node).width;
-    let headerTop = node.y + (node.template?.height ?? 0) + 11;
+    let headerTop = node.y + (node.template?.height ?? 0) + (database ? 32 : 11);
     for (const row of node.header) {
       const { text, underline, italic, structured } = row;
       if (row.appearance) drawStyledCaption(canvas, row, node.x + 20, node.x + bodyWidth - 20, headerTop, 'center', node.node.style?.background);

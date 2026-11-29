@@ -9,7 +9,7 @@ export interface Notation {
 const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'view-connection'] as const;
 const activityNodes = ['action', 'object-node', 'decision', 'merge', 'initial', 'final', 'flow-final', 'fork', 'join', 'object', 'swimlane'] as const;
 const activityFlows = ['control-flow', 'object-flow'] as const;
-export const containerKinds = new Set<NodeKind>(['swimlane', 'group', 'region', 'package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'system', 'state']);
+export const containerKinds = new Set<NodeKind>(['swimlane', 'group', 'region', 'package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'database', 'system', 'state']);
 export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
 export const boxedClassifierKinds = [
   'class', 'association-class', 'interface', 'enumeration', 'datatype', 'stereotype', 'metaclass', 'object',
@@ -31,7 +31,7 @@ export const notation: Record<GraphType, Notation> = {
   },
   package: { nodes: ['package', 'class', 'interface', 'enumeration', 'datatype', 'component'], edges: ['dependency', 'realization', 'import', 'merge', 'view-connection'], direction: 'right' },
   deployment: {
-    nodes: ['device', 'execution-environment', 'artifact', 'component', 'package', 'provided-interface', 'actor', 'usecase'],
+    nodes: ['device', 'execution-environment', 'artifact', 'component', 'database', 'package', 'provided-interface', 'actor', 'usecase'],
     edges: ['association', 'dependency', 'realization', 'link', 'view-connection'], direction: 'right',
   },
   'use-case': {
@@ -41,7 +41,7 @@ export const notation: Record<GraphType, Notation> = {
   },
   profile: { nodes: ['stereotype', 'metaclass', 'package', 'enumeration'], edges: ['extension', 'generalization', 'dependency', 'realization', 'association', 'import', 'view-connection'], direction: 'down' },
   communication: { nodes: ['object', 'actor', 'component'], edges: ['link', 'message', 'view-connection'], direction: 'right' },
-  flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output', 'fork', 'join', 'swimlane'], edges: ['control-flow'], direction: 'down' },
+  flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output', 'database', 'fork', 'join', 'swimlane'], edges: ['control-flow'], direction: 'down' },
   activity: { nodes: activityNodes, edges: activityFlows, direction: 'down' },
   'interaction-overview': { nodes: [...activityNodes, 'interaction'], edges: activityFlows, direction: 'down' },
   state: {

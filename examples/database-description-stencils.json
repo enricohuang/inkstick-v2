@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "type": "deployment",
+  "nodes": [
+    { "id": "archive", "kind": "group", "descriptionShape": "database", "label": "Receipt archive",
+      "descriptionSections": [{ "separator": "thin", "rows": ["Keep the signed batch"] }],
+      "style": { "background": "#dfebd7" } },
+    { "id": "batch", "kind": "package", "label": "Approved batch", "parent": "archive" },
+    { "id": "queue", "kind": "database", "label": "Receipt directory" }
+  ],
+  "edges": [
+    { "from": "queue", "to": "archive", "kind": "view-connection", "label": "archive approved records",
+      "navigation": "target", "layout": { "direction": "right" } }
+  ]
+}

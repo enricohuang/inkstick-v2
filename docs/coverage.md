@@ -127,6 +127,10 @@ shows named stencils and a nested ExecutionEnvironment declaration.
 show Cloud and Queue with measured prose, nesting and route reception.
 [Curved description source](../examples/curved-description-source.ink)
 shows quoted aliases, nested contents and a typed Artifact.
+[Database stencils](../examples/database-description-stencils.json)
+show the structural stencil and compact database with independent UML contents.
+[Flowchart database](../examples/flowchart-database.json)
+shows a cylinder between control-flow steps.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

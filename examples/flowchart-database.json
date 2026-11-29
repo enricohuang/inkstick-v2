@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "flowchart",
+  "nodes": [
+    { "id": "select", "kind": "process", "label": "Select the approved batch" },
+    { "id": "archive", "kind": "database", "label": "Receipt archive", "style": { "background": "#dfebd7" } },
+    { "id": "verify", "kind": "process", "label": "Verify the write" }
+  ],
+  "edges": [
+    { "from": "select", "to": "archive", "kind": "control-flow" },
+    { "from": "archive", "to": "verify", "kind": "control-flow" }
+  ]
+}
