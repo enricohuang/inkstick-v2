@@ -18,7 +18,7 @@ import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type Sequ
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
-import { sequenceDelayCaptionStyle, styleSequenceLifeline } from './sequence-style-rules.js';
+import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './sequence-style-rules.js';
 import { mergeStyles } from './style-merge.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
@@ -198,8 +198,11 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     ? [...visible].sort((first, second) => (first.order ?? 0) - (second.order ?? 0)) : visible;
   const showStereotypes = diagram.view?.stereotypes !== false;
   const rules = orderedDiagramRules(diagram);
+  const projectStyles = Boolean(diagram.styleRules?.length || diagram.participants.some(participant => participant.executionStyle));
+  const executionDefaults = new Map<string, Style>();
   const lifelines = participants.map<Lifeline>(authored => {
-    const participant = diagram.styleRules?.length ? styleSequenceLifeline(authored, rules) : authored;
+    const { participant, executionStyle } = projectStyles ? styleSequenceParticipant(authored, rules) : { participant: authored };
+    if (executionStyle) executionDefaults.set(participant.id, executionStyle);
     const spot = showStereotypes && participant.spot;
     // Reserve a column inside the wrap limit as well as the extra measured
     // width. A long caption can wrap sooner with a visible spot.
@@ -448,10 +451,13 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           const occupied = new Set(open.map(span => span.depth));
           let depth = 0;
           while (occupied.has(depth)) depth++;
+          // Capture the resolved paint with the opening event so a
+          // continued span uses the same properties on every page.
+          const style = projectStyles ? mergeStyles([executionDefaults.get(id), event.style]) : event.style;
           const span: ExecutionSpan = {
             participant: id,
             ...(event.execution === undefined ? {} : { execution: event.execution }),
-            ...(event.style && { style: event.style }),
+            ...(style && { style }),
             start: Math.max(lastOccurrenceY, lifelines[indices.get(id)!]!.start),
             end: Infinity,
             depth, ...(paged && { startPage: page }),

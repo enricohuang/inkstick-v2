@@ -936,6 +936,12 @@ style caption text and supply pause stroke defaults. Run
 `npm run examples -- sequence-lifeline-rules`.
 [Sequence Lifeline rules](../examples/sequence-lifeline-rules.json)
 
+Set `executionStyle` on a participant or add an `execution` style rule
+to share paint across activation bars. The opening activation can
+override individual properties. The resolved paint follows the span
+across a logical page break. Run `npm run examples -- sequence-execution-defaults`.
+[Sequence execution defaults](../examples/sequence-execution-defaults.json) · [PlantUML activation notation](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

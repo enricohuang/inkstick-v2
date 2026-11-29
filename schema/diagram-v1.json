@@ -1599,6 +1599,9 @@
               },
               "lifelineDelayStyle": {
                 "$ref": "#/$defs/StrokeStyle"
+              },
+              "executionStyle": {
+                "$ref": "#/$defs/FrameStyle"
               }
             },
             "required": [
@@ -6053,7 +6056,10 @@
               "properties": {
                 "target": {
                   "type": "string",
-                  "const": "delay"
+                  "enum": [
+                    "delay",
+                    "execution"
+                  ]
                 },
                 "cascade": {
                   "type": "string",

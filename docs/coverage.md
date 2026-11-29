@@ -447,6 +447,8 @@ ordered pauses, caption alignment and physical source positions.
 choose ordinary and paused styles with local event overrides.
 [Lifeline style rules](../examples/sequence-lifeline-rules.json) apply
 normal and pause defaults by diagram, participant and stereotype.
+[Sequence execution defaults](../examples/sequence-execution-defaults.json)
+merge shared rules, participant paint and the opening event across pages.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

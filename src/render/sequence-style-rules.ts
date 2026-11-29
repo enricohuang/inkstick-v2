@@ -8,22 +8,25 @@ function strokeFields(style: Style | undefined): StrokeStyle | undefined {
   return Object.values(fields).some(value => value !== undefined) ? fields : undefined;
 }
 
-export function styleSequenceLifeline(participant: Participant, rules: readonly StyleRule[]): Participant {
+export function styleSequenceParticipant(participant: Participant, rules: readonly StyleRule[]):
+  { participant: Participant; executionStyle?: Style } {
   const selected = matchingStyleRules(rules, {
     id: participant.id, kind: participant.kind,
     stereotypes: participant.stereotypes?.map(value => typeof value === 'string' ? value : value.name),
   });
-  const strokes = (targets: StyleSelector['target'][], inline?: StrokeStyle) => strokeFields(mergeStyles([
+  const resolve = (targets: StyleSelector['target'][], inline?: Style) => mergeStyles([
     ...selected.filter(rule => targets.includes(rule.selector.target)).map(rule => rule.style), inline,
-  ]));
+  ]);
   // The rule cascade resolves the ordinary, paused and delay strokes in
   // order. Inline participant fields overlay that cascade. The delay
   // row's own stroke overrides apply when painting its interval.
   // PlantUML “Style for Solid Lifeline”, https://plantuml.com/sequence-diagram.
-  return { ...participant,
-    lifelineStyle: strokes(['element', 'lifeline'], participant.lifelineStyle),
-    lifelineDelayStyle: strokes(['element', 'lifeline', 'lifeline-delay', 'delay'],
-      mergeStyles([participant.lifelineStyle, participant.lifelineDelayStyle])),
+  const lifelineStyle = strokeFields(resolve(['element', 'lifeline'], participant.lifelineStyle));
+  const lifelineDelayStyle = strokeFields(resolve(['element', 'lifeline', 'lifeline-delay', 'delay'],
+    mergeStyles([participant.lifelineStyle, participant.lifelineDelayStyle])));
+  return {
+    participant: { ...participant, lifelineStyle, lifelineDelayStyle },
+    executionStyle: resolve(['element', 'execution'], participant.executionStyle),
   };
 }
 

@@ -319,7 +319,7 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
 const graphTextTargets = ['element', 'node', 'node-header', 'node-member', 'node-stereotype', 'qualifier', 'edge'] as const;
-const sequenceStyleTargets = ['divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay'] as const;
+const sequenceStyleTargets = ['divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution'] as const;
 export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', ...graphTextTargets, ...sequenceStyleTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),
@@ -353,7 +353,7 @@ export const StyleRuleSchema = z.union([
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
-  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('delay') }), style: StyleSchema }),
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(['delay', 'execution']) }), style: StyleSchema }),
 ]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
 
@@ -465,6 +465,7 @@ export const ParticipantSchema = z.strictObject({
   style: sequenceCaptionStyle.optional(),
   lifelineStyle: StrokeStyleSchema.optional(),
   lifelineDelayStyle: StrokeStyleSchema.optional(),
+  executionStyle: FrameStyleSchema.optional(),
 });
 export type Participant = z.infer<typeof ParticipantSchema>;
 

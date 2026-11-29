@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 47,
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray", "executionStyle": { "background": "#d1ece2" } }
+  ],
+  "styleRules": [
+    { "selector": { "target": "execution", "diagram": "sequence", "id": "Tray" }, "style": { "color": "#245b70", "width": 2 } }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Request authorization" },
+    { "type": "activate", "participant": "Tray" },
+    { "type": "delay", "label": "Wait for the signed authorization" },
+    { "type": "page-break", "title": "Archive the authorizations" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the authorization number" },
+    { "type": "deactivate", "participant": "Tray" },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Confirm the archive number" },
+    { "type": "activate", "participant": "Tray", "style": { "background": "#ead5c1" } },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm custody" },
+    { "type": "deactivate", "participant": "Tray" }
+  ]
+}
