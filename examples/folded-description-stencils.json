@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "type": "package",
+  "nodes": [
+    { "id": "docket", "kind": "group", "descriptionShape": "file", "label": "Signed docket", "style": { "background": "#f5dfb3" } },
+    { "id": "shelf", "kind": "group", "descriptionShape": "folder", "label": "Review shelf", "style": { "background": "#b9dfcc" } },
+    { "id": "archive", "kind": "package", "descriptionShape": "package", "label": "Dispatch archive" },
+    { "id": "receipts", "kind": "package", "label": "Approved receipts", "parent": "archive" }
+  ],
+  "edges": [
+    { "from": "docket", "to": "shelf", "kind": "view-connection", "label": "deliver the signed copy", "navigation": "target", "layout": { "direction": "up" } },
+    { "from": "shelf", "to": "archive", "kind": "view-connection", "label": "file after review", "navigation": "target", "layout": { "direction": "up" } }
+  ]
+}

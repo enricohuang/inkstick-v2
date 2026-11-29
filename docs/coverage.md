@@ -115,6 +115,8 @@ show empty and occupied visual scopes with independent UML identities.
 section titles, separator strokes, and room for nested Packages.
 [Rectangular description stencils](../examples/description-rectangles.json)
 show frame tabs, rounded cards, transparent labels and nested groups.
+[File, Folder and Package stencils](../examples/folded-description-stencils.json)
+show tab shoulders, fold lines and nested Package identity.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

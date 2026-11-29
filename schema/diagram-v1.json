@@ -329,8 +329,11 @@
                   "artifact",
                   "card",
                   "component",
+                  "file",
+                  "folder",
                   "frame",
                   "label",
+                  "package",
                   "rectangle"
                 ]
               },

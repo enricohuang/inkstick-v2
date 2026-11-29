@@ -190,6 +190,12 @@ exposes the supported shapes and their roles through `descriptionShapes`
 and `descriptionShapeDefinitions`. Run `npm run examples -- description-rectangles`.
 [Rectangular description stencils](../examples/description-rectangles.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram) · [OMG UML 2.5.1, Annex A](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+`descriptionShape` also accepts `file`, `folder` and `package`. File
+and Folder use visual groups. Package can carry a UML Package identity
+and namespace. Links attach to the visible fold or tab outline. Run
+`npm run examples -- folded-description-stencils`.
+[File, Folder and Package example](../examples/folded-description-stencils.json) · [PlantUML structural shapes](https://plantuml.com/deployment-diagram) · [OMG UML 2.5.1 §12.2.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

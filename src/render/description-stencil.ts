@@ -1,8 +1,9 @@
 import type { DescriptionShape, DiagramNode, GraphDiagram } from '../model.js';
-import type { DrawingSurface } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
 import { componentGutter, componentView, drawArtifact, drawComponent, stencilBodyPaint } from './component.js';
 import { descriptionInset, drawDescriptionProse, measureDescriptionProse } from './description-prose.js';
-import type { PlacedNode } from './graph.js';
+import type { PlacedEdge, PlacedNode } from './graph.js';
+import { polygonReception, type Rectangle } from './orthogonal-routing.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
 import { drawStyledCaption } from './styled-caption.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
@@ -10,8 +11,8 @@ import { escapeXml, LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './
 export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionShape, text: TextMetrics,
   delimiters: GraphDiagram['stereotypeDelimiters']) {
   const style = componentView(node);
-  const iconHeader = shape === 'artifact' || shape === 'component' && (style === undefined || style === 'uml2');
-  const top = iconHeader ? 42 : 20;
+  const tallHeader = ['artifact', 'folder', 'package'].includes(shape) || shape === 'component' && (style === undefined || style === 'uml2');
+  const top = tallHeader ? 42 : 20;
   const lines = [
     ...(node.stereotypes ?? (node.stereotype ? [node.stereotype] : [])).map(value => formatStereotypeLabel(value, delimiters)),
     node.label ?? node.id,
@@ -45,6 +46,14 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
         return;
       case 'agent':
       case 'card': return canvas.roundedRectangle(x, y, width, height, shape === 'card' ? 12 : 4, node.id, paint);
+      case 'file':
+      case 'folder':
+      case 'package': {
+        const { outline, fold } = foldedOutline(shape, placed);
+        canvas.outline(outline, node.id, false, paint, placed);
+        canvas.group(`data-description-fold="${shape}"`, () => canvas.line(fold, node.id + ':fold'));
+        return;
+      }
       case 'frame':
       case 'rectangle': canvas.rectangle(x, y, width, height, node.id, false, paint);
     }
@@ -74,5 +83,50 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
     const dividerY = y + headerHeight + (placed.descriptionProse?.height ?? 0);
     canvas.group(`data-state-region-header="${escapeXml(node.id)}"`, () =>
       canvas.line([{ x, y: dividerY }, { x: x + width, y: dividerY }], node.id + ':region-header'));
+  }
+}
+
+type FoldedShape = Extract<DescriptionShape, 'file' | 'folder' | 'package'>;
+
+/** PlantUML Deployment “Declaring element” shows the file and folder
+ * silhouettes. UML 2.5.1 §12.2.4 supplies the tabbed Package notation.
+ * Use one outline for the visible face and the connector reception.
+ * https://plantuml.com/deployment-diagram
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+function foldedOutline(shape: FoldedShape, { x, y, width, height }: Rectangle): { outline: Point[]; fold: Point[] } {
+  const right = x + width, bottom = y + height;
+  if (shape === 'file') {
+    const flap = Math.min(18, width / 5);
+    const paper = { x: right - flap, y };
+    const tip = { x: right, y: y + Math.min(18, height / 4) };
+    return {
+      outline: [{ x, y }, paper, tip, { x: right, y: bottom }, { x, y: bottom }],
+      fold: [paper, { x: paper.x, y: tip.y }, tip],
+    };
+  }
+  const tab = Math.min(width * 0.45, 82), step = y + 20;
+  const tip = { x: x + tab, y: step };
+  return {
+    outline: [{ x, y }, { x: x + Math.max(0, tab - width * 0.08), y }, tip,
+      { x: right, y: step }, { x: right, y: bottom }, { x, y: bottom }],
+    fold: [{ x, y: step }, tip],
+  };
+}
+
+export function fitDescriptionEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
+  const outlines = new Map<string, Point[]>();
+  for (const node of nodes) {
+    const shape = node.node.descriptionShape;
+    if (shape === 'file' || shape === 'folder' || shape === 'package')
+      outlines.set(node.node.id, foldedOutline(shape, node).outline);
+  }
+  if (!outlines.size) return;
+  for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {
+    const outline = outlines.get(edge[end]);
+    if (!outline || points.length < 2) continue;
+    const index = end === 'from' ? 0 : points.length - 1;
+    const point = points[index]!, next = points[index + (end === 'from' ? 1 : -1)]!;
+    const horizontal = Math.abs(next.x - point.x) >= Math.abs(next.y - point.y);
+    points[index] = polygonReception(outline, point, next, horizontal);
   }
 }

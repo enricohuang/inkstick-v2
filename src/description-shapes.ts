@@ -1,6 +1,6 @@
 import type { NodeKind } from './model.js';
 
-export const descriptionShapes = ['agent', 'artifact', 'card', 'component', 'frame', 'label', 'rectangle'] as const;
+export const descriptionShapes = ['agent', 'artifact', 'card', 'component', 'file', 'folder', 'frame', 'label', 'package', 'rectangle'] as const;
 export type DescriptionShape = typeof descriptionShapes[number];
 
 export interface DescriptionShapeDefinition {
@@ -18,7 +18,10 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   artifact: { keyword: 'artifact', kind: 'artifact', nestable: true },
   card: { keyword: 'card', kind: 'group', nestable: true },
   component: { keyword: 'component', kind: 'component', nestable: true },
+  file: { keyword: 'file', kind: 'group', nestable: true },
+  folder: { keyword: 'folder', kind: 'group', nestable: true },
   frame: { keyword: 'frame', kind: 'group', nestable: true },
   label: { keyword: 'label', kind: 'group', nestable: false },
+  package: { keyword: 'package', kind: 'package', nestable: true },
   rectangle: { keyword: 'rectangle', kind: 'group', nestable: true },
 };

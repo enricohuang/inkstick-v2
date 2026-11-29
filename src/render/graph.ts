@@ -10,7 +10,7 @@ import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetr
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import type { DescriptionProse } from './description-prose.js';
-import { drawDescriptionStencil, measureDescriptionStencil } from './description-stencil.js';
+import { drawDescriptionStencil, fitDescriptionEnds, measureDescriptionStencil } from './description-stencil.js';
 import { edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
@@ -106,6 +106,7 @@ export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}):
 
 export async function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick'): Promise<GraphLayout> {
   const layout = await placeGraphGeometry(diagram, text);
+  fitDescriptionEnds(layout.nodes, layout.edges);
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
   if (compact.length) layout.interfaceGlyphs = [...(layout.interfaceGlyphs ?? []), ...compact];
   return text.terminal ? layout : placeParallelGraphInk(layout, renderer);

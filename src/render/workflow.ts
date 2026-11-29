@@ -2,6 +2,7 @@ import type { DiagramNode, Direction } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { drawSmallStateSymbol, fitSmallStateSymbol, smallStateSymbols, stateConnectionPoint } from './state-pseudostates.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
+import { polygonReception } from './orthogonal-routing.js';
 import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 
 const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
@@ -133,23 +134,6 @@ export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly Pl
       ? roundedReception(node, point, horizontal)
       : polygonReception(corners(node), point, next, horizontal);
   }
-}
-
-function polygonReception(vertices: Point[], point: Point, next: Point, horizontal: boolean): Point {
-  const axis = horizontal ? 'x' : 'y';
-  const cross = horizontal ? 'y' : 'x';
-  const intersections: number[] = [];
-  for (const [i, a] of vertices.entries()) {
-    const b = vertices[(i + 1) % vertices.length]!;
-    const fixed = point[cross];
-    if (fixed < Math.min(a[cross], b[cross]) || fixed > Math.max(a[cross], b[cross])) continue;
-    const span = b[cross] - a[cross];
-    if (Math.abs(span) < 0.001) intersections.push(a[axis], b[axis]);
-    else intersections.push(a[axis] + (b[axis] - a[axis]) * (fixed - a[cross]) / span);
-  }
-  if (!intersections.length) return point;
-  const reception = next[axis] < point[axis] ? Math.min(...intersections) : Math.max(...intersections);
-  return { ...point, [axis]: reception };
 }
 
 function roundedReception(node: PlacedNode, point: Point, horizontal: boolean): Point {

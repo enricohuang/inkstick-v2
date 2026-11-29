@@ -1,6 +1,25 @@
 import type { Point } from './canvas.js';
 
 export interface Rectangle { x: number; y: number; width: number; height: number; }
+
+/** Fit an orthogonal endpoint to the first face approached by its route. */
+export function polygonReception(vertices: readonly Point[], point: Point, next: Point, horizontal: boolean): Point {
+  const axis = horizontal ? 'x' : 'y';
+  const cross = horizontal ? 'y' : 'x';
+  const intersections: number[] = [];
+  for (const [i, a] of vertices.entries()) {
+    const b = vertices[(i + 1) % vertices.length]!;
+    const fixed = point[cross];
+    if (fixed < Math.min(a[cross], b[cross]) || fixed > Math.max(a[cross], b[cross])) continue;
+    const span = b[cross] - a[cross];
+    if (Math.abs(span) < 0.001) intersections.push(a[axis], b[axis]);
+    else intersections.push(a[axis] + (b[axis] - a[axis]) * (fixed - a[cross]) / span);
+  }
+  if (!intersections.length) return point;
+  const reception = next[axis] < point[axis] ? Math.min(...intersections) : Math.max(...intersections);
+  return { ...point, [axis]: reception };
+}
+
 export const expanded = (r: Rectangle, padding: number): Rectangle => ({ x: r.x - padding, y: r.y - padding, width: r.width + 2 * padding, height: r.height + 2 * padding });
 export const overlaps = (a: Rectangle, b: Rectangle) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const inside = (p: Point, r: Rectangle) => p.x > r.x && p.x < r.x + r.width && p.y > r.y && p.y < r.y + r.height;
