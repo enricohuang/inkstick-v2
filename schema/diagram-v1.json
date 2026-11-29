@@ -1367,6 +1367,9 @@
             "$ref": "#/$defs/__schema0"
           }
         },
+        "view": {
+          "$ref": "#/$defs/SequenceView"
+        },
         "lifetimePolicy": {
           "type": "string",
           "const": "display"
@@ -6014,6 +6017,15 @@
       "required": [
         "type"
       ],
+      "additionalProperties": false
+    },
+    "SequenceView": {
+      "type": "object",
+      "properties": {
+        "footbox": {
+          "type": "boolean"
+        }
+      },
       "additionalProperties": false
     },
     "TimingTimeFormat": {

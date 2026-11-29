@@ -682,6 +682,12 @@ same axis selects a display lifetime and produces a validation warning.
 Run `npm run examples -- sequence-destroy-source`.
 [Compact Lifeline destruction](../examples/sequence-destroy-source.ink) · [PlantUML Lifeline Destruction](https://plantuml.com/sequence-diagram) · [OMG UML 2.5.1 §17.4.4.2](https://www.omg.org/spec/UML/2.5.1)
 
+A Sequence drawing repeats its participant labels in a footbox row.
+Set `view.footbox` to `false` in JSON or builder options to omit this
+row from every page. The drawing still measures Lifeline endpoints
+from the interaction events. Run `npm run examples -- sequence-hidden-footboxes`.
+[Sequence without footboxes](../examples/sequence-hidden-footboxes.json) · [PlantUML Sequence, Removing Foot Boxes](https://plantuml.com/sequence-diagram)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to

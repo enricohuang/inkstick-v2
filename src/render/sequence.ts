@@ -455,10 +455,11 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     }
   };
   place(diagram.events, 0);
-  const footboxY = y + 12;
-  for (const line of lifelines) line.end = line.destroyedAt ?? footboxY;
+  const bottom = y + 12;
+  const showFootbox = diagram.view?.footbox !== false;
+  for (const line of lifelines) line.end = line.destroyedAt ?? bottom;
   if (births.size || deaths.size) {
-    placeLifetimeBands(diagram, lifelines, placement, births, deaths, defaultHeaderY, footboxY);
+    placeLifetimeBands(diagram, lifelines, placement, births, deaths, defaultHeaderY, bottom);
   }
   let executionIndex = 0;
   const visibleExecutions = executions.flatMap(span => {
@@ -469,10 +470,11 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
       return end < start || (end === start && span.start !== span.end) ? [] : [{ ...span, start, end, ...(paged && { index: executionIndex++ }) }];
     });
   });
-  const height = Math.ceil(footboxY + maximumHeaderHeight + 42);
+  const height = Math.ceil(bottom + (showFootbox ? maximumHeaderHeight : 0) + 42);
   if (frame) frame.height = height - 24;
   return {
-    width, height, lifelines, rows, footboxY,
+    width, height, lifelines, rows,
+    ...(showFootbox && { footboxY: bottom }),
     ...(frame ? { mainframe: frame } : {}),
     ...(frames.length ? { frames } : {}),
     ...(visibleExecutions.length ? { executions: visibleExecutions } : {}),
@@ -768,7 +770,10 @@ export function paintSequence(
         canvas.group(`data-participant="${id}"${follow}`, () =>
           participantHeader(canvas, line, y, index ? `${id}:header:${index}` : `${id}:header`, text));
       });
-      if (layout.footboxY !== undefined && line.end === layout.footboxY) {
+      // PlantUML Sequence, “Removing Foot Boxes”. The footer repeats the
+      // visible participant roster. Lifeline strokes and headers follow
+      // their own occurrence intervals. https://plantuml.com/sequence-diagram
+      if (layout.footboxY !== undefined) {
         const y = layout.footboxY;
         canvas.group(`data-footbox="${id}"`, () => participantHeader(canvas, line, y, `${id}:footbox`, text));
       }

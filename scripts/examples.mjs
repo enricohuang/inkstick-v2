@@ -150,6 +150,7 @@ const examples = new Map([
   ['sequence-execution-paints', 'sequence-execution-paints.json'],
   ['sequence-execution-color-source', 'sequence-execution-color-source.ink'],
   ['sequence-destroy-source', 'sequence-destroy-source.ink'],
+  ['sequence-hidden-footboxes', 'sequence-hidden-footboxes.json'],
   ['sequence-receive-rows', 'sequence-receive-rows.json'],
   ['state', 'state.json'],
   ['state-pseudostates', 'state-pseudostates.json'],

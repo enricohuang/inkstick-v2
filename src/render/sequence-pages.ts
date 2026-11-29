@@ -124,9 +124,11 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
       ...(continued && { continued, headerLines: [], labelLines: [], headerHeight: 0 }),
     };
   });
-  const height = Math.ceil(bottom + Math.max(...lifelines.map(line => line.headerHeight)) + 42);
+  const showFootbox = source.footboxY !== undefined;
+  const height = Math.ceil(bottom + (showFootbox ? Math.max(...lifelines.map(line => line.headerHeight)) : 0) + 42);
   return {
-    ...base, page, height, lifelines, rows, references, destructions, executions, frames, footboxY: bottom,
+    ...base, page, height, lifelines, rows, references, destructions, executions, frames,
+    ...(showFootbox && { footboxY: bottom }),
     ...(source.mainframe && { mainframe: { ...source.mainframe, height: height - 24 } }),
   };
 }

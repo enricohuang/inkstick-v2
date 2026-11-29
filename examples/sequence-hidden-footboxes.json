@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "view": { "footbox": false },
+  "participants": [
+    { "id": "Desk", "label": "Dispatch desk" },
+    { "id": "Register", "label": "Temporary register" }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Register", "label": "Enter the dispatch count" },
+    { "type": "activate", "participant": "Register" },
+    { "type": "message", "kind": "reply", "from": "Register", "to": "Desk", "label": "Return the receipt" },
+    { "type": "destroy", "participant": "Register" },
+    { "type": "page-break", "title": "Close the dispatch" },
+    { "type": "message", "from": "Desk", "to": "Desk", "label": "File the receipt" }
+  ]
+}

@@ -52,7 +52,7 @@ test('creation moves the header to the receive row and destruction ends its life
   assert.equal(ticket.end, layout.rows[4].y);
   assert.match(svg, /data-message="issue" data-kind="create" data-target-marker="open"[^]*?stroke-dasharray="6 5"/);
   assert.match(svg, /data-sequence-destruction="Ticket"/);
-  assert.doesNotMatch(svg, /data-footbox="Ticket"/);
+  assert.match(svg, /data-footbox="Ticket"/);
 });
 
 test('found and lost endpoints each draw one unknown glyph with the correct directed head', async () => {

@@ -255,6 +255,8 @@ retain each opening event's fill, outline and dash on the selected pages.
 accept named and hexadecimal colors on the opening `activate` statement.
 [Compact Lifeline destruction](../examples/sequence-destroy-source.ink)
 ends executions and the participant's axis at an authored interaction row.
+[Sequence footbox settings](../examples/sequence-hidden-footboxes.json)
+can hide the repeated participant row in a diagram and its logical pages.
 
 A categorical Timing track can contain explicit gaps and hidden spans.
 Gaps preserve the authored time range with a dashed trace. Hidden spans
