@@ -194,6 +194,8 @@ show measured fallback text and independently painted silhouettes.
 show passive Description icons, circle reception and exterior captions.
 [Collections stencil](../examples/collections-description-stencil.json)
 shows paired faces and a graphical connection below the heading area.
+[People and robustness source](../examples/people-robustness-description-source.ink)
+shows the native stencils and typed Package scope with graphical links.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

@@ -42,8 +42,9 @@ const endpoint = `(?:${simpleEndpoint}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const circleInterface = new RegExp(`^\\(\\)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))$`, 'id');
 const deploymentDeclaration = new RegExp(`^(node|artifact)\\s+(?:"((?:[^"\\\\]|\\\\.)+)"(?:\\s+as\\s+(${identifier}))?|(${identifier}))(?:\\s*<<([^<>]+)>>)?(?:\\s*\\{\\s*(.*))?$`, 'id');
 const structuralStencilNames = ['file', 'folder', 'action', 'cloud', 'hexagon', 'process', 'stack', 'storage'] as const;
-const sequenceStencilNames = ['database', 'queue'] as const;
-const boxStencilNames = ['rectangle', 'frame', 'card', 'agent', 'label', ...sequenceStencilNames, ...structuralStencilNames] as const;
+const sharedPeopleStencilNames = ['boundary', 'collections', 'control', 'entity'] as const;
+const sequenceStencilNames = ['database', 'queue', ...sharedPeopleStencilNames] as const;
+const boxStencilNames = ['rectangle', 'frame', 'card', 'agent', 'label', 'person', ...sequenceStencilNames, ...structuralStencilNames] as const;
 type BoxStencilName = typeof boxStencilNames[number];
 const boxStencils: ReadonlySet<string> = new Set(boxStencilNames);
 function boxStencilName(name: string | undefined): BoxStencilName | undefined {
@@ -155,7 +156,7 @@ function structuralDeclaration(value: string, linked = false) {
   const match = named ?? reverse ?? quoted ?? bareElement.exec(value);
   if (!match) return;
   const kind = match[2]!.toLowerCase();
-  const labels = ['class', 'object', 'interface', 'enum', 'datatype'].includes(kind)
+  const labels = ['class', 'object', 'interface', 'enum', 'datatype', 'entity'].includes(kind)
     ? readClassifierLabels(value, match[0].length, kind === 'object') : undefined;
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? match[0].length;
@@ -231,7 +232,7 @@ function usesBusinessDescription(lines: readonly string[]): boolean {
   });
 }
 
-const descriptionStencilCompanions = ['frame', 'card', 'agent', 'label', ...structuralStencilNames] as const;
+const descriptionStencilCompanions = ['frame', 'card', 'agent', 'label', 'person', ...structuralStencilNames] as const;
 const isStructuralStencil = (shape: DiagramNode['descriptionShape']) =>
   structuralStencilNames.some(name => name === shape);
 const isSequenceStencil = (shape: DiagramNode['descriptionShape']) =>
@@ -321,6 +322,9 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let flatBoxStencil = false;
   let bareRectanglesOnly = true;
   let participantStencil = false;
+  let entityParticipant = false;
+  let personDeclaration = false;
+  let precedingParticipant = false;
   let interfaceOnly = false;
   let flatInterface = false;
   let interfaceBody = false;
@@ -349,6 +353,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       }
       continue;
     }
+    precedingParticipant ||= /^participant\s/i.test(value);
     const declaration = declarationHead.exec(value);
     const opening = elementLinkOpening(value);
     const declarationPrefix = opening === undefined ? value : value.slice(0, opening).trimEnd();
@@ -362,13 +367,22 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     if (boxKeyword) {
       const stencil = structuralDeclaration(declarationPrefix, true);
       if (stencil && !stencil.issue) {
-        // PlantUML Sequence “Declaring participant” includes
-        // database and queue participants. These plain declarations need
-        // a description companion to select the structural stencil.
+        // PlantUML Sequence “Declaring participant” and Deployment
+        // “Declaring element” share these keywords. An explicit companion
+        // selects the graphical form. Entity also has a classifier form.
         // https://plantuml.com/sequence-diagram
+        // https://plantuml.com/deployment-diagram
+        if (boxKeyword === 'entity') {
+          entityParticipant = true;
+          continue;
+        }
         if (isSequenceStencil(boxKeyword) && (stencil.tail === undefined || stencil.tail.endsWith('}'))) {
           participantStencil = true;
           continue;
+        }
+        if (boxKeyword === 'person') {
+          if (precedingParticipant) continue;
+          personDeclaration = true;
         }
         boxStencilsUsed = true;
         deploymentStencil ||= boxKeyword !== 'rectangle' && !isSequenceStencil(boxKeyword);
@@ -488,7 +502,9 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     return packageScope ? 'class' : 'deployment';
   if (circleDeclared && packages || flatInterface && participantStencil) return 'deployment';
   if (deploymentStencil && (component || useCase)) return 'deployment';
-  if (participantStencil && (packages || component || deployment || boxStencilsUsed)) return 'deployment';
+  if (personDeclaration && actor) return 'deployment';
+  if (participantStencil && (packages || component || deployment || boxStencilsUsed || useCase)) return 'deployment';
+  if (entityParticipant && (component || deployment || boxStencilsUsed || useCase || actor && packages)) return 'deployment';
   if (deployment || useCase || component || object) return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : 'object';
   if (keywordActor && packages || delimitedActor && !packages) return 'use-case';
   if (boxStencilsUsed) {
@@ -516,13 +532,19 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const implicitDescription = type === 'deployment' || type === 'component' && !explicitFamily;
   const descriptionCircle = descriptionDiagram && !explicitFamily && usesDescriptionDeclaration(stencilSource, ['circle'], true);
   const descriptionInterface = type === 'deployment' && !explicitFamily && usesDescriptionDeclaration(stencilSource, ['interface'], true);
-  const sequenceStencilDescription = descriptionReader && usesDescriptionDeclaration(stencilSource, sequenceStencilNames) &&
-    (explicitStencils || descriptionInterface || usesDescriptionDeclaration(stencilSource, ['package', 'rectangle', 'node', 'component', 'artifact']));
+  const structuralCompanion = explicitStencils || descriptionInterface ||
+    usesDescriptionDeclaration(stencilSource, ['package', 'rectangle', 'node', 'component', 'artifact']);
+  const caseCompanion = stencilSource.some(line => readUseCaseDeclaration(line.trim())?.kind === 'usecase');
+  const sharedPeopleDescription = descriptionDiagram && usesDescriptionDeclaration(stencilSource, sharedPeopleStencilNames) &&
+    (structuralCompanion || caseCompanion);
+  const personDescription = descriptionDiagram && usesDescriptionDeclaration(stencilSource, ['person']);
+  const sequenceStencilDescription = sharedPeopleDescription ||
+    descriptionReader && structuralCompanion && usesDescriptionDeclaration(stencilSource, sequenceStencilNames);
   const structuralContours = explicitStencils || sequenceStencilDescription;
   const businessDescription = descriptionReader && usesBusinessDescription(stencilSource);
   const packageActors = type === 'use-case' && usesDescriptionDeclaration(stencilSource, ['package']) &&
     stencilSource.some(line => /^\s*actor\s/i.test(line));
-  const peopleContours = businessDescription || packageActors;
+  const peopleContours = businessDescription || packageActors || sharedPeopleDescription || personDescription;
   const descriptionContours = structuralContours || descriptionCircle || descriptionInterface || peopleContours;
   const extendedEndpoints = portReader || type === 'use-case';
   const structuralClassScope = type === 'class' && usesDescriptionDeclaration(stencilSource, structuralStencilNames);
@@ -990,11 +1012,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
 
     const visualScopeReader = type === 'class' || type === 'object' || type === 'package' && !hasHeader;
-    const useCase = visualScopeReader || type === 'use-case' || businessDescription ? readUseCaseDeclaration(value) : undefined;
+    const useCase = visualScopeReader || type === 'use-case' || peopleContours ? readUseCaseDeclaration(value) : undefined;
     const requireMixing = () => fail('Mixed classifiers/objects and description/state elements require allowmixing.',
       'Add allowmixing or allow_mixing before the first description/state declaration.');
     if (visualScopeReader && (useCase?.kind === 'usecase' || useCase?.businessOffset !== undefined)) return requireMixing();
-    if (useCase && (type === 'use-case' || businessDescription) && !(peopleContours && useCase.kind === 'system')) {
+    if (useCase && (type === 'use-case' || peopleContours) && !(peopleContours && useCase.kind === 'system')) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
       const stencil = peopleContours && useCase.kind !== 'system'
         ? useCaseDescriptionShape(useCase.kind, useCase.businessOffset !== undefined) : undefined;
@@ -1141,8 +1163,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const descriptionPackage = descriptionContours && !visualScopeReader && /^package\s/i.test(value);
     const descriptionComponent = structuralContours && !visualScopeReader && /^component\s/i.test(value);
     const typedDescriptionInterface = descriptionInterface && /^interface\s/i.test(value);
-    const declaration = structuralDeclaration(value, elementUrl !== undefined || visualStencil || box !== undefined ||
-      descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration);
+    const declaration = box === 'entity' && !sharedPeopleDescription ? undefined
+      : structuralDeclaration(value, elementUrl !== undefined || visualStencil || box !== undefined ||
+        descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration);
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -1627,7 +1650,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   // Use Case view. Their silhouettes can also be used in Deployment.
   // UML 2.5.1 §§18.1.4 and 18.2.5.
   const opaqueDescription = (node: DiagramNode) => node.kind === 'group' || node.descriptionShape === 'interface' ||
-    businessDescription && type !== 'use-case' && node.descriptionShape !== undefined &&
+    peopleContours && type !== 'use-case' && node.descriptionShape !== undefined &&
       (node.kind === 'actor' || node.kind === 'usecase');
   for (const [index, edge] of edges.entries()) {
     edge.from = portEndpoint(edge.from);

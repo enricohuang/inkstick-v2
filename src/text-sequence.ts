@@ -1541,6 +1541,13 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       if (!line.slice(bracket + 1).includes(')')) return fail('Unclosed slant option; use (20) immediately beside the receiving head.',
         'Close the offset with ) before the participant name.', { location: at(bracket) });
     }
+    // Person is a PlantUML Deployment stencil. With a Sequence
+    // participant already in scope, the next token is read as a shaft.
+    // https://plantuml.com/deployment-diagram
+    const personName = /^person\s+(?=\S)/i.exec(line);
+    if (personName) return fail('Expected a sequence message arrow.',
+      'Use one or two matching head characters at each end, optional o/x decorations and one [#color,dashed/dotted/hidden/bold] list. A slant belongs beside a full receiving head: ->(20) or (20)<-.',
+      { location: at(personName[0].length) });
     const detachedSlant = detachedLeftSlant.exec(line);
     if (detachedSlant) return fail('Expected a sequence message arrow.',
       'Put (20) immediately beside the receiving head.', { location: at(detachedSlant.indices![1]![0]) });
