@@ -91,11 +91,15 @@ export class Canvas {
   private drawDottedFill(drawing: Drawable, key: string, ink: string, width: number, origin: Point): void {
     const base = { ...drawing, sets: drawing.sets.filter(set => set.type === 'fillPath') };
     this.draw(base);
+    const aperture = this.generator.toPaths(base)[0];
+    if (aperture) this.parts.push(`<path d="${aperture.d}" fill="${this.dottedFill(key, ink, width, origin)}"/>`);
+    this.draw({ ...drawing, sets: drawing.sets.filter(set => set.type !== 'fillPath') });
+  }
+
+  private dottedFill(key: string, ink: string, width: number, origin: Point): string {
     const dots = documentPattern('dots', seedHash(key + ':pattern', this.seed), ink, width, origin.x, origin.y);
     this.paintDefinitions.add(dots.definition);
-    const aperture = this.generator.toPaths(base)[0];
-    if (aperture) this.parts.push(`<path d="${aperture.d}" fill="${dots.fill}"/>`);
-    this.draw({ ...drawing, sets: drawing.sets.filter(set => set.type !== 'fillPath') });
+    return dots.fill;
   }
 
   group(attributes: string, draw: () => void, link?: Hyperlink, area?: LinkArea): void {
@@ -265,7 +269,7 @@ export class Canvas {
       `${corner} ${x} ${bottom - radius} V ${y + radius} ${corner} ${x + radius} ${y} Z`;
     const geometry = { type: 'rectangle', width, height, rounded: true } as const;
     if (style) {
-      this.styledPath(path, geometry, key, style);
+      this.styledPath(path, geometry, key, style, { x, y });
       return;
     }
     const paint = this.options(key, geometry, { fill: defaultNodeBackground, fillStyle: 'solid' });
@@ -286,19 +290,23 @@ export class Canvas {
       : `M ${x + radiusX} ${y} H ${front.x} ${sweep} ${front.x} ${y + height} ` +
         `H ${x + radiusX} ${sweep} ${x + radiusX} ${y} Z`;
     const left = `${front.x - radiusX} ${front.y}`, right = `${front.x + radiusX} ${front.y}`;
-    this.styledPath(body, { type: 'path', width, height }, `${key}:body`, style);
+    this.styledPath(body, { type: 'path', width, height }, `${key}:body`, style, { x, y });
     this.styledPath(`M ${left} ${sweep} ${right} ${sweep} ${left} Z`,
-      { type: 'ellipse', width: radiusX * 2, height: radiusY * 2 }, `${key}:cap`, style);
+      { type: 'ellipse', width: radiusX * 2, height: radiusY * 2 }, `${key}:cap`, style,
+      { x: front.x - radiusX, y: front.y - radiusY });
   }
 
-  private styledPath(path: string, geometry: PrimitiveGeometry, key: string, style: FrameStyle): void {
-    const { stroke, fill, hatch } = documentFramePaint(style, false, this.backend.id);
+  private styledPath(path: string, geometry: PrimitiveGeometry, key: string, style: FrameStyle, origin: Point): void {
+    const paint = style.fill === 'dots' ? { color: this.backend.ink, ...style } : style;
+    const { stroke, fill, hatch } = documentFramePaint(paint, false, this.backend.id);
     if (fill !== undefined) {
       this.draw(this.generator.path(path, this.options(key + ':fill', geometry, {
         fill: this.paint(fill), fillStyle: 'solid', roughness: 0, stroke: 'none', strokeWidth: 0,
       })));
     }
-    if (hatch) {
+    if (hatch?.kind === 'dots') {
+      this.parts.push(`<path d="${path}" fill="${this.dottedFill(key, hatch.ink, hatch.width, origin)}"/>`);
+    } else if (hatch) {
       this.draw(this.generator.path(path, this.options(key + ':pattern', geometry, {
         fill: hatch.ink, fillStyle: hatch.kind, fillWeight: hatch.width, hachureGap: 8,
         stroke: 'none', strokeWidth: 0,

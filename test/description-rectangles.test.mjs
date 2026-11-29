@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { DOMParser } from '@xmldom/xmldom';
@@ -38,6 +39,23 @@ test('visual frames retain their presentation roles in Package and State XMI', (
 });
 
 for (const renderer of rendererNames) {
+  test(`${renderer} seeds dots inside rounded Card and Agent paths`, async () => {
+    const model = diagram('package', { seed: 53 });
+    for (const shape of ['card', 'agent']) {
+      model.description(shape, shape, shape, { style: { background: '#dfebd7', fill: 'dots' } });
+    }
+    const input = model.build();
+    const { svg } = await render(input, { renderer });
+    const hash = text => createHash('sha256').update(text).digest('hex');
+    const tiles = text => [...text.matchAll(/<pattern id="([^"]+)" data-frame-pattern="dots"/g)].map(match => match[1]);
+    assert.equal(hash((await render(input, { renderer })).svg), hash(svg));
+    assert.equal(tiles(svg).length, 2);
+    for (const tile of tiles(svg)) assert.ok(svg.includes(`fill="url(#${tile})"`));
+    const reseeded = await render({ ...input, seed: 67 }, { renderer });
+    assert.equal(tiles(reseeded.svg).length, 2);
+    assert.ok(tiles(svg).every(tile => !tiles(reseeded.svg).includes(tile)));
+  });
+
   test(`${renderer} measures the frame tab and keeps unpainted labels transparent`, async () => {
     const { svg, layout } = await render(example, { renderer });
     const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
