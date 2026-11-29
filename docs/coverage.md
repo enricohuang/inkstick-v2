@@ -39,6 +39,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Shared structural element colors](../examples/structural-element-colors.ink) preserve the specific arrow paint across both schemes.
 [Conditional graph heads](../examples/media-graph-heads.ink) show captured ordinary and dark paint alongside a direct arrow color.
 [Scoped caption links](../examples/scoped-link-paint.json) show independent inline colors and underlines.
+[Compact link colors](../examples/source-link-colors.ink) select inline colors by role and scheme.
 
 See the [Class inputs](../examples/class.json) and [rendering example](../examples/class-svg.mjs).
 

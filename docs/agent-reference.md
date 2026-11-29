@@ -72,6 +72,12 @@ element and uses its ordinary text paint. Run
 `npm run examples -- scoped-link-paint`.
 [Scoped link paint example](../examples/scoped-link-paint.json) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+Compact `HyperlinkColor` sets inline link ink in a supported role.
+Use a dark media declaration for an alternate scheme, or use
+`#?LIGHT:DARK` to choose based on the link's surface contrast.
+Run `inkstick render examples/source-link-colors.ink --dark-mode -o links.svg`.
+[Compact harbor links](../examples/source-link-colors.ink) · [PlantUML style-based link colors](https://plantuml.com/link#using-global-style) · [Automatic Font Color](https://plantuml.com/color#automatic-font-color)
+
 Start with the [Class example](../examples/class.json) and check the
 [supported notation](coverage.md).
 

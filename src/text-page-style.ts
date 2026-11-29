@@ -14,7 +14,7 @@ import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
 import { FontNameSchema } from './fonts.js';
-import { graphCssFontRules, graphCssFontScope, graphSkinFontRules, isGraphFontProperty, isIgnoredArrowFont, legacyGraphFontKey } from './text-graph-fonts.js';
+import { graphCssTextRules, graphCssFontScope, graphSkinFontRules, isGraphFontProperty, isIgnoredArrowFont, legacyGraphFontKey } from './text-graph-fonts.js';
 
 const baseThemeDirective = /^theme(?:\s+(.*))?$/d;
 const styleOpen = /^<style>/i;
@@ -22,7 +22,7 @@ const styleClose = /^<\/style>/i;
 const mediaStart = /^@media\b/i;
 const darkMedia = /^@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)$/i;
 const elementColorProperties = new Set(['backgroundcolor', 'linecolor', 'fontcolor']);
-const darkColorProperties = new Set([...elementColorProperties, 'headcolor']);
+const darkColorProperties = new Set([...elementColorProperties, 'headcolor', 'hyperlinkcolor']);
 const darkMediaHint = 'Use @media (prefers-color-scheme:dark) for dark color overrides.';
 const styleProperty = /^([a-z][a-z0-9-]*)(?:\s*:\s*|\s+)(.+)$/id;
 const diagramScopes: Record<string, readonly DiagramType[]> = {
@@ -558,14 +558,12 @@ export class TextPageStyles {
         }
         return true;
       case 'hyperlinkcolor': {
-        const color = annotationFontColor(value, 'skin');
-        if ('error' in color) this.error = this.syntax('Invalid hyperlink color.', valueLocation, 'Supply a CSS color or two valid conditional colors.');
-        else {
-          if (color.warning) this.warning(color.warning.replace(/^This (.+) FontColor /, 'This hyperlink $1 color '), valueLocation);
-          if (!qualified) {
-            this.linkOptions.color = color.color;
-            this.map['linkOptions.color'] = valueLocation;
-          }
+        const text = this.readHyperlinkText(value, valueLocation, 'skin');
+        if (text && !qualified) {
+          this.linkOptions.color = text.hyperlinkColor;
+          this.map['linkOptions.color'] = valueLocation;
+          this.recordRoleStyle({ selector: { target: 'element', cascade: 'source-order' }, style: { text } }, location, valueLocation);
+          this.recordAnnotationText('root', text, location, valueLocation);
         }
         return true;
       }
@@ -596,7 +594,7 @@ export class TextPageStyles {
       const font = this.readFontName(value, location);
       if (font !== undefined) {
         this.recordAnnotationText('root', { font }, location, valueLocation);
-        this.recordGraphFonts(graphSkinFontRules(key, font), location, valueLocation);
+        this.recordGraphText(graphSkinFontRules(key, font), location, valueLocation);
       }
     } else if (key === 'margin') {
       this.warning('Skinparam margin has no native box-spacing effect in this scope.', valueLocation);
@@ -648,7 +646,7 @@ export class TextPageStyles {
     }
     const font = this.readFontName(value, location);
     if (font !== undefined) {
-      this.recordGraphFonts(graphSkinFontRules(key, font, stereotype?.trim() || stereotype, arrowFamilies), location, valueLocation);
+      this.recordGraphText(graphSkinFontRules(key, font, stereotype?.trim() || stereotype, arrowFamilies), location, valueLocation);
     }
     return true;
   }
@@ -664,11 +662,12 @@ export class TextPageStyles {
       stereotype ?? property[2], ['component', 'deployment']);
   }
 
-  private recordGraphFonts(rules: readonly StyleRule[], location: SourceLocation, valueLocation: SourceLocation): void {
+  private recordGraphText(rules: readonly StyleRule[], location: SourceLocation, valueLocation: SourceLocation): void {
     for (const rule of rules) {
       const path = this.recordRule(rule, location);
       this.map[`${path}.style.text`] = valueLocation;
-      this.map[`${path}.style.text.font`] = valueLocation;
+      if ('text' in rule.style && rule.style.text) for (const field of Object.keys(rule.style.text))
+        this.map[`${path}.style.text.${field}`] = valueLocation;
     }
   }
 
@@ -1073,16 +1072,40 @@ export class TextPageStyles {
       const font = this.readFontName(value, declaration);
       if (font !== undefined) {
         if (body.metadataDefaults) this.recordAnnotationText('root', { font }, declaration, valueLocation, body.family);
-        this.recordGraphFonts(graphCssFontRules(font, body), declaration, valueLocation);
+        this.recordGraphText(graphCssTextRules({ font }, body), declaration, valueLocation);
       }
       return;
+    }
+    if (field === 'hyperlinkcolor') {
+      const origin = { ...location, column: declarationColumn };
+      const scope = graphCssFontScope(scopes, diagramScopes);
+      if (scope) {
+        const text = this.readHyperlinkText(value, origin, 'css');
+        if (!text) return;
+        if (scope.role) this.recordGraphText(graphCssTextRules(text, scope), origin, valueLocation);
+        else {
+          for (const diagram of scope.family ?? [undefined]) {
+            const selector = {
+              target: 'element' as const, cascade: 'source-order' as const, ...(diagram && { diagram }),
+              ...(scope.stereotype && { stereotype: scope.stereotype, stereotypePriority: 'first' as const, stereotypeCase: 'insensitive' as const }),
+            };
+            this.recordRoleStyle({ selector, style: { text } }, origin, valueLocation);
+          }
+          if (scope.metadataDefaults) this.recordAnnotationText('root', text, origin, valueLocation, scope.family);
+        }
+        return;
+      }
     }
     if ((role === 'root' && (!parents.length || family)) || annotationRole(role)) {
       if (role !== 'root' && parents.length && (!family || role !== 'legend')) {
         this.warning(`Style ${scopes.join(' ')} ${key} has no metadata effect in this scope.`, location);
         return;
       }
-      if (fontProperty(field))
+      if (field === 'hyperlinkcolor') {
+        const origin = { ...location, column: declarationColumn };
+        const text = this.readHyperlinkText(value, origin, 'css');
+        if (text) this.recordAnnotationText(role, text, origin, valueLocation, family);
+      } else if (fontProperty(field))
         this.assignAnnotationTypography(role, field, value, declaration, valueLocation, { family });
       else if (field === 'padding' || field === 'margin')
         this.assignAnnotationSpacing(role, field, value, location, valueLocation, family);
@@ -1279,9 +1302,11 @@ export class TextPageStyles {
         this.recordRoleStyle({ selector: { target: 'message', ...scope, diagram: 'sequence' }, style }, origin, origin);
       return;
     }
-    if (fontProperty(field)) {
-      const typography = field === 'fontstyle' ? annotationFontStyle(value, 'css') : this.readTypography(field, value, origin, false);
-      if (!typography) return;
+    if (fontProperty(field) || field === 'hyperlinkcolor') {
+      const typography = field === 'fontstyle' ? annotationFontStyle(value, 'css')
+        : field === 'hyperlinkcolor' ? { text: this.readHyperlinkText(value, origin, 'css') }
+        : this.readTypography(field, value, origin, false);
+      if (!typography?.text) return;
       if ('overflow' in typography && typography.overflow) {
         this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', origin,
           'Use digits whose concatenated value is at most 2147483647; signs, decimal points and units are removed before this check.');
@@ -1465,6 +1490,21 @@ export class TextPageStyles {
         : { selector: { ...selector, target: role === 'lifeline' ? 'lifeline' : 'lifeline-delay' }, style: scalarStroke };
       this.recordRoleStyle(rule, location, valueLocation);
     }
+  }
+
+  /** PlantUML “Using Hyperlinks”, global styles and skin parameters.
+   * CSS scopes paint the inline caption span. Surface contrast uses the
+   * same two branches as the ordinary FontColor reader.
+   * https://plantuml.com/link#using-global-style
+   * https://plantuml.com/color#automatic-font-color */
+  private readHyperlinkText(value: string, location: SourceLocation, dialect: 'css' | 'skin'): TextStyle | undefined {
+    const color = annotationFontColor(value, dialect);
+    if ('error' in color) {
+      this.error = this.syntax('Invalid hyperlink color.', location, 'Supply a CSS color or two valid conditional colors.');
+      return;
+    }
+    if (color.warning) this.warning(color.warning.replace(/^This (.+) FontColor /, 'This hyperlink $1 color '), location);
+    return { hyperlinkColor: color.color };
   }
 
   private readTypography(property: FontProperty, value: string, location: SourceLocation, skin: boolean):

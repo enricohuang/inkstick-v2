@@ -1,4 +1,4 @@
-import type { DiagramType, NodeKind, StyleRule, StyleSelector } from './model.js';
+import type { DiagramType, NodeKind, StyleRule, StyleSelector, TextStyle } from './model.js';
 import { boxedClassifierKinds } from './registry.js';
 
 const classKinds = boxedClassifierKinds.filter(kind => kind !== 'object');
@@ -13,10 +13,10 @@ const ignoredArrowNames = new Set(['classarrowfontname', 'componentarrowfontname
 export const legacyGraphFontKey = '(?:class(?:attribute|stereotype)?|(?:class|state|component|usecase|actor)?arrow)fontname';
 type TextScope = Pick<StyleSelector, 'diagram' | 'stereotype' | 'stereotypeCase' | 'stereotypePriority'>;
 
-function fontRules(font: string, targets: readonly GraphTextTarget[], scope: TextScope, kinds?: readonly NodeKind[]): StyleRule[] {
+function textRules(text: TextStyle, targets: readonly GraphTextTarget[], scope: TextScope, kinds?: readonly NodeKind[]): StyleRule[] {
   return targets.flatMap<StyleRule>(target => {
     const common = { cascade: 'source-order' as const, ...scope };
-    const style = { text: { font } };
+    const style = { text };
     if (target === 'edge') return [{ selector: { target, ...common }, style }];
     const selector = { target, ...common };
     return kinds && target !== 'qualifier'
@@ -41,10 +41,10 @@ export function graphSkinFontRules(key: string, font: string, stereotype?: strin
   const scope = stereotype === undefined ? {} : { stereotype, stereotypeCase: 'insensitive' as const };
   if (key === 'arrowfontname' || key === 'statearrowfontname') {
     const families = arrowFamilies ?? (key === 'statearrowfontname' ? ['state'] as const : [undefined]);
-    return families.flatMap(diagram => fontRules(font, ['edge'], { ...scope, ...(diagram && { diagram }) }));
+    return families.flatMap(diagram => textRules({ font }, ['edge'], { ...scope, ...(diagram && { diagram }) }));
   }
-  return key === 'defaultfontname' ? fontRules(font, defaultTargets, scope)
-    : fontRules(font, classFontTargets.get(key) ?? [], scope, classKinds);
+  return key === 'defaultfontname' ? textRules({ font }, defaultTargets, scope)
+    : textRules({ font }, classFontTargets.get(key) ?? [], scope, classKinds);
 }
 
 interface CssFontScope {
@@ -77,12 +77,12 @@ export function graphCssFontScope(scopes: readonly string[], families: Record<st
 /** Class CSS fonts include compartment and qualifier text. Object CSS
  * selects the instance name and slots. Both retain ordinary stereotype
  * captions on their own font role. Verified with PlantUML 1.2026.8. */
-export function graphCssFontRules(font: string, { role, stereotype, family }: CssFontScope): StyleRule[] {
+export function graphCssTextRules(text: TextStyle, { role, stereotype, family }: CssFontScope): StyleRule[] {
   const targets: GraphTextTarget[] = role === 'arrow' ? ['edge'] : ['node-header', 'node-member'];
   if (role !== 'arrow' && role !== 'object') targets.push('qualifier');
   if (!role) targets.push('edge');
   const kinds = role === 'class' ? classKinds : role === 'object' ? ['object' as const] : undefined;
-  return (family ?? [undefined]).flatMap(diagram => fontRules(font, targets, {
+  return (family ?? [undefined]).flatMap(diagram => textRules(text, targets, {
     ...(diagram && { diagram }), ...(stereotype !== undefined && { stereotype, stereotypePriority: 'first', stereotypeCase: 'insensitive' }),
   }, kinds));
 }
