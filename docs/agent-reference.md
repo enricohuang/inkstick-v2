@@ -823,6 +823,12 @@ message counter both continue across it.
 Run `npm run examples -- sequence-sections`.
 [Ordered Sequence sections](../examples/sequence-sections.json) · [PlantUML Sequence, Grouping message](https://plantuml.com/sequence-diagram)
 
+In compact source, `else Archive signed copies` starts the next visual
+section of the current group or partition. Use `else` alone for a plain
+separator. The same keyword inside a CombinedFragment opens its next
+operand. Run `npm run examples -- sequence-sections-source`.
+[Compact Sequence sections](../examples/sequence-sections-source.ink) · [PlantUML Sequence grouping syntax](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

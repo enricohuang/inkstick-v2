@@ -144,6 +144,16 @@ const openFrame = new RegExp(`^(${fragmentOperators.join('|')})(?:\\s+(.*))?$`, 
 const nextOperand = /^else(?:\s+(.*))?$/di;
 const closeFrame = /^end(?:\s+(.*))?$/i;
 
+function mapGroupDisplay(sourceMap: SourceMap, path: string, display: InlineDisplay): void {
+  sourceMap[path] = display.location;
+  display.rows.forEach((row, index) => {
+    const displayColumns = display.columns[index]!;
+    sourceMap[`${path}.$display.${index}`] = { ...row, displayColumns,
+      displayOrigins: displayColumns.map((column, offset) => ({ offset, length: 1, location: { ...row, column } })),
+    };
+  });
+}
+
 function replyEndpoint(endpoint: MessageEndpoint): MessageEndpoint {
   if (typeof endpoint === 'string') return endpoint;
   const kind = endpoint.kind === 'found' ? 'lost' : endpoint.kind === 'lost' ? 'found' : 'boundary';
@@ -932,19 +942,9 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           ...(secondary && { secondaryLabel: secondary.text, secondaryLabelNotation: 'bracketed' }),
         };
         const path = append(event, location);
-        const mapHeading = (field: 'label' | 'secondaryLabel', display: InlineDisplay) => {
-          const target = path + '.' + field;
-          sourceMap[target] = display.location;
-          display.rows.forEach((row, index) => {
-            const displayColumns = display.columns[index]!;
-            sourceMap[`${target}.$display.${index}`] = { ...row, displayColumns,
-              displayOrigins: displayColumns.map((column, offset) => ({ offset, length: 1, location: { ...row, column } })),
-            };
-          });
-        };
-        mapHeading('label', label);
+        mapGroupDisplay(sourceMap, path + '.label', label);
         if (secondary && heading?.opener !== undefined) {
-          mapHeading('secondaryLabel', secondary);
+          mapGroupDisplay(sourceMap, path + '.secondaryLabel', secondary);
           sourceMap[path + '.secondaryLabelNotation'] = at(start + heading.opener);
         }
         if (partition) {
@@ -989,15 +989,25 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       const operand = nextOperand.exec(line);
       if (operand) {
         const frame = frames.at(-1);
-        if (frame?.kind !== 'fragment') return fail('else requires an open combined fragment.', 'Place else inside a combined fragment.');
+        const caption = operand[1] && readInlineDisplay(operand[1], at(operand.indices![1]![0]));
+        // PlantUML 1.2026.8 displays a separator for else directly in a
+        // group or partition. Appending to that ordered body keeps the
+        // active call and pending creation available to the next message.
+        // https://plantuml.com/sequence-diagram
+        if (frame?.kind === 'group') {
+          const path = append({ type: 'section', label: caption ? caption.text : '' }, location);
+          if (caption) mapGroupDisplay(sourceMap, path + '.label', caption);
+          continue;
+        }
+        if (!frame) return {
+          ...fail('else requires an open combined fragment.', 'Place else inside an open group, partition or combined fragment.'),
+          sourceMap,
+        };
         const creationError = finishCreationOperand(frame);
         if (creationError) return creationError;
         endOperandExecutions(frame);
         restoreOperand(frame, true);
         const path = `${frame.path}.operands.${frame.event.operands.length}`;
-        const caption = operand[1] && readInlineDisplay(operand[1], {
-          ...location, column: location.column + operand.indices![1]![0],
-        });
         const guard = caption ? caption.text : undefined;
         const alignment = caption && caption.alignment;
         frame.event.operands.push({

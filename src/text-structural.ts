@@ -206,9 +206,9 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     // A boundary message can put its URL immediately after the arrow.
     // PlantUML “Links in sequence diagram”, https://plantuml.com/link.
-    // Group and partition headings may also begin with a square bracket.
-    // An actual relationship still participates in structural detection.
-    const qualifier = !link && !sequenceGroupOpener.test(value)
+    // Visual frame headings and else captions can begin with brackets.
+    // Actual relationships still participate in structural detection.
+    const qualifier = !link && !sequenceGroupOpener.test(value) && !/^else(?=\s|$)/i.test(value)
       && qualifierOpening.test(value) && !implicitSequenceLinkEnd.test(value);
     if (link?.leftCaption || link?.rightCaption || hasQualifiers(link) || qualifier ||
         /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;

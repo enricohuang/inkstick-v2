@@ -411,6 +411,8 @@ measures its authored tab above the Interaction and spans each
 selected logical page.
 [Sequence group sections](../examples/sequence-sections.json) label
 parts of an ordered group and keep counters and lifetimes continuous.
+[Compact Sequence sections](../examples/sequence-sections-source.ink)
+give the same ordered shape to else in a group or partition.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.
