@@ -662,6 +662,12 @@ needs the displayed order across operands emits an execution-order warning.
 Run `npm run examples -- sequence-branch-returns`.
 [Sequence branch returns](../examples/sequence-branch-returns.ink) · [OMG UML 2.5.1, §§17.6.3–17.6.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Use `autoactivate on` to open executions on ordinary receives and close
+them on dashed replies. `autoactivate off` ends automatic expansion
+for later messages. Explicit shortcuts and lifetime messages keep their
+authored effects. Run `npm run examples -- sequence-autoactivate`.
+[Sequence automatic activation](../examples/sequence-autoactivate.ink) · [PlantUML Sequence, Lifeline Activation and Destruction](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

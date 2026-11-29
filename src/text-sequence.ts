@@ -26,6 +26,7 @@ const sequenceTypeMarker = /^sequence(?=$|\s)/;
 const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
 const creationDirective = /^create(?:\s+|$)/i;
 const returnDirective = /^return(?:\s+(.*))?$/di;
+const autoactivationDirective = /^autoactivate(?:\s+(.*))?$/di;
 const lifecycleMessage = /^(create|destroy)\s+/i;
 const creationKind = new RegExp(`^(?:${participantKindWords})\\s+`, 'i');
 const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
@@ -153,12 +154,13 @@ function displayExecutionWarning(lines: readonly string[], location: SourceLocat
 }
 
 export function compileSequence(lines: readonly string[]): TextCompilation {
-  const returnInFrames = lines.some(line => returnDirective.test(line.trim())) && lines.some(line => openFrame.test(line.trim()));
-  if (!returnInFrames) return readSequence(lines, 'direct');
+  const readOperandContexts = lines.some(line => returnDirective.test(line.trim()) || autoactivationDirective.test(line.trim())) &&
+    lines.some(line => openFrame.test(line.trim()));
+  if (!readOperandContexts) return readSequence(lines, 'direct');
 
   // UML 2.5.1 §§17.6.3–17.6.4 define ordered InteractionOperands.
-  // PlantUML's compact return can also follow the displayed order when
-  // operand entry contexts cannot account for the authored executions.
+  // PlantUML's compact execution controls can follow the displayed order
+  // when operand entry contexts cannot account for the authored spans.
   // https://plantuml.com/sequence-diagram
   const ordinary = readSequence(lines, 'operand');
   const displayed = readSequence(lines, 'display');
@@ -270,6 +272,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   let interactionAnchor = false;
   let hasDestruction = false;
   let hasCreation = false;
+  let autoactivate = false;
   let pendingCreation: PendingCreation | undefined;
   const duplicateCreation = (location: SourceLocation, pending: PendingCreation) => failAt(location,
     'A create directive already awaits its receiving message.',
@@ -657,6 +660,16 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         recordPresentation(location);
         continue;
       }
+      const automatic = autoactivationDirective.exec(line);
+      if (automatic) {
+        const setting = automatic[1]?.toLowerCase();
+        if (setting !== 'on' && setting !== 'off') return fail('autoactivate expects on or off.',
+          'Use autoactivate on to expand calls into executions, or autoactivate off to stop automatic expansion.', {
+            location: at(automatic.indices![1]?.[0] ?? line.length), expected: ['on', 'off'],
+          });
+        autoactivate = setting === 'on';
+        continue;
+      }
       const reply = returnDirective.exec(line);
       if (reply) {
         // PlantUML Sequence, “Return”. A call remembers the message
@@ -1026,18 +1039,25 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       if (messageLink) pageStyles.bindHyperlink(`${key}.link`, messageLink.link, messageLink.location);
       if (messageLabel) mapInlineDisplay(sourceMap, `${key}.label`, messageLabel);
       if (alignment) sourceMap[`${key}.style.text.alignment`] = alignment.location;
-      if (shortcutAt) {
+      // PlantUML Sequence, “Lifeline Activation and Destruction”. The
+      // authored dash distinguishes automatic call and reply behavior.
+      // Paint and theme cannot change that execution decision.
+      // https://plantuml.com/sequence-diagram
+      const automatic = autoactivate && !kind && !lifecycle && !destroyedSender && !actions?.length;
+      const effectiveActions: readonly ExecutionAction[] = automatic ? [dashed ? 'deactivate' : 'activate'] : actions ?? [];
+      if (shortcutAt || effectiveActions.length) {
+        const effectAt = shortcutAt ?? location;
         const appendShortcut = (type: ExecutionAction | 'destroy', participant: string) => {
           // PlantUML Sequence allows a literal fill beside ++. Reuse
           // the standalone activation color reader for the same span.
           // https://plantuml.com/sequence-diagram
           const style = type === 'activate' && paint && { background: paint.color, fill: 'solid' as const };
-          const path = append({ type, participant, ...(style && { style }) }, shortcutAt);
+          const path = append({ type, participant, ...(style && { style }) }, effectAt);
           // Derived events retain the originating message's endpoint
           // and shortcut positions, including an authored element link.
           sourceMap[`${path}.from`] = sourceMap[`${key}.from`]!;
           sourceMap[`${path}.to`] = sourceMap[`${key}.to`]!;
-          sourceMap[`${path}.shortcuts`] = shortcutAt;
+          if (shortcutAt) sourceMap[`${path}.shortcuts`] = shortcutAt;
           if (leftLoop) sourceMap[`${path}.selfLoopSide`] = sourceMap[`${key}.selfLoopSide`]!;
           if (messageLink) sourceMap[`${path}.link`] = messageLink.location;
           if (style && paintColumns) sourceMap[`${path}.style.background`] = messageAt(paintColumns[0]);
@@ -1045,20 +1065,21 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         };
         if (destroyedSender) {
           const path = appendShortcut('destroy', destroyedSender);
-          sourceMap[`${path}.participant`] = shortcutAt;
+          sourceMap[`${path}.participant`] = effectAt;
         }
         // PlantUML Sequence execution shortcuts follow authored order.
         // UML 2.5.1 §17.5.3 places the resulting span on a Lifeline.
         // For a boundary message both actions use its sole known end.
-        for (const action of actions ?? []) {
+        for (const action of effectiveActions) {
           const activate = action === 'activate';
           const main = activate ? to : from;
           const participant = typeof main === 'string' ? main : activate ? from : to;
           if (typeof participant !== 'string') continue;
           if (!activate) activeCalls.pop();
           if (!activate && !activeExecutions.has(participant)) {
+            if (automatic) continue;
             sourceWarnings.push(withSourceContext({
-              severity: 'warning', code: 'sequence-execution-noop', path: '$', location: shortcutAt,
+              severity: 'warning', code: 'sequence-execution-noop', path: '$', location: effectAt,
               message: 'This deactivation shortcut has no active execution to close.',
               hint: 'The native source shortcut is a no-op here. Use ++ or activate before closing an execution.',
             }, lines));
