@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 8 },
+    { "type": "divider", "label": "Receive a signed copy" },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Verify the receipt" },
+    { "type": "activate", "participant": "Tray" },
+    { "type": "divider", "label": "Record the accepted receipt" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the archive number" },
+    { "type": "deactivate", "participant": "Tray" }
+  ]
+}

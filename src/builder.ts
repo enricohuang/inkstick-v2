@@ -274,6 +274,11 @@ export class SequenceBuilder {
     return this;
   }
 
+  divider(label: string): this {
+    this.data.events.push({ type: 'divider', label });
+    return this;
+  }
+
   section(label = '', style?: SequenceOperand['style']): this {
     this.data.events.push({ type: 'section', label, ...(style && { style }) });
     return this;

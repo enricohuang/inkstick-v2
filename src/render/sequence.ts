@@ -15,6 +15,7 @@ import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPal
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
 import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
+import { drawSequenceDivider, measureSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
@@ -91,7 +92,7 @@ export interface SequenceLayout {
   width: number;
   height: number;
   lifelines: Lifeline[];
-  rows: (MessageRow | PointRow | SequenceNoteRow)[];
+  rows: (MessageRow | PointRow | SequenceNoteRow | SequenceDividerRow)[];
   executions?: ExecutionSpan[];
   footboxY?: number;
   contentWidth?: number;
@@ -487,6 +488,14 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           y += height + 50;
           break;
         }
+        case 'divider': {
+          const divider = measureSequenceDivider(event, y, width, text, numberedCaptions.get(event));
+          rows.push({ ...divider, ...(paged && { page, index: rows.length }) });
+          // The separator reserves display space. Execution controls
+          // keep the previous interaction occurrence.
+          y += Math.max(LINE_HEIGHT, divider.bounds.height) + 40;
+          break;
+        }
         case 'note': {
           const across = event.position === 'across';
           const covered = across ? lifelines : event.over.map(id => lifelines[indices.get(id)!]!);
@@ -813,6 +822,10 @@ function captionCenter(
   return nearest ?? middle;
 }
 
+function isDivider(row: SequenceLayout['rows'][number]): row is SequenceDividerRow {
+  return row.event.type === 'divider';
+}
+
 function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetrics, renderer: RendererName): void {
   const byId = new Map(layout.lifelines.map(line => [line.participant.id, line]));
   const spansByParticipant = new Map<string, ExecutionSpan[]>();
@@ -823,6 +836,10 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
   }
   for (const [rowPosition, row] of layout.rows.entries()) {
     const index = row.index ?? rowPosition;
+    if (isDivider(row)) {
+      drawSequenceDivider(canvas, row, layout.contentWidth ?? layout.width, index, renderer);
+      continue;
+    }
     if ('bounds' in row) {
       drawSequenceNote(canvas, row, index, renderer);
       continue;

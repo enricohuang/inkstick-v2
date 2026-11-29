@@ -425,6 +425,8 @@ uses each measured band to place its own inherited or explicit fill.
 binds a spaced else swatch to its operand or section.
 [Sequence guard and section halos](../examples/sequence-frame-guard-halos.json)
 preserve readable caption runs across body colors and gradients.
+[Sequence dividers](../examples/sequence-dividers.json) draw a measured
+caption and body-wide separator while preserving sequence controls.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

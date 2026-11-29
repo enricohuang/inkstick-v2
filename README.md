@@ -396,7 +396,7 @@ local font files with their legal notices.
 
 The Excalidraw renderer uses attributed drawing and metric adaptations and an
 Excalifont derivative under its own [font license](assets/fonts/Excalifont-OFL.txt).
-Frame outlines in that style use selected Open Color shades.
+Frame outlines and Sequence divider rails in that style use selected Open Color shades.
 [Palette sources and notices](THIRD_PARTY_NOTICES.md#excalidraw-drawing-and-excalifont)
 
 Editable scenes follow Excalidraw's public version 2 file format and the

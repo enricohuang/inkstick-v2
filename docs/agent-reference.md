@@ -865,6 +865,12 @@ background. The outline sits behind the glyphs and the text remains
 selectable. Run `npm run examples -- sequence-frame-guard-halos`.
 [Sequence guard and section halos](../examples/sequence-frame-guard-halos.json) · [SVG 2 paint order](https://www.w3.org/TR/SVG2/painting.html#PaintOrder)
 
+A `divider` event places a centered caption on rails across the Sequence
+body. Use `.divider(label)` in the builder. Dividers keep their position in
+the event list, including inside frames or across selected pages.
+Run `npm run examples -- sequence-dividers`.
+[Sequence dividers](../examples/sequence-dividers.json) · [PlantUML Sequence, Divider or separator](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

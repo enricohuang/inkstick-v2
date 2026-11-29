@@ -67,6 +67,7 @@ revision. The separate optional reader stays outside the package.
 
 Frame outlines in the Excalidraw style use selected Open Color shades from
 `COLOR_PALETTE` in `packages/common/src/colors.ts` at the same revision.
+Sequence divider rails use gray 600 from the pinned Open Color palette.
 Open Color copyright © 2016 heeyeun. Its MIT text and exact sources are
 included with the selected shades.
 [Open Color license](third_party/open-color/LICENSE) · [Palette provenance](third_party/open-color/provenance.json)
