@@ -650,6 +650,12 @@ to its activation. A whole-message URL can flank the color clause.
 Run `npm run examples -- sequence-inline-execution-paints`.
 [Inline execution fills](../examples/sequence-inline-execution-paints.ink) · [PlantUML Sequence, Shortcut syntax for activation, deactivation, creation](https://plantuml.com/sequence-diagram) · [PlantUML colors](https://plantuml.com/color)
 
+Write `return Approved` to reply to the message that opened the latest
+execution and close its span. With no active call, `return` replies to
+the most recent message. The caption is optional.
+Run `npm run examples -- sequence-return-directives`.
+[Sequence return directives](../examples/sequence-return-directives.ink) · [PlantUML Sequence, Return](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

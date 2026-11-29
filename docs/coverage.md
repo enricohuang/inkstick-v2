@@ -420,6 +420,8 @@ add a lifecycle to regular arrows and handle externally bound messages.
 open and close the semantic participants' executions in written order.
 [Inline execution fills](../examples/sequence-inline-execution-paints.ink)
 apply named or literal colors to the generated activation span.
+[Sequence return directives](../examples/sequence-return-directives.ink)
+reply to an active call and close its execution in canonical event order.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

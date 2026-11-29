@@ -25,6 +25,7 @@ const participantHead = new RegExp(String.raw`^(?:${participantKindWords})\b`, '
 const sequenceTypeMarker = /^sequence(?=$|\s)/;
 const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
 const creationDirective = /^create(?:\s+|$)/i;
+const returnDirective = /^return(?:\s+(.*))?$/di;
 const lifecycleMessage = /^(create|destroy)\s+/i;
 const creationKind = new RegExp(`^(?:${participantKindWords})\\s+`, 'i');
 const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
@@ -95,6 +96,15 @@ function messageLinkPrefix(line: string) {
 }
 
 type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
+type SourceMessage = Extract<SequenceEventInput, { type: 'message' }>;
+interface MessageOrigin {
+  message: SourceMessage;
+  path: string;
+}
+interface ActiveCall {
+  participant: string;
+  origin?: MessageOrigin;
+}
 interface PendingCreation {
   participant: string;
   location: SourceLocation;
@@ -113,6 +123,12 @@ interface SourceFrame {
 const openFrame = new RegExp(`^(${fragmentOperators.join('|')})(?:\\s+(.*))?$`, 'di');
 const nextOperand = /^else(?:\s+(.*))?$/di;
 const closeFrame = /^end(?:\s+(.*))?$/i;
+
+function replyEndpoint(endpoint: MessageEndpoint): MessageEndpoint {
+  if (typeof endpoint === 'string') return endpoint;
+  const kind = endpoint.kind === 'found' ? 'lost' : endpoint.kind === 'lost' ? 'found' : 'boundary';
+  return { kind, side: endpoint.side };
+}
 
 export function compileSequence(lines: readonly string[]): TextCompilation {
   const nodes: Participant[] = [];
@@ -194,6 +210,16 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   let view: SequenceView | undefined;
   let stereotypePosition: { value: 'top' | 'bottom'; at: SourceLocation } | undefined;
   let previousMessageParticipants: string[] = [];
+  let lastMessage: MessageOrigin | undefined;
+  let activeCalls: ActiveCall[] = [];
+  const rememberMessage = (message: SourceMessage, path: string) => {
+    lastMessage = { message, path };
+    // PlantUML “Notes on messages” uses semantic endpoint order and
+    // retains the last message through page and operand boundaries.
+    // https://plantuml.com/sequence-diagram
+    previousMessageParticipants = [message.from, message.to].filter((endpoint, index): endpoint is string =>
+      typeof endpoint === 'string' && (index === 0 || endpoint !== message.from));
+  };
   let interactionAnchor = false;
   let hasDestruction = false;
   let hasCreation = false;
@@ -575,6 +601,40 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         recordPresentation(location);
         continue;
       }
+      const reply = returnDirective.exec(line);
+      if (reply) {
+        // PlantUML Sequence, “Return”. A call remembers the message
+        // that opened its execution, even if a later message intervenes.
+        // UML 2.5.1 §17.4.4.1 denotes the return as a reply Message.
+        // https://plantuml.com/sequence-diagram
+        const active = activeCalls.at(-1);
+        const call = active ? active.origin : lastMessage;
+        if (!call) return fail('return needs a preceding message or an active call context.',
+          'Send a message first. With an active execution, return uses its call; otherwise it reverses the latest message.');
+        if (pendingCreation) return fail('The pending creation needs its first receiving message before return.',
+          `Send a message to ${pendingCreation.participant}.`);
+        const caption = reply[1] === undefined ? undefined : readInlineDisplay(reply[1], at(reply.indices![1]![0]));
+        const message: SourceMessage = {
+          type: 'message', from: replyEndpoint(call.message.to), to: replyEndpoint(call.message.from),
+          kind: 'reply', label: caption?.text ?? '',
+          ...(call.message.selfLoopSide && { selfLoopSide: call.message.selfLoopSide }),
+        };
+        const path = append(message, location);
+        const loopAt = sourceMap[`${call.path}.selfLoopSide`];
+        if (loopAt) sourceMap[`${path}.selfLoopSide`] = loopAt;
+        if (caption) mapInlineDisplay(sourceMap, `${path}.label`, caption);
+        if (active) {
+          activeCalls.pop();
+          const participant = typeof message.from === 'string' ? message.from : active.participant;
+          if (activeExecutions.has(participant)) {
+            updateExecution(participant, -1);
+            append({ type: 'deactivate', participant }, location);
+          }
+        }
+        rememberMessage(message, path);
+        interactionAnchor = true;
+        continue;
+      }
       const creation = creationDirective.exec(line);
       if (creation) {
         const head = creation[0].length;
@@ -613,6 +673,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           : participant === target.name ? undefined : target.name;
         add(participant, point, { label: caption });
         const depth = activeExecutions.get(participant) ?? 0;
+        if (type === 'deactivate') activeCalls.pop();
         if (type === 'deactivate' && !depth) {
           sourceWarnings.push(withSourceContext({
             severity: 'warning', code: 'sequence-execution-noop', path: '$', location,
@@ -622,8 +683,12 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           continue;
         }
         const delta = type === 'destroy' ? -depth : type === 'activate' ? 1 : -1;
-        if (type === 'destroy') hasDestruction = true;
+        if (type === 'destroy') {
+          hasDestruction = true;
+          activeCalls = activeCalls.filter(call => call.participant !== participant);
+        }
         updateExecution(participant, delta);
+        if (type === 'activate') activeCalls.push({ participant, origin: lastMessage });
         const path = append(paint ? { type: 'activate', participant, style: { background: paint.color, fill: 'solid' } }
           : { type, participant }, location);
         sourceMap[path + '.participant'] = point;
@@ -871,17 +936,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         // A destruction ends every execution on that Lifeline.
         // OMG UML 2.5.1 §§17.4.3.4 and 17.4.4.2.
         activeExecutions.delete(destroyed);
+        activeCalls = activeCalls.filter(call => call.participant !== destroyed);
         for (const frame of frames) frame.executions.delete(destroyed);
       }
-      // PlantUML Sequence, “Notes on messages”. A side note without an
-      // explicit target follows the last authored message through page
-      // and operand boundaries. Use sender/receiver order and keep only
-      // the actual Lifelines for self, found and lost messages.
-      // https://plantuml.com/sequence-diagram
-      previousMessageParticipants = [from, to].filter((endpoint, index): endpoint is string =>
-        typeof endpoint === 'string' && (index === 0 || endpoint !== from));
       interactionAnchor = true;
-      const key = append({
+      const message: SourceMessage = {
         type: 'message', from, to,
         // Inkstick lifecycle prefixes select the canonical message kind.
         // OMG UML 2.5.1 §17.4.4.1 puts the occurrence at the receiver.
@@ -893,7 +952,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         ...(messageLink && { link: messageLink.link }),
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
         ...(alignment && { style: { text: { alignment: alignment.value } } }),
-      }, location);
+      };
+      const key = append(message, location);
+      rememberMessage(message, key);
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
       if (leftLoop) sourceMap[`${key}.selfLoopSide`] = messageAt(arrowColumns![0]);
@@ -915,6 +976,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           sourceMap[`${path}.from`] = sourceMap[`${key}.from`]!;
           sourceMap[`${path}.to`] = sourceMap[`${key}.to`]!;
           sourceMap[`${path}.shortcuts`] = shortcutAt;
+          if (leftLoop) sourceMap[`${path}.selfLoopSide`] = sourceMap[`${key}.selfLoopSide`]!;
           if (messageLink) sourceMap[`${path}.link`] = messageLink.location;
           if (style && paintColumns) sourceMap[`${path}.style.background`] = messageAt(paintColumns[0]);
           return path;
@@ -931,6 +993,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           const main = activate ? to : from;
           const participant = typeof main === 'string' ? main : activate ? from : to;
           if (typeof participant !== 'string') continue;
+          if (!activate) activeCalls.pop();
           if (!activate && !activeExecutions.has(participant)) {
             sourceWarnings.push(withSourceContext({
               severity: 'warning', code: 'sequence-execution-noop', path: '$', location: shortcutAt,
@@ -940,6 +1003,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
             continue;
           }
           updateExecution(participant, activate ? 1 : -1);
+          if (activate) activeCalls.push({ participant, origin: lastMessage });
           appendShortcut(action, participant);
         }
       }
