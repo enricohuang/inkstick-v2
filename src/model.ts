@@ -528,7 +528,7 @@ const sequenceDeactivate = z.strictObject({ type: z.literal('deactivate'), parti
 const sequenceSpace = z.strictObject({
   type: z.literal('space'), height: z.number().int().min(0).max(10000), point: SequenceAnchorNameSchema.optional(),
 });
-const sequenceDelay = z.strictObject({ type: z.literal('delay'), label: text });
+const sequenceDelay = z.strictObject({ type: z.literal('delay'), label: text, style: StyleSchema.optional() });
 const sequenceCounter = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const sequenceCounterStart = z.union([
   sequenceCounter,

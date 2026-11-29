@@ -281,8 +281,8 @@ export class SequenceBuilder {
     return this;
   }
 
-  delay(label = '…'): this {
-    this.data.events.push({ type: 'delay', label });
+  delay(label = '…', style?: Style): this {
+    this.data.events.push({ type: 'delay', label, ...(style && { style }) });
     return this;
   }
 

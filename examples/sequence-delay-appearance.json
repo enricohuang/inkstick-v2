@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 47,
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Check the reference number" },
+    {
+      "type": "delay",
+      "label": "Wait for authorization\nRetain the signed copy",
+      "style": {
+        "color": "#286580", "width": 3, "dash": [7, 2, 4, 1],
+        "text": { "font": "mono", "size": 22, "alignment": "left", "weight": 700, "color": "#163e61" }
+      }
+    },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the filing date" }
+  ]
+}

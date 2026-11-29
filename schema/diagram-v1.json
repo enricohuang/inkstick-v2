@@ -6494,6 +6494,9 @@
             "label": {
               "type": "string",
               "maxLength": 8000
+            },
+            "style": {
+              "$ref": "#/$defs/Style"
             }
           },
           "required": [

@@ -1,4 +1,4 @@
-import type { BackgroundPaint, TextStyle } from '../model.js';
+import type { BackgroundPaint, TextColor, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import type { DrawingSurface } from './canvas.js';
 import { styledCaption, wrapStyledCaption } from './rich-layout.js';
@@ -35,14 +35,16 @@ export function measureStyledCaption(
 export function drawStyledCaption(
   canvas: DrawingSurface, row: StyledCaptionRow, left: number, right: number, top: number,
   alignment: 'left' | 'center' | 'right', background?: BackgroundPaint,
+  ink: { color?: TextColor; halo?: BackgroundPaint | true } = {},
 ): void {
   const { text, underline, italic, structured, appearance } = row;
   const align = appearance?.style.alignment ?? alignment;
   const x = align === 'left' ? left : align === 'right' ? right : (left + right) / 2;
-  const color = appearance?.style.color;
+  const color = appearance?.style.color ?? ink.color;
   canvas.text(text, x, top, appearance?.size, align, {
-    italic, underline, structured, typography: appearance?.typography,
+    italic, underline, structured, typography: appearance?.typography ?? (ink.color === undefined ? undefined : {}),
     wrapWidth: structured ? appearance?.style.wrapWidth : undefined,
+    halo: ink.halo,
     ...(color !== undefined && { textPaint: { color, background, contrastBackground: appearance?.style.contrastBackground } }),
   });
 }

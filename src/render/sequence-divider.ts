@@ -3,12 +3,11 @@ import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import { orderedDiagramRules } from './page-style.js';
+import { measureSequenceCaption } from './sequence-caption.js';
 import { sequenceMutedInk } from './sequence-palette.js';
 import { mergeStyles } from './style-merge.js';
-import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
-import {
-  captionRowsHeight, LINE_HEIGHT, measureCaptionRows, type TextMetrics,
-} from './text.js';
+import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
+import { captionRowsHeight, LINE_HEIGHT, type TextMetrics } from './text.js';
 
 type Divider = Extract<SequenceEvent, { type: 'divider' }>;
 interface DividerDefaults {
@@ -67,14 +66,7 @@ const dividerFont = 15;
 export function measureSequenceDivider(
   event: Divider, y: number, width: number, text: TextMetrics, label = event.label,
 ): SequenceDividerRow {
-  const appearance = event.style?.text;
-  // Wrapping, the badge and its glyphs use the same face. A zero width
-  // lifts the width constraint while retaining normal caption spacing.
-  const captions = appearance && !text.terminal
-    ? measureStyledCaption(label, width - 140, text, {
-      size: dividerFont, ...appearance, ...(appearance.wrapWidth === 0 && { wrapWidth: Infinity }),
-    }, {})
-    : measureCaptionRows(label, width - 140, text, dividerFont);
+  const captions = measureSequenceCaption(label, width - 140, text, dividerFont, event.style?.text);
   const measured = Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, dividerFont))) + 12;
   return {
     event, y, captions, lines: captions.map(row => row.text),

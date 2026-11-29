@@ -439,6 +439,8 @@ independent defaults to the rails, caption, badge and band.
 lower `separator` CSS and `SequenceDivider` aliases to the same rules.
 [Sequence delays](../examples/sequence-delays.json) reserve measured
 caption rows and dotted Lifeline intervals across logical pages.
+[Delay appearance](../examples/sequence-delay-appearance.json) chooses
+caption typography separately from the stroke used during the pause.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

@@ -301,6 +301,9 @@ export class Canvas {
       ...(style?.width !== undefined && { strokeWidth: style.width }),
     });
     if (style?.dash) draw.strokeLineDash = lineDash;
+    // The backend can adjust the default pen for dashed lines. Keep an
+    // explicit width in drawing units, as for the document outline.
+    if (style?.width !== undefined) draw.strokeWidth = style.width;
     this.draw(this.generator.linearPath(vertices, draw));
   }
 

@@ -911,6 +911,11 @@ open executions and message numbering continue across the pause.
 Run `npm run examples -- sequence-delays`.
 [Sequence delays](../examples/sequence-delays.json) · [PlantUML Sequence delay notation](https://plantuml.com/sequence-diagram)
 
+Use a delay's `style` for the paused Lifeline strokes and `style.text`
+for caption typography. Conditional caption color follows the page.
+Run `npm run examples -- sequence-delay-appearance`.
+[Sequence delay appearance](../examples/sequence-delay-appearance.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
