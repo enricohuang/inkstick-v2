@@ -676,6 +676,12 @@ Each nested activation can choose a different fill. Run
 `npm run examples -- sequence-execution-color-source`.
 [Compact execution colors](../examples/sequence-execution-color-source.ink) · [PlantUML choosing colors](https://plantuml.com/color)
 
+Use `destroy ID` after an interaction row to end the participant's
+Lifeline and any open execution at that point. A later message on the
+same axis selects a display lifetime and produces a validation warning.
+Run `npm run examples -- sequence-destroy-source`.
+[Compact Lifeline destruction](../examples/sequence-destroy-source.ink) · [PlantUML Lifeline Destruction](https://plantuml.com/sequence-diagram) · [OMG UML 2.5.1 §17.4.4.2](https://www.omg.org/spec/UML/2.5.1)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to

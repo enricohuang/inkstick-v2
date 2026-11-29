@@ -253,6 +253,8 @@ that carry across a fragment operand.
 retain each opening event's fill, outline and dash on the selected pages.
 [Compact execution colors](../examples/sequence-execution-color-source.ink)
 accept named and hexadecimal colors on the opening `activate` statement.
+[Compact Lifeline destruction](../examples/sequence-destroy-source.ink)
+ends executions and the participant's axis at an authored interaction row.
 
 A categorical Timing track can contain explicit gaps and hidden spans.
 Gaps preserve the authored time range with a dashed trace. Hidden spans

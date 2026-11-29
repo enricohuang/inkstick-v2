@@ -9,15 +9,16 @@ import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote } from './model.js';
+import { fragmentOperators, SequenceSchema, type Hyperlink, type MessageEndpoint, type Participant, type SequenceEventInput, type SequenceNote } from './model.js';
+import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
-import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
+import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
 import { padHyperlinkClause, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
 const participantHead = /^(?:participant|actor)\b/i;
-const executionDirective = /^(activate|deactivate)(?:\s+|$)/i;
+const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 const declaration = new RegExp(`^(?<kind>participant|actor)\\s+` +
   `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)$`, 'id');
@@ -80,7 +81,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     if (header && 'participants' in header)
       for (const participant of header.participants)
         if (validIdentifier.test(participant.name)) reservedIds.add(participant.name);
-    const execution = !send && executionDirective.exec(line);
+    const execution = !send && lifelineDirective.exec(line);
     if (execution) {
       const participant = readSequenceParticipant(line, execution[0].length, true);
       if ('name' in participant && validIdentifier.test(participant.name)) reservedIds.add(participant.name);
@@ -121,6 +122,8 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   let opening: number | undefined;
   let closing: number | undefined;
   let previousMessageParticipants: string[] = [];
+  let interactionAnchor = false;
+  let hasDestruction = false;
   const activeExecutions = new Map<string, number>();
   const endOperandExecutions = (frame: SourceFrame) => {
     if (!frame.executions.size) return;
@@ -318,9 +321,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
 
     if (!match) {
-      const execution = executionDirective.exec(line);
+      const execution = lifelineDirective.exec(line);
       if (execution) {
-        const type = execution[1]!.toLowerCase() as 'activate' | 'deactivate';
+        const type = execution[1]!.toLowerCase() as 'activate' | 'deactivate' | 'destroy';
         const target = readSequenceParticipant(line, execution[0].length, true);
         if ('message' in target) return fail(target.message, target.hint, { location: at(target.column) });
         const paintColumn = line.length - line.slice(target.end).trimStart().length;
@@ -329,6 +332,13 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const tail = line.slice(paint?.end ?? paintColumn).trimStart();
         if (tail) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
           'Remove trailing fields; this statement only accepts the documented syntax.', { location: at(line.length - tail.length) });
+        // PlantUML places an explicit destruction at an existing row
+        // anchor. Either execution command establishes one, including a
+        // closing directive whose execution effect is a no-op.
+        // https://plantuml.com/sequence-diagram
+        if (type === 'destroy' && !interactionAnchor) return fail('Source destruction needs a preceding interaction anchor.',
+          'Place a message, execution, divider or group before destroy. JSON/builders can represent direct lifeline termination.');
+        interactionAnchor = true;
         const participant = participantId(target.name);
         const point = at(target.column);
         const caption = target.quoted ? readInlineDisplay(target.token, point, true).text
@@ -343,8 +353,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           }, lines));
           continue;
         }
-        const delta = type === 'activate' ? 1 : -1;
-        activeExecutions.set(participant, depth + delta);
+        const delta = type === 'destroy' ? -depth : type === 'activate' ? 1 : -1;
+        if (type === 'destroy') hasDestruction = true;
+        if (depth + delta) activeExecutions.set(participant, depth + delta);
+        else activeExecutions.delete(participant);
         for (const frame of frames) {
           const balance = (frame.executions.get(participant) ?? 0) + delta;
           if (balance) frame.executions.set(participant, balance);
@@ -434,6 +446,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         if (frames.length >= 20) return fail('Combined fragments may nest at most 20 levels.',
           'Close a combined fragment before opening another.');
         const operator = open[1]!.toLowerCase() as Fragment['operator'];
+        interactionAnchor = true;
         const caption = open[2] && readInlineDisplay(open[2], {
           ...location, column: location.column + open.indices![2]![0],
         });
@@ -532,6 +545,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       // https://plantuml.com/sequence-diagram
       previousMessageParticipants = [from, to].filter((endpoint, index): endpoint is string =>
         typeof endpoint === 'string' && (index === 0 || endpoint !== from));
+      interactionAnchor = true;
       const key = append({
         type: 'message', from, to,
         label: messageLabel?.text ?? '', kind: async ? 'async' : dashed ? 'reply' : 'sync',
@@ -617,12 +631,23 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     else if (presentation && !ignoreNewpages && !mainframe.fields.mainframe && !hasDocumentAnnotations(annotations.fields))
       sourceMap.emptyView = presentation;
   }
-  return {
-    ok: true, input: { version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,
-      ...(umlVersion !== undefined && { umlVersion }),
-      ...(sourceMap.emptyView && { emptyView: true }),
-      ...(sourceMap.executionOrder && { executionOrder: 'display' }),
-    },
-    sourceMap, diagnostics, sourceStyleFamily: 'sequence',
+  const input: Extract<TextDiagramInput, { type: 'sequence' }> = {
+    version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,
+    ...(umlVersion !== undefined && { umlVersion }),
+    ...(sourceMap.emptyView && { emptyView: true }),
+    ...(sourceMap.executionOrder && { executionOrder: 'display' }),
   };
+  if (hasDestruction) {
+    // UML 2.5.1 §17.4.4.2 makes destruction terminal for a strict
+    // Lifeline. Reuse the canonical branch analysis before choosing a
+    // displayed axis so a surviving alternative retains its lifetime.
+    const canonical = SequenceSchema.safeParse(input);
+    const invalid = canonical.success && resolveSequenceLifetimes(canonical.data).diagnostics.find(
+      row => row.severity === 'error' && row.code === 'destroyed-lifeline');
+    if (invalid) {
+      input.lifetimePolicy = 'display';
+      sourceMap.lifetimePolicy = sourceMap[invalid.path] ?? sourceMap.$!;
+    }
+  }
+  return { ok: true, input, sourceMap, diagnostics, sourceStyleFamily: 'sequence' };
 }
