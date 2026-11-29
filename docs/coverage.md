@@ -489,6 +489,8 @@ apply the final response setting to reversed messages and their compact returns.
 places each measured caption relative to the shaft and aligns its lines separately.
 [Sequence caption alignment default](../examples/sequence-caption-alignment-default.json)
 sets shared physical or end-relative placement with per-message overrides.
+[Sequence message style rules](../examples/sequence-message-rules.json)
+resolve rules for placement, measured typography and scalar shaft paint.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

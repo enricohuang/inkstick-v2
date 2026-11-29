@@ -1,4 +1,4 @@
-import type { Participant, SequenceDuration, StrokeStyle, Style, StyleRule, StyleSelector, TextStyle } from '../model.js';
+import type { Participant, SequenceDiagram, SequenceDuration, SequenceEvent, StrokeStyle, Style, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { matchingStyleRules } from './style-matching.js';
 import { mergeStyles } from './style-merge.js';
 
@@ -28,6 +28,27 @@ export function styleSequenceParticipant(participant: Participant, rules: readon
     participant: { ...participant, lifelineStyle, lifelineDelayStyle },
     executionStyle: resolve(['element', 'execution'], participant.executionStyle),
   };
+}
+
+/** PlantUML “Style (or CSS like style)”, Current Working Model. Resolve
+ * message rules once before measuring captions or indexing lifecycle rows.
+ * Interchange retains the authoring model independently of this drawing.
+ * https://plantuml.com/style-evolution */
+export function styleSequenceMessages(diagram: SequenceDiagram, rules: readonly StyleRule[]): SequenceDiagram {
+  const messageRules = rules.filter(rule => rule.selector.target === 'message' || rule.selector.target === 'element');
+  if (!messageRules.length) return diagram;
+  function project(events: readonly SequenceEvent[]): SequenceEvent[] {
+    return events.map(event => {
+      if (event.type === 'message') {
+        const source = matchingStyleRules(messageRules, { id: event.id, kind: event.kind });
+        if (source.length) return { ...event, style: mergeStyles([...source.map(rule => rule.style), event.style]) };
+      }
+      if (event.type === 'group') return { ...event, events: project(event.events) };
+      if (event.type === 'fragment') return { ...event, operands: event.operands.map(operand => ({ ...operand, events: project(operand.events) })) };
+      return event;
+    });
+  }
+  return { ...diagram, events: project(diagram.events) };
 }
 
 export function sequenceDelayCaptionStyle(rules: readonly StyleRule[]): TextStyle | undefined {

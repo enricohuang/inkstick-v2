@@ -1066,6 +1066,13 @@ caption placement. An individual message’s placement or text alignment
 takes priority. Run `npm run examples -- sequence-caption-alignment-default`.
 [Sequence caption alignment default](../examples/sequence-caption-alignment-default.json)
 
+A `styleRules` entry with `target: "message"` can select a message by
+kind, ID or diagram. Set `style.messageLabelAlignment` for block placement
+and `style.text` for typography. Message rules also set scalar shaft paint.
+Match rules before measuring the caption, then apply the message’s inline style.
+Run `npm run examples -- sequence-message-rules`.
+[Sequence message style rules](../examples/sequence-message-rules.json) · [PlantUML style cascade](https://plantuml.com/style-evolution)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

@@ -22,7 +22,7 @@ import { measureSequenceCaption, sequenceMessageCaptionPlacement, sequenceMessag
 import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
 import { drawSequenceArrow, sequenceArrowEnds } from './sequence-arrows.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
-import { sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceParticipant } from './sequence-style-rules.js';
+import { sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceMessages, styleSequenceParticipant } from './sequence-style-rules.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { mergeStyles } from './style-merge.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
@@ -177,7 +177,9 @@ function* rowsIn(events: readonly SequenceEvent[]): Generator<Message | Sequence
   }
 }
 
-export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLayout {
+export function placeSequence(source: SequenceDiagram, text: TextMetrics): SequenceLayout {
+  const rules = orderedDiagramRules(source);
+  const diagram = styleSequenceMessages(source, rules);
   const visible = visibleSequenceParticipants(diagram);
   if (visible.length === 0) {
     if (diagram.mainframe) {
@@ -203,7 +205,6 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const participants = visible.some(participant => participant.order !== undefined)
     ? [...visible].sort((first, second) => (first.order ?? 0) - (second.order ?? 0)) : visible;
   const showStereotypes = diagram.view?.stereotypes !== false;
-  const rules = orderedDiagramRules(diagram);
   const projectStyles = Boolean(diagram.styleRules?.length || diagram.participants.some(participant => participant.executionStyle));
   const executionDefaults = new Map<string, Style>();
   const lifelines = participants.map<Lifeline>(authored => {
@@ -958,7 +959,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     // Explicit row alignment retains its own anchor after the block moves.
     // https://plantuml.com/newline
     const opposite = self ? loopX : toX;
-    const placement = event.labelAlignment ?? event.style?.text?.alignment ?? defaultPlacement ?? 'center';
+    const placement = event.labelAlignment ?? event.style?.messageLabelAlignment ?? event.style?.text?.alignment ?? defaultPlacement ?? 'center';
     const side = sequenceMessageCaptionPlacement(placement, fromX, opposite);
     const alignment = event.style?.text?.alignment ?? (placement === 'source' || placement === 'target' ? 'left' : side);
     const spanLeft = Math.min(fromX, opposite) + 8;

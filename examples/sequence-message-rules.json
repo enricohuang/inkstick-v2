@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "messageLabelAlignment": "source",
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "styleRules": [
+    { "selector": { "target": "message", "diagram": "sequence" }, "style": { "color": "#316879", "width": 2.5, "text": { "size": 17 } } },
+    { "selector": { "target": "message", "diagram": "sequence", "kind": "reply" }, "style": { "messageLabelAlignment": "target", "line": "dashed" } },
+    { "selector": { "target": "message", "diagram": "sequence", "id": "filed" }, "style": { "text": { "font": "mono" }, "dash": [6, 3, 2, 1] } }
+  ],
+  "events": [
+    { "type": "message", "id": "request", "from": "Desk", "to": "Tray", "label": "Verify the signed receipt" },
+    { "type": "page-break", "title": "Filing" },
+    { "type": "message", "id": "filed", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Return the archived copy", "labelPosition": "below" }
+  ]
+}
