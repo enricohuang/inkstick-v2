@@ -543,7 +543,7 @@ export const SequencePageBreakSchema = z.strictObject({
 }).meta({ id: 'SequencePageBreak' });
 export type SequencePageBreak = z.infer<typeof SequencePageBreakSchema>;
 export const SequenceDividerOptionsSchema = z.strictObject({
-  style: FrameStyleSchema.optional(), labelStyle: FrameStyleSchema.optional(), bandStyle: FillStyleSchema.optional(),
+  style: StyleSchema.optional(), labelStyle: FrameStyleSchema.optional(), bandStyle: FillStyleSchema.optional(),
 });
 export type SequenceDividerOptions = z.infer<typeof SequenceDividerOptionsSchema>;
 const sequenceDivider = SequenceDividerOptionsSchema.extend({ type: z.literal('divider'), label: text });

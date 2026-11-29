@@ -2,8 +2,9 @@ import type { FrameStyle, SequenceEvent } from '../model.js';
 import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
+import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import {
-  captionRowsHeight, LINE_HEIGHT, measureCaptionRows, type CaptionRow, type TextMetrics,
+  captionRowsHeight, LINE_HEIGHT, measureCaptionRows, type TextMetrics,
 } from './text.js';
 
 type Divider = Extract<SequenceEvent, { type: 'divider' }>;
@@ -11,7 +12,7 @@ export interface SequenceDividerRow {
   event: Divider;
   y: number;
   lines: string[];
-  captions: CaptionRow[];
+  captions: StyledCaptionRow[];
   bounds: { x: number; width: number; height: number };
   index?: number;
   page?: number;
@@ -20,6 +21,7 @@ export interface SequenceDividerRow {
 // Excalidraw's rail uses Open Color 1.9.1 gray 600. See the pinned
 // palette and complete license in third_party/open-color.
 const railColor = { inkstick: '#768295', excalidraw: '#868e96' } as const;
+const dividerFont = 15;
 
 /** PlantUML Sequence, “Divider or separator”. The rails span the
  * measured body, and only the badge wraps around the caption.
@@ -27,8 +29,15 @@ const railColor = { inkstick: '#768295', excalidraw: '#868e96' } as const;
 export function measureSequenceDivider(
   event: Divider, y: number, width: number, text: TextMetrics, label = event.label,
 ): SequenceDividerRow {
-  const captions = measureCaptionRows(label, width - 140, text, 15);
-  const measured = Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, 15))) + 12;
+  const appearance = event.style?.text;
+  // Wrapping, the badge and its glyphs use the same face. A zero width
+  // lifts the width constraint while retaining normal caption spacing.
+  const captions = appearance && !text.terminal
+    ? measureStyledCaption(label, width - 140, text, {
+      size: dividerFont, ...appearance, ...(appearance.wrapWidth === 0 && { wrapWidth: Infinity }),
+    }, {})
+    : measureCaptionRows(label, width - 140, text, dividerFont);
+  const measured = Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, dividerFont))) + 12;
   return {
     event, y, captions, lines: captions.map(row => row.text),
     bounds: { x: (width - measured) / 2, width: measured, height: captionRowsHeight(captions) },
@@ -56,17 +65,24 @@ export function drawSequenceDivider(
       }
     }
     const badge: FrameStyle = { color: 'gray', fill: 'solid' };
+    const background = documentFramePaint(badge, false, renderer).fill;
     if (bounds.height > 0) {
       if (labelStyle) {
-        const background = documentFramePaint(badge, false, renderer).fill;
         canvas.rectangle(bounds.x, y - 3, bounds.width, bounds.height, key + ':badge', false, { ...badge, background, ...labelStyle });
       } else {
         canvas.roundedRectangle(bounds.x, y - 3, bounds.width, bounds.height, 4, key + ':badge', { ...badge, width: 0 });
       }
     }
     let top = y;
+    const surface = labelStyle?.background ?? background;
     for (const caption of captions) {
-      canvas.text(caption.text, width / 2, top, 15, 'center', { structured: caption.structured });
+      canvas.withLinkSurface(surface, () => {
+        if (caption.appearance) {
+          drawStyledCaption(canvas, caption, bounds.x + 6, bounds.x + bounds.width - 6, top, 'center', surface);
+        } else {
+          canvas.text(caption.text, width / 2, top, dividerFont, 'center', { structured: caption.structured });
+        }
+      });
       top += caption.height ?? LINE_HEIGHT;
     }
   });

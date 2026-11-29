@@ -6561,7 +6561,7 @@
           "type": "object",
           "properties": {
             "style": {
-              "$ref": "#/$defs/FrameStyle"
+              "$ref": "#/$defs/Style"
             },
             "labelStyle": {
               "$ref": "#/$defs/FrameStyle"

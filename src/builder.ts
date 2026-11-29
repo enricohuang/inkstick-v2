@@ -274,9 +274,9 @@ export class SequenceBuilder {
     return this;
   }
 
-  divider(label: string, paint?: FrameStyle | SequenceDividerOptions): this {
-    const options = paint && ('style' in paint || 'labelStyle' in paint || 'bandStyle' in paint)
-      ? paint : paint && { style: paint as FrameStyle };
+  divider(label: string, appearance?: Style | SequenceDividerOptions): this {
+    const options = appearance && ('style' in appearance || 'labelStyle' in appearance || 'bandStyle' in appearance)
+      ? appearance : appearance && { style: appearance as Style };
     this.data.events.push({ type: 'divider', label, ...options });
     return this;
   }

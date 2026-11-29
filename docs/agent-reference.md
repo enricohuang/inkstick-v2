@@ -883,6 +883,13 @@ inside a caption. Quotes and brackets stay in the caption. Run
 `npm run examples -- sequence-dividers-source`.
 [Compact Sequence dividers](../examples/sequence-dividers-source.ink) · [PlantUML Sequence divider syntax](https://plantuml.com/sequence-diagram)
 
+Set `style.text` to choose a divider caption's size, face, emphasis,
+wrap width, alignment or color. The caption box follows the measured
+text. Conditional color uses the badge background by default. Compact
+captions can use `\l` and `\r` for line breaks that align the whole
+caption. Run `npm run examples -- sequence-divider-typography`.
+[Sequence divider typography](../examples/sequence-divider-typography.json) · [PlantUML display controls](https://plantuml.com/newline)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

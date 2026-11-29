@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 41,
+  "textFormat": "creole",
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Verify the receipt" },
+    {
+      "type": "divider",
+      "label": "Archive signed receipts\nRecord the filing date",
+      "style": {
+        "text": {
+          "font": "mono", "size": 22, "weight": 700, "alignment": "left",
+          "color": { "kind": "conditional-color", "light": "#164469", "dark": "#ffeeac" }
+        }
+      },
+      "labelStyle": { "background": "#101522", "width": 0 }
+    },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the archive number" },
+    {
+      "type": "divider",
+      "label": "Return the <size:25>original</size>",
+      "style": { "text": { "size": 16, "italic": true, "color": "#164469" } }
+    },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Confirm custody" }
+  ]
+}

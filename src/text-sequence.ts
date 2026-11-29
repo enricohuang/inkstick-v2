@@ -931,8 +931,12 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         // https://plantuml.com/sequence-diagram
         const rawLabel = line.slice(2, -2);
         const caption = readInlineDisplay(rawLabel.trim(), at(2 + rawLabel.length - rawLabel.trimStart().length));
-        const path = append({ type: 'divider', label: caption.text }, location);
+        const alignment = caption.alignment;
+        const path = append({ type: 'divider', label: caption.text,
+          ...(alignment && { style: { text: { alignment: alignment.value } } }),
+        }, location);
         mapSequenceDisplay(sourceMap, path + '.label', caption);
+        if (alignment) sourceMap[path + '.style.text.alignment'] = alignment.location;
         interactionAnchor = true;
         continue;
       }
