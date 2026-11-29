@@ -49,6 +49,10 @@ export function measureSequenceBlockFrame(
   };
 }
 
+export function measureSequenceGuard(label: string | undefined, width: number, text: TextMetrics) {
+  return label ? measureCaptionRows('[' + label + ']', Math.max(40, width), text, headerFont, undefined, false) : [];
+}
+
 /** PlantUML “Newline” aligns the full guard caption. Derive the text
  * anchor once so the visible rows and the dashed Lifeline exclusions
  * use the same bounds. https://plantuml.com/newline */

@@ -13,7 +13,7 @@ import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPalette } from './sequence-participant-head.js';
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
-import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
+import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
@@ -388,7 +388,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     }
     if (lifecycle === 'destroy') destroy(event, receiver, receiveY);
   };
-  const place = (events: readonly SequenceEvent[], depth: number) => {
+  const place = (events: readonly SequenceEvent[], depth: number, owner?: SequenceFrame) => {
     for (const event of events) {
       switch (event.type) {
         case 'message': {
@@ -527,12 +527,39 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           const group = measureSequenceBlockFrame(partition ? 'partition' : 'group', label, secondary, x, y, span, text);
           if (paged) Object.assign(group, { startPage: page, index: frames.length });
           frames.push(group);
+          if (event.events.some(member => member.type === 'section')) group.guards.push({
+            y: y + group.headerHeight, start: y, end: y, lines: [], divider: false,
+            ...(paged && { startPage: page, index: 0 }),
+          });
           y += group.headerHeight + LINE_HEIGHT + 16;
-          place(event.events, depth + 1);
+          place(event.events, depth + 1, group);
           y += 12;
           group.height = y - group.y;
+          const finalSection = group.guards.at(-1);
+          if (finalSection) {
+            finalSection.end = y;
+            if (paged) finalSection.endPage = page;
+          }
           if (paged) group.endPage = page;
           y += LINE_HEIGHT + 16;
+          break;
+        }
+        case 'section': {
+          if (!owner) break;
+          // PlantUML 1.2026.8 draws an else inside a visual group as a
+          // separator. The surrounding event order keeps the activation
+          // and numbering cursors continuous across that divider.
+          // https://plantuml.com/sequence-diagram
+          const captions = measureSequenceGuard(numberedCaptions.get(event) ?? event.label, width - 118, text);
+          const start = y - 6;
+          const previous = owner.guards.at(-1)!;
+          previous.end = start;
+          if (paged) previous.endPage = page;
+          owner.guards.push({
+            y, start, end: y, lines: captions.map(row => row.text), divider: true,
+            ...(paged && { startPage: page, index: owner.guards.length }),
+          });
+          y += captionRowsHeight(captions) + LINE_HEIGHT + 16;
           break;
         }
         case 'fragment': {
@@ -554,8 +581,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
             restore();
             const executionOffset = executions.length;
             const guard = numberedGuards.get(operand) ?? operand.guard;
-            const captions = guard ? measureCaptionRows('[' + guard + ']', Math.max(40, nested.width - 48),
-              text, messageFont, undefined, false) : [];
+            const captions = measureSequenceGuard(guard, nested.width - 48, text);
             const lines = captions.map(row => row.text);
             const alignment = operand.style?.text?.alignment;
             const start = operandIndex === 0 ? nested.y : y - 6;

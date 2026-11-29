@@ -507,7 +507,7 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
         'Use a message between different participants to display a receiving-end shift.', 'warning');
     }
   };
-  const walk = (events: readonly SequenceEvent[], path: string, depth: number): void => {
+  const walk = (events: readonly SequenceEvent[], path: string, depth: number, visualGroup = false): void => {
     if (depth > 20) {
       add('fragment-depth', path, 'Use at most 20 nested fragments.');
       return;
@@ -548,7 +548,10 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
             add('sequence-note-alignment', eventPath, 'An aligned note must immediately follow another note.');
         }
       }
-      if (event.type === 'group') walk(event.events, eventPath + '.events', depth + 1);
+      if (event.type === 'section' && !visualGroup)
+        add('sequence-section-context', eventPath, 'A visual section separator must belong directly to a group or partition.',
+          'Place it inside a visual group; combined fragments use their own operands.');
+      if (event.type === 'group') walk(event.events, eventPath + '.events', depth + 1, true);
       else if (event.type === 'fragment') {
         // UML 2.5.1 §17.12.3.7, CombinedFragment::opt_loop_break_neg.
         if (!backend.profile.capabilities.combinedFragments)

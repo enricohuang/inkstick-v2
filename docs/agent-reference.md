@@ -816,6 +816,13 @@ heading. Nested partitions keep their source order and participant
 identities. Run `npm run examples -- sequence-partitions-source`.
 [Compact Sequence partitions](../examples/sequence-partitions-source.ink) · [PlantUML Sequence partition syntax](https://plantuml.com/sequence-diagram)
 
+Put a `section` event directly in a group or partition to mark the
+next part of its ordered body. The builder accepts `.section(label)`.
+Use an empty label for a plain divider. An active execution and the
+message counter both continue across it.
+Run `npm run examples -- sequence-sections`.
+[Ordered Sequence sections](../examples/sequence-sections.json) · [PlantUML Sequence, Grouping message](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

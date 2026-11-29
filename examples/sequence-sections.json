@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 7 },
+    {
+      "type": "group",
+      "notation": "partition",
+      "label": "Receipt verification",
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Request signed receipt" },
+        { "type": "activate", "participant": "Tray" },
+        { "type": "section", "label": "Store the signed copy" },
+        { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the signature" },
+        { "type": "deactivate", "participant": "Tray" },
+        { "type": "section", "label": "" },
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Record approval" }
+      ]
+    }
+  ]
+}

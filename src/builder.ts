@@ -274,6 +274,11 @@ export class SequenceBuilder {
     return this;
   }
 
+  section(label = ''): this {
+    this.data.events.push({ type: 'section', label });
+    return this;
+  }
+
   partition(label: string, build: (builder: SequenceBuilder) => void, options: SequenceGroupOptions = {}): this {
     return this.group(label, build, { ...options, notation: 'partition' });
   }
