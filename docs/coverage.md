@@ -273,6 +273,9 @@ measure their rendered captions in headers and footboxes with view placement con
 paint a colored one-character marker beside the caption in each header and footbox.
 [Compact participant spots](../examples/sequence-participant-spots-source.ink)
 read the marker and its color from a stereotype group's opening prefix.
+[Class](../examples/class-stereotype-delimiters.json) and
+[Sequence](../examples/sequence-stereotype-delimiters.json) captions take
+a diagram-wide default delimiter and can specify individual overrides.
 [Compact participant stereotypes](../examples/sequence-participant-stereotypes-source.ink)
 read ordered `<<name>>` caption groups before rank and owner links.
 [Compact stereotype view controls](../examples/sequence-stereotype-controls-source.ink)

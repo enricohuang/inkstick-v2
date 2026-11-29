@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "type": "class",
+  "stereotypeDelimiters": "angle",
+  "nodes": [
+    {
+      "id": "Shipment", "kind": "class", "label": "Shipment record",
+      "stereotypes": [
+        "ledger",
+        { "name": "dataOrigin", "label": "warehouse source" },
+        { "name": "audited", "delimiters": "guillemet" },
+        { "name": "verified", "delimiters": "none" }
+      ]
+    },
+    { "id": "Count", "kind": "datatype", "label": "Quantity count" },
+    { "id": "Register", "kind": "class", "label": "Warehouse register", "stereotype": "gateway" }
+  ],
+  "edges": [
+    { "from": "Register", "to": "Shipment", "kind": "association", "label": "«retains»" },
+    { "from": "Shipment", "to": "Count", "kind": "dependency", "label": "reports" }
+  ]
+}

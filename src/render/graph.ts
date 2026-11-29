@@ -116,21 +116,21 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;
     const suffix = node.templateParameters && templateDisplay === 'inline' ? '<' + templateCaption(node) + '>' : '';
     const caption = (node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label) + suffix;
-    const explicitLabels = node.stereotypes?.map(formatStereotypeLabel);
+    const explicitLabels = node.stereotypes?.map(value => formatStereotypeLabel(value, diagram.stereotypeDelimiters));
     if (interfaceSymbol(node)) return measureInterfaceSymbol(node, caption, text, explicitLabels);
     // UML 2.5.1 §9.8.4 uses an underlined instance heading. Layout still
     // measures the text and keeps the class-like label separate from the ID.
     const keywords: Partial<Record<DiagramNode['kind'], string>> = {
-      interface: '«interface»', enumeration: '«enumeration»', datatype: '«dataType»',
-      stereotype: '«stereotype»', metaclass: '«metaclass»',
-      device: '«device»', 'execution-environment': '«executionEnvironment»', artifact: '«artifact»',
+      interface: 'interface', enumeration: 'enumeration', datatype: 'dataType',
+      stereotype: 'stereotype', metaclass: 'metaclass',
+      device: 'device', 'execution-environment': 'executionEnvironment', artifact: 'artifact',
     };
     const keyword = node.kind === 'datatype' && node.stereotype === 'primitive'
       ? undefined
       : keywords[node.kind];
-    const stereotype = node.stereotype ? `«${node.stereotype}»` : undefined;
     const authoredClassifierLabel = classifierBlockKinds.has(node.kind) && !node.objectNotation && node.stereotype !== undefined;
-    const markers = [...new Set([authoredClassifierLabel ? undefined : keyword, stereotype].filter(value => value !== undefined))];
+    const markers = [...new Set([authoredClassifierLabel ? undefined : keyword, node.stereotype || undefined]
+      .filter(value => value !== undefined))].map(value => formatStereotypeLabel(value, diagram.stereotypeDelimiters));
     const nameStyle = { underline: node.kind === 'object' && !node.objectNotation, italic: node.abstract };
     const heading = (text: string) => ({ text, ...nameStyle });
     const classifier = classifierBlockKinds.has(node.kind);

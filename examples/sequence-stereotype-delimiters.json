@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "stereotypeDelimiters": "angle",
+  "participants": [
+    {
+      "id": "Desk", "label": "Dispatch clerk", "stereotypes": ["sender"],
+      "spot": { "label": "D", "color": "#f2c573" }
+    },
+    {
+      "id": "Register", "label": "Stock register",
+      "stereotypes": ["ledger", { "name": "receiver", "delimiters": "guillemet" }]
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Register", "label": "«request»" },
+    { "type": "page-break", "title": "Receipt recorded" },
+    { "type": "message", "kind": "reply", "from": "Register", "to": "Desk", "label": "Release the shipment receipt" }
+  ]
+}

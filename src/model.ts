@@ -400,6 +400,7 @@ const common = {
   exportOptions: ExportOptionsSchema.optional(),
   pageStyle: PageStyleSchema.optional(),
   styleRules: z.array(StyleRuleSchema).optional(),
+  stereotypeDelimiters: z.enum(['guillemet', 'angle']).optional(),
 };
 
 export const GraphSchema = z.strictObject({

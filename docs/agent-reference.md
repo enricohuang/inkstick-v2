@@ -735,6 +735,12 @@ and omit the caption after the parentheses for a spot alone.
 Run `npm run examples -- sequence-participant-spots-source`.
 [Compact participant spots](../examples/sequence-participant-spots-source.ink) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
 
+Set the diagram's `stereotypeDelimiters` to `"angle"` to display default
+node and participant tags as `<<name>>`. Omit the setting for guillemets.
+An individual tag's `delimiters` can choose its own display. Run
+`npm run examples -- class-stereotype-delimiters sequence-stereotype-delimiters`.
+[Class example](../examples/class-stereotype-delimiters.json) · [Sequence example](../examples/sequence-stereotype-delimiters.json) · [PlantUML Sequence, Stereotypes and Spots](https://plantuml.com/sequence-diagram)
+
 Write `participant Register <<ledger>> <<receiver>>` for stereotype
 captions in compact source. Place the groups before an `order` modifier
 or owner URL. Run `npm run examples -- sequence-participant-stereotypes-source`.

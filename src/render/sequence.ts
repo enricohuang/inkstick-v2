@@ -167,7 +167,9 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     // reserve space in both the linked header and footbox.
     // https://plantuml.com/sequence-diagram
     const stereotypes = showStereotypes
-      ? (participant.stereotypes ?? []).flatMap(value => measureCaptionRows(formatStereotypeLabel(value), spot ? 180 : 210, text, stereotypeSize, undefined, false))
+      ? (participant.stereotypes ?? []).flatMap(value => measureCaptionRows(
+        formatStereotypeLabel(value, diagram.stereotypeDelimiters), spot ? 180 : 210, text, stereotypeSize, undefined, false,
+      ))
       : [];
     const padding = 30 + (spot ? spotCaptionWidth : 0);
     const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + padding),

@@ -147,6 +147,13 @@
             "$ref": "#/$defs/StyleRule"
           }
         },
+        "stereotypeDelimiters": {
+          "type": "string",
+          "enum": [
+            "guillemet",
+            "angle"
+          ]
+        },
         "type": {
           "type": "string",
           "enum": [
@@ -1306,6 +1313,13 @@
             "$ref": "#/$defs/StyleRule"
           }
         },
+        "stereotypeDelimiters": {
+          "type": "string",
+          "enum": [
+            "guillemet",
+            "angle"
+          ]
+        },
         "type": {
           "type": "string",
           "const": "sequence"
@@ -1759,6 +1773,13 @@
           "items": {
             "$ref": "#/$defs/StyleRule"
           }
+        },
+        "stereotypeDelimiters": {
+          "type": "string",
+          "enum": [
+            "guillemet",
+            "angle"
+          ]
         },
         "type": {
           "type": "string",
