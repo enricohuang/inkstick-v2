@@ -11,7 +11,7 @@ type NamedEnd = NonNullable<AssociationEndNotation['source']>;
 const endViews: Readonly<Partial<Record<string, NamedEnd>>> = {
   o: 'aggregation', '*': 'composition', '<|': 'generalization', '|>': 'generalization', '^': 'generalization',
   x: 'non-navigable', '#': 'square', '+': 'encircled-plus', '}': 'crow-foot', '{': 'crow-foot',
-  '@': 'filled-circle', '>>': 'filled-arrow', '<|:': 'dotted-triangle', ':|>': 'dotted-triangle',
+  '@': 'filled-circle', '<<': 'filled-arrow', '>>': 'filled-arrow', '<|:': 'dotted-triangle', ':|>': 'dotted-triangle',
   '<||': 'barred-triangle', '||>': 'barred-triangle', '\\\\': 'half-arrow-clockwise', '//': 'half-arrow-counterclockwise',
 };
 const wholePart = (end: string) => end === 'o' ? 'aggregation' : end === '*' ? 'composition' : undefined;
@@ -24,6 +24,7 @@ interface ClassRelationship {
   dotted: boolean;
   endNotation?: AssociationEndNotation;
   navigation?: DiagramEdge['navigation'];
+  line?: NonNullable<DiagramEdge['style']>['line'];
 }
 
 const descriptionMark = /[~=@/\\]|<<|>>|\|\||:/;
@@ -33,11 +34,12 @@ const descriptionMark = /[~=@/\\]|<<|>>|\|\||:/;
  * A bare dotted directed head or triangle still lowers to a semantic
  * Dependency or Realization through the regular structural path.
  * https://plantuml.com/deployment-diagram */
-export function packageRelationship(arrow: string): ClassRelationship & {
-  line?: 'solid' | 'dashed' | 'dotted' | 'bold';
-} {
-  const parsed = classRelationship(arrow);
+export function packageRelationship(arrow: string, parsed: ClassRelationship): ClassRelationship {
   if (parsed.kind === 'dependency' || parsed.kind === 'realization') return parsed;
+  return writtenRelationship(arrow, parsed);
+}
+
+function writtenRelationship(arrow: string, parsed: ClassRelationship): ClassRelationship {
   const [, left = '', shaft, right = ''] = arrowParts.exec(arrow)!;
   const source = endViews[left], target = endViews[right];
   const sourceOpen = left === '<', targetOpen = right === '>';
@@ -49,6 +51,29 @@ export function packageRelationship(arrow: string): ClassRelationship & {
     ...(source || target ? { endNotation: { ...(source && { source }), ...(target && { target }) } } : {}),
     ...(navigation && { navigation }), ...(line && { line }),
   };
+}
+
+/** PlantUML Deployment “Linking or arrow”, Component “Basic example”
+ * and Use Case “Extension” provide the outer head and shaft spellings.
+ * A Component connection may use a solid Dependency shaft. A simple
+ * Use Case triangle remains inheritance. Deployment triangles and
+ * Deployment or Use Case diamonds show their glyphs at the written end.
+ * https://plantuml.com/deployment-diagram
+ * https://plantuml.com/component-diagram
+ * https://plantuml.com/use-case-diagram */
+export function descriptionRelationship(
+  arrow: string, family: 'component' | 'deployment' | 'use-case', parsed: ClassRelationship,
+): ClassRelationship {
+  if (parsed.kind === 'dependency' || parsed.kind === 'realization') return parsed;
+  const view = writtenRelationship(arrow, parsed);
+  const whole = parsed.kind === 'aggregation' || parsed.kind === 'composition';
+  if (parsed.endNotation || (whole && family !== 'component') ||
+      (family === 'deployment' && parsed.kind === 'generalization')) return { ...view, kind: 'association' };
+  if (parsed.kind === 'directed-association' && family !== 'use-case')
+    return { ...parsed, kind: 'dependency', line: view.line ?? 'solid' };
+  if (parsed.kind === 'association' && family === 'component' && !parsed.navigation)
+    return { ...parsed, kind: 'connector', line: view.line };
+  return { ...parsed, line: view.line };
 }
 
 export function isDescriptionArrow(arrow: string): boolean {

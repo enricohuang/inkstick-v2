@@ -107,6 +107,8 @@ show drawing-only navigation and literal end labels with XMI retention.
 show written end order, layered paint and an explicit dotted Dependency.
 [Package outer endpoint views](../examples/package-outer-views.ink)
 show physical triangles and an independently bold filled arrow.
+[Description outer views](../examples/description-outer-views.ink)
+show named Component endpoints and the solid Dependency source default.
 [Graph named ends](../examples/graph-named-ends.json) show independent
 view markers, endpoint paint and native model preservation.
 [Graph extended ends](../examples/graph-extended-ends.json) show the

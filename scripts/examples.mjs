@@ -152,6 +152,7 @@ const exampleEntries = [
   ['package-view-connections', 'package-view-connections.json'],
   ['package-view-source', 'package-view-source.ink'],
   ['package-outer-views', 'package-outer-views.ink'],
+  ['description-outer-views', 'description-outer-views.ink'],
   ['profile', 'profile.json'],
   ['sequence', 'sequence.ink'],
   ['sequence-actor', 'sequence-actor.ink'],

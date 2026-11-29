@@ -160,6 +160,13 @@ backslashes. Bare dotted triangles retain Realization semantics.
 Run `npm run examples -- package-outer-views`.
 [Package outer endpoint views](../examples/package-outer-views.ink) · [PlantUML description arrow heads](https://plantuml.com/deployment-diagram)
 
+Component, Deployment and Use Case compact source also accept named
+outer heads. A bare `-->` in Component and Deployment source gives a
+Dependency with a solid shaft. A plain triangle in Use Case source
+gives a Generalization. A plain triangle in Deployment source stays on
+the written end as a glyph. Run `npm run examples -- description-outer-views`.
+[Component outer views](../examples/description-outer-views.ink) · [PlantUML Component](https://plantuml.com/component-diagram) · [PlantUML Use Case](https://plantuml.com/use-case-diagram)
+
 Use `endNotation.source` and `endNotation.target` to name endpoint
 glyphs independently. The SDK exports the accepted names as
 `associationEndNotations`. An explicit glyph takes precedence over

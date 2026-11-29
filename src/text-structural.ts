@@ -9,7 +9,9 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import type { DiagramEdge, DiagramNode, GraphType, Hyperlink, NodeKind } from './model.js';
 import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
-import { classArrowStart, classRelationship, isDescriptionArrow, lateTildeOffset, packageRelationship, plainClassArrow } from './text-class-edges.js';
+import {
+  classArrowStart, classRelationship, descriptionRelationship, isDescriptionArrow, lateTildeOffset, packageRelationship, plainClassArrow,
+} from './text-class-edges.js';
 import { readGraphArrowOptions } from './text-graph-arrow-options.js';
 import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
@@ -288,7 +290,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings, ownedPorts: portReader });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
-  const descriptionReader = ['component', 'deployment', 'use-case', 'package'].includes(type);
+  const descriptionDiagram = type === 'component' || type === 'deployment' || type === 'use-case';
+  const packageReader = type === 'package';
+  const descriptionReader = descriptionDiagram || packageReader;
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const classifierLabels = new Map<DiagramNode, { groups: ClassifierLabel[]; location: SourceLocation }>();
@@ -864,8 +868,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const fields = tokens.groups!;
       const columns = tokens.indices!.groups!;
       const leftName = fields.left!;
-      const layeredPaint = type === 'component' || type === 'deployment' || type === 'use-case' || type === 'package';
-      const arrowOptions = readGraphArrowOptions(fields.arrow!, layeredPaint);
+      const arrowOptions = readGraphArrowOptions(fields.arrow!, descriptionReader);
       const firstArrowColumn = location.column + columns.arrow![0];
       if (arrowOptions && 'code' in arrowOptions) return fail(arrowOptions.message, arrowOptions.hint, {
         code: arrowOptions.code, location: { ...location, column: firstArrowColumn + arrowOptions.offset },
@@ -899,7 +902,6 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const parsedRelation = qualifiedRelation ?? classRelationship(arrow);
       const classEnds = type === 'class' || type === 'object';
       const arrowLocation = { ...location, column: firstArrowColumn };
-      const packageReader = type === 'package';
       // The opening << occupies classifier stereotype syntax in this reader.
       if (packageReader && arrow.startsWith('<<')) return fail(
         'Unknown classifier stereotype target ' + JSON.stringify(leftName) + '.',
@@ -918,7 +920,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
             });
         }
       }
-      if (!packageReader && (isDescriptionArrow(arrow) || !classEnds && (parsedRelation.endNotation || parsedRelation.navigation))) return fail(
+      if (!descriptionReader && (isDescriptionArrow(arrow) || !classEnds && (parsedRelation.endNotation || parsedRelation.navigation))) return fail(
         'The named arrow ends are outside this compact source reader.',
         'Use canonical endNotation and navigation for a graphical relationship in this family.',
         { code: 'text-unsupported', location: arrowLocation },
@@ -959,13 +961,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           node.qualifiedName = [label];
         }
       }
-      // PlantUML Component's solid arrow still expresses a Dependency.
-      // Canonical shaft style records the solid stroke independently.
       const packageArrow = packageReader && nodes[ids.get(left)!]?.kind === 'package' && nodes[ids.get(right)!]?.kind === 'package'
-        ? packageRelationship(arrow) : undefined;
-      const relation = packageArrow ?? parsedRelation;
+        ? packageRelationship(arrow, parsedRelation) : undefined;
+      const relation = packageArrow ?? (descriptionDiagram ? descriptionRelationship(arrow, type, parsedRelation) : parsedRelation);
       let kind = relation.kind;
-      let line = packageArrow?.line;
+      let line = relation.line;
       if (classEnds && relation.dotted && ['association', 'aggregation', 'composition'].includes(kind)) line = 'dashed';
       const packageView = kind === 'view-connection';
       const navigation = relation.navigation;
@@ -984,15 +984,6 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (caseKind && nodes[ids.get(left)!]?.kind === 'usecase' && nodes[ids.get(right)!]?.kind === 'usecase') {
           kind = caseKind;
           showKindLabel = false;
-        }
-      }
-      if (type === 'component' || type === 'deployment') {
-        if (kind === 'association') {
-          if (type === 'component') kind = 'connector';
-          if (arrow.includes('.')) line = 'dashed';
-        } else if (kind === 'directed-association') {
-          kind = 'dependency';
-          line = 'solid';
         }
       }
       const reverse = !packageView && relation.reverse;
@@ -1020,7 +1011,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const key = `edges.${edges.length}`;
       const explicitDirection = qualifiedRelation?.placement;
       const length = !explicitDirection && left !== right && relation.length > 2 ? relation.length : undefined;
-      const defaultLine = classEnds || packageReader ? relation.dotted ? 'dashed' : line : undefined;
+      const defaultLine = classEnds || descriptionReader ? relation.dotted ? 'dashed' : line : undefined;
       const shaftPaint = arrowOptions?.paint.line === 'solid' && defaultLine
         ? { ...arrowOptions.paint, line: defaultLine } : arrowOptions?.paint;
       const edge: DiagramEdge = {
@@ -1062,7 +1053,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         for (const [index, offset] of classes.offsets.entries())
           sourceMap[`${key}.styleClasses.${index}`] = { ...location, column: location.column + offset };
       }
-      if ((packageView || classEnds) && line) sourceMap[key + '.style'] = sourceMap[key + '.style.line'] = arrowLocation;
+      if ((descriptionReader || classEnds) && line) sourceMap[key + '.style'] = sourceMap[key + '.style.line'] = arrowLocation;
       if (arrowOptions) {
         sourceMap[key + '.style'] = arrowLocation;
         if (line) sourceMap[key + '.style.line'] = arrowLocation;
@@ -1075,6 +1066,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (caption) mapStructuralDisplay(sourceMap, `${key}.label`, caption.label);
       else if (labelAt) sourceMap[`${key}.label`] = labelAt;
+      if (showKindLabel !== undefined && labelAt) sourceMap[key + '.showKindLabel'] = labelAt;
       if (relationshipUrl) {
         pageStyles.bindHyperlink(`${key}.link`, relationshipUrl.link, relationshipUrl.at);
         // PlantUML “Using Hyperlinks”, Links in arrow (or Hyperlinks in
@@ -1121,7 +1113,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         'Use one head per end, with dashes or dots between the heads.',
         { location: { ...location, column: location.column + malformed.indices![1]![0] } });
     }
-    if (type === 'package') {
+    if (descriptionReader) {
       const incomplete = incompleteHalfHead.exec(value);
       if (incomplete) return fail('Unexpected text ' + JSON.stringify(incomplete[1]) + '.',
         'Write two slashes or two backslashes for a half-arrow head.',
