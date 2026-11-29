@@ -233,6 +233,8 @@ cover the measured frame and preserve independent inline links and page selectio
 accept a whole-frame URL on both inline and multiline headers.
 [Centered Sequence notes](../examples/sequence-centered-notes.json) span
 one or more participant headers or the full view and support whole-note links.
+[Side Sequence notes](../examples/sequence-side-notes.json) reserve space
+between participant columns or outside the outermost lifelines.
 
 Sequence can display different send and receive rows through a named spacing
 point. An Execution interval can identify its start and finish with a shared

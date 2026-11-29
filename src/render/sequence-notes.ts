@@ -13,12 +13,18 @@ export interface SequenceNoteRow {
   page?: number;
 }
 
+const noteTextInset = 36;
+
+export function sequenceSideNoteWidth(label: string, text: TextMetrics): number {
+  return Math.max(100, ...wrapMeasured(label, 230, text).map(line => text.measure(line) + noteTextInset));
+}
+
 /** PlantUML Sequence, "Some other notes" and "Note over all
  * participants [across]". The covered header extents give the note
  * one body width, including when the list is authored right to left.
  * https://plantuml.com/sequence-diagram */
 export function measureSequenceNote(event: SequenceNote, x: number, width: number, y: number, text: TextMetrics): SequenceNoteRow {
-  const lines = wrapMeasured(event.label, width - 36, text);
+  const lines = wrapMeasured(event.label, width - noteTextInset, text);
   return { event, y, bounds: { x, width, height: lines.length * LINE_HEIGHT + 24 }, lines };
 }
 

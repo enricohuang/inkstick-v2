@@ -1,5 +1,5 @@
 import { resolvePageStyle } from './page-style.js';
-import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, TextAlignment } from '../model.js';
+import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, TextAlignment } from '../model.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
@@ -10,7 +10,7 @@ import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
 import { actorGeometry, drawActor } from './actor.js';
 import { drawSequenceFrame, drawSequenceReference, frameCaptionBoxes, measureFrame, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
-import { drawSequenceNote, measureSequenceNote, type SequenceNoteRow } from './sequence-notes.js';
+import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 
 type Fragment = Extract<SequenceEvent, { type: 'fragment' }>;
@@ -113,11 +113,11 @@ export function layoutSequence(diagram: SequenceDiagram, options: RenderOptions 
   return placeSequence(diagram, getDiagramRenderingBackend(diagram, options).text);
 }
 
-function* messagesIn(events: readonly SequenceEvent[]): Generator<Message> {
+function* rowsIn(events: readonly SequenceEvent[]): Generator<Message | SequenceNote> {
   for (const event of events) {
-    if (event.type === 'message') yield event;
+    if (event.type === 'message' || event.type === 'note') yield event;
     if (event.type === 'fragment')
-      for (const operand of event.operands) yield* messagesIn(operand.events);
+      for (const operand of event.operands) yield* rowsIn(operand.events);
   }
 }
 
@@ -152,7 +152,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const gaps = lifelines.slice(1).map((line, index) => (lifelines[index]!.width + line.width) / 2 + margin);
   const loops = new Map<number, number>();
 
-  const measured = Array.from(messagesIn(diagram.events), (event, index) => {
+  const sourceRows = Array.from(rowsIn(diagram.events));
+  const measured = sourceRows.filter((event): event is Message => event.type === 'message').map((event, index) => {
     const ordinal = index + 1;
     const label = diagram.numbering ? `${ordinal}.${event.label ? ' ' + event.label : ''}` : event.label;
     const captions = measureCaptionRows(label, 290, text, messageFont);
@@ -179,11 +180,34 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     };
   });
 
+  let leftNoteMargin = 0;
+  let rightSpace = 0;
+  const sideNotes = new Map<SequenceNote, { column: number; width: number; side: 'left' | 'right' }>();
+  for (const event of sourceRows) {
+    if (event.type !== 'note' || (event.position !== 'left' && event.position !== 'right')) continue;
+    const side = event.position;
+    const columns = event.over.map(id => indices.get(id)!);
+    const column = side === 'left' ? Math.min(...columns) : Math.max(...columns);
+    const width = sequenceSideNoteWidth(event.label, text);
+    sideNotes.set(event, { column, width, side });
+    // PlantUML Sequence, "Some other notes". Reserve the measured
+    // width toward the neighboring lane. On the outer lanes the note
+    // uses the margin, with the same inset from the lifeline axis.
+    // https://plantuml.com/sequence-diagram
+    const neighborColumn = column + (side === 'left' ? -1 : 1);
+    const neighbor = lifelines[neighborColumn];
+    if (neighbor) {
+      const gap = Math.min(column, neighborColumn);
+      gaps[gap] = Math.max(gaps[gap]!, width + neighbor.width / 2 + 40);
+    } else if (side === 'left') leftNoteMargin = Math.max(leftNoteMargin, width - 24);
+    else rightSpace = Math.max(rightSpace, width - 24);
+  }
+
   // Reserve loop ink and its caption before fixing the next participant column.
   for (const [index, line] of lifelines.entries()) {
     const before = lifelines[index - 1];
     if (!before) {
-      line.x = margin + line.width / 2;
+      line.x = margin + line.width / 2 + leftNoteMargin;
       continue;
     }
     const reserve = loops.get(index - 1);
@@ -194,7 +218,6 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
   const last = lifelines[lastIndex]!;
   const lastOffset = Math.max(last.width / 2 + margin, (loops.get(lastIndex) ?? 0) + 50);
   let leftSpace = 0;
-  let rightSpace = 0;
   const previousWidth = last.x + lastOffset;
   for (const { event, labelWidth } of measured) {
     const ends = [event.from, event.to];
@@ -363,12 +386,17 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
         case 'note': {
           const across = event.position === 'across';
           const covered = across ? lifelines : event.over.map(id => lifelines[indices.get(id)!]!);
-          const left = Math.min(...covered.map(line => line.x - line.width / 2));
-          const right = Math.max(...covered.map(line => line.x + line.width / 2));
+          const side = sideNotes.get(event);
+          const axis = side ? lifelines[side.column]!.x : 0;
+          const left = side ? axis + (side.side === 'left' ? -20 - side.width : 20)
+            : Math.min(...covered.map(line => line.x - line.width / 2));
+          // Reuse the measured side width. Subtracting translated
+          // coordinates can round a snug caption below its wrap threshold.
+          const width = side?.width ?? Math.max(...covered.map(line => line.x + line.width / 2)) - left;
           // An across row follows displayed lifeline order while the
           // canonical annotation keeps the authored ID list.
           const viewEvent = across ? { ...event, over: covered.map(line => line.participant.id) } : event;
-          const note = measureSequenceNote(viewEvent, left, right - left, y, text);
+          const note = measureSequenceNote(viewEvent, left, width, y, text);
           rows.push({ ...note, ...(paged && { page, index: rows.length }) });
           y += note.bounds.height + 50;
           break;

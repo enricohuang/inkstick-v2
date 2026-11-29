@@ -619,6 +619,11 @@ for a whole-note destination. The builder spells this
 `note(over, label, options)`. Run `npm run examples -- sequence-centered-notes`.
 [Centered Sequence notes](../examples/sequence-centered-notes.json) · [PlantUML Sequence notes](https://plantuml.com/sequence-diagram)
 
+Set `position: "left"` or `"right"` to place a note beside the outermost
+covered participant on that side. The note reserves the space its
+caption needs. Run `npm run examples -- sequence-side-notes`.
+[Side Sequence notes](../examples/sequence-side-notes.json) · [PlantUML Sequence notes beside a participant](https://plantuml.com/sequence-diagram)
+
 ### Sequence receive rows and executions
 
 Set `receiveAt` on a message and give a later `space` event in the same

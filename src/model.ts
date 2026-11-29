@@ -477,7 +477,7 @@ export const SequenceReferenceOptionsSchema = z.strictObject({ link: HyperlinkSc
 export type SequenceReferenceOptions = z.infer<typeof SequenceReferenceOptionsSchema>;
 const sequenceReference = SequenceReferenceOptionsSchema.extend({ type: z.literal('reference'), over: z.array(id).min(1), label: text });
 export const SequenceNoteOptionsSchema = z.strictObject({
-  position: z.enum(['over', 'across']).optional(),
+  position: z.enum(['over', 'left', 'right', 'across']).optional(),
   shape: z.enum(['folded', 'rectangle', 'hexagon']).optional(),
   link: HyperlinkSchema.optional(),
 }).meta({ id: 'SequenceNoteOptions' });

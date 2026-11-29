@@ -1,0 +1,33 @@
+{
+  "type": "sequence",
+  "textFormat": "creole",
+  "linkOptions": { "topUrl": "https://example.org/dispatch/" },
+  "participants": [{ "id": "Desk" }, { "id": "Register" }, { "id": "Collection" }],
+  "events": [
+    {
+      "type": "note",
+      "over": ["Desk"],
+      "position": "left",
+      "label": "Check the [[order intake order]] before assigning a dispatch code",
+      "link": { "href": "intake" }
+    },
+    { "type": "message", "from": "Desk", "to": "Register", "label": "Record the dispatch code" },
+    {
+      "type": "note",
+      "over": ["Register"],
+      "position": "right",
+      "shape": "rectangle",
+      "label": "Confirm the count on the signed receipt."
+    },
+    { "type": "page-break", "title": "Collection" },
+    { "type": "message", "from": "Register", "to": "Collection", "label": "Authorize collection" },
+    {
+      "type": "note",
+      "over": ["Collection", "Register"],
+      "position": "right",
+      "shape": "hexagon",
+      "label": "Bring the signed receipt",
+      "link": { "href": "collection", "tooltip": "Collection desk instructions" }
+    }
+  ]
+}
