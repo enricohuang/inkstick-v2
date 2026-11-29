@@ -414,6 +414,8 @@ participant shapes, aliases, stereotypes, spots, order and URLs as declarations.
 apply the shared declaration modifiers with a default participant shape.
 [Lifetime message prefixes](../examples/sequence-lifetime-prefixes.ink)
 select canonical create and destroy kinds with semantic arrow direction.
+[Sequence lifetime shortcuts](../examples/sequence-lifetime-shortcuts.ink)
+add a lifecycle to regular arrows and handle externally bound messages.
 
 [Image maps](image-maps.md) expose measured inline links and passive tooltips
 as rectangular HTML areas. The SDK can return the matching PNG and map.

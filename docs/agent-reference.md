@@ -630,6 +630,14 @@ at the participant whose lifetime changes. For example, `create Tray <- Clerk`
 creates `Tray`. Run `npm run examples -- sequence-lifetime-prefixes`.
 [Lifetime message prefixes](../examples/sequence-lifetime-prefixes.ink) · [OMG UML 2.5.1, §17.4.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Put `**` or `!!` after the second endpoint to create or destroy the
+participant at the arrowhead. The arrow keeps its own kind. An outgoing
+boundary message with `!!` ends its known sender after the message. A
+boundary `**` emits a warning. Use `create ID` on its own line before an
+incoming boundary message to create the receiver.
+Run `npm run examples -- sequence-lifetime-shortcuts`.
+[Sequence lifetime shortcuts](../examples/sequence-lifetime-shortcuts.ink) · [PlantUML Sequence, Shortcut syntax for activation, deactivation, creation](https://plantuml.com/sequence-diagram)
+
 ### Sequence frames
 
 Put each CombinedFragment operand in a separate `operands` entry with its

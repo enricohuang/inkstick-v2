@@ -41,11 +41,13 @@ const participantFields = `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${ba
   String.raw`(?=$|\s|<<|\[\[)`;
 const declaration = new RegExp(`^${participantShape}${participantFields}`, 'idu');
 const creationHeader = new RegExp(`^${participantFields}`, 'idu');
+const lifetimeShortcut = String.raw`(?:\*\*|!!)`;
 // PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
 const signal = new RegExp(`^(${quotedName}|${identifier}?|${bareDisplayName}|[\\[?])?\\s*` +
-  `(${sequenceArrowToken})\\s*(${quotedName}|${bareParticipantName}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'du');
+  `(${sequenceArrowToken})\\s*(${quotedName}|${bareParticipantName}|[\\]?])?` +
+  `(?:\\s*(${lifetimeShortcut}+))?(?:\\s*:\\s*(?<label>.*))?$`, 'du');
 
 // PlantUML Sequence, “Participant creation”. Create uses the same
 // participant header as a declaration, with an optional shape word.
@@ -84,7 +86,7 @@ function messageLinkPrefix(line: string) {
   const opening = sourceHyperlinkOpening(line, true);
   if (opening === undefined) return;
   const prefix = readMessageSignal(line.slice(0, opening).trimEnd());
-  if (prefix && prefix.tokens[4] === undefined) return { prefix, opening };
+  if (prefix && prefix.tokens.groups?.label === undefined) return { prefix, opening };
 }
 
 type Fragment = Extract<SequenceEventInput, { type: 'fragment' }>;
@@ -753,15 +755,23 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
 
     if (match) {
       const { start, tokens, kind } = match;
-      const [leftToken, arrow, rightToken, label] = tokens.slice(1);
-      const [leftColumns, arrowColumns, rightColumns, labelColumns] = tokens.indices!.slice(1);
+      const [leftToken, arrow, rightToken, shortcutToken, label] = tokens.slice(1);
+      const [leftColumns, arrowColumns, rightColumns, shortcutColumns, labelColumns] = tokens.indices!.slice(1);
       const messageAt = (offset: number) => at(start + offset);
       if (kind && arrow !== '->' && arrow !== '<-') {
         return fail('Lifecycle messages use -> or <- after create or destroy.', undefined,
           { location: messageAt(arrowColumns![0]) });
       }
+      const shortcutAt = shortcutColumns && messageAt(shortcutColumns[0]);
+      if (shortcutToken && shortcutAt) {
+        if (shortcutToken.length > 2) return fail('Conflicting or duplicated message shortcuts.',
+          'Use ++, --, --++/++--, ** or !!; creation/destruction cannot combine with execution shortcuts.',
+          { location: shortcutAt, endLocation: messageAt(shortcutColumns[1]) });
+        if (kind) return fail('A legacy lifecycle message prefix cannot combine with shortcuts.',
+          'Use a standalone create/destroy directive, or one **/!! shortcut.', { location: shortcutAt });
+      }
       const leftLocation = messageAt(leftColumns?.[0] ?? arrowColumns![0]);
-      const rightLocation = rightColumns ? messageAt(rightColumns[0]) : messageLink?.location ??
+      const rightLocation = rightColumns ? messageAt(rightColumns[0]) : shortcutAt ?? messageLink?.location ??
         at(line.length - line.slice(start + arrowColumns![1]).trimStart().length);
       // PlantUML Sequence “Incoming and outgoing messages” and “Short
       // arrows”, https://plantuml.com/sequence-diagram. A side describes the
@@ -800,24 +810,39 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const alignment = messageLabel?.alignment;
       const from = reverse ? right : left;
       const to = reverse ? left : right;
+      // PlantUML Sequence, “Shortcut syntax for activation, deactivation,
+      // creation”. When the receiver is outside the view, !! ends the
+      // known sender after the outgoing message. A boundary ** warns.
+      // https://plantuml.com/sequence-diagram
+      const shortcut = shortcutToken === '**' ? 'create' : shortcutToken === '!!' ? 'destroy' : undefined;
+      const boundaryCreation = shortcut === 'create' && (typeof from !== 'string' || typeof to !== 'string');
+      const destroyedSender = shortcut === 'destroy' && typeof from === 'string' && typeof to !== 'string' ? from : undefined;
+      const targetLifecycle = boundaryCreation || destroyedSender ? undefined : shortcut;
       const creation = pendingCreation;
       if (creation) {
         if (to !== creation.participant) return fail(`The first message after create must be received by ${creation.participant}.`,
           'Move the create directive immediately before the intended receiving message.');
-        if (kind) return fail('A message cannot combine a pending create directive with a lifetime shortcut.',
+        if (kind || targetLifecycle) return fail('A message cannot combine a pending create directive with a lifetime shortcut.',
           'Choose a standalone create directive or a single ** shortcut.');
         pendingCreation = undefined;
-        hasCreation = true;
       }
-      hasCreation ||= kind === 'create';
-      if (kind === 'destroy') {
-        hasDestruction = true;
-        if (typeof to === 'string') {
-          // A deletion ends executions on the receiving Lifeline.
-          // OMG UML 2.5.1 §§17.4.3.4 and 17.4.4.2.
-          activeExecutions.delete(to);
-          for (const frame of frames) frame.executions.delete(to);
-        }
+      if (boundaryCreation && shortcutAt) {
+        sourceWarnings.push(withSourceContext({
+          severity: 'warning', code: 'sequence-boundary-create-noop', path: '$', location: shortcutAt,
+          message: 'A boundary creation shortcut has no creation effect in the pinned source dialect.',
+          hint: 'Use create ID before an incoming boundary message, or author canonical lifecycle: "create" on a message received by that participant.',
+        }, lines));
+      }
+      const lifecycle = creation ? 'create' : targetLifecycle;
+      const destruction = kind === 'destroy' || lifecycle === 'destroy';
+      const destroyed = destroyedSender ?? (destruction && typeof to === 'string' ? to : undefined);
+      hasCreation ||= kind === 'create' || lifecycle === 'create';
+      hasDestruction ||= destruction || destroyedSender !== undefined;
+      if (destroyed) {
+        // A destruction ends every execution on that Lifeline.
+        // OMG UML 2.5.1 §§17.4.3.4 and 17.4.4.2.
+        activeExecutions.delete(destroyed);
+        for (const frame of frames) frame.executions.delete(destroyed);
       }
       // PlantUML Sequence, “Notes on messages”. A side note without an
       // explicit target follows the last authored message through page
@@ -834,17 +859,28 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         label: messageLabel?.text ?? '', kind: kind ?? (async ? 'async' : dashed ? 'reply' : 'sync'),
         // UML 2.5.1 §17.4.4.1 ties creation to the receiving MessageEnd.
         // Keep the compact arrow style independent of the lifetime change.
-        ...(creation && { lifecycle: 'create' as const }),
+        ...(lifecycle && { lifecycle }),
         ...(messageLink && { link: messageLink.link }),
         ...(async && dashed && { notation: { line: 'dashed' as const } }),
         ...(alignment && { style: { text: { alignment: alignment.value } } }),
       }, location);
       sourceMap[`${key}.from`] = reverse ? rightLocation : leftLocation;
       sourceMap[`${key}.to`] = reverse ? leftLocation : rightLocation;
-      if (creation) sourceMap[`${key}.lifecycle`] = creation.location;
+      const lifecycleAt = creation?.location ?? shortcutAt;
+      if (lifecycle && lifecycleAt) sourceMap[`${key}.lifecycle`] = lifecycleAt;
+      if (shortcutAt) sourceMap[`${key}.shortcuts`] = shortcutAt;
       if (messageLink) pageStyles.bindHyperlink(`${key}.link`, messageLink.link, messageLink.location);
       if (messageLabel) mapInlineDisplay(sourceMap, `${key}.label`, messageLabel);
       if (alignment) sourceMap[`${key}.style.text.alignment`] = alignment.location;
+      if (destroyedSender && shortcutAt) {
+        const path = append({ type: 'destroy', participant: destroyedSender }, shortcutAt);
+        // Keep the originating message's endpoint positions on the
+        // generated destruction so it can be traced to the same row.
+        sourceMap[`${path}.from`] = sourceMap[`${key}.from`]!;
+        sourceMap[`${path}.to`] = sourceMap[`${key}.to`]!;
+        sourceMap[`${path}.shortcuts`] = shortcutAt;
+        sourceMap[`${path}.participant`] = shortcutAt;
+      }
       continue;
     }
 
