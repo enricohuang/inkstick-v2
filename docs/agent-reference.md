@@ -1950,6 +1950,14 @@ underlines on the caption rows in the head and footbox. Run
 `npm run examples -- canonical-participant-header`.
 [Sealed manifest example](../examples/canonical-participant-header.json) · [PlantUML multiline participants](https://plantuml.com/sequence-diagram#declaring-participant-on-multiline)
 
+In compact Sequence source, start a multiline caption with
+`participant Desk [` and put the closing bracket on its own line. Use a
+single blank body line for a compact empty header. An unquoted name
+identifies the lifeline in messages, and order, stereotypes and color
+can precede the opening bracket. Run
+`npm run examples -- source-participant-header`.
+[Cargo seal review](../examples/source-participant-header.ink) · [PlantUML multiline participants](https://plantuml.com/sequence-diagram#declaring-participant-on-multiline)
+
 Use `"kind": "collections"` for a Sequence participant drawn as two
 layered record cards. The participant has one Lifeline and uses the same
 IDs, links and page controls as other participants.

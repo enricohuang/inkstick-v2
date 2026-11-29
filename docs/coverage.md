@@ -467,6 +467,7 @@ read the marker and its color from a stereotype group's opening prefix.
 [Sequence head backgrounds](../examples/participant-head-background.json) repeat participant colors on measured headers and footboxes.
 [Compact participant backgrounds](../examples/source-participant-background.ink) retain authored colors alongside order and owner links.
 [Canonical participant headers](../examples/canonical-participant-header.json) support multiline captions, compact empty displays and solid underlines.
+[Compact participant headers](../examples/source-participant-header.ink) lower bracketed caption rows and empty displays to the canonical header field.
 [Sequence](../examples/sequence-stereotype-delimiters.json) captions take
 a diagram-wide default delimiter and can specify individual overrides.
 [Compact Class](../examples/class-guillemets-source.ink) and

@@ -1,9 +1,10 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { Diagram, DocumentLegend, DocumentText } from './model.js';
-import { readInlineDisplay, type InlineDisplay } from './text-display.js';
+import { readDisplayBody, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { jsonBodyEnd, readJsonHeader } from './text-json-data.js';
 import { isPageBorderBlock } from './text-page-border.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader, type SequenceAnnotationHeader } from './text-sequence-annotations.js';
+import { sequenceParticipantHeaderBracket } from './text-sequence-names.js';
 import { opensClassifierMembers, type SourceMap } from './text-source.js';
 import { closesTimingNote, opensTimingNote } from './text-timing-notes.js';
 import { svgSizePragma } from './text-width-pragma.js';
@@ -19,28 +20,6 @@ interface Opening {
 const command = /^(?:(left|center|right)\s+)?(title|header|footer|caption|legend)(?=$|[\s:])/i;
 const closer = /^end\s*(title|header|footer|caption|legend)$/i;
 const wrapper = /^@enduml(?:\s|$)/i;
-
-/** PlantUML Common commands and Creole code blocks. Common indentation
- * belongs to source transport. Keep code indentation after that margin
- * and render its display commands as readable literal characters.
- * https://plantuml.com/commons
- * https://plantuml.com/creole */
-function documentBody(rows: readonly { raw: string; line: number }[], role: Role): InlineDisplay[] {
-  const common = rows.reduce((margin, { raw }) => raw.trim()
-    ? Math.min(margin, raw.length - raw.trimStart().length) : margin, Infinity);
-  let code = false;
-  return rows.map(({ raw, line }) => {
-    const trimmed = raw.trim();
-    const fence = trimmed === '<code>' || trimmed === '</code>';
-    const indent = !fence && (code || trimmed.startsWith('|_')) ? Math.min(common, raw.length)
-      : raw.length - raw.trimStart().length;
-    const value = !fence && (code || trimmed.startsWith('|_')) ? raw.slice(indent) : trimmed;
-    const display = readInlineDisplay(value, { line, column: indent + 1 }, false,
-      code && !fence ? 'code' : role === 'legend' ? 'literal' : 'caption');
-    if (fence) code = trimmed === '<code>';
-    return display;
-  });
-}
 
 /** PlantUML “Common commands”, Title, Footer and header, and Legend.
  * Only an exact placement phrase opens a legend body; a colon makes
@@ -87,7 +66,7 @@ function closingRole(line: string): Role | undefined {
  * metadata and Timing note bodies for family inference while preserving rows. */
 export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
   let role: Role | undefined;
-  let literal: 'brace' | 'style' | 'timing-note' | SequenceAnnotationHeader | undefined;
+  let literal: 'brace' | 'style' | 'timing-note' | 'participant-header' | SequenceAnnotationHeader | undefined;
   let jsonEnd = -1;
   return lines.map((row, index) => {
     if (index <= jsonEnd) return '';
@@ -107,12 +86,17 @@ export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
         if (closesTimingNote(text) || wrapper.test(text)) literal = undefined;
         return '';
       }
+      if (literal === 'participant-header') {
+        if (text === ']') literal = undefined;
+        return '';
+      }
       const closed = literal === 'brace' ? text === '}' : /^<\/style>/i.test(text);
       if (closed) literal = undefined;
       return row;
     }
     if (opensClassifierMembers(text) || isPageBorderBlock(text)) literal = 'brace';
     else if (/^<style>\s*$/i.test(text)) literal = 'style';
+    else if (sequenceParticipantHeaderBracket(text) !== undefined) literal = 'participant-header';
     else {
       const json = readJsonHeader(text, { line: index + 1, column: row.length - row.trimStart().length + 1 });
       if (json && !('issue' in json)) {
@@ -183,7 +167,7 @@ export class TextDocumentAnnotations {
       if (end === this.lines.length || wrapper.test(this.lines[end]!.trim()))
         return this.fail(index, `Unclosed ${open.role} block.`, location, `Add end ${open.role} on its own line.`);
       if (!rows.length) return this.fail(index, `${open.role} needs display text.`, location, 'Include at least one display row.');
-      body = documentBody(rows, open.role);
+      body = readDisplayBody(rows, open.role === 'legend' ? 'literal' : 'caption');
     }
 
     const path = open.role === 'title' ? 'title' : `${open.role}.text`;

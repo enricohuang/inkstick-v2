@@ -1,11 +1,11 @@
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
-import { mapInlineDisplay, mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from './text-display.js';
+import { mapInlineDisplay, mapInlineDisplayOrigins, readDisplayBody, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { sequenceGroupCaption, sequenceGroupOpener } from './text-sequence-group-labels.js';
 import { selectsCreole } from './display-text.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
 import { readSequenceAnchorLine } from './text-sequence-anchors.js';
-import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
+import { participantIdentifier, readSequenceParticipant, sequenceParticipantHeaderBracket } from './text-sequence-names.js';
 import { readSequenceNumbering } from './text-sequence-numbering.js';
 import { readActivationPaint, readSequenceBackground } from './text-sequence-paints.js';
 import { readSequenceArrowOptions } from './text-sequence-arrow-options.js';
@@ -49,7 +49,7 @@ const bareParticipantName = `(?:${identifier}|${bareDisplayName})`;
 const participantShape = `(?<kind>${participantKindWords})\\s+`;
 const participantFields = `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${bareParticipantName}))?|` +
   `(?<name>${bareParticipantName})(?:\\s+as\\s+(?:(?<reverse>${quotedName})|(?<bareAlias>${bareParticipantName})))?)` +
-  String.raw`(?=$|\s|<<|\[\[)`;
+  String.raw`(?=$|\s|<<|\[\[|#)`;
 const declaration = new RegExp(`^${participantShape}${participantFields}`, 'idu');
 const creationHeader = new RegExp(`^${participantFields}`, 'idu');
 type ExecutionAction = 'activate' | 'deactivate';
@@ -287,7 +287,8 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     const line = anchored ? written.slice(anchored.body) : written;
     if (isMainframeDirective(line)) continue;
     if (/^participant(?:\s|$)/i.test(line)) explicitParticipant = true;
-    const participant = participantDeclaration(line)?.match.groups;
+    const bracket = sequenceParticipantHeaderBracket(line);
+    const participant = participantDeclaration(bracket === undefined ? line : line.slice(0, bracket).trimEnd())?.match.groups;
     const name = participant?.alias ?? participant?.bareAlias ?? participant?.name ?? participant?.quoted;
     if (name && validIdentifier.test(sourceIdentity(name))) reservedIds.add(sourceIdentity(name));
     const send = readMessageSignal(line) ?? messageLinkPrefix(line)?.prefix;
@@ -629,6 +630,8 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       }
       continue;
     }
+    const bracket = match ? undefined : sequenceParticipantHeaderBracket(line);
+    if (bracket !== undefined) line = line.slice(0, bracket).trimEnd();
     const participantHeader = match ? undefined : participantDeclaration(line);
     if (participantHeader) {
       const { match: participantMatch, offset: start } = participantHeader;
@@ -725,6 +728,32 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       const id = participantId(identity);
       const kind = fields.kind?.toLowerCase() as Participant['kind'] | undefined;
       const previous = ids.get(id);
+      let header: InlineDisplay | undefined;
+      let headerCloser = index;
+      if (bracket !== undefined) {
+        // PlantUML Sequence, “Declaring participant on multiline”.
+        // One physical blank row draws an empty caption. An immediate
+        // closer can reuse an existing lifeline, whose first header stays.
+        // https://plantuml.com/sequence-diagram#declaring-participant-on-multiline
+        const rows: { raw: string; line: number }[] = [];
+        while (++headerCloser < lines.length && lines[headerCloser]!.trim() !== ']') {
+          const raw = lines[headerCloser]!;
+          if (!raw.trimStart().startsWith("'")) rows.push({ raw, line: headerCloser + 1 });
+        }
+        const location = at(bracket);
+        if (headerCloser === lines.length) return fail('Unclosed multiline participant header.',
+          'Close the display body with ] on its own line.', { location, expected: [']'] });
+        if (!rows.length && previous === undefined) return fail('A first-use participant header needs at least one body line.',
+          'Insert a blank line before ] to draw a compact empty caption.', { location });
+        const body = readDisplayBody(rows);
+        // An escaped CR at the end of a row merges with the physical LF.
+        const origins = body.map((display, row) => display.text.endsWith('\r') && row + 1 < body.length
+          ? { columns: display.columns.slice(0, -1), rows: display.rows.slice(0, -1) } : display);
+        const alignment = body.reduce<InlineDisplay['alignment']>((current, row) => row.alignment ?? current, undefined);
+        header = { text: body.map(row => row.text).join('\n'), location,
+          columns: origins.flatMap(row => row.columns), rows: origins.flatMap(row => row.rows),
+          ...(alignment && { alignment }) };
+      }
       // PlantUML's declaration-style create updates roster placement on
       // reuse. A plain name or element URL still schedules its first
       // receiving message. Keep the original participant presentation.
@@ -740,6 +769,15 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       });
       if (created !== undefined) {
         if (caption) setParticipantCaption(created, caption);
+        if (header) {
+          nodes[created]!.header = header.text;
+          const path = 'participants.' + created;
+          mapInlineDisplayOrigins(sourceMap, path + '.header', header);
+          if (header.alignment) {
+            nodes[created]!.style = { ...nodes[created]!.style, text: { alignment: header.alignment.value } };
+            sourceMap[path + '.style.text.alignment'] = header.alignment.location;
+          }
+        }
         if (spot) {
           nodes[created]!.spot = spot.marker;
           sourceMap[`participants.${created}.spot`] = at(spot.column);
@@ -772,6 +810,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         // A creation's implicit display name supplies a first-use
         // caption. Redeclaration warnings only report authored captions.
         const changedLabel = caption && (!creation || explicitLabelField !== undefined) && caption.text !== (prior.label ?? identity);
+        const changedHeader = header !== undefined && header.text !== prior.header;
         const changedKind = kind !== undefined && kind !== prior.kind;
         const changedLink = parsed && (prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip);
         const changedBackground = background !== undefined && JSON.stringify(background) !== JSON.stringify(prior.style?.background);
@@ -779,7 +818,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         sourceWarnings.push(angle => {
           const changedStereotypes = stereotypes.length && JSON.stringify(participantStereotypeLabels(stereotypes, angle)) !==
             JSON.stringify(participantStereotypeLabels(priorStereotypes, angle));
-          const changed = [changedLabel ? 'label' : undefined,
+          const changed = [changedLabel ? 'label' : undefined, changedHeader ? 'header' : undefined,
             changedSpot ? 'spot' : undefined, changedStereotypes ? 'stereotypes' : undefined,
             order !== undefined && order !== prior.order ? 'order' : undefined,
             changedLink ? 'link' : undefined, changedBackground ? 'background' : undefined, changedKind ? 'kind' : undefined].filter(Boolean);
@@ -799,6 +838,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           hint: 'Use create ID without a type, alias, stereotype or order modifier to create an already declared participant. Put its presentation on the first declaration.',
         }, lines));
       }
+      index = headerCloser;
       continue;
     }
 

@@ -5,6 +5,24 @@ const identifier = new RegExp('^' + participantIdentifier);
 const displayName = /^[\p{L}\p{M}\p{N}_.@]+/u;
 const quotedName = /^"(?:[^"\\]|\\.)*"/;
 
+/** PlantUML Sequence, “Declaring participant on multiline”.
+ * Only a bare participant declaration opens a display block. Its captions
+ * can look like source commands, so family inference uses this boundary too.
+ * https://plantuml.com/sequence-diagram#declaring-participant-on-multiline */
+export function sequenceParticipantHeaderBracket(line: string): number | undefined {
+  if (!line.endsWith('[') || line.endsWith('[[')) return;
+  const keyword = /^participant\s+/i.exec(line);
+  if (!keyword) return;
+  const body = line.slice(keyword[0].length, -1);
+  const name = displayName.exec(body)?.[0];
+  if (!name) return;
+  // A paint token consumes adjacent punctuation. Leave a joined bracket
+  // on that token so the declaration reader can report an invalid color.
+  if (!body.endsWith(']]') && !body.endsWith('>>') && /#[^\s]*$/.test(body)) return;
+  const tail = body.slice(name.length).trimStart();
+  if (!tail || /^(?:<<|\[\[|#|order\s)/i.test(tail)) return line.length - 1;
+}
+
 export interface SequenceParticipantToken {
   name: string;
   quoted: boolean;

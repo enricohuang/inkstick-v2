@@ -90,6 +90,28 @@ export function readInlineDisplay(
   };
 }
 
+/** PlantUML Creole and Common commands preserve relative indentation
+ * inside code blocks and on tree rows. Ordinary display rows are trimmed.
+ * https://plantuml.com/creole
+ * https://plantuml.com/commons */
+export function readDisplayBody(
+  rows: readonly { raw: string; line: number }[], mode: 'caption' | 'literal' = 'caption',
+): InlineDisplay[] {
+  const common = rows.reduce((margin, { raw }) => raw.trim()
+    ? Math.min(margin, raw.length - raw.trimStart().length) : margin, Infinity);
+  let code = false;
+  return rows.map(({ raw, line }) => {
+    const trimmed = raw.trim();
+    const fence = trimmed === '<code>' || trimmed === '</code>';
+    const indent = !fence && (code || trimmed.startsWith('|_')) ? Math.min(common, raw.length)
+      : raw.length - raw.trimStart().length;
+    const value = !fence && (code || trimmed.startsWith('|_')) ? raw.slice(indent) : trimmed;
+    const display = readInlineDisplay(value, { line, column: indent + 1 }, false, code && !fence ? 'code' : mode);
+    if (fence) code = trimmed === '<code>';
+    return display;
+  });
+}
+
 export function mapInlineDisplay(map: SourceMap, path: string, display: { location: SourceLocation; rows?: SourceLocation[] }): void {
   map[path] = display.location;
   display.rows?.forEach((location, index) => { map[`${path}.$display.${index}`] = location; });
