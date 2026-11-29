@@ -522,9 +522,9 @@ export const ViewSelectorSchema = z.discriminatedUnion('kind', [
 export type ViewSelector = z.infer<typeof ViewSelectorSchema>;
 
 export const ViewRuleSchema = z.strictObject({
-  action: z.enum(['hide', 'show']),
+  action: z.enum(['hide', 'show', 'remove', 'restore']),
   selector: ViewSelectorSchema,
-  area: z.enum(['attributes', 'operations', 'members', 'stereotype', 'spot']),
+  area: z.enum(['element', 'attributes', 'operations', 'members', 'stereotype', 'spot']).default('element'),
   empty: z.boolean().optional(),
   visibility: VisibilitySchema.optional(),
 });

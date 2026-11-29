@@ -370,6 +370,14 @@ spaces. A visibility prefix applies to rows when the rule is global.
 Run `npm run examples -- classifier-member-source`.
 [Compact member view example](../examples/classifier-member-source.ink)
 
+Use `area: "element"` or omit the area to control a whole graph element.
+`hide` and `show` control the drawn element, its incident relationships,
+and the automatic SVG description. Layout keeps the hidden geometry.
+`remove` and `restore` control whether the element participates in
+layout. Restoring an element preserves its hide or show setting.
+Run `npm run examples -- graph-element-views`.
+[Whole-element view example](../examples/graph-element-views.json) · [PlantUML Class visibility](https://plantuml.com/class-diagram)
+
 Sequence participants can use the same `spotStyle` field. The measured
 mark and caption share space in each heading and footbox. Run
 `npm run examples -- sequence-spot-style`.

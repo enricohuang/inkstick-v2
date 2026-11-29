@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Diagram } from '../model.js';
+import { graphViewEdgeHidden, projectGraphView } from '../graph-view.js';
 import { jsonDataText } from '../json-data.js';
 import { richDocumentPlainText } from '../rich-blocks.js';
 import type { RendererName } from './backend.js';
@@ -46,11 +47,12 @@ function defaultDescription(diagram: Diagram): string {
     const tracks = diagram.tracks.map(row => display(row.label ?? row.id));
     return `Timing tracks: ${tracks.join(', ')}; duration ${diagram.duration} ${diagram.unit}.`;
   }
-  const nodes = diagram.nodes.map(node => {
+  const view = projectGraphView(diagram);
+  const nodes = view.diagram.nodes.filter(node => !view.hidden.has(node.id)).map(node => {
     const label = `${display(node.label ?? node.id)} (${node.kind})`;
     return node.objectNotation === 'json' && node.jsonData ? `${label}, JSON data: ${jsonDataText(node.jsonData)}` : label;
   });
-  const edges = diagram.edges.map(edge => {
+  const edges = view.diagram.edges.filter(edge => !graphViewEdgeHidden(edge, view)).map(edge => {
     const ends = edge.endNotation && Object.entries(edge.endNotation).map(([end, view]) => `${end} ${view}`).join(', ');
     const qualifiers = [
       edge.realizationType ? ` (${edge.realizationType})` : '',

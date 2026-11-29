@@ -1,6 +1,7 @@
-import { classifierSpot, classifierViewNotation } from '../classifier-notations.js';
+import { classifierSpot } from '../classifier-notations.js';
+import { matchesViewSelector } from '../view-selectors.js';
 import { visibilitySymbols } from '../members.js';
-import type { DiagramNode, Member, NodeKind, Spot, ViewRule, ViewSelector, Visibility } from '../model.js';
+import type { DiagramNode, Member, NodeKind, Spot, ViewRule, Visibility } from '../model.js';
 
 interface CompartmentView {
   visible: boolean;
@@ -15,19 +16,6 @@ export interface ClassifierView {
   operations: CompartmentView;
 }
 
-export function matchesViewSelector(node: DiagramNode, selector: ViewSelector): boolean {
-  switch (selector.kind) {
-    case 'all': return true;
-    case 'id': return node.id === selector.value;
-    case 'node-kind': return node.kind === selector.value;
-    case 'classifier-notation': return classifierViewNotation(node) === selector.value;
-    case 'stereotype': {
-      const names = node.stereotypes?.map(value => typeof value === 'string' ? value : value.name) ?? [node.stereotype];
-      return names.includes(selector.value);
-    }
-  }
-}
-
 const compartment = (): CompartmentView => ({ visible: true, omitEmpty: false, hiddenVisibilities: new Set() });
 
 /** PlantUML Class “Hide attributes, methods...” applies ordered presentation
@@ -40,6 +28,7 @@ export function classifierView(node: DiagramNode, rules: readonly ViewRule[]): C
   if (!matching.length) return;
   const view: ClassifierView = { stereotype: true, attributes: compartment(), operations: compartment() };
   for (const rule of matching) {
+    if (rule.area === 'element') continue;
     const visible = rule.action === 'show';
     if (rule.area === 'stereotype' || rule.area === 'spot') {
       view[rule.area] = visible;

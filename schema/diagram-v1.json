@@ -1914,7 +1914,9 @@
                 "type": "string",
                 "enum": [
                   "hide",
-                  "show"
+                  "show",
+                  "remove",
+                  "restore"
                 ]
               },
               "selector": {
@@ -2068,8 +2070,10 @@
                 ]
               },
               "area": {
+                "default": "element",
                 "type": "string",
                 "enum": [
+                  "element",
                   "attributes",
                   "operations",
                   "members",
@@ -2092,8 +2096,7 @@
             },
             "required": [
               "action",
-              "selector",
-              "area"
+              "selector"
             ],
             "additionalProperties": false
           }

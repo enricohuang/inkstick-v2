@@ -301,6 +301,9 @@ export function validateModel(input: unknown): ValidationResult {
         'Use an existing stable node ID. Stereotypes may match no nodes.');
     }
     const memberArea = rule.area === 'attributes' || rule.area === 'operations' || rule.area === 'members';
+    if ((rule.action === 'remove' || rule.action === 'restore') &&
+      (rule.area !== 'element' || rule.empty !== undefined || rule.visibility))
+      add('view-rule', path, 'Remove/restore operate on whole elements.', 'Use hide/show for member areas.');
     if ((rule.empty !== undefined || rule.visibility) && !memberArea)
       add('view-rule', path, 'Empty/visibility filters require an attribute, operation or member area.');
     if (rule.empty !== undefined && rule.visibility)

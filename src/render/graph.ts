@@ -1,3 +1,4 @@
+import { graphViewEdgeHidden, projectGraphView, type GraphView } from '../graph-view.js';
 import { classifierView, visibleClassifierSpot } from './classifier-view.js';
 import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
@@ -110,7 +111,11 @@ export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}):
   return placeGraph(diagram, backend.text, backend.id);
 }
 
-export async function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick'): Promise<GraphLayout> {
+export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick'): Promise<GraphLayout> {
+  return placeProjectedGraph(projectGraphView(diagram).diagram, text, renderer);
+}
+
+async function placeProjectedGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName): Promise<GraphLayout> {
   const layout = await placeGraphGeometry(diagram, text);
   fitDescriptionEnds(layout.nodes, layout.edges);
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
@@ -458,11 +463,12 @@ function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
 
 export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}) {
   const backend = getDiagramRenderingBackend(diagram, options);
-  const layout = await placeGraph(diagram, backend.text, backend.id);
+  const view = projectGraphView(diagram);
+  const layout = await placeProjectedGraph(view.diagram, backend.text, backend.id);
   const document = documentLayout(diagram, layout, backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
   const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);
-  paintGraph(diagram, layout, document, canvas, pageBackground, backend.id);
+  paintGraph(diagram, layout, document, canvas, pageBackground, backend.id, view);
   const { width, height } = document;
   const drawing = canvas.svg(width, height);
   const svg = diagram.exportOptions?.svg?.interactive ? addGraphFocus(drawing, diagram.type) : drawing;
@@ -470,8 +476,10 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
 }
 
 export function paintGraph(
-  diagram: GraphDiagram, layout: GraphLayout, document: DocumentLayout, canvas: DrawingSurface, pageBackground?: BackgroundPaint, renderer: RendererName = 'inkstick',
+  source: GraphDiagram, layout: GraphLayout, document: DocumentLayout, canvas: DrawingSurface, pageBackground?: BackgroundPaint,
+  renderer: RendererName = 'inkstick', view: GraphView = projectGraphView(source),
 ): void {
+  const { diagram, hidden } = view;
   paintDocument(canvas, diagram, document);
   const interactive = diagram.exportOptions?.svg?.interactive === true;
   // Conditional link ink follows the visible owner fill, including for
@@ -482,6 +490,11 @@ export function paintGraph(
   const paintNode = (node: DiagramNode, draw: () => void) => drawFocusNode(canvas, node, interactive,
     () => canvas.withLinkSurface(linkSurface(node), draw));
   const relationships = new Map(diagram.edges.flatMap(edge => edge.id ? [[edge.id, edge]] : []));
+  const edgeHidden = (edge: DiagramEdge) => {
+    if (graphViewEdgeHidden(edge, view)) return true;
+    const bound = edge.kind === 'association-class-binding' && relationships.get(edge.to);
+    return !!bound && graphViewEdgeHidden(bound, view);
+  };
   const nodeFor = (endpoint: string) => endpoint.split('.', 1)[0]!;
   const edgeOwners = (edge: DiagramEdge): string[] => {
     const relation = edge.kind === 'association-class-binding' ? relationships.get(edge.to) : undefined;
@@ -492,6 +505,7 @@ export function paintGraph(
   canvas.translate(document.body.x, document.body.y, () => {
     const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren).sort((a, b) => a.depth - b.depth);
     for (const node of frames) {
+      if (hidden.has(node.node.id)) continue;
       if (node.regionArea) {
         canvas.link(node.node.link, () => {
           node.header.forEach(({ text }, index) => canvas.text(text, node.x + node.width / 2, node.y + 12 + index * LINE_HEIGHT));
@@ -514,6 +528,7 @@ export function paintGraph(
       });
     }
     for (const separator of layout.separators ?? []) {
+      if (hidden.has(separator.state)) continue;
       drawFocusContext(canvas, [separator.state], interactive, () =>
         canvas.group(`data-state-region-separator="${escapeXml(separator.state)}" data-orientation="${separator.orientation}"`, () =>
           canvas.line([...separator.points], `${separator.state}:region:${separator.after}`, true)));
@@ -526,7 +541,7 @@ export function paintGraph(
       glyphByEdge.set(glyph.edgeIndex, group);
     }
     layout.edges.forEach(({ edge, points }, index) => {
-      if (!graphEdgeVisible(edge)) return;
+      if (edgeHidden(edge) || !graphEdgeVisible(edge)) return;
       const { source, target, dashed, authoredEnds } = edgeViewNotation(edge, nodesById.get(edge.to));
       const pen = edgeShaftPaint(edge.style, renderer);
       const adornments = authoredEnds ? undefined : associationTerminalDisplay(edge);
@@ -590,13 +605,14 @@ export function paintGraph(
     });
     for (const link of layout.associationClassLinks ?? []) {
       const edge = diagram.edges[link.edgeIndex]!;
-      if (!graphEdgeVisible(edge)) continue;
+      if (hidden.has(link.classifier) || edgeHidden(edge) || !graphEdgeVisible(edge)) continue;
       const edgeId = edge.id ?? String(link.edgeIndex);
       drawFocusContext(canvas, edgeOwners(edge), interactive, () =>
         canvas.group(`data-association-class="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () =>
           canvas.line(link.points, `association-class-${link.edgeIndex}`, true)), true);
     }
     for (const node of layout.nodes) {
+      if (hidden.has(node.node.id)) continue;
       if (node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren) continue;
       paintNode(node.node, () => {
         if (node.node.kind === 'association') return drawAssociationHub(canvas, node);
@@ -610,21 +626,22 @@ export function paintGraph(
         drawClassifierNode(canvas, node);
       });
     }
-    for (const { node, ports } of layout.nodes) if (ports.length)
+    for (const { node, ports } of layout.nodes) if (ports.length && !hidden.has(node.id))
       drawFocusContext(canvas, [node.id], interactive,
         () => canvas.withLinkSurface(linkSurface(node), () => drawPorts(canvas, node.id, ports, pageBackground)));
     for (const qualifier of layout.qualifiers ?? []) {
       const edge = diagram.edges[qualifier.edgeIndex]!;
-      if (!graphEdgeVisible(edge)) continue;
+      if (edgeHidden(edge) || !graphEdgeVisible(edge)) continue;
       drawFocusContext(canvas, edgeOwners(edge), interactive,
         () => drawQualifier(canvas, qualifier, edge.id ?? String(qualifier.edgeIndex)), true);
     }
     for (const dot of layout.ownershipDots ?? []) {
       const edge = diagram.edges[dot.edgeIndex]!;
-      if (!graphEdgeVisible(edge)) continue;
+      if (edgeHidden(edge) || !graphEdgeVisible(edge)) continue;
       drawFocusContext(canvas, edgeOwners(edge), interactive, () => drawOwnershipDot(canvas, dot, edge), true);
     }
     for (const [index, placed] of layout.edges.entries()) {
+      if (edgeHidden(placed.edge)) continue;
       for (const label of placed.labels) {
         const key = placed.edge.id ?? String(index);
         drawFocusContext(canvas, edgeOwners(placed.edge), interactive, () => canvas.link(placed.edge.link, () => {

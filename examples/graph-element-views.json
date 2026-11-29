@@ -1,0 +1,19 @@
+{
+  "type": "class",
+  "title": "Intake review",
+  "nodes": [
+    { "id": "Intake", "kind": "class", "label": "Intake desk" },
+    { "id": "Draft", "kind": "class", "label": "Draft worksheet" },
+    { "id": "Archive", "kind": "class", "label": "Old archive" },
+    { "id": "Receipt", "kind": "class", "label": "Receipt" }
+  ],
+  "edges": [
+    { "id": "draftRoute", "from": "Intake", "to": "Draft", "kind": "association", "label": "prepares draft" },
+    { "id": "archiveRoute", "from": "Intake", "to": "Archive", "kind": "association", "label": "consults archive" },
+    { "id": "receiptRoute", "from": "Intake", "to": "Receipt", "kind": "association", "label": "issues receipt" }
+  ],
+  "viewRules": [
+    { "action": "hide", "selector": { "kind": "id", "value": "Draft" } },
+    { "action": "remove", "selector": { "kind": "id", "value": "Archive" } }
+  ]
+}
