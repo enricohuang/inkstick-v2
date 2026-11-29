@@ -83,6 +83,7 @@ const exampleEntries = [
   ['graph-relationship-classes', 'graph-relationship-classes.ink'],
   ['graph-qualified-shafts', 'graph-qualified-shafts.ink'],
   ['graph-inline-shafts', 'graph-inline-shafts.ink'],
+  ['description-arrow-options', 'description-arrow-options.ink'],
   ['graph-link-paint', 'graph-link-paint.ink'],
   ['graph-parallel-arrows', 'graph-parallel-arrows.json'],
   ['graph-arrow-css', 'graph-arrow-css.ink'],

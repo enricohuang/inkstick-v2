@@ -117,6 +117,12 @@ explicit bracket color paints both shaft and head.
 Run `npm run examples -- graph-inline-shafts`.
 [Graph inline shaft options](../examples/graph-inline-shafts.ink) · [PlantUML Class diagram](https://plantuml.com/class-diagram)
 
+Component, Deployment and Use Case support layered bracket options.
+Inkstick draws one pen using the first color and the final line and
+thickness options. A `hidden` option in any layer hides
+the shaft and heads. Run `npm run examples -- description-arrow-options`.
+[Description arrow options](../examples/description-arrow-options.ink) · [PlantUML Deployment bracketed arrows](https://plantuml.com/deployment-diagram)
+
 Use `#line:358367;line.dotted;text:7652a1` after the target for a scalar
 relationship paint suffix. Put a space before the caption colon when
 using semicolon clauses or named fields. For a styled link, put the

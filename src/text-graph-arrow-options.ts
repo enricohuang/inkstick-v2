@@ -11,22 +11,33 @@ const lineStyles: Readonly<Record<string, ArrowPaint['line']>> = {
 /** PlantUML Class diagrams, “Bracketed relations (linking or arrow) style”.
  * Decode appearance before the arrow is classified. The rightmost value
  * for a field owns its source span. Hidden ink keeps the route in layout.
- * https://plantuml.com/class-diagram */
-export function readGraphArrowOptions(arrow: string):
+ * PlantUML Deployment “Bracketed arrow style” documents mixed layers.
+ * https://plantuml.com/class-diagram
+ * https://plantuml.com/deployment-diagram */
+export function readGraphArrowOptions(arrow: string, description: boolean):
   { shape: string; paint: ArrowPaint; offsets: Partial<Record<keyof ArrowPaint, number>> } | ArrowOptionIssue | undefined {
   const opening = arrow.indexOf('[');
   if (opening < 0) return;
   const close = arrow.indexOf(']', opening + 1);
   const body = arrow.slice(opening + 1, close);
+  const layer = body.indexOf(';');
+  const layered = layer !== -1;
+  if (layered && !description) return { code: 'text-unsupported', offset: opening + 1 + layer,
+    message: 'Semicolon arrow expressions are outside this structural source dialect.',
+    hint: 'Native class/object/state source rejects this form. Use one color, or JSON/builders with style.parallel.' };
   const paint: ArrowPaint = {};
   const offsets: Partial<Record<keyof ArrowPaint, number>> = {};
   let cursor = opening + 1;
   if (!body.trim()) return { code: 'text-syntax', offset: cursor,
     message: 'Arrow style options cannot be empty.', hint: 'Use a color, line style, hidden or thickness=N.' };
-  for (const raw of body.split(',')) {
+  // The compact description reader selects the first color and the
+  // final shared pen fields from bracket layers on one route.
+  for (const raw of body.split(layered ? /[;,]/ : ',')) {
     const token = raw.trim();
     const offset = cursor + raw.length - raw.trimStart().length;
     cursor += raw.length + 1;
+    if (layered && !token) return { code: 'text-syntax', offset,
+      message: 'Arrow style options cannot be empty.', hint: 'Use a color, line style, hidden or thickness=N.' };
     if (Object.hasOwn(lineStyles, token)) {
       paint.line = lineStyles[token]!;
       offsets.line = offset;
@@ -42,9 +53,11 @@ export function readGraphArrowOptions(arrow: string):
       paint.width = width;
       offsets.width = offset;
     } else if (token.startsWith('#')) {
-      if (!/^#[a-z0-9]+$/i.test(token)) return { code: 'text-syntax', offset,
+      if (layered && paint.color !== undefined) continue;
+      const known = colorHex(token);
+      if (!/^#[a-z0-9]+$/i.test(token) || (layered && known === undefined)) return { code: 'text-syntax', offset,
         message: 'Unknown arrow color ' + JSON.stringify(token) + '.', hint: 'Use a CSS color name or an RGB/RGBA hex literal.' };
-      paint.color = colorHex(token) ?? '#ffffff';
+      paint.color = known ?? '#ffffff';
       offsets.color = offset;
     } else {
       return { code: 'text-unsupported', offset,

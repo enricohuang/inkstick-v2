@@ -93,6 +93,8 @@ show ordered source style groups, scoped head paint and whole-link URLs.
 show source-time capture of shaft colors, width and dash patterns.
 [Graph inline shaft options](../examples/graph-inline-shafts.ink) show
 bracketed color, line, width and hidden placement constraints.
+[Description arrow options](../examples/description-arrow-options.ink)
+show layered source options on a single Component or Deployment pen.
 [Graph link paint](../examples/graph-link-paint.ink) shows compact paint
 suffixes for independent scalar shaft and caption ink.
 [Graph parallel arrows](../examples/graph-parallel-arrows.json) show

@@ -862,7 +862,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const fields = tokens.groups!;
       const columns = tokens.indices!.groups!;
       const leftName = fields.left!;
-      const arrowOptions = readGraphArrowOptions(fields.arrow!);
+      const layeredPaint = type === 'component' || type === 'deployment' || type === 'use-case';
+      const arrowOptions = readGraphArrowOptions(fields.arrow!, layeredPaint);
       const firstArrowColumn = location.column + columns.arrow![0];
       if (arrowOptions && 'code' in arrowOptions) return fail(arrowOptions.message, arrowOptions.hint, {
         code: arrowOptions.code, location: { ...location, column: firstArrowColumn + arrowOptions.offset },
