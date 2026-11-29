@@ -259,6 +259,8 @@ ends executions and the participant's axis at an authored interaction row.
 can hide the repeated participant row in a diagram and its logical pages.
 [Compact footbox selectors](../examples/sequence-footbox-source.ink)
 lower `hide footbox` and `show footbox` to the same canonical view.
+[Unlinked participant selection](../examples/sequence-hidden-unlinked.json)
+draws used Lifelines across logical pages and preserves the canonical roster.
 
 A categorical Timing track can contain explicit gaps and hidden spans.
 Gaps preserve the authored time range with a dashed trace. Hidden spans

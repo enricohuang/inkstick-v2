@@ -8,6 +8,7 @@ import { jsonDataDiagnostic } from './json-data.js';
 import { messageLifecycle } from './sequence-messages.js';
 import { sequenceControlDiagnostics } from './sequence-controls.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequence-lifetimes.js';
+import { visibleSequenceParticipants } from './sequence-participants.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { containerKinds, umlPortOwners } from './registry.js';
@@ -450,6 +451,9 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
     add('sequence-empty-view', 'participants', 'A sequence needs visible participants or a mainframe-only view.',
       'Declare a participant, write a message to infer its participants, or supply a mainframe heading.');
   }
+  if (!diagram.emptyView && diagram.participants.length && !visibleSequenceParticipants(diagram).length)
+    add('sequence-empty-view', 'view.unlinked', 'Hiding unlinked participants leaves no visible lifelines.',
+      'Use show unlinked, or reference at least one participant in a message, note, reference or execution.');
   const ids = new Set<string>();
   for (const [index, participant] of diagram.participants.entries()) {
     if (ids.has(participant.id)) add('duplicate-id', `participants.${index}.id`, `Duplicate participant "${participant.id}".`);

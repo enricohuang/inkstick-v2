@@ -6024,6 +6024,13 @@
       "properties": {
         "footbox": {
           "type": "boolean"
+        },
+        "unlinked": {
+          "type": "string",
+          "enum": [
+            "show",
+            "hide"
+          ]
         }
       },
       "additionalProperties": false

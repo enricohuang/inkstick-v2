@@ -3,6 +3,7 @@ import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, Se
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
+import { visibleSequenceParticipants } from '../sequence-participants.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
@@ -123,7 +124,8 @@ function* rowsIn(events: readonly SequenceEvent[]): Generator<Message | Sequence
 }
 
 export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLayout {
-  if (diagram.participants.length === 0) {
+  const participants = visibleSequenceParticipants(diagram);
+  if (participants.length === 0) {
     if (diagram.mainframe) {
       const frame = measureFrame('sd', diagram.mainframe.label, 12, 12, 360, text);
       frame.height = frame.headerHeight + 50;
@@ -138,7 +140,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     const textOnly = hasDocumentAnnotations(diagram);
     return { width: textOnly ? 0 : 128, height: textOnly ? 0 : 80, lifelines: [], rows: [] };
   }
-  const lifelines = diagram.participants.map<Lifeline>(participant => {
+  const lifelines = participants.map<Lifeline>(participant => {
     const captions = measureCaptionRows(participant.label ?? participant.id, 220, text);
     const label = captions.map(row => row.text);
     const width = Math.max(130, ...captions.map(row => (row.width ?? text.measure(row.text)) + 30));

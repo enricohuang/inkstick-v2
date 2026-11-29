@@ -530,7 +530,9 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
     })).min(1),
   }),
 ]));
-export const SequenceViewSchema = z.strictObject({ footbox: z.boolean().optional() }).meta({ id: 'SequenceView' });
+export const SequenceViewSchema = z.strictObject({
+  footbox: z.boolean().optional(), unlinked: z.enum(['show', 'hide']).optional(),
+}).meta({ id: 'SequenceView' });
 export type SequenceView = z.infer<typeof SequenceViewSchema>;
 export const SequenceSchema = z.strictObject({
   ...common,

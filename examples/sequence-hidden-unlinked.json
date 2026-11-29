@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "view": { "unlinked": "hide" },
+  "participants": [
+    { "id": "Desk", "label": "Dispatch desk" },
+    { "id": "Archive", "label": "Archive desk" },
+    { "id": "Register", "label": "Stock register" }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Register", "label": "Check the parcel receipt" },
+    { "type": "note", "position": "across", "over": ["Desk", "Archive", "Register"], "label": "Keep the verified receipt." },
+    { "type": "page-break", "title": "Dispatch confirmed" },
+    { "type": "message", "kind": "reply", "from": "Register", "to": "Desk", "label": "Store the checked receipt" }
+  ]
+}

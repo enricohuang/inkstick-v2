@@ -693,6 +693,12 @@ set the same view option. The last selector applies to the diagram
 and its logical pages. Run `npm run examples -- sequence-footbox-source`.
 [Compact Sequence footboxes](../examples/sequence-footbox-source.ink) · [PlantUML Sequence, Removing Foot Boxes](https://plantuml.com/sequence-diagram)
 
+Set `view.unlinked` to `"hide"` to draw participants used in messages,
+executions, destruction events, and explicit note or reference targets.
+An across note spans the visible roster. The canonical model keeps the
+authored participants and coverage. Run `npm run examples -- sequence-hidden-unlinked`.
+[Sequence with unlinked participants hidden](../examples/sequence-hidden-unlinked.json) · [PlantUML Sequence, Hide unlinked participant](https://plantuml.com/sequence-diagram)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to
