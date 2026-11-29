@@ -271,7 +271,8 @@ export function validateModel(input: unknown): ValidationResult {
         'Explicit end views require a structural association/link, component connector, flow head, note annotation or view connection.',
         'Flow ends accept only filled/notched or half arrow views. Keep true inheritance, transitions and dependencies distinct; note annotation heads are presentation.');
     }
-    if (edge.navigation !== undefined && !navigationKinds.includes(edge.kind)) {
+    const interfaceConnector = edge.interfaces && (edge.kind === 'connector' || edge.kind === 'assembly');
+    if (edge.navigation !== undefined && !navigationKinds.includes(edge.kind) && !interfaceConnector) {
       add('navigation-kind', path + '.navigation',
         'Navigation requires an association, whole-part link, dependency, view connection or note annotation.',
         'Note annotation heads are presentation. Omit navigation on inheritance, realization, transitions or annotations without note endpoints.');
@@ -323,6 +324,20 @@ export function validateModel(input: unknown): ValidationResult {
     }
     const source = resolveEndpoint(edge.from, `${path}.from`);
     const target = resolveEndpoint(edge.to, `${path}.to`);
+    if (edge.interfaces) {
+      const at = path + '.interfaces';
+      const structural = ['class', 'component', 'composite-structure', 'deployment', 'use-case'].includes(diagram.type) &&
+        ['association', 'connector', 'assembly'].includes(edge.kind);
+      const instance = (diagram.type === 'class' || diagram.type === 'object') &&
+        (edge.kind === 'association' || edge.kind === 'link') && (source?.kind === 'object' || target?.kind === 'object');
+      const view = edge.kind === 'view-connection' && backend.allowsEdge(diagram.type, edge.kind);
+      if (!(structural || instance || view)) add('interface-notation', at,
+        'Compact interface symbols require a structural relationship, instance link or view connection.',
+        'Use a structural graph; instance and view decorations do not declare owned UML interfaces.');
+      if (edge.associationClass || edge.sourceQualifiers || edge.targetQualifiers) add('interface-notation', at,
+        'Compact interface symbols cannot share association-class/qualifier attachment geometry yet.',
+        'Use a separate relationship for the interface view.');
+    }
     if (edge.kind === 'control-flow' && (source?.kind === 'object-node' || target?.kind === 'object-node')) {
       add('object-node-flow', `${path}.kind`, 'ObjectNodes carry object flow rather than control flow.',
         'Use object-flow for a connection incident on an ObjectNode.');

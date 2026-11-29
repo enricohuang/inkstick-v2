@@ -166,6 +166,16 @@ export const AssociationEndNotationSchema = z.strictObject({
   .meta({ minProperties: 1 });
 export type AssociationEndNotation = z.infer<typeof AssociationEndNotationSchema>;
 
+const interfaceEnd = z.enum(['provided', 'required', 'assembly']);
+export const InterfaceSymbolsSchema = z.strictObject({
+  source: interfaceEnd.optional(),
+  middle: z.enum(['provided', 'assembly-left', 'assembly-right', 'assembly-both']).optional(),
+  target: interfaceEnd.optional(),
+}).refine(value => value.source !== undefined || value.middle !== undefined || value.target !== undefined,
+  'Declare at least one interface symbol.')
+  .meta({ minProperties: 1, anyOf: [{ required: ['source'] }, { required: ['middle'] }, { required: ['target'] }] });
+export type InterfaceSymbols = z.infer<typeof InterfaceSymbolsSchema>;
+
 export const QualifierSchema = z.strictObject({
   name: text.min(1), type: text.min(1).optional(), multiplicity: text.optional(),
 });
@@ -211,6 +221,7 @@ export const EdgeSchema = z.strictObject({
   targetMultiplicity: text.optional(),
   sourceEndLabels: RelationshipEndLabelsSchema.optional(),
   targetEndLabels: RelationshipEndLabelsSchema.optional(),
+  interfaces: InterfaceSymbolsSchema.optional(),
   layout: EdgeLayoutSchema.optional(),
 });
 export type DiagramEdge = z.infer<typeof EdgeSchema>;
@@ -218,7 +229,7 @@ export type EdgeOptions = Omit<z.input<typeof EdgeSchema>, 'from' | 'to' | 'kind
 export type ViewConnectionOptions = Pick<EdgeOptions,
   'id' | 'label' | 'labelDirection' | 'endNotation' | 'navigation' | 'sourceRole' | 'targetRole' |
   'sourceEndLabels' | 'targetEndLabels' | 'sourceQualifierLabel' | 'targetQualifierLabel' |
-  'sourceQualifierTextStyle' | 'targetQualifierTextStyle' | 'layout' | 'style' | 'link'>;
+  'sourceQualifierTextStyle' | 'targetQualifierTextStyle' | 'interfaces' | 'layout' | 'style' | 'link'>;
 
 /** Physical export intent is shared across diagram families. */
 export const ExportFitSchema = z.strictObject({

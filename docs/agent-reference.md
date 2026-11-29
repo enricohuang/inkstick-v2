@@ -176,6 +176,15 @@ filled, notched and half arrows.
 Run `npm run examples -- graph-named-ends graph-extended-ends`.
 [Graph named ends](../examples/graph-named-ends.json) · [Graph extended ends](../examples/graph-extended-ends.json) · [PlantUML description arrow heads](https://plantuml.com/deployment-diagram)
 
+On a structural connection or instance link, use `interfaces.source`,
+`interfaces.middle` and `interfaces.target` to place compact interface
+glyphs. The ends accept `provided`, `required` and `assembly`. The
+middle accepts `provided`, `assembly-left`, `assembly-right` and
+`assembly-both`. The glyphs reserve space along the existing route and
+the model keeps the connection's endpoint IDs. Run
+`npm run examples -- compact-interface-views`.
+[Compact interface views](../examples/compact-interface-views.json) · [OMG UML 2.5.1 §§10.4.4 and 11.2.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 For JSON and builders, set `layout.direction` and `layout.length` on
 a relationship to request greater separation along the graph's rank
 axis. Lengths 1 and 2 use the ordinary measured gap. Lengths 3 through

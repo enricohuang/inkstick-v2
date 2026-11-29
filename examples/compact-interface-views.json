@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Catalog service handoffs",
+  "direction": "down",
+  "seed": 71,
+  "nodes": [
+    { "id": "Collector", "kind": "class", "label": "Envelope collector" },
+    { "id": "Review", "kind": "class", "label": "Review station" },
+    { "id": "Index", "kind": "class", "label": "Catalog index" },
+    { "id": "Repository", "kind": "class", "label": "Records repository" }
+  ],
+  "edges": [
+    {
+      "id": "receive",
+      "kind": "view-connection",
+      "from": "Collector",
+      "to": "Review",
+      "interfaces": { "source": "provided", "target": "required" }
+    },
+    {
+      "id": "register",
+      "kind": "view-connection",
+      "from": "Review",
+      "to": "Index",
+      "interfaces": { "middle": "assembly-both" }
+    },
+    {
+      "id": "file",
+      "kind": "view-connection",
+      "from": "Index",
+      "to": "Repository",
+      "interfaces": { "source": "assembly", "middle": "provided", "target": "assembly" }
+    }
+  ]
+}

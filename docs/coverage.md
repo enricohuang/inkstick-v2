@@ -113,6 +113,8 @@ show named Component endpoints and the solid Dependency source default.
 view markers, endpoint paint and native model preservation.
 [Graph extended ends](../examples/graph-extended-ends.json) show the
 endpoint catalogue's square, round, crow-foot, barred and half-arrow glyphs.
+[Compact interface views](../examples/compact-interface-views.json) show
+measured ball and socket glyphs on both ends and within the shaft.
 [Logical relationship lengths](../examples/graph-logical-length.json)
 show measured rank separation and retained endpoint direction.
 [Class compound endpoints](../examples/class-compound-endpoints.ink)

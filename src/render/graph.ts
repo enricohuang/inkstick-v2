@@ -20,7 +20,10 @@ import { measureCompartments, memberCompartmentHeight, type MeasuredMember } fro
 import { classifierTextStyles, styleRelationship } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortView } from './ports.js';
-import { drawAssembly, drawAssemblyStems, drawAssemblySymbol, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
+import { drawAssembly, drawAssemblyStems, drawAssemblySymbol, placeAssemblyGlyphs } from './assembly.js';
+import {
+  compactInterfaceRankGap, compactInterfaceRoute, drawCompactInterface, placeCompactInterfaceGlyphs, type CompactInterfaceGlyph,
+} from './compact-interfaces.js';
 import { graphEdgeVisible, placeParallelShafts } from './parallel-arrows.js';
 import { placeParallelGraphInk } from './parallel-arrow-layout.js';
 import { expandGraphEdgeLengths, graphRankPadding } from './graph-edge-lengths.js';
@@ -84,7 +87,7 @@ export interface GraphLayout {
   height: number;
   nodes: PlacedNode[];
   edges: PlacedEdge[];
-  interfaceGlyphs?: AssemblyGlyph[];
+  interfaceGlyphs?: CompactInterfaceGlyph[];
   associationClassLinks?: AssociationClassLink[];
   qualifiers?: PlacedQualifier[];
   separators?: RegionSeparator[];
@@ -98,6 +101,8 @@ export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}):
 
 export async function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick'): Promise<GraphLayout> {
   const layout = await placeGraphGeometry(diagram, text);
+  const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
+  if (compact.length) layout.interfaceGlyphs = [...(layout.interfaceGlyphs ?? []), ...compact];
   return text.terminal ? layout : placeParallelGraphInk(layout, renderer);
 }
 
@@ -256,6 +261,7 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
     childIndexes.set(node.parent, children);
   }
   const hierarchy = diagram.nodes.some(node => node.parent !== undefined);
+  const compactInterfaces = diagram.edges.some(edge => edge.interfaces);
   const root: ElkNode = {
     id: 'root',
     layoutOptions: {
@@ -265,7 +271,9 @@ async function placeGraphGeometry(diagram: GraphDiagram, text: TextMetrics): Pro
       ...(hierarchy && { 'elk.hierarchyHandling': 'INCLUDE_CHILDREN' }),
       'elk.padding': '[top=40,left=48,bottom=40,right=48]',
       'elk.spacing.nodeNode': String(diagram.spacing),
-      'elk.layered.spacing.nodeNodeBetweenLayers': String(diagram.spacing + graphRankPadding),
+      'elk.layered.spacing.nodeNodeBetweenLayers': String(Math.max(
+        diagram.spacing + graphRankPadding, compactInterfaces ? compactInterfaceRankGap : 0,
+      )),
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       'elk.randomSeed': String(diagram.seed),
     },
@@ -470,7 +478,12 @@ export function paintGraph(
           canvas.line([...separator.points], `${separator.state}:region:${separator.after}`, true)));
     }
     const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
-    const glyphByEdge = new Map(layout.interfaceGlyphs?.map(glyph => [glyph.edgeIndex, glyph]));
+    const glyphByEdge = new Map<number, CompactInterfaceGlyph[]>();
+    for (const glyph of layout.interfaceGlyphs ?? []) {
+      const group = glyphByEdge.get(glyph.edgeIndex) ?? [];
+      group.push(glyph);
+      glyphByEdge.set(glyph.edgeIndex, group);
+    }
     layout.edges.forEach(({ edge, points }, index) => {
       if (!graphEdgeVisible(edge)) return;
       const { source, target, dashed, authoredEnds } = edgeViewNotation(edge, nodesById.get(edge.to));
@@ -482,30 +495,43 @@ export function paintGraph(
         const terminal = adornments?.[end];
         return terminal?.wholePart ? ` data-${end}-companion-marker="${associationNavigation(terminal)}"` : '';
       };
-      const attrs = `data-edge="${escapeXml(edge.id ?? String(index))}" data-kind="${edge.kind}" data-source-marker="${sourceMarker}" data-target-marker="${targetMarker}"` +
+      const edgeId = edge.id ?? String(index);
+      const attrs = `data-edge="${escapeXml(edgeId)}" data-kind="${edge.kind}" data-source-marker="${sourceMarker}" data-target-marker="${targetMarker}"` +
         companion('source') + companion('target');
-      const stroke = edge.style?.parallel ? ` data-stroke="${edge.style.line ?? (dashed ? 'dashed' : 'solid')}"` : '';
+      const stroke = edge.style?.parallel || edge.interfaces ? ` data-stroke="${edge.style?.line ?? (dashed ? 'dashed' : 'solid')}"` : '';
       const binding = edge.kind === 'association-class-binding'
         ? ` data-association-class="${escapeXml(edge.from)}" data-association="${escapeXml(edge.to)}"` : '';
+      const key = `edge-${index}`;
+      const glyphs = glyphByEdge.get(index) ?? [];
+      const assembly = edge.interfaces ? undefined : glyphs[0];
+      const compact = edge.interfaces ? glyphs : [];
       // SVG 2 §16.2 links the painted connector at its own geometry.
       // Use the route's individual strokes so adjacent nodes and empty
       // space within a bent connection keep their own hit tests.
       // https://www.w3.org/TR/SVG2/linking.html#Links
       drawFocusContext(canvas, edgeOwners(edge), interactive, () => canvas.group(attrs + stroke + binding, () => {
-        const glyph = glyphByEdge.get(index);
-        const key = `edge-${index}`;
         const route = adornments ? ownershipDotRoute(edge, points) : points;
-        const draw = (shaft: Point[], style: ArrowShaft | undefined, mark: string) => {
-          if (glyph) return drawAssemblyStems(canvas, shaft, glyph, mark, dashed, style);
-          if (adornments) return drawAssociationTerminals(canvas, adornments, shaft, mark, dashed, style);
-          if (authoredEnds) return canvas.arrow(shaft, target, mark, dashed, style, source, true);
+        const drawSegment = (segment: Point[], style: ArrowShaft | undefined, mark: string, first: boolean, last: boolean) => {
+          if (adornments) return drawAssociationTerminals(canvas, {
+            source: first ? adornments.source : undefined,
+            target: last ? adornments.target : undefined,
+          }, segment, mark, dashed, style);
+          const from = first ? source : 'none', to = last ? target : 'none';
+          if (authoredEnds) return canvas.arrow(segment, to, mark, dashed, style, from, true);
           // A whole-part marker paints at the semantic source.
-          const fromEnd = source !== 'none';
-          canvas.arrow(fromEnd ? [...shaft].reverse() : shaft, fromEnd ? source : target, mark, dashed, style);
+          const fromEnd = from !== 'none';
+          canvas.arrow(fromEnd ? [...segment].reverse() : segment, fromEnd ? from : to, mark, dashed, style);
+        };
+        const draw = (shaft: Point[], style: ArrowShaft | undefined, mark: string) => {
+          if (assembly) return drawAssemblyStems(canvas, shaft, assembly, mark, dashed, style);
+          if (!compact.length) return drawSegment(shaft, style, mark, true, true);
+          const parts = compactInterfaceRoute(shaft, compact);
+          for (const [partIndex, part] of parts.entries()) if (part.length > 1)
+            drawSegment(part, style, mark + ':part:' + partIndex, partIndex === 0, partIndex === parts.length - 1);
         };
         const shafts = placeParallelShafts(edge, route, renderer);
         if (!shafts) {
-          if (glyph) drawAssembly(canvas, points, glyph, key, dashed, pen);
+          if (assembly) drawAssembly(canvas, points, assembly, key, dashed, pen);
           else draw(route, pen, key);
           return;
         }
@@ -516,8 +542,9 @@ export function paintGraph(
           canvas.group(`data-arrow-shaft="${shaft.index}" data-shaft-offset="${shaft.offset}" data-shaft-color="${color}" data-shaft-line="${line}"`,
             () => draw(shaft.points, shaft.style, key + ':shaft:' + shaft.index));
         }
-        if (glyph) drawAssemblySymbol(canvas, glyph, key, pen);
+        if (assembly) drawAssemblySymbol(canvas, assembly, key, pen);
       }, edge.link), true);
+      for (const glyph of compact) drawCompactInterface(canvas, glyph, edgeId, key + ':interface:' + glyph.position);
     });
     for (const link of layout.associationClassLinks ?? []) {
       const edge = diagram.edges[link.edgeIndex]!;

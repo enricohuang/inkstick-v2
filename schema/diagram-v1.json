@@ -1490,6 +1490,55 @@
                 ],
                 "additionalProperties": false
               },
+              "interfaces": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "provided",
+                      "required",
+                      "assembly"
+                    ]
+                  },
+                  "middle": {
+                    "type": "string",
+                    "enum": [
+                      "provided",
+                      "assembly-left",
+                      "assembly-right",
+                      "assembly-both"
+                    ]
+                  },
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "provided",
+                      "required",
+                      "assembly"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1,
+                "anyOf": [
+                  {
+                    "required": [
+                      "source"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "middle"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "target"
+                    ]
+                  }
+                ]
+              },
               "layout": {
                 "type": "object",
                 "properties": {

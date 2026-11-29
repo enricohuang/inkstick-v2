@@ -6,16 +6,19 @@ import { drawSocket } from './interface-symbol.js';
 interface Bounds { x: number; y: number; width: number; height: number }
 interface StraightRun { origin: Point; direction: Point; start: number; length: number }
 
-export interface AssemblyGlyph {
+interface AssemblyGeometry {
   edgeIndex: number;
-  position: 'middle';
-  kind: 'assembly-right';
   center: Point;
   direction: Point;
   radius: number;
   start: number;
   end: number;
   bounds: Bounds;
+}
+
+export interface AssemblyGlyph extends AssemblyGeometry {
+  position: 'middle';
+  kind: 'assembly-right';
 }
 
 const radius = 12;
@@ -25,7 +28,7 @@ const endpointKinds = new Set(['class', 'component', 'part']);
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 const along = (point: Point, direction: Point, span: number) => ({ x: point.x + direction.x * span, y: point.y + direction.y * span });
 
-function straightRuns(points: readonly Point[]): StraightRun[] {
+export function straightRuns(points: readonly Point[]): StraightRun[] {
   const runs: StraightRun[] = [];
   let start = 0;
   for (const [index, point] of points.slice(1).entries()) {
@@ -63,7 +66,7 @@ export function placeAssemblyGlyphs(nodes: readonly PlacedNode[], edges: readonl
   }
   const glyphs: AssemblyGlyph[] = [];
   for (const [edgeIndex, { edge, points }] of edges.entries()) {
-    if (edge.kind !== 'assembly') continue;
+    if (edge.kind !== 'assembly' || edge.interfaces) continue;
     const owners = [edge.from, edge.to].map(endpoint => byId.get(endpoint.split('.')[0]!));
     // Named interface nodes already own their ball or socket. Only an
     // assembly between parts/classifiers receives an inline symbol.
@@ -96,7 +99,7 @@ function findAssemblyPosition(points: readonly Point[], obstacles: readonly Boun
   }
 }
 
-function sliceRoute(points: readonly Point[], from: number, to: number): Point[] {
+export function sliceRoute(points: readonly Point[], from: number, to: number): Point[] {
   const slice: Point[] = [];
   let passed = 0;
   for (const [index, next] of points.slice(1).entries()) {
@@ -117,14 +120,14 @@ function sliceRoute(points: readonly Point[], from: number, to: number): Point[]
 }
 
 export function drawAssembly(
-  canvas: DrawingSurface, points: readonly Point[], glyph: AssemblyGlyph, key: string, dashed: boolean, pen?: PageBorder,
+  canvas: DrawingSurface, points: readonly Point[], glyph: AssemblyGeometry, key: string, dashed: boolean, pen?: PageBorder,
 ): void {
   drawAssemblyStems(canvas, points, glyph, key, dashed, pen);
   drawAssemblySymbol(canvas, glyph, key, pen);
 }
 
 export function drawAssemblyStems(
-  canvas: DrawingSurface, points: readonly Point[], glyph: AssemblyGlyph, key: string, dashed: boolean, pen?: PageBorder,
+  canvas: DrawingSurface, points: readonly Point[], glyph: AssemblyGeometry, key: string, dashed: boolean, pen?: PageBorder,
 ): void {
   // The provider's stem stops at the ball while the consumer's stem meets
   // the back of the socket. Leave the intervening gap clear of shaft ink.
@@ -132,7 +135,7 @@ export function drawAssemblyStems(
   canvas.line(sliceRoute(points, glyph.end, Infinity), `${key}:consumer`, dashed, pen);
 }
 
-export function drawAssemblySymbol(canvas: DrawingSurface, glyph: AssemblyGlyph, key: string, pen?: PageBorder): void {
+export function drawAssemblySymbol(canvas: DrawingSurface, glyph: AssemblyGeometry, key: string, pen?: PageBorder): void {
   const opening = { x: -glyph.direction.x, y: -glyph.direction.y };
   canvas.group(`data-interface-edge="${glyph.edgeIndex}" data-interface-position="middle" data-interface-kind="assembly-right"`, () => {
     canvas.ellipse(glyph.center, ballRadius * 2, ballRadius * 2, `${key}:ball`);
