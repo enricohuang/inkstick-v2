@@ -446,6 +446,8 @@ substitute the most recent count in messages and notes.
 can also expand counters in fragment labels, guards and reference frames.
 [Localized Sequence numbering](../examples/sequence-numbering-locale.json)
 uses explicit locale and currency symbols with exact counter arithmetic.
+[Compact territory-based numbering](../examples/sequence-numbering-territory.ink)
+uses the source runtime locale and pinned CLDR currency identities.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

@@ -206,3 +206,16 @@ character advances and shaping records come from that font. The
 record how to reproduce the complete set with FontTools 4.62.1.
 
 [Xiaolai upstream project](https://github.com/lxgw/kose-font) · [Pinned source file](https://github.com/excalidraw/excalidraw/blob/ed10ac7dca7e40f3f4a31269b4bfba980d0db41e/scripts/woff2/assets/Xiaolai-Regular.ttf)
+
+
+## Unicode CLDR currency identities
+
+Sequence numbering uses a table derived from Unicode CLDR 48.0.0
+supplemental currency data, copyright © 2015–2024 Unicode, Inc. The table
+records the first current tender for each territory on October 15, 2026.
+[Unicode License v3](third_party/cldr/LICENSE.txt) · [Pinned extraction provenance](third_party/cldr/provenance.json)
+
+To reproduce the table, pass the pinned `currencyData.json` to
+`python3 scripts/vendor-counter-currencies.py CURRENCY_DATA_JSON`.
+The generator verifies the input and license checksums. Add `--check`
+to compare the table and receipt without writing them.

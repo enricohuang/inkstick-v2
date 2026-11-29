@@ -56,7 +56,8 @@ const usage = `Inkstick — declarative UML diagrams
     Use repeatable --config PATH (or -config PATH) for ordered source configurations.
     Use repeatable --font NAME=PATH to capture local TTF or OTF faces for text.
     Use --time-zone NAME for preprocessing and Timing dates (default UTC).
-    Use --locale NAME for preprocessing dates and --now MILLISECONDS to set the preprocessing clock.
+    Use --locale NAME for preprocessing dates and Sequence numbers.
+    Use --now MILLISECONDS to set the preprocessing clock.
     Use --random-seed NUMBER to set the preprocessing random stream (default 23).
     Supply repeatable --env NAME=VALUE entries and --runtime-version VERSION for text expansion.
     Use -DNAME=VALUE for an initial string and --verbose to print memory receipts.

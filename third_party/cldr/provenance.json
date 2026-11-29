@@ -1,0 +1,15 @@
+{
+  "product": "Unicode CLDR",
+  "version": "48.0.0",
+  "commit": "4d06be52b51bb2f75688d0abe55c52a66afed790",
+  "source": "https://raw.githubusercontent.com/unicode-org/cldr-json/4d06be52b51bb2f75688d0abe55c52a66afed790/cldr-json/cldr-core/supplemental/currencyData.json",
+  "sourceSha256": "ab007c5bb654a11601d6328f73a9b5b504334c556f3edb760020d6e2cc408472",
+  "license": "Unicode-3.0",
+  "licenseSource": "https://raw.githubusercontent.com/unicode-org/cldr-json/4d06be52b51bb2f75688d0abe55c52a66afed790/LICENSE",
+  "licenseSha256": "220ba0e1c43b99530d2d5bdb892a99dca0989414f51ab695ecd90163eaa1ec3b",
+  "asOf": "2026-10-15",
+  "regions": 255,
+  "output": "src/counter-currencies.ts",
+  "outputSha256": "c2b1bb022f6cbd5bc4d192f789f2228c4f0af2078352e9eefd6b42f69ea0242a",
+  "selection": "First current tender entry per explicit territory in source order."
+}

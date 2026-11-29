@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { render, rendererNames, svgToPng } from '@inkstick/core';
+import { parseText, render, rendererNames, svgToPng } from '@inkstick/core';
 import {
   registeredClassExample, registeredClassifierExample, registeredClassifierSourceExample, registeredClassifierStyleExample,
   registeredDocumentExample, registeredInlineExample, registeredPortExample, registeredQualifierExample, registeredRelationshipExample,
@@ -191,6 +191,10 @@ const examples = new Map([
   ['sequence-autonumber-captions', 'sequence-autonumber-captions.ink'],
   ['sequence-numbered-event-captions', 'sequence-numbered-event-captions.json'],
   ['sequence-numbering-locale', 'sequence-numbering-locale.json'],
+  ['sequence-numbering-territory', async () => parseText(
+    await readFile(new URL('../examples/sequence-numbering-territory.ink', import.meta.url), 'utf8'),
+    { runtime: { locale: 'de-DE' } },
+  )],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

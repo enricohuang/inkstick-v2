@@ -738,6 +738,14 @@ Use `¤` for a currency symbol or `¤¤` for its code. Quoted affixes remain
 literal. Run `npm run examples -- sequence-numbering-locale`.
 [Localized Sequence numbering](../examples/sequence-numbering-locale.json) · [ECMA-402 (2025), §16.3.6](https://tc39.es/ecma402/2025/#sec-intl.numberformat.prototype.formattoparts)
 
+The currency option takes precedence over the Unicode `cu` locale
+extension and the current tender for an explicit locale territory.
+With a language-only locale, the default currency code is `XXX`.
+Compact source takes its numbering locale from `runtime.locale` on SDK
+and MCP preprocess options or from the CLI `--locale` flag.
+Run `npm run examples -- sequence-numbering-territory`.
+[Territory-based numbering](../examples/sequence-numbering-territory.ink) · [Unicode CLDR 48 currency data and license](../third_party/cldr/provenance.json)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

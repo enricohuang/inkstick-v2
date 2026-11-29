@@ -1,3 +1,4 @@
+import { counterTerritoryCurrencies } from './counter-currencies.js';
 import type { SequenceNumberFormatOptions } from './model.js';
 
 export interface CounterSymbols {
@@ -58,7 +59,11 @@ export function counterSymbols(options: SequenceNumberFormatOptions = {}): Count
 
   const unicodeExtension = language.split('-u-')[1];
   const declaredCurrency = unicodeExtension?.match(/(?:^|-)cu-([a-z]{3})(?:-|$)/i)?.[1];
-  const currency = (options.currency ?? declaredCurrency ?? 'XXX').toUpperCase();
+  // Unicode CLDR 48 supplemental Currency Data selects tender for an
+  // explicit territory. Keep a language-only locale independent of any
+  // region that Intl might infer. See third_party/cldr/provenance.json.
+  const territoryCurrency = locale.region === undefined ? undefined : counterTerritoryCurrencies[locale.region];
+  const currency = (options.currency ?? declaredCurrency ?? territoryCurrency ?? 'XXX').toUpperCase();
   const moneyFormat = new Intl.NumberFormat(language, {
     style: 'currency', currency, minimumFractionDigits: 1, maximumFractionDigits: 1,
   });

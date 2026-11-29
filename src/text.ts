@@ -18,6 +18,7 @@ import { LibrarySession } from './preprocess/library-session.js';
 import { withSourceContext } from './diagnostics.js';
 import { captureSourceFonts } from './text-fonts.js';
 import { scopedReaderText, sourceLines, type TextCompilation } from './text-source.js';
+import type { SequenceEventInput } from './model.js';
 
 export { sourceLines, sourceLocation, type SourceMap, type TextDiagramInput, type TextCompilation } from './text-source.js';
 export const maxTextLength = 200_000;
@@ -81,7 +82,7 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
       ...(expanded?.logs.length && { logs: expanded.logs }),
     };
   }
-  const compiled = captureSourceFonts(compileTextBody(reader, undefined, undefined, options?.runtime?.timeZone), options?.fonts);
+  const compiled = captureSourceFonts(compileTextBody(reader, undefined, undefined, options?.runtime), options?.fonts);
   if (expanded) {
     const located = locatePreprocessed(compiled, expanded, source, options?.sourceName);
     const diagnostics = [...transport.diagnostics, ...expanded.diagnostics, ...located.diagnostics];
@@ -127,7 +128,8 @@ export async function compileTextAsync(source: string, options?: AsyncPreprocess
 
 /** Read one body after envelope transport has been resolved. */
 export function compileTextBody(
-  source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings, timeZone?: string,
+  source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings,
+  runtime?: AsyncPreprocessOptions['runtime'],
 ): TextCompilation {
   const lines = sourceLines(source);
   const detection = pageFamily ? lines : outsidePageStyleBlocks(outsideDocumentAnnotations(lines));
@@ -136,8 +138,17 @@ export function compileTextBody(
   const family = pageFamily ?? (workflow || explicitTiming ? undefined : structuralFamily(detection));
   const result = family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings)
     : workflow ? compileWorkflow(lines, workflow)
-    : explicitTiming || timingFamily(detection) ? compileTiming(lines, timeZone)
+    : explicitTiming || timingFamily(detection) ? compileTiming(lines, runtime?.timeZone)
     : compileSequence(lines);
   if (result.ok && selectsCreole(result.input)) result.input.textFormat = 'creole';
+  if (result.ok && result.input.type === 'sequence' && runtime?.locale !== undefined
+    && (result.input.numbering || hasNumberingControl(result.input.events))) {
+    result.input.numberingFormat = { locale: runtime.locale };
+  }
   return result;
+}
+
+function hasNumberingControl(events: readonly SequenceEventInput[]): boolean {
+  return events.some(event => event.type === 'numbering'
+    || (event.type === 'fragment' && event.operands.some(operand => hasNumberingControl(operand.events))));
 }
