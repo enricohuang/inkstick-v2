@@ -148,6 +148,7 @@ const examples = new Map([
   ['sequence-side-note-source', 'sequence-side-note-source.ink'],
   ['sequence-execution-source', 'sequence-execution-source.ink'],
   ['sequence-execution-paints', 'sequence-execution-paints.json'],
+  ['sequence-execution-color-source', 'sequence-execution-color-source.ink'],
   ['sequence-receive-rows', 'sequence-receive-rows.json'],
   ['state', 'state.json'],
   ['state-pseudostates', 'state-pseudostates.json'],

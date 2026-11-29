@@ -670,6 +670,12 @@ page break keeps its paint on every page. Run
 `npm run examples -- sequence-execution-paints`.
 [Painted execution bars](../examples/sequence-execution-paints.json) · [OMG UML 2.5.1 §17.2.4.4](https://www.omg.org/spec/UML/2.5.1)
 
+Append a single color to a compact `activate` statement, such as
+`activate Register #Pink`. Use named colors or hexadecimal shorthand.
+Each nested activation can choose a different fill. Run
+`npm run examples -- sequence-execution-color-source`.
+[Compact execution colors](../examples/sequence-execution-color-source.ink) · [PlantUML choosing colors](https://plantuml.com/color)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to

@@ -3,6 +3,7 @@ import { hasDocumentAnnotations } from './document-annotations.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
 import { participantIdentifier, readSequenceParticipant } from './text-sequence-names.js';
+import { readActivationPaint } from './text-sequence-paints.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
@@ -322,7 +323,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const type = execution[1]!.toLowerCase() as 'activate' | 'deactivate';
         const target = readSequenceParticipant(line, execution[0].length, true);
         if ('message' in target) return fail(target.message, target.hint, { location: at(target.column) });
-        const tail = line.slice(target.end).trimStart();
+        const paintColumn = line.length - line.slice(target.end).trimStart().length;
+        const paint = type === 'activate' ? readActivationPaint(line, paintColumn) : undefined;
+        if (paint && 'message' in paint) return fail(paint.message, paint.hint, { code: paint.code, location: at(paint.column) });
+        const tail = line.slice(paint?.end ?? paintColumn).trimStart();
         if (tail) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
           'Remove trailing fields; this statement only accepts the documented syntax.', { location: at(line.length - tail.length) });
         const participant = participantId(target.name);
@@ -346,8 +350,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           if (balance) frame.executions.set(participant, balance);
           else frame.executions.delete(participant);
         }
-        const path = append({ type, participant }, location);
+        const path = append(paint ? { type: 'activate', participant, style: { background: paint.color, fill: 'solid' } }
+          : { type, participant }, location);
         sourceMap[path + '.participant'] = point;
+        if (paint) sourceMap[path + '.style.background'] = at(paintColumn);
         continue;
       }
       const annotation = readSequenceAnnotationHeader(line);
