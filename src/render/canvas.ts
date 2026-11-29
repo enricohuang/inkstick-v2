@@ -213,6 +213,13 @@ export class Canvas {
     this.line([{ x: x - 8, y: y + 8 }, { x: x + 8, y: y - 8 }], key + ':up', false, pen);
   }
 
+  associationCross(
+    _tip: Point, [a, b, c, d]: readonly [Point, Point, Point, Point], key: string, pen?: PageBorder,
+  ): void {
+    this.line([a, b], key + ':cross-a', false, pen);
+    this.line([c, d], key + ':cross-b', false, pen);
+  }
+
   roundedRectangle(
     x: number, y: number, width: number, height: number, radius: number, key: string, style?: FrameStyle,
   ): void {

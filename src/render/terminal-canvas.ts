@@ -1,7 +1,7 @@
-import type { BackgroundPaint, FrameStyle, Hyperlink, PageBorder, TextFormat } from '../model.js';
+import type { ArrowHeadColor, BackgroundPaint, FrameStyle, Hyperlink, PageBorder, TextFormat } from '../model.js';
 import { parseRichDocument } from '../rich-blocks.js';
 import type { RichRun } from '../rich-text.js';
-import type { ArrowMarker, CylinderBounds, DrawingSurface, Point } from './canvas.js';
+import type { ArrowMarker, CylinderBounds, DrawingSurface, Marker, Point } from './canvas.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, visibleFrameStroke } from './document-frame.js';
 import type { TextMetrics } from './text.js';
@@ -17,6 +17,18 @@ const cellHeight = 16;
 const north = 1, east = 2, south = 4, west = 8;
 const upright = north | south, across = east | west;
 const joints = [' ', '│', '─', '└', '│', '│', '┌', '├', '─', '┘', '─', '┴', '┐', '┤', '┬', '┼'];
+// PlantUML ASCII Art, “Unicode”, distinguishes the ASCII and Unicode
+// format names. Inkstick projects these endpoint shapes into one cell.
+// https://plantuml.com/ascii-art
+const terminalHeads: Readonly<Partial<Record<Marker, Readonly<Record<TextExportFormat, string>>>>> = {
+  diamond: { atxt: 'o', utxt: '◇' },
+  'diamond-filled': { atxt: '*', utxt: '◆' },
+  square: { atxt: '#', utxt: '□' },
+  'encircled-plus': { atxt: '+', utxt: '⊕' },
+  'crow-foot': { atxt: 'Y', utxt: 'Y' },
+  'circle-filled': { atxt: '*', utxt: '●' },
+  'non-navigable': { atxt: 'X', utxt: 'X' },
+};
 const hasDashGap = (dash: readonly number[] | undefined) =>
   dash?.some((length, index) => length > 0 && (dash.length % 2 !== 0 || index % 2 !== 0));
 function structuredCaption(value: string): string {
@@ -156,8 +168,12 @@ export class TerminalCanvas implements DrawingSurface {
     }
   }
 
-  arrow(points: Point[], marker: ArrowMarker, key: string, dashed?: boolean, _style?: PageBorder, sourceMarker?: ArrowMarker): void {
+  arrow(
+    points: Point[], marker: ArrowMarker, key: string, dashed?: boolean,
+    style?: PageBorder & { headColor?: ArrowHeadColor }, sourceMarker?: ArrowMarker,
+  ): void {
     this.line(points, key, dashed);
+    if (style?.headColor === 'none') return;
     const drawHead = (route: Point[], head: ArrowMarker) => {
       const tip = route[0];
       const shape = typeof head === 'string' ? head : head.marker;
@@ -166,8 +182,7 @@ export class TerminalCanvas implements DrawingSurface {
       if (!inside) return;
       const dx = tip.x - inside.x, dy = tip.y - inside.y;
       const direction = Math.abs(dx) >= Math.abs(dy) ? dx > 0 ? '>' : '<' : dy > 0 ? 'v' : '^';
-      const glyph = shape === 'diamond' ? (this.format === 'utxt' ? '◇' : 'o')
-        : shape === 'diamond-filled' ? (this.format === 'utxt' ? '◆' : '*') : direction;
+      const glyph = terminalHeads[shape]?.[this.format] ?? direction;
       this.symbol(tip, glyph);
     };
     if (sourceMarker) drawHead(points, sourceMarker);
@@ -181,6 +196,10 @@ export class TerminalCanvas implements DrawingSurface {
 
   cross(center: Point): void {
     this.symbol(center, this.format === 'utxt' ? '×' : 'x');
+  }
+
+  associationCross(tip: Point): void {
+    this.symbol(tip, terminalHeads['non-navigable']![this.format]);
   }
 
   frameFill(): void {}

@@ -105,8 +105,8 @@ export function drawAssociationTerminals(
       if (navigation === 'open') {
         canvas.line([paint(start + 12, 6), paint(start), paint(start + 12, -6)], endKey + ':arrow', false, mark);
       } else {
-        canvas.line([paint(start + 4, 5), paint(start + 12, -5)], endKey + ':cross-a', false, mark);
-        canvas.line([paint(start + 4, -5), paint(start + 12, 5)], endKey + ':cross-b', false, mark);
+        canvas.associationCross(paint(start), [paint(start + 4, 5), paint(start + 12, -5),
+          paint(start + 4, -5), paint(start + 12, 5)], endKey, mark);
       }
     });
   }

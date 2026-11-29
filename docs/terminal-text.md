@@ -42,6 +42,15 @@ overlap a caption, the caption stays visible. Colliding captions can move to
 a nearby row and produce a `terminal-reflow` diagnostic.
 [PlantUML ASCII Art format names](https://plantuml.com/ascii-art)
 
+Graph endpoint views use a single cell in either format. Squares, circled
+pluses and filled circles use `#`, `+` and `*` in ASCII, or `□`, `⊕`
+and `●` in Unicode. Crow feet use `Y` and non-navigable ends use `X`.
+Set `style.headColor` to `"none"` to keep the shaft alone.
+
+```bash
+inkstick render examples/graph-extended-ends.json --format utxt -o output/endpoint-views.utxt
+```
+
 ## Render structural and workflow diagrams
 
 ```sh
