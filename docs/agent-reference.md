@@ -1966,6 +1966,13 @@ typography. Select a kind, ID or stereotype to scope the rule. Inline
 typography has precedence. Run `npm run examples -- participant-style-rules`.
 [Cold-chain clearance](../examples/participant-style-rules.json) · [PlantUML styles](https://plantuml.com/style-evolution)
 
+Use `skinparam ParticipantFontName`, `ParticipantFontSize`,
+`ParticipantFontColor` or `ParticipantFontStyle` to set caption typography
+for ordinary participant boxes. The stereotype caption takes the same
+type settings and can override them through `ParticipantStereotypeFont…`.
+Run `npm run examples -- source-participant-fonts`.
+[Inventory release](../examples/source-participant-fonts.ink) · [PlantUML Skinparam](https://plantuml.com/skinparam)
+
 In compact source, put the participant color after the alias, any order
 and any owner link. For example, `participant Desk order 2 #lightblue`
 selects a solid fill, and `actor Gate #palegreen|darkseagreen` selects a

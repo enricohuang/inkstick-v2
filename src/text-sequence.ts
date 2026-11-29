@@ -1668,6 +1668,23 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
   const documentStyle = pageStyles.finish('sequence', annotations.fields, exportOptions);
   const angleLabels = documentStyle.stereotypeDelimiters === 'angle';
+  // A later skinparam can change the display spelling of an earlier tag.
+  // Settle the labels and their field origins before reordering the roster.
+  for (const [participant, { groups, location }] of storedStereotypes) {
+    const labels = participantStereotypeLabels(groups, angleLabels);
+    nodes[participant]!.stereotypes = labels;
+    for (const [index, label] of labels.entries()) {
+      const path = `participants.${participant}.stereotypes.${index}`;
+      const at = { ...location, column: location.column + groups[index]!.column };
+      sourceMap[path] = at;
+      if (typeof label === 'string') continue;
+      const inner = { ...at, column: at.column + 2 };
+      sourceMap[path + '.name'] = inner;
+      if (label.label !== undefined) sourceMap[path + '.label'] = inner;
+      if (label.delimiters !== undefined) sourceMap[path + '.delimiters'] = at;
+    }
+  }
+  if (!pageStyles.error) pageStyles.finishParticipantTypography(nodes, view?.stereotypes !== false);
   for (const frame of frames) if (frame.kind === 'fragment') endOperandExecutions(frame);
   if (sourceMap.executionOrder) sourceWarnings.unshift(displayExecutionWarning(lines, sourceMap.executionOrder));
   const warnings = sourceWarnings.flatMap(warning => {
@@ -1694,22 +1711,6 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       sourceMap[path + '.labelPosition'] = responseCaptionAt;
     }
     for (const path of responseEffects) sourceMap[path + '.labelPosition'] = responseCaptionAt;
-  }
-  // A later skinparam can change the display spelling of an earlier tag.
-  // Settle the labels and their field origins before reordering the roster.
-  for (const [participant, { groups, location }] of storedStereotypes) {
-    const labels = participantStereotypeLabels(groups, angleLabels);
-    nodes[participant]!.stereotypes = labels;
-    for (const [index, label] of labels.entries()) {
-      const path = `participants.${participant}.stereotypes.${index}`;
-      const at = { ...location, column: location.column + groups[index]!.column };
-      sourceMap[path] = at;
-      if (typeof label === 'string') continue;
-      const inner = { ...at, column: at.column + 2 };
-      sourceMap[path + '.name'] = inner;
-      if (label.label !== undefined) sourceMap[path + '.label'] = inner;
-      if (label.delimiters !== undefined) sourceMap[path + '.delimiters'] = at;
-    }
   }
   const order = [...participantOrder];
   reorderIndexedLocations(sourceMap, 'participants', order);

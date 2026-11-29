@@ -1,6 +1,7 @@
 import { backgroundValue } from './text-colors.js';
 import { colorHex } from './colors.js';
 import { maxStyleRules } from './style-limits.js';
+import { matchingStyleRules, styleSpecificity } from './style-matching.js';
 import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-paint.js';
 import { graphTypes } from './diagram-families.js';
 import { annotationFramePaint, annotationRole, annotationRoles, numericStrokePattern, type AnnotationRole } from './text-annotation-paint.js';
@@ -9,7 +10,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type Participant, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -44,6 +45,11 @@ const sequenceSpanPragma = /^!pragma\s+sequencemessagespan(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontname|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const flatGraphFont = new RegExp(`^skinparam(?:locked)?\\s+(${legacyGraphFontKey})(?:<<([^<>]+)>>)?(?:\\s+(.*))?$`, 'id');
+const participantFontRole = '(?:sequence)?(?:participant(?:stereotype)?|stereotype)';
+const participantFontField = 'font(?:color|name|size|style)';
+const participantFontKey = new RegExp('^(' + participantFontRole + ')(' + participantFontField + ')$');
+const participantFontTarget = (target: StyleSelector['target']): boolean => target === 'participant' || target === 'participant-stereotype';
+const flatParticipantFont = new RegExp(String.raw`^skinparam(?:locked)?\s+(${participantFontRole}${participantFontField})(?:<<([^<>]+)>>)?(?:\s+(.*))?$`, 'id');
 const dividerSkinKey = /^(sequence)?divider(fontcolor|fontsize|fontstyle|fontname|backgroundcolor|bordercolor|borderthickness|linestyle)$/i;
 const lifelineSkinKey = /^(sequence)?lifeline(backgroundcolor|bordercolor|borderthickness|linestyle|strategy)$/i;
 const delaySkinKey = /^(sequence)?delay(fontcolor|fontsize|fontstyle|fontname)$/i;
@@ -57,13 +63,13 @@ const legacyArrowColor = /^skinparam(?:locked)?\s+([a-z]*arrowcolor)(?:<<([^<>]*
 const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
 const legacyArrowHead = /^skinparam(?:locked)?\s+arrowheadcolor(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
-const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|lifeline|delay)?|${svgAndLinkSkinScope}`;
+const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|participant(?:stereotype)?|arrow|state|usecase|sequence(?:divider|lifeline|delay|participant(?:stereotype)?)?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
 const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*)?\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const graphSkinSubgroup = /^(class(?:attribute|stereotype)?|attribute|stereotype|arrow|state|usecase|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$/i;
+const graphSkinSubgroup = /^(class(?:attribute|stereotype)?|participant(?:stereotype)?|attribute|stereotype|arrow|state|usecase|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$/i;
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 type ArrowWidthDeclaration = { width: number; origin: SourceLocation; families: readonly DiagramType[]; stereotypes?: string[] };
@@ -152,7 +158,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 
 export const isPageStyleDirective = (statement: string): boolean =>
   baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
-  flatGraphFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
+  flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
   legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
@@ -386,6 +392,15 @@ export class TextPageStyles {
         this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
         return true;
       }
+    }
+    const participantFont = flatParticipantFont.exec(statement);
+    if (participantFont) {
+      const value = participantFont[3];
+      if (value === undefined) this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location,
+        'Write skinparam ParticipantFontSize 20 or use a multiline skinparam block.');
+      else this.assignLegacyParticipantTypography(participantFont[1]!.toLowerCase(), value, location,
+        { ...location, column: location.column + participantFont.indices![3]![0] }, participantFont[2]);
+      return true;
     }
     const graphFont = flatGraphFont.exec(statement);
     if (graphFont) {
@@ -898,7 +913,7 @@ export class TextPageStyles {
       const nested = !role && (svgSubgroup.exec(entry) ?? graphSkinSubgroup.exec(entry));
       if (nested) {
         const prefix = group.prefix + nested[1]!.toLowerCase();
-        if (/^(?:class(?:attribute|stereotype)?|arrow|state|usecase|sequence(?:divider|delay|lifeline)?)$/.test(prefix) ||
+        if (/^(?:class(?:attribute|stereotype)?|(?:sequence)?participant(?:stereotype)?|arrow|state|usecase|sequence(?:divider|delay|lifeline)?)$/.test(prefix) ||
           [...svgSkinNames, ...linkSkinNames].some(key => key.startsWith(prefix))) {
           groups.push({ prefix, stereotype: group.stereotype ?? nested[2] });
           continue;
@@ -928,7 +943,10 @@ export class TextPageStyles {
       } else {
         const qualifier = group.stereotype ?? property[2];
         const useCaseArrow = group.prefix === 'usecase' && key === 'usecasearrowfontname';
-        if (!this.assignLegacySequenceStyle(key, value, origin, at, qualifier) &&
+        const sequenceScope = group.prefix === 'sequence' && group.stereotype === undefined;
+        const participantKey = sequenceScope ? property[1]!.toLowerCase() : key;
+        if (!this.assignLegacyParticipantTypography(participantKey, value, origin, at, qualifier, sequenceScope) &&
+            !this.assignLegacySequenceStyle(key, value, origin, at, qualifier) &&
             !this.assignLegacyGraphFont(useCaseArrow ? 'arrowfontname' : key, value, origin, at, qualifier,
           useCaseArrow ? ['use-case'] : undefined) &&
             !this.assignSvgSkinProperty(key, value, at, qualifier !== undefined) &&
@@ -1380,6 +1398,36 @@ export class TextPageStyles {
     return true;
   }
 
+  /** PlantUML Skinparam, “Font color, name and size” and “Nested”.
+   * A participant face also supplies the stereotype by default. A
+   * Sequence block qualifies its members without changing the flat
+   * parameter spellings accepted by the native reader.
+   * https://plantuml.com/skinparam */
+  private assignLegacyParticipantTypography(key: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, qualifier?: string, sequenceScope = false): boolean {
+    const match = participantFontKey.exec(key);
+    if (!match) return false;
+    const [, role, field] = match;
+    if (role?.startsWith('sequenceparticipant') || role === 'stereotype' && !sequenceScope) {
+      this.warning('Unregistered skinparam ' + key + ' is accepted without an implemented effect.', location);
+      return true;
+    }
+    const parsed = this.readTypography(field as FontProperty, value, location, true);
+    if (!parsed) return true;
+    const scope = {
+      cascade: 'source-order' as const,
+      ...(role?.startsWith('participant') && { kind: 'participant' }),
+      ...((sequenceScope || role === 'sequencestereotype') && { diagram: 'sequence' as const }),
+      ...(qualifier !== undefined && { stereotype: qualifier.trim() || qualifier }),
+    };
+    const style = { text: parsed.text };
+    const rules = [];
+    if (role === 'participant') rules.push(this.recordRoleStyle({ selector: { target: 'participant', ...scope }, style }, location, valueLocation));
+    rules.push(this.recordRoleStyle({ selector: { target: 'participant-stereotype', ...scope }, style }, location, valueLocation));
+    if (parsed.overflow) this.overflowingFontSizes.set(location, rules);
+    return true;
+  }
+
   /** PlantUML “Skinparam command” and “Style (or CSS like style)” both
    * style the separator's caption and badge. BackgroundColor also paints
    * the full-width band. Line properties stay on the caption badge.
@@ -1767,21 +1815,60 @@ export class TextPageStyles {
    * spelling that would otherwise miss. Quoted padding remains literal.
    * https://plantuml.com/style-evolution */
   bindPortStereotypeCase(nodes: readonly DiagramNode[]): void {
+    const names = nodes.flatMap(node => node.ports?.flatMap(port => port.stereotypes?.map(
+      label => typeof label === 'string' ? label : label.name) ?? [port.stereotype]) ?? []);
+    this.bindStereotypeCase(this.rules.filter(rule => rule.selector.target === 'port'), names);
+  }
+
+  private bindStereotypeCase(rules: readonly StyleRule[], names: readonly (string | undefined)[]): void {
     const variants = new Map<string, Set<string>>();
-    for (const node of nodes) for (const port of node.ports) {
-      const names = port.stereotypes?.map(label => typeof label === 'string' ? label : label.name) ?? [port.stereotype];
-      for (const name of names) if (name !== undefined) {
-        const folded = name.toLowerCase();
-        const spellings = variants.get(folded) ?? new Set();
-        spellings.add(name);
-        variants.set(folded, spellings);
-      }
+    for (const name of names) if (name !== undefined) {
+      const folded = name.toLowerCase();
+      const spellings = variants.get(folded) ?? new Set<string>();
+      spellings.add(name);
+      variants.set(folded, spellings);
     }
-    for (const { selector } of this.rules) {
-      if (selector.target !== 'port' || selector.stereotype === undefined) continue;
+    for (const { selector } of rules) {
+      if (selector.target !== 'port' && selector.target !== 'participant' && selector.target !== 'participant-stereotype') continue;
       const name = selector.stereotype;
+      if (name === undefined) continue;
       const spellings = variants.get(name.toLowerCase());
       if (spellings && (spellings.size !== 1 || !spellings.has(name))) selector.stereotypeCase = 'insensitive';
+    }
+  }
+
+  finishParticipantTypography(participants: readonly Participant[], showStereotypes: boolean): void {
+    const participantRules = this.rules.filter(rule => participantFontTarget(rule.selector.target));
+    if (!participantRules.length) return;
+    const subjects = participants.map(participant => ({ participant,
+      names: participant.stereotypes?.map(label => typeof label === 'string' ? label : label.name) ?? [],
+    }));
+    this.bindStereotypeCase(participantRules, subjects.flatMap(({ names }) => names));
+    const overflow = [...this.overflowingFontSizes].filter(([, rules]) =>
+      rules.some(rule => participantFontTarget(rule.selector.target)));
+    if (!overflow.length) return;
+    const candidates = this.rules.filter(rule => (!rule.selector.diagram || rule.selector.diagram === 'sequence') &&
+      !rule.colorScheme && 'text' in rule.style && rule.style.text?.size !== undefined)
+      .sort((first, second) => styleSpecificity(first.selector) - styleSpecificity(second.selector));
+    const active = new Set<StyleRule>();
+    // A size overflow reaches the renderer only through the winning
+    // size on a visible caption. Reuse the same specificity and order.
+    for (const { participant, names } of subjects) {
+      const matched = matchingStyleRules(candidates, { id: participant.id, kind: participant.kind, stereotypes: names });
+      const header = matched.filter(rule => rule.selector.target === 'element' || rule.selector.target === 'participant').at(-1);
+      if (header && participant.header !== '' && participant.style?.text?.size === undefined) active.add(header);
+      if (!showStereotypes || !names.length || participant.stereotypeTextStyle?.size !== undefined ||
+        participant.style?.text?.size !== undefined) continue;
+      const stereotype = matched.filter(rule => rule.selector.target === 'participant-stereotype').at(-1) ?? header;
+      if (stereotype) active.add(stereotype);
+    }
+    for (const [location, rules] of overflow) {
+      if (rules.some(rule => active.has(rule))) {
+        this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', location,
+          'Use digits whose concatenated value is at most 2147483647.');
+        return;
+      }
+      this.warning('This overflowing FontSize is unused or replaced before a matching text surface consumes it.', location);
     }
   }
 
@@ -1818,6 +1905,11 @@ export class TextPageStyles {
       && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)
       && 'text' in rule.style && rule.style.text?.size !== undefined).at(-1)));
     for (const [location, rules] of this.overflowingFontSizes) {
+      if (rules.some(rule => participantFontTarget(rule.selector.target))) {
+        if (type !== 'sequence')
+          this.warning('This overflowing FontSize is unused or replaced before a matching text surface consumes it.', location);
+        continue;
+      }
       if (rules.some(rule => selected.has(rule))) {
         this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', location,
           'Use digits whose concatenated value is at most 2147483647.');
