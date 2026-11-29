@@ -1,8 +1,8 @@
 import type { NodeKind } from './model.js';
 
 export const descriptionShapes = [
-  'action', 'agent', 'artifact', 'card', 'cloud', 'component', 'database', 'file', 'folder', 'frame',
-  'hexagon', 'label', 'node', 'package', 'process', 'queue', 'rectangle', 'stack', 'storage',
+  'action', 'agent', 'artifact', 'card', 'circle', 'cloud', 'component', 'database', 'file', 'folder', 'frame',
+  'hexagon', 'interface', 'label', 'node', 'package', 'process', 'queue', 'rectangle', 'stack', 'storage',
 ] as const;
 export type DescriptionShape = typeof descriptionShapes[number];
 
@@ -10,6 +10,7 @@ export interface DescriptionShapeDefinition {
   keyword: string;
   kind: NodeKind;
   nestable: boolean;
+  externalLabel?: boolean;
 }
 
 /** PlantUML Deployment, “Declaring element” and “Nestable elements”.
@@ -21,6 +22,7 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   agent: { keyword: 'agent', kind: 'group', nestable: false },
   artifact: { keyword: 'artifact', kind: 'artifact', nestable: true },
   card: { keyword: 'card', kind: 'group', nestable: true },
+  circle: { keyword: 'circle', kind: 'group', nestable: false, externalLabel: true },
   cloud: { keyword: 'cloud', kind: 'group', nestable: true },
   component: { keyword: 'component', kind: 'component', nestable: true },
   database: { keyword: 'database', kind: 'group', nestable: true },
@@ -28,6 +30,7 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   folder: { keyword: 'folder', kind: 'group', nestable: true },
   frame: { keyword: 'frame', kind: 'group', nestable: true },
   hexagon: { keyword: 'hexagon', kind: 'group', nestable: true },
+  interface: { keyword: 'interface', kind: 'provided-interface', nestable: false, externalLabel: true },
   label: { keyword: 'label', kind: 'group', nestable: false },
   node: { keyword: 'node', kind: 'device', nestable: true },
   package: { keyword: 'package', kind: 'package', nestable: true },

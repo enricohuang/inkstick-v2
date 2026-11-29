@@ -39,7 +39,8 @@ export function measureDescriptionProse(input: readonly DescriptionSection[], te
 }
 
 export function drawDescriptionProse(canvas: DrawingSurface, prose: DescriptionProse, id: string,
-  left: number, right: number, top: number): void {
+  left: number, right: number, top: number, align: 'left' | 'center' = 'left'): void {
+  const x = align === 'center' ? (left + right) / 2 : left;
   for (const [index, section] of prose.sections.entries()) {
     const { separator } = section;
     if (separator !== 'none') canvas.group(`data-description-separator="${separator}"`, () => {
@@ -52,7 +53,7 @@ export function drawDescriptionProse(canvas: DrawingSurface, prose: DescriptionP
     let cursor = top + 7;
     for (const [rows, size] of [[section.title, titleSize], [section.body, FONT_SIZE]] as const) {
       for (const row of rows) {
-        canvas.text(row.text, left, cursor, size, 'left', { structured: row.structured });
+        canvas.text(row.text, x, cursor, size, align, { structured: row.structured });
         cursor += row.height ?? LINE_HEIGHT;
       }
     }

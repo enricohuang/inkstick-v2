@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "deployment",
+  "nodes": [
+    { "id": "ready", "kind": "group", "descriptionShape": "circle", "label": "Receipt approval",
+      "style": { "background": "#d9e7f3", "fill": "dots" } },
+    { "id": "archive", "kind": "provided-interface", "descriptionShape": "interface",
+      "label": "Receipt archive contract",
+      "descriptionSections": [{ "separator": "solid", "rows": ["Store the approved receipt"] }] },
+    { "id": "manifest", "kind": "artifact", "label": "Shipment manifest" }
+  ],
+  "edges": [
+    { "from": "ready", "to": "archive", "kind": "view-connection", "navigation": "target",
+      "layout": { "direction": "right" } },
+    { "from": "archive", "to": "manifest", "kind": "view-connection", "label": "record the approval",
+      "navigation": "target", "layout": { "direction": "right" } }
+  ]
+}

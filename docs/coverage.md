@@ -137,6 +137,8 @@ shows a graphical Database in a named Folder.
 shows an open rim, a nested File, and a graphical link.
 [Storage description stencils](../examples/storage-description-stencils.json)
 show nested ovals, measured prose, and retained Package identities.
+[Circle and Interface stencils](../examples/circular-description-stencils.json)
+show measured external captions and a retained Interface identity.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

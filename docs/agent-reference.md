@@ -249,6 +249,12 @@ fits the measured child rectangles and its caption and prose remain
 inside the curved boundary. Run `npm run examples -- storage-description-stencils`.
 [Storage example](../examples/storage-description-stencils.json) · [PlantUML nestable elements](https://plantuml.com/deployment-diagram)
 
+Use `descriptionShape: "circle"` for a graphical ball with an external
+caption. The `interface` stencil can carry a Provided Interface
+identity. Links meet the ball and route around the caption below it.
+Run `npm run examples -- circular-description-stencils`.
+[Circle and Interface example](../examples/circular-description-stencils.json) · [PlantUML declaration shapes](https://plantuml.com/deployment-diagram) · [OMG UML 2.5.1 §10.4.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a

@@ -1,8 +1,10 @@
 import type { DescriptionShape, DiagramNode, FrameStyle, GraphDiagram } from '../model.js';
+import { descriptionShapeDefinitions } from '../description-shapes.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { componentGutter, componentView, drawArtifact, drawComponent, stencilBodyPaint } from './component.js';
 import { descriptionInset, drawDescriptionProse, measureDescriptionProse } from './description-prose.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
+import { descriptionCircleRadius } from './interface-symbol.js';
 import { polygonReception, type Rectangle } from './orthogonal-routing.js';
 import { ovalPadding } from './oval-description-layout.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
@@ -14,9 +16,10 @@ const proseInset = (shape: DescriptionShape) => ['action', 'cloud', 'hexagon', '
 export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionShape, text: TextMetrics,
   delimiters: GraphDiagram['stereotypeDelimiters']) {
   const style = componentView(node);
+  const external = descriptionShapeDefinitions[shape].externalLabel;
   const tallHeader = ['artifact', 'database', 'folder', 'node', 'package'].includes(shape)
     || shape === 'component' && (style === undefined || style === 'uml2');
-  const top = tallHeader ? 42 : 20;
+  const top = external ? 48 : tallHeader ? 42 : 20;
   const lines = [
     ...(node.stereotypes ?? (node.stereotype ? [node.stereotype] : [])).map(value => formatStereotypeLabel(value, delimiters)),
     node.label ?? node.id,
@@ -26,7 +29,7 @@ export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionS
   const headerWidth = Math.max(0, ...header.map(row => row.width ?? text.measure(row.text)));
   const headerHeight = header.reduce((height, row) => height + (row.height ?? LINE_HEIGHT), top + 12);
   const prose = node.descriptionSections && measureDescriptionProse(node.descriptionSections, text);
-  const width = Math.max(144, Math.max(headerWidth, prose?.width ?? 0) + 2 * proseInset(shape)) +
+  const width = Math.max(external ? 88 : 144, Math.max(headerWidth, prose?.width ?? 0) + 2 * proseInset(shape)) +
     (style === 'uml1' ? componentGutter : 0);
   // An explicitly empty scope has the same header and interior
   // clearance as a scope whose children are placed by graph layout.
@@ -86,6 +89,18 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
       case 'cloud':
         canvas.outline(cloudOutline(placed), node.id, false, paint, placed);
         return;
+      case 'circle':
+      case 'interface':
+        // PlantUML Deployment “Declaring element” gives both stencils
+        // a ball and an exterior caption. UML 2.5.1 §10.4.4 gives
+        // that glyph a Provided Interface meaning when it carries an
+        // Interface identity.
+        // https://plantuml.com/deployment-diagram
+        // https://www.omg.org/spec/UML/2.5.1/PDF
+        canvas.ellipse({ x: x + width / 2, y: y + descriptionCircleRadius },
+          2 * descriptionCircleRadius, 2 * descriptionCircleRadius, node.id, false,
+          { fill: paint?.background, fillStyle: paint?.fill });
+        return;
       case 'database':
         return drawDatabase(canvas, placed, paint);
       case 'queue':
@@ -128,7 +143,7 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
   }
   const inset = placed.descriptionInset ?? proseInset(shape);
   if (placed.descriptionProse) drawDescriptionProse(canvas, placed.descriptionProse, node.id,
-    left + inset, x + width - inset, y + headerHeight);
+    left + inset, x + width - inset, y + headerHeight, descriptionShapeDefinitions[shape].externalLabel ? 'center' : 'left');
   if (node.regionLayout) {
     // UML 2.5.1 §14.2.4.4.1 separates the State header and its Regions.
     // A visual frame can present those same Regions below its heading.

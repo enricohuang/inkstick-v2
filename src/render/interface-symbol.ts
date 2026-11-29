@@ -5,13 +5,19 @@ import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.j
 
 export type InterfaceSymbol = 'provided' | 'required';
 const radius = 12;
+export const descriptionCircleRadius = 16;
 const centerOffset = 18;
 const labelOffset = centerOffset + radius + 7;
 const clearance = 12;
 
 export function interfaceSymbol(node: DiagramNode): InterfaceSymbol | undefined {
+  if (isDescriptionCircle(node)) return;
   if (node.kind === 'required-interface') return 'required';
   if (node.kind === 'provided-interface' || node.interfaceNotation === 'circle') return 'provided';
+}
+
+function isDescriptionCircle(node: DiagramNode): boolean {
+  return node.descriptionShape === 'circle' || node.descriptionShape === 'interface';
 }
 
 export function measureInterfaceSymbol(node: DiagramNode, caption: string, text: TextMetrics, labels: readonly string[] = []) {
@@ -25,11 +31,11 @@ export function measureInterfaceSymbol(node: DiagramNode, caption: string, text:
 }
 
 function centerOf(node: PlacedNode): Point {
-  return { x: node.x + node.width / 2, y: node.y + centerOffset };
+  return { x: node.x + node.width / 2, y: node.y + (isDescriptionCircle(node.node) ? descriptionCircleRadius : centerOffset) };
 }
 
-function fromCenter(center: Point, axis: Point): Point {
-  return { x: center.x + axis.x * radius, y: center.y + axis.y * radius };
+function fromCenter(center: Point, axis: Point, distance: number): Point {
+  return { x: center.x + axis.x * distance, y: center.y + axis.y * distance };
 }
 
 /** UML 2.5.1 §10.4.4. The opening faces away from the socket's stem. */
@@ -54,7 +60,7 @@ export function drawInterfaceSymbol(canvas: DrawingSurface, node: PlacedNode, sy
 }
 
 export function fitInterfaceEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const symbols = new Map(nodes.filter(node => interfaceSymbol(node.node)).map(node => [node.node.id, node]));
+  const symbols = new Map(nodes.filter(node => interfaceSymbol(node.node) || isDescriptionCircle(node.node)).map(node => [node.node.id, node]));
   if (!symbols.size) return;
   for (const { edge } of edges) {
     if (edge.kind !== 'assembly') continue;
@@ -63,7 +69,8 @@ export function fitInterfaceEnds(nodes: readonly PlacedNode[], edges: readonly P
     if (!source || !target) continue;
     const provider = source.node.kind === 'required-interface' ? target : source;
     const socket = provider === source ? target : source;
-    if (interfaceSymbol(provider.node) !== 'provided' || socket.node.kind !== 'required-interface') continue;
+    if (socket.node.kind !== 'required-interface' ||
+        interfaceSymbol(provider.node) !== 'provided' && !isDescriptionCircle(provider.node)) continue;
     // In an explicit assembly the named socket opens toward the named ball.
     const dx = centerOf(provider).x - centerOf(socket).x;
     const dy = centerOf(provider).y - centerOf(socket).y;
@@ -91,7 +98,7 @@ export function fitInterfaceEnds(nodes: readonly PlacedNode[], edges: readonly P
         side = side.x ? { x: 0, y: -1 } : { x: next.x >= center.x ? 1 : -1, y: 0 };
       }
     }
-    const tip = fromCenter(center, side);
+    const tip = fromCenter(center, side, isDescriptionCircle(node.node) ? descriptionCircleRadius : radius);
     const detourX = side.x < 0 ? node.x - clearance : node.x + node.width + clearance;
     const elbow = side.x ? { x: next.x, y: tip.y } : { x: tip.x, y: next.y };
     const entrance = below && side.x ? [tip, { x: detourX, y: tip.y }, { x: detourX, y: next.y }] : [tip, elbow];
