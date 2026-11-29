@@ -24,6 +24,15 @@ authored page background and explicit classifier paint still apply.
 Use `npm run examples -- dark-color-scheme` to see the contrast on the
 [inspection queue](../examples/dark-color-scheme.json).
 
+The CLI applies `--dark-mode`, `--theme NAME` and `--seed NUMBER`
+to every diagram it validates, compiles or renders. To keep an editable
+SVG with a chosen appearance, run
+
+```sh
+inkstick render examples/base-theme-source.ink --theme clean --dark-mode --seed 27 --metadata -o inspection.svg
+inkstick extract inspection.svg --model
+```
+
 A `styleRules` entry may specify `colorScheme`. The renderer selects
 matching and unqualified entries before applying the normal cascade.
 When a diagram omits `colorScheme`, `light` rules apply. A diagram's

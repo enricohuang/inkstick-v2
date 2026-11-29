@@ -46,6 +46,7 @@ import { usesPreprocessor } from './text-preprocessing.js';
 import { configurationLimits } from './preprocess/configurations.js';
 import { validateAutomaticTextAsync } from './text-auto.js';
 import { renderFreshFiles } from './cli-source-freshness.js';
+import { transferAuthoring } from './authoring-context.js';
 import { fontFamily, FontNameSchema, FontsSchema, maxFontFaceBytes, maxFontRegistryBytes, type FontFamily, type Fonts } from './fonts.js';
 
 const usage = `Inkstick — declarative UML diagrams
@@ -90,6 +91,7 @@ const usage = `Inkstick — declarative UML diagrams
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
+    Appearance for validate, compile and render: --theme NAME, --seed NUMBER, --dark-mode.
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
@@ -254,6 +256,30 @@ const discovery = {
 const discoveryFlags = Object.keys(discovery) as (keyof typeof discovery)[];
 const nativeNumber = (value: string | undefined) => value === undefined ? undefined : Number(value);
 
+interface AppearanceOverrides {
+  theme?: string;
+  seed?: number;
+  colorScheme?: 'dark';
+}
+
+/** The CLI overrides presentation on each diagram before validation.
+ * Keep its editable source context when the override creates a new model. */
+function applyAppearance<T>(diagram: T, overrides: AppearanceOverrides): T {
+  if (diagram === null || typeof diagram !== 'object' || Array.isArray(diagram)) return diagram;
+  const changed = { ...diagram, ...overrides };
+  transferAuthoring(diagram, changed);
+  return changed;
+}
+
+function applyInputAppearance(input: unknown, overrides: AppearanceOverrides): unknown {
+  if (input && typeof input === 'object' && isDocumentSetInput(input) && 'documents' in input && Array.isArray(input.documents)) {
+    return { ...input, documents: input.documents.map((entry: unknown) =>
+      entry && typeof entry === 'object' && 'diagram' in entry
+        ? { ...entry, diagram: applyAppearance(entry.diagram, overrides) } : entry) };
+  }
+  return applyAppearance(input, overrides);
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const positionalOnly = argv.indexOf('--');
@@ -337,6 +363,7 @@ async function main(): Promise<void> {
       direction: { type: 'string' },
       seed: { type: 'string' },
       theme: { type: 'string' },
+      'dark-mode': { type: 'boolean' },
       umldi: { type: 'string' },
       'profile-display': { type: 'string' },
       'show-operations': { type: 'boolean' },
@@ -585,9 +612,13 @@ async function main(): Promise<void> {
     }
     return;
   }
-  if (nativeViewFlags.some(flag => flag in values) || discoveryFlags.some(flag => flag in values)) {
+  const diagramCommand = command === 'compile' || command === 'render' || command === 'validate';
+  const hasNativeViewFlags = nativeViewFlags.some(flag =>
+    flag in values && (!diagramCommand || flag !== 'theme' && flag !== 'seed'));
+  if (hasNativeViewFlags || discoveryFlags.some(flag => flag in values)) {
     throw new Error('Use native view flags with semantic-render and discovery flags with semantic-capabilities.');
   }
+  if (values['dark-mode'] && !diagramCommand) throw new Error('--dark-mode applies to validate, compile and render.');
   if (command === 'semantic-xmi-export' || command === 'semantic-xmi-import') {
     const exporting = command === 'semantic-xmi-export';
     const allowed = ['json', 'output', ...xmiSharedFlags, ...(exporting ? xmiExportFlags : xmiImportFlags)];
@@ -771,7 +802,17 @@ async function main(): Promise<void> {
   if (freshness && command !== 'render') throw new Error('--skip-fresh applies to render.');
   if (command !== 'render' && selected)
     throw new Error('Document selection and artifact options apply to render.');
-  const source = await readSource(input);
+  const overrideAppearance: AppearanceOverrides | undefined =
+    values.theme !== undefined || values.seed !== undefined || values['dark-mode']
+      ? {
+        ...(values.theme !== undefined && { theme: values.theme }),
+        ...(values.seed !== undefined && { seed: Number(values.seed) }),
+        ...(values['dark-mode'] && { colorScheme: 'dark' }),
+      }
+      : undefined;
+  const rawSource = await readSource(input);
+  const source = overrideAppearance && typeof rawSource !== 'string'
+    ? applyInputAppearance(rawSource, overrideAppearance) : rawSource;
   if (localPreprocess && typeof source !== 'string')
     throw new Error(values.config ? '--config requires text input.'
       : values.font ? '--font requires text input. Supply fonts directly in canonical JSON.'
@@ -779,8 +820,10 @@ async function main(): Promise<void> {
   const requestedPacket = Boolean(values['document-set'] || values.document !== undefined ||
     values['output-dir'] !== undefined || isDocumentSetInput(source));
   const requestedCollection = requestedPacket || selected;
-  const automatic = typeof source === 'string' && (localPreprocess || usesPreprocessor(source))
-    ? await validateAutomaticTextAsync(source, await sourceOptions(input), requestedPacket) : undefined;
+  const automatic = typeof source === 'string' && (overrideAppearance || localPreprocess || usesPreprocessor(source))
+    ? await validateAutomaticTextAsync(source, await sourceOptions(input), requestedPacket,
+      overrideAppearance && (diagram => applyAppearance(diagram, overrideAppearance)))
+    : undefined;
   writeSourceLogs(automatic?.logs, values.verbose ?? false);
   const authoredCollection = requestedCollection || automatic?.collection === true;
   const initial = automatic ?? (command === 'render' && (isSvgExportFormat(format) || terminal) && !authoredCollection

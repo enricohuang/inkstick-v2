@@ -1,6 +1,7 @@
 import { forgetAuthoringDocument } from './authoring-context.js';
 import { compileDocumentSet, compileDocumentSetAsync, isDocumentSetInput, validateCompiledPacket,
   type DocumentSetCompilation, type DocumentSetValidation } from './document-sets.js';
+import type { TextDiagramInput } from './text-source.js';
 import type { Diagram } from './model.js';
 import type { AsyncPreprocessOptions, PreprocessOptions } from './preprocess/types.js';
 
@@ -17,8 +18,13 @@ export function validateAutomaticText(source: string, options: PreprocessOptions
 
 export async function validateAutomaticTextAsync(
   source: string, options: AsyncPreprocessOptions, forceCollection = false,
+  mapDiagram?: (diagram: TextDiagramInput) => TextDiagramInput,
 ): Promise<AutomaticText> {
-  return finishAutomaticText(source, await compileDocumentSetAsync(source, options), forceCollection);
+  const compiled = await compileDocumentSetAsync(source, options);
+  if (compiled.ok && mapDiagram) {
+    for (const entry of compiled.input.documents) entry.diagram = mapDiagram(entry.diagram);
+  }
+  return finishAutomaticText(source, compiled, forceCollection);
 }
 
 function finishAutomaticText(source: string, compiled: DocumentSetCompilation, forceCollection: boolean): AutomaticText {
