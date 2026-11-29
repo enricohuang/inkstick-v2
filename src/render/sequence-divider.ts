@@ -1,13 +1,53 @@
-import type { FrameStyle, SequenceEvent } from '../model.js';
+import type { FillStyle, FrameStyle, SequenceDiagram, SequenceEvent, Style, StyleSelector, TextStyle } from '../model.js';
 import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
+import { orderedDiagramRules } from './page-style.js';
+import { mergeStyles } from './style-merge.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import {
   captionRowsHeight, LINE_HEIGHT, measureCaptionRows, type TextMetrics,
 } from './text.js';
 
 type Divider = Extract<SequenceEvent, { type: 'divider' }>;
+interface DividerDefaults {
+  rails?: Style;
+  text?: TextStyle;
+  badge?: FrameStyle;
+  band?: FillStyle;
+}
+
+/** PlantUML “Style (or CSS like style)”, Current Working Model.
+ * General rules supply caption typography. Explicit divider rules
+ * own the double rails, and the badge and band have separate paint.
+ * https://plantuml.com/style-evolution */
+export function sequenceDividerDefaults(diagram: SequenceDiagram): DividerDefaults {
+  const rules = orderedDiagramRules(diagram).filter(({ selector }: { selector: StyleSelector }) =>
+    selector.id === undefined && selector.kind === undefined && selector.stereotype === undefined && selector.notation === undefined);
+  const from = (...targets: StyleSelector['target'][]) => rules
+    .filter(rule => targets.includes(rule.selector.target)).map(rule => rule.style);
+  const badgeRules = from('divider-frame');
+  return {
+    rails: mergeStyles(from('divider')),
+    text: mergeStyles(from('element', 'divider'))?.text,
+    badge: badgeRules.length ? mergeStyles(badgeRules) ?? {} : undefined,
+    band: mergeStyles(from('divider-fill')),
+  };
+}
+
+export function styleSequenceDivider(event: Divider, defaults: DividerDefaults): Divider {
+  const { rails, text, badge, band } = defaults;
+  if (!rails && !text && !badge && !band) return event;
+  const appearance = mergeStyles([rails, event.style]);
+  const textStyle = mergeStyles([text && { text }, event.style?.text && { text: event.style.text }])?.text;
+  const { padding, margin, ...stroke } = appearance ?? {};
+  return { ...event,
+    style: appearance || textStyle ? { ...stroke, text: textStyle } : undefined,
+    labelStyle: mergeStyles([badge, event.labelStyle]) ?? badge ?? event.labelStyle,
+    bandStyle: mergeStyles([band, event.bandStyle]) ?? event.bandStyle,
+  };
+}
+
 export interface SequenceDividerRow {
   event: Divider;
   y: number;

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 41,
+  "styleRules": [
+    { "selector": { "target": "element", "diagram": "sequence" }, "style": { "text": { "color": "#164469" } } },
+    {
+      "selector": { "target": "divider", "diagram": "sequence" },
+      "style": { "color": "#18799b", "width": 2, "dash": [7, 1, 4, 2], "text": { "size": 20 } }
+    },
+    { "selector": { "target": "divider-frame", "diagram": "sequence" }, "style": { "background": "#e4eef8", "width": 0 } }
+  ],
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }],
+  "events": [
+    { "type": "divider", "label": "Receive the signed receipt" },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Validate the reference number" },
+    {
+      "type": "divider", "label": "Store the signed receipt",
+      "bandStyle": { "background": "#e6e6aa" },
+      "labelStyle": { "background": "#f7eccf" },
+      "style": { "text": { "size": 17 } }
+    },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Confirm the filing date" }
+  ]
+}

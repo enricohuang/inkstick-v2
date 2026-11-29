@@ -890,6 +890,13 @@ captions can use `\l` and `\r` for line breaks that align the whole
 caption. Run `npm run examples -- sequence-divider-typography`.
 [Sequence divider typography](../examples/sequence-divider-typography.json) · [PlantUML display controls](https://plantuml.com/newline)
 
+Use `styleRules` to share divider styles across a Sequence. Target
+`divider` for rails or caption typography, `divider-frame` for badge
+paint, and `divider-fill` for the band that replaces the rails. Inline
+settings override the corresponding rule properties. Run
+`npm run examples -- sequence-divider-rules`.
+[Sequence divider rules](../examples/sequence-divider-rules.json)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

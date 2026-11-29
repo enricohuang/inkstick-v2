@@ -433,6 +433,8 @@ sets independent rail, badge and band styles on the same measured row.
 ordered position and the source locations of expanded caption rows.
 [Divider typography](../examples/sequence-divider-typography.json)
 measures and draws the selected font and resolves conditional color on the badge.
+[Divider style rules](../examples/sequence-divider-rules.json) apply
+independent defaults to the rails, caption, badge and band.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

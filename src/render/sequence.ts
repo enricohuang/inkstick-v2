@@ -15,7 +15,7 @@ import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPal
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
 import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
-import { drawSequenceDivider, measureSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
+import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
@@ -231,6 +231,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
 
   const sourceRows = Array.from(rowsIn(diagram.events));
   const { numbers, captions: numberedCaptions, secondaryLabels, guards: numberedGuards } = resolveSequenceNumbering(diagram);
+  const dividerDefaults = sequenceDividerDefaults(diagram);
   const measured = sourceRows.filter((event): event is Message => event.type === 'message').map(event => {
     const number = numbers.get(event);
     const caption = numberedCaptions.get(event) ?? event.label;
@@ -489,7 +490,8 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           break;
         }
         case 'divider': {
-          const divider = measureSequenceDivider(event, y, width, text, numberedCaptions.get(event));
+          const styled = styleSequenceDivider(event, dividerDefaults);
+          const divider = measureSequenceDivider(styled, y, width, text, numberedCaptions.get(event));
           rows.push({ ...divider, ...(paged && { page, index: rows.length }) });
           // The separator reserves display space. Execution controls
           // keep the previous interaction occurrence.
