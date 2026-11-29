@@ -1,4 +1,4 @@
-import type { DiagramEdge, DiagramNode, RelationKind } from '../model.js';
+import type { AssociationEndNotation, DiagramEdge, DiagramNode, RelationKind } from '../model.js';
 import type { Marker } from './canvas.js';
 import type { RendererName } from './backend.js';
 
@@ -6,6 +6,7 @@ export interface EdgeNotation {
   source: Marker;
   target: Marker;
   dashed: boolean;
+  authoredEnds?: boolean;
 }
 
 // UML 2.5.1 §§7.7.4, 9.2.4.2 and 11.5.4. Class model ends
@@ -39,9 +40,32 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
   transition: { source: 'none', target: 'open', dashed: false },
 };
 
+const endViewMarkers: Record<NonNullable<AssociationEndNotation['source']>, Marker> = {
+  aggregation: 'diamond', composition: 'diamond-filled', generalization: 'triangle',
+  'filled-arrow': 'arrow-filled', 'notched-arrow': 'arrow-notched', 'non-navigable': 'non-navigable',
+  'dotted-triangle': 'triangle-dots',
+};
+
+/** A named view selects a glyph at the written end. An explicit glyph
+ * has priority on its side. Navigation can still open the other end.
+ * PlantUML Deployment, “Appendix: All type of arrow head or '0' arrow”.
+ * https://plantuml.com/deployment-diagram */
 export function edgeNotation(edge: DiagramEdge): EdgeNotation {
   const notation = classRelations[edge.kind === 'link' ? edge.linkNotation ?? 'link' : edge.kind];
-  return { ...notation, dashed: edge.style?.line ? edge.style.line === 'dashed' : notation.dashed };
+  const dashed = edge.style?.line ? edge.style.line === 'dashed' : notation.dashed;
+  const ends = edge.endNotation;
+  const ordinaryCrosses = (edge.kind === 'association' || edge.kind === 'view-connection') &&
+    ends && Object.values(ends).every(end => end === undefined || end === 'non-navigable');
+  const authoredEnds = !ordinaryCrosses && (ends !== undefined ||
+    (edge.navigation !== undefined && edge.kind !== 'association' && edge.kind !== 'view-connection'));
+  if (!authoredEnds) return { ...notation, dashed };
+  const markerAt = (side: 'source' | 'target'): Marker => {
+    const named = ends?.[side];
+    if (named) return endViewMarkers[named];
+    if (edge.navigation === undefined || notation[side].startsWith('diamond')) return notation[side];
+    return edge.navigation === side || edge.navigation === 'both' ? 'open' : 'none';
+  };
+  return { source: markerAt('source'), target: markerAt('target'), dashed, authoredEnds: true };
 }
 
 /** Authored width and dash arrays use logical units. Excalidraw's

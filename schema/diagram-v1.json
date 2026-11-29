@@ -1249,11 +1249,27 @@
                 "properties": {
                   "source": {
                     "type": "string",
-                    "const": "non-navigable"
+                    "enum": [
+                      "aggregation",
+                      "composition",
+                      "generalization",
+                      "non-navigable",
+                      "filled-arrow",
+                      "notched-arrow",
+                      "dotted-triangle"
+                    ]
                   },
                   "target": {
                     "type": "string",
-                    "const": "non-navigable"
+                    "enum": [
+                      "aggregation",
+                      "composition",
+                      "generalization",
+                      "non-navigable",
+                      "filled-arrow",
+                      "notched-arrow",
+                      "dotted-triangle"
+                    ]
                   }
                 },
                 "additionalProperties": false,

@@ -253,6 +253,8 @@ export function validateModel(input: unknown): ValidationResult {
   const edgeIds = new Set<string>();
   const associationClassLinks = new Map<string, number>();
   const associationKinds = ['association', 'directed-association', 'aggregation', 'composition'];
+  const viewEndKinds = [...associationKinds, 'link', 'connector', 'assembly', 'view-connection'];
+  const navigationKinds = [...associationKinds, 'link', 'view-connection', 'dependency'];
   const linkClass = (id: string) => associationClassLinks.set(id, (associationClassLinks.get(id) ?? 0) + 1);
   for (const [index, edge] of diagram.edges.entries()) {
     const path = `edges.${index}`;
@@ -260,9 +262,18 @@ export function validateModel(input: unknown): ValidationResult {
       add('guard-display-owner', `${path}.guardDisplay`, 'Guard display requires a guard on the same relationship.',
         'Keep an ordinary caption in label; use guardDisplay only to present an existing guard.');
     }
-    if ((edge.endNotation !== undefined || edge.navigation !== undefined) && edge.kind !== 'association' && edge.kind !== 'view-connection') {
-      add('end-notation-owner', path, 'The explicit navigation options require a plain Association.',
-        'Use the relationship kind for other native arrowheads.');
+    if (edge.endNotation !== undefined) {
+      const structural = viewEndKinds.includes(edge.kind);
+      const flow = (edge.kind === 'control-flow' || edge.kind === 'object-flow') &&
+        Object.values(edge.endNotation).every(end => end === undefined || end === 'filled-arrow' || end === 'notched-arrow');
+      if (!structural && !flow) add('end-notation-owner', path + '.endNotation',
+        'Explicit end views require a structural association/link, component connector, flow head, note annotation or view connection.',
+        'Flow ends accept only filled/notched or half arrow views. Keep true inheritance, transitions and dependencies distinct; note annotation heads are presentation.');
+    }
+    if (edge.navigation !== undefined && !navigationKinds.includes(edge.kind)) {
+      add('navigation-kind', path + '.navigation',
+        'Navigation requires an association, whole-part link, dependency, view connection or note annotation.',
+        'Note annotation heads are presentation. Omit navigation on inheritance, realization, transitions or annotations without note endpoints.');
     }
     if (!backend.allowsEdge(diagram.type, edge.kind)) {
       add('notation', `${path}.kind`, `${edge.kind} is not supported in ${diagram.type} diagrams.`,

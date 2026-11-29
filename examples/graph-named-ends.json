@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "type": "class",
+  "direction": "right",
+  "seed": 41,
+  "nodes": [
+    {
+      "id": "Desk",
+      "kind": "class",
+      "label": "Front desk"
+    },
+    {
+      "id": "Ledger",
+      "kind": "class",
+      "label": "Receipt ledger"
+    },
+    {
+      "id": "Vault",
+      "kind": "class",
+      "label": "Archive vault"
+    },
+    {
+      "id": "Index",
+      "kind": "class",
+      "label": "Receipt index"
+    }
+  ],
+  "edges": [
+    {
+      "id": "ownership-view",
+      "from": "Desk",
+      "to": "Ledger",
+      "kind": "view-connection",
+      "label": "Receipt handoff",
+      "endNotation": {
+        "source": "aggregation",
+        "target": "generalization"
+      },
+      "style": {
+        "color": "#356485",
+        "headColor": "#6f48a2"
+      }
+    },
+    {
+      "id": "review-view",
+      "from": "Ledger",
+      "to": "Vault",
+      "kind": "view-connection",
+      "label": "Review marker",
+      "endNotation": {
+        "source": "non-navigable",
+        "target": "dotted-triangle"
+      },
+      "style": {
+        "color": "#358367"
+      }
+    },
+    {
+      "id": "copy-view",
+      "from": "Vault",
+      "to": "Index",
+      "kind": "view-connection",
+      "label": "File index copy",
+      "endNotation": {
+        "source": "filled-arrow",
+        "target": "notched-arrow"
+      },
+      "style": {
+        "color": "#784a58",
+        "headGradient": {
+          "kind": "linear-gradient",
+          "from": "#b62531",
+          "to": "#7652a1",
+          "direction": "horizontal"
+        }
+      }
+    }
+  ]
+}

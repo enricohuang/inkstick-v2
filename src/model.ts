@@ -152,9 +152,10 @@ const EndAdornmentSchema = z.strictObject({
   wholePart: z.enum(['aggregation', 'composition']).optional(),
   ownershipDot: z.literal(true).optional(),
 });
+const endView = z.enum(['aggregation', 'composition', 'generalization', 'non-navigable', 'filled-arrow', 'notched-arrow', 'dotted-triangle']);
 export const AssociationEndNotationSchema = z.strictObject({
-  source: z.literal('non-navigable').optional(),
-  target: z.literal('non-navigable').optional(),
+  source: endView.optional(),
+  target: endView.optional(),
 }).refine(value => value.source !== undefined || value.target !== undefined, 'Declare at least one end to display.')
   .meta({ minProperties: 1 });
 export type AssociationEndNotation = z.infer<typeof AssociationEndNotationSchema>;

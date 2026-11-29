@@ -25,7 +25,8 @@ export interface CylinderBounds extends Point {
   cap: number;
 }
 type LinkArea = Point & { width: number; height: number };
-export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'triangle-notched' | 'open' | 'diamond' | 'diamond-filled';
+export type Marker = 'none' | 'triangle' | 'triangle-filled' | 'triangle-notched' | 'open' | 'diamond' | 'diamond-filled' |
+  'arrow-filled' | 'arrow-notched' | 'non-navigable' | 'triangle-dots';
 export type ArrowMarker = Marker | { marker: Marker; half: 'top' | 'bottom' };
 type ArrowPaint = PageBorder & { headColor?: ArrowHeadColor; headGradient?: LinearGradient | null };
 
@@ -319,7 +320,10 @@ export class Canvas {
     this.draw(this.generator.linearPath(vertices, draw));
   }
 
-  arrow(points: Point[], marker: ArrowMarker, key: string, dashed = false, style?: ArrowPaint, sourceMarker?: ArrowMarker): void {
+  arrow(
+    points: Point[], marker: ArrowMarker, key: string, dashed = false, style?: ArrowPaint,
+    sourceMarker?: ArrowMarker, sketchHeads = false,
+  ): void {
     const last = points.length - 1;
     const route = [...points];
     const ends = [
@@ -339,18 +343,27 @@ export class Canvas {
       const uy = (tip.y - inside.y) / segment;
       const diamond = marker.startsWith('diamond');
       const open = marker === 'open';
-      const notched = marker === 'triangle-notched' && !half;
+      const notched = (marker === 'triangle-notched' || marker === 'arrow-notched') && !half;
+      const narrow = marker === 'arrow-filled' || marker === 'arrow-notched';
+      const dotted = marker === 'triangle-dots';
+      const crossing = marker === 'non-navigable';
       const measured = sourceMarker !== undefined;
-      const depth = measured ? open ? 12 : 17 : 16;
-      const length = Math.min(depth, diamond ? segment / 1.5 : segment);
-      const radius = measured ? 7 * length / depth : length * 0.49;
+      const depth = narrow || (measured && open) ? 12 : sketchHeads && (diamond || crossing) ? 16 : measured ? 17 : 16;
+      const shaftRatio = diamond ? 1.5 : dotted ? 26 / 17 : 1;
+      const length = Math.min(depth, segment / shaftRatio);
+      const scale = length / depth;
+      const radius = measured ? (narrow ? 5 : 7) * scale : length * 0.49;
       const at = (distance: number, wing = 0) => ({ x: tip.x - ux * distance + uy * wing, y: tip.y - uy * distance - ux * wing });
       const left = at(length, radius), right = at(length, -radius);
       // Join each filled glyph at its inner edge. A notch joins the
       // shaft closer to the tip than the two outer wings.
       const back = at(length * (diamond ? 1.5 : notched ? 0.6 : 1));
-      if (!open) route[end.at] = back;
-      let vertices = open ? [left, tip, right] : diamond || notched ? [tip, left, back, right] : [tip, left, right];
+      const stem = dotted ? [back, at(length * shaftRatio)] : undefined;
+      const dots = dotted ? [at(length + 5 * scale, 6 * scale), at(length + 5 * scale, -6 * scale)] : undefined;
+      if (!open) route[end.at] = stem?.[1] ?? back;
+      let vertices = crossing ? [at(4 * scale, 5 * scale), at(12 * scale, -5 * scale),
+        at(4 * scale, -5 * scale), at(12 * scale, 5 * scale)]
+        : open ? [left, tip, right] : diamond || notched ? [tip, left, back, right] : [tip, left, right];
       if (half) {
         // PlantUML “Change arrow style” selects the visible upper or
         // lower wing. Reversing the shaft swaps the projected sides.
@@ -358,7 +371,7 @@ export class Canvas {
         const wing = (half === 'top') === (ux > 0) ? left : right;
         vertices = open ? [wing, tip] : [tip, back, wing];
       }
-      return [{ side: end.side, marker, vertices }];
+      return [{ side: end.side, marker, vertices, stem, dots, scale }];
     });
     this.line(route, key, dashed, style);
     // Endpoint glyphs retain their ordinary pen. The author's width
@@ -371,17 +384,28 @@ export class Canvas {
     // gradient. A separate head gradient still owns both glyph stops.
     const gradient = style?.headGradient === undefined && style?.headColor === undefined
       ? style?.strokeGradient : style?.headGradient;
-    for (const { marker, side, vertices } of heads) {
+    for (const { marker, side, vertices, stem, dots, scale } of heads) {
       const headKey = side === 'source' ? `${key}:source-head` : `${key}:head`;
       if (marker === 'open') {
         this.line(vertices, headKey, false, { color: scalar, strokeGradient: gradient, roughness });
         continue;
       }
-      const filled = marker.endsWith('-filled') || marker === 'triangle-notched';
+      const pen = { color: scalar, strokeGradient: gradient, roughness };
+      if (marker === 'non-navigable') {
+        this.line(vertices.slice(0, 2), headKey + ':down', false, pen);
+        this.line(vertices.slice(2), headKey + ':up', false, pen);
+        continue;
+      }
+      const filled = marker.endsWith('-filled') || marker.endsWith('-notched');
       const bounds = gradient ? gradientBounds(vertices) : undefined;
-      if (roughness !== undefined) {
+      if (roughness !== undefined || sketchHeads) {
         const background = filled ? gradient ?? scalar : defaultPageBackground;
-        this.outline(vertices, headKey, false, { color: scalar, strokeGradient: gradient, background, roughness }, bounds);
+        this.outline(vertices, headKey, false, { ...pen, background }, bounds);
+        // A dotted triangle keeps the two dots behind its base. The short
+        // stem joins that base at the shaft center between the dots.
+        if (stem) this.line(stem, headKey + ':stem', false, pen);
+        for (const [index, dot] of (dots ?? []).entries()) this.ellipse(dot, 3 * scale, 3 * scale,
+          headKey + ':dot:' + index, true, { stroke: gradient ?? scalar, fill: gradient ?? scalar, roughness }, bounds);
         continue;
       }
       const color = gradient ? this.paint(gradient, bounds) : scalar;

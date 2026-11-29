@@ -468,9 +468,9 @@ export function paintGraph(
     const glyphByEdge = new Map(layout.interfaceGlyphs?.map(glyph => [glyph.edgeIndex, glyph]));
     layout.edges.forEach(({ edge, points }, index) => {
       if (!graphEdgeVisible(edge)) return;
-      const { source, target, dashed } = edgeViewNotation(edge, nodesById.get(edge.to));
+      const { source, target, dashed, authoredEnds } = edgeViewNotation(edge, nodesById.get(edge.to));
       const pen = edgeShaftPaint(edge.style, renderer);
-      const adornments = associationTerminalDisplay(edge);
+      const adornments = authoredEnds ? undefined : associationTerminalDisplay(edge);
       const sourceMarker = adornments?.source ? associationMarker(adornments.source) : source;
       const targetMarker = adornments?.target ? associationMarker(adornments.target) : target;
       const companion = (end: AssociationEnd) => {
@@ -493,6 +493,7 @@ export function paintGraph(
         const draw = (shaft: Point[], style: ArrowShaft | undefined, mark: string) => {
           if (glyph) return drawAssemblyStems(canvas, shaft, glyph, mark, dashed, style);
           if (adornments) return drawAssociationTerminals(canvas, adornments, shaft, mark, dashed, style);
+          if (authoredEnds) return canvas.arrow(shaft, target, mark, dashed, style, source, true);
           // A whole-part marker paints at the semantic source.
           const fromEnd = source !== 'none';
           canvas.arrow(fromEnd ? [...shaft].reverse() : shaft, fromEnd ? source : target, mark, dashed, style);
