@@ -408,6 +408,8 @@ directions. They lower to canonical external ends without extra Lifelines.
 
 The compact [Sequence create directive](../examples/sequence-create-directive.ink)
 marks the next receiving message with a creation lifecycle and retains its arrow kind.
+[Shape-led creation](../examples/sequence-typed-create.ink) uses the same
+participant shapes, aliases, stereotypes, spots, order and URLs as declarations.
 
 [Image maps](image-maps.md) expose measured inline links and passive tooltips
 as rectangular HTML areas. The SDK can return the matching PNG and map.

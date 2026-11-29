@@ -610,6 +610,13 @@ message and retains the arrow's own kind.
 Run `npm run examples -- sequence-create-directive`.
 [Sequence creation](../examples/sequence-create-directive.ink) · [PlantUML Sequence, Participant creation](https://plantuml.com/sequence-diagram) · [OMG UML 2.5.1, §17.4.4.1](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Use `create queue "Release tray" as Tray` to declare a new participant
+with its shape and caption. A shape-led create of an existing participant
+retains its first presentation and emits a warning. Use `create Tray`
+when the participant's presentation is already declared.
+Run `npm run examples -- sequence-typed-create`.
+[Shape-led Sequence creation](../examples/sequence-typed-create.ink) · [PlantUML Sequence, Participant creation](https://plantuml.com/sequence-diagram)
+
 ### Sequence frames
 
 Put each CombinedFragment operand in a separate `operands` entry with its

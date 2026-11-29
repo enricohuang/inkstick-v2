@@ -25,6 +25,7 @@ const participantHead = new RegExp(String.raw`^(?:${participantKindWords})\b`, '
 const sequenceTypeMarker = /^sequence(?=$|\s)/;
 const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
 const creationDirective = /^create(?:\s+|$)/i;
+const creationKind = new RegExp(`^(?:${participantKindWords})\\s+`, 'i');
 const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked|stereotypes?)(?:\s+|$)/id;
 const stereotypePositionDirective = /^skinparam\s+stereotypePosition(?:\s+(.*))?$/i;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
@@ -43,6 +44,15 @@ const declaration = new RegExp(`^(?<kind>${participantKindWords})\\s+` +
 // https://plantuml.com/sequence-diagram
 const signal = new RegExp(`^(${quotedName}|${identifier}?|${bareDisplayName}|[\\[?])?\\s*` +
   `(${sequenceArrowToken})\\s*(${quotedName}|${bareParticipantName}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'du');
+
+// PlantUML Sequence, “Participant creation”. A shape-led create uses
+// the same participant header as a standalone declaration.
+// https://plantuml.com/sequence-diagram
+function participantDeclaration(line: string) {
+  const offset = creationDirective.exec(line)?.[0].length ?? 0;
+  const match = declaration.exec(line.slice(offset));
+  return match ? { match, offset } : undefined;
+}
 
 function messageLinkPrefix(line: string) {
   if (!line.includes('[[')) return;
@@ -87,7 +97,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const line = raw.trim();
     if (isMainframeDirective(line)) continue;
     if (/^participant(?:\s|$)/i.test(line)) explicitParticipant = true;
-    const participant = declaration.exec(line)?.groups;
+    const participant = participantDeclaration(line)?.match.groups;
     const name = participant?.alias ?? participant?.bareAlias ?? participant?.name ?? participant?.quoted;
     if (name && validIdentifier.test(sourceIdentity(name))) reservedIds.add(sourceIdentity(name));
     const send = signal.exec(line) ?? messageLinkPrefix(line)?.prefix;
@@ -95,7 +105,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       for (const token of [send[1], send[3]])
         if (token && validIdentifier.test(sourceIdentity(token))) reservedIds.add(sourceIdentity(token));
     }
-    const creation = !send && creationDirective.exec(line);
+    const creation = !send && !participant && creationDirective.exec(line);
     if (creation) {
       const target = creationName.exec(line.slice(creation[0].length))?.[0];
       if (target && validIdentifier.test(sourceIdentity(target))) reservedIds.add(sourceIdentity(target));
@@ -159,6 +169,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   let hasDestruction = false;
   let hasCreation = false;
   let pendingCreation: PendingCreation | undefined;
+  const duplicateCreation = (location: SourceLocation, pending: PendingCreation) => failAt(location,
+    'A create directive already awaits its receiving message.',
+    `Send the first message to ${pending.participant} before declaring another creation.`);
   const finishCreationOperand = (frame: SourceFrame) => {
     // A new operand starts with the enclosing request. A request
     // introduced inside the completed operand needs a receiver there.
@@ -350,18 +363,29 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       continue;
     }
-    const participantMatch = declaration.exec(line);
-    if (participantMatch) {
+    const participantHeader = participantDeclaration(line);
+    if (participantHeader) {
+      const { match: participantMatch, offset: start } = participantHeader;
       const fields = participantMatch.groups!;
-      const identity = fields.alias ?? fields.bareAlias ?? fields.name ?? sourceIdentity(fields.quoted!);
+      const columns = participantMatch.indices!.groups!;
+      const identityField = fields.alias !== undefined ? 'alias' : fields.bareAlias !== undefined ? 'bareAlias'
+        : fields.name !== undefined ? 'name' : 'quoted';
+      const identity = sourceIdentity(fields[identityField]!);
+      const creation = start > 0;
+      const nameLocation = creation ? at(start + columns[identityField]![0]) : location;
       // An explicit alias owns the identity. A bare spelling outside
       // the canonical ID grammar also supplies its display caption.
-      const labelField = fields.quoted !== undefined ? 'quoted' : fields.reverse !== undefined ? 'reverse'
-        : fields.bareAlias !== undefined || (fields.name !== undefined && !validIdentifier.test(fields.name)) ? 'name' : undefined;
+      const explicitLabelField = fields.quoted !== undefined ? 'quoted' : fields.reverse !== undefined ? 'reverse'
+        : fields.bareAlias !== undefined ? 'name' : undefined;
+      const labelField = explicitLabelField ??
+        (fields.name !== undefined && !validIdentifier.test(fields.name) ? 'name' : undefined);
       const labelToken = labelField && fields[labelField];
-      const labelAt = at(labelField ? participantMatch.indices!.groups![labelField]![0] : 0);
+      const labelAt = at(labelField ? start + columns[labelField]![0] : start);
       if (labelToken === '""') return fail('Participant names cannot be empty.', 'Supply a nonempty name.', { location: labelAt });
-      const display = readParticipantStereotypes(line, participantMatch[0].length);
+      const end = start + participantMatch[0].length;
+      const quotedAlias = creation && fields.quoted !== undefined && /^\s+as\s+(?=")/i.exec(line.slice(end));
+      if (quotedAlias) return fail('Use an unquoted stable ID as the alias.', undefined, { location: at(end + quotedAlias[0].length) });
+      const display = readParticipantStereotypes(line, end);
       if ('message' in display) return fail(display.message, display.hint, {
         location: at(display.column),
         ...(display.endColumn !== undefined && { endLocation: at(display.endColumn) }),
@@ -409,8 +433,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const caption = labelToken === undefined ? undefined : readInlineDisplay(labelToken, labelAt, labelField !== 'name');
       const id = participantId(identity);
       const kind = fields.kind!.toLowerCase() as Participant['kind'];
-      const created = add(id, location, { label: caption?.text, kind });
+      const previous = ids.get(id);
+      if (creation && previous === undefined && pendingCreation) return duplicateCreation(location, pendingCreation);
+      const created = add(id, nameLocation, { label: caption?.text, kind, deferred: creation && previous === undefined });
       if (created !== undefined) {
+        if (creation) pendingCreation = { participant: id, location };
         if (caption) setParticipantCaption(created, caption);
         if (spot) {
           nodes[created]!.spot = spot.marker;
@@ -431,10 +458,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         // PlantUML “Declaring participant” and “Links in sequence diagram”.
         // https://plantuml.com/sequence-diagram
         // https://plantuml.com/link
-        const previous = ids.get(id)!;
-        const prior = nodes[previous]!;
-        const priorStereotypes = storedStereotypes.get(previous)?.groups ?? [];
-        const changedLabel = caption && caption.text !== (prior.label ?? identity);
+        const prior = nodes[previous!]!;
+        const priorStereotypes = storedStereotypes.get(previous!)?.groups ?? [];
+        // A creation's implicit display name supplies a first-use
+        // caption. Redeclaration warnings only report authored captions.
+        const changedLabel = caption && (!creation || explicitLabelField !== undefined) && caption.text !== (prior.label ?? identity);
         const changedKind = kind !== prior.kind;
         const changedLink = parsed && (prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip);
         const changedSpot = spot && (spot.marker.label !== prior.spot?.label || spot.marker.color !== prior.spot?.color);
@@ -447,14 +475,19 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
             changedLink ? 'link' : undefined, changedKind ? 'kind' : undefined].filter(Boolean);
           if (!changed.length) return;
           return withSourceContext({
-            severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location,
+            severity: 'warning', path: '$', code: 'sequence-redeclaration-ignored', location: nameLocation,
             message: `The first declaration of ${identity} retains its ${changed.join(', ')}.`,
-            hint: changedLabel || changedKind || spot || prior.spot || order !== undefined || prior.order !== undefined ||
+            hint: creation || changedLabel || changedKind || spot || prior.spot || order !== undefined || prior.order !== undefined ||
               stereotypes.length || priorStereotypes.length
               ? 'Put the intended shape, caption and modifiers on the first declaration. Repeated declarations still move the participant and its box membership.'
               : 'Set changed metadata in the first declaration, or update the URL with url of.',
           }, lines);
         });
+        if (creation) sourceWarnings.push(withSourceContext({
+          severity: 'warning', code: 'sequence-create-ignored', path: '$', location,
+          message: 'This declaration-style create reuses an existing participant; native source retains its earlier creation state.',
+          hint: 'Use create ID without a type, alias, stereotype or order modifier to create an already declared participant. Put its presentation on the first declaration.',
+        }, lines));
       }
       continue;
     }
@@ -490,7 +523,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       const creation = creationDirective.exec(line);
       if (creation) {
-        const column = creation[0].length;
+        const head = creation[0].length;
+        const kind = creationKind.exec(line.slice(head));
+        const column = head + (kind?.[0].length ?? 0);
         const token = creationName.exec(line.slice(column))?.[0];
         const point = at(column);
         if (!token) {
@@ -506,8 +541,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const tail = line.slice(column + token.length).trimStart();
         if (tail) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
           'Use create followed by the participant name.', { location: at(line.length - tail.length) });
-        if (pendingCreation) return fail('A create directive already awaits its receiving message.',
-          `Send the first message to ${pendingCreation.participant} before declaring another creation.`);
+        if (pendingCreation) return duplicateCreation(location, pendingCreation);
 
         // PlantUML Sequence, “Participant creation”. Reserve the identity
         // and caption here. Its first visible use still sets roster order.
