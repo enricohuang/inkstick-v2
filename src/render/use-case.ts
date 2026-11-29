@@ -4,6 +4,7 @@ import type { PlacedEdge, PlacedNode } from './graph.js';
 import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 import { drawStyledCaption } from './styled-caption.js';
 import { useCaseActorGeometry, drawActor } from './actor.js';
+import { collectionsStencil } from './collections-stencil.js';
 import { peopleStencil } from './people-stencil.js';
 
 const { headY, headRadius, armY, armReach, labelTop: actorLabelTop } = useCaseActorGeometry;
@@ -48,23 +49,34 @@ export function drawUseCase(canvas: DrawingSurface, node: PlacedNode): void {
 
 export function fitUseCaseEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
   const shapes = new Map(nodes.filter(({ node }) => node.kind === 'actor' ||
-    node.kind === 'usecase' && !node.descriptionShape || peopleStencil(node.descriptionShape))
+    node.kind === 'usecase' && !node.descriptionShape ||
+    node.descriptionShape === 'collections' || peopleStencil(node.descriptionShape))
     .map(node => [node.node.id, node]));
   if (!shapes.size) return;
-  for (const edge of edges) for (const end of ['from', 'to'] as const) {
-    const node = shapes.get(edge.edge[end]);
-    if (!node) continue;
-    const points = end === 'from' ? edge.points : [...edge.points].reverse();
-    const first = points[0]!;
-    const nextIndex = points.findIndex(point => point.x !== first.x || point.y !== first.y);
-    if (nextIndex < 0) continue;
-    const next = points[nextIndex]!;
-    const horizontal = Math.abs(first.y - next.y) <= Math.abs(first.x - next.x);
-    const stencil = peopleStencil(node.node.descriptionShape);
-    const entrance = node.node.kind === 'actor' || stencil
-      ? actorEntrance(node, first, next, horizontal, stencil) : [ellipseEntrance(node, first, horizontal)];
-    const route = [...entrance, ...points.slice(nextIndex)];
-    edge.points = end === 'from' ? route : route.reverse();
+  for (const edge of edges) {
+    const original = edge.points;
+    for (const end of ['from', 'to'] as const) {
+      const node = shapes.get(edge.edge[end]);
+      if (!node) continue;
+      const points = end === 'from' ? edge.points : [...edge.points].reverse();
+      const first = points[0]!;
+      const nextIndex = points.findIndex(point => point.x !== first.x || point.y !== first.y);
+      if (nextIndex < 0) continue;
+      const next = points[nextIndex]!;
+      const collections = node.node.descriptionShape === 'collections';
+      const stencil = collections ? collectionsStencil : peopleStencil(node.node.descriptionShape);
+      // The port-facing direction comes from the unmodified route. An
+      // elbow inserted for the other collection changes the approach
+      // segment next to the original endpoint.
+      const approach = collections && end === 'to'
+        ? [...original].reverse().find(point => point.x !== first.x || point.y !== first.y) ?? next
+        : next;
+      const horizontal = Math.abs(first.y - approach.y) <= Math.abs(first.x - approach.x);
+      const entrance = node.node.kind === 'actor' || stencil
+        ? externalCaptionEntrance(node, first, next, horizontal, stencil, approach) : [ellipseEntrance(node, first, horizontal)];
+      const routed = [...entrance, ...points.slice(nextIndex)];
+      edge.points = end === 'from' ? routed : routed.reverse();
+    }
   }
 }
 
@@ -83,16 +95,17 @@ function projection(ratio: number): number {
   return Math.sqrt(Math.max(0, 1 - ratio ** 2));
 }
 
-function actorEntrance(node: PlacedNode, first: Point, next: Point, horizontal: boolean, body?: { width: number; height: number }): Point[] {
+function externalCaptionEntrance(node: PlacedNode, first: Point, next: Point, horizontal: boolean,
+  body: { width: number; height: number } | undefined, approach: Point): Point[] {
   const center = node.x + node.width / 2;
-  if (!horizontal && next.y < first.y) {
+  if (!horizontal && approach.y < first.y) {
     const tip = { x: center, y: node.y + (body ? 0 : headY - headRadius) };
     return [tip, { x: tip.x, y: next.y }];
   }
-  const side = horizontal ? Math.sign(next.x - first.x) : next.x >= center ? 1 : -1;
+  const side = horizontal ? Math.sign(approach.x - first.x) : approach.x >= center ? 1 : -1;
   const tip = { x: center + side * (body ? body.width / 2 : armReach), y: node.y + (body ? body.height / 2 : armY) };
   if (horizontal) return [tip, { x: next.x, y: tip.y }];
-  // A route from below goes around the caption before reaching the actor.
+  // A route from below goes around the measured exterior caption.
   const clearX = side > 0 ? node.x + node.width + 10 : node.x - 10;
   return [tip, { x: clearX, y: tip.y }, { x: clearX, y: next.y }];
 }

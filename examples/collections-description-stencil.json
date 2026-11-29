@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "deployment",
+  "seed": 53,
+  "nodes": [
+    { "id": "pending", "kind": "group", "descriptionShape": "collections", "label": "Pending receipts",
+      "style": { "background": "#dcece4", "fill": "dots" } },
+    { "id": "signed", "kind": "group", "descriptionShape": "collections", "label": "Signed receipts",
+      "style": { "background": "#efecd8" } },
+    { "id": "archive", "kind": "package", "descriptionShape": "package", "label": "Archive" }
+  ],
+  "edges": [
+    { "from": "pending", "to": "signed", "kind": "view-connection", "label": "record signatures",
+      "navigation": "target", "layout": { "direction": "right" } },
+    { "from": "signed", "to": "archive", "kind": "view-connection",
+      "navigation": "target", "layout": { "direction": "right" } }
+  ]
+}

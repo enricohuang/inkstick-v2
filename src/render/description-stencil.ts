@@ -1,6 +1,7 @@
 import type { DescriptionShape, DiagramNode, FrameStyle, GraphDiagram } from '../model.js';
 import { descriptionShapeDefinitions } from '../description-shapes.js';
 import type { DrawingSurface, Point } from './canvas.js';
+import { drawCollectionsStencil } from './collections-stencil.js';
 import { componentGutter, componentView, drawArtifact, drawComponent, stencilBodyPaint } from './component.js';
 import { descriptionInset, drawDescriptionProse, measureDescriptionProse } from './description-prose.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
@@ -102,6 +103,8 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
       case 'entity':
       case 'interface':
         return drawCircularStencil(canvas, placed, shape, paint);
+      case 'collections':
+        return drawCollectionsStencil(canvas, placed, paint);
       case 'database':
         return drawDatabase(canvas, placed, paint);
       case 'queue':

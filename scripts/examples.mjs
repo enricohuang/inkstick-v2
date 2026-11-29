@@ -179,6 +179,7 @@ const exampleEntries = [
   ['implicit-use-case-actors', 'implicit-use-case-actors.ink'],
   ['robustness-description-stencils', 'robustness-description-stencils.json'],
   ['use-case-caption-metrics', 'use-case-caption-metrics.json'],
+  ['collections-description-stencil', 'collections-description-stencil.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
   ['graph-explicit-directions', 'graph-explicit-directions.ink'],

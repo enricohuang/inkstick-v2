@@ -1,7 +1,7 @@
 import type { NodeKind } from './model.js';
 
 export const descriptionShapes = [
-  'action', 'actor', 'actor-business', 'agent', 'artifact', 'boundary', 'card', 'circle', 'cloud',
+  'action', 'actor', 'actor-business', 'agent', 'artifact', 'boundary', 'card', 'circle', 'cloud', 'collections',
   'component', 'control', 'database', 'entity', 'file', 'folder', 'frame', 'hexagon', 'interface', 'label',
   'node', 'package', 'person', 'process', 'queue', 'rectangle', 'stack', 'storage',
   'usecase', 'usecase-business',
@@ -29,6 +29,7 @@ export const descriptionShapeDefinitions: Record<DescriptionShape, DescriptionSh
   card: { keyword: 'card', kind: 'group', nestable: true },
   circle: { keyword: 'circle', kind: 'group', nestable: false, externalLabel: true },
   cloud: { keyword: 'cloud', kind: 'group', nestable: true },
+  collections: { keyword: 'collections', kind: 'group', nestable: false, externalLabel: true },
   component: { keyword: 'component', kind: 'component', nestable: true },
   control: { keyword: 'control', kind: 'group', nestable: false, externalLabel: true },
   database: { keyword: 'database', kind: 'group', nestable: true },

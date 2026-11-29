@@ -311,6 +311,11 @@ keeps a `group` role with an exterior caption. Connect these drawing
 symbols with `viewConnect`. Run `npm run examples -- robustness-description-stencils`.
 [Boundary, Control and Entity example](../examples/robustness-description-stencils.json) · [PlantUML Declaring element](https://plantuml.com/deployment-diagram)
 
+Use `description('collections', id)` to draw an opaque stack of collections.
+Its two faces share one measured caption and one graphical attachment area.
+Run `npm run examples -- collections-description-stencil`.
+[Collections example](../examples/collections-description-stencil.json) · [PlantUML Declaring element](https://plantuml.com/deployment-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a
