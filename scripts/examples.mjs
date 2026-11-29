@@ -184,6 +184,7 @@ const exampleEntries = [
   ['classifier-notations', 'classifier-notations.json'],
   ['entity-classifier-source', 'entity-classifier-source.ink'],
   ['classifier-notation-source', 'classifier-notation-source.ink'],
+  ['classifier-source-spots', 'classifier-source-spots.ink'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
   ['graph-explicit-directions', 'graph-explicit-directions.ink'],

@@ -1,4 +1,5 @@
 import { colorHex } from './colors.js';
+import { readSpotPrefix } from './text-spot-prefix.js';
 import { sourceAngleCaption } from './text-stereotype-caption.js';
 import type { Spot, Stereotype } from './model.js';
 
@@ -55,17 +56,17 @@ export function readParticipantStereotypes(line: string, start: number):
     const trailingAngle = closing > 2 ? '>' : '';
     // Parenthesized caption text also occurs in ordinary stereotypes.
     // Only the documented color token shapes introduce a spot.
-    const prefix = /^\s*\((\S)\s*,\s*([a-zA-Z0-9_]+|#[a-fA-F0-9]{6})\s*\)(.*)$/du.exec(authored);
+    const prefix = readSpotPrefix(authored);
     if (prefix) {
-      const color = colorHex(prefix[2]!);
+      const color = colorHex(prefix.color);
       if (!color) return {
-        column: content + prefix.indices![2]![0], endColumn: content + prefix.indices![2]![1],
+        column: content + prefix.colorStart, endColumn: content + prefix.colorEnd,
         message: 'Unknown participant spot color.', hint: 'Use a CSS named color or six-digit RGB hex color.',
       };
       // A later spot replaces the circle. Captions and their source
       // locations stay in group order, including captions from earlier spots.
-      spot = { marker: { label: prefix[1]!, color }, column };
-      const caption = prefix[3]!;
+      spot = { marker: { label: prefix.label, color }, column };
+      const caption = prefix.suffix;
       const label = (caption + trailingAngle).replace(/^ | $/g, '');
       const name = label.trim();
       if (name) groups.push({

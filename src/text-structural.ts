@@ -28,7 +28,7 @@ import { orderStateNodes, stateTransition } from './text-state.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
-import { applyClassifierLabels, readClassifierLabels, type ClassifierLabel } from './text-classifier-labels.js';
+import { applyClassifierLabels, readClassifierLabels, type ClassifierLabels } from './text-classifier-labels.js';
 import { malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, structuralArrowWithDirection } from './text-qualified-association.js';
 import { sequenceGroupOpener } from './text-sequence-group-labels.js';
 import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-ports.js';
@@ -175,7 +175,7 @@ function structuralDeclaration(value: string, linked = false) {
     hint: 'Quote either the display name or the name in the reverse alias form.',
   } };
   if (suffix && suffix[0] !== '{') {
-    if (labels?.groups.length) return { issue: { offset: value.length - suffix.length, message: 'Unexpected text after the stereotype group.' } };
+    if (labels?.groups.length || labels?.spot) return { issue: { offset: value.length - suffix.length, message: 'Unexpected text after the stereotype group.' } };
     return;
   }
   const nameSlot = named ? 4 : 3;
@@ -189,7 +189,7 @@ function structuralDeclaration(value: string, linked = false) {
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label, labelColumn: labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0], groups: labels?.groups ?? [],
+    label, labelColumn: labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0], labels,
   };
 }
 
@@ -570,7 +570,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     readerSolid?: boolean;
     stateCaption?: { value: string; location: SourceLocation };
   }>();
-  const classifierLabels = new Map<DiagramNode, { groups: ClassifierLabel[]; location: SourceLocation }>();
+  const classifierLabels = new Map<DiagramNode, { labels: ClassifierLabels; location: SourceLocation }>();
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
   const scope: { index: number; location: SourceLocation; brace?: SourceLocation }[] = [];
   const flatPackages: { index: number; location: SourceLocation }[] = [];
@@ -1184,13 +1184,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration);
     if (declaration?.issue) {
       const { issue } = declaration;
-      return fail(issue.message, 'hint' in issue ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
+      return fail(issue.message, 'hint' in issue && issue.hint !== undefined ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
         location: { ...location, column: location.column + issue.offset },
         ...('unsupported' in issue && issue.unsupported && { code: 'text-unsupported' }),
       });
     }
     if (declaration) {
-      const { label, labelColumn, nameColumn, tail, groups } = declaration;
+      const { label, labelColumn, nameColumn, tail, labels } = declaration;
       const id = declaration.quotedIdentity ? sourceNameId(declaration.id) : declaration.id;
       if (portNames.has(id)) return fail(`Element alias "${id}" conflicts with a port alias.`,
         'Use a distinct alias or an explicit qualified element name.', { location: { ...location, column: location.column + nameColumn } });
@@ -1295,10 +1295,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], declaration.id];
         sourceMap[`nodes.${index}.qualifiedName`] = { ...location, column: location.column + nameColumn };
       }
-      if (groups.length) {
+      if (labels && (labels.groups.length || labels.spot)) {
         const node = nodes[index]!;
-        classifierLabels.set(node, { groups, location });
-        applyClassifierLabels(node, index, groups, location, sourceMap);
+        classifierLabels.set(node, { labels, location });
+        applyClassifierLabels(node, index, labels, location, sourceMap);
       }
       continue;
     }
@@ -1856,7 +1856,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   if (documentStyle.stereotypeDelimiters === 'angle') {
     for (const [index, node] of orderedNodes.entries()) {
       const labels = classifierLabels.get(node);
-      if (labels) applyClassifierLabels(node, index, labels.groups, labels.location, sourceMap, true);
+      if (labels) applyClassifierLabels(node, index, labels.labels, labels.location, sourceMap, true);
     }
   }
   clearInlineGraphArrowGradients(edges, documentStyle.styleRules, sourceMap);

@@ -202,6 +202,8 @@ show canonical Entity, Protocol and Record boxes with derived and authored spots
 shows a scoped Entity with class members and a derived spot.
 [Classifier notation source](../examples/classifier-notation-source.ink)
 shows the native boxes with members and retained Class and Interface roles.
+[Classifier spots](../examples/classifier-source-spots.ink)
+show the native custom glyphs, authored colors and ordered captions.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

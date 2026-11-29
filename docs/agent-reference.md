@@ -342,6 +342,12 @@ same alias. Other notation keywords fix the first identity. Run
 `npm run examples -- classifier-notation-source`.
 [Native notation example](../examples/classifier-notation-source.ink) · [PlantUML Declarative element](https://plantuml.com/class-diagram#declarative-element)
 
+Author a custom circled glyph in a Class stereotype group with
+`<<(Q,orange) checked>>`. A later spot sets the glyph and paint while
+the earlier groups keep their displayed labels. Run
+`npm run examples -- classifier-source-spots`.
+[Classifier spots example](../examples/classifier-source-spots.ink) · [PlantUML Specific Spot](https://plantuml.com/class-diagram#specific-spot)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a
