@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "messageLabelSpan": "diagram",
+  "title": "Parcel filing",
+  "participants": [{ "id": "Desk" }, { "id": "Tray" }, { "id": "Records" }],
+  "events": [
+    { "type": "message", "id": "check", "from": "Desk", "to": "Tray", "label": "Verify the complete authorization before transferring the sealed parcel to the records team" },
+    { "type": "page-break", "title": "Archive" },
+    { "type": "message", "id": "copy", "from": "Tray", "to": "Tray", "label": "Keep a complete copy of the authorization and record the staff signature in the archive" },
+    { "type": "message", "id": "file", "from": "Tray", "to": "Records", "label": "File the authorization slip", "labelPosition": "below" }
+  ]
+}

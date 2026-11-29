@@ -18,7 +18,7 @@ import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frame
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
-import { measureSequenceCaption, sequenceMessageCaptionPlacement, sequenceMessageCaptionTop } from './sequence-caption.js';
+import { measureSequenceCaption, sequenceMessageCaptionPlacement, sequenceMessageCaptionTop, sequenceSpanningCaptionStart } from './sequence-caption.js';
 import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
 import { drawSequenceArrow, sequenceArrowEnds } from './sequence-arrows.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
@@ -64,6 +64,7 @@ interface MessageRow {
   receiveY?: number;
   lines: string[];
   captionRows?: StyledCaptionRow[];
+  labelX?: number;
   number?: number | string;
   numberLabel?: string;
   index?: number;
@@ -153,6 +154,16 @@ function groupCreationInset(events: readonly SequenceEvent[]): number {
   };
   visit(events, 0, false);
   return hasGroupedCreation ? 12 * deepestFrame : 0;
+}
+
+function sequenceCaptionFrameDepth(events: readonly SequenceEvent[]): number {
+  let depth = 0;
+  for (const event of events) {
+    if (event.type === 'group') depth = Math.max(depth, 1 + sequenceCaptionFrameDepth(event.events));
+    if (event.type === 'fragment') for (const operand of event.operands)
+      depth = Math.max(depth, 1 + sequenceCaptionFrameDepth(operand.events));
+  }
+  return depth;
 }
 
 function sequenceBlockInset(width: number, depth: number): number {
@@ -250,6 +261,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   const delayText = sequenceDelayCaptionStyle(rules);
   const anchors = resolveSequenceAnchors(diagram);
   const durationCaptions = measureSequenceDurations(anchors, text, event => numberedCaptions.get(event) ?? event.label, sequenceDurationDefaults(rules));
+  const spanning = diagram.messageLabelSpan === 'diagram';
+  const captionInset = spanning ? 12 * sequenceCaptionFrameDepth(diagram.events) : 0;
   const measured = sourceRows.filter((event): event is Message => event.type === 'message').map(event => {
     const number = numbers.get(event);
     const caption = numberedCaptions.get(event) ?? event.label;
@@ -262,7 +275,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     // https://www.w3.org/TR/2024/WD-css-fonts-4-20240201/#font-matching-algorithm
     // https://www.omg.org/spec/UML/2.5.1/PDF
     const appearance = Object.keys(typography).length ? event.style?.text : undefined;
-    const captions = measureSequenceCaption(label, 290, text, messageFont, appearance);
+    const captions = measureSequenceCaption(label, spanning ? Infinity : 290, text, messageFont, appearance);
     const lines = captions.map(row => row.text);
     const width = Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont)));
     const from = typeof event.from === 'string' ? indices.get(event.from) : undefined;
@@ -273,8 +286,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     const reservation = Math.max(width, 40) + 60 + reach;
     if (from !== undefined && from === to) {
       const loops = event.selfLoopSide === 'left' ? leftLoops : rightLoops;
-      loops.set(from, Math.max(loops.get(from) ?? 0, reservation));
-    } else if (from !== undefined && to !== undefined) {
+      loops.set(from, Math.max(loops.get(from) ?? 0, spanning ? 80 : reservation));
+    } else if (!spanning && from !== undefined && to !== undefined) {
       const left = Math.min(from, to);
       const right = Math.max(from, to);
       const current = gaps.slice(left, right).reduce((sum, gap) => sum + gap, 0);
@@ -289,8 +302,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   });
 
   const creationInset = groupCreationInset(diagram.events);
-  let leftNoteMargin = creationInset;
-  let rightSpace = creationInset;
+  let leftNoteMargin = Math.max(creationInset, captionInset);
+  let rightSpace = Math.max(creationInset, leftLoops.size ? captionInset : 0);
   const sideNotes = new Map<SequenceNote, { column: number; width: number; side: 'left' | 'right' }>();
   for (const event of sourceRows) {
     if (event.type !== 'note' || (event.position !== 'left' && event.position !== 'right')) continue;
@@ -352,7 +365,39 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     else rightSpace = Math.max(rightSpace, clearance - lastOffset);
   }
   for (const line of lifelines) line.x += leftSpace;
-  const width = Math.ceil(previousWidth + leftSpace + rightSpace);
+  let width = previousWidth + leftSpace + rightSpace;
+  const spanLeft = (event: Message, labelWidth: number, minimum: number) => {
+    const source = typeof event.from === 'string' ? lifelines[indices.get(event.from)!] : undefined;
+    const target = typeof event.to === 'string' ? lifelines[indices.get(event.to)!] : undefined;
+    const creation = messageLifecycle(event) === 'create';
+    const axis = (end: MessageEndpoint, other: Lifeline | undefined) => {
+      if (typeof end === 'string') return lifelines[indices.get(end)!]!.x;
+      return end.short ? outward(end, other!, labelWidth, creation) : end.side === 'left' ? border : width - border;
+    };
+    const from = axis(event.from, target);
+    const to = axis(event.to, source);
+    const opposite = source && source === target ? from + (event.selfLoopSide === 'left' ? -80 : 80)
+      : creation && target ? to + (from < to ? -1 : 1) * headerReach(target, from < to) : to;
+    return sequenceSpanningCaptionStart(event, from, opposite, labelWidth, diagram.messageLabelAlignment, minimum);
+  };
+  const labelCenters = new Map<Message, number>();
+  if (spanning) {
+    const minimum = 36 + captionInset;
+    // A caption anchored to the right edge of a left loop must have
+    // enough sheet to its left without enlarging the outgoing leg.
+    for (const { event, labelWidth } of measured) {
+      if (event.selfLoopSide !== 'left' || event.from !== event.to) continue;
+      const shift = Math.max(0, minimum - spanLeft(event, labelWidth, -Infinity));
+      for (const line of lifelines) line.x += shift;
+      width += shift;
+    }
+    for (const { event, labelWidth } of measured) {
+      width = Math.max(width, spanLeft(event, labelWidth, minimum) + labelWidth + 44 + captionInset);
+    }
+    for (const { event, labelWidth } of measured)
+      labelCenters.set(event, spanLeft(event, labelWidth, minimum) + labelWidth / 2);
+  }
+  width = Math.ceil(width);
 
   // UML 2.5.1 (formal/17-12-05) §17.2.4.1 puts the Interaction
   // descriptor in the top-left frame tab. PlantUML Mainframe takes the
@@ -432,11 +477,13 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
       switch (event.type) {
         case 'message': {
           const { labelWidth: _labelWidth, ...content } = measured[rowIndex++]!;
+          const labelX = labelCenters.get(event);
           const self = typeof event.from === 'string' && event.from === event.to;
           const captionHeight = content.captionRows ? captionRowsHeight(content.captionRows) : content.lines.length * LINE_HEIGHT;
           const below = event.labelPosition === 'below';
           const placed: MessageRow = {
             ...content, y: below ? y : y + Math.max(0, captionHeight - LINE_HEIGHT),
+            ...(labelX !== undefined && { labelX }),
             ...(paged && { page, index: rows.length }),
           };
           const receiveY = placed.y + (self ? 28 : event.slant ?? 0);
@@ -944,7 +991,9 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const toX = change === 'create' && target
       ? targetAxis + (rightward ? -1 : 1) * headerReach(target, rightward)
       : target ? face(target, receiveY, self ? rightward : !rightward) : targetAxis;
-    const loopX = fromX + (rightward ? 1 : -1) * Math.max(80, labelWidth + 35);
+    const spanningCenter = 'labelX' in row ? row.labelX : undefined;
+    const loopWidth = spanningCenter === undefined ? Math.max(80, labelWidth + 35) : 80;
+    const loopX = fromX + (rightward ? 1 : -1) * loopWidth;
     const points: Point[] = self
       ? [{ x: fromX, y }, { x: loopX, y }, { x: loopX, y: receiveY }, { x: toX, y: receiveY }]
       : [{ x: fromX, y }, { x: toX, y: receiveY }];
@@ -959,12 +1008,13 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     // Explicit row alignment retains its own anchor after the block moves.
     // https://plantuml.com/newline
     const opposite = self ? loopX : toX;
-    const placement = event.labelAlignment ?? event.style?.messageLabelAlignment ?? event.style?.text?.alignment ?? defaultPlacement ?? 'center';
+    const placement = event.labelAlignment ?? event.style?.messageLabelAlignment ?? event.style?.text?.alignment
+      ?? defaultPlacement ?? (spanningCenter === undefined ? 'center' : 'left');
     const side = sequenceMessageCaptionPlacement(placement, fromX, opposite);
     const alignment = event.style?.text?.alignment ?? (placement === 'source' || placement === 'target' ? 'left' : side);
     const spanLeft = Math.min(fromX, opposite) + 8;
     const spanRight = Math.max(fromX, opposite) - 8;
-    const labelLeft = side === 'left' ? spanLeft : side === 'right'
+    const labelLeft = spanningCenter !== undefined ? spanningCenter - labelWidth / 2 : side === 'left' ? spanLeft : side === 'right'
       ? Math.max(spanLeft, spanRight - labelWidth) : labelX - labelWidth / 2;
     const labelAnchor = captionAnchor(labelLeft + labelWidth / 2, labelWidth, alignment);
     const receive = event.receiveAt ? ` data-receive-at="${escapeXml(event.receiveAt)}"` : '';

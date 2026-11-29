@@ -1080,6 +1080,12 @@ The legacy `reverseDirection` value falls back to left with a warning.
 Run `npm run examples -- sequence-caption-alignment-source`.
 [Compact Sequence alignment](../examples/sequence-caption-alignment-source.ink) · [PlantUML Skinparam text alignment](https://plantuml.com/skinparam)
 
+Set `messageLabelSpan: "diagram"` to give long captions room across the
+sheet while keeping participant columns and self loops compact. Set
+`style.text.wrapWidth` on a message to wrap its caption explicitly.
+Run `npm run examples -- sequence-caption-spans`.
+[Sequence caption spans](../examples/sequence-caption-spans.json) · [PlantUML Sequence message spans](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

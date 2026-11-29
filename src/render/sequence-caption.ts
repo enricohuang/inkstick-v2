@@ -20,6 +20,19 @@ export function sequenceMessageCaptionPlacement(placement: MessageLabelAlignment
   return placement;
 }
 
+/** PlantUML Sequence, “Message text spans beyond the involved
+ * participants”. Align against the measured route, then keep the full
+ * caption inside the usable sheet. The route can stay compact.
+ * https://plantuml.com/sequence-diagram */
+export function sequenceSpanningCaptionStart(message: Message, from: number, opposite: number, width: number,
+  defaultPlacement: MessageLabelAlignment | undefined, minimum: number): number {
+  const placement = message.labelAlignment ?? message.style?.messageLabelAlignment ?? message.style?.text?.alignment ?? defaultPlacement;
+  const leftLoop = message.from === message.to && message.selfLoopSide === 'left';
+  const side = placement ? sequenceMessageCaptionPlacement(placement, from, opposite) : leftLoop ? 'right' : 'left';
+  const left = Math.min(from, opposite), right = Math.max(from, opposite);
+  return Math.max(minimum, side === 'right' ? right - 8 - width : side === 'center' ? (left + right - width) / 2 : left + 8);
+}
+
 export function measureSequenceCaption(value: string, width: number, text: TextMetrics, size: number,
   appearance?: TextStyle): StyledCaptionRow[] {
   // The selected face controls wrapping and box measurement. An explicit
