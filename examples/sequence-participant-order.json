@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "participants": [
+    { "id": "Desk", "label": "Dispatch desk", "order": 30 },
+    { "id": "Archive", "label": "Archive desk" },
+    { "id": "Register", "label": "Stock register", "order": -10 }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Register", "label": "Verify the dispatch count" },
+    { "type": "note", "position": "across", "over": ["Desk", "Archive", "Register"], "label": "File the checked receipt." },
+    { "type": "page-break", "title": "Confirm the dispatch" },
+    { "type": "message", "kind": "reply", "from": "Register", "to": "Desk", "label": "Receipt confirmed" }
+  ]
+}

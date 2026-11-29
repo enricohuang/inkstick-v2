@@ -428,6 +428,7 @@ export const ParticipantSchema = z.strictObject({
   label: text.optional(),
   link: HyperlinkSchema.optional(),
   kind: z.enum(participantKinds).default('participant'),
+  order: z.number().int().min(-2147483647).max(2147483647).optional(),
   style: sequenceCaptionStyle.optional(),
 });
 export type Participant = z.infer<typeof ParticipantSchema>;

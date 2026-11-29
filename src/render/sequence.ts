@@ -124,8 +124,8 @@ function* rowsIn(events: readonly SequenceEvent[]): Generator<Message | Sequence
 }
 
 export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): SequenceLayout {
-  const participants = visibleSequenceParticipants(diagram);
-  if (participants.length === 0) {
+  const visible = visibleSequenceParticipants(diagram);
+  if (visible.length === 0) {
     if (diagram.mainframe) {
       const frame = measureFrame('sd', diagram.mainframe.label, 12, 12, 360, text);
       frame.height = frame.headerHeight + 50;
@@ -140,6 +140,12 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
     const textOnly = hasDocumentAnnotations(diagram);
     return { width: textOnly ? 0 : 128, height: textOnly ? 0 : 80, lifelines: [], rows: [] };
   }
+  // PlantUML Sequence, “Declaring participant”. Ascending order chooses
+  // the visual axes, with zero for omitted ranks and authored order for
+  // ties. Every message keeps its authored sender and receiver.
+  // https://plantuml.com/sequence-diagram
+  const participants = visible.some(participant => participant.order !== undefined)
+    ? [...visible].sort((first, second) => (first.order ?? 0) - (second.order ?? 0)) : visible;
   const lifelines = participants.map<Lifeline>(participant => {
     const captions = measureCaptionRows(participant.label ?? participant.id, 220, text);
     const label = captions.map(row => row.text);
@@ -397,9 +403,9 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           // Reuse the measured side width. Subtracting translated
           // coordinates can round a snug caption below its wrap threshold.
           const width = side?.width ?? Math.max(...covered.map(line => line.x + line.width / 2)) - left;
-          // An across row follows displayed lifeline order while the
-          // canonical annotation keeps the authored ID list.
-          const viewEvent = across ? { ...event, over: covered.map(line => line.participant.id) } : event;
+          // The across row spans the measured axes. Its reported coverage
+          // follows the visible authored roster before visual order is applied.
+          const viewEvent = across ? { ...event, over: visible.map(participant => participant.id) } : event;
           // PlantUML Sequence, "Several notes aligned at the same level".
           // Successive aligned notes share one top. The row cursor keeps
           // the largest occupied height within the group.

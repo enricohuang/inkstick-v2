@@ -704,6 +704,12 @@ the participant roster for the whole diagram. A later selector can
 restore the authored participants. Run `npm run examples -- sequence-unlinked-source`.
 [Compact unlinked participant selection](../examples/sequence-unlinked-source.ink) · [PlantUML Sequence, Hide unlinked participant](https://plantuml.com/sequence-diagram)
 
+Set a participant's `order` in canonical JSON or builder options to
+place Lifelines from the lowest value to the highest. An omitted value
+counts as zero. Equal values use the authored order. Run
+`npm run examples -- sequence-participant-order`.
+[Ordered Sequence participants](../examples/sequence-participant-order.json) · [PlantUML Sequence, Declaring participant](https://plantuml.com/sequence-diagram)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to
