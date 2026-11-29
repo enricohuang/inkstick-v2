@@ -34,23 +34,28 @@ const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 // https://plantuml.com/sequence-diagram
 const bareDisplayName = String.raw`[\p{L}\p{N}_.@]+`;
 const bareParticipantName = `(?:${identifier}|${bareDisplayName})`;
-const creationName = new RegExp(`^(?:${quotedName}|${bareParticipantName})(?=\\s|$)`, 'u');
-const declaration = new RegExp(`^(?<kind>${participantKindWords})\\s+` +
-  `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${bareParticipantName}))?|` +
+const participantShape = `(?<kind>${participantKindWords})\\s+`;
+const participantFields = `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${bareParticipantName}))?|` +
   `(?<name>${bareParticipantName})(?:\\s+as\\s+(?:(?<reverse>${quotedName})|(?<bareAlias>${bareParticipantName})))?)` +
-  String.raw`(?=$|\s|<<|\[\[)`, 'idu');
+  String.raw`(?=$|\s|<<|\[\[)`;
+const declaration = new RegExp(`^${participantShape}${participantFields}`, 'idu');
+const creationHeader = new RegExp(`^${participantFields}`, 'idu');
 // PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
 const signal = new RegExp(`^(${quotedName}|${identifier}?|${bareDisplayName}|[\\[?])?\\s*` +
   `(${sequenceArrowToken})\\s*(${quotedName}|${bareParticipantName}|[\\]?])?(?:\\s*:\\s*(.*))?$`, 'du');
 
-// PlantUML Sequence, “Participant creation”. A shape-led create uses
-// the same participant header as a standalone declaration.
+// PlantUML Sequence, “Participant creation”. Create uses the same
+// participant header as a declaration, with an optional shape word.
 // https://plantuml.com/sequence-diagram
 function participantDeclaration(line: string) {
   const offset = creationDirective.exec(line)?.[0].length ?? 0;
-  const match = declaration.exec(line.slice(offset));
+  const header = line.slice(offset);
+  // Resolve the shape first so a malformed typed name still reports its
+  // own token, even when the shape word is also a valid plain identity.
+  const syntax = offset && !creationKind.test(header) ? creationHeader : declaration;
+  const match = syntax.exec(header);
   return match ? { match, offset } : undefined;
 }
 
@@ -104,11 +109,6 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     if (send) {
       for (const token of [send[1], send[3]])
         if (token && validIdentifier.test(sourceIdentity(token))) reservedIds.add(sourceIdentity(token));
-    }
-    const creation = !send && !participant && creationDirective.exec(line);
-    if (creation) {
-      const target = creationName.exec(line.slice(creation[0].length))?.[0];
-      if (target && validIdentifier.test(sourceIdentity(target))) reservedIds.add(sourceIdentity(target));
     }
     const header = readSequenceAnnotationHeader(line);
     if (header && 'participants' in header)
@@ -198,7 +198,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   };
 
   const add = (id: string, location: SourceLocation,
-    { label, kind, deferred }: { label?: string; kind?: Participant['kind']; deferred?: boolean } = {}) => {
+    { label, kind, deferred, move }: { label?: string; kind?: Participant['kind']; deferred?: boolean; move?: boolean } = {}) => {
     const index = ids.get(id);
     if (index !== undefined) {
       // PlantUML Sequence, “Declaring participant”. An explicit later
@@ -206,7 +206,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       // kind and source origin still belong to that identity.
       // https://plantuml.com/sequence-diagram
       if (!deferred) {
-        if (kind !== undefined) participantOrder.delete(index);
+        if (move) participantOrder.delete(index);
         participantOrder.add(index);
       }
       return;
@@ -393,6 +393,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       const spot = display.spot;
       const stereotypes = display.groups;
       const modifierColumn = line.length - line.slice(display.end).trimStart().length;
+      if (creation && line[modifierColumn] === '[' && !line.startsWith('[[', modifierColumn)) {
+        return fail('This sequence declaration does not accept a bracketed header block.',
+          'Use participant ID [ with a standalone ]. Other symbols can use quoted multiline labels or canonical JSON header text.',
+          { location: at(modifierColumn) });
+      }
       const offset = sourceHyperlinkOpening(line.slice(modifierColumn), true);
       const opening = offset === undefined ? undefined : modifierColumn + offset;
       const modifiers = line.slice(modifierColumn, opening).trimEnd();
@@ -432,12 +437,22 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       }
       const caption = labelToken === undefined ? undefined : readInlineDisplay(labelToken, labelAt, labelField !== 'name');
       const id = participantId(identity);
-      const kind = fields.kind!.toLowerCase() as Participant['kind'];
+      const kind = fields.kind?.toLowerCase() as Participant['kind'] | undefined;
       const previous = ids.get(id);
-      if (creation && previous === undefined && pendingCreation) return duplicateCreation(location, pendingCreation);
-      const created = add(id, nameLocation, { label: caption?.text, kind, deferred: creation && previous === undefined });
+      // PlantUML's declaration-style create updates roster placement on
+      // reuse. A plain name or element URL still schedules its first
+      // receiving message. Keep the original participant presentation.
+      const modified = kind !== undefined || fields.alias !== undefined || fields.bareAlias !== undefined ||
+        fields.reverse !== undefined || spot !== undefined || stereotypes.length > 0 || order !== undefined;
+      const ignoredCreation = creation && previous !== undefined && modified;
+      if (creation && !ignoredCreation) {
+        if (pendingCreation) return duplicateCreation(location, pendingCreation);
+        pendingCreation = { participant: id, location };
+      }
+      const created = add(id, nameLocation, {
+        label: caption?.text, kind, deferred: creation && previous === undefined, move: !creation || ignoredCreation,
+      });
       if (created !== undefined) {
-        if (creation) pendingCreation = { participant: id, location };
         if (caption) setParticipantCaption(created, caption);
         if (spot) {
           nodes[created]!.spot = spot.marker;
@@ -463,7 +478,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         // A creation's implicit display name supplies a first-use
         // caption. Redeclaration warnings only report authored captions.
         const changedLabel = caption && (!creation || explicitLabelField !== undefined) && caption.text !== (prior.label ?? identity);
-        const changedKind = kind !== prior.kind;
+        const changedKind = kind !== undefined && kind !== prior.kind;
         const changedLink = parsed && (prior.link?.href !== parsed.link.href || prior.link?.tooltip !== parsed.link.tooltip);
         const changedSpot = spot && (spot.marker.label !== prior.spot?.label || spot.marker.color !== prior.spot?.color);
         sourceWarnings.push(angle => {
@@ -483,7 +498,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
               : 'Set changed metadata in the first declaration, or update the URL with url of.',
           }, lines);
         });
-        if (creation) sourceWarnings.push(withSourceContext({
+        if (ignoredCreation) sourceWarnings.push(withSourceContext({
           severity: 'warning', code: 'sequence-create-ignored', path: '$', location,
           message: 'This declaration-style create reuses an existing participant; native source retains its earlier creation state.',
           hint: 'Use create ID without a type, alias, stereotype or order modifier to create an already declared participant. Put its presentation on the first declaration.',
@@ -526,32 +541,14 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         const head = creation[0].length;
         const kind = creationKind.exec(line.slice(head));
         const column = head + (kind?.[0].length ?? 0);
-        const token = creationName.exec(line.slice(column))?.[0];
         const point = at(column);
-        if (!token) {
-          if (line[column] === '"') {
-            const quoted = readSequenceParticipant(line, column, true);
-            if ('message' in quoted) return fail(quoted.message, quoted.hint, { location: point, expected: ['"'] });
-          }
-          return fail('Expected a participant ID or a double-quoted name.',
-            'Use a stable ID such as service, or a quoted display name such as "Payment API".',
-            { location: point, expected: ['participant ID', 'quoted name'] });
+        if (line[column] === '"') {
+          const quoted = readSequenceParticipant(line, column, true);
+          if ('message' in quoted) return fail(quoted.message, quoted.hint, { location: point, expected: ['"'] });
         }
-        if (token === '""') return fail('Participant names cannot be empty.', 'Supply a nonempty name.', { location: point });
-        const tail = line.slice(column + token.length).trimStart();
-        if (tail) return fail(`Unexpected text ${JSON.stringify(tail)}.`,
-          'Use create followed by the participant name.', { location: at(line.length - tail.length) });
-        if (pendingCreation) return duplicateCreation(location, pendingCreation);
-
-        // PlantUML Sequence, “Participant creation”. Reserve the identity
-        // and caption here. Its first visible use still sets roster order.
-        // https://plantuml.com/sequence-diagram
-        const participant = participantId(sourceIdentity(token));
-        const caption = validIdentifier.test(token) ? undefined : readInlineDisplay(token, point, token.startsWith('"'));
-        const created = add(participant, point, { label: caption?.text, deferred: true });
-        if (created !== undefined && caption) setParticipantCaption(created, caption);
-        pendingCreation = { participant, location };
-        continue;
+        return fail('Expected a participant ID or a double-quoted name.',
+          'Use a stable ID such as service, or a quoted display name such as "Payment API".',
+          { location: point, expected: ['participant ID', 'quoted name'] });
       }
       const execution = lifelineDirective.exec(line);
       if (execution) {

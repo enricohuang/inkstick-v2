@@ -410,6 +410,8 @@ The compact [Sequence create directive](../examples/sequence-create-directive.in
 marks the next receiving message with a creation lifecycle and retains its arrow kind.
 [Shape-led creation](../examples/sequence-typed-create.ink) uses the same
 participant shapes, aliases, stereotypes, spots, order and URLs as declarations.
+[Created Sequence aliases](../examples/sequence-created-aliases.ink) also
+apply the shared declaration modifiers with a default participant shape.
 
 [Image maps](image-maps.md) expose measured inline links and passive tooltips
 as rectangular HTML areas. The SDK can return the matching PNG and map.

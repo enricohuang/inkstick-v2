@@ -173,6 +173,7 @@ const examples = new Map([
   ['sequence-bare-endpoints', 'sequence-bare-endpoints.ink'],
   ['sequence-create-directive', 'sequence-create-directive.ink'],
   ['sequence-typed-create', 'sequence-typed-create.ink'],
+  ['sequence-created-aliases', 'sequence-created-aliases.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],
   ['sequence-participant-stereotypes-source', 'sequence-participant-stereotypes-source.ink'],
   ['sequence-stereotype-controls-source', 'sequence-stereotype-controls-source.ink'],

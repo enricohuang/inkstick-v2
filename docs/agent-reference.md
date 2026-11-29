@@ -617,6 +617,13 @@ when the participant's presentation is already declared.
 Run `npm run examples -- sequence-typed-create`.
 [Shape-led Sequence creation](../examples/sequence-typed-create.ink) · [PlantUML Sequence, Participant creation](https://plantuml.com/sequence-diagram)
 
+Use `create "Warehouse card" as Card <<submitted>> order 12` to give a
+created participant a caption, alias, stereotype and order. A create
+statement with just a name and URL can still create an existing declared
+participant. Its first declared URL stays in effect.
+Run `npm run examples -- sequence-created-aliases`.
+[Created Sequence aliases](../examples/sequence-created-aliases.ink) · [PlantUML Sequence, Declaring participant and Participant creation](https://plantuml.com/sequence-diagram)
+
 ### Sequence frames
 
 Put each CombinedFragment operand in a separate `operands` entry with its
