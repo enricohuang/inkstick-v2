@@ -1,5 +1,6 @@
 import type { Diagnostic } from './diagnostics.js';
 import type { Message, SequenceDiagram, SequenceEvent } from './model.js';
+import { compileCounterFormat, NumberFormatError } from './sequence-number-format.js';
 
 interface MessageNumber {
   value: number | string;
@@ -21,6 +22,23 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
   let step = 1n;
   let started = diagram.numbering;
   let visible = started;
+  let formatter: ReturnType<typeof compileCounterFormat> | undefined;
+
+  const readFormat = (pattern: string | undefined, path: string): typeof formatter => {
+    if (pattern === undefined) return;
+    try {
+      return compileCounterFormat(pattern);
+    } catch (error) {
+      if (!(error instanceof NumberFormatError)) throw error;
+      diagnostics.push({
+        severity: 'error', code: error.unsupported ? 'numbering-format-unsupported' : 'numbering-format',
+        path: path + '.format', message: error.message,
+        hint: error.unsupported ? 'Use a documented DecimalFormat digit/affix pattern.'
+          : 'Use #/0 digits, grouping/fraction zeros, E followed by exponent zeros, and single-quoted literals. Quote special characters inside rich tag attributes.',
+      });
+    }
+  };
+
 
   const visit = (events: readonly SequenceEvent[], parent: string, depth: number): void => {
     if (depth > 20) return;
@@ -36,6 +54,7 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
           fields = start.split(/[.;,:]/).map(value => BigInt(value));
           delimiters = start.match(/[.;,:]/g) ?? [];
           step = BigInt(event.increment ?? 1);
+          formatter = readFormat(event.format, path);
           started = visible = true;
         } else if (event.action === 'stop') {
           visible = false;
@@ -48,6 +67,7 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
         } else if (event.action === 'resume') {
           visible = true;
           if (event.increment !== undefined) step = BigInt(event.increment);
+          if (event.format !== undefined) formatter = readFormat(event.format, path);
         } else if (event.field >= fields.length) {
           diagnostics.push({
             severity: 'error', code: 'numbering-field', path: `${path}.field`,
@@ -63,11 +83,12 @@ export function resolveSequenceNumbering(diagram: SequenceDiagram) {
       } else if (event.type === 'message' && visible) {
         // Emit an exact string for hierarchical counts and for scalars
         // above the safe integer range. Only messages advance the last field.
-        const label = fields.map((field, index) =>
+        const exact = fields.map((field, index) =>
           (index === 0 ? '' : delimiters[index - 1]!) + field.toString()).join('');
         const scalar = fields.length === 1;
-        const value = scalar && fields[0]! <= safeInteger ? Number(fields[0]) : label;
-        numbers.set(event, { value, label, prefix: label + (scalar ? '. ' : ' ') });
+        const value = scalar && fields[0]! <= safeInteger ? Number(fields[0]) : exact;
+        const label = scalar && formatter ? formatter(fields[0]!) : exact;
+        numbers.set(event, { value, label, prefix: label + (scalar && !formatter ? '. ' : ' ') });
         const last = fields.length - 1;
         fields[last] = fields[last]! + step;
       }

@@ -518,9 +518,10 @@ const sequenceCounterStart = z.union([
 ]);
 export const SequenceNumberingSchema = z.discriminatedUnion('action', [
   z.strictObject({ type: z.literal('numbering'), action: z.literal('start'),
-    start: sequenceCounterStart.optional(), increment: sequenceCounter.optional() }),
+    start: sequenceCounterStart.optional(), increment: sequenceCounter.optional(), format: text.optional() }),
   z.strictObject({ type: z.literal('numbering'), action: z.literal('stop') }),
-  z.strictObject({ type: z.literal('numbering'), action: z.literal('resume'), increment: sequenceCounter.optional() }),
+  z.strictObject({ type: z.literal('numbering'), action: z.literal('resume'),
+    increment: sequenceCounter.optional(), format: text.optional() }),
   z.strictObject({ type: z.literal('numbering'), action: z.literal('increment'), field: sequenceCounter }),
 ]);
 export type SequenceNumberingEvent = z.infer<typeof SequenceNumberingSchema>;

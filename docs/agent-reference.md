@@ -689,6 +689,13 @@ step. Use `autonumber inc A` or `autonumber inc B` for the first or
 second field. Run `npm run examples -- sequence-autonumber`.
 [Compact autonumber](../examples/sequence-autonumber.ink) · [PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram)
 
+A canonical numbering start or resume also accepts a `format` pattern for
+scalar counts, such as `"[000]"` for padded digits or `"#,##0.00"` for
+grouping with two fractional zeros. Single quotes preserve special
+characters in affixes. A resume with no format keeps the previous one.
+Run `npm run examples -- sequence-numbering-formats`.
+[Sequence numbering formats](../examples/sequence-numbering-formats.json) · [Java SE 21 DecimalFormat, Patterns](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

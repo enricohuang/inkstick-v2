@@ -353,6 +353,9 @@ preserve JSON scalar spellings. [PlantUML Object Diagram](https://plantuml.com/o
 Timing calendar coordinates and patterns follow the public Timing and Java
 date-pattern documentation.
 [PlantUML Timing](https://plantuml.com/timing-diagram#change-date-format) · [Java SE 21 SimpleDateFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/SimpleDateFormat.html)
+
+Sequence number formatting follows the documented pattern and symbol rules.
+[PlantUML Sequence, Message sequence numbering](https://plantuml.com/sequence-diagram) · [Java SE 21 DecimalFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html)
 The [compact native text guide](docs/native-text-grammar-v1.txt) describes
 the separate native authoring entry point. Its
 [source record](schema/semantic/native-text-sources-v1.json) pins the

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Receipt numbers",
+  "participants": [
+    { "id": "Desk", "label": "Receiving desk" },
+    { "id": "Tray", "label": "Review tray" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start", "start": 20814, "increment": 2, "format": "'Ticket #'00,000" },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Open a numbered receipt" },
+    { "type": "numbering", "action": "stop" },
+    { "type": "message", "from": "Tray", "to": "Desk", "kind": "reply", "label": "Request an unnumbered correction" },
+    { "type": "numbering", "action": "resume", "format": "['R'000000]" },
+    { "type": "message", "from": "Desk", "to": "Tray", "label": "Resubmit the receipt" }
+  ]
+}

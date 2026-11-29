@@ -184,6 +184,7 @@ const examples = new Map([
   ['sequence-numbering-controls', 'sequence-numbering-controls.json'],
   ['sequence-numbering-fields', 'sequence-numbering-fields.json'],
   ['sequence-autonumber', 'sequence-autonumber.ink'],
+  ['sequence-numbering-formats', 'sequence-numbering-formats.json'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],

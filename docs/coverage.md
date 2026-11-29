@@ -432,6 +432,8 @@ start, pause and resume integer presentation numbers across operands and pages.
 keeps exact counts and resets fields to the right of an explicit increment.
 [Compact autonumber](../examples/sequence-autonumber.ink) reads settings
 and field increments into the same ordered numbering events.
+[Fixed Sequence numbering formats](../examples/sequence-numbering-formats.json)
+apply DecimalFormat digit, fraction, grouping and affix patterns to scalar counts.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

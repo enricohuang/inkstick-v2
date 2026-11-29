@@ -6199,6 +6199,10 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "format": {
+                  "type": "string",
+                  "maxLength": 8000
                 }
               },
               "required": [
@@ -6240,6 +6244,10 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "format": {
+                  "type": "string",
+                  "maxLength": 8000
                 }
               },
               "required": [
