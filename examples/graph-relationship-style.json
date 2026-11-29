@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "type": "class",
+  "nodes": [
+    { "kind": "class", "id": "Intake", "label": "Intake record" },
+    { "kind": "class", "id": "Archive", "label": "Archive entry" },
+    { "kind": "class", "id": "Audit", "label": "Audit report" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "edge", "styleClass": "filing" },
+      "style": { "color": "#326b7b", "width": 3, "dash": [8, 3, 2, 3], "text": { "color": "#224f5d" } } },
+    { "selector": { "target": "edge", "styleClass": "receipt", "excludeIds": ["review"] },
+      "style": { "text": { "size": 17 } } }
+  ],
+  "edges": [
+    { "id": "file", "kind": "directed-association", "from": "Intake", "to": "Archive", "label": "files the release",
+      "styleClasses": ["filing", "receipt"] },
+    { "id": "review", "kind": "dependency", "from": "Audit", "to": "Archive", "label": "reviews a copy",
+      "styleClasses": ["filing", "receipt"], "style": { "line": "solid", "color": "#9e3e24" } }
+  ]
+}

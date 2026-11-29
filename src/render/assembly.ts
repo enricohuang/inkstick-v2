@@ -1,3 +1,4 @@
+import type { StrokeStyle } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { drawSocket } from './interface-symbol.js';
@@ -115,11 +116,13 @@ function sliceRoute(points: readonly Point[], from: number, to: number): Point[]
   return slice;
 }
 
-export function drawAssembly(canvas: DrawingSurface, points: readonly Point[], glyph: AssemblyGlyph, key: string, dashed: boolean): void {
+export function drawAssembly(
+  canvas: DrawingSurface, points: readonly Point[], glyph: AssemblyGlyph, key: string, dashed: boolean, pen?: StrokeStyle,
+): void {
   // The provider's stem stops at the ball while the consumer's stem meets
   // the back of the socket. Leave the intervening gap clear of shaft ink.
-  canvas.line(sliceRoute(points, 0, glyph.start), `${key}:provider`, dashed);
-  canvas.line(sliceRoute(points, glyph.end, Infinity), `${key}:consumer`, dashed);
+  canvas.line(sliceRoute(points, 0, glyph.start), `${key}:provider`, dashed, pen);
+  canvas.line(sliceRoute(points, glyph.end, Infinity), `${key}:consumer`, dashed, pen);
   const opening = { x: -glyph.direction.x, y: -glyph.direction.y };
   canvas.group(`data-interface-edge="${glyph.edgeIndex}" data-interface-position="middle" data-interface-kind="assembly-right"`, () => {
     canvas.ellipse(glyph.center, ballRadius * 2, ballRadius * 2, `${key}:ball`);

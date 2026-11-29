@@ -304,7 +304,8 @@ export class Canvas {
     const stroke = style?.strokeGradient ?? style?.color;
     const draw = this.options(key, { type: 'line', width, height }, {
       ...(lineDash && { strokeLineDash: lineDash, disableMultiStroke: true }),
-      ...(stroke !== undefined && { stroke: this.paint(stroke) }),
+      // Keep the route for interchange while a zero SVG pen adds no ink.
+      ...(style?.width === 0 ? { stroke: 'none' } : stroke !== undefined && { stroke: this.paint(stroke) }),
       ...(style?.roughness !== undefined && { roughness: style.roughness }),
       ...(style?.width !== undefined && { strokeWidth: style.width }),
     });

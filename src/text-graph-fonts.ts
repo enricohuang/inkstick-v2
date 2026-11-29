@@ -15,8 +15,10 @@ type TextScope = Pick<StyleSelector, 'diagram' | 'stereotype' | 'stereotypeCase'
 
 function fontRules(font: string, targets: readonly GraphTextTarget[], scope: TextScope, kinds?: readonly NodeKind[]): StyleRule[] {
   return targets.flatMap<StyleRule>(target => {
-    const selector = { target, cascade: 'source-order' as const, ...scope };
+    const common = { cascade: 'source-order' as const, ...scope };
     const style = { text: { font } };
+    if (target === 'edge') return [{ selector: { target, ...common }, style }];
+    const selector = { target, ...common };
     return kinds && target !== 'qualifier'
       ? kinds.map(kind => ({ selector: { ...selector, kind, notation: 'classifier-box' }, style }))
       : [{ selector, style }];

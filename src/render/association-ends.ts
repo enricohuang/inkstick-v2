@@ -1,4 +1,4 @@
-import type { DiagramEdge, RelationshipEndLabels, TextStyle } from '../model.js';
+import type { DiagramEdge, RelationshipEndLabels, StrokeStyle, TextStyle } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedEdgeLabel, PlacedNode } from './graph.js';
 import { LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
@@ -64,13 +64,16 @@ export function drawAssociationTerminals(
   points: readonly Point[],
   key: string,
   dashed: boolean,
+  pen?: StrokeStyle,
 ): void {
   const route = points.filter((point, index) =>
     index === 0 || point.x !== points[index - 1]!.x || point.y !== points[index - 1]!.y);
   if (route.length < 2) return;
   const source = terminalGeometry(adornments.source, route, route.length === 2)!;
   const target = terminalGeometry(adornments.target, [...route].reverse(), route.length === 2)!;
-  canvas.line([source.shaftStart, ...route.slice(1, -1), target.shaftStart], key, dashed);
+  canvas.line([source.shaftStart, ...route.slice(1, -1), target.shaftStart], key, dashed, pen);
+  const mark = pen?.color === undefined && pen?.roughness === undefined ? undefined :
+    { color: pen?.color, roughness: pen?.roughness };
   for (const [end, geometry] of [['source', source], ['target', target]] as const) {
     const terminal = adornments[end];
     if (!terminal) continue;
@@ -79,7 +82,7 @@ export function drawAssociationTerminals(
     if (terminal.wholePart) {
       canvas.group(`data-association-mark="${end}" data-mark="${associationMarker(terminal)}"`, () => {
         const diamond = [tip, paint(12, 7), paint(24), paint(12, -7)];
-        canvas.outline(diamond, endKey + ':diamond', terminal.wholePart === 'composition');
+        canvas.outline(diamond, endKey + ':diamond', terminal.wholePart === 'composition', mark);
       });
     }
 
@@ -89,10 +92,10 @@ export function drawAssociationTerminals(
     const navigation = associationNavigation(terminal);
     canvas.group(`data-association-mark="${end}" data-mark="${navigation}"`, () => {
       if (navigation === 'open') {
-        canvas.line([paint(start + 12, 6), paint(start), paint(start + 12, -6)], endKey + ':arrow');
+        canvas.line([paint(start + 12, 6), paint(start), paint(start + 12, -6)], endKey + ':arrow', false, mark);
       } else {
-        canvas.line([paint(start + 4, 5), paint(start + 12, -5)], endKey + ':cross-a');
-        canvas.line([paint(start + 4, -5), paint(start + 12, 5)], endKey + ':cross-b');
+        canvas.line([paint(start + 4, 5), paint(start + 12, -5)], endKey + ':cross-a', false, mark);
+        canvas.line([paint(start + 4, -5), paint(start + 12, 5)], endKey + ':cross-b', false, mark);
       }
     });
   }

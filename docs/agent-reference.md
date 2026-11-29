@@ -69,6 +69,13 @@ In compact graph source, use `skinparam ArrowFontName` or an `arrow`
 selector in `<style>` with `FontName`.
 [Runnable relationship typography example](font-snapshots.md#style-a-relationship-caption)
 
+Set `style.color`, `style.width` and `style.dash` on a graph relationship
+to paint its shaft in logical units. Attach `styleClasses` to reuse an
+`edge` rule with `selector.styleClass`. Use `excludeIds` to omit individual
+relationships. Inline paint applies after the rule cascade.
+Run `npm run examples -- graph-relationship-style`.
+[Relationship stroke and caption example](../examples/graph-relationship-style.json)
+
 Use `type: "object"` with `kind: "object"` nodes for Object diagrams.
 Give the instance a stable ID and optional label such as `cart : Cart`.
 Write slot captions in `attributes` and connect ordinary instances by `link`.

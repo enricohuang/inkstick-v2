@@ -32,6 +32,7 @@ const id = z.string().regex(
 );
 const endpoint = z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)?$/, 'Use nodeId or nodeId.portId.');
 const text = z.string().max(8000);
+const styleClasses = z.array(text).min(1).max(64);
 
 export const DirectionSchema = z.enum(['right', 'down', 'left', 'up']);
 export type Direction = z.infer<typeof DirectionSchema>;
@@ -165,6 +166,8 @@ export type Qualifier = z.infer<typeof QualifierSchema>;
 
 export const EdgeSchema = z.strictObject({
   id: id.optional(),
+  /** Presentation classes for the relationship's paint and caption. */
+  styleClasses: styleClasses.optional(),
   from: endpoint,
   to: endpoint,
   kind: z.enum(relationKinds),
@@ -182,9 +185,7 @@ export const EdgeSchema = z.strictObject({
     kind: z.enum(['deployment', 'implementation', 'residence']),
     visibility: VisibilitySchema.optional(),
   }).optional(),
-  style: z.strictObject({
-    line: z.enum(['solid', 'dashed']).optional(), hidden: z.boolean().optional(), text: z.lazy(() => TextStyleSchema).optional(),
-  }).optional(),
+  style: z.lazy(() => relationshipStroke).optional(),
   linkNotation: z.enum(linkNotations).optional(),
   realizationType: z.enum(['generic', 'interface']).optional(),
   endNotation: AssociationEndNotationSchema.optional(),
@@ -312,6 +313,10 @@ export const StyleSchema = FrameStyleSchema.extend({
 }).meta({ id: 'Style' });
 export type Style = z.infer<typeof StyleSchema>;
 const sequenceDurationStyle = StyleSchema.omit({ strokeGradient: true, padding: true, margin: true });
+const relationshipStroke = StrokeStyleSchema.extend({
+  hidden: z.boolean().optional(),
+  text: TextStyleSchema.optional(),
+});
 const sequenceMessageStyle = StrokeStyleSchema.extend({
   hidden: z.boolean().optional(),
   messageLabelAlignment: MessageLabelAlignmentSchema.optional(),
@@ -326,9 +331,9 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
-const graphTextTargets = ['node', 'node-header', 'node-member', 'node-stereotype', 'qualifier', 'edge'] as const;
+const graphTextTargets = ['node', 'node-header', 'node-member', 'node-stereotype', 'qualifier'] as const;
 const sequenceStyleTargets = ['divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', ...graphTextTargets, ...sequenceStyleTargets] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', ...graphTextTargets, 'edge', ...sequenceStyleTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -361,6 +366,7 @@ export const StyleRuleSchema = z.union([
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.enum(graphTextTargets) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
+  z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('edge') }), style: relationshipStroke.omit({ hidden: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
   z.strictObject({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
@@ -510,7 +516,7 @@ export const SequenceAnchorNameSchema = z.string().min(1).max(8000)
 export const MessageSchema = z.strictObject({
   /** Stable presentation identity, independent of the timing anchor. */
   id: id.optional(),
-  styleClasses: z.array(text).min(1).max(64).optional(),
+  styleClasses: styleClasses.optional(),
   type: z.literal('message'),
   // UML 2.5.1 §17.4.3.5 distinguishes the send and receive ends.
   // Participant column order cannot determine message direction.

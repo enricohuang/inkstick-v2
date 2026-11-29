@@ -4,12 +4,12 @@ import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagram, TextColor } from '../model.js';
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
-import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
+import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
-import { edgeViewNotation } from './edges.js';
+import { edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
 import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
@@ -17,7 +17,7 @@ import { documentLayout, paintDocument, type DocumentLayout } from './document.j
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
-import { classifierTextStyles, relationshipTextStyle } from './graph-text-rules.js';
+import { classifierTextStyles, styleRelationship } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortView } from './ports.js';
 import { drawAssembly, placeAssemblyGlyphs, type AssemblyGlyph } from './assembly.js';
@@ -102,6 +102,8 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
   const uniformDirection = diagram.edges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
   const direction = uniformDirection ?? diagram.direction ?? notation[diagram.type].direction;
   const diagramRules = orderedDiagramRules(diagram);
+  const edgeRules = diagramRules.filter(({ selector }) => selector.target === 'element' || selector.target === 'edge');
+  if (edgeRules.length) diagram = { ...diagram, edges: diagram.edges.map(edge => styleRelationship(edge, edgeRules)) };
   const qualifierMetrics = measureQualifiers(diagram, direction, text, diagramRules);
   const qualifiersByOwner = new Map<string, typeof qualifierMetrics>();
   const qualifierIds = new Set(qualifierMetrics.map(q => q.id));
@@ -202,8 +204,10 @@ export async function placeGraph(diagram: GraphDiagram, text: TextMetrics): Prom
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }) };
   });
   const stateRegions = diagram.type === 'state' && diagram.nodes.some(node => ['region', 'group'].includes(node.kind));
-  const edgeRules = diagramRules.filter(({ selector }) => selector.target === 'element' || selector.target === 'edge');
-  const edgeStyles = diagram.edges.map(edge => text.terminal ? undefined : relationshipTextStyle(edge, edgeRules));
+  const edgeStyles = diagram.edges.map(edge => {
+    const style = edge.style?.text;
+    return text.terminal || !style || !Object.keys(style).length ? undefined : style;
+  });
   const captionOptions = { wrapWidth: stateRegions ? 200 : 220, padding: diagram.swimlanes ? 8 : 12,
     omitEmptyRows: stateRegions || Boolean(diagram.swimlanes) };
   const captions = diagram.edges.map((edge, index) => measureRelationshipName(edge, text, edgeStyles[index], captionOptions));
@@ -396,7 +400,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const document = documentLayout(diagram, layout, backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
   const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);
-  paintGraph(diagram, layout, document, canvas, pageBackground);
+  paintGraph(diagram, layout, document, canvas, pageBackground, backend.id);
   const { width, height } = document;
   const drawing = canvas.svg(width, height);
   const svg = diagram.exportOptions?.svg?.interactive ? addGraphFocus(drawing, diagram.type) : drawing;
@@ -404,7 +408,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
 }
 
 export function paintGraph(
-  diagram: GraphDiagram, layout: GraphLayout, document: DocumentLayout, canvas: DrawingSurface, pageBackground?: BackgroundPaint,
+  diagram: GraphDiagram, layout: GraphLayout, document: DocumentLayout, canvas: DrawingSurface, pageBackground?: BackgroundPaint, renderer: RendererName = 'inkstick',
 ): void {
   paintDocument(canvas, diagram, document);
   const interactive = diagram.exportOptions?.svg?.interactive === true;
@@ -457,6 +461,7 @@ export function paintGraph(
     layout.edges.forEach(({ edge, points }, index) => {
       if (edge.style?.hidden) return;
       const { source, target, dashed } = edgeViewNotation(edge, nodesById.get(edge.to));
+      const pen = edgeShaftPaint(edge.style, renderer);
       const adornments = associationTerminalDisplay(edge);
       const sourceMarker = adornments?.source ? associationMarker(adornments.source) : source;
       const targetMarker = adornments?.target ? associationMarker(adornments.target) : target;
@@ -475,17 +480,17 @@ export function paintGraph(
       drawFocusContext(canvas, edgeOwners(edge), interactive, () => canvas.group(attrs + binding, () => {
         const glyph = glyphByEdge.get(index);
         if (glyph) {
-          drawAssembly(canvas, points, glyph, `edge-${index}`, dashed);
+          drawAssembly(canvas, points, glyph, `edge-${index}`, dashed, pen);
           return;
         }
         if (adornments) {
-          drawAssociationTerminals(canvas, adornments, ownershipDotRoute(edge, points), `edge-${index}`, dashed);
+          drawAssociationTerminals(canvas, adornments, ownershipDotRoute(edge, points), `edge-${index}`, dashed, pen);
           return;
         }
         // The canvas draws a marker at the end of its point list. Reverse a
         // local copy for source-end diamonds while preserving model and layout.
         const fromEnd = source !== 'none';
-        canvas.arrow(fromEnd ? [...points].reverse() : points, fromEnd ? source : target, `edge-${index}`, dashed);
+        canvas.arrow(fromEnd ? [...points].reverse() : points, fromEnd ? source : target, `edge-${index}`, dashed, pen);
       }, edge.link), true);
     });
     for (const link of layout.associationClassLinks ?? []) {

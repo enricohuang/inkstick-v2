@@ -1,5 +1,6 @@
-import type { DiagramEdge, DiagramNode, RelationKind } from '../model.js';
+import type { DiagramEdge, DiagramNode, RelationKind, StrokeStyle } from '../model.js';
 import type { Marker } from './canvas.js';
+import type { RendererName } from './backend.js';
 
 export interface EdgeNotation {
   source: Marker;
@@ -37,6 +38,17 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
 export function edgeNotation(edge: DiagramEdge): EdgeNotation {
   const notation = classRelations[edge.kind === 'link' ? edge.linkNotation ?? 'link' : edge.kind];
   return { ...notation, dashed: edge.style?.line ? edge.style.line === 'dashed' : notation.dashed };
+}
+
+/** Authored width and dash arrays use logical units. Excalidraw's
+ * pinned shape-options adapter supplies its own default dashed pen.
+ * See the source and license in ./vendor/excalidraw.ts. */
+export function edgeShaftPaint(style: StrokeStyle | undefined, renderer: RendererName): StrokeStyle | undefined {
+  if (!style || style.width !== undefined) return style;
+  if (style.line === 'bold') return { ...style, width: 4 };
+  if (renderer === 'inkstick' && (style.dash?.some(length => length > 0) || style.line === 'dashed' || style.line === 'dotted'))
+    return { ...style, width: 1.8 };
+  return style;
 }
 
 /** UML 2.5.1 §10.4.4 presents a realization as a stem on a lollipop. */

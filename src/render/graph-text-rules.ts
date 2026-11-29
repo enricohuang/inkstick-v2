@@ -2,6 +2,7 @@ import type { DiagramEdge, DiagramNode, StyleRule, StyleSelector, TextStyle } fr
 import { boxedClassifierKinds } from '../registry.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { matchingStyleRules } from '../style-matching.js';
+import { mergeStyles } from '../style-merge.js';
 
 const classifierTextParts = {
   'node-header': 'headerTextStyle', 'node-member': 'memberTextStyle', 'node-stereotype': 'stereotypeTextStyle',
@@ -40,8 +41,20 @@ export function classifierTextStyles(node: DiagramNode, diagramRules: readonly S
   return { 'node-header': part('node-header'), 'node-member': part('node-member'), 'node-stereotype': part('node-stereotype') };
 }
 
-export function relationshipTextStyle(edge: DiagramEdge, rules: readonly StyleRule[]): TextStyle | undefined {
-  const matching = matchingGraphTextRules(rules, { id: edge.id }, { kind: edge.kind });
-  const style = withTextAppearance(textFromRules(matching, ['element', 'edge']), edge.style?.text ?? {});
-  return Object.keys(style).length ? style : undefined;
+/** PlantUML “Style (or CSS like style)”, Arrow and user-defined
+ * targets. Project reusable appearance before placing name labels.
+ * An edge's presentation classes do not change either UML end.
+ * https://plantuml.com/style-evolution */
+export function styleRelationship(edge: DiagramEdge, rules: readonly StyleRule[]): DiagramEdge {
+  const selected = matchingStyleRules(rules, {
+    id: edge.id, kind: edge.kind, stereotypes: edge.styleClasses, styleClasses: edge.styleClasses,
+  });
+  if (!selected.length) return edge;
+  const paints = selected.map(({ style }) => {
+    if (!('messageLabelAlignment' in style)) return style;
+    const { messageLabelAlignment, ...paint } = style;
+    return paint;
+  });
+  const appearance = mergeStyles([...paints, edge.style]);
+  return appearance ? { ...edge, style: appearance } : edge;
 }
