@@ -193,6 +193,12 @@ inline links. Use a number from 0 through 20 for a specific underline
 width, or `false` to clear it. Run `npm run examples -- hyperlink-options`.
 [Hyperlink options](../examples/hyperlink-options.json) · [PlantUML Using Hyperlinks](https://plantuml.com/link)
 
+Compact source accepts the root `skinparam svgLinkTarget`,
+`hyperlinkColor`, and `hyperlinkUnderline` settings. Set the
+underline to `false` to clear it while keeping the inline destination.
+Run `npm run examples -- source-link-options`.
+[Source hyperlink settings](../examples/source-link-options.ink) · [PlantUML hyperlink skin parameters](https://plantuml.com/link) · [PlantUML SVG skin parameters](https://plantuml.com/svg)
+
 Use the same canonical `link` field on a graph node or relationship.
 A node link covers its drawing. A relationship link covers its route
 and captions. Inline captions can contain their own links, including

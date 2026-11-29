@@ -5,7 +5,7 @@ import { annotationFontColor } from './text-foreground-paint.js';
 import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { BoxSpacingSchema, type BackgroundPaint, type BoxSpacing, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import type { SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -26,14 +26,19 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
 const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline'];
+const linkSkin = new RegExp(String.raw`^skinparam(?:locked)?\s+(${linkSkinNames.join('|')})(?:<<([^<>]+)>>)?(?:\s+(.*))?$`, 'id');
 const svgInteractive = /^!pragma\s+svginteractive(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontname|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const flatGraphFont = new RegExp(`^skinparam(?:locked)?\\s+(${legacyGraphFontKey})(?:<<([^<>]+)>>)?(?:\\s+(.*))?$`, 'id');
-const skinBlockHead = /^skinparam\s+(?:(?:title|header|footer|caption|legend|class(?:attribute|stereotype)?|arrow|state|usecase|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?=\s|<|\{).*?)?\{/i;
-const skinBlock = /^skinparam\s+(?:(title|header|footer|caption|legend|class(?:attribute|stereotype)?|arrow|state|usecase|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?:<<([^<>]+)>>)?\s*)?\{$/i;
-const lockedSkinBlock = /^skinparamlocked\s+(?:class(?:attribute|stereotype)?|arrow|state|usecase|svg(?:dimension(?:style)?)?|path(?:hover(?:color)?)?)(?:<<[^<>]+>>)?\s*\{/i;
-const svgSubgroup = /^(svg(?:dimension(?:style)?)?|dimension(?:style)?|style|path(?:hover(?:color)?)?|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$/i;
+const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
+const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|arrow|state|usecase|${svgAndLinkSkinScope}`;
+const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
+const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
+const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
+const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*\{`, 'i');
+const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
 const graphSkinSubgroup = /^(class(?:attribute|stereotype)?|attribute|stereotype|arrow|state|usecase)(?:<<([^<>]+)>>)?\s*\{$/i;
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
@@ -113,7 +118,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 }
 
 export const isPageStyleDirective = (statement: string): boolean =>
-  declaration.test(statement) || svgSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
+  declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -137,6 +142,7 @@ export class TextPageStyles {
   error?: Diagnostic;
   private readonly border: TextPageBorder;
   private readonly svg: SvgExportOptions = {};
+  private readonly linkOptions: HyperlinkOptions = {};
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
@@ -180,6 +186,14 @@ export class TextPageStyles {
     if (svg) {
       if (svg[3]) this.assignSvgSkinProperty(svg[1]!.toLowerCase(), svg[3],
         { ...location, column: location.column + svg.indices![3]![0] }, Boolean(svg[2]));
+      else this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
+      return true;
+    }
+    const link = linkSkin.exec(statement);
+    if (link) {
+      const value = link[3];
+      if (value) this.assignLegacyLinkProperty(link[1]!.toLowerCase(), value, location,
+        { ...location, column: location.column + link.indices![3]![0] }, Boolean(link[2]));
       else this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
       return true;
     }
@@ -235,6 +249,55 @@ export class TextPageStyles {
     }
     if (message) this.diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-style-noop', path, message, location }, this.lines));
     return true;
+  }
+
+  /** PlantUML “Specific SkinParameter for Link” and the SVG guide's
+   * “Specific Skin Parameters for SVG” define the legacy link defaults.
+   * Root properties apply to the whole view. A stereotype qualifier
+   * keeps the property's value checks and suppresses its root binding.
+   * https://plantuml.com/link
+   * https://plantuml.com/svg */
+  private assignLegacyLinkProperty(key: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, qualified: boolean): boolean {
+    switch (key) {
+      case 'svglinktarget':
+        if (!SvgLinkTargetSchema.safeParse(value).success) this.error = this.syntax('Invalid SVG browsing-context target.', valueLocation,
+          'Supply a nonempty context such as _top without control characters.');
+        else if (qualified) this.warning('Stereotype-qualified svglinktarget has no native link navigation effect; use the global parameter.', location);
+        else {
+          this.linkOptions.target = value;
+          this.map['linkOptions.target'] = valueLocation;
+        }
+        return true;
+      case 'hyperlinkcolor': {
+        const color = annotationFontColor(value, 'skin');
+        if ('error' in color) this.error = this.syntax('Invalid hyperlink color.', valueLocation, 'Supply a CSS color or two valid conditional colors.');
+        else {
+          if (color.warning) this.warning(color.warning.replace(/^This (.+) FontColor /, 'This hyperlink $1 color '), valueLocation);
+          if (!qualified) {
+            this.linkOptions.color = color.color;
+            this.map['linkOptions.color'] = valueLocation;
+          }
+        }
+        return true;
+      }
+      case 'hyperlinkunderline': {
+        const word = value.toLowerCase();
+        const width = word === 'true' || word === 'false' ? word === 'true'
+          : /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
+        const checked = HyperlinkUnderlineSchema.safeParse(width);
+        if (!checked.success) this.error = {
+          ...this.syntax('This hyperlink underline value is not implemented.', valueLocation, 'Use true, false or a width from 0 through 20.'),
+          code: 'text-unsupported',
+        };
+        else if (!qualified) {
+          this.linkOptions.underline = checked.data;
+          this.map['linkOptions.underline'] = valueLocation;
+        }
+        return true;
+      }
+      default: return false;
+    }
   }
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
@@ -416,7 +479,8 @@ export class TextPageStyles {
       const nested = !role && (svgSubgroup.exec(entry) ?? graphSkinSubgroup.exec(entry));
       if (nested) {
         const prefix = group.prefix + nested[1]!.toLowerCase();
-        if (/^(?:class(?:attribute|stereotype)?|arrow|state|usecase)$/.test(prefix) || svgSkinNames.some(key => key.startsWith(prefix))) {
+        if (/^(?:class(?:attribute|stereotype)?|arrow|state|usecase)$/.test(prefix) ||
+          [...svgSkinNames, ...linkSkinNames].some(key => key.startsWith(prefix))) {
           groups.push({ prefix, stereotype: group.stereotype ?? nested[2] });
           continue;
         }
@@ -435,7 +499,8 @@ export class TextPageStyles {
         const useCaseArrow = group.prefix === 'usecase' && key === 'usecasearrowfontname';
         if (!this.assignLegacyGraphFont(useCaseArrow ? 'arrowfontname' : key, value, origin, at, qualifier,
           useCaseArrow ? ['use-case'] : undefined) &&
-            !this.assignSvgSkinProperty(key, value, at, qualifier !== undefined)) {
+            !this.assignSvgSkinProperty(key, value, at, qualifier !== undefined) &&
+            !this.assignLegacyLinkProperty(key, value, origin, at, qualifier !== undefined)) {
           const flat = flatAnnotationProperty.exec(entry);
           if (!group.prefix && flat) this.readFlatAnnotationProperty(flat, entry.length, origin);
           else if (group.prefix || !this.assignLegacyPageProperty(key, value, origin, at, Boolean(property[2])))
@@ -449,7 +514,7 @@ export class TextPageStyles {
   }
 
   finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions): {
-    styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions;
+    styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
   } {
     const border = this.border.finish();
     this.error = this.border.error;
@@ -463,6 +528,7 @@ export class TextPageStyles {
       ...(this.rules.length && { styleRules: this.rules }),
       ...(border && { pageStyle: { border } }),
       ...(exportOptions && { exportOptions }),
+      ...(Object.keys(this.linkOptions).length && { linkOptions: this.linkOptions }),
     };
   }
 
