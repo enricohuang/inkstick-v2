@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "seed": 21,
+  "participants": [
+    { "id": "Desk" },
+    { "id": "Tray" }
+  ],
+  "events": [
+    {
+      "type": "group",
+      "label": "Verify receipt",
+      "style": { "color": "#345678", "background": "#e4f2fd", "fill": "hachure", "width": 2 },
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Tray", "label": "Check signature" }
+      ]
+    },
+    {
+      "type": "fragment",
+      "operator": "alt",
+      "label": "Storage",
+      "style": {
+        "color": "#3d6341",
+        "background": { "kind": "linear-gradient", "from": "#e5f3d6", "to": "#f7f2c6", "direction": "vertical" },
+        "dash": [6, 3]
+      },
+      "operands": [
+        {
+          "guard": "Signed",
+          "events": [
+            { "type": "message", "from": "Tray", "to": "Desk", "label": "File the signed copy" }
+          ]
+        },
+        {
+          "guard": "Pending",
+          "events": [
+            { "type": "message", "from": "Tray", "to": "Desk", "label": "Hold at reception" }
+          ]
+        }
+      ]
+    }
+  ]
+}

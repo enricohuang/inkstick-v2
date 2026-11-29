@@ -1,5 +1,5 @@
 import type { DrawingSurface } from './canvas.js';
-import type { Hyperlink, TextAlignment } from '../model.js';
+import type { FrameStyle, Hyperlink, TextAlignment } from '../model.js';
 import { LINE_HEIGHT, captionRowsHeight, escapeXml, measureCaptionRows, type TextMetrics } from './text.js';
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -10,6 +10,7 @@ export interface SequenceFrame extends Box {
   labelLines: string[];
   tabWidth: number;
   headerHeight: number;
+  style?: FrameStyle;
   guards: {
     y: number; lines: string[]; start: number; end: number; startPage?: number; endPage?: number; index?: number; divider?: boolean;
     alignment?: TextAlignment; captionWidth?: number;
@@ -90,17 +91,29 @@ function frameHeading(frame: SequenceFrame): { x: number; alignment: TextAlignme
 }
 
 export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, index: number): void {
-  const { x, y, width, height, headerHeight, tabWidth } = frame;
+  const { x, y, width, height, headerHeight, tabWidth, style } = frame;
   const tabBottom = y + headerHeight;
+  // SVG 2 §§13.4–13.5 treats fill and stroke independently. The tab
+  // and separators inherit the scalar outline. The body owns its gradient
+  // and seeded fill.
+  // https://www.w3.org/TR/SVG2/painting.html#StrokeProperties
+  const stroke = style && { color: style.color, width: style.width, roughness: style.roughness, dash: style.dash };
+  const headerStroke = stroke && { ...stroke, line: style?.line };
   const key = 'sequence-frame-' + index;
   // UML 2.5.1 §17.6.4.3 places the CombinedFragment descriptor
   // in the upper-left tab of its rectangular boundary.
   canvas.group(`data-sequence-fragment="${escapeXml(frame.operator)}"`, () => {
-    canvas.line([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height },
+    if (style) canvas.rectangle(x, y, width, height, key + ':box', false, style);
+    else canvas.line([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height },
       { x, y: y + height }, { x, y }], key + ':box');
     if (!frame.continued) {
-      if (frame.operator === 'partition') canvas.rectangle(x, y, width, headerHeight, key + ':header');
-      else canvas.line([{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: tabBottom }, { x, y: tabBottom }], key + ':tab');
+      if (frame.operator === 'partition') {
+        const paint = headerStroke && { ...headerStroke, color: headerStroke.color ?? 'gray', fill: 'solid' as const };
+        canvas.rectangle(x, y, width, headerHeight, key + ':header', false, paint);
+      } else if (stroke?.width !== 0) {
+        const points = [{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: tabBottom }, { x, y: tabBottom }];
+        canvas.line(points, key + ':tab', false, headerStroke);
+      }
     }
     const heading = frameHeading(frame);
     frame.headerLines.forEach((line, position) =>
@@ -109,7 +122,8 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
       canvas.text(line, x + tabWidth + 16, y + lineGap + position * LINE_HEIGHT, headerFont, 'left'));
     frame.guards.forEach((guard, position) => {
       const { y: guardY, lines, divider, index } = guard;
-      if (divider ?? position !== 0) canvas.line([{ x, y: guard.start }, { x: x + width, y: guard.start }], key + ':operand:' + (index ?? position), true);
+      if ((divider ?? position !== 0) && stroke?.width !== 0)
+        canvas.line([{ x, y: guard.start }, { x: x + width, y: guard.start }], key + ':operand:' + (index ?? position), true, stroke);
       const caption = guardCaption(frame, guard);
       lines.forEach((line, row) =>
         canvas.text(line, caption.x, guardY + 8 + row * LINE_HEIGHT, headerFont, caption.alignment));

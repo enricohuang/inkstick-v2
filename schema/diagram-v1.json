@@ -6331,6 +6331,9 @@
         {
           "type": "object",
           "properties": {
+            "style": {
+              "$ref": "#/$defs/FrameStyle"
+            },
             "notation": {
               "type": "string",
               "const": "partition"
@@ -6399,6 +6402,9 @@
             "viewOnly": {
               "type": "boolean",
               "const": true
+            },
+            "style": {
+              "$ref": "#/$defs/FrameStyle"
             },
             "operands": {
               "minItems": 1,

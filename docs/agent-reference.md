@@ -829,6 +829,12 @@ separator. The same keyword inside a CombinedFragment opens its next
 operand. Run `npm run examples -- sequence-sections-source`.
 [Compact Sequence sections](../examples/sequence-sections-source.ink) · [PlantUML Sequence grouping syntax](https://plantuml.com/sequence-diagram)
 
+A group, partition or combined fragment can specify body `style` for
+its outline and fill. Set `background` for a solid or gradient underlay.
+Choose a seeded pattern with `fill`, or use `fill: "none"` for an open
+body. Run `npm run examples -- sequence-frame-body-paint`.
+[Sequence frame body paint](../examples/sequence-frame-body-paint.json) · [SVG 2 painting](https://www.w3.org/TR/SVG2/painting.html)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`

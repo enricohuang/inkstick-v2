@@ -413,6 +413,8 @@ selected logical page.
 parts of an ordered group and keep counters and lifetimes continuous.
 [Compact Sequence sections](../examples/sequence-sections-source.ink)
 give the same ordered shape to else in a group or partition.
+[Sequence frame body paint](../examples/sequence-frame-body-paint.json)
+draws authored outlines, fills and seeded patterns on measured frames.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

@@ -294,7 +294,7 @@ export class SequenceBuilder {
   fragment(
     operator: Extract<SequenceEvent, { type: 'fragment' }>['operator'],
     operands: (Omit<SequenceOperand, 'events'> & { build: (builder: SequenceBuilder) => void })[],
-    options?: string | { label?: string; viewOnly?: true },
+    options?: string | { label?: string; viewOnly?: true; style?: FrameStyle },
   ): this {
     this.data.events.push({
       type: 'fragment', operator, ...(typeof options === 'string' ? { label: options } : options),

@@ -525,6 +525,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           }
           const span = (partition ? outerWidth : width) - 2 * x;
           const group = measureSequenceBlockFrame(partition ? 'partition' : 'group', label, secondary, x, y, span, text);
+          if (event.style) group.style = event.style;
           if (paged) Object.assign(group, { startPage: page, index: frames.length });
           frames.push(group);
           if (event.events.some(member => member.type === 'section')) group.guards.push({
@@ -566,6 +567,7 @@ export function placeSequence(diagram: SequenceDiagram, text: TextMetrics): Sequ
           const x = 35 + sequenceBlockInset(width, depth);
           const label = numberedCaptions.get(event) ?? event.label;
           const nested = measureSequenceBlockFrame(event.operator, event.operator, label, x, y, width - 2 * x, text);
+          if (event.style) nested.style = event.style;
           if (paged) Object.assign(nested, { startPage: page, index: frames.length });
           frames.push(nested);
           placement.set(event, nested);
