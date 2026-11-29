@@ -1,5 +1,5 @@
 import { paletteColorNames } from '../colors.js';
-import type { BackgroundPaint, Participant } from '../model.js';
+import type { BackgroundPaint, FrameStyle, Participant } from '../model.js';
 import type { DrawingSurface } from './canvas.js';
 
 type ParticipantSymbol = 'boundary' | 'control' | 'entity';
@@ -19,10 +19,12 @@ export function sequenceParticipantSymbol(kind: Participant['kind']): Participan
  * and participant identity. https://plantuml.com/sequence-diagram */
 export function drawSequenceParticipantSymbol(
   canvas: DrawingSurface, kind: ParticipantSymbol, x: number, y: number, key: string, color: string, background?: BackgroundPaint,
+  fillStyle?: FrameStyle['fill'],
 ): void {
   const { center, radius, boundaryStem } = participantSymbolGeometry;
   const diameter = radius * 2;
-  canvas.ellipse({ x, y: y + center }, diameter, diameter, `${key}:symbol`, false, { fill: background ?? 'none', stroke: color });
+  canvas.ellipse({ x, y: y + center }, diameter, diameter, `${key}:symbol`, false,
+    { fill: background ?? 'none', stroke: color, fillStyle });
   const stroke = { color };
   switch (kind) {
     case 'boundary':

@@ -465,6 +465,7 @@ resolve declared aliases and infer captions for new numeric, Unicode and qualifi
 read the marker and its color from a stereotype group's opening prefix.
 [Class](../examples/class-stereotype-delimiters.json) and
 [Sequence head backgrounds](../examples/participant-head-background.json) repeat participant colors on measured headers and footboxes.
+[Sequence head fills](../examples/participant-head-fill.json) carry solid, patterned and transparent shapes to headers and footboxes.
 [Compact participant backgrounds](../examples/source-participant-background.ink) retain authored colors alongside order and owner links.
 [Canonical participant headers](../examples/canonical-participant-header.json) support multiline captions, compact empty displays and solid underlines.
 [Compact participant headers](../examples/source-participant-header.ink) lower bracketed caption rows and empty displays to the canonical header field.

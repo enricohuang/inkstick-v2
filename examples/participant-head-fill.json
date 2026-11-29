@@ -1,0 +1,28 @@
+{
+  "type": "sequence",
+  "title": "Cargo clearance",
+  "participants": [
+    {
+      "id": "Desk",
+      "kind": "collections",
+      "label": "Inspection forms",
+      "style": { "background": "#d8eef5", "fill": "dots" }
+    },
+    {
+      "id": "Gate",
+      "kind": "boundary",
+      "label": "Clearance gate",
+      "style": { "background": "#cbe5d2", "fill": "solid" }
+    },
+    {
+      "id": "Log",
+      "kind": "database",
+      "label": "Release log",
+      "style": { "fill": "none" }
+    }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Gate", "label": "Send signed clearance" },
+    { "type": "message", "from": "Gate", "to": "Log", "label": "Record cargo release" }
+  ]
+}

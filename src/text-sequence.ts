@@ -788,7 +788,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           sourceMap[`participants.${created}.order`] = at(modifierColumn);
         }
         if (background !== undefined && backgroundColumn !== undefined) {
-          nodes[created]!.style = { ...nodes[created]!.style, background };
+          nodes[created]!.style = { ...nodes[created]!.style, background, fill: 'solid' };
           const path = `participants.${created}.style.background`;
           sourceMap[path] = at(backgroundColumn);
           stopOffsets?.forEach((offset, index) => {

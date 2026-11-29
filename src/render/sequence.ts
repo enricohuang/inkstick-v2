@@ -886,7 +886,7 @@ function participantHeader(
   // intervening lifeline remains independent of its caption and link.
   // https://plantuml.com/link, Links in sequence diagram.
   canvas.link(line.participant.link, () => {
-    const surface = drawSequenceParticipantHead(canvas, kind, area, key, palette, line.participant.style?.background);
+    const surface = drawSequenceParticipantHead(canvas, kind, area, key, palette, line.participant.style);
     const rows: CaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
     const stereotypes: CaptionRow[] = line.stereotypeRows ?? line.stereotypes?.map(text => ({ text })) ?? [];
     const captionHeight = captionRowsHeight(rows);

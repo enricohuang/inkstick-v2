@@ -58,35 +58,43 @@ export interface SequenceHeadPalette {
 
 export function drawSequenceParticipantHead(
   canvas: DrawingSurface, kind: Participant['kind'], area: Point & { width: number; height: number; centerX: number },
-  key: string, palette: SequenceHeadPalette, background?: BackgroundPaint,
+  key: string, palette: SequenceHeadPalette, paint: Pick<FrameStyle, 'background' | 'fill'> = {},
 ): BackgroundPaint | undefined {
   const center = area.centerX;
+  const { background, fill } = paint;
+  const hasPaint = background !== undefined || fill !== undefined;
+  // Use each silhouette's fill operation for both heads and footboxes.
+  // A transparent fill leaves the caption on the sheet.
+  // PlantUML Sequence, “Declaring participant”, and PlantUML Color.
+  // https://plantuml.com/sequence-diagram#declaring-participant
+  // https://plantuml.com/color
   if (kind === 'actor') {
     // The actor wears its head paint. Its caption sits on the sheet
     // below the glyph and keeps the sheet's link contrast.
     canvas.group('data-sequence-actor="true"', () =>
-      drawActor(canvas, center, area.y, key, background === undefined ? undefined : { paint: { background } }));
+      drawActor(canvas, center, area.y, key, hasPaint ? { paint: { background, fill } } : undefined));
     return;
   }
   const symbol = sequenceParticipantSymbol(kind);
   if (symbol) {
-    drawSequenceParticipantSymbol(canvas, symbol, center, area.y, key, palette.stroke, background);
-    return background;
+    const surface = background ?? (fill && fill !== 'none' ? defaultNodeBackground : undefined);
+    drawSequenceParticipantSymbol(canvas, symbol, center, area.y, key, palette.stroke, surface, fill);
+    return fill === 'none' ? undefined : surface;
   }
-  if (kind === 'collections') return drawSequenceCollections(canvas, area, key, palette.color, palette.renderer, background);
-  const style = { color: palette.color, fill: 'hachure', background } satisfies FrameStyle;
+  if (kind === 'collections') return drawSequenceCollections(canvas, area, key, palette.color, palette.renderer, { background, fill });
+  const style = { color: palette.color, fill: fill ?? 'hachure', background } satisfies FrameStyle;
   if (kind === 'database') {
     canvas.cylinder({
       x: center - databaseIcon.width / 2, y: area.y + databaseIcon.top, width: databaseIcon.width,
       height: databaseIcon.height, axis: 'vertical', cap: databaseIcon.cap,
     }, key, style);
-    return background;
+    return fill === 'none' ? undefined : background;
   }
   if (kind === 'queue') {
     canvas.cylinder({ ...area, axis: 'horizontal', cap: queueCap }, key, style);
     return documentFramePaint(style, false, palette.renderer).fill;
   }
   canvas.rectangle(area.x, area.y, area.width, area.height, key, false,
-    background === undefined ? undefined : { background });
-  return background ?? defaultNodeBackground;
+    hasPaint ? { background, fill } : undefined);
+  return fill === 'none' ? undefined : background ?? defaultNodeBackground;
 }

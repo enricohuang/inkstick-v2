@@ -1936,6 +1936,11 @@ resolve link contrast against the panel, and actor captions use the
 drawing sheet. Run `npm run examples -- participant-head-background`.
 [Gate receipt handoff](../examples/participant-head-background.json) · [PlantUML participant colors](https://plantuml.com/sequence-diagram#declaring-participant)
 
+Use `participant.style.fill` to choose a solid or patterned silhouette,
+or `none` for transparent heads and footboxes. The fill follows the
+symbol and its owner link. Run `npm run examples -- participant-head-fill`.
+[Cargo clearance](../examples/participant-head-fill.json)
+
 In compact source, put the participant color after the alias, any order
 and any owner link. For example, `participant Desk order 2 #lightblue`
 selects a solid fill, and `actor Gate #palegreen|darkseagreen` selects a
