@@ -12,6 +12,7 @@ import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.j
 import { classArrowStart, classRelationship, plainClassArrow } from './text-class-edges.js';
 import { readGraphArrowOptions } from './text-graph-arrow-options.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
+import { readRelationshipPaint } from './text-relationship-paint.js';
 import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from './text-link-style-classes.js';
 import { lowerLinkStyleSnapshots } from './text-link-style-snapshots.js';
 import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
@@ -43,21 +44,25 @@ const reverseAliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(
 const quotedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
 const descriptionOpening = /^(?:node|usecase|actor|rectangle)\s|^(?:\[|\(|:[^:])/i;
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
-const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'd');
+// A simple color can touch the caption colon. Fix the semicolon
+// token's end before reading the caption so its property colons
+// cannot turn into caption delimiters during regex backtracking.
+const relationshipTail = String.raw`(?:\s+(?=(?<paint>#(?:(?:line|text|back|header):\S*|[a-zA-Z0-9]+(?=[:\s]|$)|\S*)))\k<paint>)?(?:\s*:\s*(?<label>.*)|(?<=:)\s+.*)?$`;
+const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${plainClassArrow})\\s+(?<right>${endpoint})${relationshipTail}`, 'd');
 const portRelationship = new RegExp(
-  `^(?<left>(?:${portSourceName}|${endpoint}))\\s+(?<arrow>${plainClassArrow})\\s+(?<right>(?:${portSourceName}|${endpoint}))(?:\\s*:\\s*(?<label>.*))?$`, 'du',
+  `^(?<left>(?:${portSourceName}|${endpoint}))\\s+(?<arrow>${plainClassArrow})\\s+(?<right>(?:${portSourceName}|${endpoint}))${relationshipTail}`, 'du',
 );
 const leftEndpoint = `(?:${identifier}?(?:::[\\w-]+?)?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const captionedRelationship = new RegExp(
   `^(?<left>${leftEndpoint})\\s*(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${plainClassArrow})\\s*` +
   `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?` +
-  `(?<right>${endpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'd',
+  `(?<right>${endpoint})${relationshipTail}`, 'd',
 );
 const qualifiedRelationship = new RegExp(
   `^(?<left>${simpleEndpoint})\\s+(?:(?<leftQualifier>${qualifierCaptionPattern})\\s+)?` +
   `(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${qualifiedArrow})\\s+` +
   `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?(?:(?<rightQualifier>${qualifierCaptionPattern})\\s+)?` +
-  `(?<right>${simpleEndpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'id',
+  `(?<right>${simpleEndpoint})${relationshipTail}`, 'id',
 );
 const possibleArrowOptions = new RegExp('^' + endpoint + '\\s+' + classArrowStart + '(\\[)', 'd');
 const decoratedQualifierArrow = new RegExp('^' + simpleEndpoint + '\\s+' + qualifierCaptionPattern +
@@ -103,7 +108,7 @@ function readStructuralConnection(value: string, ownedPorts = false): Structural
     if ('message' in classes) return { tokens: head, issue: classes };
     const padded = padHyperlinkClause(value, classes.start, classes.end);
     const tokens = structuralRelationship(padded, ownedPorts);
-    if (tokens) return { tokens, classes };
+    if (tokens && (tokens.indices!.groups!.paint?.[0] ?? -1) <= classes.start) return { tokens, classes };
     return { tokens: head, issue: {
       message: 'Unexpected option after relationship style groups.',
       hint: 'Put paint and [[URL]] before <<style>>, then write : caption.',
@@ -862,6 +867,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         code: arrowOptions.code, location: { ...location, column: firstArrowColumn + arrowOptions.offset },
       });
       const arrow = arrowOptions?.shape ?? fields.arrow!;
+      const paintColumn = columns.paint?.[0];
+      const paintAt = paintColumn === undefined ? undefined : { ...location, column: location.column + paintColumn };
+      if (classes && paintAt && relationshipUrl && paintAt.column > relationshipUrl.at.column)
+        return fail('A link selector requires paint before its hyperlink.', 'Write Target #color [[URL]] <<style>> : caption.',
+          { location: relationshipUrl.at });
+      const suffixPaint = fields.paint !== undefined && paintAt ? readRelationshipPaint(fields.paint, paintAt) : undefined;
+      if (suffixPaint && 'issue' in suffixPaint)
+        return fail(suffixPaint.issue.message, suffixPaint.issue.hint, { location: suffixPaint.issue.location });
+      if (suffixPaint) for (const warning of suffixPaint.warnings)
+        diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-relationship-paint-noop', path: '$', ...warning }, lines));
       const rightName = fields.right!;
       const leftData = dataEndpoint.exec(leftName)?.[1], rightData = dataEndpoint.exec(rightName)?.[1];
       const qualified = hasQualifiers(fields);
@@ -967,7 +982,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         from: reverse ? right : left,
         to: reverse ? left : right,
         kind, ...(label !== undefined && { label }),
-        ...((line || arrowOptions) && { style: { ...(line && { line }), ...arrowOptions?.paint } }), ...transition,
+        ...((line || arrowOptions || (suffixPaint && Object.keys(suffixPaint.style).length)) &&
+          { style: { ...(line && { line }), ...arrowOptions?.paint, ...suffixPaint?.style } }), ...transition,
         ...(labelDirection && { labelDirection }),
         ...(relationshipUrl && { link: relationshipUrl.link }),
         ...(classes && { styleClasses: classes.names }),
@@ -1001,6 +1017,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (line) sourceMap[key + '.style.line'] = arrowLocation;
         for (const [field, offset] of Object.entries(arrowOptions.offsets))
           sourceMap[key + '.style.' + field] = { ...location, column: firstArrowColumn + offset };
+      }
+      if (suffixPaint && paintAt && Object.keys(suffixPaint.style).length) {
+        sourceMap[key + '.style'] = paintAt;
+        for (const [field, origin] of Object.entries(suffixPaint.origins)) sourceMap[key + '.style.' + field] = origin;
       }
       if (caption) mapStructuralDisplay(sourceMap, `${key}.label`, caption.label);
       else if (labelAt) sourceMap[`${key}.label`] = labelAt;

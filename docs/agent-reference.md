@@ -117,6 +117,13 @@ explicit bracket color paints both shaft and head.
 Run `npm run examples -- graph-inline-shafts`.
 [Graph inline shaft options](../examples/graph-inline-shafts.ink) · [PlantUML Class diagram](https://plantuml.com/class-diagram)
 
+Use `#line:358367;line.dotted;text:7652a1` after the target for a scalar
+relationship paint suffix. Put a space before the caption colon when
+using semicolon clauses or named fields. For a styled link, put the
+paint first, then its optional URL and the `<<style>>` groups.
+Run `npm run examples -- graph-link-paint`.
+[Graph link paint](../examples/graph-link-paint.ink) · [PlantUML inline relation style](https://plantuml.com/class-diagram)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

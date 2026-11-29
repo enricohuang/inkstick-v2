@@ -82,6 +82,7 @@ const exampleEntries = [
   ['graph-relationship-classes', 'graph-relationship-classes.ink'],
   ['graph-qualified-shafts', 'graph-qualified-shafts.ink'],
   ['graph-inline-shafts', 'graph-inline-shafts.ink'],
+  ['graph-link-paint', 'graph-link-paint.ink'],
   ['graph-arrow-css', 'graph-arrow-css.ink'],
   ['registered-font-port', registeredPortExample],
   ['registered-font-classifier-source', registeredClassifierSourceExample],
