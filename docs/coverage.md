@@ -133,6 +133,8 @@ show the structural stencil and compact database with independent UML contents.
 shows a cylinder between control-flow steps.
 [Database description source](../examples/database-description-source.ink)
 shows a graphical Database in a named Folder.
+[Stack description source](../examples/stack-description-source.ink)
+shows an open rim, a nested File, and a graphical link.
 [Rectangular description source](../examples/description-rectangles-source.ink)
 shows compact aliases, occupied braces and written view connections.
 [Explicit structural directions](../examples/graph-explicit-directions.ink)

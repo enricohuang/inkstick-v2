@@ -342,7 +342,8 @@
                   "package",
                   "process",
                   "queue",
-                  "rectangle"
+                  "rectangle",
+                  "stack"
                 ]
               },
               "descriptionSections": {

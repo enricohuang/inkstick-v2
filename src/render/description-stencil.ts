@@ -83,6 +83,14 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
           x: x + width - queueCap, y: y + height / 2,
         }, 2 * queueCap, height, node.id + ':cap', false, { fill: 'none' }));
         return;
+      case 'stack': {
+        const [topLeft, topRight, bottomRight, bottomLeft] = stackFace(placed);
+        canvas.group('data-description-stack="true"', () => {
+          if (paint) canvas.frameFill(topLeft.x, y, topRight.x - topLeft.x, height, node.id, paint);
+          canvas.line([{ x, y }, topLeft, bottomLeft, bottomRight, topRight, { x: x + width, y }], node.id + ':rim');
+        });
+        return;
+      }
       case 'frame':
       case 'rectangle': canvas.rectangle(x, y, width, height, node.id, false, paint);
     }
@@ -236,6 +244,15 @@ function databaseOutline({ x, y, width, height }: Rectangle, radius: number): Po
   return outline;
 }
 
+/** PlantUML Deployment “Declaring element” shows the Stack's open rim.
+ * Reserve its interior face for the fill and connectors. The projecting
+ * shoulders widen the drawing without moving a side reception point.
+ * https://plantuml.com/deployment-diagram */
+function stackFace({ x, y, width, height }: Rectangle): [Point, Point, Point, Point] {
+  const left = x + 14, right = x + width - 14, bottom = y + height;
+  return [{ x: left, y }, { x: right, y }, { x: right, y: bottom }, { x: left, y: bottom }];
+}
+
 /** PlantUML Deployment “Declaring element” gives the database a cylinder
  * and cap. The compact Database kind shares the drawable with the
  * description stencil and uses its smaller heading and cap.
@@ -260,6 +277,7 @@ export function fitDescriptionEnds(nodes: readonly PlacedNode[], edges: readonly
     else if (shape === 'cloud' || shape === 'queue')
       outlines.set(node.node.id, shape === 'cloud' ? cloudOutline(node) : queueOutline(node));
     else if (shape === 'database') outlines.set(node.node.id, databaseOutline(node, 15));
+    else if (shape === 'stack') outlines.set(node.node.id, stackFace(node));
   }
   if (!outlines.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {

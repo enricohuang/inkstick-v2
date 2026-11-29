@@ -239,6 +239,11 @@ declaration to select the Database stencil. In a Sequence conversation
 it declares a participant. Run `npm run examples -- database-description-source`.
 [Database source example](../examples/database-description-source.ink) · [PlantUML declaring participants](https://plantuml.com/sequence-diagram)
 
+Use `descriptionShape: "stack"` or a `stack` source declaration for a
+group with an open rim. Its side walls receive links inside the
+projecting shoulders. Run `npm run examples -- stack-description-source`.
+[Stack source example](../examples/stack-description-source.ink) · [PlantUML deployment elements](https://plantuml.com/deployment-diagram)
+
 Compact description source accepts `rectangle`, `frame`, `card`, `agent`
 and `label`, with quoted captions and `as` aliases. Use multiline braces
 on `rectangle`, `frame` or `card` to hold children. A link incident on a
