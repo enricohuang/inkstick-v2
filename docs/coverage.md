@@ -441,6 +441,8 @@ lower `separator` CSS and `SequenceDivider` aliases to the same rules.
 caption rows and dotted Lifeline intervals across logical pages.
 [Delay appearance](../examples/sequence-delay-appearance.json) chooses
 caption typography separately from the stroke used during the pause.
+[Compact Sequence delays](../examples/sequence-delays-source.ink) retain
+ordered pauses, caption alignment and physical source positions.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

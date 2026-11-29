@@ -817,8 +817,13 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         // anchor. Either execution command establishes one, including a
         // closing directive whose execution effect is a no-op.
         // https://plantuml.com/sequence-diagram
-        if (type === 'destroy' && !interactionAnchor) return fail('Source destruction needs a preceding interaction anchor.',
-          'Place a message, execution, divider or group before destroy. JSON/builders can represent direct lifeline termination.');
+        if (type === 'destroy' && !interactionAnchor) {
+          const issue = fail('Source destruction needs a preceding interaction anchor.',
+            'Place a message, execution, divider or group before destroy. JSON/builders can represent direct lifeline termination.');
+          // Earlier view rows remain located even though the interaction
+          // has yet to establish an occurrence for this destruction.
+          return events.length ? { ...issue, sourceMap } : issue;
+        }
         interactionAnchor = true;
         const participant = participantId(target.name);
         const point = at(target.column);
@@ -939,6 +944,27 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         mapSequenceDisplay(sourceMap, path + '.label', caption);
         if (alignment) sourceMap[path + '.style.text.alignment'] = alignment.location;
         interactionAnchor = true;
+        continue;
+      }
+      if (line.startsWith('...')) {
+        if (!line.endsWith('...')) {
+          const issue = fail('A delay uses ... or ...label....',
+            'Write ... for a bare pause, or put the caption between ... delimiters.');
+          return events.length ? { ...issue, sourceMap } : issue;
+        }
+        // PlantUML Sequence, “Delay”. A bare dot run has an empty caption
+        // even when the opening and closing markers share the same dots.
+        // A pause reserves view space and leaves the interaction anchor,
+        // open executions and the message counter where they were.
+        // https://plantuml.com/sequence-diagram
+        const rawLabel = line.slice(3, -3);
+        const caption = readInlineDisplay(rawLabel.trim(), at(3 + rawLabel.length - rawLabel.trimStart().length));
+        const alignment = caption.alignment;
+        const path = append({ type: 'delay', label: caption.text,
+          ...(alignment && { style: { text: { alignment: alignment.value } } }),
+        }, location);
+        mapSequenceDisplay(sourceMap, path + '.label', caption);
+        if (alignment) sourceMap[path + '.style.text.alignment'] = alignment.location;
         continue;
       }
       const group = sequenceGroupOpener.exec(line);

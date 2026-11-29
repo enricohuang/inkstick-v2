@@ -916,6 +916,12 @@ for caption typography. Conditional caption color follows the page.
 Run `npm run examples -- sequence-delay-appearance`.
 [Sequence delay appearance](../examples/sequence-delay-appearance.json)
 
+In compact source, write `...` for a bare pause or
+`... Wait for approval ...` for a captioned pause. Use `\n` for a line
+break, or `\l` and `\r` to align the caption. Run
+`npm run examples -- sequence-delays-source`.
+[Compact Sequence delays](../examples/sequence-delays-source.ink) · [PlantUML Sequence delay syntax](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
