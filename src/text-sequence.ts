@@ -63,7 +63,7 @@ const arrowOptions = String.raw`\[[^\[\]\r\n]*\]`;
 const arrowShaft = `(?:-+(?:${arrowOptions}-*)?|${arrowOptions}-+)`;
 const messageArrowBody = String.raw`[</\\]+${arrowShaft}[>/\\]*|${arrowShaft}[>/\\]+`;
 const leadingDecoration = String.raw`(?<![\p{L}\p{N}_.@-])[ox]`;
-const trailingBoundary = String.raw`(?=[\[\]?]|\s+[^:\s])`;
+const trailingBoundary = String.raw`(?=[\[\]?(]|\s+[^:\s])`;
 const trailingDecoration = `[ox]${trailingBoundary}`;
 const messageArrowToken = [
   `(?:${leadingDecoration})?(?:${messageArrowBody})(?:${trailingDecoration})?`,
@@ -89,9 +89,15 @@ function compactHead(value: string, leftOfShaft: boolean): NonNullable<SequenceA
   const half = slash ? (leftOfShaft ? 'top' : 'bottom') : (leftOfShaft ? 'bottom' : 'top');
   return { shape, half };
 }
-const signal = new RegExp(`^(${messageName}|[\\[?])?\\s*(${messageArrowToken})\\s*(${messageName}|[\\]?])?` +
-  `(?:\\s*(${messageShortcut}+))?` +
+const slantToken = String.raw`\([^()\r\n]*\)`;
+const leftMessageEndpoint = String.raw`(?:${messageName}|[\[?])`;
+const rightMessageEndpoint = String.raw`(?:${messageName}|[\]?])`;
+const signal = new RegExp(String.raw`^(?<left>${leftMessageEndpoint})?\s*(?<leftSlant>${slantToken})?` +
+  String.raw`(?<arrow>${messageArrowToken})(?<rightSlant>${slantToken})?\s*(?<right>${rightMessageEndpoint})?` +
+  String.raw`(?:\s*(?<shortcut>${messageShortcut}+))?` +
   String.raw`(?:\s*(?<paint>#[^\s:]*)(?:\s+(?<paintTail>[^\s:].*?))?)?(?:\s*:\s*(?<label>.*))?$`, 'du');
+const strayRightSlant = new RegExp(String.raw`^${leftMessageEndpoint}?\s*(?:${messageArrowToken})(\s*)(\()`, 'du');
+const detachedLeftSlant = new RegExp(String.raw`^${leftMessageEndpoint}?\s*${slantToken}\s+([</\\-])`, 'du');
 
 // PlantUML Sequence, “Participant creation”. Create uses the same
 // participant header as a declaration, with an optional shape word.
@@ -122,7 +128,8 @@ function readMessageSignal(line: string): MessageSignal | undefined {
   const body = line.slice(start);
   if (kind === 'create' && creationKind.test(body)) return;
   const tokens = signal.exec(body);
-  if (tokens?.[1] && tokens[1] !== '[' && tokens[1] !== '?') return { tokens, start, kind };
+  const left = tokens?.groups?.left;
+  if (left && left !== '[' && left !== '?') return { tokens: tokens!, start, kind };
 }
 
 function messageLinkPrefix(line: string) {
@@ -269,7 +276,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     if (name && validIdentifier.test(sourceIdentity(name))) reservedIds.add(sourceIdentity(name));
     const send = readMessageSignal(line) ?? messageLinkPrefix(line)?.prefix;
     if (send) {
-      for (const token of [send.tokens[1], send.tokens[3]])
+      for (const token of [send.tokens.groups!.left, send.tokens.groups!.right])
         if (token && validIdentifier.test(sourceIdentity(token))) reservedIds.add(sourceIdentity(token));
     }
     const header = readSequenceAnnotationHeader(line);
@@ -831,10 +838,15 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           // still moves the displayed sequence counter in event order.
           ...(caption?.text.includes('%autonumber%') && { numberInterpolation: false }),
           ...(call.message.selfLoopSide && { selfLoopSide: call.message.selfLoopSide }),
+          ...(call.message.slant !== undefined && { slant: call.message.slant }),
         };
         const path = append(message, location);
         const loopAt = sourceMap[`${call.path}.selfLoopSide`];
         if (loopAt) sourceMap[`${path}.selfLoopSide`] = loopAt;
+        // The compact return reuses its activating call's shift. The
+        // return line has no offset token of its own.
+        const slantAt = sourceMap[`${call.path}.slant`];
+        if (slantAt) sourceMap[`${path}.slant`] = slantAt;
         if (caption) mapInlineDisplay(sourceMap, `${path}.label`, caption);
         if (active) {
           activeCalls.pop();
@@ -1177,10 +1189,9 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
 
     if (match) {
       const { start, tokens, kind } = match;
-      const [leftToken, arrow, rightToken, shortcutToken] = tokens.slice(1);
-      const [leftColumns, arrowColumns, rightColumns, shortcutColumns] = tokens.indices!.slice(1);
-      const { paint: paintColumns, paintTail, label: labelColumns } = tokens.indices!.groups!;
-      const label = tokens.groups!.label;
+      const { left: leftToken, arrow, right: rightToken, shortcut: shortcutToken, label, leftSlant, rightSlant } = tokens.groups!;
+      const { left: leftColumns, arrow: arrowColumns, right: rightColumns, shortcut: shortcutColumns,
+        paint: paintColumns, paintTail, label: labelColumns, leftSlant: beforeArrow, rightSlant: afterArrow } = tokens.indices!.groups!;
       const messageAt = (offset: number) => at(start + offset);
       const [, leftDecoration, leftHead, before, options, after, rightHead, rightDecoration] = messageArrowParts.exec(arrow!)!;
       const shaft = before! + after!;
@@ -1191,6 +1202,31 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           'Use one head character or repeat the same character, for example <-> or --//.',
           { location: messageAt(arrowColumns![0]), endLocation: messageAt(arrowColumns![1]) });
         return events.length ? { ...issue, sourceMap } : issue;
+      }
+      const reverse = Boolean(leftHead && !rightHead);
+      const receivingHead = reverse ? leftHead! : rightHead!;
+      const slantColumns = beforeArrow ?? afterArrow;
+      let slant: number | undefined;
+      let slantAt: SourceLocation | undefined;
+      if (slantColumns) {
+        const optionAt = messageAt(slantColumns[0]);
+        // PlantUML Sequence, “Slanted or odd arrows”, attaches one
+        // pixel shift to the receiving head in the compact spelling.
+        // The JSON slant is still an occurrence offset after lowering.
+        // https://plantuml.com/sequence-diagram
+        if (beforeArrow && afterArrow) return fail('A message accepts one slant option beside its receiving head.', undefined,
+          { location: messageAt(afterArrow[0]) });
+        if (reverse !== Boolean(beforeArrow)) return fail('Put the slant beside the receiving head: ->(20) or (20)<-.', undefined,
+          { location: optionAt });
+        if (!/^(?:<{1,2}|>{1,2})$/.test(receivingHead) || (reverse ? leftDecoration : rightDecoration)) {
+          return fail('Slant source syntax requires a full undecorated head beside the option.', undefined, { location: optionAt });
+        }
+        const digits = (leftSlant ?? rightSlant)!.slice(1, -1);
+        slantAt = messageAt(slantColumns[0] + 1);
+        if (!/^\d+$/.test(digits)) return fail('A slant option contains unsigned integer digits without spaces.', undefined,
+          { location: slantAt });
+        slant = Number(digits);
+        if (slant > 2147483647) return fail('A slant option must be between 0 and 2147483647.', undefined, { location: slantAt });
       }
       const plainArrow = leftDecoration! + leftHead! + shaft + rightHead! + rightDecoration!;
       if (kind && plainArrow !== '->' && plainArrow !== '<-') {
@@ -1228,7 +1264,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       }
       const leftLocation = messageAt(leftColumns?.[0] ?? arrowColumns![0]);
       const rightLocation = rightColumns ? messageAt(rightColumns[0]) :
-        at(line.length - line.slice(start + arrowColumns![1]).trimStart().length);
+        at(line.length - line.slice(start + (afterArrow?.[1] ?? arrowColumns![1])).trimStart().length);
       // PlantUML Sequence “Incoming and outgoing messages” and “Short
       // arrows”, https://plantuml.com/sequence-diagram. A side describes the
       // drawing edge. UML 2.5.1 §§17.4.3 and 17.4.4.1 leave the other end
@@ -1263,8 +1299,6 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       // spelling gives one Message a second head. Its semantic sender
       // remains on the left and its receiving head selects the sort.
       // https://plantuml.com/sequence-diagram
-      const reverse = Boolean(leftHead && !rightHead);
-      const receivingHead = reverse ? leftHead! : rightHead!;
       const async = receivingHead.length === 2;
       const dashed = shaft.length > 1;
       const sourceHead = leftHead && rightHead ? compactHead(leftHead, true) : undefined;
@@ -1332,6 +1366,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         // UML 2.5.1 §17.4.4.1 ties creation to the receiving MessageEnd.
         // Keep the compact arrow style independent of the lifetime change.
         ...(lifecycle && { lifecycle }),
+        ...(slant !== undefined && { slant }),
         ...(anchored && { anchor: anchored.name }),
         ...(leftLoop && { selfLoopSide: 'left' as const }),
         ...(messageLink && { link: messageLink.link }),
@@ -1339,6 +1374,12 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         ...(Object.keys(style).length && { style }),
       };
       const key = append(message, anchorAt ?? location);
+      if (slantAt) {
+        sourceMap[key + '.slant'] = slantAt;
+        if (typeof from !== 'string' || typeof to !== 'string') {
+          return { ...fail('Slant source syntax requires two participant endpoints.', undefined, { location: slantAt }), sourceMap };
+        }
+      }
       rememberMessage(message, key);
       for (const [field, offset] of Object.entries(arrowPaint?.offsets ?? {}))
         sourceMap[`${key}.style.${field}`] = messageAt(offset);
@@ -1391,6 +1432,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           sourceMap[`${path}.to`] = sourceMap[`${key}.to`]!;
           if (messageLabel) mapInlineDisplay(sourceMap, `${path}.label`, messageLabel);
           if (shortcutAt) sourceMap[`${path}.shortcuts`] = shortcutAt;
+          if (slantAt) sourceMap[`${path}.slant`] = slantAt;
           if (leftLoop) sourceMap[`${path}.selfLoopSide`] = sourceMap[`${key}.selfLoopSide`]!;
           if (messageLink) sourceMap[`${path}.link`] = messageLink.location;
           if (style && paintColumns) sourceMap[`${path}.style.background`] = messageAt(paintColumns[0]);
@@ -1443,6 +1485,17 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       return fail('This statement is outside the supported Sequence text subset.',
         'Use participant declarations and message arrows.', { code: 'text-unsupported' });
     }
+    const unparsedSlant = strayRightSlant.exec(line);
+    if (unparsedSlant) {
+      const bracket = unparsedSlant.indices![2]![0];
+      if (unparsedSlant[1]) return fail('Expected a participant ID or a double-quoted name.',
+        'Put (20) immediately beside the receiving head.', { location: at(bracket) });
+      if (!line.slice(bracket + 1).includes(')')) return fail('Unclosed slant option; use (20) immediately beside the receiving head.',
+        'Close the offset with ) before the participant name.', { location: at(bracket) });
+    }
+    const detachedSlant = detachedLeftSlant.exec(line);
+    if (detachedSlant) return fail('Expected a sequence message arrow.',
+      'Put (20) immediately beside the receiving head.', { location: at(detachedSlant.indices![1]![0]) });
     const malformedOptions = strayArrowOption.exec(line);
     if (malformedOptions) {
       const bracket = malformedOptions.indices![3]![0];

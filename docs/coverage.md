@@ -479,6 +479,8 @@ attach `o` and `x` to semantic message ends while retaining participant names.
 omit arrow and caption paint while preserving counters, anchors and lifetimes.
 [Compact Sequence arrow options](../examples/sequence-arrow-options.ink)
 select shaft color, dash and visibility while retaining source positions.
+[Compact Sequence slants](../examples/sequence-slant-source.ink)
+lower receiving-head pixel shifts while retaining semantic message direction.
 
 Compact [Sequence reference frames](../examples/sequence-references.ink)
 retain their Lifeline selectors, caption text and nested source position.

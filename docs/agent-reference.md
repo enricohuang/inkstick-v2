@@ -1035,6 +1035,13 @@ the message paint. Separate multiple options with commas, as in
 width with `style.width` in JSON. Run `npm run examples -- sequence-arrow-options`.
 [Compact Sequence arrow options](../examples/sequence-arrow-options.ink) · [PlantUML Sequence arrow color](https://plantuml.com/sequence-diagram)
 
+Write `Desk ->(36) Tray` or `Desk (22)<- Tray` to place the receiving
+occurrence that many drawing units below the sending row. Keep the
+unsigned integer beside a full, undecorated receiving head. A self-call
+keeps its ordinary loop. `return` inherits the shift of its activating call.
+Run `npm run examples -- sequence-slant-source`.
+[Compact Sequence slants](../examples/sequence-slant-source.ink) · [PlantUML Sequence slanted arrows](https://plantuml.com/sequence-diagram)
+
 Use a Sequence `note` event to put a caption over the participant IDs in
 `over`. Set `position: "across"` with every ID to span all lifelines.
 Choose `shape: "folded"`, `"rectangle"` or `"hexagon"`, and add `link`
