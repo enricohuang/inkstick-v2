@@ -46,6 +46,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Compact link colors](../examples/source-link-colors.ink) select inline colors by role and scheme.
 [Responsive SVG colors](../examples/responsive-colors.json) pairs measured light and dark diagrams, with a shared viewport for the SVG and its static fallback.
 [Canonical color modes](../examples/canonical-color-mode.json) project measured paints into grayscale or reverse grayscale with retained source colors.
+[Compact monochrome mode](../examples/source-color-mode.ink) shows a final global setting after authored lifelines and messages.
 
 See the [Class inputs](../examples/class.json) and [rendering example](../examples/class-svg.mjs).
 

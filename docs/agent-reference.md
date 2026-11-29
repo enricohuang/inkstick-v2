@@ -75,6 +75,12 @@ the measured positions remain available in the same model.
 Run `npm run examples -- canonical-color-mode`.
 [Cargo seal example](../examples/canonical-color-mode.json) · [PlantUML monochrome and reverse colors](https://plantuml.com/skinparam)
 
+In compact source, use `skinparam monochrome true`, `reverse` or `false`.
+The final global setting applies to the whole drawing. Write these values
+in lowercase. CSS and stereotype-qualified monochrome declarations
+produce an explanatory diagnostic. Run `npm run examples -- source-color-mode`.
+[Night dispatch proof](../examples/source-color-mode.ink) · [PlantUML Black and White](https://plantuml.com/skinparam#black-and-white)
+
 Use an `element` rule for panel, outline and text colors shared across
 boxed classifiers. In compact source, a dark color stays beside its
 ordinary declaration in the cascade. A later `arrow` rule can keep

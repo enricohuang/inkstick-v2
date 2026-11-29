@@ -9,7 +9,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -34,7 +34,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -183,6 +183,7 @@ export class TextPageStyles {
   private readonly svg: SvgExportOptions = {};
   private readonly linkOptions: HyperlinkOptions = {};
   private theme?: string;
+  private colorMode?: ColorMode;
   private stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
   private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
   private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
@@ -622,6 +623,23 @@ export class TextPageStyles {
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
+    if (key.endsWith('monochrome')) {
+      if (key !== 'monochrome' || qualified) {
+        this.warning('Qualified monochrome has no native paint effect.', location,
+          'Use the global skinparam monochrome true, reverse or false.');
+        return true;
+      }
+      // PlantUML Skinparam “Black and White” and “Reverse colors”. The
+      // last unqualified value applies to the whole sheet. The native
+      // values are case-sensitive even when the property name is folded.
+      // https://plantuml.com/skinparam#black-and-white
+      this.colorMode = value === 'true' ? 'monochrome' : value === 'reverse' ? 'reverse' : 'color';
+      this.map.colorMode = valueLocation;
+      if (value !== 'true' && value !== 'reverse' && value !== 'false')
+        this.warning('This monochrome value uses the native ordinary-color fallback.', valueLocation,
+          'Use true, reverse or false with the documented lowercase spelling.');
+      return true;
+    }
     if (key === 'defaultfontname') {
       // Legacy DefaultFontName is global, including when its spelling
       // carries an unused stereotype qualifier. See PlantUML Skinparam.
@@ -901,7 +919,7 @@ export class TextPageStyles {
   }
 
   finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions): {
-    theme?: string; styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
+    theme?: string; colorMode?: ColorMode; styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
     stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
   } {
     const border = this.border.finish();
@@ -932,6 +950,7 @@ export class TextPageStyles {
     const exportOptions = Object.keys(this.svg).length ? { ...sizing, svg: { ...sizing?.svg, ...this.svg } } : sizing;
     return {
       ...(this.theme !== undefined && { theme: this.theme }),
+      ...(this.colorMode !== undefined && { colorMode: this.colorMode }),
       ...(this.rules.length && { styleRules: this.rules }),
       ...(border && { pageStyle: { border } }),
       ...(exportOptions && { exportOptions }),
@@ -1026,6 +1045,11 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    if (field === 'monochrome') {
+      this.warning('CSS Monochrome has no native paint effect.', { ...location, column: declarationColumn },
+        'Use the global skinparam monochrome true, reverse or false.');
+      return;
+    }
     if (responseCaptionKey.test(field)) {
       this.warning('CSS ResponseMessageBelowArrow has no native caption effect.', { ...location, column: declarationColumn });
       return;

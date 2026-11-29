@@ -219,6 +219,7 @@ const exampleEntries = [
   ['root-link-decoration', 'root-link-decoration.ink'],
   ['qualified-link-skin', 'qualified-link-skin.ink'],
   ['canonical-color-mode', 'canonical-color-mode.json'],
+  ['source-color-mode', 'source-color-mode.ink'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
