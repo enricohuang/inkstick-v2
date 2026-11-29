@@ -416,6 +416,8 @@ apply the shared declaration modifiers with a default participant shape.
 select canonical create and destroy kinds with semantic arrow direction.
 [Sequence lifetime shortcuts](../examples/sequence-lifetime-shortcuts.ink)
 add a lifecycle to regular arrows and handle externally bound messages.
+[Sequence execution shortcuts](../examples/sequence-execution-shortcuts.ink)
+open and close the semantic participants' executions in written order.
 [Canonical self messages](../examples/sequence-self-loop-sides.json)
 reserve the chosen side of their Lifeline and join its execution face.
 [Left-facing compact self messages](../examples/sequence-left-self-messages.ink)

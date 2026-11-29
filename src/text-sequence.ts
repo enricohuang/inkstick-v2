@@ -41,13 +41,17 @@ const participantFields = `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${ba
   String.raw`(?=$|\s|<<|\[\[)`;
 const declaration = new RegExp(`^${participantShape}${participantFields}`, 'idu');
 const creationHeader = new RegExp(`^${participantFields}`, 'idu');
-const lifetimeShortcut = String.raw`(?:\*\*|!!)`;
+type ExecutionAction = 'activate' | 'deactivate';
+const executionShortcuts: Readonly<Record<string, readonly ExecutionAction[]>> = {
+  '++': ['activate'], '--': ['deactivate'], '++--': ['activate', 'deactivate'], '--++': ['deactivate', 'activate'],
+};
+const messageShortcut = String.raw`(?:\+\+|--|\*\*|!!)`;
 // PlantUML Sequence, “Change arrow style”. An adjacent dashed arrow
 // starts at the first dash that can complete the arrow token.
 // https://plantuml.com/sequence-diagram
-const signal = new RegExp(`^(${quotedName}|${identifier}?|${bareDisplayName}|[\\[?])?\\s*` +
-  `(${sequenceArrowToken})\\s*(${quotedName}|${bareParticipantName}|[\\]?])?` +
-  `(?:\\s*(${lifetimeShortcut}+))?(?:\\s*:\\s*(?<label>.*))?$`, 'du');
+const messageName = `${quotedName}|${identifier}?|${bareDisplayName}`;
+const signal = new RegExp(`^(${messageName}|[\\[?])?\\s*(${sequenceArrowToken})\\s*(${messageName}|[\\]?])?` +
+  `(?:\\s*(${messageShortcut}+))?(?:\\s*:\\s*(?<label>.*))?$`, 'du');
 
 // PlantUML Sequence, “Participant creation”. Create uses the same
 // participant header as a declaration, with an optional shape word.
@@ -155,7 +159,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     generatedIds.set(display, id);
     return id;
   };
-  const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
+  // Interaction-wide diagnostics such as open executions describe the
+  // state at the end of the source. Individual events retain token origins.
+  const sourceMap: SourceMap = { $: { line: 1, column: 1 }, events: { line: lines.length, column: 1 } };
   const failAt = (location: SourceLocation, message: string, hint?: string, details: Partial<Diagnostic> = {}): TextCompilation => ({
     ok: false,
     diagnostics: [withSourceContext({
@@ -203,6 +209,16 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       'A create directive has no receiving message in this operand.', 'Place the receiving message before the operand ends.');
   };
   const activeExecutions = new Map<string, number>();
+  const updateExecution = (participant: string, delta: number) => {
+    const depth = (activeExecutions.get(participant) ?? 0) + delta;
+    if (depth) activeExecutions.set(participant, depth);
+    else activeExecutions.delete(participant);
+    for (const frame of frames) {
+      const balance = (frame.executions.get(participant) ?? 0) + delta;
+      if (balance) frame.executions.set(participant, balance);
+      else frame.executions.delete(participant);
+    }
+  };
   const endOperandExecutions = (frame: SourceFrame) => {
     if (!frame.executions.size) return;
     // One unbalanced operand exposes the source's displayed execution
@@ -295,7 +311,6 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       if (earlier) return fail('Duplicate type declaration.',
         `Keep one declaration; the first is at ${earlier.line}:${earlier.column}.`);
       sourceMap.type = location;
-      sourceMap.events = { line: lines.length, column: 1 };
       const trailing = line.slice(marker[0].length).trimStart();
       if (trailing) return fail('Use sequence on its own; declare the language with uml 2.5.1.', undefined,
         { location: at(line.length - trailing.length) });
@@ -606,13 +621,7 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
         }
         const delta = type === 'destroy' ? -depth : type === 'activate' ? 1 : -1;
         if (type === 'destroy') hasDestruction = true;
-        if (depth + delta) activeExecutions.set(participant, depth + delta);
-        else activeExecutions.delete(participant);
-        for (const frame of frames) {
-          const balance = (frame.executions.get(participant) ?? 0) + delta;
-          if (balance) frame.executions.set(participant, balance);
-          else frame.executions.delete(participant);
-        }
+        updateExecution(participant, delta);
         const path = append(paint ? { type: 'activate', participant, style: { background: paint.color, fill: 'solid' } }
           : { type, participant }, location);
         sourceMap[path + '.participant'] = point;
@@ -763,8 +772,9 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
           { location: messageAt(arrowColumns![0]) });
       }
       const shortcutAt = shortcutColumns && messageAt(shortcutColumns[0]);
+      const actions = shortcutToken === undefined ? undefined : executionShortcuts[shortcutToken];
       if (shortcutToken && shortcutAt) {
-        if (shortcutToken.length > 2) return fail('Conflicting or duplicated message shortcuts.',
+        if (!actions && shortcutToken !== '**' && shortcutToken !== '!!') return fail('Conflicting or duplicated message shortcuts.',
           'Use ++, --, --++/++--, ** or !!; creation/destruction cannot combine with execution shortcuts.',
           { location: shortcutAt, endLocation: messageAt(shortcutColumns[1]) });
         if (kind) return fail('A legacy lifecycle message prefix cannot combine with shortcuts.',
@@ -878,14 +888,40 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
       if (messageLink) pageStyles.bindHyperlink(`${key}.link`, messageLink.link, messageLink.location);
       if (messageLabel) mapInlineDisplay(sourceMap, `${key}.label`, messageLabel);
       if (alignment) sourceMap[`${key}.style.text.alignment`] = alignment.location;
-      if (destroyedSender && shortcutAt) {
-        const path = append({ type: 'destroy', participant: destroyedSender }, shortcutAt);
-        // Keep the originating message's endpoint positions on the
-        // generated destruction so it can be traced to the same row.
-        sourceMap[`${path}.from`] = sourceMap[`${key}.from`]!;
-        sourceMap[`${path}.to`] = sourceMap[`${key}.to`]!;
-        sourceMap[`${path}.shortcuts`] = shortcutAt;
-        sourceMap[`${path}.participant`] = shortcutAt;
+      if (shortcutAt) {
+        const appendShortcut = (type: ExecutionAction | 'destroy', participant: string) => {
+          const path = append({ type, participant }, shortcutAt);
+          // Derived events retain the originating message's endpoint
+          // and shortcut positions, including an authored element link.
+          sourceMap[`${path}.from`] = sourceMap[`${key}.from`]!;
+          sourceMap[`${path}.to`] = sourceMap[`${key}.to`]!;
+          sourceMap[`${path}.shortcuts`] = shortcutAt;
+          if (messageLink) sourceMap[`${path}.link`] = messageLink.location;
+          return path;
+        };
+        if (destroyedSender) {
+          const path = appendShortcut('destroy', destroyedSender);
+          sourceMap[`${path}.participant`] = shortcutAt;
+        }
+        // PlantUML Sequence execution shortcuts follow authored order.
+        // UML 2.5.1 §17.5.3 places the resulting span on a Lifeline.
+        // For a boundary message both actions use its sole known end.
+        for (const action of actions ?? []) {
+          const activate = action === 'activate';
+          const main = activate ? to : from;
+          const participant = typeof main === 'string' ? main : activate ? from : to;
+          if (typeof participant !== 'string') continue;
+          if (!activate && !activeExecutions.has(participant)) {
+            sourceWarnings.push(withSourceContext({
+              severity: 'warning', code: 'sequence-execution-noop', path: '$', location: shortcutAt,
+              message: 'This deactivation shortcut has no active execution to close.',
+              hint: 'The native source shortcut is a no-op here. Use ++ or activate before closing an execution.',
+            }, lines));
+            continue;
+          }
+          updateExecution(participant, activate ? 1 : -1);
+          appendShortcut(action, participant);
+        }
       }
       continue;
     }

@@ -638,6 +638,12 @@ incoming boundary message to create the receiver.
 Run `npm run examples -- sequence-lifetime-shortcuts`.
 [Sequence lifetime shortcuts](../examples/sequence-lifetime-shortcuts.ink) · [PlantUML Sequence, Shortcut syntax for activation, deactivation, creation](https://plantuml.com/sequence-diagram)
 
+Use `++` after a message endpoint to open an execution on the receiver.
+Use `--` to close one execution on the sender. A boundary message uses
+its single known participant. `--++` and `++--` perform their actions in
+the written order. Run `npm run examples -- sequence-execution-shortcuts`.
+[Sequence execution shortcuts](../examples/sequence-execution-shortcuts.ink) · [PlantUML Sequence, Shortcut syntax for activation, deactivation, creation](https://plantuml.com/sequence-diagram)
+
 A canonical self message can use `selfLoopSide: "left"` to give the loop
 the space to the left of its Lifeline. The default is `"right"`. JavaScript
 builders accept the same field in the fourth argument to `.message()`.

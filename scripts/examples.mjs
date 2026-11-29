@@ -176,6 +176,7 @@ const examples = new Map([
   ['sequence-created-aliases', 'sequence-created-aliases.ink'],
   ['sequence-lifetime-prefixes', 'sequence-lifetime-prefixes.ink'],
   ['sequence-lifetime-shortcuts', 'sequence-lifetime-shortcuts.ink'],
+  ['sequence-execution-shortcuts', 'sequence-execution-shortcuts.ink'],
   ['sequence-self-loop-sides', 'sequence-self-loop-sides.json'],
   ['sequence-left-self-messages', 'sequence-left-self-messages.ink'],
   ['class-angle-padding-source', 'class-angle-padding-source.ink'],
