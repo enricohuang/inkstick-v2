@@ -11,6 +11,7 @@ import { reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type Sourc
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import { classRelationship, plainClassArrow } from './text-class-edges.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
+import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from './text-link-style-classes.js';
 import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { containerKinds, umlPortOwners } from './registry.js';
@@ -56,6 +57,7 @@ const qualifiedRelationship = new RegExp(
   `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?(?:(?<rightQualifier>${qualifierCaptionPattern})\\s+)?` +
   `(?<right>${simpleEndpoint})(?:\\s*:\\s*(?<label>.*))?$`, 'id',
 );
+const misplacedLinkClass = new RegExp('^' + endpoint + '\\s+' + plainClassArrow + '\\s+(?=<<)');
 const qualifierOpening = new RegExp(`^${simpleEndpoint}\\s+(?:${qualifiedArrow}\\s+)?(\\[)`, 'id');
 const implicitSequenceLinkEnd = new RegExp(`^${identifier}\\s*(?:${sequenceArrowToken})\\s*\\[\\[`);
 const sequencePaintOption = String.raw`\[(?:#[\da-z]+|dashed|dotted|hidden|bold)(?=[,\]])[^\[\]]*\]`;
@@ -72,6 +74,37 @@ function structuralRelationship(value: string, ownedPorts = false): RegExpExecAr
   const captioned = value.includes('"') ? captionedRelationship.exec(value) : null;
   if (captioned?.groups?.leftCaption || captioned?.groups?.rightCaption) return captioned;
   return ownedPorts ? portRelationship.exec(value) : null;
+}
+
+interface StructuralConnection {
+  tokens: RegExpExecArray;
+  classes?: LinkStyleClasses;
+  issue?: LinkClassIssue;
+}
+
+/** Class groups belong after the second endpoint and any URL. A group
+ * inside a caption is display text. Padding keeps later caption and
+ * endpoint spans at their physical columns.
+ * https://plantuml.com/style-evolution
+ * https://plantuml.com/class-diagram#label-on-relations */
+function readStructuralConnection(value: string, ownedPorts = false): StructuralConnection | undefined {
+  const ordinary = structuralRelationship(value, ownedPorts);
+  if (ordinary) return { tokens: ordinary };
+  if (!value.includes('<<')) return;
+  for (const { index } of value.matchAll(/<<+/g)) {
+    const head = structuralRelationship(value.slice(0, index).trimEnd(), ownedPorts);
+    if (!head || head.groups?.label !== undefined) continue;
+    const classes = readLinkStyleClasses(value, index);
+    if ('message' in classes) return { tokens: head, issue: classes };
+    const padded = padHyperlinkClause(value, classes.start, classes.end);
+    const tokens = structuralRelationship(padded, ownedPorts);
+    if (tokens) return { tokens, classes };
+    return { tokens: head, issue: {
+      message: 'Unexpected option after relationship style groups.',
+      hint: 'Put paint and [[URL]] before <<style>>, then write : caption.',
+      offset: classes.end,
+    } };
+  }
 }
 
 function relationshipLinkPrefix(value: string, ownedPorts = false) {
@@ -183,7 +216,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
-    const link = /[\[(:"]/.test(value) ? (structuralRelationship(value) ?? relationshipLinkPrefix(value)?.prefix)?.groups : undefined;
+    const link = /[\[(:"]|<</.test(value) ? (readStructuralConnection(value)?.tokens ?? relationshipLinkPrefix(value)?.prefix)?.groups : undefined;
     if (link?.left === '[*]' || link?.right === '[*]') return 'state';
     if (link && [link.left!, link.right!].some(end => useCaseEndpointKind(end) !== undefined)) useCase = true;
     // A bracketed arrow can be a literal Component caption. With explicit
@@ -380,7 +413,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    let connection = structuralRelationship(value, portReader);
+    let connection = readStructuralConnection(value, portReader);
     let relationshipUrl: { link: Hyperlink; at: SourceLocation } | undefined;
     if (!connection) {
       const decorated = relationshipLinkPrefix(value, portReader);
@@ -390,7 +423,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         const parsed = readSourceHyperlink(value, opening, at);
         if ('issue' in parsed) return fail(parsed.issue.message, parsed.issue.hint, parsed.issue);
         value = padHyperlinkClause(value, opening, parsed.end);
-        connection = structuralRelationship(value, portReader);
+        connection = readStructuralConnection(value, portReader);
         if (!connection) return fail('Malformed relationship decoration.',
           'Use one [[URL]] after the second endpoint and place any caption after a colon.', {
             location: at(prefix.indices!.groups!.arrow![0]),
@@ -811,8 +844,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
 
     if (connection) {
-      const fields = connection.groups!;
-      const columns = connection.indices!.groups!;
+      const { tokens, classes, issue } = connection;
+      if (issue) return fail(issue.message, issue.hint, {
+        location: { ...location, column: location.column + issue.offset }, expected: issue.expected,
+      });
+      const fields = tokens.groups!;
+      const columns = tokens.indices!.groups!;
       const leftName = fields.left!;
       const arrow = fields.arrow!;
       const rightName = fields.right!;
@@ -922,6 +959,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         kind, ...(label !== undefined && { label }), ...(line && { style: { line } }), ...transition,
         ...(labelDirection && { labelDirection }),
         ...(relationshipUrl && { link: relationshipUrl.link }),
+        ...(classes && { styleClasses: classes.names }),
         ...(showKindLabel !== undefined && { showKindLabel }),
         layout: explicitDirection ? { direction: explicitDirection }
           : { direction: qualified && left === right ? 'right' : direction, priority: 'normal' },
@@ -942,6 +980,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[key] = sourceMap[`${key}.kind`] = location;
       sourceMap[`${key}.from`] = reverse ? end : start;
       sourceMap[`${key}.to`] = reverse ? start : end;
+      if (classes) {
+        sourceMap[key + '.styleClasses'] = { ...location, column: location.column + classes.offsets[0]! };
+        for (const [index, offset] of classes.offsets.entries())
+          sourceMap[`${key}.styleClasses.${index}`] = { ...location, column: location.column + offset };
+      }
       if (caption) mapStructuralDisplay(sourceMap, `${key}.label`, caption.label);
       else if (labelAt) sourceMap[`${key}.label`] = labelAt;
       if (relationshipUrl) {
@@ -973,9 +1016,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       return fail('This statement is outside the supported structural text subset.', 'Use Class names, optional display labels and a plain structural relationship.', { code: 'text-unsupported' });
     }
     const name = /^(?:class|object|interface|enum|datatype|node|artifact)\b/i.exec(value);
+    const misplaced = misplacedLinkClass.exec(value);
     return fail('Expected an element source name or quoted name.',
       'Use a source name, a qualified name or a quoted display name with a stable alias.', {
-        location: { ...location, column: location.column + (name?.[0].length ?? 0) },
+        location: { ...location, column: location.column + (name?.[0].length ?? misplaced?.[0].length ?? 0) },
         expected: ['element ID', 'qualified name', 'quoted name'],
       });
   }

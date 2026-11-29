@@ -11,7 +11,7 @@ import { readActivationPaint } from './text-sequence-paints.js';
 import { readSequenceArrowOptions } from './text-sequence-arrow-options.js';
 import { readSequenceFramePaints } from './text-sequence-frame-paints.js';
 import { participantStereotypeLabels, readParticipantStereotypes, type ParticipantStereotype } from './text-sequence-stereotypes.js';
-import { readSequenceMessageClasses, type MessageClasses } from './text-sequence-message-classes.js';
+import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from './text-link-style-classes.js';
 import { lowerSequenceMessageStyles } from './text-sequence-style-snapshots.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
@@ -118,8 +118,8 @@ interface MessageSignal {
   tokens: RegExpExecArray;
   start: number;
   kind?: 'create' | 'destroy';
-  classes?: MessageClasses;
-  classIssue?: Exclude<ReturnType<typeof readSequenceMessageClasses>, MessageClasses>;
+  classes?: LinkStyleClasses;
+  classIssue?: LinkClassIssue;
 }
 
 function readBareMessageSignal(line: string): MessageSignal | undefined {
@@ -145,7 +145,7 @@ function readMessageSignal(line: string): MessageSignal | undefined {
   for (const { index } of line.matchAll(/<<+/g)) {
     const head = readBareMessageSignal(line.slice(0, index).trimEnd());
     if (!head || head.tokens.groups?.label !== undefined || head.tokens.groups?.paintTail !== undefined) continue;
-    const classes = readSequenceMessageClasses(line, index);
+    const classes = readLinkStyleClasses(line, index);
     if ('message' in classes) return { ...head, classIssue: classes };
     const padded = padHyperlinkClause(line, classes.start, classes.end);
     return { ...(readBareMessageSignal(padded) ?? head), classes };

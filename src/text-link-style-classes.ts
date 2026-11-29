@@ -1,11 +1,11 @@
-interface ClassIssue {
+export interface LinkClassIssue {
   message: string;
   hint: string;
   offset: number;
   expected?: string[];
 }
 
-export interface MessageClasses {
+export interface LinkStyleClasses {
   start: number;
   end: number;
   names: string[];
@@ -13,12 +13,10 @@ export interface MessageClasses {
 }
 
 /** PlantUML “Style (or CSS like style)”, “Adding user defined style
- * targets (stereotype)”. A trailing group classifies the written message
- * for painting. It does not add an applied stereotype to either Lifeline.
- * Keep the order and UTF-16 source spans for the drawing rule cascade.
- * https://plantuml.com/style-evolution
- * https://plantuml.com/sequence-diagram */
-export function readSequenceMessageClasses(source: string, start: number): MessageClasses | ClassIssue {
+ * targets (stereotype)”. Trailing groups classify a written relationship
+ * for painting. Keep the order and UTF-16 source spans for the cascade.
+ * https://plantuml.com/style-evolution */
+export function readLinkStyleClasses(source: string, start: number): LinkStyleClasses | LinkClassIssue {
   const names: string[] = [], offsets: number[] = [];
   let end = start, empty: number | undefined;
   while (source.startsWith('<<', end)) {

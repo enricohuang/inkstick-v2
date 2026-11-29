@@ -95,6 +95,13 @@ head setting. Use a literal color, a two-stop gradient or `none`.
 Run `npm run examples -- graph-head-color-source`.
 [Compact graph endpoint colors](../examples/graph-head-color-source.ink) · [PlantUML CSS styles](https://plantuml.com/style-evolution) · [PlantUML color syntax](https://plantuml.com/color)
 
+Place `<<style>>` groups after a relationship's second endpoint and optional
+`[[URL]]`, before its caption. For a qualified arrowhead color, the first
+matching style group in that order wins. The model keeps the groups in
+`styleClasses`, separately from either endpoint's stereotypes.
+Run `npm run examples -- graph-relationship-classes`.
+[Graph relationship classes](../examples/graph-relationship-classes.ink) · [PlantUML user-defined style targets](https://plantuml.com/style-evolution)
+
 Use an `Arrow` block in compact CSS to paint relationship shafts and
 captions. Nest it under `classDiagram` for the Class, Package, Profile
 and Composite Structure scope. An unqualified `Arrow` supplies shared

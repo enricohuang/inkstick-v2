@@ -86,7 +86,9 @@ their route geometry and relationship direction.
 [Graph endpoint colors](../examples/graph-endpoint-colors.json) show scalar
 glyph paint and explicit marker suppression with the semantic ends retained.
 [Compact graph endpoint colors](../examples/graph-head-color-source.ink)
-demonstrate source-ordered `HeadColor` and `ArrowHeadColor`.'
+demonstrate source-ordered `HeadColor` and `ArrowHeadColor`.
+[Graph relationship classes](../examples/graph-relationship-classes.ink)
+show ordered source style groups, scoped head paint and whole-link URLs.'
 [Compact Arrow CSS](../examples/graph-arrow-css.ink) supports structural
 family scopes and shared shaft and caption defaults.
 [SDK paint helpers](../examples/paint-values.mjs) expose color catalogs,

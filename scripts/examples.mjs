@@ -79,6 +79,7 @@ const exampleEntries = [
   ['graph-relationship-gradients', 'graph-relationship-gradients.json'],
   ['graph-endpoint-colors', 'graph-endpoint-colors.json'],
   ['graph-head-color-source', 'graph-head-color-source.ink'],
+  ['graph-relationship-classes', 'graph-relationship-classes.ink'],
   ['graph-arrow-css', 'graph-arrow-css.ink'],
   ['registered-font-port', registeredPortExample],
   ['registered-font-classifier-source', registeredClassifierSourceExample],
