@@ -153,6 +153,7 @@ const examples = new Map([
   ['sequence-hidden-footboxes', 'sequence-hidden-footboxes.json'],
   ['sequence-footbox-source', 'sequence-footbox-source.ink'],
   ['sequence-hidden-unlinked', 'sequence-hidden-unlinked.json'],
+  ['sequence-unlinked-source', 'sequence-unlinked-source.ink'],
   ['sequence-receive-rows', 'sequence-receive-rows.json'],
   ['state', 'state.json'],
   ['state-pseudostates', 'state-pseudostates.json'],

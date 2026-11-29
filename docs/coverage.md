@@ -261,6 +261,8 @@ can hide the repeated participant row in a diagram and its logical pages.
 lower `hide footbox` and `show footbox` to the same canonical view.
 [Unlinked participant selection](../examples/sequence-hidden-unlinked.json)
 draws used Lifelines across logical pages and preserves the canonical roster.
+[Compact unlinked selectors](../examples/sequence-unlinked-source.ink)
+select the same roster through `hide unlinked` and `show unlinked`.
 
 A categorical Timing track can contain explicit gaps and hidden spans.
 Gaps preserve the authored time range with a dashed trace. Hidden spans

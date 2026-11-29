@@ -1,4 +1,4 @@
-import { TextPageStyles } from './text-page-style.js';
+import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
@@ -19,7 +19,7 @@ const identifier = participantIdentifier;
 const validIdentifier = new RegExp('^' + identifier + '$');
 const participantHead = /^(?:participant|actor)\b/i;
 const lifelineDirective = /^(activate|deactivate|destroy)(?:\s+|$)/i;
-const footboxDirective = /^(hide|show)\s+footbox(?:\s+|$)/i;
+const sequenceViewDirective = /^(hide|show)\s+(footbox|unlinked)(?:\s+|$)/id;
 const quotedName = String.raw`"(?:[^"\\]|\\.)*"`;
 const declaration = new RegExp(`^(?<kind>participant|actor)\\s+` +
   `(?:(?<quoted>${quotedName})(?:\\s+as\\s+(?<alias>${identifier}))?|(?<name>${identifier})(?:\\s+as\\s+(?<reverse>${quotedName}))?)$`, 'id');
@@ -67,9 +67,11 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
   const sourceWarnings: Diagnostic[] = [];
   const ids = new Map<string, number>();
   const reservedIds = new Set<string>();
-  for (const raw of outsideDocumentAnnotations(lines)) {
+  let explicitParticipant = false;
+  for (const raw of outsidePageStyleBlocks(outsideDocumentAnnotations(lines))) {
     const line = raw.trim();
     if (isMainframeDirective(line)) continue;
+    if (/^participant(?:\s|$)/i.test(line)) explicitParticipant = true;
     const participant = participantDeclaration(line)?.match.groups;
     const name = participant?.alias ?? participant?.name ?? participant?.quoted;
     if (name && validIdentifier.test(sourceIdentity(name))) reservedIds.add(sourceIdentity(name));
@@ -323,17 +325,29 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     }
 
     if (!match) {
-      const footbox = footboxDirective.exec(line);
-      if (footbox) {
-        if (footbox[0].length < line.length) return fail('Unexpected text after a whole-element selector.',
-          'Use a plain stable alias for whole-element hide/show; quoted names are supported for member areas.',
-          { location: at(footbox[0].length) });
-        // PlantUML Sequence, “Removing Foot Boxes”. The selector applies
-        // to the finished Interaction, including all of its logical pages.
+      const selector = sequenceViewDirective.exec(line);
+      if (selector) {
+        if (selector[0].length < line.length) {
+          // An explicit participant declaration selects the Sequence
+          // visibility diagnostic, which locates the area token.
+          if (explicitParticipant) return fail('Unknown sequence visibility area or trailing text.',
+            'Use hide/show footbox, hide/show unlinked, or hide/show stereotype. These are global sequence view controls.',
+            { location: at(selector.indices![2]![0]) });
+          return fail('Unexpected text after a whole-element selector.',
+            'Use a plain stable alias for whole-element hide/show; quoted names are supported for member areas.',
+            { location: at(selector[0].length) });
+        }
+        // PlantUML Sequence, “Removing Foot Boxes” and “Hide unlinked
+        // participant”. Selectors apply to the finished Interaction,
+        // including all of its logical pages.
         // https://plantuml.com/sequence-diagram
-        (view ??= {}).footbox = footbox[1]!.toLowerCase() === 'show';
+        const action = selector[1]!.toLowerCase() as 'hide' | 'show';
+        const field = selector[2]!.toLowerCase();
+        view ??= {};
+        if (field === 'footbox') view.footbox = action === 'show';
+        else view.unlinked = action;
         sourceMap.view ??= location;
-        sourceMap['view.footbox'] = location;
+        sourceMap['view.' + field] = location;
         recordPresentation(location);
         continue;
       }

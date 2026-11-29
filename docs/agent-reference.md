@@ -699,6 +699,11 @@ An across note spans the visible roster. The canonical model keeps the
 authored participants and coverage. Run `npm run examples -- sequence-hidden-unlinked`.
 [Sequence with unlinked participants hidden](../examples/sequence-hidden-unlinked.json) · [PlantUML Sequence, Hide unlinked participant](https://plantuml.com/sequence-diagram)
 
+Write `hide unlinked` or `show unlinked` in compact source to select
+the participant roster for the whole diagram. A later selector can
+restore the authored participants. Run `npm run examples -- sequence-unlinked-source`.
+[Compact unlinked participant selection](../examples/sequence-unlinked-source.ink) · [PlantUML Sequence, Hide unlinked participant](https://plantuml.com/sequence-diagram)
+
 ### Native Sequence projection
 
 For a native workspace, pass an explicit Interaction to
