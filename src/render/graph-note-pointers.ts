@@ -8,7 +8,7 @@ export type NoteSide = 'left' | 'right' | 'top' | 'bottom';
 export interface NotePointer {
   of: string;
   side: NoteSide;
-  routed: true;
+  routed?: true;
   tip: Point;
   base: [Point, Point];
 }
@@ -20,7 +20,7 @@ export const graphNoteFold = 18;
  * and put the tip on the already routed first leg. The remaining tether
  * starts there, preserving the route's semantic endpoints and obstacle gaps.
  * https://plantuml.com/class-diagram */
-function notePointer(note: PlacedNode, owner: string, start: Point, next: Point): NotePointer | undefined {
+function notePointer(note: PlacedNode, owner: string, start: Point, next: Point, routed = true): NotePointer | undefined {
   const dx = next.x - start.x, dy = next.y - start.y;
   const distance = Math.hypot(dx, dy);
   if (distance < 5) return;
@@ -40,8 +40,8 @@ function notePointer(note: PlacedNode, owner: string, start: Point, next: Point)
   const basePoint = (value: number) => vertical ? { x: fixed, y: value } : { x: value, y: fixed };
   const extent = Math.min(24, distance * 0.75) / distance;
   return {
-    of: owner, side, routed: true,
-    tip: { x: start.x + dx * extent, y: start.y + dy * extent },
+    of: owner, side, ...(routed && { routed: true as const }),
+    tip: routed ? { x: start.x + dx * extent, y: start.y + dy * extent } : next,
     base: [basePoint(center - halfWidth), basePoint(center + halfWidth)],
   };
 }
@@ -52,17 +52,51 @@ export function placeGraphNotePointers(layout: GraphLayout, view: GraphView): vo
   for (const { edge, points } of layout.edges) {
     if (edge.kind !== 'annotation' || points.length < 2 || graphViewEdgeHidden(edge, view) || !graphEdgeVisible(edge)) continue;
     const from = callouts.get(edge.from), note = from ?? callouts.get(edge.to);
-    if (!note) continue;
+    if (!note || note.notePointer || view.localNoteCallouts?.has(note.node.id)) continue;
+    const owner = from ? edge.to : edge.from;
+    if (note.node.attachment && note.node.attachment.of !== owner) continue;
     const outer = from ? 0 : points.length - 1;
     const step = from ? 1 : -1;
     let inner = outer + step;
     const start = points[outer]!;
     while (points[inner]?.x === start.x && points[inner]?.y === start.y) inner += step;
     const next = points[inner];
-    const pointer = next && notePointer(note, from ? edge.to : edge.from, start, next);
+    const pointer = next && notePointer(note, owner, start, next);
     if (!pointer) continue;
     note.notePointer = pointer;
     points[outer] = pointer.tip;
     if (Math.abs(outer - inner) > 1) points.splice(from ? 1 : inner + 1, Math.abs(outer - inner) - 1);
   }
+
+  if (!view.localNoteCallouts?.size) return;
+  const byId = new Map(layout.nodes.map(node => [node.node.id, node]));
+  for (const [noteId, ownerId] of view.localNoteCallouts) {
+    const note = byId.get(noteId), owner = byId.get(ownerId);
+    if (!note || !owner) continue;
+    note.notePointer = directNotePointer(note, owner);
+  }
+}
+
+/** The direct wedge stops short of the target stroke. It occupies a
+ * measured side gap and therefore reserves no second annotation edge.
+ * PlantUML Class, “More on notes.” https://plantuml.com/class-diagram */
+function directNotePointer(note: PlacedNode, owner: PlacedNode): NotePointer | undefined {
+  const position = note.node.attachment!.position;
+  const cx = note.x + note.width / 2, cy = note.y + note.height / 2;
+  const clamp = (value: number, start: number, size: number) =>
+    Math.max(start + size / 4, Math.min(start + size * 3 / 4, value));
+  const anchor = {
+    left: { x: note.x + note.width, y: cy },
+    right: { x: note.x, y: cy },
+    top: { x: cx, y: note.y + note.height },
+    bottom: { x: cx, y: note.y },
+  }[position];
+  const clearance = 6;
+  const tip = {
+    left: { x: owner.x - clearance, y: clamp(cy, owner.y, owner.height) },
+    right: { x: owner.x + owner.width + clearance, y: clamp(cy, owner.y, owner.height) },
+    top: { x: clamp(cx, owner.x, owner.width), y: owner.y - clearance },
+    bottom: { x: clamp(cx, owner.x, owner.width), y: owner.y + owner.height + clearance },
+  }[position];
+  return notePointer(note, owner.node.id, anchor, tip, false);
 }

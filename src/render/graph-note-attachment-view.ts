@@ -38,9 +38,25 @@ export function graphNoteAttachmentView(view: GraphView): GraphView {
   const usedIds = new Set(edges.flatMap(edge => edge.id ? [edge.id] : []));
   const explicit = new Set(edges.filter(edge => edge.kind === 'annotation').map(edge => pairKey(edge.from, edge.to)));
   const noteAttachmentEdges = new Set<string>();
+  const localNoteCallouts = new Map<string, string>();
+  const decorated = new Set(diagram.nodes.flatMap(node => node.parent ? [node.parent] : []));
+  for (const node of diagram.nodes) if (node.container || node.templateParameters?.length || node.ports.length ||
+    node.kind === 'region' || node.kind === 'swimlane') decorated.add(node.id);
+  for (const edge of edges) {
+    if (edge.sourceQualifiers?.length || edge.sourceQualifierLabel !== undefined) decorated.add(edge.from);
+    if (edge.targetQualifiers?.length || edge.targetQualifierLabel !== undefined) decorated.add(edge.to);
+  }
   for (const note of candidates) {
     const { of, floating } = note.attachment!;
-    if (floating || diagram.swimlanes?.includes(of) || !visibleNode(note) || explicit.has(pairKey(note.id, of))) continue;
+    if (floating || !visibleNode(note)) continue;
+    const owner = byId.get(of);
+    // Keep the long wedge in the reserved side gap for an ordinary
+    // body. Detailed receptions already have a measured route.
+    if (note.noteShape === 'callout' && !diagram.swimlanes && owner && owner.parent === note.parent && !decorated.has(of)) {
+      localNoteCallouts.set(note.id, of);
+      continue;
+    }
+    if (diagram.swimlanes?.includes(of) || explicit.has(pairKey(note.id, of))) continue;
     let id = '__attachment_' + note.id;
     for (let suffix = 1; usedIds.has(id); suffix++) id = '__attachment_' + note.id + '_' + suffix;
     usedIds.add(id);
@@ -48,7 +64,7 @@ export function graphNoteAttachmentView(view: GraphView): GraphView {
     const style: DiagramEdge["style"] = note.style?.color === undefined ? undefined : { color: note.style.color };
     edges.push({ id, from: note.id, to: of, kind: 'annotation', ...(style && { style }) });
   }
-  return { ...view, hidden, noteAttachmentEdges, diagram: {
+  return { ...view, hidden, noteAttachmentEdges, localNoteCallouts, diagram: {
     ...diagram, nodes: removed.size ? diagram.nodes.filter(visibleNode) : diagram.nodes, edges,
   } };
 }

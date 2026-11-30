@@ -11,7 +11,7 @@
     { "id": "Review", "kind": "note", "label": "Verify the address before dispatch.", "parent": "Queue",
       "attachment": { "of": "Pending", "position": "top" } },
     { "id": "Retain", "kind": "note", "label": "Retain the entry for audit.", "parent": "Journal",
-      "attachment": { "of": "Recorded", "position": "right" } }
+      "noteShape": "callout", "attachment": { "of": "Recorded", "position": "right" } }
   ],
   "edges": [{ "from": "Pending", "to": "Sent", "kind": "transition", "trigger": "dispatch" }]
 }

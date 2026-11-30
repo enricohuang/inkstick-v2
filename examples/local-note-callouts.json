@@ -1,0 +1,12 @@
+{
+  "type": "class",
+  "title": "Intake policy",
+  "nodes": [
+    { "id": "Record", "kind": "class", "label": "Dispatch record" },
+    { "id": "PortOwner", "kind": "class", "label": "Dispatch gate", "ports": [{ "id": "accept", "side": "east" }] },
+    { "id": "Direct", "kind": "note", "label": "Retain the signed record.", "noteShape": "callout",
+      "attachment": { "of": "Record", "position": "left" } },
+    { "id": "Routed", "kind": "note", "label": "Check the delivery token.", "noteShape": "callout",
+      "attachment": { "of": "PortOwner.accept", "position": "right" } }
+  ]
+}

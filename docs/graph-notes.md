@@ -123,3 +123,10 @@ Positioned notes can share a State Region with their targets. The
 side hint reserves room inside that Region while retaining the State
 and Transition identities. Run `npm run examples -- state-region-notes`
 for the [two-region dispatch service](../examples/state-region-notes.json).
+
+An attached callout can point across the side gap to an ordinary node in
+its scope. A callout to a port or across scopes uses a short pointer and
+a routed leader to the exact target.
+
+Run `npm run examples -- local-note-callouts` to see
+[one direct callout and one port callout](../examples/local-note-callouts.json).

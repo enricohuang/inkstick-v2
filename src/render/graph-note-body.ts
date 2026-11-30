@@ -37,7 +37,7 @@ export function drawGraphNote(canvas: DrawingSurface, note: PlacedNode, renderer
   const style: FrameStyle = { fill: 'solid', ...node.style, color,
     background: node.style?.background ?? defaultBackground };
   const background = style.fill === 'none' ? undefined : style.background;
-  const pointerAttrs = notePointer
+  const pointerAttrs = notePointer?.routed
     ? ` data-callout-target="${escapeXml(notePointer.of)}" data-callout-side="${notePointer.side}"` : '';
   const wedge = (side: NoteSide, reverse = false) => {
     if (notePointer?.side !== side) return [];

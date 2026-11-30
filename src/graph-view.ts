@@ -6,6 +6,7 @@ export interface GraphView {
   hidden: ReadonlySet<string>;
   maskedFrames: ReadonlySet<string>;
   noteAttachmentEdges?: ReadonlySet<string>;
+  localNoteCallouts?: ReadonlyMap<string, string>;
   unlinkedAtRule: ReadonlyMap<ViewRule, ReadonlySet<string>>;
 }
 
