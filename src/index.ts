@@ -500,6 +500,7 @@ export {
   resolveDiagramImages, type AsyncAuthoringOptions, type AsyncImageResolver, type ImageData, type ImageRequest, type ImageResolver,
 } from './image-resources.js';
 export { createFileImageResolver, createWebImageResolver } from './image-resolvers.js';
+export { imageToSprite, spriteSource } from './sprite-encoding.js';
 
 export { colorHex, normalizeColor, namedColorNames, paletteColorNames } from './colors.js';
 export { parseBackgroundPaint, PaintError, parseTextColor } from './paint.js';

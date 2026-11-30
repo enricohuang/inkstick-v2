@@ -51,6 +51,14 @@ PlantUML's packed 4- and 8-level rows and raw Deflate tokens. Use
 `SpritesSchema` to check a named set of bitmap and SVG resources together.
 [Bitmap codec example](../examples/bitmap-sprite-codecs.mjs) · [PlantUML Sprites](https://plantuml.com/sprite) · [RFC 1951 §3](https://www.rfc-editor.org/rfc/rfc1951#section-3)
 
+Use `imageToSprite(bytes, levels)` to convert PNG, JPEG, GIF or static SVG
+into canonical grayscale rows. `spriteSource(snapshot, { name, compressed })`
+generates a compact declaration using those rows. Set `compressed: true`
+to emit the one-line form.
+
+Run `node examples/image-to-sprite.mjs > dock-sprite.ink`.
+[Encode a dock sprite](../examples/image-to-sprite.mjs) · [PlantUML Encoding Sprite](https://plantuml.com/sprite)
+
 ## Measure and tint a sprite
 
 Run `node examples/sprite-reference-metrics.mjs` to parse scale and color
