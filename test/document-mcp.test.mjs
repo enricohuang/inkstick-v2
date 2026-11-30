@@ -20,6 +20,8 @@ test('MCP document-set schema is self-contained and discoverable', async () => {
   const schema = (await call('schema', { kind: 'document-set' })).structuredContent;
   assert.equal(schema.$ref, '#/$defs/DocumentSet');
   assert.ok(schema.$defs.DocumentEntry.properties.diagram.oneOf);
+  const child = schema.$defs.Subdiagram.properties.diagram.$ref;
+  assert.ok(schema.$defs[child.split('/').at(-1)].oneOf);
 });
 
 test('MCP named text validation and bounded visual export keep canonical document metadata', async () => {

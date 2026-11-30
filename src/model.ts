@@ -12,6 +12,8 @@ import { JsonDataSchema } from './json-data.js';
 import { TextWidthsSchema } from './text-widths.js';
 import { SpritesSchema } from './sprites.js';
 import { ImagesSchema } from './images.js';
+import type { Subdiagram, SubdiagramInput, Subdiagrams, SubdiagramsInput } from './subdiagrams.js';
+export type { Subdiagram, SubdiagramInput, Subdiagrams, SubdiagramsInput } from './subdiagrams.js';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 import { graphTypes, diagramTypes } from './diagram-families.js';
 export { graphTypes, diagramTypes } from './diagram-families.js';
@@ -525,6 +527,13 @@ export const SequenceMainframeSchema = MainframeSchema;
 export type Mainframe = z.infer<typeof MainframeSchema>;
 export type SequenceMainframe = Mainframe;
 
+// The lazy reference resolves to the same versioned model for each child.
+// Only the catalog edge adds a scale. A child selects its own UML edition.
+export const SubdiagramSchema: z.ZodType<Subdiagram, SubdiagramInput> = z.lazy(() => z.strictObject({
+  diagram: DiagramSchema, scale: z.number().positive().max(64).optional(),
+})).meta({ id: 'Subdiagram' });
+export const SubdiagramsSchema: z.ZodType<Subdiagrams, SubdiagramsInput> = z.record(id, SubdiagramSchema).meta({ id: 'Subdiagrams' });
+
 const common = {
   version: z.literal(1).default(1),
   umlVersion: z.enum(supportedUmlVersions).default(defaultUmlVersion),
@@ -547,6 +556,7 @@ const common = {
   seed: z.number().int().min(1).max(2147483647).default(23),
   sprites: SpritesSchema.optional(),
   images: ImagesSchema.optional(),
+  subdiagrams: SubdiagramsSchema.optional(),
   fonts: FontsSchema.optional(),
   fontAliases: FontAliasesSchema.optional(),
   exportOptions: ExportOptionsSchema.optional(),

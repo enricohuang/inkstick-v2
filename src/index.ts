@@ -5,6 +5,7 @@ export { NodeNameIndex, nodeQualifiedName } from './names.js';
 export { nodeStereotypes, nodeStereotypeLabels } from './stereotypes.js';
 export { descriptionShapeDefinitions, descriptionShapes, type DescriptionShapeDefinition } from './description-shapes.js';
 export { JsonDataSchema, jsonData, jsonDataText, type JsonData } from './json-data.js';
+export { subdiagramLimits, type SubdiagramReference } from './subdiagrams.js';
 export { fontFace, fontFamily, FontFaceSchema, FontFamilySchema, FontsSchema, FontAliasesSchema, FontAssetError,
   type FontFace, type FontFamily, type Fonts, type FontAliases } from './fonts.js';
 export * from './uml.js';

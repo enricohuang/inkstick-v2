@@ -7,6 +7,7 @@ import { richDisplayDiagnostics } from './display-text.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
 import { interfaceRealizationClient } from './realizations.js';
 import { jsonDataDiagnostic } from './json-data.js';
+import { rawSubdiagramChildren, subdiagramDiagnosticAt, subdiagramTreeDiagnostic } from './subdiagrams.js';
 import { messageLifecycle } from './sequence-messages.js';
 import { resolveSequenceNumbering } from './sequence-numbering.js';
 import { sequenceControlDiagnostics } from './sequence-controls.js';
@@ -48,16 +49,28 @@ function styleFontDiagnostics(diagram: Diagram): Diagnostic[] {
 const canContainGraphNode = (node: GraphDiagram['nodes'][number]): boolean => containerKinds.has(node.kind) &&
   (!node.descriptionShape || descriptionShapeDefinitions[node.descriptionShape].nestable);
 
+function reservedFontAlias(input: unknown): Diagnostic | undefined {
+  if (!input || typeof input !== 'object') return;
+  if ('fontAliases' in input && input.fontAliases && typeof input.fontAliases === 'object' &&
+      Object.hasOwn(input.fontAliases, '__proto__')) {
+    return { severity: 'error', code: 'font-alias-name', path: 'fontAliases.__proto__',
+      message: 'This font alias name is reserved by the JSON resource registry.', hint: 'Use a different logical family name.' };
+  }
+  for (const [id, child] of rawSubdiagramChildren(input)) {
+    const issue = reservedFontAlias(child);
+    if (issue) return subdiagramDiagnosticAt(id, issue);
+  }
+}
+
 export function validateModel(input: unknown): ValidationResult {
   const dataIssue = jsonDataDiagnostic(input);
   if (dataIssue) return { ok: false, diagnostics: [dataIssue] };
+  const treeIssue = subdiagramTreeDiagnostic(input);
+  if (treeIssue) return { ok: false, diagnostics: [treeIssue] };
   // The record parser omits this reserved property. Locate it before
   // schema parsing so a supplied alias cannot disappear from the model.
-  if (input && typeof input === 'object' && 'fontAliases' in input && input.fontAliases &&
-      typeof input.fontAliases === 'object' && Object.hasOwn(input.fontAliases, '__proto__')) {
-    return { ok: false, diagnostics: [{ severity: 'error', code: 'font-alias-name', path: 'fontAliases.__proto__',
-      message: 'This font alias name is reserved by the JSON resource registry.', hint: 'Use a different logical family name.' }] };
-  }
+  const aliasIssue = reservedFontAlias(input);
+  if (aliasIssue) return { ok: false, diagnostics: [aliasIssue] };
   if (input && typeof input === 'object' && 'umlVersion' in input &&
       typeof input.umlVersion === 'string' && !isSupportedUmlVersion(input.umlVersion)) {
     return { ok: false, diagnostics: [{
@@ -88,6 +101,13 @@ export function validateModel(input: unknown): ValidationResult {
     }],
   };
   const diagnostics = [...richDisplayDiagnostics(diagram), ...styleFontDiagnostics(diagram)];
+  // A child receives no host font or notation context. Prefix its own
+  // diagnostics so the caller can address the exact catalog entry.
+  for (const [id, child] of Object.entries(diagram.subdiagrams ?? {})) {
+    const checked = validateModel(child.diagram);
+    if (checked.diagram) child.diagram = checked.diagram;
+    diagnostics.push(...checked.diagnostics.map(issue => subdiagramDiagnosticAt(id, issue)));
+  }
   if (diagram.fontAliases) {
     const names = fontNames(diagram.fonts);
     for (const [name, target] of Object.entries(diagram.fontAliases)) {

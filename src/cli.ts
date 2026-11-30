@@ -5,15 +5,16 @@ import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import {
-  DiagramError, DiagramSchema, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
+  DiagramError, DirectionSchema, SemanticDataError, editNativeProfiles, formatDiagnostic,
   authorNativeUmlRequest, getNativeUmlAuthoringCapabilities, getNativeProfileCapabilities, getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities, inspectNativeDocument, parseNativeProfileDisplay,
   prepareNativeSemanticViewArtifacts, prepareNativeStaticValidationArtifacts, render, rendererNames, validate,
   getEclipseUml2XmiCapabilities, getNativeXmiIdentityCapabilities, umlDiagramXmiProfileCapabilities,
-  DocumentSetSchema, exportScxmlDocuments, exportXmiDocuments, isDocumentSetInput, iterateDocumentExports,
+  exportScxmlDocuments, exportXmiDocuments, isDocumentSetInput, iterateDocumentExports,
   planDocumentExports, validateDocumentSet, defaultUmlVersion, supportedUmlVersions, umlProfiles,
   type DocumentExportOptions, type NativeStaticValidationOptions, type SourceLog,
 } from './index.js';
 import { DiagramThemeSchema, diagramThemeNames } from './model.js';
+import { diagramJsonSchema } from './schema-discovery.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
 import { parseNativeStateIdentity } from './semantic/state-workspace.js';
 import { parseNativeActivityIdentity } from './semantic/project-activity.js';
@@ -799,8 +800,7 @@ async function main(): Promise<void> {
   }
   if (command === 'schema') {
     if (positionals.length !== 1) throw new Error('schema takes no input file.');
-    const schema = z.toJSONSchema(values['document-set'] ? DocumentSetSchema : DiagramSchema,
-      { target: 'draft-2020-12', io: 'input' });
+    const schema = diagramJsonSchema(values['document-set'] ? 'document-set' : 'diagram');
     await writeOutput(JSON.stringify(schema, null, 2) + '\n', values.output, values.overwrite);
     return;
   }

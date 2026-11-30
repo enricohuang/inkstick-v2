@@ -4,6 +4,7 @@ import { registerNativeAuthoringTool } from './semantic/native-authoring-tool.js
 import { createHash } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { diagramJsonSchema } from './schema-discovery.js';
 import {
   defaultUmlVersion, DiagramError, DiagramSchema, diagramTypes,
   getNativeActivityViewCapabilities, getNativeClassViewCapabilities, getNativeSequenceViewCapabilities, getNativeStateViewCapabilities, getNativeStaticValidationCapabilities, getNativeStructuralUmlDiCapabilities, getNativeTimingViewCapabilities,
@@ -431,8 +432,7 @@ export function createDiagramServer(): McpServer {
     description: 'Get the versioned JSON Schema for an Inkstick diagram or document set.',
     inputSchema: z.strictObject({ kind: z.enum(['diagram', 'document-set']).default('diagram') }),
     annotations,
-  }, async ({ kind }) => jsonResult(z.toJSONSchema(kind === 'document-set' ? DocumentSetSchema : DiagramSchema,
-    { target: 'draft-2020-12', io: 'input' })));
+  }, async ({ kind }) => jsonResult(diagramJsonSchema(kind)));
 
   server.registerTool('inkstick_validate', {
     description: 'Validate diagram JSON or supported compact text. Supply configuration snapshots in preprocess.configurations, ZIP/JAR libraries in preprocess.archives, and captured fonts in preprocess.fonts. Returns diagnostics with source locations where available.',

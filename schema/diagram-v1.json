@@ -179,6 +179,9 @@
             "$ref": "#/$defs/InlineImage"
           }
         },
+        "subdiagrams": {
+          "$ref": "#/$defs/Subdiagrams"
+        },
         "fonts": {
           "$ref": "#/$defs/Fonts"
         },
@@ -2663,6 +2666,9 @@
             "$ref": "#/$defs/InlineImage"
           }
         },
+        "subdiagrams": {
+          "$ref": "#/$defs/Subdiagrams"
+        },
         "fonts": {
           "$ref": "#/$defs/Fonts"
         },
@@ -3440,6 +3446,9 @@
           "additionalProperties": {
             "$ref": "#/$defs/InlineImage"
           }
+        },
+        "subdiagrams": {
+          "$ref": "#/$defs/Subdiagrams"
         },
         "fonts": {
           "$ref": "#/$defs/Fonts"
@@ -5889,6 +5898,33 @@
         "width",
         "height",
         "data"
+      ],
+      "additionalProperties": false
+    },
+    "Subdiagrams": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/Subdiagram"
+      }
+    },
+    "Subdiagram": {
+      "type": "object",
+      "properties": {
+        "diagram": {
+          "$ref": "#"
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 64
+        }
+      },
+      "required": [
+        "diagram"
       ],
       "additionalProperties": false
     },
