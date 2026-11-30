@@ -111,3 +111,18 @@ node examples/source-catalog-mcp.mjs > dispatch.svg
 ```
 
 [Runnable stdio MCP example](../examples/source-catalog-mcp.mjs)
+
+## Load locally installed source
+
+Point the CLI to theme directories with `--theme-path` and to directories
+containing library namespace folders with `--stdlib-path`. Both options
+can repeat in search order. Local modules use the same `--charset`
+as the source document and its ordinary includes.
+
+```sh
+node dist/cli.js render examples/source-catalog-installation/loading.ink \
+  --theme-path examples/source-catalog-installation/palette \
+  --stdlib-path examples/source-catalog-installation/stdlib -o loading.svg
+```
+
+[Runnable installation](../examples/source-catalog-installation/loading.ink) · [PlantUML Standard Library](https://plantuml.com/stdlib)

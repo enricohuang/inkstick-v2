@@ -37,6 +37,7 @@ import { iterateTextDocumentExports, renderText } from './render/text-export.js'
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
 import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding } from './source-codecs.js';
 import { createSourceDecoder, SourceDecodingError, type SourceDecoder } from './source-decoding.js';
+import { createFileSourceCatalog } from './preprocess/catalog-files.js';
 import { sourceKeywords, sourceLanguage } from './source-language.js';
 
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
@@ -60,6 +61,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick preprocess <file.ink|file.puml|-> [-o expanded.ink] [--json]
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
     Use !import to add local or HTTP ZIP/JAR source libraries.
+    Repeat --theme-path DIR or --stdlib-path DIR to supply installed source catalogs.
     Use repeatable --config PATH (or -config PATH) for ordered source configurations.
     Use --charset NAME (or -charset NAME) to decode local source, defaults and includes (default UTF-8).
     Use repeatable --font NAME=PATH to capture local TTF or OTF faces for text.
@@ -330,6 +332,8 @@ async function main(): Promise<void> {
       encoding: { type: 'string' },
       charset: { type: 'string' },
       'include-path': { type: 'string', multiple: true },
+      'theme-path': { type: 'string', multiple: true },
+      'stdlib-path': { type: 'string', multiple: true },
       'include-behavior': { type: 'string' },
       config: { type: 'string', multiple: true },
       font: { type: 'string', multiple: true },
@@ -520,7 +524,8 @@ async function main(): Promise<void> {
   const runtimeFlag = runtimeFlags.find(flag => values[flag] !== undefined);
   if (values.font && !['preprocess', 'compile', 'validate', 'render'].includes(command))
     throw new Error('--font applies to preprocess, compile, validate and render.');
-  const localPreprocess = values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
+  const catalogRoots = values['theme-path'] !== undefined || values['stdlib-path'] !== undefined;
+  const localPreprocess = catalogRoots || values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
     values.config !== undefined || values.font !== undefined || values.define !== undefined || runtimeFlag !== undefined;
   if (localPreprocess && !['preprocess', 'compile', 'validate', 'render'].includes(command))
     throw new Error(values.config ? '--config applies to preprocess, compile, validate and render.'
@@ -541,6 +546,11 @@ async function main(): Promise<void> {
       // resolver. Render and export reuse the compiled source snapshot.
       include: request => local(request) ?? web(request),
       library: request => localLibrary(request) ?? webLibrary(request),
+      // Capture installed catalogs with the same local decoder as includes.
+      // They retain their physical identities and reach no ambient paths.
+      ...(catalogRoots && { catalog: createFileSourceCatalog({
+        themePaths: values['theme-path'], standardLibraryPaths: values['stdlib-path'], decode: localReaders.decode,
+      }) }),
       ...(runtimeFlag && { runtime: {
         timeZone: values['time-zone'], locale: values.locale,
         now: values.now === undefined ? undefined : Number(values.now),
@@ -564,7 +574,7 @@ async function main(): Promise<void> {
     return { ...await sourceOptions(file), image: request => local(request) ?? web(request) };
   };
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'config', 'font', 'define', 'verbose', ...runtimeFlags];
+    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'config', 'font', 'define', 'verbose', ...runtimeFlags];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
