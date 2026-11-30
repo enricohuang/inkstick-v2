@@ -27,6 +27,7 @@
 [Compact symbol shadows](compact-circle-paints.md#compact-symbol-shadows) accept canonical model and compact stylesheet distances, retain graph routes and reserve export bounds.
 [Classifier corners](classifier-corners.md) shape Class and Object boxes from canonical distances and scoped RoundCorner declarations.
 [Classifier shadows](classifier-corners.md#classifier-shadows) accept canonical and scoped Class/Object stylesheet distances, preserving the silhouettes and connector routes.
+[Caption inspection](caption-inspection.md) reads plain text from SDK layout rows and derived rich text content.
 
 [ZIP and JAR source libraries](archive-libraries.md) supply SDK module resolvers.
 Compact source can reuse [explicit modules](preprocessing.md) across diagram
