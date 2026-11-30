@@ -15,6 +15,7 @@ import { VariableScope } from './variables.js';
 import { webIncludeLimits } from './web.js';
 import { ArchiveError, archiveLimits } from '../archive.js';
 import { CatalogError, catalogLimits, combineSourceCatalogs, type SourceCatalog } from './catalog.js';
+import { themeTarget } from './theme-target.js';
 import { maxFontFaceBytes, maxFontFacesPerFamily, maxFontFamilies, maxFontRegistryBytes } from '../fonts.js';
 import type { SourceLibrary } from './archive-library.js';
 import { LibrarySession } from './library-session.js';
@@ -36,7 +37,8 @@ const maximum: PreprocessLimits = { steps: 1_000_000, outputCharacters: 200_000,
 
 export const preprocessingCapabilities = {
   includeBehaviors,
-  catalogs: { option: 'catalog', builtins: ['%get_all_theme', '%get_all_stdlib'], limits: catalogLimits, reference: 'docs/source-catalogs.md' },
+  catalogs: { option: 'catalog', directives: ['!theme NAME [from LOCATION]'], builtins: ['%get_all_theme', '%get_all_stdlib'],
+    limits: catalogLimits, reference: 'docs/source-catalogs.md' },
   includes: ['include', 'includeurl', 'include_once', 'include_many', 'includesub'],
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
   control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
@@ -240,6 +242,48 @@ function* expand(
     if (imported.source.length > limits.inputCharacters)
       return failure('Included source exceeds its character budget.', token, trace, 'text-unsupported');
     return imported;
+  }
+
+  function* expandModule(
+    module: IncludeSource, token: SourceLocation, trace: SourceLocation[], output: ExpandedLine[],
+    selector?: string, mode = 'include_many',
+  ): SourceWork<void> {
+    const { id, source } = module;
+    const identity = id + '!' + (selector ?? '');
+    if (mode === 'include_once' && seen.has(identity)) {
+      if (!pinned) return failure(`Include ${id} was already included.`, token, trace, 'text-syntax',
+        'Use !include_many for repetition, or guard module definitions with !if %not(%variable_exists("$module_loaded")).');
+      warn('text-include-compatibility', 'The pinned release repeats this !include_once import.',
+        'Use documented include behavior for duplicate rejection, !include_many for explicit repetition, or a module header guard.',
+        token, trace);
+    }
+    if (trace.length >= limits.callDepth)
+      return failure(`Include/call depth exceeded at ${id}; possible include cycle.`, token, trace, 'text-unsupported',
+        'Use module header guards or remove unconditional recursion.');
+    seen.add(identity);
+    sources[id] = source;
+    inputSize += source.length;
+    if (inputSize > limits.inputCharacters)
+      return failure('Included sources exceed their character budget.', token, trace, 'text-unsupported');
+    const includeTrace = [...trace, token];
+    let selected: ReturnType<typeof selectIncludedSource>;
+    try {
+      selected = selectIncludedSource(physicalLines(source, id, true), selector, mode === 'includesub', pinned,
+        /^https?:\/\//i.test(id) || libraries.owns(id) || catalogSources.has(id));
+    } catch (error) {
+      if (error instanceof SourceReadError)
+        return failure(error.message, error.location, includeTrace, 'text-syntax', error.hint);
+      if (!(error instanceof IncludeSelectionError)) throw error;
+      return failure(error.message, token, trace, 'text-syntax',
+        'Check the module wrapper IDs or zero-based block number; !includesub requires an existing case-sensitive !startsub NAME section.');
+    }
+    if (selected.ignoredSelector) warn('text-include-compatibility',
+      'The pinned release ignores this diagram selector and imports the first body (or the entire fragment).',
+      'Use documented include behavior for named/zero-based selection; !includesub remains an explicit section selector in both behaviors.',
+      token, trace);
+    if (selected.unclosed) warn('text-include-unclosed', 'This imported source envelope ends at EOF without a closer.',
+      'Add a matching end marker in the included file. EOF imports are accepted by the pinned release.', selected.unclosed, includeTrace);
+    yield* visit(selected.rows, includeTrace, output);
   }
 
   /** PlantUML Preprocessing, “Building custom library”. Import adds an
@@ -672,6 +716,7 @@ function* expand(
         failure('This preprocessing command requires lowercase spelling.', token, trace, 'text-syntax',
           `Use !${exact.toLowerCase()} with valid arguments; quote a complete classifier name when it collides with a command.`);
       const definitionCall = /^!includedef(?:\s+(.*)|$)/d.exec(trimmed);
+      const theme = /^!theme(?:\s+(.*)|$)/d.exec(trimmed);
       const statement = /^!(include|includeurl|include_once|include_many|includesub|import)(?:\s+(.*)|$)/d.exec(trimmed);
       let name: string | undefined;
       try {
@@ -761,6 +806,16 @@ function* expand(
           yield* includeDefinition(target, row, trace, output);
           continue;
         }
+        if (theme) {
+          const offset = theme.indices?.[1]?.[0];
+          const argument = offset === undefined ? ''
+            : (yield* interpolate(row, start + offset, trace)).map(line => line.raw).join('\n').trim();
+          let target: string | undefined;
+          try { target = themeTarget(argument, pinned); }
+          catch (error) { return resolverFailure(error, '!theme', token, trace); }
+          if (target !== undefined) yield* expandModule((yield* readResource(target, row, trace, true))!, token, trace, output);
+          continue;
+        }
         if (!statement) {
           yield* emitAuthoredLine(row, trimmed, start, trace, output);
           continue;
@@ -783,42 +838,8 @@ function* expand(
       if (name === undefined) return failure('Unclosed include path.', token, trace);
       const part = /^(.*)!([^!]*)$/.exec(name);
       const target = part?.[1] ?? name, selector = part?.[2];
-      const { id, source } = (yield* readResource(target, row, trace, true))!;
-      const identity = id + '!' + (selector ?? '');
-      if (mode === 'include_once' && seen.has(identity)) {
-        if (!pinned) return failure(`Include ${id} was already included.`, token, trace, 'text-syntax',
-          'Use !include_many for repetition, or guard module definitions with !if %not(%variable_exists("$module_loaded")).');
-        warn('text-include-compatibility', 'The pinned release repeats this !include_once import.',
-          'Use documented include behavior for duplicate rejection, !include_many for explicit repetition, or a module header guard.',
-          token, trace);
-      }
-      if (trace.length >= limits.callDepth)
-        return failure(`Include/call depth exceeded at ${id}; possible include cycle.`, token, trace, 'text-unsupported',
-          'Use module header guards or remove unconditional recursion.');
-      seen.add(identity);
-      sources[id] = source;
-      inputSize += source.length;
-      if (inputSize > limits.inputCharacters)
-        return failure('Included sources exceed their character budget.', token, trace, 'text-unsupported');
-      const includeTrace = [...trace, token];
-      let selected: ReturnType<typeof selectIncludedSource>;
-      try {
-        selected = selectIncludedSource(physicalLines(source, id, true), selector, mode === 'includesub', pinned,
-          /^https?:\/\//i.test(id) || libraries.owns(id) || catalogSources.has(id));
-      } catch (error) {
-        if (error instanceof SourceReadError)
-          return failure(error.message, error.location, includeTrace, 'text-syntax', error.hint);
-        if (!(error instanceof IncludeSelectionError)) throw error;
-        return failure(error.message, token, trace, 'text-syntax',
-          'Check the module wrapper IDs or zero-based block number; !includesub requires an existing case-sensitive !startsub NAME section.');
-      }
-      if (selected.ignoredSelector) warn('text-include-compatibility',
-        'The pinned release ignores this diagram selector and imports the first body (or the entire fragment).',
-        'Use documented include behavior for named/zero-based selection; !includesub remains an explicit section selector in both behaviors.',
-        token, trace);
-      if (selected.unclosed) warn('text-include-unclosed', 'This imported source envelope ends at EOF without a closer.',
-        'Add a matching end marker in the included file. EOF imports are accepted by the pinned release.', selected.unclosed, includeTrace);
-      yield* visit(selected.rows, includeTrace, output);
+      const module = (yield* readResource(target, row, trace, true))!;
+      yield* expandModule(module, token, trace, output, selector, mode);
     }
   }
 

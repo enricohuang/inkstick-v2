@@ -69,3 +69,18 @@ as JSON values that the preprocessor can index and iterate.
 ```sh
 node examples/source-catalog-discovery.mjs
 ```
+
+## Apply a theme source
+
+Use `!theme NAME` to apply a named theme from the current catalog.
+`!theme NAME from LOCATION` looks for `puml-theme-NAME.puml` in a local
+directory, an explicit HTTP(S) directory, or a `<library>` namespace.
+Supply the corresponding include resolver when compiling through the SDK.
+Theme source runs at its authored position through the normal preprocessor.
+`!theme _none_` leaves existing style statements in place.
+
+```sh
+node dist/cli.js render examples/supplied-theme.ink -o dispatch.svg
+```
+
+[Runnable local theme](../examples/supplied-theme.ink) · [PlantUML “Themes”](https://plantuml.com/theme)

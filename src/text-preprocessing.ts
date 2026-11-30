@@ -11,7 +11,7 @@ export function usesPreprocessor(source: string, options?: AsyncPreprocessOption
   return options !== undefined || builtinCall.test(source) || svgCaptionCommand.test(source) || /^[ \t]*\/'/m.test(source) ||
     /^[ \t]*![ \t]*(?:(?:final|unquoted)[ \t]+)*(?:function|procedure|definelong)(?=\s|$)/m.test(source) ||
     /^[ \t]*!(?:log|assert|dump_memory)(?!\w)/im.test(source) ||
-    /^[ \t]*!(?:(?:include(?:url|_once|_many)?|includesub|includedef|import|return|define|undef|log|if|ifdef|ifndef|elseif|else|endif|while|endwhile|foreach|endfor)(?=\s|$)|[ \t]*(?:(?:global|local)[ \t]+)?\$?[A-Za-z_]\w*[ \t]*\??=(?!=))/m.test(source);
+    /^[ \t]*!(?:(?:include(?:url|_once|_many)?|includesub|includedef|import|theme|return|define|undef|log|if|ifdef|ifndef|elseif|else|endif|while|endwhile|foreach|endfor)(?=\s|$)|[ \t]*(?:(?:global|local)[ \t]+)?\$?[A-Za-z_]\w*[ \t]*\??=(?!=))/m.test(source);
 }
 
 export function readerSource(text: string, options?: AsyncPreprocessOptions): string {
