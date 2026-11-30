@@ -42,6 +42,7 @@ import { extractLibrarySources } from './cli-source-library.js';
 import { obfuscate } from './obfuscation.js';
 import { checkSmetana } from './render/smetana-runtime.js';
 import { smetanaHostOptions } from './smetana-host-options.js';
+import { cliSourceDefaults } from './cli-source-defaults.js';
 import { sourceKeywords, sourceLanguage } from './source-language.js';
 
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
@@ -68,6 +69,7 @@ const usage = `Inkstick — declarative UML diagrams
     Repeat --theme-path DIR or --stdlib-path DIR to supply installed source catalogs.
     Use --source-theme NAME for an initial source theme in each text document.
     Use repeatable --config PATH (or -config PATH) for ordered source configurations.
+    Use -PKEY=VALUE for pragma defaults or -SKEY=VALUE for locked skin settings.
     Use --charset NAME (or -charset NAME) to decode local source, defaults and includes (default UTF-8).
     Use repeatable --font NAME=PATH to capture local TTF or OTF faces for text.
     Use --time-zone NAME for preprocessing and Timing dates (default UTC).
@@ -358,6 +360,8 @@ async function main(): Promise<void> {
       'extract-stdlib': { type: 'string' },
       'include-behavior': { type: 'string' },
       config: { type: 'string', multiple: true },
+      pragma: { type: 'string', short: 'P', multiple: true },
+      skinparam: { type: 'string', short: 'S', multiple: true },
       font: { type: 'string', multiple: true },
       'time-zone': { type: 'string' },
       locale: { type: 'string' },
@@ -495,6 +499,9 @@ async function main(): Promise<void> {
     process.stdout.write(values.json ? JSON.stringify({ok:true,...result}) + '\n' : result.version + '\nLayout output: OK\n');
     return;
   }
+  const cliDefaults = cliSourceDefaults(values.pragma, values.skinparam);
+  if (cliDefaults && !['preprocess', 'compile', 'validate', 'render', 'obfuscate'].includes(command))
+    throw new Error('--pragma and --skinparam apply to source authoring commands.');
   if (command === 'keywords' || command === 'language') {
     if (positionals.length !== 1) throw new Error(`${command} takes no input files.`);
     const { dialect, cssProperties, ignoredHistoricalCssProperties, skinParameters, applicability } = sourceLanguage;
@@ -590,7 +597,7 @@ async function main(): Promise<void> {
   if (sourceTheme !== undefined && (!sourceTheme || sourceTheme.length > 8000 || /[\r\n\0]/.test(sourceTheme)))
     throw new DiagramError([{ severity: 'error', code: 'cli', path: '$',
       message: '--source-theme needs one bounded theme name.' }]);
-  const localPreprocess = catalogRoots || sourceTheme !== undefined || values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
+  const localPreprocess = cliDefaults !== undefined || catalogRoots || sourceTheme !== undefined || values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
     values.config !== undefined || values.font !== undefined || values.define !== undefined || runtimeFlag !== undefined;
   if (localPreprocess && !['preprocess', 'compile', 'validate', 'render', 'obfuscate'].includes(command))
     throw new Error(values.config ? '--config applies to preprocess, compile, validate and render.'
@@ -609,6 +616,7 @@ async function main(): Promise<void> {
     if (sourceTheme !== undefined) configurations = [...(configurations ?? []), {
       id: '<command-line-theme>', source: '!theme ' + JSON.stringify(sourceTheme),
     }];
+    if (cliDefaults) configurations = [...(configurations ?? []), cliDefaults];
     return {
       sourceName: file === '-' ? undefined : resolve(file),
       configurations,
@@ -646,12 +654,12 @@ async function main(): Promise<void> {
     return { ...await sourceOptions(file), image: request => local(request) ?? web(request) };
   };
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'font', 'define', 'verbose', ...runtimeFlags];
+    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'pragma', 'skinparam', 'font', 'define', 'verbose', 'smetana-jar', 'java-path', 'smetana-timeout', ...runtimeFlags];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
-    const authored = values.config || values.font ? await readSource(input, sourceDecoder) : await readSourceText(input, sourceDecoder);
-    if (typeof authored !== 'string') throw new Error((values.config ? '--config' : '--font') + ' requires text input.');
+    const authored = values.config || cliDefaults || values.font ? await readSource(input, sourceDecoder) : await readSourceText(input, sourceDecoder);
+    if (typeof authored !== 'string') throw new Error((values.config ? '--config' : cliDefaults ? (values.pragma ? '--pragma' : '--skinparam') : '--font') + ' requires text input.');
     const checked = await preprocessTextAsync(authored, await sourceOptions(input));
     writeSourceLogs(checked.ok ? checked.value.logs : checked.logs, values.verbose ?? false, true);
     if (!checked.ok) throw new DiagramError(checked.diagnostics, checked.logs);
@@ -961,6 +969,7 @@ async function main(): Promise<void> {
     ? applyInputAppearance(rawSource, overrideAppearance) : rawSource;
   if (localPreprocess && typeof source !== 'string')
     throw new Error(values.config ? '--config requires text input.'
+      : cliDefaults ? (values.pragma ? '--pragma' : '--skinparam') + ' requires text input.'
       : values.font ? '--font requires text input. Supply fonts directly in canonical JSON.'
       : runtimeFlag ? '--' + runtimeFlag + ' requires text input.'
         : sourceTheme !== undefined ? '--source-theme requires text source.' : 'Include options require text input.');

@@ -108,3 +108,16 @@ node dist/cli.js render examples/source-layout-engine.ink -o dispatch.svg
 ```
 
 [Runnable source selection](../examples/source-layout-engine.ink) · [PlantUML layout engines](https://plantuml.com/layout-engines)
+
+## Set CLI source defaults
+
+Pass `-Playout=vizjs` or `--pragma layout=elk` after the source file.
+`-Sranksep=76` supplies a locked skin parameter. For duplicate keys the
+first flag sets the position and the final value wins. These defaults
+run after configuration files and before each source document body.
+
+```sh
+node dist/cli.js render examples/class.ink -Playout=vizjs -Sranksep=76 -o class-dot.svg
+```
+
+[PlantUML command line](https://plantuml.com/command-line)
