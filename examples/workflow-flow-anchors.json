@@ -1,0 +1,22 @@
+{
+  "type": "activity",
+  "seed": 83,
+  "title": "Release handoff",
+  "swimlanes": ["review", "release"],
+  "nodes": [
+    { "id": "review", "kind": "swimlane", "label": "Review" },
+    { "id": "release", "kind": "swimlane", "label": "Release" },
+    { "id": "start", "kind": "initial", "label": "", "parent": "review" },
+    { "id": "verify", "kind": "action", "label": "Verify checks", "parent": "review" },
+    { "id": "record", "kind": "action", "label": "Record sign-off", "parent": "release" },
+    { "id": "finish", "kind": "final", "label": "", "parent": "release" }
+  ],
+  "edges": [
+    { "id": "begin", "from": "start", "to": "verify", "kind": "control-flow" },
+    { "id": "close", "from": "record", "to": "finish", "kind": "control-flow" }
+  ],
+  "flowAnchors": [
+    { "id": "handoff", "parent": "review", "after": ["verify"] },
+    { "id": "signOff", "parent": "release", "after": ["handoff"], "before": "record" }
+  ]
+}

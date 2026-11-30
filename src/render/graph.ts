@@ -1,3 +1,4 @@
+import { finishFlowAnchors, projectFlowAnchors } from './flow-anchors.js';
 import { groupMeasuredAffinities } from './graph-layout-groups.js';
 import { inlineLabelShafts, inlineShaftClearance, placeInlineLabelNodes } from './edge-label-nodes.js';
 import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
@@ -33,7 +34,7 @@ import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
-import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagram, Spot, TextColor } from '../model.js';
+import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, FlowAnchor, GraphDiagram, Spot, TextColor } from '../model.js';
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
@@ -123,7 +124,7 @@ export interface PlacedEdge {
   edge: DiagramEdge;
   points: Point[];
   labels: PlacedEdgeLabel[];
-  derived?: 'note-attachment';
+  derived?: 'note-attachment' | 'flow-anchor';
   inheritanceGroup?: { index: number; end: 'source' | 'target' };
   cornerRadii?: number[];
   shaftCornerRadii?: number[][];
@@ -146,6 +147,7 @@ export interface GraphLayout {
   height: number;
   nodes: PlacedNode[];
   edges: PlacedEdge[];
+  flowAnchors?: { anchor: FlowAnchor; x: number; y: number }[];
   interfaceGlyphs?: CompactInterfaceGlyph[];
   inheritanceGroups?: InheritanceGroup[];
   associationClassLinks?: AssociationClassLink[];
@@ -171,7 +173,8 @@ export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: R
 
 async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName, options: RenderOptions, diagnostics: Diagnostic[], authored: GraphDiagram): Promise<GraphLayout> {
   const start = diagnostics.length;
-  const layout = await placeGraphGeometry(view, text, options, diagnostics, authored).catch(error => {
+  const flow = projectFlowAnchors(view.diagram, view.maskedFrames);
+  const layout = await placeGraphGeometry(view, flow, text, options, diagnostics, authored).catch(error => {
     if (error instanceof SmetanaError || error instanceof GraphvizProcessError) {
       error.diagnostics = locatedLayoutDiagnostics(authored,error.diagnostics);
       error.message = new DiagramError(error.diagnostics).message;
@@ -206,19 +209,20 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   placeInheritanceReceptions(view.diagram, painted);
   if (edgeRouting === 'polyline' || edgeRouting === 'spline') preparePolylineGraph(painted);
   if (!text.terminal && edgeRouting === 'spline') prepareSplineGraph(painted, renderer);
-  return painted;
+  return finishFlowAnchors(painted, flow.anchors);
 }
 
-async function placeGraphGeometry(projection: GraphView, text: TextMetrics, options: RenderOptions, diagnostics: Diagnostic[], authored: GraphDiagram): Promise<GraphLayout> {
-  let diagram = projection.diagram;
+async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof projectFlowAnchors>, text: TextMetrics, options: RenderOptions, diagnostics: Diagnostic[], authored: GraphDiagram): Promise<GraphLayout> {
+  let diagram = flow.diagram;
   if (!diagram.nodes.length) {
     const size = diagram.mainframe || hasDocumentAnnotations(diagram) ? 0 : 16;
     return { width: size, height: size, nodes: [], edges: [] };
   }
 
   const rankedEdges = diagram.edges.filter(edge => edge.rankConstraint !== false);
-  const edgeDirection = rankedEdges[0]?.layout?.direction;
-  const uniformDirection = rankedEdges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
+  const authoredRanks = flow.anchors.size ? projection.diagram.edges.filter(edge => edge.rankConstraint !== false) : rankedEdges;
+  const edgeDirection = authoredRanks[0]?.layout?.direction;
+  const uniformDirection = authoredRanks.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
   const direction = uniformDirection ?? diagram.direction ?? notation[diagram.type].direction;
   const diagramRules = orderedDiagramRules(diagram);
   const elementRules = diagramRules.filter(rule => rule.selector.target === 'element');
@@ -372,6 +376,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
   const widthEnvironment = widthRules.length ? { ...diagram,styleRules:widthRules } : undefined;
   const inlineWidths = widthRules.length ? new Map(authored.nodes.map(node=>[node.id,node.style?.minimumWidth])) : undefined;
   const measureNode = (node: DiagramNode) => {
+    if (flow.anchors.has(node.id)) return { node, width: 2, height: 2, headerHeight: 0, header: [], compartments: [] };
     if (widthEnvironment) {
       const inline = inlineWidths?.get(node.id);
       const notation = nodeNotation(node);

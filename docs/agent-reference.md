@@ -1202,6 +1202,10 @@ initial vertex, and on the destination side it selects its final vertex.
 Use `trigger [guard] / effect` as the transition's caption. Try the
 [compact locker state machine](../examples/state.ink).
 
+[Empty workflow positions](workflow-anchors.md) use `flowAnchors` in JSON or
+`.flowAnchor(id, options)` in builders. Use authored node and anchor IDs to
+express placement order. Workflow edges still connect the real vertices.
+
 ## Interaction Overview
 
 Use `type: "interaction-overview"` with `interaction` nodes to reference

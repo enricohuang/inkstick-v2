@@ -677,6 +677,17 @@ export type GraphLayoutOptions = z.infer<typeof GraphLayoutOptionsSchema>;
 export const LayoutGroupSchema = z.strictObject({ members: z.array(id).max(8000) }).meta({ id: 'LayoutGroup' });
 export type LayoutGroup = z.infer<typeof LayoutGroupSchema>;
 
+/**
+ * An invisible position in a workflow view. UML 2.5.1 §§15.2.3.2–15.2.3.3
+ * assigns execution order to ActivityEdges between ActivityNodes. The
+ * references here constrain the drawing and carry no token semantics.
+ * https://www.omg.org/spec/UML/2.5.1/PDF
+ */
+export const FlowAnchorSchema = z.strictObject({
+  id, parent: id.optional(), after: z.array(id).min(1).max(8000).optional(), before: id.optional(),
+}).meta({ id: 'FlowAnchor' });
+export type FlowAnchor = z.infer<typeof FlowAnchorSchema>;
+
 export const GraphSchema = z.strictObject({
   ...common,
   type: z.enum(graphTypes),
@@ -689,6 +700,7 @@ export const GraphSchema = z.strictObject({
   spacing: z.number().min(24).max(300).default(64),
   layoutOptions: GraphLayoutOptionsSchema.optional(),
   layoutGroups: z.array(LayoutGroupSchema).min(1).max(1000).optional(),
+  flowAnchors: z.array(FlowAnchorSchema).min(1).max(1000).optional(),
   swimlanes: z.array(id).min(1).optional(),
   namespaceLayout: z.enum(['nested', 'compact']).optional(),
   namespaceDisplaySeparator: z.string().min(1).max(64).regex(/^[^\r\n]*$/, 'A namespace caption joiner must fit on one line.').optional(),

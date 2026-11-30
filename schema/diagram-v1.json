@@ -2281,6 +2281,14 @@
             "$ref": "#/$defs/LayoutGroup"
           }
         },
+        "flowAnchors": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FlowAnchor"
+          }
+        },
         "swimlanes": {
           "minItems": 1,
           "type": "array",
@@ -12120,6 +12128,36 @@
       },
       "required": [
         "members"
+      ],
+      "additionalProperties": false
+    },
+    "FlowAnchor": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        },
+        "parent": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        },
+        "after": {
+          "minItems": 1,
+          "maxItems": 8000,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+          }
+        },
+        "before": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        }
+      },
+      "required": [
+        "id"
       ],
       "additionalProperties": false
     },

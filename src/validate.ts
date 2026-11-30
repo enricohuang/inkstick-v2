@@ -1,3 +1,4 @@
+import { flowAnchorDiagnostics } from './flow-anchors.js';
 import { partiallyOverlap } from './layout-groups.js';
 import { stateBoundaryOwners, stateSymbol, stateSymbolDefinitions } from './state-symbols.js';
 import { mixedClassifierKinds, mixedStateKinds, mixedViewNotation } from './mixed-views.js';
@@ -140,8 +141,8 @@ export function validateModel(input: unknown): ValidationResult {
   if (diagram.diagnosticView && (diagram.type !== 'class' || !diagram.emptyView))
     add('diagnostic-view-content', 'diagnosticView', 'A diagnostic view requires an empty Class presentation.',
       'Use type: class, emptyView: true, nodes: [] and edges: [].');
-  if (diagram.emptyView && (diagram.nodes.length || diagram.edges.length || diagram.layoutGroups))
-    add('empty-view-content', 'emptyView', 'An empty graph view cannot contain nodes, relationships or layout groups.',
+  if (diagram.emptyView && (diagram.nodes.length || diagram.edges.length || diagram.layoutGroups || diagram.flowAnchors))
+    add('empty-view-content', 'emptyView', 'An empty graph view cannot contain nodes, relationships or layout positions.',
       'Remove emptyView when authoring graph content.');
   if (diagram.mixedView && diagram.type !== 'class' && diagram.type !== 'object')
     add('mixed-view-owner', 'mixedView', 'Mixed structural composition requires a Class or Object view.');
@@ -410,6 +411,8 @@ export function validateModel(input: unknown): ValidationResult {
       add('state-region-layout', `nodes.${index}.regionLayout`, 'An arranged state frame requires direct Region children.');
     }
   }
+
+  diagnostics.push(...flowAnchorDiagnostics(diagram, nodes, canContainGraphNode));
 
   const affinities = diagram.layoutGroups?.map(group => new Set(group.members));
   diagram.layoutGroups?.forEach((group, index) => {

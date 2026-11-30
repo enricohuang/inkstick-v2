@@ -38,6 +38,7 @@ structural sheet orientation, bundled Graphviz, and the [host-supplied Smetana](
 [Inline relationship captions](inline-edge-captions.md) place measured text in a connector.
 [Relationship rank controls](edge-ranking.md) keep visible return arrows independent of node ranking.
 [Invisible layout groups](layout-groups.md) keep existing graph nodes close while preserving their owners.
+[Empty workflow positions](workflow-anchors.md) provide semantic-free placement in Activity, Interaction Overview and Flowchart.
 [Balanced compact-interface captions](interface-caption-space.md) reserve upper clearance around measured glyphs.
 [Graphviz installation views](diagnostic-views.md) render a live check of the bundled or configured provider.
 
