@@ -7,6 +7,7 @@ export { stateBoundaryOwners, stateNotations, stateSymbol, stateSymbolDefinition
 export { classifierNotations, classifierNotationDefinitions, classifierViewNotation, type ClassifierNotation } from './classifier-notations.js';
 export { classifierSymbols, nodeNotations, nodeNotation, type ClassifierSymbol, type NodeNotation } from './classifier-symbols.js';
 export * from './model.js';
+export { actionTypes, activityViewShape, type ActionType, type ActivityGlyph } from './activity-shapes.js';
 export { NodeNameIndex, nodeQualifiedName } from './names.js';
 export { nodeStereotypes, nodeStereotypeLabels } from './stereotypes.js';
 export { descriptionShapeDefinitions, descriptionShapes, type DescriptionShapeDefinition } from './description-shapes.js';

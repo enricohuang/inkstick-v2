@@ -114,3 +114,34 @@ export function routeOrthogonal(start: Point, end: Point, obstacles: Rectangle[]
   }
   return undefined;
 }
+
+/** Replace a provider's endpoint on a measured caption unit with a
+ * contact on the visible body. Retain the rest of the provider route. */
+export function rejoinNodeBody(points: readonly Point[], body: Rectangle, obstacles: readonly Rectangle[]): Point[] | undefined {
+  const contains = (point: Point, box: Rectangle) => point.x >= box.x - 1e-6 && point.y >= box.y - 1e-6 &&
+    point.x <= box.x + box.width + 1e-6 && point.y <= box.y + box.height + 1e-6;
+  if (points.length < 2 || contains(points[0]!, body)) return;
+  const clearance = obstacles.map(box => expanded(box, 4));
+  const joinIndex = points.findIndex((point, index) => index > 0 && !clearance.some(box => contains(point, box)));
+  if (joinIndex < 0) return;
+
+  const join = points[joinIndex]!;
+  const { x, y, width, height } = body;
+  const center = { x: x + width / 2, y: y + height / 2 };
+  const faces = [
+    { axis: 'x' as const, coordinate: x, step: -1 },
+    { axis: 'x' as const, coordinate: x + width, step: 1 },
+    { axis: 'y' as const, coordinate: y, step: -1 },
+    { axis: 'y' as const, coordinate: y + height, step: 1 },
+  ].map(({ axis, coordinate, step }) => {
+    const start = { ...center, [axis]: coordinate };
+    return { start, approach: { ...start, [axis]: coordinate + step * 4 },
+      distance: Math.hypot(join.x - start.x, join.y - start.y) };
+  }).sort((a, b) => a.distance - b.distance);
+
+  const blocked = [...clearance, expanded(body, 1)];
+  for (const { start, approach } of faces) {
+    const route = routeOrthogonal(approach, join, blocked);
+    if (route) return simplifyRoute([start, ...route, ...points.slice(joinIndex + 1)]);
+  }
+}

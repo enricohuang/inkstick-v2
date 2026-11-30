@@ -387,6 +387,15 @@ export function validateModel(input: unknown): ValidationResult {
         add('note-shape', 'nodes.' + index + '.noteShape', 'A callout requires a non-floating attachment or one annotation to a whole non-note element.',
           'Use folded notes for floating notes, multiple connections or note-to-note paths.');
     }
+    if (node.actionType && (node.kind !== 'action' || !['activity', 'interaction-overview'].includes(diagram.type)))
+      add('action-type-owner', `nodes.${index}.actionType`, 'A UML action specialization requires an activity Action.',
+        'Use a workflow action to select an event or signal operation.');
+    if (node.objectNodeNotation && node.kind !== 'object-node')
+      add('object-node-notation-owner', `nodes.${index}.objectNodeNotation`, 'Signal object notation requires a UML ObjectNode.');
+    if ((node.actionType || node.kind === 'object-node') &&
+      (node.attributes.length || node.operations.length || node.body.length || node.memberCompartments || node.templateParameters))
+      add('activity-shape-body', `nodes.${index}`, 'Activity symbols do not have classifier member compartments or template signatures.',
+        'Put the activity text in label and constraints.');
     if (node.outgoingLabel && (node.kind !== 'decision' || !['activity', 'flowchart', 'interaction-overview'].includes(diagram.type)))
       add('outgoing-label-owner', `nodes.${index}.outgoingLabel`, 'An outgoing branch label requires a workflow decision.',
         'Use outgoingLabel for an unconnected branch and edge captions on connected branches.');

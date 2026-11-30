@@ -1,3 +1,4 @@
+import { actionTypes } from './activity-shapes.js';
 import { graphLayoutEngines } from './layout-engines.js';
 import { z } from 'zod';
 import { maxStyleRules } from './style-limits.js';
@@ -183,6 +184,8 @@ export const NodeSchema = z.strictObject({
   label: text.optional(),
   outgoingLabel: text.regex(/\S/, 'An outgoing label cannot be blank.').optional(),
   outgoingLabelStyle: z.lazy(() => TextStyleSchema).optional(),
+  actionType: z.enum(actionTypes).optional(),
+  objectNodeNotation: z.literal('signal').optional(),
   noteShape: GraphNoteShapeSchema.optional(),
   attachment: NoteAttachmentSchema.optional(),
   tags: z.array(tagName).min(1).optional(),

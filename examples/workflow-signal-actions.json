@@ -1,0 +1,20 @@
+{
+  "type": "activity",
+  "title": "Request a dispatch confirmation",
+  "seed": 173,
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "notify", "kind": "action", "label": "Send dispatch notice", "actionType": "send-signal", "style": { "background": "#d3ebe9", "fill": "hachure" } },
+    { "id": "accept", "kind": "action", "label": "Accept confirmation", "actionType": "accept-event" },
+    { "id": "payload", "kind": "object-node", "label": "confirmation: DispatchReceipt", "objectNodeNotation": "signal" },
+    { "id": "wait", "kind": "action", "label": "Wait for the signed record", "actionType": "accept-time-event" },
+    { "id": "finish", "kind": "final" }
+  ],
+  "edges": [
+    { "from": "start", "to": "notify", "kind": "control-flow" },
+    { "from": "notify", "to": "accept", "kind": "control-flow" },
+    { "id": "receipt", "from": "accept", "to": "payload", "kind": "object-flow" },
+    { "id": "archive", "from": "payload", "to": "wait", "kind": "object-flow" },
+    { "from": "wait", "to": "finish", "kind": "control-flow" }
+  ]
+}

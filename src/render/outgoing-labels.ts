@@ -1,8 +1,7 @@
 import type { DiagramNode, Direction, GraphDiagram, TextStyle } from '../model.js';
 import { resolveStyle } from '../styles.js';
 import type { GraphLayout, PlacedNode } from './graph.js';
-import type { Point } from './canvas.js';
-import { expanded, routeOrthogonal, simplifyRoute, type Rectangle } from './orthogonal-routing.js';
+import { rejoinNodeBody, type Rectangle } from './orthogonal-routing.js';
 import { measureStyledCaption, styledCaptionExtent, type StyledCaptionRow } from './styled-caption.js';
 import type { TextMetrics } from './text.js';
 
@@ -72,47 +71,16 @@ export function placeOutgoingLabels(nodes: GraphLayout['nodes'], edges: GraphLay
   if (!positioned.size) return [];
 
   const captions = [...positioned.values()].map(({ caption }) => caption);
-  const clearance = captions.map(caption => expanded(caption, 4));
-  const inside = (point: Point, box: Rectangle) => point.x >= box.x - 1e-6 && point.y >= box.y - 1e-6 &&
-    point.x <= box.x + box.width + 1e-6 && point.y <= box.y + box.height + 1e-6;
-
-  // A provider can attach on the far edge of the reserved unit. Rejoin
-  // the route beyond the caption's footprint, then let polygon reception
-  // trim the local path against the decision glyph.
+  // The measured edge index stays unchanged when its endpoint moves
+  // from the transparent caption unit to its real decision body.
   for (const placed of edges) {
-    if (placed.points.length < 2) continue;
     const { from, to } = placed.edge;
     const reconnect = (owner: string, reversed: boolean) => {
       const position = positioned.get(owner);
       if (!position) return;
       const points = reversed ? placed.points.slice().reverse() : placed.points;
-      const { node } = position;
-      if (inside(points[0]!, node)) return;
-      const joinIndex = points.findIndex((point, index) => index > 0 && !clearance.some(box => inside(point, box)));
-      if (joinIndex < 0) return;
-      const join = points[joinIndex]!;
-      const center = { x: node.x + node.width / 2, y: node.y + node.height / 2 };
-      const faces = [
-        { axis: 'x' as const, coordinate: node.x, step: -1 },
-        { axis: 'x' as const, coordinate: node.x + node.width, step: 1 },
-        { axis: 'y' as const, coordinate: node.y, step: -1 },
-        { axis: 'y' as const, coordinate: node.y + node.height, step: 1 },
-      ];
-      const distances = faces.map(({ axis, coordinate }) => Math.hypot(
-        join.x - (axis === 'x' ? coordinate : center.x),
-        join.y - (axis === 'y' ? coordinate : center.y),
-      ));
-      const nearest = faces.map((face, index) => ({ ...face, distance: distances[index]! }))
-        .sort((a, b) => a.distance - b.distance);
-      for (const { axis, coordinate, step } of nearest) {
-        const start = { ...center, [axis]: coordinate };
-        const approach = { ...start, [axis]: coordinate + step * 4 };
-        const route = routeOrthogonal(approach, join, [...clearance, expanded(node, 1)]);
-        if (!route) continue;
-        const joined = simplifyRoute([start, ...route, ...points.slice(joinIndex + 1)]);
-        placed.points = reversed ? joined.reverse() : joined;
-        return;
-      }
+      const lead = rejoinNodeBody(points, position.node, captions);
+      if (lead) placed.points = reversed ? lead.reverse() : lead;
     };
     reconnect(from, false);
     reconnect(to, true);

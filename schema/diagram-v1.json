@@ -560,6 +560,18 @@
               "outgoingLabelStyle": {
                 "$ref": "#/$defs/TextStyle"
               },
+              "actionType": {
+                "type": "string",
+                "enum": [
+                  "send-signal",
+                  "accept-event",
+                  "accept-time-event"
+                ]
+              },
+              "objectNodeNotation": {
+                "type": "string",
+                "const": "signal"
+              },
               "noteShape": {
                 "type": "string",
                 "enum": [

@@ -40,6 +40,8 @@ export function activityDiagnostics(d: GraphDiagram, policy: ActivityPolicy): Di
   d.nodes.forEach((n,i) => {
     const path = `nodes.${i}`, ins = incoming.get(n.id) ?? [], outs = outgoing.get(n.id) ?? [];
     if (n.kind === 'action') {
+      if (n.actionType) add('uml-version-feature', `${path}.actionType`, `UML ${d.umlVersion} does not use UML 2 Action specializations.`,
+        'Supply an opaque legacy entry-action caption.');
       if (!n.label?.trim()) add('activity-entry-action',`${path}.label`,'A legacy ActionState needs a nonempty entry-action caption.','Describe the atomic action in label; blank view positions require a modern profile or a flowchart.');
       if (n.body.length || n.attributes.length || n.operations.length) add('activity-action-compartment',path,'A legacy ActionState cannot carry state behaviors or classifier members.','Put its entry action in label and explanatory prose in a note; exit/do/internal behaviors are not ActionState actions.');
     }

@@ -1,3 +1,5 @@
+import { activityViewShape } from '../activity-shapes.js';
+import { drawActivityGlyph, fitActivityGlyph } from './activity-glyphs.js';
 import type { DiagramNode, Direction } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { drawSmallStateSymbol, fitSmallStateSymbol, smallStateSymbols, stateConnectionPoint } from './state-pseudostates.js';
@@ -38,6 +40,12 @@ export function measureWorkflow(
   if (boundaries.has(node.kind)) {
     const size = node.kind === 'initial' ? 24 : 32;
     return { node, header: [], width: size, height: size, headerHeight: size, compartments: [] };
+  }
+  const shape = activityViewShape(node);
+  if (shape === 'time-event') {
+    const headerHeight = header.length * LINE_HEIGHT + 10;
+    return { node, header, width: Math.max(50, ...header.map(row => text.measure(row.text) + 24)),
+      height: headerHeight + 38, headerHeight, compartments: [] };
   }
   const lines = header.map(row => row.text);
   const labelWidth = Math.max(...lines.map(line => text.measure(line, inside(node) ? 15 : undefined)), 0);
@@ -92,10 +100,12 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode): void {
       drawActivityBoundary(canvas, node);
       return;
     }
-    if (kind === 'process' || kind === 'object-node') canvas.rectangle(x, y, width, height, id);
+    const shape = activityViewShape(node.node);
+    if (shape && shape !== 'object') drawActivityGlyph(canvas, node, shape);
+    else if (kind === 'process' || kind === 'object-node') canvas.rectangle(x, y, width, height, id);
     else if (kind === 'terminator' || kind === 'action') canvas.roundedRectangle(x, y, width, height, cornerRadius(node), id);
     else canvas.outline(corners(node), id);
-    const top = y + (height - node.header.length * LINE_HEIGHT) / 2;
+    const top = shape === 'time-event' ? y + 5 : y + (height - node.header.length * LINE_HEIGHT) / 2;
     node.header.forEach(({ text }, index) => canvas.text(text, x + width / 2, top + index * LINE_HEIGHT, inside(node.node) ? 15 : undefined));
   }, node.node.link, node);
 }
@@ -114,12 +124,18 @@ function drawActivityBoundary(canvas: DrawingSurface, { node, x, y, width, heigh
 }
 
 export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const shapes = new Map(nodes.filter(({ node }) => rounded(node) || predicate(node) || node.kind === 'input-output' || smallStateSymbols.has(node.kind))
+  const shapes = new Map(nodes.filter(({ node }) => activityViewShape(node) || rounded(node) || predicate(node) || node.kind === 'input-output' || smallStateSymbols.has(node.kind))
     .map(node => [node.node.id, node]));
   if (!shapes.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {
     const node = shapes.get(edge[end]);
     if (!node || points.length < 2) continue;
+    const shape = activityViewShape(node.node);
+    if (shape && shape !== 'object') {
+      fitActivityGlyph(node, points, end === 'from', shape);
+      continue;
+    }
+    if (shape === 'object') continue;
     if (smallStateSymbols.has(node.node.kind)) {
       fitSmallStateSymbol(node, points, end);
       continue;
