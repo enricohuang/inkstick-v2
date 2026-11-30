@@ -37,7 +37,8 @@ function graphStyles(diagram: GraphDiagram) {
     };
   });
   const edges = diagram.edges.map(edge => {
-    const style = resolveStyle(diagram, { target: 'edge', id: edge.id, kind: edge.kind, styleClasses: edge.styleClasses,
+    const style = resolveStyle(diagram, { target: 'edge', id: edge.id, kind: edge.kind,
+      labelPlacement: edge.labelPlacement, styleClasses: edge.styleClasses,
       stereotype: edge.styleClasses, stereotypeOrder: edge.styleClasses }, edge.style);
     if (!style) return edge;
     const { background, fill, minimumWidth, ...stroke } = style;

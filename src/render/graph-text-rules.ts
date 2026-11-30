@@ -63,11 +63,13 @@ export function styleGraphElement(node: DiagramNode, rules: readonly StyleRule[]
 
 /** PlantUML “Style (or CSS like style)”, Arrow and user-defined
  * targets. Project reusable appearance before placing name labels.
- * An edge's presentation classes do not change either UML end.
+ * Placement rules apply here before caption measurement. An edge's
+ * presentation class and caption placement leave its UML ends intact.
  * https://plantuml.com/style-evolution */
 export function styleRelationship(edge: DiagramEdge, rules: readonly StyleRule[]): DiagramEdge {
   const selected = matchingStyleRules(rules, {
-    id: edge.id, kind: edge.kind, stereotypes: edge.styleClasses, styleClasses: edge.styleClasses,
+    id: edge.id, kind: edge.kind, labelPlacement: edge.labelPlacement,
+    stereotypes: edge.styleClasses, styleClasses: edge.styleClasses,
   });
   if (!selected.length) return edge;
   const paints = selected.map(({ style }) => {

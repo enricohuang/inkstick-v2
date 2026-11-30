@@ -4,6 +4,7 @@ export const styleSpecificity = (selector: StyleSelector): number =>
   (selector.id === undefined ? 0 : 1_000) + (selector.stereotype === undefined && selector.styleClass === undefined ? 0 : 100)
   + (selector.cascade === 'source-order' ? 0 : (selector.kind === undefined ? 0 : 10)
     + (selector.notation === undefined ? 0 : 10) + (selector.descriptionShape === undefined ? 0 : 10)
+    + ('labelPlacement' in selector && selector.labelPlacement !== undefined ? 10 : 0)
     + (selector.target === 'element' ? 0 : 1));
 
 interface StyleSubject {
@@ -23,7 +24,8 @@ export function matchingStyleRules(rules: readonly StyleRule[], subject: StyleSu
   const ranks = new Map<StyleRule, number>();
   const matching = rules.filter(rule => {
     const selector: StyleSelector = rule.selector;
-    // Graph captions currently use the adjacent relationship-label route.
+    // Omitted placement selects the ordinary adjacent caption. Its
+    // presentation selector never changes the relationship's semantics.
     const placement = 'labelPlacement' in rule.selector ? rule.selector.labelPlacement : undefined;
     if (placement !== undefined && placement !== labelPlacement) return false;
     if (selector.id !== undefined && selector.id !== id

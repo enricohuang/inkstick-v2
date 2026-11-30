@@ -1,0 +1,19 @@
+{
+  "type": "state",
+  "direction": "right",
+  "layoutOptions": { "rankSpacing": 180 },
+  "nodes": [
+    { "id": "Draft", "kind": "state" },
+    { "id": "Checking", "kind": "state" },
+    { "id": "Filed", "kind": "state" }
+  ],
+  "edges": [
+    { "id": "Submit", "from": "Draft", "to": "Checking", "kind": "transition", "trigger": "submit", "labelPlacement": "node" },
+    { "id": "Accept", "from": "Checking", "to": "Filed", "kind": "transition", "trigger": "accept" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "edge", "labelPlacement": "node" }, "style": { "text": { "size": 21, "color": "navy" } } },
+    { "selector": { "target": "edge", "labelPlacement": "adjacent" }, "style": { "text": { "size": 16, "color": "darkgreen" } } },
+    { "selector": { "target": "edge" }, "style": { "text": { "size": 14, "color": "maroon" }, "color": "slategray" } }
+  ]
+}

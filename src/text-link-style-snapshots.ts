@@ -1,10 +1,10 @@
 import { withSourceContext, type Diagnostic } from './diagnostics.js';
-import type { DiagramType, StyleRule, StyleSelector } from './model.js';
+import type { DiagramEdge, DiagramType, StyleRule, StyleSelector } from './model.js';
 import { matchingStyleRules, styleSpecificity } from './style-matching.js';
 import { mergeStyles } from './style-merge.js';
 import type { SourceMap } from './text-source.js';
 
-type LinkRow = { link: { id?: string; kind?: string; styleClasses?: readonly string[] }; path: string };
+type LinkRow = { link: { id?: string; kind?: string; styleClasses?: readonly string[]; labelPlacement?: DiagramEdge['labelPlacement'] }; path: string };
 type LinkScope = { diagram: DiagramType; target: 'edge' | 'message'; ownerIds: readonly string[] };
 
 type LinkSelector = Extract<StyleRule['selector'], { target: 'edge' | 'message' | 'element' }>;
@@ -66,7 +66,8 @@ export function lowerLinkStyleSnapshots(
     chosen.push(link.id);
     const available = eligible.filter(entry => (entry.location?.line ?? 1) <= origin.line).map(entry => entry.rule);
     const selected = matchingStyleRules(available, {
-      id: link.id, kind: link.kind ?? 'sync', stereotypes: link.styleClasses, styleClasses: link.styleClasses,
+      id: link.id, kind: link.kind ?? 'sync', labelPlacement: link.labelPlacement,
+      stereotypes: link.styleClasses, styleClasses: link.styleClasses,
     });
     const style = mergeStyles(selected.map(rule => rule.style));
     if (style) {

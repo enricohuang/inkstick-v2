@@ -48,6 +48,12 @@ text. State triggers, guards and effects remain in their canonical
 fields. Omit `labelPlacement` or use `"adjacent"` to put the text beside
 its relationship.
 
+An edge style selector can include `labelPlacement: "node"` or
+`labelPlacement: "adjacent"`. Omitted placement matches the adjacent
+selector. Explicit `style.text` on an edge takes precedence over its rules.
+Run `npm run examples -- styled-inline-edge-captions` for
+[different lettering on the two placements](../examples/styled-inline-edge-captions.json).
+
 Run `npm run examples -- canonical-inline-edge-captions` for the
 [review transition example](../examples/canonical-inline-edge-captions.json).
 
