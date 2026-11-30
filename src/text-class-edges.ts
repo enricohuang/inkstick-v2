@@ -7,7 +7,10 @@ const middleMarker = String.raw`(?:\(0\)|\(0|0\)|0)`;
 const rightMarker = String.raw`(?:${rightHead}|\(0|\(|0)`;
 const shaftToken = '[-.=~]+';
 const options = String.raw`\[[^\[\]]*\]`;
-const paintedRun = `${shaftToken}${options}${shaftToken}`;
+// PlantUML Class, “Bracketed relations (linking or arrow) style”.
+// Paint can follow the last shaft character before the end marker.
+// https://plantuml.com/class-diagram
+const paintedRun = `${shaftToken}${options}(?:${shaftToken})?`;
 // PlantUML Deployment, “Type of '0' arrow or circle arrow”. The
 // middle marker separates two shaft runs. One bracket group can belong
 // to either run or touch the marker. Count only the shaft characters.

@@ -8,7 +8,7 @@ import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode, GraphDiagram, GraphType, Hyperlink, NodeKind, ViewOptions, ViewSelector } from './model.js';
+import type { DiagramEdge, DiagramNode, Direction, GraphDiagram, GraphType, Hyperlink, NodeKind, ViewOptions, ViewSelector } from './model.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { classifierNotationDefinitions, classifierNotations, type ClassifierNotation } from './classifier-notations.js';
 import { opensClassifierMembers, reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
@@ -719,6 +719,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean;
     arrowLocation: SourceLocation;
     readerSolid?: boolean;
+    decorated?: boolean;
+    placement?: Direction;
     stateCaption?: { value: string; location: SourceLocation };
   }>();
   const views: LocatedViewRule[] = [];
@@ -1046,7 +1048,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const { alias, caption, captionAt, rows, stereotype, link, background, end } = standalone;
       const id = scopedDeclarationId(alias.value, alias.value);
       const prior = ids.get(id);
-      if (prior !== undefined && declaredNodes.has(prior) && nodes[prior]!.kind !== 'note')
+      if (prior !== undefined && nodes[prior]!.kind !== 'note')
         return fail('This declaration cannot replace the earlier classifier identity of "' + alias.value + '".',
           'Use a distinct note alias.', { location: alias.at });
       const repeated = prior !== undefined && declaredNodes.has(prior);
@@ -2189,7 +2191,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const placement = parsedRelation.placement;
       const explicitDirection = packageView && parsedRelation.reverse && placement ? oppositeDirection[placement] : placement;
       structuralViews.set(edges.length, {
-        arrow: parsedRelation.shape, parsed: parsedRelation, reverse, arrowLocation,
+        arrow: parsedRelation.shape, parsed: parsedRelation, reverse, arrowLocation, placement,
+        ...(Boolean(arrowOptions || suffixPaint || relationshipUrl || classes || caption || captions.length) && { decorated: true }),
         ...(line === 'solid' && arrowOptions?.paint.line === undefined && suffixPaint?.style.line === undefined && { readerSolid: true }),
         ...(kind === 'transition' && fields.label !== undefined && labelAt && { stateCaption: { value: fields.label, location: labelAt } }),
       });
@@ -2395,6 +2398,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const opaqueDescription = (node: DiagramNode) => node.kind === 'group' || node.descriptionShape === 'interface' ||
     peopleContours && type !== 'use-case' && node.descriptionShape !== undefined &&
       (node.kind === 'actor' || node.kind === 'usecase');
+  const noteIncidence = new Map(nodes.filter(node => node.kind === 'note').map(node => [node.id, 0]));
+  if (noteIncidence.size) for (const edge of edges) {
+    for (const endpoint of new Set([edge.from, edge.to])) {
+      const count = noteIncidence.get(endpoint);
+      if (count !== undefined) noteIncidence.set(endpoint, count + 1);
+    }
+  }
+  const calloutRelations = new Set<number>();
   for (const [index, edge] of edges.entries()) {
     edge.from = portEndpoint(edge.from);
     edge.to = portEndpoint(edge.to);
@@ -2402,6 +2413,65 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const to = endpointOwner(edge.to)!;
     const kind = edge.kind;
     const viewRelation = structuralViews.get(index);
+    if (viewRelation && (from.kind === 'note' || to.kind === 'note')) {
+      const key = 'edges.' + index;
+      const at = viewRelation.arrowLocation;
+      const view = graphicalRelationship(viewRelation.arrow, viewRelation.parsed);
+      if (type === 'state' && (!view.navigation || viewRelation.parsed.dotted)) return {
+        ok: false, diagnostics: [withSourceContext({ severity: 'error', code: 'text-syntax', path: '$', location: at,
+          message: view.navigation ? 'State annotation and data connections use the directed solid-arrow grammar.'
+            : 'State transitions require a directed arrow.',
+          hint: 'Use --> or <-- to connect a named State note to a vertex.' }, lines)],
+      };
+      if (viewRelation.reverse) {
+        [edge.from, edge.to] = [edge.to, edge.from];
+        [sourceMap[key + '.from'], sourceMap[key + '.to']] = [sourceMap[key + '.to']!, sourceMap[key + '.from']!];
+        const captions = endCaptions.get(index);
+        if (captions) endCaptions.set(index, captions.map(item => ({ ...item, end: item.end === 'source' ? 'target' : 'source' })));
+      }
+      if (edge.layout?.priority === 'normal') edge.layout.direction = edge.from === edge.to ? 'right' : view.direction;
+      else if (edge.layout && viewRelation.placement) edge.layout.direction = viewRelation.parsed.reverse
+        ? oppositeDirection[viewRelation.placement] : viewRelation.placement;
+      // PlantUML Class, “Notes and stereotypes”. Classify only after
+      // both written identities and the number of tethers are known.
+      // A native single-target note keeps a pointer. The written arrow's
+      // semantic direction, markers and captions do not become UML roles.
+      // https://plantuml.com/class-diagram
+      const note = from.kind === 'note' ? from : to;
+      const singleTarget = (from.kind === 'note') !== (to.kind === 'note') &&
+        !edge.from.includes('.') && !edge.to.includes('.') && noteIncidence.get(note.id) === 1;
+      if (singleTarget) {
+        note.noteShape = 'callout';
+        const location = sourceMap['nodes.' + ids.get(note.id) + '.kind'];
+        sourceMap['nodes.' + ids.get(note.id) + '.noteShape'] = location ?? at;
+        const { id, from, to, layout } = edge;
+        edges[index] = { ...(id && { id }), from, to, kind: 'annotation', layout };
+        endCaptions.delete(index);
+        calloutRelations.add(index);
+        if (viewRelation.decorated || viewRelation.stateCaption || view.navigation || view.endNotation || view.interfaces)
+          diagnostics.push(withSourceContext({
+            severity: 'warning', code: 'text-note-connection-noop', path: key, location: sourceMap[key + '.label'] ?? at,
+            message: 'A single named-note connection becomes a callout; its heads, caption and arrow paint have no native displayed effect.',
+            hint: 'Use canonical annotations to assign a styled tether or connect the note to multiple elements.',
+          }, lines));
+      } else {
+        edge.kind = 'annotation';
+        const stateCaption = viewRelation.stateCaption;
+        if (stateCaption) edge.label = readInlineDisplay(stateCaption.value, stateCaption.location).text;
+        delete edge.guard;
+        delete edge.effect;
+        delete edge.trigger;
+        delete edge.interfaces;
+        edge.style = { line: view.line ?? 'solid', ...edge.style };
+        sourceMap[key + '.style.line'] ??= at;
+        if (view.navigation) edge.navigation = view.navigation;
+        else delete edge.navigation;
+        if (view.endNotation) edge.endNotation = view.endNotation;
+        else delete edge.endNotation;
+      }
+      sourceMap[key + '.kind'] = at;
+      continue;
+    }
     const stateViewConnection = kind === 'transition' && (stateStencil(from) || stateStencil(to));
     const descriptionConnection = kind !== 'transition' && (opaqueDescription(from) || opaqueDescription(to));
     const packageConnection = structuralViewKinds.has(kind) && (from.kind === 'package' || to.kind === 'package');
@@ -2488,6 +2558,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edge.kind = 'link';
     }
   }
+  if (calloutRelations.size) for (const field of Object.keys(sourceMap)) {
+    const edgeField = /^edges\.(\d+)\.([^.]*)/.exec(field);
+    if (edgeField && calloutRelations.has(Number(edgeField[1])) && !['from', 'to', 'kind', 'layout'].includes(edgeField[2]!))
+      delete sourceMap[field];
+  }
   if (flatPackages.length) {
     const { index, location } = flatPackages[0]!;
     const hasConnection = edges.some(edge => endpointOwner(edge.from) === nodes[index] || endpointOwner(edge.to) === nodes[index]);
@@ -2528,7 +2603,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // Classify the captions after any Instance link lowering so a
     // displayed inheritance name keeps its own role.
     // https://plantuml.com/class-diagram#label-on-relations
-    const displayOnly = ['view-connection', 'dependency', 'realization', 'generalization'].includes(edge.linkNotation ?? edge.kind) ||
+    const displayOnly = ['annotation', 'view-connection', 'dependency', 'realization', 'generalization'].includes(edge.linkNotation ?? edge.kind) ||
       edge.endNotation?.source === 'generalization' || edge.endNotation?.target === 'generalization' ||
       (type === 'package' && (endpointOwner(edge.from)?.kind === 'package' || endpointOwner(edge.to)?.kind === 'package'));
     for (const { end, caption } of captions) assignStructuralEndCaption(edge, end, caption, displayOnly, `edges.${index}`, sourceMap);

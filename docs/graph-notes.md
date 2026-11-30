@@ -94,3 +94,10 @@ where the tether leaves it. The tether continues from the pointer tip.
 
 Run `npm run examples -- graph-note-callouts` for the
 [callout example](../examples/graph-note-callouts.json).
+
+In compact Class source, connect the alias to an element with `Audit .. Receipt`.
+A single connection to a whole element selects a callout. When the note has
+several targets, each connection is drawn as a separate annotation tether.
+
+Run `npm run examples -- source-graph-note-tethers` for a [source sheet](../examples/source-graph-note-tethers.ink)
+with both forms.
