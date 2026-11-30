@@ -78,3 +78,15 @@ npm run examples -- sequence-box-padding
 ```
 
 [Pickup and archive with extra box clearance](../examples/sequence-box-padding.json) · [PlantUML Sequence, Changing padding](https://plantuml.com/sequence-diagram)
+
+In compact source, declare `skinparam BoxPadding 18` to set this
+gap clearance for the whole Sequence. An unsigned decimal such as
+`2.5` is valid, and the last global setting applies. Use `0` to
+clear the added space. The source reports a warning when there are
+no participant boxes to space.
+
+```sh
+npm run examples -- sequence-box-padding-source
+```
+
+[Compact BoxPadding example](../examples/sequence-box-padding-source.ink)

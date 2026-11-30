@@ -1819,6 +1819,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       hint: 'Add end box to make the membership boundary explicit.',
     }, lines));
   }
+  const boxBoundaryPadding = pageStyles.finishBoxBoundaryPadding(visibleBoxes.length > 0, diagnostics);
   const underline = pageStyles.participantUnderlineAt;
   if (underline) participants.forEach((participant, index) => {
     participant.headerUnderline = true;
@@ -1862,6 +1863,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(view && { view }),
     ...(visibleBoxes.length && { boxes: visibleBoxes }),
+    ...(boxBoundaryPadding !== undefined && { boxBoundaryPadding }),
     ...(umlVersion !== undefined && { umlVersion }),
     ...(numbering !== undefined && { numbering }),
     ...(groupCreole && { textFormat: 'creole' }),

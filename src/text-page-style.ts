@@ -51,7 +51,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|(?:sequence)?boxpadding|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -271,11 +271,30 @@ export class TextPageStyles {
   private graphNodes?: readonly DiagramNode[];
   private readonly swimlaneSizing: (SwimlaneSizingValue & { key: SwimlaneSizingKey })[] = [];
   private readonly arrowWidths: Record<'legacy' | 'css', ArrowWidthDeclaration[]> = { legacy: [], css: [] };
+  private boxPadding?: { value: number; at: SourceLocation };
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
     private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean; state?: boolean; classicActivity?: boolean } = {}) {
     this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
+  }
+
+  /** PlantUML Sequence, “Changing padding”. The last global value
+   * supplies both sides of each visible membership boundary.
+   * https://plantuml.com/sequence-diagram */
+  finishBoxBoundaryPadding(hasBoxes: boolean, diagnostics = this.diagnostics): number | undefined {
+    const setting = this.boxPadding;
+    if (setting === undefined) return;
+    if (!hasBoxes) {
+      diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-style-noop', path: '$', location: setting.at,
+        message: 'BoxPadding has no spacing effect without participant boxes in a Sequence diagram.',
+        hint: 'Use box and end box to group Sequence participants.',
+      }, this.lines));
+      return;
+    }
+    this.map.boxBoundaryPadding = setting.at;
+    return setting.value;
   }
 
   get participantUnderlineAt(): SourceLocation | undefined {
@@ -840,6 +859,26 @@ export class TextPageStyles {
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
+    if (key === 'sequenceboxpadding') {
+      this.warning('SequenceBoxPadding has no native effect.', location, 'Use unqualified skinparam BoxPadding.');
+      return true;
+    }
+    if (key === 'boxpadding') {
+      if (qualified) {
+        this.warning('Qualified BoxPadding has no native effect.', valueLocation, 'Use unqualified skinparam BoxPadding.');
+        return true;
+      }
+      const numeric = /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
+      if (numeric !== undefined && numeric > 2147483647) {
+        this.error = { ...this.syntax('BoxPadding exceeds the supported logical-distance range.', valueLocation,
+          'Use an unsigned scalar through 2147483647.'), code: 'text-unsupported' };
+        return true;
+      }
+      if (numeric === undefined) this.warning('BoxPadding uses the native zero fallback for this spelling.', valueLocation,
+        'Use an unsigned scalar such as 10 or 2.5.');
+      this.boxPadding = { value: numeric ?? 0, at: valueLocation };
+      return true;
+    }
     if (key === 'fixcirclelabeloverlapping') {
       if (qualified) this.warning('Qualified fixCircleLabelOverlapping has no native effect.', location,
         'Use the global property or canonical layoutOptions.balanceInterfaceLabels.');
@@ -1574,6 +1613,7 @@ export class TextPageStyles {
       message: 'stateDiagramEdgeLabelStyle has no native effect outside State diagrams.',
       hint: 'Use State source, or explicit canonical labelPlacement on another graph family.',
     }, this.lines));
+    if (type !== 'sequence') this.finishBoxBoundaryPadding(false);
     if (type !== 'sequence' && this.participantUnderline) {
       this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
         'Use Sequence source, or canonical Participant.headerUnderline for individual captions.');
@@ -1892,6 +1932,14 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    if (role === 'box' && field === 'padding') {
+      const before = this.lines[location.line - 1]!.slice(0, declarationColumn - 1);
+      const opening = before.lastIndexOf('{');
+      const column = opening >= 0 && !before.slice(opening + 1).trim() ? opening + 2 : declarationColumn;
+      this.warning('CSS Padding on a participant box has no native effect.', { ...location, column },
+        'Use skinparam BoxPadding to add clearance between boxes.');
+      return;
+    }
     if (this.compactSymbolCss(names, field, value, { ...location, column: declarationColumn })) return;
     if ((field === 'shadowing' || field === 'roundcorner' || field === 'diagonalcorner') &&
       this.classifierBoxCss(scopes, field, value, { ...location, column: declarationColumn })) return;
