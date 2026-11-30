@@ -12,27 +12,43 @@ import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-e
 
 type Family = 'activity' | 'flowchart';
 interface Slice { text: string; offset: number }
-interface Endpoint extends Slice { label: string; alias?: string; aliasOffset?: number }
+interface Endpoint extends Slice { label: string; alias?: string; aliasOffset?: number; nameIssue?: number }
 const boundary = /^\(\*(?:top)?\)$/i;
 const boundaryEvidence = /\(\*(?:top)?\)/i;
 const explicitFamily = /^diagram\s+(activity|flowchart)$/i;
 const sheetDirection = /^(left to right|top to bottom) direction$/i;
 const header = /^@(?:start|end)uml$/i;
 const simpleArrow = /^-+(?:[a-z]+-+)?>/i;
-const quotedEndpoint = /^("(?:[^"\\]|\\.)*")(?:\s+as\s+([a-z][a-z0-9_]*))?$/di;
-const bareEndpoint = /^[a-z0-9_][a-z0-9_ \t-]*$/i;
+const quotedEndpoint = /^("(?:[^"\\]|\\.)*")(?:\s+as\s+(.+))?$/diu;
+const bareEndpoint = /^[\p{L}\p{N}_][\p{L}\p{N}_ .,'\t-]*$/u;
+const classicName = /^[\p{L}\p{N}][\p{L}\p{N}_.]*$/u;
+const underscoreName = /^_[a-z0-9_]*$/i;
+const backendId = /^[a-z_][a-z0-9_]*$/i;
+const namePrefix = /^(?:[\p{L}\p{N}][\p{L}\p{N}_.]*|_[A-Za-z0-9_]*)/u;
+
+function nameIssue(value: string, start: number): number | undefined {
+  if (classicName.test(value) || underscoreName.test(value)) return;
+  const prefix = namePrefix.exec(value)?.[0].length ?? 0;
+  const remainder = value.slice(prefix);
+  return start + prefix + remainder.length - remainder.trimStart().length;
+}
 
 function slice(value: string, start: number, end = value.length): Slice {
   const raw = value.slice(start, end);
   return { text: raw.trim(), offset: start + raw.length - raw.trimStart().length };
 }
 
-function endpoint(token: Slice): Endpoint | undefined {
+function endpoint(token: Slice, side: 'source' | 'target' = 'target'): Endpoint | undefined {
   if (boundary.test(token.text)) return { ...token, label: '' };
   const quote = matchDisplaySyntax(quotedEndpoint, token.text);
-  if (quote) return { ...token, label: quote[1]!, alias: quote[2],
-    aliasOffset: quote.indices![2] && token.offset + quote.indices![2]![0] };
-  if (bareEndpoint.test(token.text)) return { ...token, label: token.text };
+  if (quote) {
+    const alias = quote[2];
+    const aliasOffset = quote.indices![2] && token.offset + quote.indices![2]![0];
+    return { ...token, label: quote[1]!, alias, aliasOffset,
+      nameIssue: alias === undefined ? undefined : nameIssue(alias, aliasOffset!) };
+  }
+  if (bareEndpoint.test(token.text)) return { ...token, label: token.text,
+    nameIssue: side === 'source' ? nameIssue(token.text, token.offset) : undefined };
 }
 
 /** PlantUML legacy Activity “Simple Action” and “Label on arrows”.
@@ -129,9 +145,19 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     const at = where(location, token.offset);
     const display = marker ? undefined : readInlineDisplay(token.label, at, token.label.startsWith('"'));
     const key = marker ? '\0' + end : token.alias ?? display!.text;
+    const aliasLocation = token.aliasOffset === undefined ? undefined : where(location, token.aliasOffset);
+    if (token.alias?.startsWith('_')) diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'legacy-alias-extension', path: '$', location: aliasLocation!,
+      message: 'A leading underscore uses the classic source alias extension.',
+      hint: 'Use a letter or number first for portable source.',
+    }, lines));
     const existing = references.get(key);
     if (existing) return existing;
-    let id = token.alias;
+    // Pinned PlantUML 1.2026.8 accepts literal dotted, numeric and Unicode
+    // source identities. Preserve their single segment while assigning a
+    // safe endpoint ID. A dot here has no port or namespace meaning.
+    // https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
+    let id = token.alias && backendId.test(token.alias) ? token.alias : undefined;
     if (!id) {
       do { id = '_legacy_' + ++serial; } while (aliases.has(id));
     }
@@ -141,9 +167,10 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     const label = marker ? type === 'flowchart' ? end === 'source' ? 'Start' : 'End' : '' : display!.text;
     const path = `nodes.${nodes.length}`;
     sourceMap[path] = at;
-    if (token.aliasOffset !== undefined) sourceMap[path + '.id'] = where(location, token.aliasOffset);
+    const qualifiedName = token.alias && token.alias !== id ? [token.alias] : undefined;
+    if (aliasLocation) sourceMap[path + (qualifiedName ? '.qualifiedName.0' : '.id')] = aliasLocation;
     if (display) mapInlineDisplayOrigins(sourceMap, path + '.label', display);
-    nodes.push({ id, kind, label });
+    nodes.push({ id, kind, label, ...(qualifiedName && { qualifiedName }) });
     return id;
   }
 
@@ -202,7 +229,14 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       current = identify({ text: value, label: '', offset: 0 }, 'source', at);
       continue;
     }
-    if (/^(?:[:|]|start$|stop$|end$|fork\b|partition\b|if\b|else\b|endif\b|note\b|===)/i.test(value))
+    // Native note and partition keywords retain command precedence
+    // before a dot in an unquoted sender. Quotes select the literal name.
+    if (/^partition\./i.test(value)) {
+      const arrow = arrowAt(value);
+      return fail(where(at, arrow ? arrow.offset + 1 : 0), 'Expected a classic partition declaration.',
+        'Quote the endpoint if partition is part of its literal name.');
+    }
+    if (/^(?:[:|]|start$|stop$|end$|(?:fork|partition|if|else|endif|note)(?=\s|$)|note\.|===)/i.test(value))
       return fail(at, 'This instruction is outside the supported classic Activity source.', 'Use a classic Activity arrow or the canonical workflow model.', 'text-unsupported');
 
     const arrow = arrowAt(value);
@@ -212,10 +246,13 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     const receiver = arrowReceiver(value, arrow.offset + arrow.text.length);
     if (receiver.unclosed !== undefined)
       return fail(where(at, receiver.unclosed), 'Unclosed transition caption.', 'Close the arrow caption with ].');
-    const source = left.text ? endpoint(left) : undefined;
+    const source = left.text ? endpoint(left, 'source') : undefined;
     const target = endpoint(receiver.target);
     if (left.text && !source) return fail(where(at, left.offset), 'Malformed source endpoint.', 'Use a quoted action, a name or (*).');
     if (!target) return fail(where(at, receiver.target.offset), 'Malformed target endpoint.', 'Use a quoted action, a name or (*).');
+    const incompleteName = source?.nameIssue ?? target.nameIssue;
+    if (incompleteName !== undefined) return fail(where(at, incompleteName), 'Malformed classic endpoint name.',
+      'Use letters, numbers, underscores and dots in a name. Put descriptive captions in quotes.');
     if (!source && !current) return fail(where(at, receiver.target.offset), 'A leading arrow has no previous endpoint.', 'Start the workflow with (*) --> "Action".');
     const parsedArrow = structuralArrowWithDirection(arrow.text);
     if (parsedArrow.issue) return fail(where(at, arrow.offset + parsedArrow.issue.offset),

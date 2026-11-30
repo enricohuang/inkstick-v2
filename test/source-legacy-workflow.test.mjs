@@ -26,7 +26,7 @@ test('classic Activity arrows preserve aliases, written directions and original 
 
 test('shared markers and leading arrows retain the current endpoint across repeated declarations', () => {
   const model = parseText(['(*top) --> Approve', '(*) --> File archive', 'Approve --> (*)',
-    'File archive --> (*)', 'left to right direction'].join('\n'));
+    '"File archive" --> (*)', 'left to right direction'].join('\n'));
   assert.deepEqual(model.nodes.map(node => [node.kind, node.label]), [
     ['initial', ''], ['action', 'Approve'], ['action', 'File archive'], ['final', ''],
   ]);

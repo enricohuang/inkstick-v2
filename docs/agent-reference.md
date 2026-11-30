@@ -1240,6 +1240,7 @@ Activity uses `skinparam conditionStyle` and `ConditionEndStyle`.
 [Condition views](workflow-condition-views.md)
 For classic Activity source, use `(*) --> "Action" as action` and
 `action --> (*)`. A leading arrow continues from the preceding receiver.
+Unicode, dotted and numeric aliases retain their literal names.
 [Classic Activity source](legacy-activity-source.md)
 
 
