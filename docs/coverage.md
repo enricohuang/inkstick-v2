@@ -324,6 +324,8 @@ show spanning cells that lead to declared elements.
 show measured marks in participant headings and footboxes.
 [Actor silhouettes](actor-silhouettes.md) preserve Actor identity and
 connection points across the Use Case and Sequence views.
+[Compact Actor silhouettes](../examples/source-actor-silhouette.ink)
+apply the same choice to repeated headers and footboxes.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

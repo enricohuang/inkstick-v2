@@ -427,6 +427,7 @@ const exampleEntries = [
   ['sequence', 'sequence.ink'],
   ['sequence-actor', 'sequence-actor.ink'],
   ['sequence-actor-silhouette', 'sequence-actor-silhouette.json'],
+  ['source-actor-silhouette', 'source-actor-silhouette.ink'],
   ['actor-silhouettes', 'actor-silhouettes.json'],
   ['participant-head-background', 'participant-head-background.json'],
   ['participant-head-fill', 'participant-head-fill.json'],

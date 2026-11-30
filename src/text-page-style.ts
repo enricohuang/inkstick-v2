@@ -26,7 +26,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, actorStyles, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -81,6 +81,7 @@ const legacyFramePaintParts: Readonly<Record<string, 'body' | 'tab' | 'outline'>
   sequencereferencebackgroundcolor: 'body', sequencereferenceheaderbackgroundcolor: 'tab',
   sequencereferencebordercolor: 'outline',
 };
+const actorStyleSkin = /^skinparam(?:locked)?\s+([a-z]*actorstyle)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const responseCaptionSkin = /^skinparam(?:locked)?\s+((?:sequence)?responsemessagebelowarrow)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/i;
 const responseCaptionKey = /^(?:sequence)?responsemessagebelowarrow$/;
 const messageAlignmentSkin = /^skinparam(?:locked)?\s+(sequencemessagealign|messagealign|sequencereferencealign)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
@@ -217,7 +218,7 @@ const conditionalLayoutPragma = /^!pragma\s+useVerticalIf(?=\s|$)\s*(.*)$/id;
 
 export const isPageStyleDirective = (statement: string): boolean =>
   conditionalLayoutPragma.test(statement) || conditionViewSkin.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
-  flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
+  flatGraphFont.test(statement) || flatParticipantFont.test(statement) || actorStyleSkin.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) || stateNodeFont.test(statement) ||
   classicShapeSkin.test(statement) || activityTerminalSkin.test(statement) || activityBarSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
@@ -538,6 +539,16 @@ export class TextPageStyles {
     const metadata = skinPrefix.test(statement) ? flatAnnotationProperty.exec(statement) : null;
     if (metadata) {
       this.readFlatAnnotationProperty(metadata, statement.length, location);
+      return true;
+    }
+    const actorStyle = actorStyleSkin.exec(statement);
+    if (actorStyle) {
+      const key = actorStyle[1]!.toLowerCase(), value = actorStyle[3];
+      if (!value) this.error = this.syntax('ActorStyle needs a value.', location,
+        'Write skinparam actorStyle stickman, awesome or hollow.');
+      else if (key !== 'actorstyle') this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
+      else this.assignActorStyle(value, location,
+        { ...location, column: location.column + actorStyle.indices![3]![0] }, actorStyle[2]);
       return true;
     }
     const captionPolicy = responseCaptionSkin.exec(statement);
@@ -1031,6 +1042,25 @@ export class TextPageStyles {
       this.warning('This GenericDisplay value selects the native boxed fallback.', at, 'Use old or new without quotes or extra words.');
   }
 
+  /** PlantUML Sequence and Use Case, “Change Actor style”. The
+   * unqualified skin parameter selects the diagram-wide glyph. The
+   * source value stays located even when it falls back to Stickman.
+   * https://plantuml.com/sequence-diagram
+   * https://plantuml.com/use-case-diagram */
+  private assignActorStyle(raw: string, origin: SourceLocation, valueAt: SourceLocation, qualifier?: string): void {
+    if (qualifier !== undefined) {
+      this.warning('Stereotype-qualified ActorStyle has no native effect. Use the unqualified property.', valueAt);
+      return;
+    }
+    const value = raw.toLowerCase();
+    const selected = actorStyles.find(variant => variant === value);
+    if (!selected) this.warning('This ActorStyle value selects the native Stickman fallback.', valueAt,
+      'Use stickman, awesome or hollow.');
+    const path = this.recordRule({ selector: { target: 'element', cascade: 'source-order' },
+      style: { actorStyle: selected ?? 'stickman' } }, origin);
+    this.map[path + '.style.actorStyle'] = valueAt;
+  }
+
   private assignInheritanceGrouping(key: string, value: string, location: SourceLocation, at: SourceLocation, qualified: boolean): void {
     if (key !== 'groupinheritance')
       this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
@@ -1341,6 +1371,8 @@ export class TextPageStyles {
         this.conditionViewSettings.push({ key, value, location: at, qualified: (group.stereotype ?? property[2]) !== undefined });
       } else if (!role && key.startsWith('statefont') && this.assignStateNodeTypography(
         key.slice('state'.length), value, origin, at, group.stereotype ?? property[2])) {
+      } else if (!role && key === 'actorstyle') {
+        this.assignActorStyle(value, origin, at, group.stereotype ?? property[2]);
       } else if (!role && key === 'activitybarcolor') {
         this.assignActivityBarPaint(value, origin, group.stereotype ?? property[2]);
       } else if (!role && terminalPaintKey.test(key)) {
@@ -2152,6 +2184,11 @@ export class TextPageStyles {
     if (field === 'monochrome') {
       this.warning('CSS Monochrome has no native paint effect.', { ...location, column: declarationColumn },
         'Use the global skinparam monochrome true, reverse or false.');
+      return;
+    }
+    if (field === 'actorstyle') {
+      this.warning('CSS ActorStyle has no native effect. Use unqualified skinparam actorStyle.',
+        { ...location, column: declarationColumn });
       return;
     }
     if (field === 'shape' || field === 'activityshape') {

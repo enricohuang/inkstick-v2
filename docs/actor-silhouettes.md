@@ -16,3 +16,15 @@ participant's inline style for an individual choice. `actorStyles`
 and `ActorStyle` expose the valid values to JavaScript and TypeScript.
 
 [Tool library Use Case](../examples/actor-silhouettes.json) · [Tool desk Sequence](../examples/sequence-actor-silhouette.json) · [OMG UML 2.5.1 §18.1.4 and Figure 18.6](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Change Actor style](https://plantuml.com/use-case-diagram#change-actor-style)
+
+## Select the silhouette in compact source
+
+Use `skinparam actorStyle hollow` or `skinparam actorStyle awesome`
+with `actor` declarations. A later setting applies to Actor heads and
+footboxes on each logical page. Use `stickman` to restore the default.
+
+```sh
+npm run examples -- source-actor-silhouette
+```
+
+[Tool check-in and return](../examples/source-actor-silhouette.ink) · [PlantUML Sequence, Change Actor style](https://plantuml.com/sequence-diagram)

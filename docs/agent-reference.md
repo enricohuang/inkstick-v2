@@ -436,7 +436,8 @@ Run `npm run examples -- use-case-description-stencils`.
 
 Use `style.actorStyle` on an Actor node or actor participant to choose
 `stickman`, `awesome`, or `hollow`. The selection keeps the identity,
-caption and relationship geometry. [Actor silhouettes](actor-silhouettes.md)
+caption and relationship geometry. [Actor silhouettes](actor-silhouettes.md) In compact source,
+a diagram-wide `skinparam actorStyle hollow` supplies the default.
 
 For native Business Actor and Business Use Case stencils, use `actor/` or
 `usecase/`, or put the slash after the short form's closing delimiter.
