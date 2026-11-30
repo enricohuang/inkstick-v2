@@ -74,16 +74,17 @@ const arrowWidthSkin = /^skinparam(?:locked)?\s+(maxmessagesize|wrapmessagewidth
 const arrowWidthKey = /^(maxmessagesize|wrapmessagewidth)$/;
 const legacyArrowColor = /^skinparam(?:locked)?\s+([a-z]*arrowcolor)(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
+const flatSwimlaneWidth = /^skinparam(?:locked)?\s+swimlanewidth(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const legacyArrowHead = /^skinparam(?:locked)?\s+arrowheadcolor(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
-const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state(?:diagram)?|usecase|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
+const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state(?:diagram)?|usecase|swimlane|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
 const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*)?\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const graphSkinSubgroup = new RegExp(String.raw`^(class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|usecase|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const legacyNestedSkinScope = new RegExp(`^(?:class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|usecase|sequence(?:divider|delay|lifeline)?)$`);
+const graphSkinSubgroup = new RegExp(String.raw`^(class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|usecase|swimlane|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
+const legacyNestedSkinScope = new RegExp(`^(?:class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|usecase|swimlane|sequence(?:divider|delay|lifeline)?)$`);
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 type ArrowWidthDeclaration = { width: number; origin: SourceLocation; families: readonly DiagramType[]; stereotypes?: string[] };
@@ -184,7 +185,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   conditionalLayoutPragma.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
-  flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
+  flatSwimlaneWidth.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -236,6 +237,7 @@ export class TextPageStyles {
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private readonly descriptionFontRules = new Set<StyleRule>();
   private graphNodes?: readonly DiagramNode[];
+  private readonly swimlaneWidths: { value: string; at: SourceLocation; qualified: boolean }[] = [];
   private readonly arrowWidths: Record<'legacy' | 'css', ArrowWidthDeclaration[]> = { legacy: [], css: [] };
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
@@ -510,6 +512,14 @@ export class TextPageStyles {
       const origin = { ...location, column: location.column + (uniform.indices![3]?.[0] ?? statement.length) };
       if (value === undefined) this.error = this.syntax('sameClassWidth needs a value.',origin,'Use unquoted true or false.');
       else this.uniformWidth.add(value,uniform[2] === undefined ? origin : location,Boolean(uniform[1] || uniform[2]));
+      return true;
+    }
+    const swimlaneWidth = flatSwimlaneWidth.exec(statement);
+    if (swimlaneWidth) {
+      const [ , qualifier, value ] = swimlaneWidth;
+      const at = { ...location, column: location.column + (swimlaneWidth.indices![2]?.[0] ?? statement.length) };
+      if (value === undefined) this.error = this.syntax('swimlaneWidth needs a value.', location, 'Use same or a positive whole number.');
+      else this.swimlaneWidths.push({ value, at, qualified: qualifier !== undefined });
       return true;
     }
     const gap = flatSpacing.exec(statement);
@@ -1153,6 +1163,8 @@ export class TextPageStyles {
         this.assignGenericDisplay(value, at, Boolean(name || group.prefix || group.stereotype || property[2]));
       } else if (!role && property[1]!.toLowerCase() === 'sameclasswidth') {
         this.uniformWidth.add(value,at,Boolean(group.prefix || group.stereotype || property[2]));
+      } else if (!role && key === 'swimlanewidth') {
+        this.swimlaneWidths.push({ value, at, qualified: (group.stereotype ?? property[2]) !== undefined });
       } else if (!role && isGraphSpacing(key)) {
         this.graphSpacing.add(key, value, at, (group.stereotype ?? property[2]) !== undefined);
       } else if (!role && key === 'sequenceparticipant') {
@@ -1193,7 +1205,7 @@ export class TextPageStyles {
     return this.lines.length - 1;
   }
 
-  finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions): {
+  finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions, arrangedLanes = false): {
     theme?: string; colorMode?: ColorMode; styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
     stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
     layoutOptions?: GraphLayoutOptions;
@@ -1212,13 +1224,15 @@ export class TextPageStyles {
     const grouping = this.inheritanceGrouping.finish(type === 'class' || type === 'object', this.lines, this.map, this.diagnostics);
     const balanceInterfaceLabels = this.finishInterfaceLabelBalance(structural);
     const conditionalLayout = this.finishConditionalLayout(type);
-    const layoutOptions = engine || uniformClassifierWidth !== undefined || aspect.ratio !== undefined || routing || grouping.threshold || balanceInterfaceLabels !== undefined || conditionalLayout ? { ...spacing.options,
+    const swimlaneWidth = this.finishSwimlaneWidth(arrangedLanes);
+    const layoutOptions = engine || uniformClassifierWidth !== undefined || aspect.ratio !== undefined || routing || grouping.threshold || balanceInterfaceLabels !== undefined || conditionalLayout || swimlaneWidth !== undefined ? { ...spacing.options,
       ...(engine && {engine}), ...(uniformClassifierWidth !== undefined && {uniformClassifierWidth}),
       ...(aspect.ratio !== undefined && { aspectRatio: aspect.ratio }),
       ...(routing && { edgeRouting: routing }),
       ...(grouping.threshold && { groupInheritance: grouping.threshold }),
       ...(balanceInterfaceLabels !== undefined && { balanceInterfaceLabels }),
       ...(conditionalLayout && { conditionalLayout }),
+      ...(swimlaneWidth !== undefined && { swimlaneWidth }),
     } : spacing.options;
     const layoutTrace = this.layoutTrace.finish(structural,engine,this.lines,this.map,this.diagnostics);
     const genericDisplay = graphTypes.includes(type as typeof graphTypes[number]) ? this.genericDisplay : undefined;
@@ -1340,6 +1354,36 @@ export class TextPageStyles {
       hint: 'Use !pragma useVerticalIf on or off to make the layout explicit.',
     }, this.lines));
     return layout;
+  }
+
+  /** PlantUML's lane-width answer specifies equal widths or a numeric
+   * minimum. Resolve the last global value after the source has selected
+   * its lanes. Scoped forms are recognized with a located no-op.
+   * https://forum.plantuml.net/5201/please-provide-a-skinparam-to-set-the-swimlanes-width */
+  private finishSwimlaneWidth(arrangedLanes: boolean): GraphLayoutOptions['swimlaneWidth'] {
+    const global = this.swimlaneWidths.filter(entry => {
+      if (!arrangedLanes || entry.qualified) {
+        this.warning('swimlaneWidth has no effect without an unqualified arranged workflow lane setting.', entry.at,
+          'Use the global property with compact Activity or Flowchart lanes.');
+        return false;
+      }
+      return true;
+    }).at(-1);
+    if (!global) return;
+    const { value, at } = global;
+    const width = /^\d+$/.test(value) ? Number(value) : 0;
+    if (width > 2147483647) {
+      this.error = { ...this.syntax('swimlaneWidth exceeds the portable integer range.', at,
+        'Use a whole number through 2147483647.'), code: 'text-unsupported', endLocation: { ...at, column: at.column + value.length } };
+      return;
+    }
+    const selected = value.toLowerCase() === 'same' ? 'same' : width;
+    if (!selected) {
+      this.warning('swimlaneWidth selects automatic lane widths.', at, 'Use same or a positive whole number for a minimum width.');
+      return;
+    }
+    this.map['layoutOptions.swimlaneWidth'] = at;
+    return selected;
   }
 
   private syntax(message: string, location: SourceLocation,

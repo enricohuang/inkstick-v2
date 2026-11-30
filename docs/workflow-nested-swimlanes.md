@@ -57,6 +57,13 @@ A virtual single lane uses the ordinary workflow body size.
 
 Run `npm run examples -- workflow-swimlane-sizing` for the
 [equal lanes example](../examples/workflow-swimlane-sizing.json).
+Compact source accepts `skinparam swimlaneWidth same`, a positive integer,
+or a `Width` entry in a `skinparam swimlane` block. The last global
+setting controls the diagram. Zero and unrecognized values restore
+automatic sizing.
+
+Run `npm run examples -- source-swimlane-width` for the
+[compact equal-width example](../examples/source-swimlane-width.ink).
 [PlantUML lane width guidance](https://forum.plantuml.net/5201/please-provide-a-skinparam-to-set-the-swimlanes-width)
 
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 ActivityPartition and nested lane notation](https://www.omg.org/spec/UML/2.5.1/PDF)
