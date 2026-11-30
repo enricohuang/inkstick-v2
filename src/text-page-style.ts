@@ -88,7 +88,7 @@ const compactBarRoles = new Set(['fork', 'join', 'activitybar']);
 const compactHistoryRoles = new Set(['history', 'history*', 'deephistory', 'deephistory*', 'statehistory']);
 const compactPaintRoles = new Set([...compactCircleRoles, ...compactBarRoles, ...compactHistoryRoles]);
 const compactCircleProperties = new Set(['backgroundcolor', 'linecolor', 'linethickness', 'linestyle']);
-type NodePaint = FrameStyle & { shadow?: number };
+type NodePaint = FrameStyle & { shadow?: number; cornerRadius?: number };
 type ShadowNode = Pick<DiagramNode, 'id' | 'kind' | 'stereotype' | 'stereotypes' |
   'descriptionShape' | 'objectNotation' | 'interfaceNotation'> & { style?: { shadow?: number } };
 const shadowHint = 'Use a nonnegative decimal distance such as 4 or 0.';
@@ -1385,19 +1385,21 @@ export class TextPageStyles {
     }
   }
 
-  /** PlantUML v1.2026.8 applies Class and Object Shadowing to their
-   * boxed roles. An Interface lollipop and a header are separate
-   * consumers. Match explicit notation so one Class rule can select
-   * multiple boxed classifier kinds while preserving their semantics.
-   * https://plantuml.com/style-evolution
+  /** PlantUML v1.2026.8 applies Shadowing and RoundCorner to the
+   * Class and Object box roles. An Interface lollipop and a header
+   * are separate consumers. Match explicit notation so one Class
+   * rule can reach multiple classifier kinds. RoundCorner names
+   * the diameter. The canonical model stores the radius.
+   * https://plantuml.com/style-evolution#faebbd3c7bf835b5
    * https://plantuml.com/class-diagram#8b64d7547fa4f699
    * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
-  private classifierShadowCss(scopes: readonly string[], raw: string, at: SourceLocation): boolean {
+  private classifierBoxCss(scopes: readonly string[], field: 'shadowing' | 'roundcorner' | 'diagonalcorner',
+    raw: string, at: SourceLocation): boolean {
     if (!scopes.some(scope => ['class', 'object'].includes(scope.toLowerCase()))) return false;
     const scope = graphCssFontScope(scopes, diagramScopes);
-    if (!scope || (scope.role !== 'class' && scope.role !== 'object')) {
-      this.warning('This classifier descendant Shadowing has no native effect.', at,
-        'Use Shadowing on the class or object box selector.');
+    if (!scope || (scope.role !== 'class' && scope.role !== 'object') || field === 'diagonalcorner') {
+      this.warning('This property and selector have no native classifier box effect.', at,
+        'Use Shadowing or RoundCorner on the class or object box selector.');
       return true;
     }
     const kinds = scope.role === 'object' ? ['object'] : boxedClassifierKinds.filter(kind => kind !== 'object');
@@ -1406,7 +1408,21 @@ export class TextPageStyles {
       ...(diagram && { diagram }), ...(scope.stereotype !== undefined && { stereotype: scope.stereotype,
         stereotypePriority: 'first' as const, excludeKinds: ['initial', 'final', 'choice'] }),
     })));
-    this.recordShapeShadow(selectors, raw, at);
+    if (field === 'shadowing') {
+      this.recordShapeShadow(selectors, raw, at);
+      return true;
+    }
+
+    const decimal = raw.replace(/[^0-9.]/g, '');
+    const diameter = Number(decimal);
+    const hint = 'Use a nonnegative decimal diameter such as 20.';
+    if (!Number.isFinite(diameter)) {
+      this.error = this.syntax('Corner size needs a finite decimal distance.', at, hint);
+      return true;
+    }
+    if (decimal !== raw) this.warning(
+      'This RoundCorner value uses native digit/decimal normalization. Signs, quotes and units are discarded.', at, hint);
+    for (const selector of selectors) this.recordNodePaint(selector, { cornerRadius: diameter / 2 }, at);
     return true;
   }
 
@@ -1877,7 +1893,8 @@ export class TextPageStyles {
     const role = names.at(-1)!;
     const field = key.toLowerCase();
     if (this.compactSymbolCss(names, field, value, { ...location, column: declarationColumn })) return;
-    if (field === 'shadowing' && this.classifierShadowCss(scopes, value, { ...location, column: declarationColumn })) return;
+    if ((field === 'shadowing' || field === 'roundcorner' || field === 'diagonalcorner') &&
+      this.classifierBoxCss(scopes, field, value, { ...location, column: declarationColumn })) return;
     if (field === 'monochrome') {
       this.warning('CSS Monochrome has no native paint effect.', { ...location, column: declarationColumn },
         'Use the global skinparam monochrome true, reverse or false.');

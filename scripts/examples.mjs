@@ -78,6 +78,7 @@ const exampleEntries = [
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],
   ['classifier-corners', 'classifier-corners.json'],
+  ['source-classifier-corners', 'source-classifier-corners.ink'],
   ['classifier-shadows', 'classifier-shadows.json'],
   ['source-classifier-shadows', 'source-classifier-shadows.ink'],
   ['page-background', 'page-background.json'],

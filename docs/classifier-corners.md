@@ -18,6 +18,25 @@ npm run examples -- classifier-corners
 
 [Receipt handoff Class example](../examples/classifier-corners.json) · [SVG 2 §9.3.7, Quadratic Bézier commands](https://www.w3.org/TR/SVG2/paths.html#PathDataQuadraticBezierCommands) · [OMG UML 2.5.1 §§7.3.4 and 11.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+### Compact source
+
+Use `RoundCorner 36` inside a `class` or `object` style block
+for an 18-unit radius. A later declaration or a more specific
+stereotype selector can set `RoundCorner 0`. The Class and Object
+roles use the whole box. A declaration on a Class header or
+`DiagonalCorner` on either role reports an inactive style warning.
+Use the canonical cut field to trim those boxes.
+
+The compatible reader keeps digits and decimal points. For example,
+`-20px` yields a 10-unit radius and a warning. A malformed decimal
+such as `1.2.3` reports a syntax error at the property.
+
+```sh
+npm run examples -- source-classifier-corners
+```
+
+[Receipt stylesheet example](../examples/source-classifier-corners.ink) · [PlantUML Style properties](https://plantuml.com/style-evolution#faebbd3c7bf835b5) · [PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)
+
 ## Classifier shadows
 
 Use `style.shadow` to offset the classifier body silhouette. A rule
