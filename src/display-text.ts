@@ -5,6 +5,7 @@ import { createRichTextContext, parseRichText, RichTextError, type RichRun, type
 import { fontReferences } from './fonts.js';
 import { spriteFootprint } from './sprites.js';
 import { imageFootprint, InlineImageError, type ImageReference } from './images.js';
+import { getOpenIconic, iconFootprint } from './open-iconic.js';
 import type { SourceMap } from './text-source.js';
 
 interface Caption { text: string; path: string; keys: readonly string[]; format?: TextFormat }
@@ -184,6 +185,21 @@ export function richDisplayDiagnostics(diagram: Diagram): Diagnostic[] {
       // empty ink. Report its display span while preserving the caption.
       // https://plantuml.com/sprite
       for (const run of captionRuns(caption)) {
+        if (run.icon) {
+          const textLocation = at(run.offset!);
+          if (!getOpenIconic(run.icon.name)) {
+            result.push({ severity: 'warning', code: 'rich-icon-missing', path, textLocation,
+              message: `OpenIconic icon "${run.icon.name}" is not in the bundled catalog; the native-compatible display is empty.`,
+              hint: 'Use an exact case-sensitive name from openIconicNames or notation discovery.' });
+          } else try {
+            iconFootprint(run.icon, run.style.size ?? 17);
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+            result.push({ severity: 'error', code: 'rich-text-unsupported', path, textLocation, message: error.message,
+              hint: 'Reduce icon scale or text size; the measured footprint limit is 8192 logical pixels per side.' });
+          }
+          continue;
+        }
         if (run.image) {
           const diagnostic = captionImageDiagnostic(diagram, path, run.image, at(run.offset!));
           if (diagnostic) result.push(diagnostic);

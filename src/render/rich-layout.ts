@@ -9,9 +9,10 @@ import type { WidthCell } from '../text-widths.js';
 import { cjkFontForGrapheme } from './cjk-fonts.js';
 import { spriteFootprint, type Sprite } from '../sprites.js';
 import { imageFootprint, type InlineImage } from '../images.js';
+import { getOpenIconic, iconFootprint } from '../open-iconic.js';
 
 type GraphicBox = { height: number } & (
-  { kind: 'sprite'; asset: Sprite; name: string; tint?: string } |
+  { kind: 'sprite' | 'icon'; asset: Sprite; name: string; tint?: string } |
   { kind: 'image'; asset: InlineImage; source: string }
 );
 
@@ -113,7 +114,14 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     if (isGraphicRun(run)) {
       let graphic: GraphicBox | undefined;
       let width = 0;
-      if (run.image && captured) {
+      if (run.icon) {
+        const asset = getOpenIconic(run.icon.name);
+        if (asset) {
+          const box = iconFootprint(run.icon, style.size ?? size);
+          width = box.width;
+          graphic = { kind: 'icon', asset, name: run.icon.name, tint: run.icon.color, height: box.height };
+        }
+      } else if (run.image && captured) {
         const box = imageFootprint(captured, run.image);
         width = box.width;
         graphic = { kind: 'image', asset: captured, source: run.image.source, height: box.height };
@@ -128,7 +136,7 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
       if (graphic) {
         // The graphic's bottom descends by a fifth of the row's size.
         // Resolve its top against the same baseline as the text runs.
-        const top = (graphic.kind === 'image' ? 0 : shift) - (graphic.height - size * .2);
+        const top = (graphic.kind === 'sprite' ? shift : 0) - (graphic.height - size * .2);
         baseline = Math.max(baseline, -top);
         placed.push({ ...run, style, x, width, size: fontSize, baseline: top, face: preferred, stroke: 0, graphic });
         x += width;

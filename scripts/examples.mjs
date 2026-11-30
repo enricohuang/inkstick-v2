@@ -177,6 +177,7 @@ const exampleEntries = [
   ['svg-sprite-captions', 'svg-sprite-captions.json'],
   ['source-bitmap-sprites', 'source-bitmap-sprites.ink'],
   ['source-svg-sprites', 'source-svg-sprites.ink'],
+  ['open-iconic-captions', 'open-iconic-captions.json'],
   ['inline-image-captions', 'inline-image-captions.json'],
   ['source-inline-images', async () => {
     const file = new URL('../examples/source-inline-images.ink', import.meta.url);

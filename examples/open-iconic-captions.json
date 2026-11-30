@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Dispatch readiness",
+  "textFormat": "creole",
+  "nodes": [
+    { "id": "Receiving", "kind": "class", "label": "Receiving <#navy&wifi*1.25>" },
+    { "id": "Dispatch", "kind": "class", "label": "[[https://example.org/dispatch{Dispatch checklist} Ready <size:18><&check{scale=0.75,color=teal}></size>]]" }
+  ],
+  "edges": [
+    { "from": "Receiving", "to": "Dispatch", "kind": "dependency", "label": "Confirm <size:18><&check{scale=0.75,color=teal}></size>" }
+  ]
+}

@@ -79,12 +79,17 @@ export function richSvg(
       const graphic = run.graphic;
       if (graphic) {
         const { asset, height } = graphic;
-        const id = width <= 0 || height <= 0 ? undefined : graphic.kind === 'image'
-          ? paint.image?.(graphic.source, graphic.asset) : paint.sprite?.(graphic.name, graphic.asset, graphic.tint ?? color, graphic.tint);
+        // The icon's clearance belongs to the caption footprint. Use
+        // the remaining measured viewport to transform the source path.
+        const clearance = graphic.kind === 'icon' ? 2 : 0;
+        const id = width <= clearance || height <= clearance ? undefined : graphic.kind === 'image'
+          ? paint.image?.(graphic.source, graphic.asset)
+          : paint.sprite?.(graphic.kind === 'icon' ? `openiconic:${graphic.name}` : graphic.name, graphic.asset,
+            graphic.tint ?? color, graphic.tint);
         if (id) {
           const identity = graphic.kind === 'image' ? `data-image="${escapeXml(graphic.source)}"`
-            : `data-sprite="${escapeXml(graphic.name)}" x="0" y="0"`;
-          const transform = `translate(${px} ${py}) scale(${width / asset.width} ${height / asset.height})`;
+            : `data-${graphic.kind}="${escapeXml(graphic.name)}" x="0" y="0"`;
+          const transform = `translate(${px} ${py}) scale(${(width - clearance) / asset.width} ${(height - clearance) / asset.height})`;
           const fill = style.background
             ? `<rect x="${px}" y="${py}" width="${width}" height="${height}" fill="${style.background}"/>` : '';
           const glyph = `<use href="#${id}" ${identity} transform="${transform}"/>`;

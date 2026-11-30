@@ -2,6 +2,7 @@ import { colorHex } from './colors.js';
 import { HyperlinkError, parseInlineLink } from './hyperlinks.js';
 import { spriteReference, type SpriteReference } from './sprites.js';
 import { imageReference, InlineImageError, type ImageReference } from './images.js';
+import { iconReference, type IconReference } from './open-iconic.js';
 
 export interface RichStyle {
   weight?: number;
@@ -22,9 +23,16 @@ export interface RichStyle {
   tooltip?: string;
 }
 
-export interface RichRun { text: string; style: RichStyle; sprite?: SpriteReference; image?: ImageReference; offset?: number }
+export interface RichRun {
+  text: string;
+  style: RichStyle;
+  sprite?: SpriteReference;
+  image?: ImageReference;
+  icon?: IconReference;
+  offset?: number;
+}
 export interface RichText { runs: RichRun[]; marked: boolean }
-export const isGraphicRun = (run: RichRun): boolean => run.sprite !== undefined || run.image !== undefined;
+export const isGraphicRun = (run: RichRun): boolean => run.sprite !== undefined || run.image !== undefined || run.icon !== undefined;
 
 export class RichTextError extends Error {
   constructor(message: string, readonly offset: number, readonly hint: string, readonly unsupported = true) {
@@ -246,7 +254,7 @@ export function parseRichText(source: string, context: RichTextContext = createR
       else {
         const label = link.label || href || '';
         const linkedStyle = { ...style, ...(href && { href, underline: true }), ...(tooltip !== undefined && { tooltip }) };
-        if (/<(?:img[:\s]|(?:#[^$<>]+)?\$)/.test(label)) {
+        if (/<(?:img[:\s]|(?:#[^$<>]+)?\$|(?:#[^&<>]+)?&)/.test(label)) {
           // PlantUML Hyperlinks “Format definition” permits a text label.
           // Graphic runs inside it carry that link. Translate their local
           // offsets back to the full authored caption before replay.
@@ -302,6 +310,21 @@ export function parseRichText(source: string, context: RichTextContext = createR
           }
           if (sprite) {
             runs.push({ text: '', style: { ...style }, sprite, offset: index });
+            marked = true;
+          } else append(source.slice(index, end + 1));
+          index = end + 1;
+          continue;
+        }
+        if (body.startsWith('&') || /^#[^&]+&/.test(body)) {
+          let icon: IconReference | undefined;
+          try {
+            icon = iconReference(body);
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+            throw new RichTextError(error.message, index, 'Use a finite nonnegative icon scale and a CSS/RGB color.', false);
+          }
+          if (icon) {
+            runs.push({ text: '', style: { ...style }, icon, offset: index });
             marked = true;
           } else append(source.slice(index, end + 1));
           index = end + 1;
@@ -391,7 +414,7 @@ export function escapeRichLiteral(value: string): string {
  * time. Escape literal markers so a cut or decoded entity cannot open a
  * fresh formatting span at the beginning of a continuation. */
 export function serializeRichRuns(runs: readonly RichRun[]): string {
-  return runs.map(({ text, style, sprite, image }) => {
+  return runs.map(({ text, style, sprite, image, icon }) => {
     const tags: [string, string][] = [];
     const add = (tag: string, argument?: string) => tags.push([argument === undefined ? '<' + tag + '>' : '<' + tag + ':' + argument + '>',
       '</' + tag + '>']);
@@ -411,6 +434,7 @@ export function serializeRichRuns(runs: readonly RichRun[]): string {
     }
     let glyph: string | undefined;
     if (sprite) glyph = `<$${sprite.name}{scale=${sprite.scale}${sprite.color ? ',color=' + sprite.color : ''}}>`;
+    else if (icon) glyph = `<&${icon.name}{scale=${icon.scale}${icon.color ? ',color=' + icon.color : ''}}>`;
     else if (image) {
       const source = /\s/.test(image.source) ? `"${image.source}"` : image.source;
       glyph = `<img:${source}{scale=${image.scale}}>`;

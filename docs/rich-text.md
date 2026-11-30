@@ -232,6 +232,13 @@ and modifiers. Pass the parsed reference and a caption size to
 Run `node examples/open-iconic-measure.mjs`.
 [Open Iconic measurements](../examples/open-iconic-measure.mjs) · [PlantUML Creole, OpenIconic](https://plantuml.com/creole)
 
+With Creole captions enabled, write `<&check>` inline. A caption can
+scale and tint the original path and use an icon inside a link. A missing
+case-sensitive name leaves the position empty and reports
+`rich-icon-missing`.
+Run `npm run examples -- open-iconic-captions`.
+[Dispatch readiness captions](../examples/open-iconic-captions.json)
+
 ## Render marked captions
 
 ```sh

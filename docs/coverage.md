@@ -613,6 +613,7 @@ Canonical diagrams can opt in to [Creole inline display](rich-text.md).
 [Compact bitmap declarations](../examples/source-bitmap-sprites.ink) lower source pixel rows and packed dimensions to canonical snapshots with physical row locations.
 [SVG sprite captions](../examples/svg-sprite-captions.json) retain fractional viewports, isolated local SVG references and backend-specific bundled font outlines.
 [Compact SVG declarations](../examples/source-svg-sprites.ink) capture a complete XML resource and map syntax and static-image diagnostics to the authored rows.
+[Open Iconic captions](../examples/open-iconic-captions.json) measure and paint built-in vector icons with optional color, scale, and links.
 [Inline image captions](../examples/inline-image-captions.json) embed captured raster and static SVG resources with measured size, shared definitions and optional links.
 [Compact inline images](../examples/source-inline-images.ink) resolve authored file and HTTP(S) references at CLI compilation and capture resources for offline playback.
 SVG and PNG use the shared measured runs for both rendering styles.
