@@ -123,6 +123,7 @@ export async function renderMcpDocumentSet(
       format, outputUnits, model: authoredCollection ? model : first.model, diagnostics,
       outputCount: selected.length, totalOutputCount: first.artifact.count, pageCount: first.artifact.count,
       ...(selected.length === 1 && { width: first.columns, height: first.rows }),
+      ...(!authoredCollection && first.diagnosticReport && { diagnosticReport: first.diagnosticReport }),
       outputs: selected.map(({ text: _text, model: _model, diagnostics: _diagnostics, ...output }) => output),
     };
     return {
@@ -157,7 +158,8 @@ export async function renderMcpDocumentSet(
       throw new RangeError(`MCP ${format === 'excalidraw' ? 'scene' : 'map and print'} batches are limited to 64 million bytes. Select fewer pages/documents.`);
     const layoutTrace = traces.reference(row.layoutTrace);
     encoded.push({
-      ...output, ...(layoutTrace && {layoutTrace}), artifact: row.artifact, sourceDocument: row.sourceDocument,
+      ...output, ...(layoutTrace && {layoutTrace}), ...(row.diagnosticReport && { diagnosticReport: row.diagnosticReport }),
+      artifact: row.artifact, sourceDocument: row.sourceDocument,
       renderer: row.renderer, document: row.document, diagnostics: row.diagnostics, ...('export' in row && row.export && { export: row.export }),
       ...('page' in row && { page: row.page, ...(row.sourceExport && { sourceExport: row.sourceExport }) }),
       ...(row.pageExports && { pageExports: row.pageExports }),
@@ -171,6 +173,7 @@ export async function renderMcpDocumentSet(
     ...(!authoredCollection && {
       width: encoded[0]!.width, height: encoded[0]!.height, pageCount: encoded[0]!.artifact.count,
       ...(encoded[0]!.layoutTrace && {layoutTrace:encoded[0]!.layoutTrace}),
+      ...(encoded[0]!.diagnosticReport && { diagnosticReport: encoded[0]!.diagnosticReport }),
       ...(encoded[0]!.pageExports && { pageExports: encoded[0]!.pageExports }),
       ...(format === 'map' || format === 'excalidraw' || isPrintExportFormat(format) ? {
         ...(encoded[0]!.imageMap && { imageMap: encoded[0]!.imageMap }),

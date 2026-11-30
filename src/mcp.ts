@@ -337,6 +337,12 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         ...(graphviz && { graphviz: 'process' }), ...(smetana && { smetana: 'local Java bridge' }),
         configuration: 'trusted host options',
       } } : {}),
+      diagnosticViews: {
+        field: 'diagnosticView', kind: 'graphviz', source: 'Standalone testdot',
+        canonical: { type: 'class', emptyView: true, nodes: [], edges: [], diagnosticView: { kind: 'graphviz' } },
+        runtime: 'Bundled Graphviz or trusted server startup options',
+        result: 'diagnosticReport with runtime identity and located diagnostics', reference: 'docs/diagnostic-views.md',
+      },
       renderers: {
         default: 'inkstick', supported: rendererNames,
         selection: 'renderer argument to inkstick_render; independent of theme and UML version',
@@ -573,7 +579,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         width: encoded.width, height: encoded.height, format, renderer,
         scale: format === 'png' || format === 'map' ? scale : 1, diagnostics: [...result.diagnostics, ...image.diagnostics],
         model: result.diagram, document: image.document, ...(image.export && { export: image.export }),
-        ...(layoutTrace && {layoutTrace}),
+        ...(layoutTrace && {layoutTrace}), ...(image.diagnosticReport && { diagnosticReport: image.diagnosticReport }),
         ...(encoded.imageMap && { imageMap: encoded.imageMap }),
         ...(encoded.vdx && { vdx: encoded.vdx }),
         ...(encoded.latex && { latex: encoded.latex }),

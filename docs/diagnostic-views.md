@@ -47,5 +47,11 @@ SDK report remains available through `renderText()`.
 receipt returns `live-view` when compared with `checkImageFreshness()`.
 Receipt comparison reads metadata and does not start a new check.
 
+MCP clients can discover `diagnosticViews` through `inkstick_notations`
+and submit the same request to `inkstick_render`. The response includes
+`diagnosticReport` for a whole drawing or selected page. In a document
+set, each output carries the report for its source document. The server
+host selects the executable at startup.
+
 [PlantUML Graphviz installation, Testing](https://plantuml.com/graphviz-dot) ·
 [Graphviz Command Line](https://graphviz.org/doc/info/command.html)
