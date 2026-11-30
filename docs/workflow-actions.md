@@ -55,5 +55,11 @@ uses the shared gradient syntax, such as `<<#red/blue>>`.
 Run `npm run examples -- source-workflow-action-shapes` to render
 [a compact signal, ObjectNode, and time event](../examples/source-workflow-action-shapes.ink).
 
+A lone `<<icon>>` after a semicolon removes the box and displays the
+measured caption. The word is case insensitive and tight inside its
+delimiters. A mixed suffix keeps the ordinary shape. Run
+`npm run examples -- source-icon-workflow-action` for
+[an icon-only action with two real flow connections](../examples/source-icon-workflow-action.ink).
+
 [PlantUML Activity, SDL and UML shapes](https://plantuml.com/activity-diagram-beta) ·
 [OMG UML 2.5.1 §§15.4.4.1, 16.3.4.3, and 16.10.4](https://www.omg.org/spec/UML/2.5.1/PDF)

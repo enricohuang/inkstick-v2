@@ -4,6 +4,7 @@ import type { SourceLocation } from './diagnostics.js';
 interface Modifier {
   value: string;
   location: SourceLocation;
+  tight: boolean;
 }
 
 export interface WorkflowActionSource {
@@ -35,7 +36,10 @@ function ending(row: string, location: SourceLocation): { caption: string; modif
     const raw = caption.slice(open + 2, -2);
     const value = raw.trim();
     if (!value || /[<>]/.test(value)) break;
-    modifiers.push({ value, location: { ...location, column: location.column + open + 2 + raw.length - raw.trimStart().length } });
+    modifiers.push({
+      value, tight: raw === value,
+      location: { ...location, column: location.column + open + 2 + raw.length - raw.trimStart().length },
+    });
     caption = caption.slice(0, open).trimEnd();
   }
   return caption.endsWith(';') ? { caption: caption.slice(0, -1), modifiers: modifiers.reverse() } : undefined;
@@ -63,6 +67,13 @@ export function readWorkflowAction(
         const name = aliases.get(word) ?? word;
         if (!capture.shape && names.has(name)) capture.shape = { ...modifier, value: name as ActivityShape };
       }
+      // PlantUML Activity, “Emoji as action (with icon stereotype)”,
+      // selects this view for the entire tight suffix. A spaced or
+      // mixed suffix retains ordinary stereotype and paint handling.
+      // https://plantuml.com/activity-diagram-beta
+      const [only] = closed.modifiers;
+      if (closed.modifiers.length === 1 && only?.tight && only.value.toLowerCase() === 'icon')
+        capture.shape = { ...only, value: 'icon' };
       return capture;
     }
     body.push(row);
