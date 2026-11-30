@@ -226,6 +226,12 @@ returns the original 8 by 8 SVG viewport. Names are case sensitive.
 Run `node examples/open-iconic-inspect.mjs` to look up the `check` icon.
 [Lookup example](../examples/open-iconic-inspect.mjs) · [Open Iconic notice](../THIRD_PARTY_NOTICES.md#open-iconic)
 
+`iconReference('&check{scale=0.5,color=navy}')` parses the source name
+and modifiers. Pass the parsed reference and a caption size to
+`iconFootprint` to get its reserved width and height.
+Run `node examples/open-iconic-measure.mjs`.
+[Open Iconic measurements](../examples/open-iconic-measure.mjs) · [PlantUML Creole, OpenIconic](https://plantuml.com/creole)
+
 ## Render marked captions
 
 ```sh
