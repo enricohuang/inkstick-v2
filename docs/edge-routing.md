@@ -59,3 +59,18 @@ the threshold. Removed relationships leave the layout entirely.
 Run `npm run examples -- inheritance-receptions` for the
 [delivery variants](../examples/inheritance-receptions.json).
 [PlantUML Class Diagram, Grouping inheritance arrow heads](https://plantuml.com/class-diagram#grouping-inheritance-arrow-heads).
+
+In compact Class and Object source, use a global
+`skinparam groupInheritance 2`. Only the final unqualified value applies.
+Zero, quoted values and other spellings that are outside the integer range
+disable grouping with a warning. A positive integer beyond 2147483647
+produces a located error. Other diagram families ignore the option.
+
+Write `Parent <|-- Child` to make the relationship eligible for a common
+head. A child-first `Child --|> Parent` keeps its own head. Explicit
+`up` or `left` in the shaft reverses the source preference. Both spellings
+retain the same child and parent in the canonical model.
+
+Run `npm run examples -- source-inheritance-receptions` for the
+[compact delivery contract](../examples/source-inheritance-receptions.ink).
+[PlantUML Class Diagram, Grouping inheritance arrow heads](https://plantuml.com/class-diagram#grouping-inheritance-arrow-heads).

@@ -1,6 +1,7 @@
 import { closesGraphNote, graphNoteOpening, readGraphNote } from './text-graph-notes.js';
 import { lateralHint, structuralSheetDirection } from './text-sheet-direction.js';
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
+import { separateWrittenInheritance } from './text-inheritance-grouping.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { TextMainframe } from './text-mainframe.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
@@ -2831,6 +2832,18 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
+  if ((documentStyle.layoutOptions?.groupInheritance ?? 1) >= 2) {
+    for (const [index, written] of structuralViews) {
+      const edge = edges[index]!;
+      const first = endpointOwner(written.reverse ? edge.to : edge.from);
+      const last = endpointOwner(written.reverse ? edge.from : edge.to);
+      const direction = written.placement && written.parsed.reverse ? oppositeDirection[written.placement] : written.placement;
+      if (edge.kind === 'annotation' || !separateWrittenInheritance(written.arrow, direction, first, last)) continue;
+      edge.inheritanceGrouping = 'separate';
+      sourceMap[`edges.${index}.inheritanceGrouping`] = written.arrowLocation;
+    }
+  }
+
   if (documentStyle.stereotypeDelimiters === 'angle') {
     for (const [index, node] of orderedNodes.entries()) {
       const labels = classifierLabels.get(node);

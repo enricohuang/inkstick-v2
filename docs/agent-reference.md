@@ -136,7 +136,9 @@ Compact `!pragma ratio` uses height divided by width.
 
 Set `skinparam linetype ortho` or `skinparam linetype polyline` for
 compact structural connector routing. Canonical graphs also accept
-`layoutOptions.edgeRouting: "spline"`. [Graph edge routing](edge-routing.md)
+`layoutOptions.edgeRouting: "spline"`. Set `groupInheritance` in the graph
+options or a global Class/Object skinparam to share eligible parent heads.
+[Graph edge routing](edge-routing.md)
 
 Add `<<Tracked>><<Custody record>>` after a classifier name or alias to
 display two stereotype labels in that order. One ordinary label uses `stereotype`
