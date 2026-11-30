@@ -1,0 +1,125 @@
+{
+  "type": "activity",
+  "title": "Inspection follow-up by the records team",
+  "swimlanes": [
+    "intake",
+    "archive"
+  ],
+  "partitionGroups": [
+    {
+      "id": "inspection"
+    },
+    {
+      "id": "checks",
+      "parent": "inspection"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "intake",
+      "kind": "swimlane",
+      "label": "Intake"
+    },
+    {
+      "id": "archive",
+      "kind": "swimlane",
+      "label": "Archive"
+    },
+    {
+      "id": "inspection",
+      "kind": "group",
+      "label": "Inspection",
+      "parent": "intake",
+      "partitionGroup": "inspection",
+      "containerShape": "partition"
+    },
+    {
+      "id": "inspection-archive",
+      "kind": "group",
+      "label": "Inspection",
+      "parent": "archive",
+      "partitionGroup": "inspection",
+      "containerShape": "partition"
+    },
+    {
+      "id": "checks-intake",
+      "kind": "group",
+      "label": "Checks",
+      "parent": "inspection",
+      "partitionGroup": "checks",
+      "containerShape": "card"
+    },
+    {
+      "id": "checks-archive",
+      "kind": "group",
+      "label": "Checks",
+      "parent": "inspection-archive",
+      "partitionGroup": "checks",
+      "containerShape": "card"
+    },
+    {
+      "id": "receive",
+      "kind": "action",
+      "label": "Record seal number",
+      "parent": "checks-intake"
+    },
+    {
+      "id": "file",
+      "kind": "action",
+      "label": "File the inspection result",
+      "parent": "checks-archive"
+    },
+    {
+      "id": "receiving-context",
+      "kind": "note",
+      "label": "Record the original seal number.",
+      "parent": "checks-archive",
+      "noteShape": "callout",
+      "attachment": {
+        "of": "receive",
+        "position": "left"
+      }
+    },
+    {
+      "id": "audit-record",
+      "kind": "note",
+      "label": "Keep the discrepancy with the archive copy.",
+      "parent": "checks-archive",
+      "attachment": {
+        "edge": "recheck",
+        "position": "right"
+      },
+      "style": {
+        "background": "lightblue",
+        "fill": "cross-hatch"
+      }
+    },
+    {
+      "id": "scope-criteria",
+      "kind": "note",
+      "label": "Use the same procedure in both locations.",
+      "parent": "archive",
+      "attachment": {
+        "of": "checks-archive",
+        "position": "bottom"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "handoff",
+      "kind": "control-flow",
+      "from": "receive",
+      "to": "file",
+      "label": "completed inspection"
+    },
+    {
+      "id": "recheck",
+      "kind": "control-flow",
+      "from": "file",
+      "to": "receive",
+      "label": "flag discrepancy"
+    }
+  ],
+  "direction": "right"
+}

@@ -213,6 +213,7 @@ const exampleEntries = [
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],
   ['workflow-external-notes', 'workflow-external-notes.json'],
+  ['workflow-owned-notes', 'workflow-owned-notes.json'],
   ['standalone-graph-notes', 'standalone-graph-notes.ink'],
   ['source-graph-note-tethers', 'source-graph-note-tethers.ink'],
   ['source-positioned-graph-notes', 'source-positioned-graph-notes.ink'],

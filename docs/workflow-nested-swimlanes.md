@@ -124,3 +124,19 @@ leader. The example combines a folded lane note, a callout for a shared
 partition and a note on the handoff. Run
 `npm run examples -- workflow-external-notes`.
 [External workflow notes](../examples/workflow-external-notes.json) · [OMG UML 2.5.1 §§7.2.4, 7.8.2.5 and 15.6.4.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Comments owned by another lane or partition
+
+Set the note's `parent` to the lane or local partition that owns the
+comment. Give its `attachment` the independent action, note, scope or
+relationship it describes. A standalone note shares its receiver's
+rank when that rank is available in the arranged view. A note inside
+a nested container keeps the container's placement.
+
+A standalone named note with explicit annotation edges uses the first
+available receiver for its rank. Every leader keeps its own direction
+and receiver.
+
+Run `npm run examples -- workflow-owned-notes` for a note owned by
+the archive partition that describes work performed in intake.
+[Owned workflow notes](../examples/workflow-owned-notes.json)

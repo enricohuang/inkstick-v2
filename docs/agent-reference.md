@@ -1457,7 +1457,9 @@ See the [nested lane example](workflow-nested-swimlanes.md).
 For a comment outside arranged workflow lanes, omit `parent` and use
 `attachment.of` with a lane, slice or action ID, or use
 `attachment.edge` with a named relationship.
-[External workflow notes](workflow-nested-swimlanes.md#comments-outside-the-lanes)
+Set `parent` to keep a note inside a lane or partition even when its
+attachment points to a different scope.
+[External workflow notes](workflow-nested-swimlanes.md#comments-outside-the-lanes) · [Owned workflow notes](workflow-nested-swimlanes.md#comments-owned-by-another-lane-or-partition)
 
 In compact Activity or Flowchart, select a lane with `|ops|` and add a caption with `|ops| Operations`.
 

@@ -82,7 +82,7 @@ import { measureSwimlaneScopes } from './swimlane-scopes.js';
 import { measureSwimlaneBands } from './swimlane-partition-bands.js';
 import { arrangeWorkflowNotes, workflowBody } from './workflow-scope-notes.js';
 import { restoreSingleSwimlane, singleSwimlaneView } from './single-swimlane.js';
-import { workflowLaneCells } from '../workflow-swimlanes.js';
+import { shareWorkflowNoteRanks, workflowLaneCells } from '../workflow-swimlanes.js';
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
 import { placeWorkflowCaptions, reserveWorkflowCaptions, type WorkflowCaptionFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
 import { drawWorkflow, fitWorkflowEnds, isSplitJunction, measureWorkflow, workflowShapes } from './workflow.js';
@@ -192,7 +192,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   const flow = projectFlowAnchors(view.diagram, view.maskedFrames);
   const body = workflowBody(flow.diagram);
   const layout = await placeGraphGeometry({ ...view, diagram: body.diagram }, { ...flow, diagram: body.diagram },
-    text, options, diagnostics, authored).catch(error => {
+    text, options, diagnostics, authored, undefined, body.rankReceivers).catch(error => {
     if (error instanceof SmetanaError || error instanceof GraphvizProcessError) {
       error.diagnostics = locatedLayoutDiagnostics(authored,error.diagnostics);
       error.message = new DiagramError(error.diagnostics).message;
@@ -213,7 +213,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
     if (layout.ownershipDots) layout.ownershipDots = placeOwnershipDots(layout.edges, layout.qualifiers ?? []);
   }
   placeStateBoundaries(view.diagram, layout);
-  arrangeWorkflowNotes(view.diagram, layout, body.notes, body.annotations, text);
+  arrangeWorkflowNotes(view.diagram, layout, body, text);
   for (const placed of layout.edges) if (placed.edge.id && view.noteAttachmentEdges?.has(placed.edge.id))
     placed.derived = 'note-attachment';
   routeGraphMemberNotes(layout, view);
@@ -233,7 +233,8 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
 }
 
 async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof projectFlowAnchors>, text: TextMetrics,
-  options: RenderOptions, diagnostics: Diagnostic[], authored: GraphDiagram, laneDirection?: Direction): Promise<GraphLayout> {
+  options: RenderOptions, diagnostics: Diagnostic[], authored: GraphDiagram, laneDirection?: Direction,
+  noteRankReceivers?: ReadonlyMap<string, string>): Promise<GraphLayout> {
   let diagram = flow.diagram;
   if (!diagram.nodes.length) {
     const size = diagram.mainframe || hasDocumentAnnotations(diagram) ? 0 : 16;
@@ -464,7 +465,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const cells = diagram.nodes.filter(node => !lanes.has(node.id));
     const cellOwners = workflowLaneCells(diagram.nodes, lanes);
     const placeCell = (cell: GraphDiagram) => placeGraphGeometry({ ...projection, diagram: cell },
-      { diagram: cell, anchors: flow.anchors }, text, options, diagnostics, authored, direction);
+      { diagram: cell, anchors: flow.anchors }, text, options, diagnostics, authored, direction, noteRankReceivers);
     const measuredBoxes = new Map(measurements.map(row => [row.node.id, row]));
     const shared = await measureSwimlaneBands(diagram, cellOwners, measuredBoxes, placeCell);
     const local = await measureSwimlaneScopes(diagram, cellOwners, placeCell, shared.scopes);
@@ -477,6 +478,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
       const root = rankIds.get(band.slices[0]!.node.id)!;
       for (const slice of band.slices) rankIds.set(slice.node.id, root);
     }
+    shareWorkflowNoteRanks(rankIds, cellOwners, noteRankReceivers);
     for (const [id, root] of cellOwners) if (id !== root) rankIds.set(id, rankIds.get(root)!);
     const ranked = await layoutUnits({
       id: 'ranks',

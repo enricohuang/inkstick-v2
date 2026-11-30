@@ -30,6 +30,7 @@ ordered defaults and named documents through SDK, CLI and MCP.
 
 [Graph notes](graph-notes.md) provide measured Comment bodies across graph sheets.
 [External workflow notes](workflow-nested-swimlanes.md#comments-outside-the-lanes) attach to whole lanes, spanning partitions, actions and relationships.
+[Owned workflow notes](workflow-nested-swimlanes.md#comments-owned-by-another-lane-or-partition) retain their lane and partition owners across those targets.
 [Ordered classifier compartments](classifier-compartments.md) place named attribute, operation and prose sections in authored order.
 [Classifier member links](member-links.md) attach relationship ends to visible rows.
 [Generic classifier captions](generic-classifier-captions.md) preserve authored parameter labels and spacing.

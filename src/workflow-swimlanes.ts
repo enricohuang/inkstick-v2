@@ -24,3 +24,28 @@ export function workflowLaneCells(nodes: readonly DiagramNode[], lanes: Readonly
   }
   return cells;
 }
+
+
+/** A Comment has no token flow (UML 2.5.1 §7.2.3.2). Give a
+ * standalone note the receiver's measured rank in its own lane.
+ * Attachment chains may lead through other notes. Explicit leaders
+ * can cycle, so only a chain ending at an independent cell shares rank.
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function shareWorkflowNoteRanks(rankIds: Map<string, string>, cells: ReadonlyMap<string, string>,
+  receivers: ReadonlyMap<string, string> | undefined): void {
+  if (!receivers?.size) return;
+  const aliases = new Map<string, string>();
+  for (const [note, receiver] of receivers) {
+    const target = cells.get(receiver);
+    if (cells.get(note) === note && target && note !== target) aliases.set(note, target);
+  }
+  for (const note of aliases.keys()) {
+    const visited = new Set([note]);
+    let receiver = aliases.get(note)!;
+    while (aliases.has(receiver) && !visited.has(receiver)) {
+      visited.add(receiver);
+      receiver = aliases.get(receiver)!;
+    }
+    if (!visited.has(receiver)) rankIds.set(note, rankIds.get(receiver)!);
+  }
+}

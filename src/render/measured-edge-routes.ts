@@ -5,15 +5,15 @@ import { expanded, overlaps, routeOrthogonal, simplifyRoute, type Rectangle } fr
 
 const middle = (box: Rectangle) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
-function face(box: Rectangle, axis: 'x' | 'y', sign: number) {
+function face(box: Rectangle, axis: 'x' | 'y', sign: number, lead = 4) {
   const point = middle(box);
   point[axis] += sign * (axis === 'x' ? box.width : box.height) / 2;
-  return { point, approach: { ...point, [axis]: point[axis] + sign * 4 } };
+  return { point, approach: { ...point, [axis]: point[axis] + sign * lead } };
 }
 
 /** The Java bridge supplies measured positions. Route on Inkstick's
  * geometry so the two drawing styles share semantic endpoint reception. */
-function routeEdge(source: Rectangle, target: Rectangle, obstacles: Rectangle[]): ElkPoint[] {
+function routeEdge(source: Rectangle, target: Rectangle, obstacles: Rectangle[], lead?: number): ElkPoint[] {
   if (source === target) {
     const a = face(source, 'x', 1), b = face(source, 'y', -1);
     const right = a.point.x + 16, top = b.point.y - 16;
@@ -24,7 +24,7 @@ function routeEdge(source: Rectangle, target: Rectangle, obstacles: Rectangle[])
   const cross = axis === 'x' ? 'y' : 'x';
   for (const choice of [axis, cross] as const) {
     const sign = to[choice] >= from[choice] ? 1 : -1;
-    const a = face(source, choice, sign), b = face(target, choice, -sign);
+    const a = face(source, choice, sign, lead), b = face(target, choice, -sign, lead);
     const path = routeOrthogonal(a.approach, b.approach, obstacles);
     if (path) return simplifyRoute([a.point, ...path, b.point]);
   }
@@ -58,8 +58,8 @@ export function relationshipRouteMiddle(points: readonly ElkPoint[]): ElkPoint {
 }
 
 /** The route is measured from positioned rectangles after the rank pass. */
-export function routeIndependentEdge(source: Rectangle, target: Rectangle, obstacles: readonly Rectangle[]): ElkPoint[] {
-  const points = routeEdge(source, target, obstacles.map(box => expanded(box, 4)));
+export function routeIndependentEdge(source: Rectangle, target: Rectangle, obstacles: readonly Rectangle[], lead?: number): ElkPoint[] {
+  const points = routeEdge(source, target, obstacles.map(box => expanded(box, 4)), lead);
   const [a, b] = points;
   if (points.length === 2 && a!.x !== b!.x && a!.y !== b!.y)
     return [a!, { x: b!.x, y: a!.y }, b!];
