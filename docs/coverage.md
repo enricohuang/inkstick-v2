@@ -627,7 +627,7 @@ EPS, LaTeX and Visio XML retain the same credit, and HTML carries it in the grap
 [Mathematics SDK](mathematics.md) makes deterministic glyph outlines and a MathML companion for TeX and AsciiMath expressions.
 [Mathematical captions](../examples/math-captions.ink) preserve formula punctuation and align passive vectors to the shared text baseline.
 [Math exports](mathematics.md) retain the formula font notice and use readable source labels in terminal output.
-[Named child models](subdiagrams.md) keep their own UML edition and resource scope in a bounded canonical tree.
+[Named child models](subdiagrams.md) keep their own UML edition and resource scope in a bounded canonical tree and render as measured Creole caption artwork.
 [Inline image captions](../examples/inline-image-captions.json) embed captured raster and static SVG resources with measured size, shared definitions and optional links.
 [Compact inline images](../examples/source-inline-images.ink) resolve authored file and HTTP(S) references at CLI compilation and capture resources for offline playback.
 SVG and PNG use the shared measured runs for both rendering styles.

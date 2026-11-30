@@ -19,7 +19,8 @@ export { planExportPages, renderExportPage, type PageGridLayout, type PageViewpo
 export type { PageExportSummary } from './render/page-sources.js';
 export { resolveExportSize, type ExportLayout } from './render/export-size.js';
 export {
-  render, renderSvg, renderPng, renderPage, renderPages, iteratePages, pageExportCount, renderPageFromResult, type RenderResult,
+  render, renderSvg, renderPng, renderPage, renderPages, iteratePages, pageExportCount, renderPageFromResult,
+  prepareSubdiagrams, type RenderResult,
 } from './render.js';
 export { layoutGraph, type GraphLayout } from './render/graph.js';
 export { getRenderingBackend, rendererNames, type RendererName, type RenderOptions, type RenderingBackend } from './render/backend.js';

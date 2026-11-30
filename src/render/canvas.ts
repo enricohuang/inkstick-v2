@@ -26,6 +26,8 @@ import { mathArtifactNotice } from '../math-license.js';
 import { paintEmoji } from '../emoji-paint.js';
 import { extendedArrowHead, isExtendedArrowMarker, type ExtendedArrowHead, type ExtendedArrowMarker } from './extended-arrow-heads.js';
 
+const svgNotice = (attribute: string, text: string) => `<metadata ${attribute}="true">${escapeXml(text)}</metadata>\n`;
+
 export interface Point { x: number; y: number; }
 export interface CylinderBounds extends Point {
   width: number;
@@ -77,6 +79,7 @@ export class Canvas {
   private mathUsed = false;
   private readonly usedFaces = new Map<string, TextMetrics>();
   private readonly fontNotices = new Map<string, { source?: string; notices: Set<string> }>();
+  private readonly childNotices = new Set<string>();
   private linkSurface?: BackgroundPaint;
 
   constructor(
@@ -655,6 +658,15 @@ export class Canvas {
           this.graphicDefinitions.set(id, id);
           return id;
         },
+        subdiagram: (name, resource) => {
+          for (const notice of resource.notices) this.childNotices.add(svgNotice(notice.attribute, notice.text));
+          const id = 'inkstick-subdiagram-' + resource.digest;
+          if (!this.graphicDefinitions.has(id)) {
+            this.paintDefinitions.add(`<image id="${id}" data-subdiagram-definition="${escapeXml(name)}" width="${resource.width}" height="${resource.height}" href="${resource.uri}"/>`);
+            this.graphicDefinitions.set(id, id);
+          }
+          return id;
+        },
         // Excalidraw document captions inherit their decorative stroke.
         // Boxed classifier text uses the shared one-unit underline.
         linkDefaultWidth: linkPaint?.styledDocumentCaption && this.backend.id === 'excalidraw' ? 1.5 : 1,
@@ -691,17 +703,18 @@ export class Canvas {
       target.push(`@font-face{font-family:'${face.family}';src:url(data:font/${kind};base64,${face.embeddedFont}) format('${format}')${descriptors}}`);
     }
     const notices = [...this.usedFaces.keys()].some(name=>name.startsWith('Inkstick CJK '))
-      ? `<metadata data-inkstick-cjk-license="true">${escapeXml(cjkFontNotice())}</metadata>\n` : '';
+      ? svgNotice('data-inkstick-cjk-license', cjkFontNotice()) : '';
     const registered = captured.length ? `<style data-inkstick-font-assets="true">${captured.join('')}</style>\n` : '';
     const attribution = [...this.fontNotices].map(([name, { source, notices }]) =>
-      `<metadata data-inkstick-font-license="true">${escapeXml([name, source ?? '', [...notices].join('\n\n')].join('\n'))}</metadata>\n`).join('');
+      svgNotice('data-inkstick-font-license', [name, source ?? '', [...notices].join('\n\n')].join('\n')));
     const emoji = this.emojiUsed
-      ? `<metadata data-inkstick-emoji-license="true">${escapeXml(emojiArtifactNotice)}</metadata>\n` : '';
+      ? svgNotice('data-inkstick-emoji-license', emojiArtifactNotice) : '';
     const math = this.mathUsed
-      ? `<metadata data-inkstick-math-license="true">${escapeXml(mathArtifactNotice)}</metadata>\n` : '';
+      ? svgNotice('data-inkstick-math-license', mathArtifactNotice) : '';
+    const licenses = [...new Set([notices, ...attribution, emoji, math, ...this.childNotices])].join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
       `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}${extra.join('')}</style>\n` +
-      registered + notices + attribution + emoji + math + definitions +
+      registered + licenses + definitions +
       `<rect width="100%" height="100%" fill="${surface}"/>\n${this.parts.join('\n')}\n</svg>\n`;
   }
 }

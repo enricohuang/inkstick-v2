@@ -19,6 +19,7 @@ import { describeDiagramSvg } from './render/svg-accessibility.js';
 import { applySvgHoverPaint } from './render/svg-hover.js';
 import { colorModePaint, projectSvgPaint } from './render/color-mode.js';
 import { responsiveSvg, type ResponsiveAppearance } from './render/svg-appearance.js';
+import { prepareSubdiagramResources } from './render/subdiagrams.js';
 
 export interface RenderResult {
   svg: string;
@@ -34,10 +35,21 @@ export interface RenderResult {
   responsive?: ResponsiveAppearance;
 }
 
-export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
+function validatedRenderInput(input: unknown, options: RenderOptions) {
   const source = input instanceof GraphBuilder || input instanceof SequenceBuilder || input instanceof TimingBuilder ? input.build() : input;
   const { ok, diagram, diagnostics, logs } = validate(source, options.preprocess);
   if (!ok || !diagram) throw new DiagramError(diagnostics, logs);
+  return { diagram, diagnostics };
+}
+
+/** Prepare the canonical tree for direct family layout and custom canvases. */
+export async function prepareSubdiagrams(input: unknown, options: RenderOptions = {}): Promise<Diagram> {
+  const { diagram } = validatedRenderInput(input, options);
+  return prepareSubdiagramResources(diagram, child => renderMeasuredScene(child, options, options.renderer ?? 'inkstick', []));
+}
+
+export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
+  const { diagram, diagnostics } = validatedRenderInput(input, options);
   const renderer = options.renderer ?? 'inkstick';
   const metadata: DiagramMetadata | undefined = options.metadata ? {
     version: 1, producer: 'inkstick', model: structuredClone(diagram), renderer, ...authoringMetadata(diagram),
@@ -73,8 +85,9 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
 }
 
 async function renderMeasuredScene(
-  diagram: Diagram, options: RenderOptions, renderer: RendererName, diagnostics: Diagnostic[], metadata?: DiagramMetadata,
+  model: Diagram, options: RenderOptions, renderer: RendererName, diagnostics: Diagnostic[], metadata?: DiagramMetadata,
 ): Promise<RenderResult> {
+  const diagram = await prepareSubdiagramResources(model, child => renderMeasuredScene(child, options, renderer, []));
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options);
   const sized = sizeExport(image, diagram.exportOptions);

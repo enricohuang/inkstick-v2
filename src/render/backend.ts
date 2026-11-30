@@ -10,6 +10,7 @@ import { registeredFontResolver } from './registered-fonts.js';
 import { baseAppearance } from './base-appearance.js';
 import type { Sprites } from '../sprites.js';
 import type { Images } from '../images.js';
+import { diagramSubdiagramResources, type PreparedSubdiagrams } from './subdiagrams.js';
 
 export const rendererNames = ['inkstick', 'excalidraw'] as const;
 export type RendererName = typeof rendererNames[number];
@@ -38,7 +39,7 @@ export interface RenderingBackend {
 
 export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOptions): RenderingBackend {
   const backend = getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths,
-    true, diagram.fonts, diagram.fontAliases, diagram.sprites, diagram.images);
+    true, diagram.fonts, diagram.fontAliases, diagram.sprites, diagram.images, diagramSubdiagramResources(diagram));
   if (diagram.theme === 'paper' && diagram.colorScheme !== 'dark') return backend;
   const appearance = baseAppearance(diagram.theme, diagram.colorScheme);
   return { ...backend, appearance, ink: appearance.contrastingInk ?? backend.ink };
@@ -47,7 +48,7 @@ export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOpti
 export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain',
   widthsOrSprites?: Readonly<TextWidths> | Readonly<Sprites>, fallbackOrImages: boolean | Readonly<Images> = false,
   fonts?: Readonly<Fonts>, aliases?: Readonly<FontAliases>, diagramSprites?: Readonly<Sprites>,
-  diagramImages?: Readonly<Images>): RenderingBackend {
+  diagramImages?: Readonly<Images>, subdiagrams?: PreparedSubdiagrams): RenderingBackend {
   const first = Object.values(widthsOrSprites ?? {})[0];
   const suppliedSprites = typeof first === 'object' && first !== null && 'kind' in first;
   const sprites = diagramSprites ?? (suppliedSprites ? widthsOrSprites as Readonly<Sprites> : undefined);
@@ -58,8 +59,8 @@ export function getRenderingBackend(name: RendererName = 'inkstick', format: Tex
   const references = fontReferences(fonts, aliases);
   const captured = fonts && Object.keys(fonts).length ? registeredFontResolver(fonts) : undefined;
   const formatText = (text: TextMetrics) => {
-    const configured: TextMetrics = match || cjkFallback || sprites || images
-      ? { ...text, widthSamples: match, cjkFallback, sprites, images } : text;
+    const configured: TextMetrics = match || cjkFallback || sprites || images || subdiagrams
+      ? { ...text, widthSamples: match, cjkFallback, sprites, images, ...(subdiagrams && { subdiagrams }) } : text;
     if (!references.size) return formattedTextMetrics(configured, format);
     return formattedTextMetrics({ ...configured,
       knownFont: family => references.has(family.toLowerCase()),

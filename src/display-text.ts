@@ -201,6 +201,15 @@ export function richDisplayDiagnostics(diagram: Diagram): Diagnostic[] {
       // empty ink. Report its display span while preserving the caption.
       // https://plantuml.com/sprite
       for (const run of captionRuns(caption)) {
+        if (run.diagram) {
+          const { id } = run.diagram;
+          if (!Object.hasOwn(diagram.subdiagrams ?? {}, id)) {
+            result.push({ severity: 'error', code: 'rich-diagram-missing', path, textLocation: at(run.offset!),
+              message: `Subdiagram "${id}" is not declared.`,
+              hint: 'Add its independent child model to canonical subdiagrams.' });
+          }
+          continue;
+        }
         if (run.math) {
           try {
             mathFootprint(run.math, (run.style.size ?? 17) * (run.style.script ? .8 : 1));

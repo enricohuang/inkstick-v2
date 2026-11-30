@@ -6,6 +6,7 @@ import type { InlineImage } from '../images.js';
 import type { SvgSprite } from '../svg-sprites.js';
 import type { EmojiReference } from '../emoji.js';
 import type { RichLayout } from './rich-layout.js';
+import type { PreparedSubdiagram } from './subdiagrams.js';
 import { escapeXml, type TextMetrics } from './text.js';
 
 interface CaptionPaint {
@@ -19,6 +20,7 @@ interface CaptionPaint {
   requiredUnderline?: boolean;
   sprite?(name: string, resource: Sprite, color: string, tint?: string): string;
   image?(source: string, resource: InlineImage): string;
+  subdiagram?(name: string, resource: PreparedSubdiagram): string;
   emoji?(code: string, resource: Readonly<SvgSprite>, reference: EmojiReference): string;
   formulaPainted?(): void;
 }
@@ -83,6 +85,14 @@ export function richSvg(
       const color = href ? paint.link?.(run.contrastSurface) ?? '#0000ff' : style.color ?? paint.text?.(run.contrastSurface) ?? ink;
       const graphic = run.graphic;
       if (graphic) {
+        if (graphic.kind === 'diagram') {
+          const id = paint.subdiagram?.(graphic.id, graphic.asset);
+          if (id) {
+            const child = `<use href="#${id}" data-subdiagram="${escapeXml(graphic.id)}" role="img" aria-label="${escapeXml(run.text)}" transform="translate(${px} ${py})"/>`;
+            output.push(inlineOwnership(child, href, style.tooltip ?? href, paint.linkOptions?.target));
+          }
+          continue;
+        }
         if (graphic.kind === 'math') {
           const { asset, height, reference } = graphic;
           if (width > 0 && height > 0) {

@@ -9,6 +9,7 @@ import type { WidthMatcher } from '../text-widths.js';
 import type { RichLayout } from './rich-layout.js';
 import { positionTabRuns } from './text-tabs.js';
 import type { CjkFont } from './cjk-fonts.js';
+import type { PreparedSubdiagrams } from './subdiagrams.js';
 
 export const fontPath = new URL('../../assets/fonts/Kalam-Regular.ttf', import.meta.url);
 export const excalifontPath = new URL('../../assets/fonts/InkstickExcalifont-Regular.ttf', import.meta.url);
@@ -24,6 +25,7 @@ export interface TextMetrics {
   readonly cjkFallback?: boolean;
   readonly sprites?: Readonly<Sprites>;
   readonly images?: Readonly<Images>;
+  readonly subdiagrams?: PreparedSubdiagrams;
   readonly registered?: {
     weight: number; italic: boolean; kind: 'ttf' | 'otf'; name: string; source?: string; notices: readonly string[];
   };

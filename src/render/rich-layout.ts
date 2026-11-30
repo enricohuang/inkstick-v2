@@ -14,12 +14,14 @@ import type { SvgSprite } from '../svg-sprites.js';
 import { emojiCode, emojiFootprint, getEmoji, type EmojiReference } from '../emoji.js';
 import { compileQrCode, qrCodeFootprint } from '../qrcode.js';
 import { compileMath, mathFootprint, type MathReference, type MathVector } from '../math.js';
+import type { PreparedSubdiagram } from './subdiagrams.js';
 
 type GraphicBox = { height: number } & (
   { kind: 'sprite' | 'icon'; asset: Sprite; name: string; tint?: string } |
   { kind: 'emoji'; asset: Readonly<SvgSprite>; reference: EmojiReference; code: string } |
   { kind: 'qrcode'; asset: Readonly<SvgSprite>; source: string } |
   { kind: 'math'; asset: Readonly<MathVector>; reference: MathReference; baseline: number } |
+  { kind: 'diagram'; asset: Readonly<PreparedSubdiagram>; id: string } |
   { kind: 'image'; asset: InlineImage; source: string }
 );
 
@@ -125,7 +127,13 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     if (isGraphicRun(run)) {
       let graphic: GraphicBox | undefined;
       let width = 0;
-      if (run.math) {
+      if (run.diagram) {
+        const child = base.subdiagrams?.[run.diagram.id];
+        if (child) {
+          width = child.width;
+          graphic = { kind: 'diagram', asset: child, id: run.diagram.id, height: child.height };
+        }
+      } else if (run.math) {
         const box = mathFootprint(run.math, fontSize);
         width = box.width;
         graphic = { kind: 'math', asset: compileMath(run.math), reference: run.math, height: box.height, baseline: box.baseline };
