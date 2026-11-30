@@ -1,0 +1,14 @@
+{
+  "type": "sequence",
+  "title": "Tool desk check-in",
+  "seed": 29,
+  "participants": [
+    { "id": "Member", "kind": "actor", "label": "Library member", "style": { "actorStyle": "hollow", "background": "honeydew", "color": "darkgreen", "fill": "dots" } },
+    { "id": "Desk", "label": "Tool desk" }
+  ],
+  "events": [
+    { "type": "message", "from": "Member", "to": "Desk", "label": "Scan library card" },
+    { "type": "page-break", "title": "Return the tool" },
+    { "type": "message", "from": "Member", "to": "Desk", "label": "Record wrench return" }
+  ]
+}

@@ -13,3 +13,9 @@ export function mergeStyles(styles: readonly (Style | undefined)[]): Style | und
   }
   return Object.keys(result).length ? result : undefined;
 }
+
+/** A general style can carry an Actor silhouette choice. Draw-only
+ * parts with no Actor role should consume the rest of the style. */
+export function withoutActorStyle({ actorStyle, ...style }: Style): Omit<Style, 'actorStyle'> {
+  return style;
+}

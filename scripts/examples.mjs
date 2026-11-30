@@ -426,6 +426,8 @@ const exampleEntries = [
   ['profile', 'profile.json'],
   ['sequence', 'sequence.ink'],
   ['sequence-actor', 'sequence-actor.ink'],
+  ['sequence-actor-silhouette', 'sequence-actor-silhouette.json'],
+  ['actor-silhouettes', 'actor-silhouettes.json'],
   ['participant-head-background', 'participant-head-background.json'],
   ['participant-head-fill', 'participant-head-fill.json'],
   ['participant-head-outline', 'participant-head-outline.json'],

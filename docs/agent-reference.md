@@ -434,6 +434,10 @@ The underlying Use Case and its relationships remain available in XMI.
 Run `npm run examples -- use-case-description-stencils`.
 [Use Case stencils example](../examples/use-case-description-stencils.json) · [OMG UML 2.5.1 §§18.1.4 and 18.2.5](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Usecases description](https://plantuml.com/use-case-diagram)
 
+Use `style.actorStyle` on an Actor node or actor participant to choose
+`stickman`, `awesome`, or `hollow`. The selection keeps the identity,
+caption and relationship geometry. [Actor silhouettes](actor-silhouettes.md)
+
 For native Business Actor and Business Use Case stencils, use `actor/` or
 `usecase/`, or put the slash after the short form's closing delimiter.
 Use an alias for repeated references to a caption with spaces. The

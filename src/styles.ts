@@ -57,6 +57,11 @@ export function resolveStyle(
     delete style.shadow;
   }
   if (subject.target !== 'message') Reflect.deleteProperty(style, 'messageLabelAlignment');
+  // UML 2.5.1 §18.1.4 keeps this presentation on the Actor symbol.
+  // The common element rule must leave unrelated shapes and text alone.
+  const actor = subject.target === 'node' && (subject.kind === 'actor' || subject.descriptionShape === 'actor')
+    || subject.target === 'participant' && subject.kind === 'actor';
+  if (!actor) delete style.actorStyle;
   if (subject.target !== 'node' || (subject.kind !== 'decision' && subject.kind !== 'merge')) {
     delete style.conditionStyle;
     delete style.mergeStyle;

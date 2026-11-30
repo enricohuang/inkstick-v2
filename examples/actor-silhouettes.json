@@ -1,0 +1,14 @@
+{
+  "type": "use-case",
+  "title": "Borrow a tool",
+  "seed": 29,
+  "nodes": [
+    { "id": "Member", "kind": "actor", "label": "Library member", "style": { "actorStyle": "awesome", "background": "aliceblue", "color": "navy", "fill": "cross-hatch" } },
+    { "id": "Steward", "kind": "actor", "label": "Tool steward", "style": { "actorStyle": "hollow", "background": "honeydew", "color": "darkgreen", "fill": "dots" } },
+    { "id": "Borrow", "kind": "usecase", "label": "Borrow a socket wrench" }
+  ],
+  "edges": [
+    { "from": "Member", "to": "Borrow", "kind": "directed-association" },
+    { "from": "Steward", "to": "Borrow", "kind": "association" }
+  ]
+}

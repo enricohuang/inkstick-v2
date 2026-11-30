@@ -322,6 +322,8 @@ show explicit keyed source and destination ends.
 show spanning cells that lead to declared elements.
 [Sequence spot styles](../examples/sequence-spot-style.json)
 show measured marks in participant headings and footboxes.
+[Actor silhouettes](actor-silhouettes.md) preserve Actor identity and
+connection points across the Use Case and Sequence views.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

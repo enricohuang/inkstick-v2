@@ -1,6 +1,7 @@
 import type { DescriptionShape, FrameStyle } from '../model.js';
 import type { DrawingSurface } from './canvas.js';
 import type { PlacedNode } from './graph.js';
+import { drawActorVariant } from './actor.js';
 
 type PeopleShape = 'actor' | 'actor-business' | 'person';
 const actorBody = { width: 50, height: 74, captionTop: 86 };
@@ -21,6 +22,8 @@ export function drawPeopleStencil(canvas: DrawingSurface, placed: PlacedNode, sh
   const { node, x, y, width } = placed;
   const body = peopleStencil(shape)!;
   const center = x + width / 2, left = center - body.width / 2, right = center + body.width / 2;
+  // The Business Actor keeps the diagonal mark of its stick figure.
+  if (shape === 'actor' && drawActorVariant(canvas, { x: left, y, ...body }, node.id, node.style?.actorStyle, paint)) return;
   const fill = { fill: paint?.background, fillStyle: paint?.fill };
   const head = shape === 'person' ? 24 : 22;
   canvas.ellipse({ x: center, y: y + 12 }, head, head, node.id + ':head', false, fill);

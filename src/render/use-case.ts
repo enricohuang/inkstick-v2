@@ -3,7 +3,7 @@ import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 import { drawStyledCaption } from './styled-caption.js';
-import { useCaseActorGeometry, drawActor } from './actor.js';
+import { useCaseActorGeometry, drawActor, drawActorVariant } from './actor.js';
 import { collectionsStencil } from './collections-stencil.js';
 import { peopleStencil } from './people-stencil.js';
 import { ellipseReception } from './orthogonal-routing.js';
@@ -37,7 +37,11 @@ export function drawUseCase(canvas: DrawingSurface, node: PlacedNode): void {
     // the separate subject boundary. Graphic containment depicts applicability.
     const { background, fill } = node.node.style ?? {};
     if (subject) canvas.rectangle(x, y, width, height, id, false, { background, fill });
-    else if (actor) drawActor(canvas, centerX, y, id, { useCase: true, paint: { background, fill } });
+    else if (actor) {
+      const box = { x: centerX - armReach, y, width: armReach * 2, height: useCaseActorGeometry.footY + 1 };
+      if (!drawActorVariant(canvas, box, id, node.node.style?.actorStyle, node.node.style))
+        drawActor(canvas, centerX, y, id, { useCase: true, paint: { background, fill } });
+    }
     else canvas.ellipse({ x: centerX, y: y + height / 2 }, width, height, id, false,
       { fill: background, fillStyle: fill }, node);
     let captionTop = subject ? y + 10 : actor ? y + actorLabelTop : y + (height - captionRowsHeight(node.header)) / 2;

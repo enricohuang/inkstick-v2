@@ -915,14 +915,14 @@ function participantHeader(
 ): void {
   const kind = line.participant.kind;
   const head = sequenceHeadGeometry[kind];
-  const { text: captionStyle, ...paint } = line.participant.style ?? {};
+  const { text: captionStyle, actorStyle, ...paint } = line.participant.style ?? {};
   const area = { x: line.x - line.width / 2, y, width: line.width, height: line.headerHeight, centerX: line.x };
   // UML 2.5.1 §17.3.4.1 keeps message geometry on the lifeline center.
   // The participant's URL follows each painted head or footbox. The
   // intervening lifeline remains independent of its caption and link.
   // https://plantuml.com/link, Links in sequence diagram.
   canvas.link(line.participant.link, () => {
-    const surface = drawSequenceParticipantHead(canvas, kind, area, key, palette, paint);
+    const surface = drawSequenceParticipantHead(canvas, kind, area, key, palette, paint, actorStyle);
     const rows: StyledCaptionRow[] = line.captionRows ?? line.label.map(text => ({ text }));
     const stereotypes: StyledCaptionRow[] = line.stereotypeRows ?? line.stereotypes?.map(text => ({ text })) ?? [];
     const captionHeight = captionRowsHeight(rows);

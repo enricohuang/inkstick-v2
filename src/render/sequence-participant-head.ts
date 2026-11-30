@@ -1,5 +1,5 @@
-import type { BackgroundPaint, FrameStyle, Participant } from '../model.js';
-import { actorGeometry, drawActor } from './actor.js';
+import type { ActorStyle, BackgroundPaint, FrameStyle, Participant } from '../model.js';
+import { actorGeometry, drawActor, drawActorVariant } from './actor.js';
 import type { RendererName } from './backend.js';
 import { defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
@@ -58,7 +58,7 @@ export interface SequenceHeadPalette {
 
 export function drawSequenceParticipantHead(
   canvas: DrawingSurface, kind: Participant['kind'], area: Point & { width: number; height: number; centerX: number },
-  key: string, palette: SequenceHeadPalette, paint: FrameStyle,
+  key: string, palette: SequenceHeadPalette, paint: FrameStyle, actorStyle?: ActorStyle,
 ): BackgroundPaint | undefined {
   const center = area.centerX;
   const { background, fill } = paint;
@@ -73,8 +73,12 @@ export function drawSequenceParticipantHead(
   if (kind === 'actor') {
     // The actor wears its head paint. Its caption sits on the sheet
     // below the glyph and keeps the sheet's link contrast.
-    canvas.group('data-sequence-actor="true"', () =>
-      drawActor(canvas, center, area.y, key, hasPaint ? { paint: { ...pen, color: ink } } : undefined));
+    canvas.group('data-sequence-actor="true"', () => {
+      const icon = { x: center - 18, y: area.y, width: 36, height: 56 };
+      const actorPaint = { ...pen, color: ink };
+      if (!drawActorVariant(canvas, icon, key, actorStyle, actorPaint))
+        drawActor(canvas, center, area.y, key, hasPaint ? { paint: actorPaint } : undefined);
+    });
     return;
   }
   const symbol = sequenceParticipantSymbol(kind);

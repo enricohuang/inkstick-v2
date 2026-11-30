@@ -302,6 +302,14 @@
                     "type": "number",
                     "minimum": 0
                   },
+                  "actorStyle": {
+                    "type": "string",
+                    "enum": [
+                      "stickman",
+                      "awesome",
+                      "hollow"
+                    ]
+                  },
                   "componentStyle": {
                     "type": "string",
                     "enum": [
@@ -3454,6 +3462,14 @@
                       "none"
                     ]
                   },
+                  "actorStyle": {
+                    "type": "string",
+                    "enum": [
+                      "stickman",
+                      "awesome",
+                      "hollow"
+                    ]
+                  },
                   "text": {
                     "$ref": "#/$defs/TextStyle"
                   },
@@ -5099,6 +5115,14 @@
             "none"
           ]
         },
+        "actorStyle": {
+          "type": "string",
+          "enum": [
+            "stickman",
+            "awesome",
+            "hollow"
+          ]
+        },
         "shadow": {
           "type": "number",
           "minimum": 0
@@ -6333,6 +6357,14 @@
             "dashed",
             "zigzag-line",
             "none"
+          ]
+        },
+        "actorStyle": {
+          "type": "string",
+          "enum": [
+            "stickman",
+            "awesome",
+            "hollow"
           ]
         },
         "shadow": {
@@ -8254,6 +8286,14 @@
                     "none"
                   ]
                 },
+                "actorStyle": {
+                  "type": "string",
+                  "enum": [
+                    "stickman",
+                    "awesome",
+                    "hollow"
+                  ]
+                },
                 "shadow": {
                   "type": "number",
                   "minimum": 0
@@ -8674,6 +8714,14 @@
                   "type": "number",
                   "minimum": 0
                 },
+                "actorStyle": {
+                  "type": "string",
+                  "enum": [
+                    "stickman",
+                    "awesome",
+                    "hollow"
+                  ]
+                },
                 "minimumWidth": {
                   "type": "number",
                   "minimum": 0
@@ -8845,6 +8893,14 @@
             "style": {
               "type": "object",
               "properties": {
+                "actorStyle": {
+                  "type": "string",
+                  "enum": [
+                    "stickman",
+                    "awesome",
+                    "hollow"
+                  ]
+                },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
                 },
@@ -9908,6 +9964,14 @@
                     "dashed",
                     "zigzag-line",
                     "none"
+                  ]
+                },
+                "actorStyle": {
+                  "type": "string",
+                  "enum": [
+                    "stickman",
+                    "awesome",
+                    "hollow"
                   ]
                 },
                 "text": {
