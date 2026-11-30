@@ -115,6 +115,7 @@ const exampleEntries = [
   ['ordered-classifier-compartments', 'ordered-classifier-compartments.json'],
   ['source-member-compartments', 'source-member-compartments.ink'],
   ['member-note-receptions', 'member-note-receptions.json'],
+  ['source-member-note-targets', 'source-member-note-targets.ink'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],

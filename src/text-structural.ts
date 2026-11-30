@@ -1073,6 +1073,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           'Use a distinct note alias.', { location: alias.at });
       let endpoint: string | undefined;
       const target = 'position' in graphNote ? graphNote.target : undefined;
+      const member = 'position' in graphNote ? graphNote.member : undefined;
       const onLink = 'position' in graphNote && graphNote.relationship;
       if (onLink && !edges.length) return fail('A relationship note needs an earlier relationship.',
         'Write a relationship before note on link.');
@@ -1085,6 +1086,26 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           endpoint = port ? port.owner.id + '.' + port.owner.ports[port.index]!.id : ids.has(candidate) ? candidate : undefined;
           if (endpoint === undefined) return fail('Unknown note target "' + written + '".',
             'Declare or reference the element before its note, then use its alias or qualified name.', { location: target.at });
+          if (member && port) return fail('A port note cannot also select a classifier member.',
+            'Use the port alias by itself after of.', { location: member.at });
+          const owner = nodes[ids.get(candidate)!];
+          if (member && owner && namespaceSeparator === '::' && !boxedClassifierKinds.some(kind => kind === owner.kind)) {
+            diagnostics.push(withSourceContext({
+              severity: 'warning', code: 'text-note-target-noop', path: '$', location: target.at,
+              message: 'This unquoted multiline target selects a member on a non-classifier. The note is omitted.',
+              hint: 'Quote the whole identity as "Scope::Element" to annotate the element.',
+            }, lines));
+            index = end;
+            continue;
+          }
+          if (member && owner?.objectNotation) {
+            diagnostics.push(withSourceContext({
+              severity: 'warning', code: 'text-notation-noop', path: '$', location: member.at,
+              message: 'Native map and JSON member notes have no displayed effect.',
+            }, lines));
+            index = end;
+            continue;
+          }
         } else endpoint = lastGraphElement;
         if (endpoint === undefined) return fail('A positioned structural note needs an earlier element.',
           'Declare an element first, use note right of Alias, or write note as Reason for a standalone note.');
@@ -1102,9 +1123,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (onLink) relationshipNotes.push({ note: node, index: slot, relationship: edges.length - 1,
         position: graphNote.position, at: location });
       if ('position' in graphNote && endpoint !== undefined) {
-        node.attachment = { of: endpoint, position: graphNote.position, floating: false };
+        node.attachment = { of: endpoint, position: graphNote.position, floating: false,
+          ...(member && { member: member.value }) };
         sourceMap[path + '.attachment.of'] = target?.at ?? location;
         sourceMap[path + '.attachment.position'] = location;
+        if (member) sourceMap[path + '.attachment.member'] = member.at;
       }
       if (!repeated) mapInlineDisplayOrigins(sourceMap, path + '.label', {
         text: caption, location: captionAt, rows: rows.flatMap(row => row.rows), columns: rows.flatMap(row => row.columns),

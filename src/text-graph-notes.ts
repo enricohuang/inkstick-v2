@@ -24,7 +24,7 @@ type Caption = ReturnType<typeof readInlineDisplay>;
 type Located<T> = { value: T; at: SourceLocation };
 
 type NoteIdentity = { alias: Located<string> }
-  | { position: NoteAttachment['position']; target?: Located<string>; relationship?: true };
+  | { position: NoteAttachment['position']; target?: Located<string>; relationship?: true; member?: Located<string> };
 
 interface NoteCaption {
   background?: Located<BackgroundPaint>;
@@ -55,6 +55,7 @@ export function readGraphNote(lines: readonly string[], index: number, value: st
     'Use an ordinary positioned note in compact graph source. Canonical attachment.floating omits the leader.');
   let cursor: number;
   let identity: NoteIdentity;
+  let bareMember: { target: Located<string>; member: Located<string> } | undefined;
   if (named) {
     const nameAt = inline ? 2 : 1;
     identity = { alias: { value: named[nameAt]!, at: column(named.indices![nameAt]![0]) } };
@@ -67,6 +68,8 @@ export function readGraphNote(lines: readonly string[], index: number, value: st
     const tail = value.slice(cursor).trimStart();
     const prefix = targetPrefix.exec(tail)?.[0];
     let target: Located<string> | undefined;
+    let member: Located<string> | undefined;
+    const position = side![2]!.toLowerCase() as NoteAttachment['position'];
     if (prefix) {
       const rest = tail.slice(prefix.length).trimStart();
       cursor = value.length - rest.length;
@@ -76,8 +79,29 @@ export function readGraphNote(lines: readonly string[], index: number, value: st
         : /^[\[(:]/.test(token) ? token.slice(1, -1) : token;
       target = { value: name, at: column(cursor) };
       cursor += token.length;
+      const afterOwner = value.slice(cursor).trimStart();
+      if (afterOwner.startsWith('::')) {
+        if (/^["\[(:]/.test(token)) return refuse('A member note needs a bare owner alias.',
+          'Write Owner::field or Owner::"operation(Type)". Quote the selector when it contains punctuation.',
+          target.at.column - at.column);
+        const rest = afterOwner.slice(2).trimStart();
+        cursor = value.length - rest.length;
+        const selector = targetAtom.exec(rest)?.[0];
+        if (!selector || /^[\[(:]/.test(selector)) return refuse('Expected a member name or quoted signature.',
+          'Write Owner::field or Owner::"operation(Type)".', cursor);
+        const key = selector[0] === '"' ? readInlineDisplay(selector, column(cursor), true, 'name').text : selector;
+        if (!key.trim()) return refuse('Expected a nonempty member selector.', 'Use a member name or quoted signature.', cursor);
+        member = { value: key, at: column(cursor) };
+        cursor += selector.length;
+      } else if (!/^["\[(:]/.test(token)) {
+        const split = name.indexOf('::');
+        if (split > 0) bareMember = {
+          target: { ...target, value: name.slice(0, split) },
+          member: { value: name.slice(split + 2), at: { ...target.at, column: target.at.column + split + 2 } },
+        };
+      }
     }
-    identity = { position: side![2]!.toLowerCase() as NoteAttachment['position'], ...(target && { target }) };
+    identity = { position, ...(target && { target }), ...(member && { member }) };
   }
   const rows: Caption[] = [];
   const note: NoteCaption = { caption: '', rows, end: index,
@@ -89,6 +113,8 @@ export function readGraphNote(lines: readonly string[], index: number, value: st
     if (tail.startsWith(':') && !inline) {
       if ('alias' in identity) return refuse('A note as alias requires a multiline body.',
         'Put the note body on following lines and close it with end note.', cursor);
+      if (identity.member) return refuse('A member note requires a multiline body.',
+        'Put the caption on following lines and close with end note.', cursor);
       const caption = tail.slice(1).trimStart();
       const captionAt = column(value.length - caption.length);
       const display = readInlineDisplay(caption, captionAt);
@@ -114,6 +140,16 @@ export function readGraphNote(lines: readonly string[], index: number, value: st
       note.link = { value: parsed.link, at: column(cursor) };
       cursor = parsed.end;
     } else return refuse('Malformed graph note suffix.', 'Supply one background, stereotype or whole-note link after the alias.',cursor);
+  }
+  // PlantUML Class, “Note on field or method”. An unquoted doubled
+  // colon in a multiline note selects a row. Inline notes keep their
+  // whole target, and quoting that target preserves its namespace path.
+  // https://plantuml.com/class-diagram
+  if ('position' in identity) {
+    if (bareMember) identity = { ...identity, ...bareMember };
+    if (identity.member && (identity.position === 'top' || identity.position === 'bottom'))
+      return refuse('Member notes support left and right placement.',
+        'Use note left of Owner::member or note right of Owner::member.');
   }
   if (inline) {
     rows.push(readInlineDisplay(inline[1]!, note.captionAt, true));

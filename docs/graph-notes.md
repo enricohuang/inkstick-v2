@@ -155,6 +155,12 @@ Run `npm run examples -- member-note-receptions` for
 [field and overload annotations](../examples/member-note-receptions.json).
 [PlantUML Class, “Note on field or method”](https://plantuml.com/class-diagram).
 
+In compact source, put the member after a bare alias and two colons.
+Quote a signature containing spaces and use a multiline note body.
+Quote a complete qualified identity when the note should attach to
+that element's box. Run `npm run examples -- source-member-note-targets`
+for the [compact field and overload example](../examples/source-member-note-targets.ink).
+
 ## Relationship notes
 
 Give the relationship a stable `id`, then reference it with
