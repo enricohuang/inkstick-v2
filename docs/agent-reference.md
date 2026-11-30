@@ -1212,6 +1212,8 @@ Names are unquoted and case sensitive.
 [While loops](workflow-loops.md) use `while (condition) is (body)`,
 `endwhile (exit)` and `break`.
 Use `outgoingLabel` on a decision for a caption without a target.
+Use `repeat` and `repeat while (condition) is (return) not (exit)`
+for a loop tested after its body.
 
 ## Interaction Overview
 

@@ -23,6 +23,18 @@ connects real vertices.
 Run `npm run examples -- source-while-review` for a
 [while loop with an early exit](../examples/source-while-review.ink).
 
+## Repeat loops
+
+Use `repeat` to enter a body before testing a predicate. Give the
+entry an action with `repeat :Action;`. Close the body with
+`repeat while (condition) is (return) not (exit)`. A following
+`-> caption` on the same line describes the return flow. The caption
+reaches the end of the line, including any semicolons. It uses a
+separate field from the return guard. `break` leaves the nearest loop.
+
+Run `npm run examples -- source-repeat-review` for a
+[repeat loop with a named entry action and separate return and exit captions](../examples/source-repeat-review.ink).
+
 ## Unconnected decision captions
 
 An explicit `endwhile (exit)` caption stays visible when the diagram
@@ -39,4 +51,5 @@ Run `npm run examples -- workflow-outgoing-label` for a
 [decision with a connected route and an unconnected cue](../examples/workflow-outgoing-label.json).
 
 [PlantUML Activity, While loop](https://plantuml.com/activity-diagram-beta#while-loop) ·
+[PlantUML Activity, Repeat loop](https://plantuml.com/activity-diagram-beta#repeat-loop) ·
 [OMG UML 2.5.1 §§15.3.3.5–15.3.3.6](https://www.omg.org/spec/UML/2.5.1/PDF)

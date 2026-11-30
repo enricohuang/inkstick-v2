@@ -86,3 +86,43 @@ export function readWhileExit(text: string, prefix: number): { branch?: ControlC
   };
   return { branch };
 }
+
+export const repeatHead = /^repeat(?:\s*:|$)/i;
+export const repeatClose = /^repeat\s+while(?=\s|\(|$)/i;
+
+export interface RepeatClosure {
+  condition: ControlCaption;
+  passing?: ControlCaption;
+  exit?: ControlCaption;
+  caption?: { value: string; offset: number };
+}
+
+/** PlantUML Activity, “Repeat loop”, owns the inline caption on the
+ * return. Its text continues to the end of the statement, including
+ * literal semicolons. A standalone arrow uses a different grammar.
+ * https://plantuml.com/activity-diagram-beta#repeat-loop */
+export function readRepeatCondition(text: string, prefix: number): RepeatClosure | ControlIssue {
+  const condition = workflowControlCaption(text, prefix);
+  if ('message' in condition) return condition;
+  const read: RepeatClosure = { condition };
+  let next = afterSpace(text, condition.end);
+  for (const [clause, field] of [[/^is(?=\s|\(|$)/i, 'passing'], [/^not(?=\s|\(|$)/i, 'exit']] as const) {
+    const word = clause.exec(text.slice(next));
+    if (!word) continue;
+    const caption = workflowControlCaption(text, next + word[0].length);
+    if ('message' in caption) return caption;
+    read[field] = caption;
+    next = afterSpace(text, caption.end);
+  }
+  if (text.startsWith('->', next)) {
+    const offset = afterSpace(text, next + 2);
+    read.caption = { value: text.slice(offset), offset };
+    return read;
+  }
+  if (next !== text.length) return {
+    message: 'Unexpected text after the repeat-loop condition.',
+    hint: 'Write repeat while (condition) with optional is (return), not (exit), and -> caption.',
+    offset: next,
+  };
+  return read;
+}
