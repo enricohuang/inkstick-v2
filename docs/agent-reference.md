@@ -145,7 +145,8 @@ Generalization and Realization alongside Class members.
 [Classifier inheritance clauses](classifier-clauses.md)
 
 Canonical Class and Object sheets accept `mixedView: true` for shared
-structural contours and flat State symbols.
+structural contours and flat State symbols. Use `allowmixing` in compact
+source for the corresponding Class view.
 [Mixed structural views](mixed-structural-views.md)
 
 Add `<<Tracked>><<Custody record>>` after a classifier name or alias to

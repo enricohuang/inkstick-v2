@@ -1,4 +1,5 @@
-import { closesGraphNote, graphNoteOpening, readGraphNote } from './text-graph-notes.js';
+import { mixedStateKinds } from './mixed-views.js';
+import { outsideGraphNoteBodies, closesGraphNote, graphNoteOpening, readGraphNote } from './text-graph-notes.js';
 import { lateralHint, structuralSheetDirection } from './text-sheet-direction.js';
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { separateWrittenInheritance } from './text-inheritance-grouping.js';
@@ -484,7 +485,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let configured: ConfiguredNamespaceConnection | undefined;
   let memberView = false;
   let wholeView = false;
-  let mixing = false;
+  const mixing = hasCompactMixing(lines);
   let sequenceContext: boolean | undefined;
   for (const raw of lines) {
     const value = raw.trim();
@@ -520,7 +521,6 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       configured = separator.separator && separator.separator !== '.' ? configuredNamespaceConnection(separator.separator) : undefined;
       continue;
     }
-    if (/^allow_?mixing$/i.test(value)) mixing = true;
     if (/^(?:diamond(?:\s|$)|<>)/i.test(value)) diamondDeclared = true;
     if (namespacePrefix.test(value)) {
       namespaceScope = true;
@@ -558,7 +558,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // An implicit State declaration competes with structural visual
     // scopes. A preceding [*] or explicit State header already
     // selects its own grammar before this declaration is reached.
-    if (keyword === 'state') return usesDescriptionDeclaration(lines, structuralStencilNames) ? 'class' : 'state';
+    if (keyword === 'state') return mixing || usesDescriptionDeclaration(lines, structuralStencilNames) ? 'class' : 'state';
     if (boxKeyword) {
       const stencil = structuralDeclaration(declarationPrefix, true);
       if (stencil && !stencil.issue) {
@@ -631,7 +631,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       if (!precedingParticipant && !isSequenceConversationLine(value)) classArrow = true;
     }
     const link = /[\[(:"]|<</.test(value) ? possibleDescriptionLink(value) : undefined;
-    if (link?.left === '[*]' || link?.right === '[*]') return 'state';
+    if (link?.left === '[*]' || link?.right === '[*]') return mixing ? 'class' : 'state';
     if (link) {
       const ends = [link.left!, link.right!];
       // A left member selector can introduce an implicit classifier.
@@ -684,6 +684,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     if (link?.leftCaption || link?.rightCaption || hasQualifiers(link) || qualifier ||
         /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }
+  if (mixing) return 'class';
   if (!deployment && !useCase && !component && !object && hasJson) {
     const joinsImplicitClassifier = lines.some(raw => {
       const link = structuralRelationship(raw.trim())?.groups;
@@ -735,10 +736,31 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       !entityParticipant && !lines.some(line => isSequenceConversationLine(line.trim()))) return 'class';
 }
 
+/** PlantUML deployment/class mixing applies across a source document.
+ * Shield notes, page styles, and classifier rows before recognizing it.
+ * https://plantuml.com/deployment-diagram */
+function hasCompactMixing(lines: readonly string[]): boolean {
+  if (!lines.some(line => /^\s*allow_?mixing\s*$/i.test(line))) return false;
+  const statements = outsidePageStyleBlocks(outsideDocumentAnnotations(outsideGraphNoteBodies(lines)));
+  let body = false;
+  for (const raw of statements) {
+    const line = raw.trim();
+    if (body) {
+      if (line === '}') body = false;
+      continue;
+    }
+    if (/^allow_?mixing$/i.test(line)) return true;
+    const map = readMapHeader(line, { line: 1, column: 1 });
+    body = opensClassifierMembers(line) || Boolean(map && 'mapBody' in map && map.mapBody);
+  }
+  return false;
+}
+
 export function compileStructural(lines: readonly string[], type: StructuralTextFamily, allowEmptyPage = false,
   borderSettings?: TextPageBorderSettings): TextCompilation {
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
+  const mixed = (type === 'class' || type === 'object') && hasCompactMixing(lines);
   const portReader = (type === 'component' || type === 'deployment')
     && outsidePageStyleBlocks(lines).some(line => isPortDeclaration(line.trim()));
   const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings, ownedPorts: portReader });
@@ -770,7 +792,6 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const descriptionContours = structuralContours || descriptionCircle || descriptionInterface || peopleContours;
   const classifierNotationReader = type === 'class' && usesDescriptionDeclaration(stencilSource, classifierNotations);
   const extendedEndpoints = portReader || type === 'use-case' || type === 'state' || classifierNotationReader;
-  const structuralClassScope = type === 'class' && usesDescriptionDeclaration(stencilSource, structuralStencilNames);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
   const relationshipNotes: { note: DiagramNode; index: number; relationship: number;
@@ -1499,9 +1520,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     // PlantUML Deployment, “Mixing Deployment ... within a Class or Object
     // diagram” (https://plantuml.com/deployment-diagram) defines both spellings.
-    if ((type === 'component' || type === 'deployment') && /^allow_?mixing$/i.test(value)) {
-      if (scope.length) return fail('Allow mixing at diagram scope.', 'Move allowmixing outside the element block.');
+    if ((mixed || type === 'component' || type === 'deployment') && /^allow_?mixing$/i.test(value)) {
+      if (!mixed && scope.length) return fail('Allow mixing at diagram scope.', 'Move allowmixing outside the element block.');
       mixingDirective = location;
+      if (mixed) sourceMap.mixedView = location;
       continue;
     }
     const orientation = !connection && !member ? structuralSheetDirection(value) : undefined;
@@ -1831,16 +1853,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    const visualScopeReader = type === 'class' || type === 'object' || type === 'package' && !hasHeader;
-    const useCase = visualScopeReader || descriptionDiagram ? readUseCaseDeclaration(value) : undefined;
+    const visualScopeReader = !mixed && (type === 'class' || type === 'object' || type === 'package' && !hasHeader);
+    const useCase = mixed || visualScopeReader || descriptionDiagram ? readUseCaseDeclaration(value) : undefined;
     const typedDescriptionActor = type === 'deployment' && useCase?.kind === 'actor';
     const requireMixing = () => fail('Mixed classifiers/objects and description/state elements require allowmixing.',
       'Add allowmixing or allow_mixing before the first description/state declaration.');
     if (visualScopeReader && (useCase?.kind === 'usecase' || useCase?.businessOffset !== undefined)) return requireMixing();
-    if (useCase && (type === 'use-case' || peopleContours || typedDescriptionActor) &&
+    if (useCase && (mixed || type === 'use-case' || peopleContours || typedDescriptionActor) &&
         !(peopleContours && useCase.kind === 'system')) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
-      const stencil = peopleContours && useCase.kind !== 'system'
+      const stencil = (mixed || peopleContours) && useCase.kind !== 'system'
         ? useCaseDescriptionShape(useCase.kind, useCase.businessOffset !== undefined) : undefined;
       const prior = ids.get(id);
       const earlier = prior === undefined ? undefined : nodes[prior]!;
@@ -1855,7 +1877,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       // A stable delimited code is already its own display text. A human
       // caption and an explicit alias keep separate display and identity.
-      const caption = stencil && !useCase.keyword && useCase.alias === undefined && id === useCase.name
+      const caption = stencil && (mixed || !useCase.keyword) && useCase.alias === undefined && id === useCase.name
         ? undefined : useCase.label;
       const declared = declare(useCase.kind, id, false, useCase.tail, caption, useCase.nameOffset);
       if ('issue' in declared) return failMember(declared);
@@ -1883,7 +1905,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
 
     const deployed = deploymentDeclaration.exec(value);
-    if (deployed && (type === 'deployment' || type === 'component' && deployed[1]?.toLowerCase() === 'artifact' ||
+    if (deployed && (mixed || type === 'deployment' || type === 'component' && deployed[1]?.toLowerCase() === 'artifact' ||
         visualScopeReader && deployed[1]?.toLowerCase() === 'node')) {
       const [, keyword, rawLabel, alias, name, qualifier, tail] = deployed;
       if (visualScopeReader && tail === undefined) return fail('A visual container in Class/Object source requires a brace body.',
@@ -1909,7 +1931,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const { index } = declared;
       const node = nodes[index]!;
       const labelColumns = deployed.indices![2];
-      if (descriptionContours || visualScopeReader) {
+      if (mixed || descriptionContours || visualScopeReader) {
         // A description stencil selects the contour. Its kind already
         // carries the Device, ExecutionEnvironment, or Artifact identity.
         node.descriptionShape = isNode ? 'node' : 'artifact';
@@ -1990,15 +2012,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // reader continues to use its ordinary Package drawing.
     // https://plantuml.com/deployment-diagram
     const descriptionPackage = descriptionContours && !visualScopeReader && /^package\s/i.test(value);
-    const descriptionComponent = structuralContours && !visualScopeReader && /^component\s/i.test(value);
+    const descriptionComponent = (mixed || structuralContours) && !visualScopeReader && /^component\s/i.test(value);
     const typedDescriptionInterface = descriptionInterface && /^interface\s/i.test(value);
     // PlantUML Class “Relations between classes” accepts a quoted
     // identity. Keep it available to later member view controls.
     // https://plantuml.com/class-diagram
     const nativeClassNames = type === 'class' && ['class', 'interface', 'enum', 'datatype'].some(name => name === keyword);
     const nativeObjectName = classRows && keyword === 'object';
-    const declaration = box === 'entity' && !sharedPeopleDescription ? undefined
-      : structuralDeclaration(value, nativeClassNames || nativeObjectName || elementUrl !== undefined || visualStencil || box !== undefined ||
+    const mixedStateRow = mixed ? /^(state\s+[A-Za-z_][\w-]*)\s*:\s*(.+)$/id.exec(value) : null;
+    const declaration = box === 'entity' && !sharedPeopleDescription && !mixed ? undefined
+      : structuralDeclaration(mixedStateRow?.[1] ?? value, nativeClassNames || nativeObjectName || elementUrl !== undefined || visualStencil || box !== undefined ||
         classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || diamondDeclaration,
         namespaceSeparator !== '.', classRows && namespaceSeparator !== '::', namespaceSeparator);
     if (declaration?.issue) {
@@ -2033,14 +2056,19 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (classifierNotation !== previousNotation && (lockedNotation(classifierNotation) || lockedNotation(previousNotation)))
           return redeclaration(id, 'classifier', at);
       }
-      let kind: NodeKind = classifierNotation ? classifierNotationDefinitions[classifierNotation].kind : box ? 'group' : circleDeclaration
+      let kind: NodeKind = classifierNotation ? classifierNotationDefinitions[classifierNotation].kind : box ? (mixed ? descriptionShapeDefinitions[box].kind : 'group') : circleDeclaration
         ? descriptionCircle ? 'group' : type === 'component' ? 'provided-interface' : 'interface'
         : kindOf(declaration.kind);
-      if (structuralClassScope && !hasHeader && kind === 'state') mixedStateLocation ??= location;
+      if (!mixed && classRows && !hasHeader && kind === 'state') mixedStateLocation ??= location;
+      if (mixed && kind === 'state' && tail !== undefined) return {
+        ...fail('Nested state bodies are invalid in mixed Class/Object syntax.',
+          'Declare flat State symbols here and put composite States in a State diagram.', { location: braceLocation(tail) }),
+        sourceMap,
+      };
       // A free-standing rectangle can be an ordinary visual boundary.
       // Braces select the stencil footprint and its caption band.
-      const plainRectangle = box === 'rectangle' && tail === undefined && !visualScopeReader && !descriptionContours;
-      const plainSequenceStencil = isSequenceStencil(box) && !visualScopeReader && !sequenceStencilDescription;
+      const plainRectangle = !mixed && box === 'rectangle' && tail === undefined && !visualScopeReader && !descriptionContours;
+      const plainSequenceStencil = !mixed && isSequenceStencil(box) && !visualScopeReader && !sequenceStencilDescription;
       const stencil = plainRectangle || plainSequenceStencil ? undefined : box ?? (descriptionPackage ? 'package'
         : descriptionComponent ? 'component' : typedDescriptionInterface ? 'interface' : circleDeclaration && descriptionCircle ? 'circle'
         : visualStencil && (kind === 'component' || kind === 'artifact') ? kind : undefined);
@@ -2090,6 +2118,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
       recordClauses(id, { ...location, column: location.column + nameColumn }, location, declaration.clauses);
+      if (mixedStateRow) {
+        const at = { ...location, column: location.column + mixedStateRow.indices![2]![0] };
+        addMember(index, mixedStateRow[2]!, at);
+      }
       if (template) {
         const node = nodes[index]!;
         const base = `nodes.${index}.template`;
@@ -2800,7 +2832,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     const stateViewConnection = kind === 'transition' && (stateStencil(from) || stateStencil(to));
-    const descriptionConnection = kind !== 'transition' && (opaqueDescription(from) || opaqueDescription(to));
+    const mixedDrawing = mixed && (mixedStateKinds.includes(from.kind) || mixedStateKinds.includes(to.kind) ||
+      (Boolean(from.descriptionShape || to.descriptionShape) && !['generalization', 'realization'].includes(kind)));
+    const descriptionConnection = kind !== 'transition' && (mixedDrawing || opaqueDescription(from) || opaqueDescription(to));
     const packageConnection = structuralViewKinds.has(kind) && (from.kind === 'package' || to.kind === 'package');
     if (viewRelation && (stateViewConnection || descriptionConnection || packageConnection)) {
       // PlantUML Class “Packages” permits the declaration after a link.
@@ -3082,6 +3116,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   }
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
+    ...(mixed && { mixedView: true as const }),
     ...(umlVersion !== undefined && { umlVersion }),
     ...(sheetDirection && { direction: sheetDirection }),
     ...(namespaceLayout && { namespaceLayout }),
