@@ -134,6 +134,10 @@ Use `layoutOptions.aspectRatio` for a graph's width divided by height.
 Compact `!pragma ratio` uses height divided by width.
 [Graph proportions](graph-layout-options.md#graph-proportions)
 
+Set `skinparam linetype ortho` or `skinparam linetype polyline` for
+compact structural connector routing. Canonical graphs also accept
+`layoutOptions.edgeRouting: "spline"`. [Graph edge routing](edge-routing.md)
+
 Add `<<Tracked>><<Custody record>>` after a classifier name or alias to
 display two stereotype labels in that order. One ordinary label uses `stereotype`
 in the model, and multiple labels use `stereotypes`. The node keeps its ID

@@ -30,3 +30,15 @@ The layout checks the control triangle against nearby ink and preserves
 contact points. Parallel shafts use their own curve clearances.
 Run `npm run examples -- spline-graph-routes` for a
 [curved dispatch fan-out](../examples/spline-graph-routes.json).
+
+In compact structural source, set `skinparam linetype ortho` for
+right-angle runs or `skinparam linetype polyline` for straight segments.
+The final unqualified declaration sets the graph option. A multiline root
+`skinparam { … }` block also accepts `linetype`. Values such as `spline`
+and quoted values select the curved fallback with a diagnostic. Named
+skinparam scopes, stereotype qualifiers and CSS declarations have no
+routing effect. Sequence, Timing and modern Activity source report the
+setting as ineffective.
+Run `npm run examples -- source-line-routing` for the
+[compact dispatch graph](../examples/source-line-routing.ink).
+[PlantUML Layout Engines and Options](https://plantuml.com/layout-engines).

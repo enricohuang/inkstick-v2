@@ -2,6 +2,7 @@ import { flatMinimumWidth, readMinimumWidth, sourceMinimumWidthTargets } from '.
 import { flatUniformWidth, TextUniformWidth } from './text-uniform-width.js';
 import { TextLayoutTrace } from './text-layout-trace.js';
 import { isGraphAspectPragma, TextGraphAspect } from './text-graph-aspect.js';
+import { TextEdgeRouting } from './text-edge-routing.js';
 import { TextLayoutEngine } from './text-layout-engine.js';
 import { flatSpacing, isGraphSpacing, TextGraphSpacing } from './text-graph-spacing.js';
 import { backgroundValue } from './text-colors.js';
@@ -43,7 +44,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|sequenceparticipant)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|sequenceparticipant)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -207,6 +208,7 @@ export class TextPageStyles {
   private readonly layoutEngine = new TextLayoutEngine();
   private readonly layoutTrace = new TextLayoutTrace();
   private readonly graphAspect = new TextGraphAspect();
+  private readonly edgeRouting = new TextEdgeRouting();
   private readonly uniformWidth = new TextUniformWidth();
   private readonly graphHeadPaint = new TextGraphHeadPaint((message, origin, hint) => this.warning(message, origin, hint));
   private readonly svg: SvgExportOptions = {};
@@ -483,7 +485,7 @@ export class TextPageStyles {
     if (!value) {
       const message = 'A skinparam property needs a value; blocks need separate closing lines.';
       if (key === 'defaultfontname') this.error = this.missingFont(location);
-      else if (key === 'guillemet' || key === 'sequenceparticipant') this.error = this.syntax(message, location,
+      else if (key === 'guillemet' || key === 'sequenceparticipant' || key.endsWith('linetype')) this.error = this.syntax(message, location,
         'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
       else this.error = this.syntax(message, valueLocation);
       return true;
@@ -711,6 +713,10 @@ export class TextPageStyles {
       this.assignGenericDisplay(value, valueLocation, key !== 'genericdisplay' || qualified);
       return true;
     }
+    if (key.endsWith('linetype')) {
+      this.assignEdgeRouting(key, value, location, valueLocation, qualified);
+      return true;
+    }
     if (key.endsWith('monochrome')) {
       if (key !== 'monochrome' || qualified) {
         this.warning('Qualified monochrome has no native paint effect.', location,
@@ -776,6 +782,14 @@ export class TextPageStyles {
     this.genericDisplay = { value: setting === 'old' ? 'inline' : 'box', at };
     if (setting !== 'old' && setting !== 'new')
       this.warning('This GenericDisplay value selects the native boxed fallback.', at, 'Use old or new without quotes or extra words.');
+  }
+
+  private assignEdgeRouting(key: string, value: string, location: SourceLocation, at: SourceLocation, qualified: boolean): void {
+    if (key !== 'linetype')
+      this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
+    else if (qualified)
+      this.warning('Stereotype-qualified linetype has no native layout effect. Use the global property.', location);
+    else this.edgeRouting.add(value, at);
   }
 
   /** PlantUML Sequence, “Skinparam”, demonstrates sequenceParticipant
@@ -1007,6 +1021,8 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (!role && property[1]!.toLowerCase() === 'minclasswidth') {
         this.assignMinimumWidth(value,at,group.stereotype ?? property[2],Boolean(group.prefix));
+      } else if (!role && property[1]!.toLowerCase() === 'linetype') {
+        this.assignEdgeRouting(key, value, origin, at, Boolean(group.stereotype || property[2]));
       } else if (property[1]!.toLowerCase() === 'genericdisplay') {
         this.assignGenericDisplay(value, at, Boolean(name || group.prefix || group.stereotype || property[2]));
       } else if (!role && property[1]!.toLowerCase() === 'sameclasswidth') {
@@ -1065,9 +1081,11 @@ export class TextPageStyles {
     const uniformClassifierWidth = this.uniformWidth.finish(this.graphNodes,this.lines,this.map,this.diagnostics);
     const aspect = this.graphAspect.finish(structural && engine !== 'elk' && engine !== 'smetana',
       this.lines, this.map, this.diagnostics);
-    const layoutOptions = engine || uniformClassifierWidth !== undefined || aspect.ratio !== undefined ? { ...spacing.options,
+    const routing = this.edgeRouting.finish(structural, this.lines, this.map, this.diagnostics);
+    const layoutOptions = engine || uniformClassifierWidth !== undefined || aspect.ratio !== undefined || routing ? { ...spacing.options,
       ...(engine && {engine}), ...(uniformClassifierWidth !== undefined && {uniformClassifierWidth}),
       ...(aspect.ratio !== undefined && { aspectRatio: aspect.ratio }),
+      ...(routing && { edgeRouting: routing }),
     } : spacing.options;
     const layoutTrace = this.layoutTrace.finish(structural,engine,this.lines,this.map,this.diagnostics);
     const genericDisplay = graphTypes.includes(type as typeof graphTypes[number]) ? this.genericDisplay : undefined;
