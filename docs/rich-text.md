@@ -171,6 +171,15 @@ with its visible placeholder.
 Run `node examples/resolve-image-captions.mjs > schedule.svg`.
 [Resolve captions from an asynchronous source](../examples/resolve-image-captions.mjs)
 
+`createFileImageResolver({ baseDirectory, paths })` looks beside the authored
+file, then in the configured search paths. `createWebImageResolver()`
+accepts HTTP(S) references and resolves a relative source against its HTTP(S)
+authoring URL. Supply either as a capability to the authoring calls above.
+Both enforce the inline image byte budget before capture.
+
+Run `node examples/file-image-captions.mjs > dock.svg`.
+[Resolve a local image](../examples/file-image-captions.mjs) · [Fetch §4.5](https://fetch.spec.whatwg.org/#http-redirect-fetch)
+
 ## Render marked captions
 
 ```sh
