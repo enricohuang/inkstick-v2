@@ -19,6 +19,7 @@ const exampleEntries = [
   ['source-legacy-quoted-bodies', 'source-legacy-quoted-bodies.ink'],
   ['source-legacy-arrow-styles', 'source-legacy-arrow-styles.ink'],
   ['source-legacy-action-decorations', 'source-legacy-action-decorations.ink'],
+  ['source-legacy-action-shapes', 'source-legacy-action-shapes.ink'],
   ['activity-conditional', 'activity-conditional.ink'],
   ['activity-fork-join', 'activity-fork-join.json'],
   ['activity-swimlanes', 'activity-swimlanes.json'],

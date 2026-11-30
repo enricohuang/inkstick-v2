@@ -796,6 +796,7 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     severity: 'warning', code: 'legacy-open-branch', path: '$', location: branch.at,
     message: 'The classic Activity branch is still open.', hint: 'Add endif to make the scope explicit.',
   }, lines));
+  styles.applyClassicActivityShapes(nodes);
   const document = styles.finish(type, annotations.fields, sizing.finish());
   diagnostics.push(...sizing.diagnostics, ...styles.diagnostics);
   if (styles.error) return { ok: false, diagnostics: [...diagnostics, styles.error], sourceMap };

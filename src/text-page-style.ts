@@ -76,6 +76,8 @@ const arrowWidthSkin = /^skinparam(?:locked)?\s+(maxmessagesize|wrapmessagewidth
 const arrowWidthKey = /^(maxmessagesize|wrapmessagewidth)$/;
 const legacyArrowColor = /^skinparam(?:locked)?\s+([a-z]*arrowcolor)(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
+const classicShapeSkin = /^skinparam(?:locked)?\s+activityshape(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+type ClassicShapeSetting = { shape: 'octagon' | 'round-box'; qualifier?: string; at: SourceLocation };
 const flatSwimlaneSizing = /^skinparam(?:locked)?\s+(swimlanewidth|swimlanewraptitlewidth)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 type SwimlaneSizingKey = 'swimlanewidth' | 'swimlanewraptitlewidth';
 type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boolean };
@@ -191,7 +193,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   conditionalLayoutPragma.test(statement) || conditionViewSkin.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
-  flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
+  classicShapeSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -214,6 +216,8 @@ export class TextPageStyles {
   readonly diagnostics: Diagnostic[] = [];
   responseCaptionBelowAt?: SourceLocation;
   private messageLabelSpan?: 'participants' | 'diagram';
+  private readonly classicActivityShapes: ClassicShapeSetting[] = [];
+  private usedClassicActivityShapes = false;
   private readonly conditionViewSettings: ConditionViewSetting[] = [];
   workflowConditionViews: WorkflowConditionViews = {};
   private conditionalLayout?: { layout: 'horizontal' | 'vertical'; fallback: boolean; at: SourceLocation };
@@ -412,6 +416,14 @@ export class TextPageStyles {
       return true;
     }
     if (this.readSequenceSpan(statement, location)) return true;
+    const actionShape = classicShapeSkin.exec(statement);
+    if (actionShape) {
+      if (!actionShape[2]) this.error = this.syntax('A classic activityShape property needs a value.', location,
+        'Write skinparam activityShape octagon or roundBox.');
+      else this.assignClassicActivityShape(actionShape[2],
+        { ...location, column: location.column + actionShape.indices![2]![0] }, actionShape[1]);
+      return true;
+    }
     const svg = svgSkin.exec(statement);
     if (svg) {
       if (svg[3]) this.assignSvgSkinProperty(svg[1]!.toLowerCase(), svg[3],
@@ -1184,6 +1196,8 @@ export class TextPageStyles {
         this.uniformWidth.add(value,at,Boolean(group.prefix || group.stereotype || property[2]));
       } else if (!role && isConditionViewParameter(key)) {
         this.conditionViewSettings.push({ key, value, location: at, qualified: (group.stereotype ?? property[2]) !== undefined });
+      } else if (!role && key === 'activityshape') {
+        this.assignClassicActivityShape(value, at, group.stereotype ?? property[2]);
       } else if (!role && isSwimlaneSizing(key)) {
         this.swimlaneSizing.push({ key, value, at, qualified: (group.stereotype ?? property[2]) !== undefined });
       } else if (!role && isGraphSpacing(key)) {
@@ -1226,6 +1240,33 @@ export class TextPageStyles {
     return this.lines.length - 1;
   }
 
+  private assignClassicActivityShape(value: string, at: SourceLocation, stereotype?: string): void {
+    const choice = value.trim().toLowerCase();
+    if (choice !== 'octagon' && choice !== 'roundbox') this.warning(
+      'This activityShape value selects the native roundBox fallback.', at,
+      'Write octagon or roundBox as a single unquoted value.');
+    this.classicActivityShapes.push({ shape: choice === 'octagon' ? 'octagon' : 'round-box',
+      qualifier: stereotype?.trim().toLowerCase(), at });
+  }
+
+  /** PlantUML legacy Activity “Change shape to octagon”. Apply the
+   * final value of each property after source endpoint identities
+   * settle. A qualifier overrides the global default even when
+   * the global declaration appears later on the same page.
+   * https://plantuml.com/activity-diagram-legacy#41b2bdc86f9ecccb */
+  applyClassicActivityShapes(nodes: Pick<DiagramNode, 'kind' | 'stereotype' | 'activityShape'>[]): void {
+    this.usedClassicActivityShapes = true;
+    const byQualifier = new Map(this.classicActivityShapes.map(rule => [rule.qualifier, rule]));
+    for (const [index, node] of nodes.entries()) {
+      if (node.kind !== 'action' && node.kind !== 'process') continue;
+      const specific = node.stereotype ? byQualifier.get(node.stereotype.toLowerCase()) : undefined;
+      const rule = specific ?? byQualifier.get(undefined);
+      if (rule?.shape !== 'octagon') continue;
+      node.activityShape = 'octagon';
+      this.map[`nodes.${index}.activityShape`] = rule.at;
+    }
+  }
+
   finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions, arrangedLanes = false): {
     theme?: string; colorMode?: ColorMode; styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
     stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
@@ -1236,6 +1277,11 @@ export class TextPageStyles {
     this.error = this.border.error;
     const structural = graphTypes.includes(type as typeof graphTypes[number]) &&
       !(type === 'activity' && this.options.workflowMargin);
+    if (!this.usedClassicActivityShapes) {
+      for (const rule of this.classicActivityShapes) this.warning(
+        'activityShape applies to classic Activity and Flowchart source.', rule.at,
+        'Use classic quoted activity arrows, or set activityShape on a canonical node.');
+    }
     const spacing = this.graphSpacing.finish(structural, this.lines, this.map, this.diagnostics);
     const engine = this.layoutEngine.finish(structural, this.lines, this.map, this.diagnostics);
     const uniformClassifierWidth = this.uniformWidth.finish(this.graphNodes,this.lines,this.map,this.diagnostics);
@@ -1515,6 +1561,11 @@ export class TextPageStyles {
     if (field === 'monochrome') {
       this.warning('CSS Monochrome has no native paint effect.', { ...location, column: declarationColumn },
         'Use the global skinparam monochrome true, reverse or false.');
+      return;
+    }
+    if (field === 'shape' || field === 'activityshape') {
+      this.warning('CSS Shape has no native activity-shape effect.', { ...location, column: declarationColumn },
+        'Use skinparam activityShape octagon or roundBox with classic quoted activity arrows.');
       return;
     }
     if (field === 'genericdisplay') {

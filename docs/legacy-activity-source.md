@@ -158,3 +158,20 @@ Use quotes when the caption should include those characters literally.
 
 Run `npm run examples -- source-legacy-action-decorations`.
 [Receipt inspection colors](../examples/source-legacy-action-decorations.ink) · [PlantUML 1.2026.8 source dialect](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8) · [PlantUML color notation](https://plantuml.com/color)
+
+## Action shapes
+
+Use `skinparam activityShape octagon` for eight-sided action boxes,
+or `roundBox` for the regular rounded action. Select a specific
+stereotype with `skinparam activityShape<<approval>> roundBox`.
+The same property can be written as `Shape` inside a multiline
+`skinparam activity {` block.
+
+The final value for a qualifier applies to the action's final
+stereotype. Specific qualifiers take precedence over the global
+default. Place the declarations anywhere on the classic page.
+Canonical JSON and builders use `activityShape: 'octagon'` on an
+action. Compact colon actions use their own stencil syntax.
+
+Run `npm run examples -- source-legacy-action-shapes`.
+[Authorization action shapes](../examples/source-legacy-action-shapes.ink) · [PlantUML legacy Activity octagon](https://plantuml.com/activity-diagram-legacy#41b2bdc86f9ecccb) · [PlantUML skinparam blocks](https://plantuml.com/skinparam)
