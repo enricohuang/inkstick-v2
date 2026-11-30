@@ -4,7 +4,7 @@ import { mergeStyles } from '../style-merge.js';
 type Annotation = 'title' | 'header' | 'footer' | 'caption' | 'legend' | 'notice';
 
 function framePaint(style?: Style): FrameStyle {
-  const { actorStyle, packageStyle, text, margin, padding, ...paint } = style ?? {};
+  const { actorStyle, packageStyle, packageFrame, text, margin, padding, ...paint } = style ?? {};
   return Object.fromEntries(Object.entries(paint).filter(([, value]) => value !== undefined));
 }
 

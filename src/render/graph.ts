@@ -47,7 +47,7 @@ import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from '
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import type { DescriptionProse } from './description-prose.js';
 import { drawDatabase, drawDescriptionStencil, fitDescriptionEnds, measureDescriptionStencil } from './description-stencil.js';
-import { packageStencil } from './package-stencil.js';
+import { packageFrameHidden, packageStencil } from './package-stencil.js';
 import { edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
@@ -278,8 +278,10 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const actorRules = diagramRules.filter(({ selector, style }) => (selector.target === 'element' || selector.target === 'node')
     && 'actorStyle' in style && style.actorStyle !== undefined);
   const packageRules = diagramRules.filter(({ selector, style }) => (selector.target === 'element' || selector.target === 'node')
-    && 'packageStyle' in style && style.packageStyle !== undefined);
-  const inlinePackage = diagram.nodes.some(node => node.kind === 'package' && node.style?.packageStyle !== undefined);
+    && (('packageStyle' in style && style.packageStyle !== undefined)
+      || ('packageFrame' in style && style.packageFrame !== undefined)));
+  const inlinePackage = diagram.nodes.some(node => node.kind === 'package' &&
+    (node.style?.packageStyle !== undefined || node.style?.packageFrame === false));
   if (diagramRules.length || inlinePackage) diagram = { ...diagram, nodes: diagram.nodes.map(node => {
     if (node.kind === 'package') return packageStencil(packageRules.length ? styleGraphElement(node, packageRules) : node);
     // Resolve the selected Actor silhouette before layout. The Actor
@@ -314,6 +316,11 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   }
   const stateParents = diagram.type === 'state' ? new Set(diagram.nodes.map(node => node.parent)) : undefined;
   const measureIntrinsic = (node: DiagramNode): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
+    // UML 2.5.1 §12.2.4 permits the Package membership to be shown
+    // separately from its tabbed frame. The empty footprint gives a
+    // frame-free owner a virtual reception even before it has children.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    if (packageFrameHidden(node)) return { node, width: 1, height: 1, header: [], headerHeight: 0, compartments: [] };
     if (node.kind === 'association') return measureAssociationHub(node, text);
     if (node.kind === 'note') return measureGraphNote(node, text, diagram.stereotypeDelimiters);
     if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters,
@@ -610,15 +617,17 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     graphNodes[index]!.children = children.map(child => graphNodes[child]!);
     // UML 2.5.1 §11.2.4 places the parts below the ordinary classifier
     // compartments. Reserve the measured member rows as well as the heading.
-    const contentTop = (compartments.length ? height : headerHeight + (descriptionProse?.height ?? 0)) + 20;
+    const hiddenPackage = packageFrameHidden(node);
+    const inset = hiddenPackage && !node.ports.length ? 0 : 30;
+    const contentTop = hiddenPackage ? inset : (compartments.length ? height : headerHeight + (descriptionProse?.height ?? 0)) + 20;
     if (node.descriptionShape === 'storage')
       ovalScopes.push({ node: graphNodes[index]!, metrics: measurements[index]!, contentTop });
     const columns = boundaryColumns.get(node.id);
-    const left = (componentView(node) === 'uml1' ? 30 + componentGutter : 30) + (columns?.west ?? 0);
+    const left = inset + (componentView(node) === 'uml1' ? componentGutter : 0) + (columns?.west ?? 0);
     if (columns) graphNodes[index]!.height = Math.max(graphNodes[index]!.height ?? 0, contentTop + columns.height + 34);
     graphNodes[index]!.layoutOptions = {
       ...graphNodes[index]!.layoutOptions,
-      'elk.padding': `[top=${contentTop},left=${left},bottom=30,right=${30 + (columns?.east ?? 0)}]`,
+      'elk.padding': `[top=${contentTop},left=${left},bottom=${inset},right=${inset + (columns?.east ?? 0)}]`,
       ...(diagram.layoutOptions?.nodeSpacing !== undefined && { 'elk.spacing.nodeNode': String(spacing.nodes) }),
       'elk.layered.spacing.nodeNodeBetweenLayers': String(diagram.layoutOptions?.rankSpacing ?? 20),
     };
@@ -906,6 +915,7 @@ export function paintGraph(
         if (isDescriptionNode(node.node)) return drawDescriptionNode(canvas, node);
         if (node.node.kind !== 'package') return drawClassifierNode(canvas, node, swatches.get(node.node.id));
         canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="package"`, () => {
+          if (packageFrameHidden(node.node)) return;
           // UML 2.5.1 §12.2.4 depicts Package as a tabbed frame. The
           // compound layout reserves the measured header before placing children.
           const tab = Math.min(node.width - 10, 80);

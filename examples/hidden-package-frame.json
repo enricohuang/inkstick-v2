@@ -1,0 +1,13 @@
+{
+  "type": "class",
+  "title": "Tool lending dependency",
+  "nodes": [
+    { "id": "Counter", "kind": "package", "label": "Tool lending counter", "style": { "packageFrame": false, "packageStyle": "cloud" } },
+    { "id": "Loan", "kind": "class", "parent": "Counter", "label": "Loan receipt", "attributes": ["deadline: Date"] },
+    { "id": "Records", "kind": "package", "label": "Inventory records", "style": { "packageStyle": "folder" } },
+    { "id": "Tool", "kind": "class", "parent": "Records", "label": "Socket wrench" }
+  ],
+  "edges": [
+    { "from": "Counter", "to": "Records", "kind": "dependency", "label": "checks availability" }
+  ]
+}

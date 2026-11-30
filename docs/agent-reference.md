@@ -818,7 +818,9 @@ Artifact declarations in the corresponding description reader. Run
 [Mixed Package scopes](../examples/mixed-package-scopes.ink) · [PlantUML Packages and nested elements](https://plantuml.com/deployment-diagram)
 
 Set `style.packageStyle` on Package nodes to choose alternate measured
-stencils with the same ownership and Dependency ends.
+stencils with the same ownership and Dependency ends. Set
+`style.packageFrame: false` to omit the frame and its caption while
+keeping its children and measured connection bounds.
 [Package views](package-stencil-views.md)
 
 Component, Deployment and Use Case compact source also accept named

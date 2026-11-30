@@ -16,6 +16,6 @@ export function mergeStyles(styles: readonly (Style | undefined)[]): Style | und
 
 /** Strip silhouette choices from drawing parts with no Node role.
  * An Actor head can retain its own choice on a Sequence lifeline. */
-export function withoutNodeStyles({ actorStyle, packageStyle, ...style }: Style, retainActor = false): Omit<Style, 'packageStyle'> {
+export function withoutNodeStyles({ actorStyle, packageStyle, packageFrame, ...style }: Style, retainActor = false): Omit<Style, 'packageStyle' | 'packageFrame'> {
   return retainActor && actorStyle !== undefined ? { ...style, actorStyle } : style;
 }

@@ -323,6 +323,9 @@
                       "card"
                     ]
                   },
+                  "packageFrame": {
+                    "type": "boolean"
+                  },
                   "componentStyle": {
                     "type": "string",
                     "enum": [
@@ -5149,6 +5152,9 @@
             "card"
           ]
         },
+        "packageFrame": {
+          "type": "boolean"
+        },
         "shadow": {
           "type": "number",
           "minimum": 0
@@ -6405,6 +6411,9 @@
             "database",
             "card"
           ]
+        },
+        "packageFrame": {
+          "type": "boolean"
         },
         "shadow": {
           "type": "number",
@@ -8346,6 +8355,9 @@
                     "card"
                   ]
                 },
+                "packageFrame": {
+                  "type": "boolean"
+                },
                 "shadow": {
                   "type": "number",
                   "minimum": 0
@@ -8787,6 +8799,9 @@
                     "card"
                   ]
                 },
+                "packageFrame": {
+                  "type": "boolean"
+                },
                 "minimumWidth": {
                   "type": "number",
                   "minimum": 0
@@ -8978,6 +8993,9 @@
                     "database",
                     "card"
                   ]
+                },
+                "packageFrame": {
+                  "type": "boolean"
                 },
                 "text": {
                   "$ref": "#/$defs/TextStyle"

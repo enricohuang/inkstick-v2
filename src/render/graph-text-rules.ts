@@ -69,6 +69,8 @@ export function styleGraphElement(node: DiagramNode, rules: readonly StyleRule[]
       paint.actorStyle = style.actorStyle;
     if (node.kind === 'package' && 'packageStyle' in style && style.packageStyle !== undefined)
       paint.packageStyle = style.packageStyle;
+    if (node.kind === 'package' && 'packageFrame' in style && style.packageFrame !== undefined)
+      paint.packageFrame = style.packageFrame;
     if ('color' in style && style.color !== undefined) {
       paint.color = style.color;
       delete paint.strokeGradient;
@@ -109,10 +111,11 @@ export function styleRelationship(edge: DiagramEdge, rules: readonly StyleRule[]
   });
   if (!selected.length) return edge;
   const paints = selected.map(({ style }) => {
-    if (!('actorStyle' in style || 'packageStyle' in style || 'messageLabelAlignment' in style || 'background' in style || 'fill' in style)) return style;
+    if (!('actorStyle' in style || 'packageStyle' in style || 'packageFrame' in style || 'messageLabelAlignment' in style || 'background' in style || 'fill' in style)) return style;
     const paint = { ...style };
     if ('actorStyle' in paint) delete paint.actorStyle;
     if ('packageStyle' in paint) delete paint.packageStyle;
+    if ('packageFrame' in paint) delete paint.packageFrame;
     if ('messageLabelAlignment' in paint) delete paint.messageLabelAlignment;
     if ('background' in paint) delete paint.background;
     if ('fill' in paint) delete paint.fill;

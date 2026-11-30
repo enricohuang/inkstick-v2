@@ -14,3 +14,17 @@ share the same stencil across matching Packages. The SDK exports
 `packageStyles` and the corresponding `PackageStyle` TypeScript type.
 
 [Tool library Package views](../examples/package-stencil-views.json) · [OMG UML 2.5.1 §12.2.4 and Figure 12.5](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class, Packages style](https://plantuml.com/class-diagram)
+
+## Leave the Package frame out of the drawing
+
+Set `style.packageFrame` to `false` to omit the Package frame and its
+own caption. Child views remain visible. The measured child bounds
+supply a virtual reception for dependencies. The Package also keeps
+its identity and ownership in semantic XMI. Set `packageFrame: true`
+inline to show a Package when a shared rule hides its frame.
+
+```sh
+npm run examples -- hidden-package-frame
+```
+
+[Tool loan with a hidden Package frame](../examples/hidden-package-frame.json)
