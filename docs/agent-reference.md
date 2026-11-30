@@ -540,6 +540,13 @@ selector reports where it needs a qualified name.
 Run `npm run examples -- source-qualified-member-controls`.
 [Receiving and dispatch compartments](../examples/source-qualified-member-controls.ink) · [PlantUML Hide attributes, methods](https://plantuml.com/class-diagram)
 
+For a whole-element control such as `hide Receiving.Hold`, write an
+unquoted path. The control resolves after declarations and reads the
+completed diagram's separator. With namespaces enabled, a control
+inside a package looks for that path inside the package.
+Run `npm run examples -- source-qualified-whole-controls`.
+[Receiving hold visibility](../examples/source-qualified-whole-controls.ink) · [PlantUML Hide classes](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.

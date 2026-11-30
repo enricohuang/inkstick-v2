@@ -170,6 +170,7 @@ const exampleEntries = [
   ['source-namespace-compaction-pragma', 'source-namespace-compaction-pragma.ink'],
   ['source-unqualified-name-resolution', 'source-unqualified-name-resolution.ink'],
   ['source-qualified-member-controls', 'source-qualified-member-controls.ink'],
+  ['source-qualified-whole-controls', 'source-qualified-whole-controls.ink'],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],

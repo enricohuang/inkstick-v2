@@ -1,5 +1,6 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { DiagramNode, GraphType, NodeKind, ViewRule, ViewSelector } from './model.js';
+import { NodeNameIndex } from './names.js';
 import type { LocatedViewRule, ViewReadResult } from './text-member-views.js';
 import { sourceTagName } from './text-view-tags.js';
 import type { SourceMap } from './text-source.js';
@@ -86,8 +87,10 @@ const startsWith = (path: readonly string[], scope: readonly string[]) =>
 
 export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: readonly DiagramNode[],
   type: GraphType, revealLeaf: boolean, sourceMap: SourceMap, lines: readonly string[],
-  resolvePort: (name: string) => Extract<ViewSelector, { kind: 'port' }> | undefined) {
+  resolvePort: (name: string) => Extract<ViewSelector, { kind: 'port' }> | undefined,
+  namespaceSeparator?: string | false) {
   const byId = new Map(nodes.map(node => [node.id, node]));
+  const names = namespaceSeparator === undefined ? undefined : new NodeNameIndex(nodes);
   const namePath = (node: DiagramNode) => structuralNamePath(node, id => byId.get(id));
   const compoundState = type === 'state' && nodes.some(node => node.parent || node.container);
   const rules: ViewRule[] = [];
@@ -113,11 +116,36 @@ export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: rea
         append({ ...rule, selector: port }, { ...origins, 'selector.owner': origins['selector.value']! });
         continue;
       }
-      const selected = nodes.find(node => {
-        const path = namePath(node);
-        return (scope && [...scope, selector.value].join('.') === path.join('.')) ||
-          selector.value === path.join('.');
-      });
+      let selected: DiagramNode | undefined;
+      if (names) {
+        // PlantUML Class “Hide classes” binds whole-element paths after
+        // declarations. The final separator splits the literal operand
+        // inside its authored scope. Relationship/member fallbacks do
+        // apply to short literal names when the separator is disabled.
+        // https://plantuml.com/class-diagram
+        const separator = namespaceSeparator === '\\' ? '\\\\' : namespaceSeparator;
+        const value = separator && selector.value.startsWith(separator)
+          ? selector.value.slice(separator.length) : selector.value;
+        const parts = separator ? value.split(separator) : [value];
+        if (parts.some(part => !part.trim())) {
+          diagnostics.push(withSourceContext({ severity: 'error', code: 'text-syntax', path: '$',
+            location: origins['selector.value']!, message: 'A qualified name has an empty segment.',
+            hint: 'Supply a name on both sides of each separator.',
+          }, lines));
+          continue;
+        }
+        selected = names.find([...(scope ?? []), ...parts])[0];
+        if (!selected && namespaceSeparator === false) {
+          const candidates = names.findShort(value);
+          selected = names.find(parts)[0] ?? (candidates.length === 1 ? candidates[0] : undefined);
+        }
+      } else {
+        selected = nodes.find(node => {
+          const path = namePath(node);
+          return (scope && [...scope, selector.value].join('.') === path.join('.')) ||
+            selector.value === path.join('.');
+        });
+      }
       if (selected) append({ ...rule, selector: { kind: 'id', value: selected.id } }, origins);
       else warning('This literal view selector matches no element in the completed diagram.', origins['selector.value']!,
         'Use an alias inside its namespace or a qualified alias from the root.');

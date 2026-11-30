@@ -2475,8 +2475,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         rule.excludeNotations = ['object-map'];
     }
   }
-  const graphViews = finishGraphViews(views, orderedNodes, type, !mixingDirective && !edges.length, sourceMap, lines, resolvePortView);
+  const graphViews = finishGraphViews(views, orderedNodes, type, !mixingDirective && !edges.length, sourceMap, lines,
+    resolvePortView, namedPackageScope && !mixingDirective ? namespaceSeparator : undefined);
   diagnostics.push(...graphViews.diagnostics);
+  if (graphViews.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   // PlantUML Class “Hide classes” and Deployment “Packages and nested
   // elements” project native hidden scopes. UML 2.5.1 §14.2.4.4 keeps
   // a State's enclosing frame distinct from its authored substates.
