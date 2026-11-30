@@ -51,7 +51,7 @@ export function namespaceSyntax(separator: string, identifier: string): Namespac
     token: new RegExp(`^${endpoint}$`, 'u'),
     inStatement: new RegExp(String.raw`(?:^|\s)${endpoint}(?=\s|$)`, 'u'),
     segment: new RegExp(`^${atom}$`, 'u'),
-    name: new RegExp(String.raw`^${alias}(?<path>${path})(?=\s|\{|$)`, 'idu'),
+    name: new RegExp(String.raw`^${alias}(?<path>${path})(?=\s|[<{]|$)`, 'idu'),
     quotedName: new RegExp(String.raw`^"(?<path>${path})"(?=\s|\{|$)`, 'du'),
   };
 }

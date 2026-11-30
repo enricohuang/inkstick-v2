@@ -483,6 +483,11 @@ Metaclass and Stereotype use Class identity. An authored `spot` changes
 the derived mark. Build the preview with `npm run examples -- classifier-notations`.
 [Classifier notation example](../examples/classifier-notations.json) · [PlantUML Declarative element](https://plantuml.com/class-diagram#declarative-element) · [OMG UML 2.5.1 §§9.2 and 10.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Prefix a compact classifier declaration with `+`, `-`, `#` or `~` to
+record its visibility. For JSON and builders, use `node.visibility`.
+[Classifier visibility guide and example](classifier-visibility.md)
+
+
 An `entity` brace body, a Class companion, or explicit `diagram class`
 selects the Entity classifier in text. A reopened Entity adds members to
 its existing classifier identity. Use `npm run examples -- entity-classifier-source`.

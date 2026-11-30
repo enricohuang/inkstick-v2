@@ -9,7 +9,7 @@ import { TextExportSizing, isExportSizingDirective } from './text-export-size.js
 import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { Direction, GraphInput, NodeKind, ViewRule } from './model.js';
-import type { SourceMap, TextCompilation } from './text-source.js';
+import { classifierVisibility, type SourceMap, type TextCompilation } from './text-source.js';
 import { isWorkflowListMarker, readWorkflowAction, readWorkflowListAction, workflowActionKind,
   type WorkflowActionSource } from './text-workflow-actions.js';
 import { isCompactSequenceMessage } from './text-sequence.js';
@@ -55,7 +55,7 @@ function selectsWorkflowList(value: string): boolean {
   if (!isWorkflowListMarker(value) || isCompactSequenceMessage(value)) return false;
   // A dash can also qualify classifier visibility or start a name.
   // The enclosing Activity reader still owns list rows after selection.
-  return !/^-(?:(?:abstract\s+)?class|interface|enum|annotation|entity|struct|protocol|record|exception|metaclass|stereotype|datatype)\b/i.test(value) &&
+  return !classifierVisibility(value) &&
     !/^-\S+\.\S+$/.test(value) && !/^-[\p{L}\p{N}_.-]+\s+[.<>-]/u.test(value);
 }
 

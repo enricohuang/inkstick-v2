@@ -1,7 +1,7 @@
 import { classifierNotations } from './classifier-notations.js';
 import type { PreprocessedSource } from './preprocess/types.js';
 import type { Diagnostic, SourceLocation, SourceLog } from './diagnostics.js';
-import type { DiagramInput, DiagramType } from './model.js';
+import type { DiagramInput, DiagramType, Visibility } from './model.js';
 
 export type SourceMap = Record<string, SourceLocation>;
 type AuthoredDiagram<Input> = Input extends DiagramInput
@@ -24,8 +24,21 @@ export function sourceIdentity(token: string): string {
 
 export const sequenceArrowToken = '-{1,2}>{1,2}|<{1,2}-{1,2}';
 
-const classifierMemberOpener = new RegExp(String.raw`^(?:abstract\s+)?(?:class|interface|enum|datatype|object|${classifierNotations.join('|')})\s+.*\{[^}]*$`, 'i');
-export const opensClassifierMembers = (statement: string): boolean => classifierMemberOpener.test(statement);
+const classifierVisibilitySymbols = new Map<string, Visibility>([
+  ['+', 'public'], ['-', 'private'], ['#', 'protected'], ['~', 'package'],
+]);
+export const classifierVisibilityPrefix = String.raw`(?:[+#~\-]\s*)?`;
+// PlantUML Class “Defining visibility — Visibility for class”. A leading
+// dash qualifies a classifier only when a declaration word follows it.
+// Keep the same test for family selection and literal member bodies.
+// https://plantuml.com/class-diagram#defining-visibility
+const visibilityDeclaration = new RegExp(String.raw`^[+#~\-]\s*(?:abstract|class|interface|enum|datatype|circle|diamond|${classifierNotations.join('|')})(?=\s|$)`, 'i');
+export function classifierVisibility(source: string): Visibility | undefined {
+  return visibilityDeclaration.test(source) ? classifierVisibilitySymbols.get(source[0]!) : undefined;
+}
+const classifierMemberOpener = new RegExp(String.raw`^${classifierVisibilityPrefix}(?:(?:abstract\s+)?class|abstract|interface|enum|datatype|object|${classifierNotations.join('|')})\s+.*\{[^}]*$`, 'i');
+export const opensClassifierMembers = (statement: string): boolean => (!classifierVisibilitySymbols.has(statement[0]!) || classifierVisibility(statement) !== undefined) &&
+  classifierMemberOpener.test(statement);
 
 export function scopedReaderText(reader: string, offset: number, lineCount: number): string {
   const rows = sourceLines(reader);

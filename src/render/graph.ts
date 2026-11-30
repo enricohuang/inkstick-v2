@@ -38,6 +38,7 @@ import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, FlowAnchor, GraphDiagram, Spot, TextColor } from '../model.js';
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
+import { escapeRichLiteral } from '../rich-text.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
 import { formatStereotypeLabel, nodeStereotypes } from '../stereotypes.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
@@ -258,7 +259,11 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const label = node.label ?? node.id;
     const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;
     const suffix = node.templateParameters && templateDisplay === 'inline' ? '<' + templateCaption(node) + '>' : '';
-    const caption = (node.visibility ? `${visibilitySymbols[node.visibility]} ${label}` : label) + suffix;
+    const visibility = node.visibility === 'private' ? '−' : node.visibility && visibilitySymbols[node.visibility];
+    // The heading symbol is literal ink. In Creole mode # and ~ would
+    // otherwise enter the block or escape grammar before text is measured.
+    const prefix = visibility && diagram.textFormat === 'creole' ? escapeRichLiteral(visibility) : visibility;
+    const caption = (prefix ? `${prefix} ${label}` : label) + suffix;
     const explicitLabels = view?.stereotype === false ? []
       : node.stereotypes?.map(value => formatStereotypeLabel(value, diagram.stereotypeDelimiters));
     if (interfaceSymbol(node)) return measureInterfaceSymbol(node, caption, text, explicitLabels);
@@ -1016,7 +1021,8 @@ function drawInteractionReference(canvas: DrawingSurface, { node, x, y, width, h
 }
 
 function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: FrameSwatch): void {
-  canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
+  const visibility = node.node.visibility ? ` data-visibility="${node.node.visibility}"` : '';
+  canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"${visibility}`, () => {
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.5 use rounded State outlines.
     const database = node.node.kind === 'database';
     if (node.node.kind === 'state') {

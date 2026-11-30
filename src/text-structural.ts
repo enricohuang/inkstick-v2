@@ -15,7 +15,7 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import type { DiagramEdge, DiagramNode, Direction, GraphDiagram, GraphType, Hyperlink, LayoutGroup, NodeKind, ViewOptions, ViewSelector } from './model.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { classifierNotationDefinitions, classifierNotations, type ClassifierNotation } from './classifier-notations.js';
-import { opensClassifierMembers, reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
+import { classifierVisibility, classifierVisibilityPrefix, opensClassifierMembers, reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
 import { memberViewFamilyHint, readMemberView, type LocatedViewRule } from './text-member-views.js';
 import { readDeclarationTags } from './text-view-tags.js';
 import { matchesNodeViewRule } from './view-selectors.js';
@@ -56,7 +56,7 @@ const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const namespacePrefix = /^namespace(?:\s+|$)/i;
 const namespaceLayoutPragma = /^!pragma\s+useIntermediatePackages(?:\s+(.*))?$/;
 const namespaceLayoutCommand = new RegExp(namespaceLayoutPragma.source, 'i');
-const classifierNamespacePrefix = /^(?:abstract\s+)?(?:class|interface|enum)\s+/i;
+const classifierNamespacePrefix = new RegExp(String.raw`^${classifierVisibilityPrefix}(?:abstract(?:\s+class)?|class|interface|enum|datatype)\s+`, 'i');
 const bracketName = '\\[([^\\[\\]]+)\\]';
 const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'id');
 const defaultNamespace = namespaceSyntax('.', identifier);
@@ -91,19 +91,26 @@ const sourceClassifierNotation = (name: string | undefined): ClassifierNotation 
   name && Object.hasOwn(classifierNotationDefinitions, name) ? name as ClassifierNotation : undefined;
 const flexibleNotations = new Set<ClassifierNotation>(['annotation', 'record', 'dataclass']);
 const lockedNotation = (name: ClassifierNotation | undefined) => name !== undefined && !flexibleNotations.has(name);
-const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i');
+// Keep all regex match spans relative to the authored statement, including
+// a prefix separated from the keyword by spaces. The abstract shorthand
+// shares the Class factory while retaining its own keyword span.
+const abstractClassModifier = String.raw`(abstract\s+(?=class\s))?`;
+const declarationStart = classifierVisibilityPrefix + abstractClassModifier;
+const declarationKeywords = elementNames + '|abstract';
+const declarationKeyword = (word: string | undefined): string | undefined => word === 'abstract' ? 'class' : word;
+const declarationHead = new RegExp(`^${declarationStart}(${declarationKeywords})\\b`, 'i');
 function structuralNamePatterns(name: string) {
   return {
-    bareElement: new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${name})`, 'id'),
-    aliasedElement: new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${name})`, 'id'),
-    reverseAliasedElement: new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${name})\\s+as\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id'),
+    bareElement: new RegExp(`^${declarationStart}(${declarationKeywords})\\s+(${name})`, 'id'),
+    aliasedElement: new RegExp(`^${declarationStart}(${declarationKeywords})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${name})`, 'id'),
+    reverseAliasedElement: new RegExp(`^${declarationStart}(${declarationKeywords})\\s+(${name})\\s+as\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id'),
   };
 }
 const ordinaryNames = structuralNamePatterns(identifier);
 const literalNames = structuralNamePatterns(String.raw`${identifier}(?:\.${identifier})*`);
 const literalColonNames = structuralNamePatterns(`${identifier}(?:::${identifier})*`);
 const literalDotColonNames = structuralNamePatterns(String.raw`${identifier}(?:(?:\.|::)${identifier})*`);
-const quotedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
+const quotedElement = new RegExp(`^${declarationStart}(${declarationKeywords})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
 const descriptionOpening = /^(?:node|usecase\/?|actor\/?|rectangle)\s|^(?:\[|\(|:[^:])/i;
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const stateDescriptionCommand = /^(hide|show)\s+empty\s+description\b/i;
@@ -272,6 +279,7 @@ function elementLinkOpening(value: string): number | undefined {
 
 function structuralDeclaration(value: string, linked = false, literalDots = false, literalColons = false,
   clauseSeparator: string | false = '.') {
+  if (/^[+#~\-]/.test(value) && classifierVisibility(value) === undefined) return;
   const { bareElement, aliasedElement, reverseAliasedElement } = literalColons
     ? literalDots ? literalDotColonNames : literalColonNames
     : literalDots ? literalNames : ordinaryNames;
@@ -280,7 +288,8 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   const quoted = linked && !named && !reverse ? matchDisplaySyntax(quotedElement, value) : null;
   const match = named ?? reverse ?? quoted ?? bareElement.exec(value);
   if (!match) return;
-  const kind = match[2]!.toLowerCase();
+  const word = match[2]!.toLowerCase();
+  const kind = declarationKeyword(word)!;
   const nameSlot = named ? 4 : 3;
   const labelSlot = reverse ? 4 : named || quoted ? 3 : undefined;
   const rawDisplay = labelSlot === undefined ? undefined : match[labelSlot];
@@ -350,7 +359,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   } };
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
-    abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
+    abstract: match[1] !== undefined || word === 'abstract', tail: suffix ? suffix.slice(1).trimStart() : undefined,
     label, rawLabel, labelColumn, labels, tags: metadata.tags, template, clauses: clauses.targets, ignoredDiamondPaint, statePaint, stateRow,
   };
 }
@@ -366,7 +375,7 @@ function usesDescriptionDeclaration(lines: readonly string[], names: readonly st
     members = opensClassifierMembers(value);
     const link = elementLinkOpening(value);
     const prefix = link === undefined ? value : value.slice(0, link).trimEnd();
-    const kind = declarationHead.exec(prefix)?.[1]?.toLowerCase();
+    const kind = declarationKeyword(declarationHead.exec(prefix)?.[2]?.toLowerCase());
     if (kind === undefined) return names.includes('node') && deploymentDeclaration.exec(prefix)?.[1]?.toLowerCase() === 'node';
     if (!names.includes(kind)) return false;
     const declaration = structuralDeclaration(prefix, true);
@@ -596,7 +605,8 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     const declaration = declarationHead.exec(value);
     const opening = elementLinkOpening(value);
     const declarationPrefix = opening === undefined ? value : value.slice(0, opening).trimEnd();
-    const keyword = declaration?.[1]?.toLowerCase();
+    const keyword = declarationKeyword(declaration?.[2]?.toLowerCase());
+    if (classifierVisibility(value)) return 'class';
     const boxKeyword = boxStencilName(keyword);
     if (keyword && ['class', 'enum', 'datatype'].includes(keyword)) return 'class';
     if (sourceClassifierNotation(keyword) && keyword !== 'entity' && structuralDeclaration(declarationPrefix, true)) return 'class';
@@ -703,7 +713,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       component = true;
       continue;
     }
-    if (declaration?.[1]?.toLowerCase() === 'package') {
+    if (keyword === 'package') {
       packages = true;
       packageScope ||= structuralDeclaration(declarationPrefix, true)?.tail !== undefined;
       continue;
@@ -2149,11 +2159,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     const visualStencil = visualScopeReader && /^(?:component|artifact)\s/i.test(value);
-    const keyword = declarationHead.exec(value)?.[1]?.toLowerCase();
+    const keyword = declarationKeyword(declarationHead.exec(value)?.[2]?.toLowerCase());
+    const visibility = classifierVisibility(value);
     const classifierNotation = classifierNotationReader ? sourceClassifierNotation(keyword) : undefined;
     const box = classifierNotation ? undefined : boxStencilName(keyword);
-    const circleDeclaration = /^circle\s/i.test(value);
-    const diamondDeclaration = /^diamond\s/i.test(value);
+    const circleDeclaration = keyword === 'circle';
+    const diamondDeclaration = keyword === 'diamond';
     const stateFrame = type === 'state' && box === 'frame';
     // PlantUML Deployment, “Declaring element” and “Packages and nested
     // elements”. A Package declared in this description reader keeps its
@@ -2281,6 +2292,24 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
+      const visibilityPath = `nodes.${index}.visibility`;
+      // Visibility belongs to this declaration's heading. Reopening the
+      // classifier replaces the heading modifiers and keeps existing members.
+      // UML 2.5.1 §7.8.24 defines these VisibilityKind literals.
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      if (visibility && (circleDeclaration || diamondDeclaration)) {
+        diagnostics.push(withSourceContext({
+          severity: 'warning', code: 'text-notation-noop', path: '$', location,
+          message: 'Visibility prefixes have no native displayed effect on compact circles/diamonds.',
+        }, lines));
+      }
+      if (visibility && !circleDeclaration && !diamondDeclaration) {
+        nodes[index]!.visibility = visibility;
+        sourceMap[visibilityPath] = location;
+      } else {
+        delete nodes[index]!.visibility;
+        delete sourceMap[visibilityPath];
+      }
       const marker = nativeStateName && kind === 'state' ? namedStateMarker(labels) : undefined;
       const displayMarker = nativeStateName && kind === 'state' ? stateDisplayMarker(labels) : undefined;
       if (nativeStateName) {

@@ -191,6 +191,10 @@ export function validateModel(input: unknown): ValidationResult {
     if (diagram.mixedView && mixedStateKinds.includes(node.kind) && regionChildren.has(node.id))
       add('mixed-state-container', nodePath, 'Mixed views keep State vertices flat.',
         'Place composite States with their Regions and transitions in a separate State diagram.');
+    if (node.visibility && (node.kind === 'object' || node.classifierSymbol || node.interfaceNotation === 'circle' ||
+      !boxedClassifierKinds.some(kind => kind === node.kind)))
+      add('classifier-visibility-owner', nodePath + '.visibility', 'Displayed classifier visibility requires a classifier box.',
+        'Use a classifier box. Member visibility is recorded independently on each member.');
     if (node.memberCompartments) {
       const path = nodePath + '.memberCompartments';
       if (!boxedClassifierKinds.some(kind => kind === node.kind) || node.descriptionShape || node.objectNotation || node.interfaceNotation)
