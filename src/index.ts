@@ -481,6 +481,10 @@ export * from './export/xmi.js';
 
 export { parseRichText, richPlainText, RichTextError, type RichRun, type RichStyle, type RichText } from './rich-text.js';
 export { parseRichDocument, richDocumentPlainText, type RichBlock, type RichDocument } from './rich-blocks.js';
+export {
+  svgSprite, SvgSpriteSchema, SvgSpriteError, maxSvgSpriteCharacters, maxSvgSpriteElements,
+  maxSvgSpriteDepth, maxSvgSpriteText, maxSvgSpriteTotalCharacters, type SvgSprite,
+} from './svg-sprites.js';
 
 export { colorHex, normalizeColor, namedColorNames, paletteColorNames } from './colors.js';
 export { parseBackgroundPaint, PaintError, parseTextColor } from './paint.js';

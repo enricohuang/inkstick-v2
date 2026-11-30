@@ -33,6 +33,15 @@ The parser preserves the link label literally and returns its target and
 tooltip in the run's metadata. Link parsing makes no network requests.
 [PlantUML hyperlink format](https://plantuml.com/link)
 
+## Prepare a static SVG resource
+
+Run `node examples/svg-sprite-snapshot.mjs` to import an SVG string into
+an object with `kind`, `width`, `height`, and `svg`. `svgSprite` uses the
+dimensions of the `viewBox` when present. For a resource with caller-supplied
+dimensions, validate the complete object using `SvgSpriteSchema`. Resource
+references in the SVG use local fragments such as `url(#paint)`.
+[SVG snapshot example](../examples/svg-sprite-snapshot.mjs) · [W3C SVG 2 §8.6](https://www.w3.org/TR/SVG2/coords.html#ViewBoxAttribute)
+
 ## Render marked captions
 
 ```sh

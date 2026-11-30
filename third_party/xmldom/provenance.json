@@ -1,0 +1,14 @@
+{
+  "name": "@xmldom/xmldom",
+  "version": "0.9.12",
+  "license": "MIT",
+  "source": "https://github.com/xmldom/xmldom",
+  "package": "https://registry.npmjs.org/@xmldom/xmldom/-/xmldom-0.9.12.tgz",
+  "integrity": "sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==",
+  "files": {
+    "LICENSE": "4da724fc305d81606b245b324d4d2586916b9d248b23d82183df753ace0fdf71",
+    "index.d.ts": "342163401aa45f329d6b07a70d878ec9d1dfbf1630ee389ac242309178833baf",
+    "lib/dom-parser.js": "4188e24b953e2c70b66150306c66547495ad968d040e31dd65f22a7b3485da28"
+  },
+  "usage": "Pinned, unmodified XML DOM runtime for static SVG validation and native UML interchange."
+}

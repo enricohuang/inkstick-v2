@@ -119,6 +119,13 @@ Compact workflow actions and arrow captions follow the public
 The State reader implements symbolic boundary endpoints and compound states
 from the public [PlantUML State guide](https://plantuml.com/state-diagram).
 
+## Static SVG resources
+
+Validation uses the SVG 2 secure static processing rules for standalone
+resources and its viewport model. The unmodified MIT-licensed
+`@xmldom/xmldom` 0.9.12 parses and serializes the XML.
+[W3C SVG 2 §§2.2.6 and 2.3](https://www.w3.org/TR/SVG2/conform.html#secure-static-mode) · [xmldom license](third_party/xmldom/LICENSE) · [package provenance](third_party/xmldom/provenance.json)
+
 ## Native XML interchange
 
 The native XMI codec follows the OMG XMI 2.5 PTC mapping document
@@ -127,8 +134,7 @@ recorded in the [XMI profile constants](src/semantic/xmi-types.ts).
 [OMG XMI 2.5 PTC mapping](https://www.omg.org/spec/XMI/2.5/Beta1/PDF)
 
 XML parsing uses the MIT-licensed `@xmldom/xmldom` 0.9.12 dependency.
-Its distributed package includes the copyright and license.
-[xmldom 0.9.12 license](https://github.com/xmldom/xmldom/blob/0.9.12/LICENSE)
+[xmldom 0.9.12 license](third_party/xmldom/LICENSE)
 
 The Eclipse UML2 adapter follows the public wire behavior of
 `XMI2UMLResource.Factory.INSTANCE` in Eclipse UML2 `5.6.0.v20260216-0916`.
