@@ -1796,6 +1796,10 @@
                   "interface"
                 ]
               },
+              "inheritanceGrouping": {
+                "type": "string",
+                "const": "separate"
+              },
               "endNotation": {
                 "type": "object",
                 "properties": {
@@ -11967,6 +11971,11 @@
             "polyline",
             "spline"
           ]
+        },
+        "groupInheritance": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
         },
         "nodeSpacing": {
           "type": "number",

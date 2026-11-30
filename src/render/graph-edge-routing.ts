@@ -84,6 +84,13 @@ function graphRoutingConstraints(layout: GraphLayout) {
     contacts.push(points[0]);
     retained.set(edgeIndex, contacts);
   }
+  for (const group of layout.inheritanceGroups ?? []) {
+    for (const { edgeIndex } of group.members) {
+      const contacts = retained.get(edgeIndex) ?? [];
+      contacts.push(group.junction);
+      retained.set(edgeIndex, contacts);
+    }
+  }
   const glyphs = layout.interfaceGlyphs ?? [];
   const assembly = new Set(glyphs.map(glyph => glyph.edgeIndex));
   const obstacles = ({ edge }: PlacedEdge, index: number, pen: number) => {

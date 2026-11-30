@@ -42,3 +42,20 @@ setting as ineffective.
 Run `npm run examples -- source-line-routing` for the
 [compact dispatch graph](../examples/source-line-routing.ink).
 [PlantUML Layout Engines and Options](https://plantuml.com/layout-engines).
+
+## Share inheritance arrowheads
+
+Set `layoutOptions.groupInheritance` to the minimum number of eligible
+relationships at a common classifier end. A value of `1` disables
+grouping. The builder method `.groupInheritance()` uses a threshold of
+two. Set `inheritanceGrouping: "separate"` on a relationship to draw its
+individual head. Decorated ends and tight corridors can keep their
+individual receptions.
+
+Grouped relationships retain their semantic endpoints, labels and
+separate routes to the shared arrowhead. Hidden shafts can count toward
+the threshold. Removed relationships leave the layout entirely.
+
+Run `npm run examples -- inheritance-receptions` for the
+[delivery variants](../examples/inheritance-receptions.json).
+[PlantUML Class Diagram, Grouping inheritance arrow heads](https://plantuml.com/class-diagram#grouping-inheritance-arrow-heads).

@@ -33,6 +33,11 @@ export class GraphBuilder {
     return this;
   }
 
+  groupInheritance(threshold = 2): this {
+    this.data.layoutOptions = { ...this.data.layoutOptions, groupInheritance: threshold };
+    return this;
+  }
+
   aspectRatio(width: number, height = 1): this {
     this.data.layoutOptions = { ...this.data.layoutOptions, aspectRatio: width / height };
     return this;

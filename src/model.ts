@@ -293,6 +293,7 @@ export const EdgeSchema = z.strictObject({
   style: z.lazy(() => relationshipStroke).optional(),
   linkNotation: z.enum(linkNotations).optional(),
   realizationType: z.enum(['generic', 'interface']).optional(),
+  inheritanceGrouping: z.literal('separate').optional(),
   endNotation: AssociationEndNotationSchema.optional(),
   navigation: z.enum(['source', 'target', 'both', 'none']).optional(),
   endAdornments: z.strictObject({ source: EndAdornmentSchema, target: EndAdornmentSchema }).optional(),
@@ -318,7 +319,7 @@ export type ViewConnectionOptions = Pick<EdgeOptions,
   'id' | 'label' | 'labelDirection' | 'fromMember' | 'toMember' | 'fromEntry' | 'toEntry' |
   'endNotation' | 'navigation' | 'sourceRole' | 'targetRole' |
   'sourceEndLabels' | 'targetEndLabels' | 'sourceQualifierLabel' | 'targetQualifierLabel' |
-  'sourceQualifierTextStyle' | 'targetQualifierTextStyle' | 'interfaces' | 'layout' | 'style' | 'link'>;
+  'sourceQualifierTextStyle' | 'targetQualifierTextStyle' | 'inheritanceGrouping' | 'interfaces' | 'layout' | 'style' | 'link'>;
 
 /** Physical export intent is shared across diagram families. */
 export const ExportFitSchema = z.strictObject({
@@ -647,6 +648,7 @@ export const GraphLayoutOptionsSchema = z.strictObject({
   engine: z.enum(graphLayoutEngines).optional(),
   aspectRatio: z.number().positive().optional(),
   edgeRouting: z.enum(['orthogonal', 'polyline', 'spline']).optional(),
+  groupInheritance: z.number().int().min(1).max(2147483647).optional(),
   nodeSpacing: z.number().nonnegative().max(2147483647).optional(),
   rankSpacing: z.number().nonnegative().max(2147483647).optional(),
   uniformClassifierWidth: z.boolean().optional(),

@@ -3,6 +3,7 @@ import { descriptionShapeOf } from '../description-shapes.js';
 import { resolveStyle } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
 import { expandGraphAspect } from './graph-aspect.js';
+import { inheritanceBranch, placeInheritanceReceptions, type InheritanceGroup } from './inheritance-receptions.js';
 import { preparePolylineGraph, prepareSplineGraph } from './graph-edge-routing.js';
 import { groupGraphNoteUnits, packGraphNoteScope } from './graph-note-units.js';
 import { relationshipNoteRequests, relationshipNoteWaypoints, unsplitNoteLeaders,
@@ -114,6 +115,7 @@ export interface PlacedEdge {
   points: Point[];
   labels: PlacedEdgeLabel[];
   derived?: 'note-attachment';
+  inheritanceGroup?: { index: number; end: 'source' | 'target' };
   cornerRadii?: number[];
   shaftCornerRadii?: number[][];
 }
@@ -135,6 +137,7 @@ export interface GraphLayout {
   nodes: PlacedNode[];
   edges: PlacedEdge[];
   interfaceGlyphs?: CompactInterfaceGlyph[];
+  inheritanceGroups?: InheritanceGroup[];
   associationClassLinks?: AssociationClassLink[];
   noteLinks?: RelationshipNoteLeader[];
   noteAnchors?: { edgeIndex: number; point: Point }[];
@@ -186,12 +189,12 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   }
   placeGraphNotePointers(layout, view);
   const edgeRouting = view.diagram.layoutOptions?.edgeRouting;
-  if (edgeRouting === 'polyline' || edgeRouting === 'spline') preparePolylineGraph(layout);
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
   if (compact.length) layout.interfaceGlyphs = [...(layout.interfaceGlyphs ?? []), ...compact];
-  if (text.terminal) return layout;
-  const painted = placeParallelGraphInk(layout, renderer);
-  if (edgeRouting === 'spline') prepareSplineGraph(painted, renderer);
+  const painted = text.terminal ? layout : placeParallelGraphInk(layout, renderer);
+  placeInheritanceReceptions(view.diagram, painted);
+  if (edgeRouting === 'polyline' || edgeRouting === 'spline') preparePolylineGraph(painted);
+  if (!text.terminal && edgeRouting === 'spline') prepareSplineGraph(painted, renderer);
   return painted;
 }
 
@@ -707,7 +710,8 @@ export function paintGraph(
       group.push(glyph);
       glyphByEdge.set(glyph.edgeIndex, group);
     }
-    layout.edges.forEach(({ edge, points, cornerRadii, shaftCornerRadii }, index) => {
+    layout.edges.forEach((placed, index) => {
+      const { edge, points, cornerRadii, shaftCornerRadii, inheritanceGroup } = placed;
       if (edgeHidden(edge) || !graphEdgeVisible(edge)) return;
       const { source, target, dashed, authoredEnds } = edgeViewNotation(edge, nodesById.get(edge.to));
       const pen = edgeShaftPaint(edge.style, renderer);
@@ -719,8 +723,9 @@ export function paintGraph(
         return terminal?.wholePart ? ` data-${end}-companion-marker="${associationNavigation(terminal)}"` : '';
       };
       const edgeId = edge.id ?? String(index);
+      const grouped = inheritanceGroup && layout.inheritanceGroups?.[inheritanceGroup.index];
       const attrs = `data-edge="${escapeXml(edgeId)}" data-kind="${edge.kind}" data-source-marker="${sourceMarker}" data-target-marker="${targetMarker}"` +
-        companion('source') + companion('target');
+        companion('source') + companion('target') + (grouped ? ` data-inheritance-branch="${inheritanceGroup.index}"` : '');
       const stroke = edge.style?.parallel || edge.interfaces ? ` data-stroke="${edge.style?.line ?? (dashed ? 'dashed' : 'solid')}"` : '';
       const binding = edge.kind === 'association-class-binding'
         ? ` data-association-class="${escapeXml(edge.from)}" data-association="${escapeXml(edge.to)}"` : '';
@@ -733,6 +738,14 @@ export function paintGraph(
       // space within a bent connection keep their own hit tests.
       // https://www.w3.org/TR/SVG2/linking.html#Links
       drawFocusContext(canvas, edgeOwners(edge), interactive, () => canvas.group(attrs + stroke + binding, () => {
+        if (grouped) {
+          const branch = inheritanceBranch(placed, grouped);
+          const radii = cornerRadii && (inheritanceGroup.end === 'source'
+            ? cornerRadii.slice(-branch.length) : cornerRadii.slice(0, branch.length));
+          canvas.arrow(branch, inheritanceGroup.end === 'target' ? 'none' : target, key,
+            dashed, pen, inheritanceGroup.end === 'source' ? 'none' : source, false, radii);
+          return;
+        }
         const route = adornments ? ownershipDotRoute(edge, points) : points;
         const routeRadii = cornerRadii && (route === points ? cornerRadii : route.map(point =>
           cornerRadii[points.findIndex(original => original.x === point.x && original.y === point.y)] ?? 0));
@@ -774,6 +787,18 @@ export function paintGraph(
       for (const glyph of compact) drawCompactInterface(canvas, glyph, edgeId, key + ':interface:' + glyph.position,
         edge.interfaces?.fills?.[glyph.position], pen);
     });
+    for (const [index, group] of (layout.inheritanceGroups ?? []).entries()) {
+      if (hidden.has(group.parent)) continue;
+      const relationships = group.members.map(member => layout.edges[member.edgeIndex]!);
+      const owners = [...new Set(relationships.flatMap(({ edge }) => edgeOwners(edge)))];
+      const ids = relationships.map(({ edge }, position) => edge.id ?? String(group.members[position]!.edgeIndex));
+      const style = resolveStyle(diagram, { target: 'edge' });
+      const groupAttrs = `data-inheritance-group="${index}" data-inheritance-parent="${escapeXml(group.parent)}"` +
+        ` data-inheritance-edges="${escapeXml(ids.join(' '))}"`;
+      drawFocusContext(canvas, owners, interactive, () => canvas.group(groupAttrs, () =>
+        canvas.arrow([group.junction, group.tip], 'triangle', `inheritance-${index}`, false,
+          { color: style?.color, roughness: style?.roughness })), true);
+    }
     for (const link of layout.associationClassLinks ?? []) {
       const edge = diagram.edges[link.edgeIndex]!;
       if (hidden.has(link.classifier) || edgeHidden(edge) || !graphEdgeVisible(edge)) continue;

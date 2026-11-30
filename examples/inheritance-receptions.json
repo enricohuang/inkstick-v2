@@ -1,0 +1,15 @@
+{
+  "type": "class",
+  "layoutOptions": { "groupInheritance": 2 },
+  "nodes": [
+    { "id": "Delivery", "kind": "class", "abstract": true },
+    { "id": "Van", "kind": "class" },
+    { "id": "Freight", "kind": "class" },
+    { "id": "Drone", "kind": "class" }
+  ],
+  "edges": [
+    { "id": "road", "kind": "generalization", "from": "Van", "to": "Delivery" },
+    { "id": "rail", "kind": "generalization", "from": "Freight", "to": "Delivery" },
+    { "id": "air", "kind": "generalization", "from": "Drone", "to": "Delivery", "inheritanceGrouping": "separate" }
+  ]
+}

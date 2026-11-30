@@ -126,6 +126,7 @@ const exampleEntries = [
   ['polyline-graph-routes', 'polyline-graph-routes.json'],
   ['spline-graph-routes', 'spline-graph-routes.json'],
   ['source-line-routing', 'source-line-routing.ink'],
+  ['inheritance-receptions', 'inheritance-receptions.json'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],
