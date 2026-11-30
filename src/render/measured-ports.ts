@@ -8,7 +8,7 @@ const isHorizontal = (side: Side) => side === 'NORTH' || side === 'SOUTH';
  * measured squares along that side; an existing fixed coordinate, such as
  * a Map key row, keeps its exact attachment and skips the distribution.
  * https://www.omg.org/spec/UML/2.5.1/PDF */
-export function placeGraphvizPorts(node: ElkNode): ElkNode {
+export function placeMeasuredPorts(node: ElkNode): ElkNode {
   if (!node.ports?.length) return node;
   const sides = new Map<Side, ElkPort[]>();
   for (const port of node.ports) {

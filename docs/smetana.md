@@ -18,3 +18,18 @@ python3 scripts/build-smetana-bridge.py /tools/plantuml-mit.jar
 ```
 
 [Java bridge source](../src/native/smetana/InkstickSmetanaBridge.java) · [Third-party notices](../THIRD_PARTY_NOTICES.md#optional-external-smetana-runtime)
+
+## Render a measured graph
+
+Select `layoutOptions.engine: "smetana"` in versioned JSON,
+`.layoutEngine('smetana')` in the builder, or `!pragma layout smetana`
+in structural source. Explicit ELK takes precedence over Smetana, and
+Smetana takes precedence over VizJs. `RenderOptions.smetana` supplies the
+native path separately from the diagram. Measured boxes and caption
+reservations cross the bridge. Inkstick routes and draws the diagram.
+
+```sh
+node examples/smetana-warehouse.mjs /tools/plantuml-mit.jar > warehouse.svg
+```
+
+[Runnable layout](../examples/smetana-warehouse.mjs) · [Provider options](graph-layout-options.md)

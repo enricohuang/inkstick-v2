@@ -84,7 +84,7 @@ function sequenceDrawing(diagram: SequenceDiagram, format: TextExportFormat): Te
   };
 }
 
-async function prepareDrawing(diagram: Diagram, format: TextExportFormat): Promise<TextDrawing> {
+async function prepareDrawing(diagram: Diagram, format: TextExportFormat, options: TextRenderOptions): Promise<TextDrawing> {
   if (diagram.type === 'sequence') return sequenceDrawing(diagram, format);
   const metrics = terminalTextMetrics(diagram.textFormat);
   if (diagram.type === 'timing') {
@@ -92,7 +92,7 @@ async function prepareDrawing(diagram: Diagram, format: TextExportFormat): Promi
     return { logicalCount: 0, draw: () =>
       drawing(diagram, layout, format, (canvas, document) => paintTiming(diagram, layout, document, canvas)) };
   }
-  const layout = await placeGraph(diagram, metrics);
+  const layout = await placeGraph(diagram, metrics, options.renderer, options);
   return { logicalCount: 0, draw: () =>
     drawing(diagram, layout, format, (canvas, document) => paintGraph(diagram, layout, document, canvas)) };
 }
@@ -103,7 +103,7 @@ async function prepareTextScene(input: unknown, options: TextRenderOptions) {
   const source = input instanceof GraphBuilder || input instanceof SequenceBuilder || input instanceof TimingBuilder ? input.build() : input;
   const { ok, diagram, diagnostics, logs } = validate(source, options.preprocess);
   if (!ok || !diagram) throw new DiagramError(diagnostics, logs);
-  const picture = await prepareDrawing(diagram, format);
+  const picture = await prepareDrawing(diagram, format, options);
   const optionsGrid = diagram.exportOptions?.pages;
   const columns = optionsGrid?.columns ?? 1, rows = optionsGrid?.rows ?? 1;
   const tiles = columns * rows, count = Math.max(1, picture.logicalCount) * tiles;

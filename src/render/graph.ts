@@ -1,4 +1,5 @@
-import { layoutGraphvizScopes } from './graphviz-scopes.js';
+import { createSmetanaLayout } from './smetana-layout.js';
+import { layoutMeasuredScopes } from './measured-scopes.js';
 import { layoutMeasuredGraphviz } from './graphviz-measured-layout.js';
 import { graphMinimumSpacing } from './graph-spacing.js';
 import { graphViewEdgeHidden, projectGraphView, type GraphView } from '../graph-view.js';
@@ -121,15 +122,15 @@ function graphRenderingView(diagram: GraphDiagram): GraphView {
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
   const backend = getDiagramRenderingBackend(diagram, options);
-  return placeGraph(diagram, backend.text, backend.id);
+  return placeGraph(diagram, backend.text, backend.id, options);
 }
 
-export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick'): Promise<GraphLayout> {
-  return placeProjectedGraph(graphRenderingView(diagram), text, renderer);
+export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick', options: RenderOptions = {}): Promise<GraphLayout> {
+  return placeProjectedGraph(graphRenderingView(diagram), text, renderer, options);
 }
 
-async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName): Promise<GraphLayout> {
-  const layout = await placeGraphGeometry(view, text);
+async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName, options: RenderOptions): Promise<GraphLayout> {
+  const layout = await placeGraphGeometry(view, text, options);
   if (view.hidden.size) for (const node of layout.nodes) {
     for (const port of node.ports) {
       if (view.hidden.has(`${node.node.id}.${port.id}`)) port.hidden = true;
@@ -141,7 +142,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   return text.terminal ? layout : placeParallelGraphInk(layout, renderer);
 }
 
-async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Promise<GraphLayout> {
+async function placeGraphGeometry(projection: GraphView, text: TextMetrics, options: RenderOptions): Promise<GraphLayout> {
   let diagram = projection.diagram;
   if (!diagram.nodes.length) {
     const size = diagram.mainframe || hasDocumentAnnotations(diagram) ? 0 : 16;
@@ -305,8 +306,9 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
   const captionOptions = { wrapWidth: stateRegions ? 200 : 220, padding: diagram.swimlanes ? 8 : 12,
     omitEmptyRows: stateRegions || Boolean(diagram.swimlanes) };
   const captions = diagram.edges.map((edge, index) => measureRelationshipName(edge, text, edgeStyles[index], captionOptions));
-  const useGraphviz = diagram.layoutOptions?.engine === 'graphviz';
-  const layoutUnits = useGraphviz ? layoutMeasuredGraphviz : (input: ElkNode) => new Elk().layout(input);
+  const engine = diagram.layoutOptions?.engine;
+  const measured = engine === 'smetana' ? createSmetanaLayout(options.smetana) : engine === 'graphviz' ? layoutMeasuredGraphviz : undefined;
+  const layoutUnits = measured ?? ((input: ElkNode) => new Elk().layout(input));
   if (stateRegions) {
     return placeStateRegions(diagram, measurements, direction, captions, layoutUnits);
   }
@@ -422,9 +424,9 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
       ]
       : [{ id: `edge-${index}`, sources, targets, labels }];
   });
-  const elk = new Elk();
-  const graphviz = hierarchy || graphNodes.some(node => node.ports?.length) ? layoutGraphvizScopes : layoutMeasuredGraphviz;
-  const result = await layoutOvalScopes(root, ovalScopes, useGraphviz ? graphviz : node => elk.layout(node));
+  const scoped = hierarchy || graphNodes.some(node => node.ports?.length);
+  const result = await layoutOvalScopes(root, ovalScopes, scoped && measured
+    ? node => layoutMeasuredScopes(node, measured) : layoutUnits);
   const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();
   const routes = new Map<string, { edge: ElkExtendedEdge; scope: Point }>();
   const pending = [{ box: result, point: { x: 0, y: 0 }, depth: -1 }];
@@ -512,7 +514,7 @@ function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
 export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}) {
   const backend = getDiagramRenderingBackend(diagram, options);
   const view = graphRenderingView(diagram);
-  const layout = await placeProjectedGraph(view, backend.text, backend.id);
+  const layout = await placeProjectedGraph(view, backend.text, backend.id, options);
   const document = documentLayout(diagram, layout, backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
   const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);

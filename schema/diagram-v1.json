@@ -11379,7 +11379,8 @@
           "type": "string",
           "enum": [
             "elk",
-            "graphviz"
+            "graphviz",
+            "smetana"
           ]
         },
         "nodeSpacing": {

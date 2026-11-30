@@ -96,7 +96,9 @@ node examples/graphviz-behavioral-sheets.mjs activity excalidraw > lanes.svg
 ## Select a provider in compact source
 
 `!pragma layout vizjs` chooses bundled Graphviz. `!pragma layout elk`
-chooses ELK and takes precedence when both names occur. Sequence, Timing,
+chooses ELK and takes precedence when multiple engine names occur. The
+[host-supplied Smetana provider](smetana.md#render-a-measured-graph) takes
+precedence over VizJs. Sequence, Timing,
 and modern Activity keep their native source layout. The compiler retains
 the physical source location of the active selection, including includes.
 

@@ -1,6 +1,5 @@
 import type { ElkExtendedEdge, ElkNode, ElkPoint } from 'elkjs/lib/elk-api.js';
-import { placeGraphvizPorts, portTip } from './graphviz-ports.js';
-import { layoutMeasuredGraphviz } from './graphviz-measured-layout.js';
+import { placeMeasuredPorts, portTip } from './measured-ports.js';
 
 interface Scope {
   node: ElkNode;
@@ -29,12 +28,12 @@ function ancestry(scope: Scope): Scope[] {
   return trail.reverse();
 }
 
-/** DOT packs one measured scope at a time. A cross-scope edge supplies a
+/** Pack one measured scope at a time. A cross-scope edge supplies a
  * rank constraint between the two children in their shared scope. Its
  * route is later extended to the authored endpoints in the page frame.
  * https://graphviz.org/docs/layouts/dot/
  * https://graphviz.org/docs/attrs/rankdir/ */
-export async function layoutGraphvizScopes(input: ElkNode): Promise<ElkNode> {
+export async function layoutMeasuredScopes(input: ElkNode, pack: (scope: ElkNode) => Promise<ElkNode>): Promise<ElkNode> {
   const scopes: Scope[] = [{ node: input, requests: [] }];
   for (let cursor = 0; cursor < scopes.length; cursor++) {
     const parent = scopes[cursor]!;
@@ -62,14 +61,14 @@ export async function layoutGraphvizScopes(input: ElkNode): Promise<ElkNode> {
   for (const { node, requests } of [...scopes].reverse()) {
     const children = node.children?.map(child => laid.get(child.id)!);
     if (!children?.length) {
-      laid.set(node.id, placeGraphvizPorts(node));
+      laid.set(node.id, placeMeasuredPorts(node));
       continue;
     }
-    const layout = await layoutMeasuredGraphviz({
+    const layout = await pack({
       ...node, children, edges: requests,
       layoutOptions: { 'elk.direction': input.layoutOptions?.['elk.direction'] ?? 'DOWN', ...node.layoutOptions },
     });
-    laid.set(node.id, placeGraphvizPorts({ ...layout, width: Math.max(layout.width ?? 0, node.width ?? 0),
+    laid.set(node.id, placeMeasuredPorts({ ...layout, width: Math.max(layout.width ?? 0, node.width ?? 0),
       height: Math.max(layout.height ?? 0, node.height ?? 0) }));
   }
   const root = laid.get(input.id)!;

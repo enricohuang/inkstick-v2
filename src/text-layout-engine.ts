@@ -4,7 +4,7 @@ import type { SourceMap } from './text-source.js';
 
 const layoutPragma = /^!pragma\s+layout(?:\s+(.*))?$/i;
 const oldGraphviz = /^!pragma\s+graphviz_dot(?:\s|$)/i;
-const names = new Map<string, GraphLayoutEngine>([['elk','elk'],['vizjs','graphviz']]);
+const names = new Map<string, GraphLayoutEngine>([['elk','elk'],['smetana','smetana'],['vizjs','graphviz']]);
 
 interface Declaration { name: string; location: SourceLocation }
 
@@ -18,7 +18,7 @@ export function layoutDirectiveOnly(lines: readonly string[]): boolean {
 
 /** PlantUML “Layout Engines and Options”, “Eclipse Layout Kernel” and
  * “Running Graphviz in Javascript”. Requests accumulate in the source.
- * MIT 1.2026.8 chooses ELK over VizJs in either declaration order.
+ * MIT 1.2026.8 chooses ELK, then Smetana, then VizJs in either order.
  * https://plantuml.com/layout-engines
  * https://plantuml.com/elk
  * https://plantuml.com/vizjs */
@@ -55,7 +55,7 @@ export class TextLayoutEngine {
           : 'Sequence, timing and modern activity retain their own layout. JSON graph views choose their engine explicitly.',
       }, lines));
     }
-    const engine = candidates.has('elk') ? 'elk' : candidates.has('graphviz') ? 'graphviz' : undefined;
+    const engine = (['elk','smetana','graphviz'] as const).find(candidate => candidates.has(candidate));
     if (engine) map['layoutOptions.engine'] = candidates.get(engine)!;
     return engine;
   }

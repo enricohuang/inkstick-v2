@@ -29,7 +29,7 @@ into the compiler. Canonical JSON carries the resulting UML elements.
 ordered defaults and named documents through SDK, CLI and MCP.
 
 [Measured graph layout options](graph-layout-options.md) include logical spacing,
-structural sheet orientation, and a bundled Graphviz provider for ordinary and contained sheets.
+structural sheet orientation, bundled Graphviz, and the [host-supplied Smetana](smetana.md) provider.
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout
 preferences describe placement. The renderer uses bundled Kalam for both label

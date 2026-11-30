@@ -1,6 +1,7 @@
+import { measuredLayoutSettings } from './measured-layout-settings.js';
 import type { Graph } from '@viz-js/viz';
 import type { ElkNode, ElkPoint } from 'elkjs/lib/elk-api.js';
-import { portOutsets } from './graphviz-ports.js';
+import { portOutsets } from './measured-ports.js';
 import { bundledGraphviz } from './bundled-graphviz.js';
 
 const rankDirectory: Record<string, string> = { DOWN: 'TB', UP: 'BT', RIGHT: 'LR', LEFT: 'RL' };
@@ -58,11 +59,7 @@ function captionBox(width: number | undefined, height: number | undefined) {
 export async function layoutMeasuredGraphviz(input: ElkNode): Promise<ElkNode> {
   const children = input.children ?? [];
   const edges = input.edges ?? [];
-  const options = input.layoutOptions ?? {};
-  const padding = { top: 0, right: 0, bottom: 0, left: 0 };
-  for (const match of (options['elk.padding'] ?? '').matchAll(/(top|right|bottom|left)=(\d+(?:\.\d+)?)/g)) {
-    padding[match[1] as keyof typeof padding] = Number(match[2]);
-  }
+  const { padding, direction, nodeSpacing, rankSpacing } = measuredLayoutSettings(input);
   if (!children.length) return { ...input, width: padding.left + padding.right, height: padding.top + padding.bottom };
   const footprints = new Map(children.map(node => {
     const { left, right, top, bottom } = portOutsets(node);
@@ -72,9 +69,9 @@ export async function layoutMeasuredGraphviz(input: ElkNode): Promise<ElkNode> {
   const graph: Graph = {
     directed: true,
     graphAttributes: {
-      rankdir: rankDirectory[options['elk.direction'] ?? 'DOWN']!, splines: 'polyline', ordering: 'out', margin: 0, pad: 0,
-      nodesep: Number(options['elk.spacing.nodeNode'] ?? 20) / pointsPerInch,
-      ranksep: Number(options['elk.layered.spacing.nodeNodeBetweenLayers'] ?? 40) / pointsPerInch,
+      rankdir: rankDirectory[direction]!, splines: 'polyline', ordering: 'out', margin: 0, pad: 0,
+      nodesep: nodeSpacing / pointsPerInch,
+      ranksep: rankSpacing / pointsPerInch,
     },
     nodeAttributes: { shape: 'box', label: '', fixedsize: true, margin: 0 },
     edgeAttributes: { arrowhead: 'none' },
