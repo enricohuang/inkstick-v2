@@ -1,3 +1,5 @@
+import { groupGraphNoteUnits, packGraphNoteScope } from './graph-note-units.js';
+import { layoutMeasuredScopes } from './measured-scopes.js';
 import { graphMinimumSpacing } from './graph-spacing.js';
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
 import type { Direction, GraphDiagram } from '../model.js';
@@ -32,6 +34,7 @@ export async function placeStateRegions(
 ): Promise<GraphLayout> {
   const byId = new Map(measurements.map(item => [item.node.id, item]));
   const childrenOf = new Map<string | undefined, Measure[]>();
+  const positionedNotes = diagram.nodes.filter(node => node.attachment);
   const edgeCaptions = captions.map(caption => caption ? {
       text: caption.lines.join('\n'), width: caption.width, height: caption.height,
       layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
@@ -81,7 +84,7 @@ export async function placeStateRegions(
       return undefined;
     };
     const spacing = graphMinimumSpacing(diagram, diagram.spacing + 36);
-    const positioned = await layout({
+    const request: ElkNode = {
       id: 'scope',
       children: children.map(child => ({
         id: scoped.get(child.measurement!.node.id)!,
@@ -102,8 +105,30 @@ export async function placeStateRegions(
         'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
         'elk.padding': `[top=${item ? header + 28 : 40},left=40,bottom=32,right=40]`,
       },
-    });
-    const positions = new Map((positioned.children ?? []).map(child => [child.id, child]));
+    };
+    // UML 2.5.1 §§7.2.3.2 and 14.2.4.3. Comments reserve room in
+    // the Region where they are drawn. The measured group is transparent
+    // to the surrounding Region and to Transition ownership.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const visibleIds = new Map<string, string>();
+    for (const note of positionedNotes) {
+      const targetId = note.attachment!.of.split('.', 1)[0]!;
+      const owner = lift(targetId), follower = lift(note.id);
+      if (follower && owner && follower !== owner) {
+        visibleIds.set(note.id, follower);
+        visibleIds.set(targetId, owner);
+      }
+    }
+    const groups = visibleIds.size ? groupGraphNoteUnits(request, diagram, visibleIds) : new Map();
+    const positioned = groups.size ? await layoutMeasuredScopes(request,
+      scope => packGraphNoteScope(scope, groups, layout)) : await layout(request);
+    const positions = new Map<string, Point>();
+    const collect = (node: ElkNode, parent: Point) => {
+      const position = { x: parent.x + (node.x ?? 0), y: parent.y + (node.y ?? 0) };
+      positions.set(node.id, position);
+      for (const child of node.children ?? []) collect(child, position);
+    };
+    for (const child of positioned.children ?? []) collect(child, { x: 0, y: 0 });
     for (const child of children) {
       const position = positions.get(scoped.get(child.measurement!.node.id)!)!;
       child.x = position.x ?? 0;

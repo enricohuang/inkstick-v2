@@ -118,3 +118,8 @@ intake.note('Retention', 'Keep one copy.', {
 
 Run `npm run examples -- positioned-graph-notes` for a
 [port attachment and floating note](../examples/positioned-graph-notes.json).
+
+Positioned notes can share a State Region with their targets. The
+side hint reserves room inside that Region while retaining the State
+and Transition identities. Run `npm run examples -- state-region-notes`
+for the [two-region dispatch service](../examples/state-region-notes.json).

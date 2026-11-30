@@ -1,0 +1,17 @@
+{
+  "type": "state",
+  "title": "Dispatch service",
+  "nodes": [
+    { "id": "Dispatch", "kind": "state", "label": "Dispatch service", "regionLayout": "side-by-side" },
+    { "id": "Queue", "kind": "region", "label": "Queue", "parent": "Dispatch" },
+    { "id": "Journal", "kind": "region", "label": "Journal", "parent": "Dispatch" },
+    { "id": "Pending", "kind": "state", "label": "Pending", "parent": "Queue" },
+    { "id": "Sent", "kind": "state", "label": "Sent", "parent": "Queue" },
+    { "id": "Recorded", "kind": "state", "label": "Recorded", "parent": "Journal" },
+    { "id": "Review", "kind": "note", "label": "Verify the address before dispatch.", "parent": "Queue",
+      "attachment": { "of": "Pending", "position": "top" } },
+    { "id": "Retain", "kind": "note", "label": "Retain the entry for audit.", "parent": "Journal",
+      "attachment": { "of": "Recorded", "position": "right" } }
+  ],
+  "edges": [{ "from": "Pending", "to": "Sent", "kind": "transition", "trigger": "dispatch" }]
+}

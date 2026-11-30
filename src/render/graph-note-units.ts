@@ -38,9 +38,9 @@ export function groupGraphNoteUnits(
   const placements = new Map<string, Map<string, Unit>>();
   for (const node of candidates) {
     const attachment = node.attachment!;
-    const targetId = ids.get(attachment.of.split('.', 1)[0]!);
-    if (!targetId) continue;
-    const note = path(ids.get(node.id)!), target = path(targetId);
+    const noteId = ids.get(node.id), targetId = ids.get(attachment.of.split('.', 1)[0]!);
+    if (!noteId || !targetId || noteId === targetId) continue;
+    const note = path(noteId), target = path(targetId);
     let split = 1;
     while (note[split] !== undefined && note[split] === target[split]) split++;
     const id = note[split], receiver = target[split];
