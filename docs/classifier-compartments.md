@@ -14,6 +14,11 @@ Drawing XMI retains field and method rows in their authored order. Row
 identities follow their compartment and row indices, so view filtering or
 line wrapping has no effect on the exported identities.
 
+In compact source, a member body uses `--`, `..`, `==`, or `__`
+to start a section. Match the opening and closing marks to give it a
+title, as in `.. Tracking fields ..`. The section preserves fields
+and methods in the order you wrote them.
+
 ```js
 import { diagram, renderSvg } from '@inkstick/core';
 
@@ -30,6 +35,8 @@ const svg = await renderSvg(record);
 
 Run `npm run examples -- ordered-classifier-compartments` for the
 [multi-compartment JSON example](../examples/ordered-classifier-compartments.json).
+Run `npm run examples -- source-member-compartments` for the
+[compact source example](../examples/source-member-compartments.ink).
 
 UML 2.5.1 §9.2.4.1 defines the classifier box and its compartments.
 The separator variants follow PlantUML Class, “Advanced class body”.

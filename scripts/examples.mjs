@@ -113,6 +113,7 @@ const exampleEntries = [
   ['local-note-callouts', 'local-note-callouts.json'],
   ['relationship-notes', 'relationship-notes.json'],
   ['ordered-classifier-compartments', 'ordered-classifier-compartments.json'],
+  ['source-member-compartments', 'source-member-compartments.ink'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],

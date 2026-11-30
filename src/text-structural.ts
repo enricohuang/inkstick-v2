@@ -17,6 +17,7 @@ import { readDeclarationTags } from './text-view-tags.js';
 import { matchesNodeViewRule } from './view-selectors.js';
 import { finishGraphViews, readWholeElementView, selectsWholeElementView, structuralNamePath } from './text-element-views.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
+import { lowerMemberCompartments, readMemberSeparator, type LocatedMemberSeparator } from './text-member-compartments.js';
 import {
   classArrowStart, classRelationship, descriptionRelationship, graphicalRelationship, isDescriptionArrow, lateTildeOffset, packageRelationship, plainClassArrow,
 } from './text-class-edges.js';
@@ -28,7 +29,7 @@ import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from
 import { lowerLinkStyleSnapshots } from './text-link-style-snapshots.js';
 import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
-import { containerKinds, isStateFrame, umlPortOwners } from './registry.js';
+import { boxedClassifierKinds, containerKinds, isStateFrame, umlPortOwners } from './registry.js';
 import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
 import { orderStateNodes, stateTransition } from './text-state.js';
 import { timingRectangleContext } from './text-timing.js';
@@ -803,6 +804,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   let mixedStateLocation: SourceLocation | undefined;
   let mixingDirective: SourceLocation | undefined;
   let body: { index: number; location: SourceLocation } | undefined;
+  const memberSeparators = new Map<number, LocatedMemberSeparator[]>();
   const defaultKind: NodeKind = type === 'deployment' ? 'device' : type === 'use-case' ? 'usecase' : type;
 
   const markEmptyScope = (index: number, brace?: SourceLocation) => {
@@ -988,6 +990,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // PlantUML Object guide, “Adding fields”. Instance slots preserve
     // their display text instead of authoring Class property signatures.
     const node = nodes[index]!;
+    if (boxedClassifierKinds.some(kind => kind === node.kind)) {
+      const mark = readMemberSeparator(value, location);
+      if (mark) {
+        const marks = memberSeparators.get(index) ?? [];
+        marks.push(mark);
+        memberSeparators.set(index, marks);
+        return;
+      }
+    }
     if (node.kind === 'state') {
       sourceMap[`nodes.${index}.body.${node.body.length}`] = location;
       node.body.push(value);
@@ -2670,6 +2681,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   pageStyles.finishSourceLinks();
+  lowerMemberCompartments(nodes, memberSeparators, sourceMap);
   const headLimit = pageStyles.finishGraphHeadPaint(type, edges);
   if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
   let orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
