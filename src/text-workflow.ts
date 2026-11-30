@@ -1208,6 +1208,6 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   return {
     ok: true, input: { version: 1, type, nodes, edges, ...(lanes.length && { swimlanes: lanes.map(lane => lane.id) }),
       ...(partitionGroups.length && { partitionGroups }), ...flowView, ...(conditionalChains.length && { conditionalChains }), ...(stereotypeViews.size && { viewRules: [...stereotypeViews.values()] }), ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
-    diagnostics, sourceMap, sourceStyleFamily: type,
+    diagnostics, sourceMap, sourceStyleFamily: type, sourceActivityDialect: 'modern',
   };
 }

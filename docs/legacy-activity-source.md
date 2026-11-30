@@ -69,3 +69,17 @@ the line. Bracketed captions appear on the authored transitions.
 
 Run `npm run examples -- source-legacy-branches`.
 [Shipment review branches](../examples/source-legacy-branches.ink) · [PlantUML legacy Activity branches](https://plantuml.com/activity-diagram-legacy#dfc7e74a2707af63) · [More on branches](https://plantuml.com/activity-diagram-legacy#1f752f140f1c0406)
+
+A named sender can also open a test directly, as in
+`audit if "Does the manifest match?" then`. The compiler marks this form
+with a portability warning. An explicit arrow from the named sender
+expresses the same flow. Put `else` and a nested `if` on separate lines
+to connect the decisions. The classic same-line `else if` creates an
+action named `else` and raises a warning.
+
+The SDK's successful `compileText` result exposes
+`sourceActivityDialect: 'legacy'` for this syntax or `'modern'` for
+compact Activity. Both dialects return the same canonical model type.
+
+Run `npm run examples -- source-legacy-named-tests`.
+[Named audit test](../examples/source-legacy-named-tests.ink) · [PlantUML 1.2026.8 source dialect](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)

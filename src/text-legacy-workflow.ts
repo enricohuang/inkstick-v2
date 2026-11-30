@@ -112,6 +112,24 @@ function endpoint(token: Slice, side: 'source' | 'target' = 'target'): Endpoint 
     nameIssue: side === 'source' ? nameIssue(token.text, token.offset) : undefined };
 }
 
+/** PlantUML 1.2026.8 also accepts a named sender followed directly by
+ * a test. Detect the division only after a complete sender so that
+ * an if inside a quoted name or dotted alias stays part of the name.
+ * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
+function namedBranch(value: string, arrow?: Slice) {
+  for (const match of value.matchAll(/\s+if(?=\s|$)/gi)) {
+    const separator = match.index;
+    const offset = separator + match[0].length - 2;
+    if (arrow && arrow.offset < offset) return;
+    const source = endpoint(slice(value, 0, separator), 'source');
+    if (!source || source.nameIssue !== undefined || source.bar || boundary.test(source.text) ||
+      /^(?:note|partition)(?=[.\s]|$)|^if(?=\s|$)/i.test(source.text)) continue;
+    const condition = branchEndpoint(slice(value, offset))!;
+    const spaced = /^ +if +/i.test(value.slice(separator));
+    return { source, condition, spaced, detached: /^else$/i.test(source.text) };
+  }
+}
+
 /** PlantUML legacy Activity “Simple Action” and “Label on arrows”.
  * Read the shaft outside quoted captions, then consume its bracketed
  * caption before interpreting the receiver. Brackets inside a caption
@@ -177,6 +195,7 @@ export function legacyWorkflowFamily(lines: readonly string[]): Family | undefin
       return;
     }
     const arrow = arrowAt(value);
+    if ((!declared || hasMarkers) && namedBranch(value, arrow)) return family;
     if (!arrow) return;
     const from = slice(value, 0, arrow.offset);
     const { target } = arrowReceiver(value, arrow.offset + arrow.text.length);
@@ -202,9 +221,11 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   const aliases = new Set<string>();
   for (const raw of lines) {
     const value = raw.trim(), arrow = arrowAt(value);
-    const tokens = arrow
+    const standalone = branchEndpoint({ text: value, offset: 0 });
+    const named = standalone ? undefined : namedBranch(value, arrow);
+    const tokens = standalone ? [standalone] : named ? [named.source, named.condition] : arrow
       ? [endpoint(slice(value, 0, arrow.offset), 'source'), endpoint(arrowReceiver(value, arrow.offset + arrow.text.length).target)]
-      : [branchEndpoint({ text: value, offset: 0 })];
+      : [];
     for (const token of tokens) if (token?.alias) aliases.add(token.alias);
   }
 
@@ -339,16 +360,41 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       if (!branches.pop()) return fail(at, 'endif has no open classic branch.', 'Open a branch with if "Condition" then.');
       continue;
     }
+    const arrow = arrowAt(value);
     const standalone = branchEndpoint({ text: value, offset: 0 });
-    if (standalone) {
-      const problem = checkBranch(standalone, at);
+    const named = standalone ? undefined : namedBranch(value, arrow);
+    const opener = standalone ?? named?.condition;
+    if (opener) {
+      const conditionAt = where(at, opener.offset);
+      const problem = checkBranch(opener, at);
       if (problem) return problem;
-      if (standalone.nameIssue !== undefined) return fail(where(at, standalone.nameIssue),
+      if (named && !named.spaced && !named.detached) return fail(conditionAt,
+        'A named classic condition requires spaces around if.', 'Use ASCII spaces or connect to if with an explicit arrow.');
+      if (opener.nameIssue !== undefined) return fail(where(at, opener.nameIssue),
         'Malformed classic branch alias.', 'Use letters, numbers, underscores and dots in an alias.');
-      const to = identify(standalone, 'target', at);
-      if (current) link(current, to, at);
+      const from = named ? identify(named.source, 'source', at) : current;
+      const to = identify(opener, 'target', at);
+      if (from) link(from, to, conditionAt);
       current = to;
-      branches.push({ id: to, at });
+      branches.push({ id: to, at: conditionAt });
+      if (named) {
+        // PlantUML's same-line else if treats else as a literal sender.
+        // Separate commands reset to the outer decision before opening
+        // the next test. Keep the native topology and locate the warning.
+        // https://plantuml.com/activity-diagram-legacy#1f752f140f1c0406
+        diagnostics.push(withSourceContext({
+          severity: 'warning', code: named.detached ? 'legacy-else-if' : 'legacy-source-if', path: '$', location: at,
+          message: named.detached ? 'Same-line else if creates a detached action named else.'
+            : 'The leading endpoint is the sender of a new classic decision.',
+          hint: named.detached ? 'Put else and if on separate lines to branch from the previous decision.'
+            : 'Use an explicit arrow from the named activity to the condition.',
+        }, lines));
+        if (!named.spaced) diagnostics.push(withSourceContext({
+          severity: 'warning', code: 'legacy-if-spacing-extension', path: '$', location: conditionAt,
+          message: 'Whitespace around this test uses the classic source extension.',
+          hint: 'Use ASCII spaces around if for native portability.',
+        }, lines));
+      }
       continue;
     }
     if (boundary.test(value) || synchronization.test(value)) {
@@ -358,14 +404,12 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     // Native note and partition keywords retain command precedence
     // before a dot in an unquoted sender. Quotes select the literal name.
     if (/^partition\./i.test(value)) {
-      const arrow = arrowAt(value);
       return fail(where(at, arrow ? arrow.offset + 1 : 0), 'Expected a classic partition declaration.',
         'Quote the endpoint if partition is part of its literal name.');
     }
     if (/^(?:[:|]|start$|stop$|end$|(?:fork|partition|if|else|endif|note)(?=\s|$)|note\.)/i.test(value))
       return fail(at, 'This instruction is outside the supported classic Activity source.', 'Use a classic Activity arrow or the canonical workflow model.', 'text-unsupported');
 
-    const arrow = arrowAt(value);
     if (!arrow) return fail(where(at, value.startsWith('"') ? value.length : 0),
       'A classic Activity action needs a transition.', 'Write (*) --> "Action" or connect a named endpoint.');
     const left = slice(value, 0, arrow.offset);
@@ -416,5 +460,5 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   if (styles.error) return { ok: false, diagnostics: [...diagnostics, styles.error], sourceMap };
   return { ok: true, input: { version: 1, type, nodes, edges, ...annotations.fields, ...mainframe.fields, ...document,
     ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
-    diagnostics, sourceMap, sourceStyleFamily: type };
+    diagnostics, sourceMap, sourceStyleFamily: type, sourceActivityDialect: 'legacy' };
 }

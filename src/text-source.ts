@@ -10,7 +10,7 @@ type AuthoredDiagram<Input> = Input extends DiagramInput
 export type TextDiagramInput = AuthoredDiagram<DiagramInput>;
 export const sourceCommandOrigin = Symbol('sourceCommandOrigin');
 export type TextCompilation = (
-  | { ok: true; input: TextDiagramInput; sourceMap: SourceMap; diagnostics: Diagnostic[]; preprocessed?: PreprocessedSource; sourceStyleFamily: DiagramType }
+  | { ok: true; input: TextDiagramInput; sourceMap: SourceMap; diagnostics: Diagnostic[]; preprocessed?: PreprocessedSource; sourceStyleFamily: DiagramType; sourceActivityDialect?: 'legacy' | 'modern' }
   | { ok: false; diagnostics: Diagnostic[]; sourceMap?: SourceMap; logs?: SourceLog[]; preprocessed?: PreprocessedSource }
 ) & { [sourceCommandOrigin]?: true };
 
