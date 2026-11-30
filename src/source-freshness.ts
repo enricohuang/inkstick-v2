@@ -1,3 +1,5 @@
+import { smetanaIdentity, type SmetanaOptions } from './render/smetana-runtime.js';
+import type { Diagram } from './model.js';
 import { authoringMetadata, authoringScope } from './authoring-context.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -15,7 +17,7 @@ import type { RendererName } from './render/backend.js';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const sourceHash = (text: string) => hash(text.replace(/^\uFEFF/, '').replace(/\r\n|\r/g, '\n').replace(/^\n+|\n+$/g, ''));
-const dependencies = ['roughjs', 'elkjs', 'fontkit', '@resvg/resvg-js', '@xmldom/xmldom'];
+const dependencies = ['roughjs', 'elkjs', 'fontkit', '@resvg/resvg-js', '@xmldom/xmldom', '@viz-js/viz'];
 const require = createRequire(import.meta.url);
 let engine: string | undefined;
 
@@ -58,11 +60,17 @@ function engineIdentity(): string {
 
 export interface FreshnessOptions {
   readonly renderer?: RendererName;
+  readonly smetana?: SmetanaOptions;
   readonly format?: 'svg' | 'png';
   readonly scale?: number;
   readonly page?: number;
   readonly document?: SourceDocumentIdentity;
   readonly preprocess?: PreprocessOptions;
+}
+
+function usesSmetana(model: Diagram): boolean {
+  return 'nodes' in model && model.layoutOptions?.engine === 'smetana' ||
+    Object.values(model.subdiagrams ?? {}).some(child => usesSmetana(child.diagram));
 }
 
 export function createRenderFingerprint(input: unknown, options: FreshnessOptions = {}): RenderFingerprint {
@@ -78,7 +86,8 @@ export function createRenderFingerprint(input: unknown, options: FreshnessOption
   const format = options.format ?? 'svg';
   return RenderFingerprintSchema.parse({
     version: 1,
-    engine: engineIdentity(),
+    // The receipt stores a hash; native paths and runtime details stay private.
+    engine: options.smetana && usesSmetana(model) ? hash(stable([engineIdentity(), smetanaIdentity(options.smetana)])) : engineIdentity(),
     model: hash(stable(model)),
     renderer: options.renderer ?? 'inkstick',
     format,

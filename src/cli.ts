@@ -40,6 +40,8 @@ import { createSourceDecoder, SourceDecodingError, type SourceDecoder } from './
 import { createFileSourceCatalog } from './preprocess/catalog-files.js';
 import { extractLibrarySources } from './cli-source-library.js';
 import { obfuscate } from './obfuscation.js';
+import { checkSmetana } from './render/smetana-runtime.js';
+import { smetanaHostOptions } from './smetana-host-options.js';
 import { sourceKeywords, sourceLanguage } from './source-language.js';
 
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
@@ -77,6 +79,9 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick extract <file.svg|file.png|file.excalidraw> [-o source.ink] [--expanded|--model|--json]
   inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
   inkstick decode <TOKEN|-> [-o source.ink] [--json]
+  inkstick check-smetana --smetana-jar PATH [--json]
+    Use --java-path PROGRAM or --smetana-timeout SECONDS for a supplied runtime.
+    The INKSTICK_SMETANA_JAR environment setting supplies a caller default.
   inkstick versions [--json]
   inkstick keywords [--json]
   inkstick language [--json]
@@ -365,6 +370,7 @@ async function main(): Promise<void> {
       format: { type: 'string' },
       metadata: { type: 'boolean' },
       'skip-fresh': { type: 'boolean' },
+      'smetana-jar': { type: 'string' }, 'java-path': { type: 'string' }, 'smetana-timeout': { type: 'string' },
       checkmetadata: { type: 'boolean' },
       'no-metadata': { type: 'boolean' },
       'html-no-overview': { type: 'boolean' },
@@ -471,6 +477,22 @@ async function main(): Promise<void> {
   const command = obfuscationAlias ? 'obfuscate' : requestedCommand;
   if (values.help || command === undefined || command === 'help') {
     process.stdout.write(usage);
+    return;
+  }
+  const smetanaCommands = ['render', 'validate', 'compile', 'preprocess', 'obfuscate', 'check-smetana'];
+  for (const flag of ['smetana-jar','java-path','smetana-timeout'] as const) {
+    if (values[flag] !== undefined && !smetanaCommands.includes(command))
+      throw new Error(`--${flag} applies to render, validate, compile or check-smetana.`);
+  }
+  const smetana = smetanaCommands.includes(command) ? smetanaHostOptions({
+    jar: values['smetana-jar'] ?? process.env.INKSTICK_SMETANA_JAR,
+    javaExecutable: values['java-path'], timeoutSeconds: values['smetana-timeout'],
+  }) : undefined;
+  if (command === 'check-smetana') {
+    if (positionals.length !== 1) throw new Error('check-smetana takes options, not an input file.');
+    if (!smetana) throw new Error('check-smetana needs --smetana-jar or INKSTICK_SMETANA_JAR.');
+    const result = await checkSmetana(smetana);
+    process.stdout.write(values.json ? JSON.stringify({ok:true,...result}) + '\n' : result.version + '\nLayout output: OK\n');
     return;
   }
   if (command === 'keywords' || command === 'language') {
@@ -985,7 +1007,7 @@ async function main(): Promise<void> {
     if (directory === undefined) throw new Error('Linked HTML catalogs need -o PATH or --output-dir PATH for their pages and assets.');
     const checked = automatic ?? validateDocumentSet(source, { sourceName: input === '-' ? '<stdin>' : input });
     if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics, checked.logs);
-    const results = await exportHtmlDocuments(checked.documentSet, { ...selection, pages, metadata, renderer: values.renderer,
+    const results = await exportHtmlDocuments(checked.documentSet, { ...selection, pages, metadata, renderer: values.renderer, smetana,
       baseName: requestedPath ? basename(requestedPath, extname(requestedPath)) : 'diagram',
       overrideNames: values.output !== undefined, overview: !values['html-no-overview'] });
     const target = resolve(directory);
@@ -1017,7 +1039,7 @@ async function main(): Promise<void> {
     for (const row of single?.diagnostics ?? checked.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
     const path = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.' + format);
     await renderFreshFiles(checked.documentSet, {
-      ...exportSelection(), format, renderer: values.renderer, path,
+      ...exportSelection(), format, renderer: values.renderer, smetana, path,
       scale: values.scale === undefined ? 1 : Number(values.scale),
       outputDirectory: values['output-dir'], collection: packet, explicitOutput: values.output !== undefined,
     }, (bytes, path) => writeOutput(bytes, path, values.overwrite),
@@ -1043,7 +1065,7 @@ async function main(): Promise<void> {
     const target = values['output-dir'] ?? (values.output ? dirname(values.output) : input === '-' ? undefined : dirname(input));
     const name = values.output ?? (input === '-' ? 'diagram' : input);
     const options: DocumentExportOptions = {
-      format: z.enum(exportFormats).parse(format), renderer: values.renderer, metadata,
+      format: z.enum(exportFormats).parse(format), renderer: values.renderer, metadata, smetana,
       baseName: basename(name, extname(name)),
       overrideNames: values.output !== undefined,
       ...exportSelection(),
@@ -1151,7 +1173,7 @@ async function main(): Promise<void> {
   const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + `.${exportExtension(format)}`;
   const output = values.output ?? defaultOutput;
   if (isTextExportFormat(format)) {
-    const result = await renderText(model, { format });
+    const result = await renderText(model, { format,smetana });
     await writeOutput(result.text, output, values.overwrite);
     for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow'))
       process.stderr.write(formatDiagnostic(row) + '\n');
@@ -1160,7 +1182,7 @@ async function main(): Promise<void> {
   }
   if (!isSvgExportFormat(format))
     throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
-  const image = await render(model, drawingExportOptions(format, { renderer: values.renderer, metadata }));
+  const image = await render(model, drawingExportOptions(format, { renderer: values.renderer, metadata,smetana }));
   const scale = values.scale === undefined ? 1 : Number(values.scale);
   const encoded = await encodeSvgExport(image.svg, format, scale);
   const { width, height, outputUnits } = encoded;

@@ -33,3 +33,17 @@ node examples/smetana-warehouse.mjs /tools/plantuml-mit.jar > warehouse.svg
 ```
 
 [Runnable layout](../examples/smetana-warehouse.mjs) · [Provider options](graph-layout-options.md)
+
+## Check and render from the CLI
+
+```sh
+node dist/cli.js check-smetana --smetana-jar /tools/plantuml-mit.jar --json
+node dist/cli.js render examples/smetana-source.ink --smetana-jar /tools/plantuml-mit.jar -o handoff.svg
+```
+
+`INKSTICK_SMETANA_JAR` supplies the default path. Set `--java-path` if the
+required Java installation is outside `PATH`. `--smetana-timeout` limits
+one measured packing call in seconds. Freshness receipts include the
+selected runtime, bridge and Java identities in their engine hash.
+
+[Runnable compact input](../examples/smetana-source.ink)
