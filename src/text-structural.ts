@@ -1,3 +1,4 @@
+import { lateralHint, structuralSheetDirection } from './text-sheet-direction.js';
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { TextMainframe } from './text-mainframe.js';
@@ -427,6 +428,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let interfaceBody = false;
   let body = false;
   let classArrow = false;
+  let sheetOrientation = false;
   let dottedLinks = false;
   let configured: ConfiguredNamespaceConnection | undefined;
   let memberView = false;
@@ -441,6 +443,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     if (body) {
       if (value === '}') body = false;
+      continue;
+    }
+    if (structuralSheetDirection(value)) {
+      sheetOrientation = true;
       continue;
     }
     const explicit = /^diagram\s+(\S+)/i.exec(value);
@@ -645,14 +651,14 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   if (participantStencil && (packages || component || deployment || boxStencilsUsed || useCase)) return 'deployment';
   if (entityParticipant && (component || deployment || boxStencilsUsed || useCase || actor && packages)) return 'deployment';
   if (deployment || useCase || component || object) return deployment ? 'deployment' : useCase ? 'use-case' : component ? 'component' : 'object';
-  if (keywordActor && (packages || wholeView && !precedingParticipant) || delimitedActor && !packages) return 'use-case';
+  if (keywordActor && (packages || (sheetOrientation || wholeView) && !precedingParticipant) || delimitedActor && !packages) return 'use-case';
   if (entityParticipant && packages) return 'class';
   if (boxStencilsUsed) {
     if (bareRectanglesOnly && timingRectangleContext(lines)) return undefined;
     return flatBoxStencil ? 'deployment' : 'class';
   }
   if (packages) return 'package';
-  if (classArrow || interfaceOnly || circleDeclared || namespaceLayoutDirective) return 'class';
+  if (classArrow || interfaceOnly || circleDeclared || namespaceLayoutDirective || sheetOrientation) return 'class';
   if (!precedingParticipant && wholeView) return 'class';
   if (memberView && !precedingParticipant && !keywordActor && !participantStencil &&
       !entityParticipant && !lines.some(line => isSequenceConversationLine(line.trim()))) return 'class';
@@ -667,6 +673,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings, ownedPorts: portReader });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
+  let sheetDirection: 'right' | 'down' | undefined;
   const descriptionDiagram = type === 'component' || type === 'deployment' || type === 'use-case';
   const packageReader = type === 'package';
   const descriptionReader = descriptionDiagram || packageReader;
@@ -1265,6 +1272,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if ((type === 'component' || type === 'deployment') && /^allow_?mixing$/i.test(value)) {
       if (scope.length) return fail('Allow mixing at diagram scope.', 'Move allowmixing outside the element block.');
       mixingDirective = location;
+      continue;
+    }
+    const orientation = !connection && !member ? structuralSheetDirection(value) : undefined;
+    if (orientation) {
+      sheetDirection = orientation;
+      sourceMap.direction = location;
       continue;
     }
     if (scope.length === 0 && sizing.read(value, location)) continue;
@@ -2545,9 +2558,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const namespaceJoin = namespaceLayout === 'compact' && namespaceSeparator && namespaceSeparator !== '.'
     ? namespaceSeparator : undefined;
   if (namespaceJoin && namespaceSeparatorAt) sourceMap.namespaceDisplaySeparator = namespaceSeparatorAt;
+  // Apply the final sheet orientation once, even for relationships
+  // declared before it. Only each hint is transposed.
+  if (sheetDirection === 'right') for (const edge of edges) {
+    if (edge.layout) edge.layout.direction = lateralHint[edge.layout.direction];
+  }
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(umlVersion !== undefined && { umlVersion }),
+    ...(sheetDirection && { direction: sheetDirection }),
     ...(namespaceLayout && { namespaceLayout }),
     ...(namespaceJoin && { namespaceDisplaySeparator: namespaceJoin }),
     ...(graphViews.rules.length && { viewRules: graphViews.rules }),

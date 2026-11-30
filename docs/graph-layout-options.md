@@ -25,3 +25,16 @@ node dist/cli.js render examples/source-graph-spacing.ink -o dispatch.svg
 ```
 
 [Runnable compact source](../examples/source-graph-spacing.ink) · [PlantUML color examples with graph gaps](https://plantuml.com/color#plantuml-colors)
+
+## Orient the whole sheet
+
+Use `left to right direction` or `top to bottom direction` in a
+structural document. The last declaration sets the sheet frame.
+Explicit directional hints follow that frame and association ends
+retain their semantic direction.
+
+```sh
+node dist/cli.js render examples/source-sheet-direction.ink -o loading.svg
+```
+
+[Runnable sheet orientation](../examples/source-sheet-direction.ink) · [PlantUML Class orientation](https://plantuml.com/class-diagram#change-diagram-orientation)
