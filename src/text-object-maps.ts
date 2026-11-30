@@ -2,6 +2,7 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import type { MapEntry } from './model.js';
 import { mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { sourceIdentity, type SourceMap } from './text-source.js';
+import { readClassifierClauses, type ClassifierClause } from './text-classifier-clauses.js';
 
 type MapIssue = Pick<Diagnostic, 'message' | 'hint'> & { location: SourceLocation; code?: string };
 const mapHint = 'Use map Name, or put one key => value on each line of a braced Map body.';
@@ -12,13 +13,15 @@ interface MapHeader {
   label?: InlineDisplay;
   quotedIdentity?: boolean;
   mapBody: boolean;
+  emptyBody: boolean;
+  clauses: ClassifierClause[];
 }
 
 /** PlantUML Object “Map table or associative array” uses a dedicated
  * panel declaration. Resolve its name through the structural reader
  * while keeping the authored display title and literal rows separate.
  * https://plantuml.com/object-diagram#map-table-or-associative-array */
-export function readMapHeader(statement: string, location: SourceLocation): MapHeader | { issue: MapIssue } | undefined {
+export function readMapHeader(statement: string, location: SourceLocation, separator: string | false = '.'): MapHeader | { issue: MapIssue } | undefined {
   const head = /^map(?:\s+|$)/i.exec(statement);
   if (!head || /^[-.:<>]/.test(statement.slice(head[0].length))) return;
   const at = (offset: number) => ({ ...location, column: location.column + offset });
@@ -43,14 +46,27 @@ export function readMapHeader(statement: string, location: SourceLocation): MapH
     cursor += alias[0].length;
     while (/\s/.test(statement[cursor] ?? '')) cursor++;
   }
+  const clauses = readClassifierClauses(statement, cursor, separator);
+  if ('issue' in clauses) {
+    const { offset, message, hint } = clauses.issue;
+    return { issue: { message, hint, location: at(offset) } };
+  }
+  cursor = clauses.end;
   const suffix = statement.slice(cursor);
+  if (clauses.targets.length && suffix.startsWith('{') && !/^\{\s*\}$/.test(suffix)) return {
+    issue: {
+      message: 'A Map clause cannot open an entry body.',
+      hint: 'Declare entries in a separate Map body before a flat clause.',
+      location: at(cursor),
+    },
+  };
   const mapBody = suffix === '{';
   if (suffix && !mapBody && !/^\{\s*\}$/.test(suffix)) {
     const inlineRow = /^\{\s*/.exec(suffix)?.[0].length;
     if (inlineRow !== undefined) return fail(cursor + inlineRow, 'Map entries need separate source lines.');
     return fail(cursor, 'Unexpected text after the Map declaration.');
   }
-  return { name: id, nameAt, ...(label && { label }), quotedIdentity, mapBody };
+  return { name: id, nameAt, ...(label && { label }), quotedIdentity, mapBody, emptyBody: suffix.startsWith('{') && !mapBody, clauses: clauses.targets };
 }
 
 interface LocatedEntry {

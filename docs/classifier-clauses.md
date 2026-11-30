@@ -48,3 +48,17 @@ the configured namespace path.
 Run `npm run examples -- source-whole-clause-suppliers` for a
 [graph with both receptions](../examples/source-whole-clause-suppliers.ink).
 [PlantUML Class Diagram](https://plantuml.com/class-diagram)
+
+## Add a clause to a Map
+
+Declare ordered entries first, then use a flat `map Name` declaration
+with the clauses in a view containing an explicit Class or Interface.
+A new Map can use a flat clause by itself, with optional empty braces.
+A populated Map keeps its entries and instance identity. Its
+`extends` appearance is a presentation connection with an inheritance
+head. Its `implements` relationship is a generic Realization.
+
+Run `npm run examples -- source-map-inheritance-clauses` for the
+[dispatch panel](../examples/source-map-inheritance-clauses.ink).
+[PlantUML Map notation](https://plantuml.com/object-diagram#map-table-or-associative-array) ·
+[OMG UML 2.5.1 §§7.7.3.4 and 9.2.3.2](https://www.omg.org/spec/UML/2.5.1/PDF)

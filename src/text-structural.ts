@@ -446,6 +446,7 @@ function usesPackageScopeReader(lines: readonly string[]): boolean {
 
 export function structuralFamily(lines: readonly string[]): StructuralTextFamily | undefined {
   let object = false;
+  let mapClauses = false;
   let hasJson = false;
   let hasJsonArray = false;
   const dataNames = new Set<string>();
@@ -531,6 +532,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     if (map) {
       object = true;
       body = 'mapBody' in map && map.mapBody;
+      mapClauses ||= 'clauses' in map && map.clauses.length > 0;
       continue;
     }
     const json = readJsonHeader(value, { line: 1, column: 1 });
@@ -689,6 +691,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // PlantUML Object Diagram, “Display JSON Data” https://plantuml.com/object-diagram
     return joinsImplicitClassifier || interfaceOnly || classArrow || hasJsonArray ? 'class' : 'object';
   }
+  if (mapClauses) return 'class';
   if (object && !mixing) return circleDeclared ? 'class' : 'object';
   if (namespaceScope && dottedLinks) return 'class';
   if (namespaceScope && (deployment || component || useCase || actor || participantStencil || entityParticipant)) return 'class';
@@ -772,6 +775,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   type DeferredClause = {
     edge: DiagramEdge; index: number; target: ClassifierClause; location: SourceLocation;
     scope: { index: number; location: SourceLocation }[];
+    mapRows: boolean;
   };
   const deferredClauses: DeferredClause[] = [];
   const earlierWholeSuppliers = new Map<string, DeferredClause>();
@@ -931,6 +935,27 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     return frame === undefined ? undefined : nodes[frame.index]!.id;
   };
   const localNameKey = (owner: string | undefined, name: string) => JSON.stringify([owner ?? null, name]);
+  const recordClauses = (client: string, clientAt: SourceLocation, location: SourceLocation, targets: readonly ClassifierClause[],
+    mapRows = false) => {
+    for (const target of targets) {
+      const edge: DiagramEdge = { from: client, to: client, kind: target.kind === 'extends' ? 'generalization' : 'realization' };
+      const relationIndex = edges.length;
+      const supplierAt = { ...location, column: location.column + target.nameAt };
+      const edgePath = `edges.${relationIndex}`;
+      sourceMap[edgePath] = sourceMap[edgePath + '.kind'] = sourceMap[edgePath + '.to'] = supplierAt;
+      sourceMap[edgePath + '.from'] = clientAt;
+      if (target.kind === 'implements')
+        sourceMap[edgePath + '.realizationType'] = { ...location, column: location.column + target.clauseAt };
+      const clause = { edge, index: relationIndex, target, location, scope: [...scope], mapRows };
+      deferredClauses.push(clause);
+      if (target.name.includes('::') && namespaceSeparator !== '::') {
+        const key = localNameKey(currentOwner(), target.name);
+        if (!earlierWholeSuppliers.has(key)) earlierWholeSuppliers.set(key, clause);
+      }
+      edges.push(edge);
+    }
+  };
+
   // UML 2.5.1 §7.4.3.1 uses owned namespace segments to distinguish
   // equal leaf names. The compact Class syntax allocates a second ID
   // when the first namespace already uses the written alias.
@@ -1671,7 +1696,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       `This declaration cannot replace the earlier ${previous} identity of "${id}".`,
       'Declare the intended kind before its first use, or use a different alias; only compatible classifier kinds can replace one another.',
       { location: at });
-    const dataHeader = !connection && !member && (readJsonHeader(value, location) ?? readMapHeader(value, location));
+    const dataHeader = !connection && !member && (readJsonHeader(value, location) ?? readMapHeader(value, location, namespaceSeparator));
     if (dataHeader) {
       if ('issue' in dataHeader) return fail(dataHeader.issue.message, dataHeader.issue.hint!, {
         location: dataHeader.issue.location ?? location, ...(dataHeader.issue.code && { code: dataHeader.issue.code }),
@@ -1696,6 +1721,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const previous = ids.get(id);
       if (previous !== undefined && declaredNodes.has(previous)) {
         const node = nodes[previous]!;
+        if (isMap && dataHeader.clauses.length && !dataHeader.emptyBody && node.objectNotation === 'map') {
+          recordClauses(node.id, dataHeader.nameAt, location, dataHeader.clauses, Boolean(node.mapEntries?.length));
+          scope.length = depth;
+          continue;
+        }
         return redeclaration(id, node.objectNotation ?? node.kind, dataHeader.nameAt);
       }
       if (isMap && dataAttachments.some(attachment => attachment.id === id))
@@ -1717,6 +1747,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (literalIdentity && id !== dataHeader.name) node.qualifiedName = [dataHeader.name];
         else delete node.qualifiedName;
       }
+      if (isMap) recordClauses(id, dataHeader.nameAt, location, dataHeader.clauses);
       scope.length = depth;
       sourceMap[key] = sourceMap[`${key}.kind`] = sourceMap[`${key}.objectNotation`] = location;
       sourceMap[`${key}.id`] = dataHeader.nameAt;
@@ -2024,24 +2055,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
-      for (const target of declaration.clauses) {
-        const edge: DiagramEdge = { from: id, to: id, kind: target.kind === 'extends' ? 'generalization' : 'realization' };
-        const relationIndex = edges.length;
-        const supplierAt = { ...location, column: location.column + target.nameAt };
-        const edgePath = `edges.${relationIndex}`;
-        const clientAt = { ...location, column: location.column + nameColumn };
-        sourceMap[edgePath] = sourceMap[edgePath + '.kind'] = sourceMap[edgePath + '.to'] = supplierAt;
-        sourceMap[edgePath + '.from'] = clientAt;
-        if (target.kind === 'implements')
-          sourceMap[edgePath + '.realizationType'] = { ...location, column: location.column + target.clauseAt };
-        const clause = { edge, index: relationIndex, target, location, scope: [...scope] };
-        deferredClauses.push(clause);
-        if (target.name.includes('::') && namespaceSeparator !== '::') {
-          const key = localNameKey(currentOwner(), target.name);
-          if (!earlierWholeSuppliers.has(key)) earlierWholeSuppliers.set(key, clause);
-        }
-        edges.push(edge);
-      }
+      recordClauses(id, { ...location, column: location.column + nameColumn }, location, declaration.clauses);
       if (template) {
         const node = nodes[index]!;
         const base = `nodes.${index}.template`;
@@ -2597,11 +2611,21 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   // https://www.omg.org/spec/UML/2.5.1/PDF
   // PlantUML Class, “Extends and implements”. https://plantuml.com/class-diagram
   const beforeClauseScope = scope;
+  const hasDeclaredClassifier = [...declaredNodes].some(index => boxedClassifierKinds.some(kind => kind !== 'object' && kind === nodes[index]!.kind));
   for (const clause of deferredClauses) {
     const { edge, target, location } = clause;
     scope = clause.scope;
     const client = nodes[ids.get(edge.from)!]!;
     const at = { ...location, column: location.column + target.nameAt };
+    // A rows-only Map sheet keeps the Object declaration reader for a
+    // reopened panel. An explicit classifier enables flat clause replay.
+    // PlantUML Class and Object declarative syntax, MIT 1.2026.8.
+    // https://plantuml.com/class-diagram
+    if (clause.mapRows && !hasDeclaredClassifier) return { ok: false, diagnostics: [withSourceContext({
+      severity: 'error', code: 'classifier-endpoint', path: `edges.${clause.index}`, location: at,
+      message: 'A reopened Map clause needs an explicit classifier in the source view.',
+      hint: 'Declare a Class or Interface before or after the flat Map clause, or write an explicit connection.',
+    }, lines)] };
     const defaultSupplier: NodeKind = target.kind === 'implements' || client.kind === 'interface' ? 'interface' : 'class';
     const name = target.name;
     const owner = currentOwner();
@@ -2635,6 +2659,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const supplier = nodes[ids.get(edge.to)!];
     if (edge.kind === 'realization')
       edge.realizationType = supplier?.kind === 'interface' && interfaceRealizationClient(client) ? 'interface' : 'generic';
+    // PlantUML Object, “Map table or associative array”. A Map remains
+    // an instance when a clause requests an inheritance view. UML 2.5.1
+    // §9.2.3.2 permits Generalization only between Classifiers.
+    // https://plantuml.com/object-diagram#map-table-or-associative-array
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    if (edge.kind === 'generalization' && (client.kind === 'object' || supplier?.kind === 'object')) {
+      edge.kind = 'view-connection';
+      edge.endNotation = { target: 'generalization' };
+      sourceMap[`edges.${clause.index}.endNotation`] = { ...location, column: location.column + target.clauseAt };
+    }
   }
   scope = beforeClauseScope;
   for (const { edge, end, supplier } of deferredClauseEnds) edge[end] = supplier.edge.to;
@@ -2796,7 +2830,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     const instance = from.kind === 'object' || to.kind === 'object';
-    if (instance && (kind === 'composition' || kind === 'aggregation' || kind === 'generalization' || kind === 'realization')) {
+    const inferredRealization = kind === 'realization' && edge.realizationType === undefined;
+    if (instance && (kind === 'composition' || kind === 'aggregation' || kind === 'generalization' || inferredRealization)) {
       // UML 2.5.1 §§9.2 and 9.8 distinguish a Classifier from an
       // InstanceSpecification. Only carry the source symbol on an instance link.
       edge.linkNotation = kind;

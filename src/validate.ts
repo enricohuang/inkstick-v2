@@ -5,7 +5,7 @@ import { calendarTimeZone } from './calendar.js';
 import { transferAuthoring } from './authoring-context.js';
 import { richDisplayDiagnostics } from './display-text.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
-import { interfaceRealizationClient } from './realizations.js';
+import { genericRealizationEndpoint, interfaceRealizationClient } from './realizations.js';
 import { jsonDataDiagnostic } from './json-data.js';
 import { rawSubdiagramChildren, subdiagramDiagnosticAt, subdiagramTreeDiagnostic } from './subdiagrams.js';
 import { messageLifecycle } from './sequence-messages.js';
@@ -668,7 +668,7 @@ export function validateModel(input: unknown): ValidationResult {
       add('link-notation-owner', `${path}.linkNotation`, 'A link view requires a link with an object endpoint in an object or mixed class view.',
         'Use true classifier relationship kinds between classifiers; object links may explicitly choose their displayed notation.');
     }
-    if (diagram.type === 'class' && instanceLink && (edge.kind === 'generalization' || edge.kind === 'realization')) {
+    if (diagram.type === 'class' && instanceLink && edge.kind === 'generalization') {
       add('classifier-endpoint', path, 'This class relationship requires classifier endpoints, not packages, notes, states or groups.',
         'Use a link with linkNotation for instance presentation.');
     }
@@ -681,6 +681,13 @@ export function validateModel(input: unknown): ValidationResult {
       }
       if (source && !interfaceRealizationClient(source)) {
         add('interface-realization-source', `${path}.from`, 'InterfaceRealization requires a BehavioredClassifier client.');
+      }
+    }
+    if (edge.kind === 'realization' && edge.realizationType !== 'interface') {
+      for (const [end, node] of [['from', source], ['to', target]] as const) {
+        if (node && !genericRealizationEndpoint(node))
+          add('realization-endpoint', `${path}.${end}`, 'Generic Realization requires a supported NamedElement.',
+            'Use a structural UML identity or a view connection for graphical endpoints.');
       }
     }
     if (usesPort && edge.kind === 'realization') {
