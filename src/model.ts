@@ -10,6 +10,7 @@ import { namedColorNames } from './colors.js';
 import { FontAliasesSchema, FontNameSchema, FontsSchema } from './fonts.js';
 import { JsonDataSchema } from './json-data.js';
 import { TextWidthsSchema } from './text-widths.js';
+import { SpritesSchema } from './sprites.js';
 import { defaultUmlVersion, supportedUmlVersions } from './uml.js';
 import { graphTypes, diagramTypes } from './diagram-families.js';
 export { graphTypes, diagramTypes } from './diagram-families.js';
@@ -543,6 +544,7 @@ const common = {
   colorMode: ColorModeSchema.optional(),
   colorScheme: ColorSchemeSchema.optional(),
   seed: z.number().int().min(1).max(2147483647).default(23),
+  sprites: SpritesSchema.optional(),
   fonts: FontsSchema.optional(),
   fontAliases: FontAliasesSchema.optional(),
   exportOptions: ExportOptionsSchema.optional(),

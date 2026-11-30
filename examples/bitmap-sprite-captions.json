@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Outbound seal verification",
+  "textFormat": "creole",
+  "sprites": {
+    "seal": {
+      "kind": "bitmap",
+      "width": 7,
+      "height": 5,
+      "levels": 8,
+      "pixels": ["0001000", "0123210", "0357530", "0123210", "0001000"]
+    }
+  },
+  "nodes": [
+    { "id": "Parcel", "kind": "class", "label": "Packed <#teal$seal*2>" },
+    { "id": "Gate", "kind": "class", "label": "[[https://example.org/loading{Loading guide} Gate <#teal$seal>]]" }
+  ],
+  "edges": [
+    { "from": "Parcel", "to": "Gate", "kind": "dependency", "label": "scan" }
+  ]
+}

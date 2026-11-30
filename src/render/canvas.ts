@@ -17,6 +17,7 @@ import { resolveTextColor } from './text-color.js';
 import { linkOwnedSvg } from './owned-svg-link.js';
 import { resolveHyperlinkTarget } from '../hyperlinks.js';
 import { colorHex } from '../colors.js';
+import { bitmapSpriteDefinition } from './bitmap-sprite.js';
 import { extendedArrowHead, isExtendedArrowMarker, type ExtendedArrowHead, type ExtendedArrowMarker } from './extended-arrow-heads.js';
 
 export interface Point { x: number; y: number; }
@@ -65,6 +66,7 @@ export class Canvas {
   private readonly generator = rough.generator();
   private readonly parts: string[] = [];
   private readonly paintDefinitions = new Set<string>();
+  private readonly spriteDefinitions = new Map<string, string>();
   private readonly usedFaces = new Map<string, TextMetrics>();
   private readonly fontNotices = new Map<string, { source?: string; notices: Set<string> }>();
   private linkSurface?: BackgroundPaint;
@@ -614,6 +616,15 @@ export class Canvas {
         halo: haloInk,
         linkOptions,
         linkDash: linkPaint?.dash,
+        bitmap: (name, resource, ink) => {
+          const key = JSON.stringify([name, ink]);
+          const saved = this.spriteDefinitions.get(key);
+          if (saved) return saved;
+          const definition = bitmapSpriteDefinition(name, resource, ink);
+          this.paintDefinitions.add(definition.svg);
+          this.spriteDefinitions.set(key, definition.id);
+          return definition.id;
+        },
         // Excalidraw document captions inherit their decorative stroke.
         // Boxed classifier text uses the shared one-unit underline.
         linkDefaultWidth: linkPaint?.styledDocumentCaption && this.backend.id === 'excalidraw' ? 1.5 : 1,

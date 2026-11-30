@@ -1,5 +1,6 @@
 import { resolveHyperlinkTarget } from '../hyperlinks.js';
 import type { HyperlinkOptions } from '../model.js';
+import type { BitmapSprite } from '../sprites.js';
 import type { RichLayout } from './rich-layout.js';
 import { escapeXml, type TextMetrics } from './text.js';
 
@@ -12,6 +13,14 @@ interface CaptionPaint {
   linkDash?: readonly number[];
   linkDefaultWidth?: number;
   requiredUnderline?: boolean;
+  bitmap?(name: string, resource: BitmapSprite, color: string): string;
+}
+
+function inlineOwnership(content: string, href: string | undefined, title: string | undefined, target?: string): string {
+  const tooltip = title === undefined ? '' : `<title>${escapeXml(title)}</title>`;
+  const body = tooltip + content;
+  if (href) return `<a href="${escapeXml(href)}" target="${escapeXml(target ?? '_top')}">${body}</a>`;
+  return tooltip ? `<g data-inline-tooltip="true">${body}</g>` : body;
 }
 
 /** SVG 2 §13.8 puts the outline behind the glyph fill while
@@ -61,11 +70,24 @@ export function richSvg(
     }
     for (const run of line.runs) {
       if (run.size === 0) continue;
-      useFace(run.face);
       const px = left + run.x, py = y + run.baseline;
       const { style, size, width } = run;
       const href = style.href && resolveHyperlinkTarget({ href: style.href }, paint.linkOptions?.topUrl);
       const color = href ? paint.link?.(run.contrastSurface) ?? '#0000ff' : style.color ?? paint.text?.(run.contrastSurface) ?? ink;
+      if (run.bitmap && run.sprite) {
+        const { asset, height } = run.bitmap;
+        if (width > 0 && height > 0 && paint.bitmap) {
+          const name = escapeXml(run.sprite.name);
+          const id = paint.bitmap(run.sprite.name, asset, run.sprite.color ?? color);
+          const transform = `translate(${px} ${py}) scale(${width / asset.width} ${height / asset.height})`;
+          const fill = style.background
+            ? `<rect x="${px}" y="${py}" width="${width}" height="${height}" fill="${style.background}"/>` : '';
+          const glyph = `<use href="#${id}" data-sprite="${name}" x="0" y="0" transform="${transform}"/>`;
+          output.push(inlineOwnership(fill + glyph, href, style.tooltip ?? href, paint.linkOptions?.target));
+        }
+        continue;
+      }
+      useFace(run.face);
       const background = style.background
         ? `<rect x="${px}" y="${py - size}" width="${width}" height="${size * 1.22}" fill="${style.background}" />` : '';
       // CSS Transforms Level 1 §§7.3 and 9.1. Match the measured cell
@@ -96,13 +118,9 @@ export function richSvg(
       const waveHeight = Math.max(1, size * .07);
       const waveline = style.wave
         ? `<path d="M ${px} ${py + size * .22} ${wave(width, waveHeight)}" fill="none" stroke="${style.waveColor ?? color}"/>` : '';
-      const title = style.tooltip ?? href;
-      const tooltip = title === undefined ? '' : `<title>${escapeXml(title)}</title>`;
-      const body = tooltip + background + caption + underline + strike + waveline;
       // SVG 2 §16.2 uses a local <a> with the href attribute. The
       // measured link span owns its decoration and optional title.
-      output.push(href ? `<a href="${escapeXml(href)}" target="${escapeXml(paint.linkOptions?.target ?? '_top')}">${body}</a>`
-        : tooltip ? `<g data-inline-tooltip="true">${body}</g>` : body);
+      output.push(inlineOwnership(background + caption + underline + strike + waveline, href, style.tooltip ?? href, paint.linkOptions?.target));
     }
     if (line.kind) output.push('</g>');
     y += line.height;

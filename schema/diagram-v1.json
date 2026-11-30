@@ -150,6 +150,24 @@
           "minimum": 1,
           "maximum": 2147483647
         },
+        "sprites": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/BitmapSprite"
+              },
+              {
+                "$ref": "#/$defs/SvgSprite"
+              }
+            ]
+          }
+        },
         "fonts": {
           "$ref": "#/$defs/Fonts"
         },
@@ -2605,6 +2623,24 @@
           "minimum": 1,
           "maximum": 2147483647
         },
+        "sprites": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/BitmapSprite"
+              },
+              {
+                "$ref": "#/$defs/SvgSprite"
+              }
+            ]
+          }
+        },
         "fonts": {
           "$ref": "#/$defs/Fonts"
         },
@@ -3353,6 +3389,24 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 2147483647
+        },
+        "sprites": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/BitmapSprite"
+              },
+              {
+                "$ref": "#/$defs/SvgSprite"
+              }
+            ]
+          }
         },
         "fonts": {
           "$ref": "#/$defs/Fonts"
@@ -5668,6 +5722,90 @@
       },
       "required": [
         "label"
+      ],
+      "additionalProperties": false
+    },
+    "BitmapSprite": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "bitmap"
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 1024
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 1024
+        },
+        "levels": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 4
+            },
+            {
+              "type": "number",
+              "const": 8
+            },
+            {
+              "type": "number",
+              "const": 16
+            }
+          ]
+        },
+        "pixels": {
+          "minItems": 1,
+          "maxItems": 1024,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^[0-9A-F]+$"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "width",
+        "height",
+        "levels",
+        "pixels"
+      ],
+      "additionalProperties": false
+    },
+    "SvgSprite": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "svg"
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1024
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1024
+        },
+        "svg": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200000
+        }
+      },
+      "required": [
+        "kind",
+        "width",
+        "height",
+        "svg"
       ],
       "additionalProperties": false
     },

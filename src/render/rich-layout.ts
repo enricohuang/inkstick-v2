@@ -7,6 +7,7 @@ import { cjkTextMetrics, FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, 
 import { positionTabRuns } from './text-tabs.js';
 import type { WidthCell } from '../text-widths.js';
 import { cjkFontForGrapheme } from './cjk-fonts.js';
+import { spriteFootprint, type BitmapSprite } from '../sprites.js';
 
 interface PlacedRun extends RichRun {
   x: number;
@@ -17,6 +18,7 @@ interface PlacedRun extends RichRun {
   stroke: number;
   glyphScale?: number;
   contrastSurface?: string;
+  bitmap?: { asset: BitmapSprite; height: number };
 }
 
 export type RichPrimitive =
@@ -68,6 +70,10 @@ function fontSpans(text: string, preferred: TextMetrics, base: TextMetrics): {te
 function newLines(runs: RichRun[]): RichRun[][] {
   const lines: RichRun[][] = [[]];
   for (const run of runs) {
+    if (run.sprite) {
+      lines.at(-1)!.push(run);
+      continue;
+    }
     const parts = run.text.split(/\r\n|\r|\n/);
     for (const [index, text] of parts.entries()) {
       if (index) lines.push([]);
@@ -89,6 +95,20 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     const preferred = base.resolveFont?.(style) ?? (style.font && fontFamily(style.font, 0) === 'mono' ? monoTextMetrics() : base);
     const fontSize = (style.size ?? size) * (style.script ? .8 : 1);
     const shift = style.script === 'sup' ? -size * .4 : style.script === 'sub' ? size * .2 : 0;
+    if (run.sprite) {
+      const asset = base.sprites?.[run.sprite.name];
+      if (asset?.kind === 'bitmap') {
+        const box = spriteFootprint(asset, run.sprite, fontSize);
+        // The graphic's bottom descends by a fifth of the row's size.
+        // Resolve its top against the same baseline as the text runs.
+        const top = shift - (box.height - size * .2);
+        baseline = Math.max(baseline, -top);
+        placed.push({ ...run, style, x, width: box.width, size: fontSize, baseline: top,
+          face: preferred, stroke: 0, bitmap: { asset, height: box.height } });
+        x += box.width;
+      }
+      continue;
+    }
     // A captured face contributes its own ink before synthetic emphasis.
     const registered = preferred.registered;
     const paint = registered?.italic ? { ...style, italic: false } : style;
@@ -133,6 +153,10 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
   let height = Math.max(LINE_HEIGHT, size * 1.45);
   for (const run of placed) {
     run.baseline += baseline;
+    if (run.bitmap) {
+      height = Math.max(height, run.baseline + run.bitmap.height);
+      continue;
+    }
     // The font baseline anchors ink within a row. Its offset does not
     // replace line clearance, which follows the largest positioned face.
     const top = run.baseline - run.face.baseline(run.size);
@@ -184,7 +208,7 @@ function grouped(units: RichRun[]): RichRun[] {
   const runs: RichRun[] = [];
   for (const part of units) {
     const last = runs.at(-1);
-    if (last?.style === part.style) last.text += part.text;
+    if (last?.style === part.style && !last.sprite && !part.sprite) last.text += part.text;
     else runs.push({ ...part });
   }
   return runs;
@@ -229,6 +253,10 @@ function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: num
     separator = undefined;
   };
   for (const run of source) {
+    if (run.sprite) {
+      word.push(run);
+      continue;
+    }
     for (const { text:segment, sample } of wrapUnits(run.text,font)) {
       if (sample !== undefined) word.push({text:segment,style:run.style});
       else if (segment === '\t') {

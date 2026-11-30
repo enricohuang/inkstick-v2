@@ -8,6 +8,7 @@ import { textWidthMatcher } from '../text-widths.js';
 import { fontReferences, type FontAliases, type Fonts } from '../fonts.js';
 import { registeredFontResolver } from './registered-fonts.js';
 import { baseAppearance } from './base-appearance.js';
+import type { Sprites } from '../sprites.js';
 
 export const rendererNames = ['inkstick', 'excalidraw'] as const;
 export type RendererName = typeof rendererNames[number];
@@ -36,19 +37,25 @@ export interface RenderingBackend {
 
 export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOptions): RenderingBackend {
   const backend = getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths,
-    true, diagram.fonts, diagram.fontAliases);
+    true, diagram.fonts, diagram.fontAliases, diagram.sprites);
   if (diagram.theme === 'paper' && diagram.colorScheme !== 'dark') return backend;
   const appearance = baseAppearance(diagram.theme, diagram.colorScheme);
   return { ...backend, appearance, ink: appearance.contrastingInk ?? backend.ink };
 }
 
 export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain',
-  widths?: Readonly<TextWidths>, cjkFallback = false, fonts?: Readonly<Fonts>, aliases?: Readonly<FontAliases>): RenderingBackend {
+  widthsOrSprites?: Readonly<TextWidths> | Readonly<Sprites>, cjkFallback = false,
+  fonts?: Readonly<Fonts>, aliases?: Readonly<FontAliases>, diagramSprites?: Readonly<Sprites>): RenderingBackend {
+  const first = Object.values(widthsOrSprites ?? {})[0];
+  const suppliedSprites = typeof first === 'object' && first !== null && 'kind' in first;
+  const sprites = diagramSprites ?? (suppliedSprites ? widthsOrSprites as Readonly<Sprites> : undefined);
+  const widths = suppliedSprites ? undefined : widthsOrSprites as Readonly<TextWidths> | undefined;
   const match = widths && Object.keys(widths).length ? textWidthMatcher(widths) : undefined;
   const references = fontReferences(fonts, aliases);
   const captured = fonts && Object.keys(fonts).length ? registeredFontResolver(fonts) : undefined;
   const formatText = (text: TextMetrics) => {
-    const configured: TextMetrics = match || cjkFallback ? { ...text, widthSamples: match, cjkFallback } : text;
+    const configured: TextMetrics = match || cjkFallback || sprites
+      ? { ...text, widthSamples: match, cjkFallback, sprites } : text;
     if (!references.size) return formattedTextMetrics(configured, format);
     return formattedTextMetrics({ ...configured,
       knownFont: family => references.has(family.toLowerCase()),

@@ -68,6 +68,15 @@ along with its inherited color, font size, link and zero-based source
 offset. `richPlainText` returns the caption's printable text.
 [Rich sprite example](../examples/rich-sprite-runs.mjs) · [PlantUML Sprites](https://plantuml.com/sprite) · [PlantUML hyperlink format](https://plantuml.com/link)
 
+## Draw bitmap sprites in captions
+
+Set `textFormat` to `creole` and add the bitmap to the diagram's `sprites`
+record. Use its resource name in a caption, such as `Packed <$seal>`.
+A modifier such as `<#teal$seal*2>` tints and scales the instance.
+Repeated references reuse one drawing definition per resource and tint.
+Run `npm run examples -- bitmap-sprite-captions`.
+[Bitmap sprite captions](../examples/bitmap-sprite-captions.json) · [PlantUML Defining and using sprites](https://plantuml.com/sprite)
+
 ## Render marked captions
 
 ```sh

@@ -172,6 +172,7 @@ const exampleEntries = [
   ['source-qualified-member-controls', 'source-qualified-member-controls.ink'],
   ['source-qualified-whole-controls', 'source-qualified-whole-controls.ink'],
   ['source-compact-terminal-directions', 'source-compact-terminal-directions.ink'],
+  ['bitmap-sprite-captions', 'bitmap-sprite-captions.json'],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],

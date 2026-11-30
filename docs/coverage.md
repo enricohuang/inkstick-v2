@@ -609,6 +609,7 @@ The [terminal text exporter](terminal-text.md) renders all diagram families
 to ASCII or Unicode cells using shared drawing geometry.
 
 Canonical diagrams can opt in to [Creole inline display](rich-text.md).
+[Bitmap sprite captions](../examples/bitmap-sprite-captions.json) use the shared font-relative measurement, bitmap shades and a dedicated vector definition in both renderers.
 SVG and PNG use the shared measured runs for both rendering styles.
 
 Compact [Sequence branches](../examples/sequence-branches.ink) lower into
