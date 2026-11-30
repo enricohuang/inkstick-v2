@@ -289,6 +289,7 @@ const exampleEntries = [
   ['source-link-prefixes', 'source-link-prefixes.ink'],
   ['linked-sequence-view', 'linked-sequence-view.json'],
   ['linked-sequence-references', 'linked-sequence-references.json'],
+  ['sequence-reference-appearance', 'sequence-reference-appearance.json'],
   ['sequence-reference-urls', 'sequence-reference-urls.ink'],
   ['sequence-participant-urls', 'sequence-participant-urls.ink'],
   ['sequence-message-urls', 'sequence-message-urls.ink'],

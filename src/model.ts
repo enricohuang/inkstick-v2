@@ -889,7 +889,7 @@ export const fragmentOperators = [
   'alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'assert', 'strict', 'seq', 'ignore', 'consider',
 ] as const;
 
-export const SequenceReferenceOptionsSchema = z.strictObject({ link: HyperlinkSchema.optional() })
+export const SequenceReferenceOptionsSchema = SequenceFrameOptionsSchema.extend({ link: HyperlinkSchema.optional() })
   .meta({ id: 'SequenceReferenceOptions' });
 export type SequenceReferenceOptions = z.infer<typeof SequenceReferenceOptionsSchema>;
 const sequenceReference = SequenceReferenceOptionsSchema.extend({ type: z.literal('reference'), over: z.array(id).min(1), label: text });

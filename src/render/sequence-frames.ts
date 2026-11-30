@@ -1,11 +1,11 @@
 import type { RendererName } from './backend.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import type { DrawingSurface } from './canvas.js';
-import type { BackgroundPaint, FrameStyle, Hyperlink, PageBorder, SequenceFrameOptions, SequenceHeaderStyle, Style, TextAlignment, TextStyle } from '../model.js';
+import type { BackgroundPaint, FrameStyle, Hyperlink, PageBorder, SequenceFrameOptions, SequenceHeaderStyle, SequenceReferenceOptions, Style, TextAlignment, TextStyle } from '../model.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { measureSequenceCaption } from './sequence-caption.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
-import { LINE_HEIGHT, captionRowsHeight, escapeXml, type TextMetrics } from './text.js';
+import { FONT_SIZE, LINE_HEIGHT, captionRowsHeight, escapeXml, wrapMeasured, type TextMetrics } from './text.js';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -34,6 +34,11 @@ export interface SequenceFrame extends Box {
 export interface SequenceReference extends Box {
   lines: string[];
   tabWidth: number;
+  headHeight?: number;
+  headingRows?: StyledCaptionRow[];
+  captionRows?: StyledCaptionRow[];
+  style?: Style;
+  headerStyle?: SequenceHeaderStyle;
   link?: Hyperlink;
   index?: number;
   page?: number;
@@ -65,6 +70,31 @@ export function measureSequenceBlockFrame(
     ...(headingFace && { headerRows: captions }),
     ...(detailFace && { labelRows: detail, labelTextStyle: detailFace }),
   };
+}
+
+/** UML 2.5.1 §17.7.4 puts the InteractionUse name below the ref
+ * tab. The covered Lifelines supply the span. Use the active font
+ * to reserve the tab and wrap the reference text independently.
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function measureSequenceReference(label: string, left: number, y: number, span: number,
+  text: TextMetrics, options: SequenceReferenceOptions): SequenceReference {
+  const { style, headerStyle, labelTextStyle, link } = options;
+  if (!style && !headerStyle && !labelTextStyle) {
+    const lines = wrapMeasured(label, span - 36, text);
+    return { x: left, y, width: span, height: lines.length * LINE_HEIGHT + 56, lines, tabWidth: 52, ...(link && { link }) };
+  }
+  const headingFace = headerStyle?.text ? withTextAppearance(style?.text, headerStyle.text) : style?.text;
+  const captionFace = labelTextStyle ? withTextAppearance(style?.text, labelTextStyle) : style?.text;
+  const headingRows = measureSequenceCaption('ref', Infinity, text, headerFont, headingFace, false);
+  const tabWidth = Math.max(52, ...headingRows.map(row => (row.width ?? text.measure(row.text, headerFont)) + 26));
+  const headHeight = Math.max(30, captionRowsHeight(headingRows) + 8);
+  const width = Math.max(span, tabWidth + 24);
+  const x = Math.max(16, left - (width - span) / 2);
+  const captionRows = captionFace ? measureSequenceCaption(label, width - 36, text, FONT_SIZE, captionFace) : undefined;
+  const lines = captionRows?.map(row => row.text) ?? wrapMeasured(label, width - 36, text);
+  const height = (captionRows ? captionRowsHeight(captionRows) : lines.length * LINE_HEIGHT) + headHeight + 26;
+  return { x, y, width, height, lines, tabWidth, headHeight, headingRows, captionRows,
+    ...(style && { style }), ...(headerStyle && { headerStyle }), ...(link && { link }) };
 }
 
 export function measureSequenceGuard(label: string | undefined, width: number, text: TextMetrics, style?: TextStyle) {
@@ -127,18 +157,20 @@ export function frameCaptionBoxes(frame: SequenceFrame, text: TextMetrics): Box[
   });
 }
 
-function drawFrameCaption(canvas: DrawingSurface, caption: FrameCaption, background?: BackgroundPaint, halo?: BackgroundPaint | true): void {
+function drawFrameCaption(canvas: DrawingSurface, caption: FrameCaption, background?: BackgroundPaint, halo?: BackgroundPaint | true,
+  size = headerFont): void {
   let y = caption.y;
   for (const [index, line] of caption.lines.entries()) {
     const row = caption.styled?.[index];
     if (row?.appearance) drawStyledCaption(canvas, row, caption.left, caption.right, y, caption.alignment, background, { halo });
-    else canvas.text(line, captionAnchor(caption, caption.alignment), y, headerFont, caption.alignment, halo ? { halo } : undefined);
+    else canvas.text(line, captionAnchor(caption, caption.alignment), y, size, caption.alignment, halo ? { halo } : undefined);
     y += row?.height ?? LINE_HEIGHT;
   }
 }
 
 function drawStyledSequenceHeader(
-  canvas: DrawingSurface, frame: SequenceFrame, key: string, renderer: RendererName,
+  canvas: DrawingSurface, frame: Pick<SequenceFrame, 'operator' | 'x' | 'y' | 'width' | 'tabWidth' | 'headerHeight'>,
+  key: string, renderer: RendererName,
   authored: SequenceHeaderStyle, inherited?: PageBorder,
 ): void {
   // PlantUML Sequence, “Color a group message”, gives the tab and body
@@ -225,18 +257,29 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
   });
 }
 
-export function drawSequenceReference(canvas: DrawingSurface, reference: SequenceReference, index: number): void {
-  const { x, y, width, height, lines, tabWidth, link } = reference;
+export function drawSequenceReference(canvas: DrawingSurface, reference: SequenceReference, index: number, renderer: RendererName): void {
+  const { x, y, width, height, lines, tabWidth, link, headerStyle, style, headHeight = 30 } = reference;
   // UML 2.5.1 §17.7.4 places the "ref" tab inside the InteractionUse
   // boundary. SVG 2 §16.2 binds that measured frame as one destination.
   // Any explicitly linked caption span retains its independent anchor.
   // https://www.w3.org/TR/SVG2/linking.html#Links
   const key = 'sequence-reference-' + index;
   canvas.group('data-sequence-reference="true"', () => {
-    canvas.rectangle(x, y, width, height, key);
-    canvas.line([{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: y + 30 }, { x, y: y + 30 }], key + ':tab');
-    canvas.text('ref', x + 10, y + lineGap, headerFont, 'left');
-    lines.forEach((line, position) =>
-      canvas.text(line, x + width / 2, y + 40 + position * LINE_HEIGHT));
+    const independentlyFilled = headerStyle?.inherit === false;
+    const body: FrameStyle | undefined = style || independentlyFilled
+      ? { color: 'gray', fill: independentlyFilled && !style?.background && !style?.fill ? 'none' : 'solid', ...style }
+      : undefined;
+    canvas.rectangle(x, y, width, height, key, false, body);
+    if (headerStyle) {
+      drawStyledSequenceHeader(canvas, { ...reference, operator: 'reference', headerHeight: headHeight + 8 },
+        key + ':tab', renderer, headerStyle, body);
+    } else {
+      canvas.line([{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: y + headHeight }, { x, y: y + headHeight }],
+        key + ':tab', false, style);
+    }
+    drawFrameCaption(canvas, { lines: reference.headingRows?.map(row => row.text) ?? ['ref'], styled: reference.headingRows,
+      left: x + 10, right: x + tabWidth - 8, y: y + lineGap, alignment: 'left' }, headerStyle?.background ?? body?.background);
+    drawFrameCaption(canvas, { lines, styled: reference.captionRows, left: x + 18, right: x + width - 18,
+      y: y + headHeight + 10, alignment: 'center' }, body?.background, undefined, FONT_SIZE);
   }, link, reference);
 }

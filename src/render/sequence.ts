@@ -12,10 +12,10 @@ import { documentLayout, paintDocument, type DocumentLayout } from './document.j
 import { documentPaletteStroke } from './document-frame.js';
 import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
-import { escapeXml, captionRowsHeight, FONT_SIZE, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type CaptionRow, type TextMetrics } from './text.js';
+import { escapeXml, captionRowsHeight, FONT_SIZE, LINE_HEIGHT, measureCaptionRows, type CaptionRow, type TextMetrics } from './text.js';
 import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPalette } from './sequence-participant-head.js';
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
-import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
+import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, measureSequenceReference, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { sequenceMutedInk } from './sequence-palette.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
@@ -623,15 +623,9 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           const covered = event.over.map(id => lifelines[indices.get(id)!]!);
           const left = Math.min(...covered.map(line => line.x - line.width / 2 - 12));
           const right = Math.max(...covered.map(line => line.x + line.width / 2 + 12));
-          const span = right - left;
-          const lines = wrapMeasured(numberedCaptions.get(event) ?? event.label, span - 36, text);
-          const height = lines.length * LINE_HEIGHT + 56;
-          references.push({
-            x: left, y, width: span, height, lines, tabWidth: 52,
-            ...(event.link && { link: event.link }),
-            ...(paged && { page, index: references.length }),
-          });
-          y += height + 50;
+          const reference = measureSequenceReference(numberedCaptions.get(event) ?? event.label, left, y, right - left, text, event);
+          references.push({ ...reference, ...(paged && { page, index: references.length }) });
+          y += reference.height + 50;
           break;
         }
         case 'divider': {
@@ -1193,7 +1187,7 @@ export function paintSequence(
           Math.max(6, span.end - span.start), 'sequence-execution-' + (span.index ?? index), false,
           { color: 'blue', fill: 'solid', ...span.style }));
     });
-    layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index));
+    layout.references?.forEach((reference, index) => drawSequenceReference(canvas, reference, reference.index ?? index, renderer));
     drawRows(canvas, layout, text, renderer, diagram.messageLabelAlignment, mutedInk);
     layout.durations?.forEach((duration, index) => drawSequenceDuration(canvas, duration, duration.index ?? index, renderer));
     for (const [participantIndex, line] of layout.lifelines.entries()) {

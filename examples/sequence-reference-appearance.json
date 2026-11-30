@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Verify a signed parcel",
+  "textFormat": "creole",
+  "participants": [
+    { "id": "Desk", "label": "Pickup desk" },
+    { "id": "Audit", "label": "Receipt archive" }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Audit", "label": "Locate the signed receipt" },
+    { "type": "page-break", "title": "Review the receipt" },
+    {
+      "type": "reference",
+      "over": ["Desk", "Audit"],
+      "label": "Review the signed receipt [[https://example.org/receipt-details receipt details]]",
+      "link": { "href": "https://example.org/parcel-guide", "tooltip": "Public parcel guide" },
+      "style": { "color": "navy", "background": "ivory", "fill": "solid" },
+      "headerStyle": { "inherit": false, "background": "lightblue", "fill": "solid",
+        "text": { "font": "mono", "size": 20, "color": "purple" } },
+      "labelTextStyle": { "size": 18, "color": "darkgreen" }
+    },
+    { "type": "message", "from": "Audit", "to": "Desk", "label": "Confirm the documented pickup" }
+  ]
+}
