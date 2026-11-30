@@ -1,0 +1,17 @@
+{
+  "type": "class",
+  "title": "Dispatch and audit",
+  "direction": "right",
+  "nodes": [
+    { "id": "Dispatch", "kind": "class" },
+    { "id": "Receipt", "kind": "class" },
+    { "id": "Audit", "kind": "note", "label": "Check the sender's signed receipt.",
+      "attachment": { "edge": "issues", "position": "top" } },
+    { "id": "Review", "kind": "note", "label": "Reconcile posted records.", "noteShape": "callout",
+      "attachment": { "edge": "posts", "position": "bottom" } }
+  ],
+  "edges": [
+    { "id": "issues", "kind": "directed-association", "from": "Dispatch", "to": "Receipt", "label": "issues" },
+    { "id": "posts", "kind": "dependency", "from": "Receipt", "to": "Dispatch", "label": "posts" }
+  ]
+}

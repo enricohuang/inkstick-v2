@@ -142,3 +142,21 @@ for a positioned annotation. A side without an explicit target uses the
 last referenced element. Put longer content on following lines and end
 the note with `end note`. Run `npm run examples -- source-positioned-graph-notes`
 for the [parcel handoff source](../examples/source-positioned-graph-notes.ink).
+
+## Relationship notes
+
+Give the relationship a stable `id`, then reference it with
+`attachment.edge`. Distinct IDs select the intended relationship when
+the written endpoints are the same. The annotation leader attaches to
+that routed relationship and the relationship retains its original ends.
+
+```js
+intake.connect('Request', 'Log', 'dependency', { id: 'checksLog' });
+intake.note('LogReview', 'Review the original entry.', {
+  attachment: { edge: 'checksLog', position: 'top' },
+});
+```
+
+Run `npm run examples -- relationship-notes` for the
+[JSON example](../examples/relationship-notes.json).
+[PlantUML Class diagrams, “Note on links”](https://plantuml.com/class-diagram).

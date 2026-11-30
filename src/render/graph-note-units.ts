@@ -16,7 +16,7 @@ const noteGap = 24;
  * https://www.omg.org/spec/UML/2.5.1/PDF
  * https://plantuml.com/class-diagram */
 export function groupGraphNoteUnits(
-  root: ElkNode, diagram: GraphDiagram, ids: ReadonlyMap<string, string>,
+  root: ElkNode, diagram: GraphDiagram, ids: ReadonlyMap<string, string>, anchors?: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, readonly Unit[]> {
   const grouped = new Map<string, readonly Unit[]>();
   const candidates = diagram.nodes.filter(node => node.attachment);
@@ -38,7 +38,8 @@ export function groupGraphNoteUnits(
   const placements = new Map<string, Map<string, Unit>>();
   for (const node of candidates) {
     const attachment = node.attachment!;
-    const noteId = ids.get(node.id), targetId = ids.get(attachment.of.split('.', 1)[0]!);
+    const noteId = ids.get(node.id);
+    const targetId = 'of' in attachment ? ids.get(attachment.of.split('.', 1)[0]!) : anchors?.get(attachment.edge);
     if (!noteId || !targetId || noteId === targetId) continue;
     const note = path(noteId), target = path(targetId);
     let split = 1;

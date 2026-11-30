@@ -54,7 +54,8 @@ export function placeGraphNotePointers(layout: GraphLayout, view: GraphView): vo
     const from = callouts.get(edge.from), note = from ?? callouts.get(edge.to);
     if (!note || note.notePointer || view.localNoteCallouts?.has(note.node.id)) continue;
     const owner = from ? edge.to : edge.from;
-    if (note.node.attachment && note.node.attachment.of !== owner) continue;
+    const attachment = note.node.attachment;
+    if (attachment && (!('of' in attachment) || attachment.of !== owner)) continue;
     const outer = from ? 0 : points.length - 1;
     const step = from ? 1 : -1;
     let inner = outer + step;
@@ -68,6 +69,16 @@ export function placeGraphNotePointers(layout: GraphLayout, view: GraphView): vo
     if (Math.abs(outer - inner) > 1) points.splice(from ? 1 : inner + 1, Math.abs(outer - inner) - 1);
   }
 
+  for (const link of layout.noteLinks ?? []) {
+    const note = callouts.get(link.note), edge = layout.edges[link.edgeIndex]?.edge;
+    if (!note || !edge?.id || view.hidden.has(link.note) || graphViewEdgeHidden(edge, view) || !graphEdgeVisible(edge)) continue;
+    const start = link.points.at(-1);
+    const next = start && link.points.slice(0, -1).reverse().find(point => point.x !== start.x || point.y !== start.y);
+    const pointer = start && next && notePointer(note, edge.id, start, next);
+    if (!pointer) continue;
+    note.notePointer = pointer;
+    link.points[link.points.length - 1] = pointer.tip;
+  }
   if (!view.localNoteCallouts?.size) return;
   const byId = new Map(layout.nodes.map(node => [node.node.id, node]));
   for (const [noteId, ownerId] of view.localNoteCallouts) {

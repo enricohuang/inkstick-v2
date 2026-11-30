@@ -111,6 +111,7 @@ const exampleEntries = [
   ['graph-note-callouts', 'graph-note-callouts.json'],
   ['positioned-graph-notes', 'positioned-graph-notes.json'],
   ['local-note-callouts', 'local-note-callouts.json'],
+  ['relationship-notes', 'relationship-notes.json'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],
   ['standalone-graph-notes', 'standalone-graph-notes.ink'],

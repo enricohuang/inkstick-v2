@@ -44,6 +44,7 @@ export function serializeStateXmi(context: StateContext): Carrier {
     ...comments.map(node => [node.id, nodeId(node.id)] as const),
     ...plan.regions.flatMap(region => region.node ? [[region.node.id, legacy ? nodeId(region.node.id) : region.id] as const] : []),
   ]);
+  const transitionIds = new Map(transitions.flatMap(({ edge, index }) => edge.id ? [[edge.id, edgeId(edge, index)] as const] : []));
   const commentAttributes = (note: DiagramNode) => {
     const targets = [...(tethers.get(note.id) ?? [])].flatMap(target => {
       const identity = availableTargets.get(target);
@@ -52,6 +53,13 @@ export function serializeStateXmi(context: StateContext): Carrier {
         'The drawing attachment remains in the authoring data. A visual group needs no State identity.');
       return [];
     });
+    const attachment = note.attachment;
+    if (attachment && 'edge' in attachment) {
+      const reference = transitionIds.get(attachment.edge);
+      if (reference) targets.push(reference);
+      else diagnose('xmi-state-comment-target', path(note), 'This displayed relationship has no typed Transition identity.',
+        'The exact edge attachment remains in tagged data.');
+    }
     return { body: isStateFrame(note) ? plain(note.label ?? note.id) : graphCommentBody(model, note), annotatedElement: targets.join(' ') || undefined };
   };
   const nativeLegacy = getUmlBackend(model.umlVersion).rules.stateMachine.containment === 'composite-substates';

@@ -20,7 +20,8 @@ export function compactNamespaceView(view: GraphView): GraphView {
     if (edge.associationClass) referenced.add(edge.associationClass);
   }
 
-  for (const node of diagram.nodes) if (node.attachment) referenced.add(node.attachment.of.split('.', 1)[0]!);
+  for (const { attachment } of diagram.nodes) if (attachment && 'of' in attachment)
+    referenced.add(attachment.of.split('.', 1)[0]!);
 
   const children = new Map<string, DiagramNode[]>();
   for (const node of diagram.nodes) {

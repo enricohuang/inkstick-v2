@@ -1,5 +1,5 @@
 import type { Direction, GraphDiagram } from '../model.js';
-import type { AssociationClassLink } from './association-classes.js';
+import type { Point } from './canvas.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 
 type Axis = 'x' | 'y';
@@ -23,7 +23,7 @@ function vacantLayerGaps(nodes: readonly PlacedNode[], axis: Axis, extent: 'widt
  * the extra space between occupied rank intervals, so nested nodes, ports
  * and routing bends keep their existing alignment on each side of the gap. */
 export function expandGraphEdgeLengths(
-  diagram: GraphDiagram, direction: Direction, nodes: PlacedNode[], edges: PlacedEdge[], attachments: AssociationClassLink[],
+  diagram: GraphDiagram, direction: Direction, nodes: PlacedNode[], edges: PlacedEdge[], attachments: readonly { points: Point[] }[],
 ): { width: number; height: number } | undefined {
   const longer = edges.filter(({ edge }) => (edge.layout?.length ?? 2) > 2 && edge.from !== edge.to);
   if (!longer.length) return;

@@ -3,6 +3,8 @@ import { descriptionShapeOf } from '../description-shapes.js';
 import { resolveStyle } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
 import { groupGraphNoteUnits, packGraphNoteScope } from './graph-note-units.js';
+import { relationshipNoteRequests, relationshipNoteWaypoints, unsplitNoteLeaders,
+  type RelationshipNoteLeader } from './graph-note-relationships.js';
 import { graphNoteAttachmentView } from './graph-note-attachment-view.js';
 import { placeGraphNotePointers, type NotePointer } from './graph-note-pointers.js';
 import { drawGraphNote, measureGraphNote } from './graph-note-body.js';
@@ -127,6 +129,8 @@ export interface GraphLayout {
   edges: PlacedEdge[];
   interfaceGlyphs?: CompactInterfaceGlyph[];
   associationClassLinks?: AssociationClassLink[];
+  noteLinks?: RelationshipNoteLeader[];
+  noteAnchors?: { edgeIndex: number; point: Point }[];
   qualifiers?: PlacedQualifier[];
   separators?: RegionSeparator[];
   ownershipDots?: PlacedOwnershipDot[];
@@ -164,6 +168,10 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   for (const placed of layout.edges) if (placed.edge.id && view.noteAttachmentEdges?.has(placed.edge.id))
     placed.derived = 'note-attachment';
   fitDescriptionEnds(layout.nodes, layout.edges);
+  if (!layout.noteLinks) {
+    const leaders = unsplitNoteLeaders(view.diagram, layout);
+    if (leaders.length) layout.noteLinks = leaders;
+  }
   placeGraphNotePointers(layout, view);
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
   if (compact.length) layout.interfaceGlyphs = [...(layout.interfaceGlyphs ?? []), ...compact];
@@ -463,6 +471,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
   // ELK ids are private to the layout pass. Reversal for placement must
   // never swap the model's specific and general endpoints.
   const associationClassRoutesByIndex = associationClassRoutes(diagram, ids, root, graphNodes);
+  const relationNotes = relationshipNoteWaypoints(diagram, root, graphNodes, associationClassRoutesByIndex);
   root.edges = diagram.edges.flatMap((edge, index): ElkExtendedEdge[] => {
     const caption = captions[index];
     const labels = caption ? [{
@@ -476,17 +485,21 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
       return qualifierIds.has(qualifier) ? qualifier : ids.get(edge[end])!;
     };
     const sources = [endpoint('from')], targets = [endpoint('to')];
-    const attachment = associationClassRoutesByIndex.get(index);
-    return attachment
+    const associationClass = associationClassRoutesByIndex.get(index);
+    const noteWaypoint = relationNotes.waypoints.get(index);
+    const intermediate = associationClass ?? noteWaypoint;
+    return intermediate
       ? [
-        { id: `edge-${index}`, sources, targets: [attachment.junction], labels },
-        { id: attachment.tail, sources: [attachment.junction], targets },
-        { id: attachment.link, sources: [attachment.junction], targets: [ids.get(attachment.classifier)!] },
+        { id: `edge-${index}`, sources, targets: [intermediate.junction], labels },
+        { id: intermediate.tail, sources: [intermediate.junction], targets },
+        ...(associationClass ? [{ id: associationClass.link, sources: [associationClass.junction],
+          targets: [ids.get(associationClass.classifier)!] }] : []),
+        ...relationshipNoteRequests(noteWaypoint, ids),
       ]
       : [{ id: `edge-${index}`, sources, targets, labels }];
   });
   const scoped = hierarchy || graphNodes.some(node => node.ports?.length);
-  const noteUnits = groupGraphNoteUnits(root, diagram, ids);
+  const noteUnits = groupGraphNoteUnits(root, diagram, ids, relationNotes.anchors);
   const result = await layoutOvalScopes(root, ovalScopes, noteUnits.size || scoped && measured
     ? node => layoutMeasuredScopes(node, noteUnits.size ? scope => packGraphNoteScope(scope, noteUnits, layoutUnits) : layoutUnits)
     : layoutUnits);
@@ -511,6 +524,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     };
   });
   const associationClassLinks: AssociationClassLink[] = [];
+  const noteLinks: RelationshipNoteLeader[] = [];
   const routePoints = (id: string): Point[] => {
     const route = routes.get(id);
     if (!route) throw new Error(`Layout omitted relationship "${id}".`);
@@ -528,13 +542,18 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     }));
     const points = edgePoints(placed.edge, offset);
     const attachment = associationClassRoutesByIndex.get(index);
-    if (attachment) {
-      points.push(...routePoints(attachment.tail).slice(1));
-      associationClassLinks.push({ edgeIndex: index, classifier: attachment.classifier, points: routePoints(attachment.link) });
-    }
+    const noteWaypoint = relationNotes.waypoints.get(index);
+    const intermediate = attachment ?? noteWaypoint;
+    if (intermediate) points.push(...routePoints(intermediate.tail).slice(1));
+    if (attachment) associationClassLinks.push({ edgeIndex: index, classifier: attachment.classifier, points: routePoints(attachment.link) });
+    for (const note of noteWaypoint?.notes ?? []) if (!note.floating)
+      noteLinks.push({ edgeIndex: index, note: note.note, points: routePoints(note.link) });
     return { edge, points, labels };
   });
-  const expansion = expandGraphEdgeLengths(diagram, direction, nodes, edges, associationClassLinks);
+  const noteAnchors = [...relationNotes.waypoints].map(([edgeIndex, waypoint]) =>
+    ({ edgeIndex, point: { ...positions.get(waypoint.junction)!.point } }));
+  const widening = [...associationClassLinks, ...noteLinks, ...noteAnchors.map(({ point }) => ({ points: [point] }))];
+  const expansion = expandGraphEdgeLengths(diagram, direction, nodes, edges, widening);
   const qualifiers = nodes.flatMap(node => {
     const ports = positions.get(ids.get(node.node.id)!)?.box.ports ?? [];
     return placeQualifiers(node, qualifiersByOwner.get(node.node.id) ?? [], ports);
@@ -563,6 +582,8 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     ...size, nodes, edges,
     ...(interfaceGlyphs.length && { interfaceGlyphs }),
     ...(associationClassLinks.length && { associationClassLinks }),
+    ...(noteLinks.length && { noteLinks }),
+    ...(noteAnchors.length && { noteAnchors }),
     ...(qualifiers.length && { qualifiers }),
     ...(ownershipDots.length && { ownershipDots }),
   };
@@ -733,6 +754,14 @@ export function paintGraph(
       drawFocusContext(canvas, edgeOwners(edge), interactive, () =>
         canvas.group(`data-association-class="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () =>
           canvas.line(link.points, `association-class-${link.edgeIndex}`, true)), true);
+    }
+    for (const link of layout.noteLinks ?? []) {
+      const edge = diagram.edges[link.edgeIndex]!;
+      if (hidden.has(link.note) || edgeHidden(edge) || !graphEdgeVisible(edge) || link.points.length < 2) continue;
+      const note = nodesById.get(link.note)!;
+      drawFocusContext(canvas, [note.id, ...edgeOwners(edge)], interactive, () =>
+        canvas.group(`data-note-owner="${escapeXml(note.id)}" data-note-edge="${escapeXml(edge.id!)}"`, () =>
+          canvas.line(link.points, 'relationship-note:' + note.id, true, { color: note.style?.color })), true);
     }
     for (const node of layout.nodes) {
       if (hidden.has(node.node.id)) continue;

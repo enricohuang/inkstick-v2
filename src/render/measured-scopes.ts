@@ -14,6 +14,10 @@ const center = (box: LocatedBox): ElkPoint => ({ x: box.x + box.width / 2, y: bo
 
 function face(box: LocatedBox, toward: ElkPoint): ElkPoint {
   const origin = center(box);
+  // A measurement-only relationship or association junction has no
+  // border. A synthetic one-unit radius opens a visible gap between
+  // its runs and any leader that terminates at the actual waypoint.
+  if (box.width === 0 && box.height === 0) return origin;
   const dx = toward.x - origin.x, dy = toward.y - origin.y;
   const scale = Math.max(Math.abs(dx) / (box.width / 2 || 1), Math.abs(dy) / (box.height / 2 || 1));
   return scale ? { x: origin.x + dx / scale, y: origin.y + dy / scale } : { x: origin.x, y: box.y };

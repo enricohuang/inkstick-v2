@@ -114,6 +114,8 @@ export function serializeStructuralXmi(context: XmiContext<GraphDiagram>): Carri
   const tethers = graphCommentTethers(model, plan.notes);
   const indices = new Map(model.nodes.map((node, index) => [node.id, index]));
   const availableTargets = new Set([...plan.byId.keys(), ...plan.notes.map(note => note.id)]);
+  const relationsById = new Map(plan.relationships.flatMap(row => row.edge.id ? [[row.edge.id, edgeId(row.edge, row.index)] as const] : []));
+  const bindingsById = new Map(plan.bindings.flatMap(row => row.edge.id ? [[row.edge.id, nodeId(row.edge.to)] as const] : []));
   const comments = (depth: number) => {
     for (const note of plan.notes) {
       const path = 'nodes.' + indices.get(note.id);
@@ -123,6 +125,18 @@ export function serializeStructuralXmi(context: XmiContext<GraphDiagram>): Carri
           'The exact annotation remains in tagged data. Visual groups and unresolved ports do not become Classifiers.');
         return [];
       });
+      const attachment = note.attachment;
+      if (attachment && 'edge' in attachment) {
+        const reference = relationsById.get(attachment.edge);
+        const legacyBinding = bindingsById.get(attachment.edge);
+        if (reference) refs.push(reference);
+        else if (legacyBinding) {
+          refs.push(legacyBinding);
+          diagnose('xmi-implementation-comment-target', path, 'This Comment resolves to the containing Component or Node.',
+            'The underlying legacy binding has no separate ModelElement identity. The exact edge attachment remains in tagged data.');
+        } else diagnose('xmi-structural-comment-target', path, 'This note references a relationship without an emitted typed carrier.',
+          'The original edge attachment remains in tagged data.');
+      }
       const body = graphCommentBody(model, note);
       // UML 2.4.1 Superstructure §7.3.9 and UML 1.4 §2.5.2.11.
       // The owning Model supplies the Comment identity. Each tether adds

@@ -276,6 +276,7 @@ export function validateModel(input: unknown): ValidationResult {
     nodes.set(node.id, node);
   }
 
+  const relationshipIds = new Set(diagram.edges.flatMap(edge => edge.id !== undefined && edge.kind !== 'annotation' ? [edge.id] : []));
   const calloutEdges = new Map(diagram.nodes.filter(node => node.noteShape === 'callout' && !node.attachment)
     .map(node => [node.id, [] as DiagramEdge[]]));
   if (calloutEdges.size) for (const edge of diagram.edges) {
@@ -285,8 +286,11 @@ export function validateModel(input: unknown): ValidationResult {
   for (const [index, node] of diagram.nodes.entries()) {
     const attachment = node.attachment;
     const attachmentPath = 'nodes.' + index + '.attachment';
-    if (attachment) {
-      if (node.kind !== 'note') add('note-attachment', attachmentPath, 'Only a note can declare a note attachment.');
+    if (attachment && node.kind !== 'note') add('note-attachment', attachmentPath, 'Only a note can declare a note attachment.');
+    if (attachment && 'edge' in attachment && !relationshipIds.has(attachment.edge))
+      add('note-attachment', attachmentPath + '.edge', 'A relationship note must identify an existing non-annotation edge ID.',
+        'Set id on the relationship and reference it with attachment.edge.');
+    if (attachment && 'of' in attachment) {
       const [owner, port] = attachment.of.split('.');
       const target = nodes.get(owner!);
       if (!target) add('note-attachment', attachmentPath + '.of',
@@ -295,7 +299,7 @@ export function validateModel(input: unknown): ValidationResult {
       else if (port && !target.ports.some(entry => entry.id === port)) add('note-port', attachmentPath + '.of',
         'A port note must identify a declared owner.port endpoint.');
       const visited = new Set([node.id]);
-      for (let current = target; current?.kind === 'note'; current = nodes.get(current.attachment?.of.split('.', 1)[0] ?? '')) {
+      for (let current = target; current?.kind === 'note';) {
         if (visited.has(current.id)) {
           add('note-attachment-cycle', attachmentPath + '.of', 'Positioned notes must not form an attachment cycle.',
             'Use one attachment path back to a whole element.');
@@ -306,6 +310,8 @@ export function validateModel(input: unknown): ValidationResult {
           add('note-attachment-depth', attachmentPath + '.of', 'A positioned note chain exceeds 32 levels.');
           break;
         }
+        const next = current.attachment;
+        current = next && 'of' in next ? nodes.get(next.of.split('.', 1)[0]!) : undefined;
       }
     }
     if (node.noteShape === 'callout') {

@@ -1,5 +1,5 @@
 import type { DiagramEdge, DiagramNode } from '../model.js';
-import type { GraphView } from '../graph-view.js';
+import { graphViewEdgeHidden, type GraphView } from '../graph-view.js';
 
 const ownerId = (endpoint: string) => endpoint.split('.', 1)[0]!;
 const pairKey = (from: string, to: string) => from < to ? from + '\0' + to : to + '\0' + from;
@@ -18,16 +18,22 @@ export function graphNoteAttachmentView(view: GraphView): GraphView {
   const byId = new Map(diagram.nodes.map(node => [node.id, node]));
   const endpointExists = (ref: string, target: DiagramNode) =>
     ref === target.id || target.ports.some(port => ref === target.id + '.' + port.id);
+  const relationshipIds = new Map(diagram.edges.flatMap(edge => edge.id ? [[edge.id, edge] as const] : []));
   for (const note of candidates) {
-    let endpoint = note.attachment?.of;
-    while (endpoint) {
-      const owner = ownerId(endpoint), target = byId.get(owner);
+    for (let attachment = note.attachment; attachment;) {
+      if ('edge' in attachment) {
+        const relationship = relationshipIds.get(attachment.edge);
+        if (!relationship) removed.add(note.id);
+        else if (graphViewEdgeHidden(relationship, view) || relationship.style?.hidden) hidden.add(note.id);
+        break;
+      }
+      const endpoint = attachment.of, owner = ownerId(endpoint), target = byId.get(owner);
       if (!target || !endpointExists(endpoint, target)) {
         removed.add(note.id);
         break;
       }
       if (hidden.has(endpoint) || hidden.has(owner) || maskedFrames.has(owner)) hidden.add(note.id);
-      endpoint = target.attachment?.of;
+      attachment = target.attachment;
     }
   }
 
@@ -47,7 +53,9 @@ export function graphNoteAttachmentView(view: GraphView): GraphView {
     if (edge.targetQualifiers?.length || edge.targetQualifierLabel !== undefined) decorated.add(edge.to);
   }
   for (const note of candidates) {
-    const { of, floating } = note.attachment!;
+    const attachment = note.attachment!;
+    if (!('of' in attachment)) continue;
+    const { of, floating } = attachment;
     if (floating || !visibleNode(note)) continue;
     const owner = byId.get(of);
     // Keep the long wedge in the reserved side gap for an ordinary

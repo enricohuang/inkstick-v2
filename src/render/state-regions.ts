@@ -112,7 +112,9 @@ export async function placeStateRegions(
     // https://www.omg.org/spec/UML/2.5.1/PDF
     const visibleIds = new Map<string, string>();
     for (const note of positionedNotes) {
-      const targetId = note.attachment!.of.split('.', 1)[0]!;
+      const attachment = note.attachment!;
+      if (!('of' in attachment)) continue;
+      const targetId = attachment.of.split('.', 1)[0]!;
       const owner = lift(targetId), follower = lift(note.id);
       if (follower && owner && follower !== owner) {
         visibleIds.set(note.id, follower);

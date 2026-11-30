@@ -10800,31 +10800,62 @@
       "additionalProperties": false
     },
     "NoteAttachment": {
-      "type": "object",
-      "properties": {
-        "of": {
-          "type": "string",
-          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)?$"
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "of": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)?$"
+            },
+            "position": {
+              "default": "right",
+              "type": "string",
+              "enum": [
+                "left",
+                "right",
+                "top",
+                "bottom"
+              ]
+            },
+            "floating": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "of"
+          ],
+          "additionalProperties": false
         },
-        "position": {
-          "default": "right",
-          "type": "string",
-          "enum": [
-            "left",
-            "right",
-            "top",
-            "bottom"
-          ]
-        },
-        "floating": {
-          "default": false,
-          "type": "boolean"
+        {
+          "type": "object",
+          "properties": {
+            "edge": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+            },
+            "position": {
+              "default": "right",
+              "type": "string",
+              "enum": [
+                "left",
+                "right",
+                "top",
+                "bottom"
+              ]
+            },
+            "floating": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "edge"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "of"
-      ],
-      "additionalProperties": false
+      ]
     },
     "Hyperlink": {
       "type": "object",
