@@ -7,7 +7,7 @@ export interface Notation {
 }
 
 const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'view-connection'] as const;
-const activityNodes = ['action', 'object-node', 'decision', 'merge', 'initial', 'final', 'flow-final', 'fork', 'join', 'synchronization', 'split', 'split-merge', 'object', 'swimlane'] as const;
+const activityNodes = ['action', 'object-node', 'decision', 'merge', 'initial', 'final', 'flow-final', 'fork', 'join', 'synchronization', 'split', 'split-merge', 'flow-connector', 'object', 'swimlane'] as const;
 const activityFlows = ['control-flow', 'object-flow'] as const;
 export function isWorkflowFlow(kind: RelationKind): kind is typeof activityFlows[number] {
   return kind === 'control-flow' || kind === 'object-flow';
@@ -44,7 +44,7 @@ export const notation: Record<GraphType, Notation> = {
   },
   profile: { nodes: ['stereotype', 'metaclass', 'package', 'enumeration'], edges: ['extension', 'generalization', 'dependency', 'realization', 'association', 'import', 'view-connection'], direction: 'down' },
   communication: { nodes: ['object', 'actor', 'component'], edges: ['link', 'message', 'view-connection'], direction: 'right' },
-  flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output', 'database', 'fork', 'join', 'synchronization', 'split', 'split-merge', 'swimlane'], edges: ['control-flow'], direction: 'down' },
+  flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output', 'database', 'fork', 'join', 'synchronization', 'split', 'split-merge', 'flow-connector', 'swimlane'], edges: ['control-flow'], direction: 'down' },
   activity: { nodes: activityNodes, edges: activityFlows, direction: 'down' },
   'interaction-overview': { nodes: [...activityNodes, 'interaction'], edges: activityFlows, direction: 'down' },
   state: {

@@ -20,6 +20,16 @@ export function polygonReception(vertices: readonly Point[], point: Point, next:
   return { ...point, [axis]: reception };
 }
 
+/** Keep the orthogonal run’s transverse coordinate as it reaches an ellipse. */
+export function ellipseReception({ x, y, width, height }: Rectangle, point: Point, horizontal: boolean): Point {
+  const rx = width / 2, ry = height / 2;
+  const cx = x + rx, cy = y + ry;
+  const projection = (ratio: number) => Math.sqrt(Math.max(0, 1 - ratio ** 2));
+  return horizontal
+    ? { x: cx + (Math.sign(point.x - cx) || 1) * rx * projection((point.y - cy) / ry), y: point.y }
+    : { x: point.x, y: cy + (Math.sign(point.y - cy) || 1) * ry * projection((point.x - cx) / rx) };
+}
+
 export const expanded = (r: Rectangle, padding: number): Rectangle => ({ x: r.x - padding, y: r.y - padding, width: r.width + 2 * padding, height: r.height + 2 * padding });
 export const overlaps = (a: Rectangle, b: Rectangle) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const inside = (p: Point, r: Rectangle) => p.x > r.x && p.x < r.x + r.width && p.y > r.y && p.y < r.y + r.height;

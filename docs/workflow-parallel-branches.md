@@ -54,3 +54,15 @@ Run `npm run examples -- workflow-split-junctions` for the
 
 [PlantUML Activity parallel processing](https://plantuml.com/activity-diagram-beta#7452578bfebedd2d)
 · [OMG UML 2.5.1 §§15.3.3.3–15.3.3.5 Fork, Join and Merge Nodes](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Connector circles
+
+A workflow `flow-connector` displays a label in a measured circle.
+Use its ID as the endpoint of the preceding and following flows. A
+longer label grows the circle. Constraint annotations remain outside.
+
+Run `npm run examples -- workflow-connector-circles` for the
+[connector example](../examples/workflow-connector-circles.json).
+
+[PlantUML Activity connector](https://plantuml.com/activity-diagram-beta#f058a88644c5632e)
+· [OMG UML 2.5.1 §15.2.4, Figure 15.6 ActivityEdge connector notation](https://www.omg.org/spec/UML/2.5.1/PDF)

@@ -1,0 +1,13 @@
+{
+  "type": "activity",
+  "title": "Shipment handoff",
+  "nodes": [
+    { "id": "seal", "kind": "action", "label": "Verify the cargo seal" },
+    { "id": "handoff", "kind": "flow-connector", "label": "A", "constraints": ["seal recorded"] },
+    { "id": "log", "kind": "action", "label": "File the intake log" }
+  ],
+  "edges": [
+    { "from": "seal", "to": "handoff", "kind": "control-flow" },
+    { "from": "handoff", "to": "log", "kind": "control-flow" }
+  ]
+}

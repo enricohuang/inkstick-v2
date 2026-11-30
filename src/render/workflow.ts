@@ -4,8 +4,8 @@ import type { DiagramNode, Direction } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { drawSmallStateSymbol, fitSmallStateSymbol, smallStateSymbols, stateConnectionPoint } from './state-pseudostates.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
-import { polygonReception } from './orthogonal-routing.js';
-import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
+import { ellipseReception, polygonReception } from './orthogonal-routing.js';
+import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 
 const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
 const syncBars = new Set<DiagramNode['kind']>(['fork', 'join', 'synchronization']);
@@ -13,7 +13,7 @@ export function isSplitJunction(kind: DiagramNode['kind']): kind is 'split' | 's
   return kind === 'split' || kind === 'split-merge';
 }
 export const workflowShapes = new Set<DiagramNode['kind']>([
-  'process', 'terminator', 'decision', 'merge', 'input-output', 'action', 'object-node', 'choice', 'split', 'split-merge', ...boundaries, ...syncBars, ...smallStateSymbols,
+  'process', 'terminator', 'decision', 'merge', 'input-output', 'action', 'object-node', 'choice', 'split', 'split-merge', 'flow-connector', ...boundaries, ...syncBars, ...smallStateSymbols,
 ]);
 const slope = 18;
 const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge' || node.kind === 'choice';
@@ -42,6 +42,16 @@ export function measureWorkflow(
     const thickness = isSplitJunction(node.kind) ? 2 : 12;
     const [width, height] = vertical ? [thickness, 110] : [110, thickness];
     return { node, header: [], width, height, headerHeight: height, compartments: [] };
+  }
+  if (node.kind === 'flow-connector') {
+    // UML 2.5.1 §15.2.4, Figure 15.6, depicts a caption inside a
+    // circle. Inkstick keeps a PlantUML connector as a view vertex,
+    // so authored incident flows can address its measured outline.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    // https://plantuml.com/activity-diagram-beta#f058a88644c5632e
+    const size = Math.max(36, captionRowsHeight(header) + 12,
+      ...header.map(row => (row.width ?? text.measure(row.text)) + 22));
+    return { node, header, width: size, height: size, headerHeight: size, compartments: [] };
   }
   if (boundaries.has(node.kind)) {
     const size = node.kind === 'initial' ? 24 : 32;
@@ -120,12 +130,16 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJu
       return;
     }
     const shape = activityViewShape(node.node);
-    if (shape && (shape !== 'object' || node.node.activityShape)) drawActivityGlyph(canvas, node, shape);
+    if (kind === 'flow-connector') {
+      const { background, fill } = node.node.style ?? {};
+      canvas.ellipse({ x: x + width / 2, y: y + height / 2 }, width, height, id, false,
+        { fill: background, fillStyle: fill }, node);
+    } else if (shape && (shape !== 'object' || node.node.activityShape)) drawActivityGlyph(canvas, node, shape);
     else if (kind === 'process' || kind === 'object-node') canvas.rectangle(x, y, width, height, id, false, node.node.style);
     else if (kind === 'terminator' || kind === 'action')
       canvas.roundedRectangle(x, y, width, height, cornerRadius(node), id, node.node.style, true);
     else canvas.outline(corners(node), id, false, node.node.style);
-    const top = shape === 'time-event' ? y + 5 : y + (height - node.header.length * LINE_HEIGHT) / 2;
+    const top = shape === 'time-event' ? y + 5 : y + (height - captionRowsHeight(node.header)) / 2;
     node.header.forEach(({ text }, index) => canvas.text(text, x + width / 2, top + index * LINE_HEIGHT, inside(node.node) ? 15 : undefined));
   }, node.node.link, node);
 }
@@ -144,7 +158,7 @@ function drawActivityBoundary(canvas: DrawingSurface, { node, x, y, width, heigh
 }
 
 export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const shapes = new Map(nodes.filter(({ node }) => activityViewShape(node) || rounded(node) || predicate(node) || node.kind === 'input-output' || smallStateSymbols.has(node.kind) || isSplitJunction(node.kind))
+  const shapes = new Map(nodes.filter(({ node }) => activityViewShape(node) || rounded(node) || predicate(node) || node.kind === 'input-output' || node.kind === 'flow-connector' || smallStateSymbols.has(node.kind) || isSplitJunction(node.kind))
     .map(node => [node.node.id, node]));
   if (!shapes.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {
@@ -174,7 +188,8 @@ export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly Pl
     const horizontal = Math.abs(next.x - point.x) >= Math.abs(next.y - point.y);
     // Preserve the perpendicular coordinate on both sides of the edge.
     // In particular, an offset branch into a diamond meets its sloping face.
-    points[index] = rounded(node.node)
+    if (node.node.kind === 'flow-connector') points[index] = ellipseReception(node, point, horizontal);
+    else points[index] = rounded(node.node)
       ? roundedReception(node, point, horizontal)
       : polygonReception(corners(node), point, next, horizontal);
   }

@@ -6,6 +6,7 @@ import { drawStyledCaption } from './styled-caption.js';
 import { useCaseActorGeometry, drawActor } from './actor.js';
 import { collectionsStencil } from './collections-stencil.js';
 import { peopleStencil } from './people-stencil.js';
+import { ellipseReception } from './orthogonal-routing.js';
 
 const { headY, headRadius, armY, armReach, labelTop: actorLabelTop } = useCaseActorGeometry;
 
@@ -73,26 +74,11 @@ export function fitUseCaseEnds(nodes: readonly PlacedNode[], edges: readonly Pla
         : next;
       const horizontal = Math.abs(first.y - approach.y) <= Math.abs(first.x - approach.x);
       const entrance = node.node.kind === 'actor' || stencil
-        ? externalCaptionEntrance(node, first, next, horizontal, stencil, approach) : [ellipseEntrance(node, first, horizontal)];
+        ? externalCaptionEntrance(node, first, next, horizontal, stencil, approach) : [ellipseReception(node, first, horizontal)];
       const routed = [...entrance, ...points.slice(nextIndex)];
       edge.points = end === 'from' ? routed : routed.reverse();
     }
   }
-}
-
-function ellipseEntrance(node: PlacedNode, point: Point, horizontal: boolean): Point {
-  const rx = node.width / 2;
-  const ry = node.height / 2;
-  const center = { x: node.x + rx, y: node.y + ry };
-  // Intersect the incoming orthogonal run with the ellipse. Keeping the
-  // perpendicular coordinate retains the authored direction and route bends.
-  return horizontal
-    ? { x: center.x + (Math.sign(point.x - center.x) || 1) * rx * projection((point.y - center.y) / ry), y: point.y }
-    : { x: point.x, y: center.y + (Math.sign(point.y - center.y) || 1) * ry * projection((point.x - center.x) / rx) };
-}
-
-function projection(ratio: number): number {
-  return Math.sqrt(Math.max(0, 1 - ratio ** 2));
 }
 
 function externalCaptionEntrance(node: PlacedNode, first: Point, next: Point, horizontal: boolean,

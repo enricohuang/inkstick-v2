@@ -31,6 +31,7 @@ const exampleEntries = [
   ['source-workflow-join-specification', 'source-workflow-join-specification.ink'],
   ['workflow-split-junctions', 'workflow-split-junctions.json'],
   ['source-workflow-split', 'source-workflow-split.ink'],
+  ['workflow-connector-circles', 'workflow-connector-circles.json'],
   ['workflow-local-containers', 'workflow-local-containers.json'],
   ['source-local-workflow-containers', 'source-local-workflow-containers.ink'],
   ['source-workflow-jumps', 'source-workflow-jumps.ink'],
