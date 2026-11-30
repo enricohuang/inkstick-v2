@@ -395,6 +395,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let interfaceBody = false;
   let body = false;
   let classArrow = false;
+  let dottedLinks = false;
   let memberView = false;
   let wholeView = false;
   let mixing = false;
@@ -511,6 +512,11 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
+    const dotted = qualifiedNamespaceInStatement.test(value) ? structuralRelationship(value, true)?.groups : undefined;
+    if (dotted && [dotted.left!, dotted.right!].some(name => qualifiedNamespaceToken.test(name))) {
+      dottedLinks = true;
+      if (!precedingParticipant && !isSequenceConversationLine(value)) classArrow = true;
+    }
     const link = /[\[(:"]|<</.test(value) ? possibleDescriptionLink(value) : undefined;
     if (link?.left === '[*]' || link?.right === '[*]') return 'state';
     if (link) {
@@ -569,6 +575,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     return joinsImplicitClassifier || interfaceOnly || classArrow || hasJsonArray ? 'class' : 'object';
   }
   if (object && !mixing) return circleDeclared ? 'class' : 'object';
+  if (namespaceScope && dottedLinks) return 'class';
   if (namespaceScope && (deployment || component || useCase || actor || participantStencil || entityParticipant)) return 'class';
   // PlantUML Deployment “Declaring element”. A flat Interface can
   // participate in a description view. An Interface member body and an
@@ -656,6 +663,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   type Scope = { index: number; location: SourceLocation; brace?: SourceLocation; restore?: Scope[] };
   let scope: Scope[] = [];
   const inferredNamespaceOwners = new Set<number>();
+  const referenceNamespaceOwners = new Set<number>();
+  const implicitQualifiedEndpoints = new Set<number>();
   const flatPackages: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
   const componentStyles: ComponentStyleRule[] = [];
@@ -789,7 +798,47 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     return owner;
   };
-  const scopedReferenceId = (name: string, written: string): string | undefined => {
+  const retainScopedName = (index: number, authoredName: string, origin: SourceLocation): void => {
+    const node = nodes[index]!;
+    node.qualifiedName = [...(node.qualifiedName?.slice(0, -1) ?? []), authoredName];
+    if (node.label === undefined) {
+      node.label = authoredName;
+      sourceMap[`nodes.${index}.label`] = origin;
+    }
+    sourceMap[`nodes.${index}.qualifiedName`] ??= origin;
+  };
+  const usesExistingRoot = (parts: readonly string[]): boolean => {
+    const context = currentOwner();
+    const first = parts.slice(0, 1);
+    return parts.length > 1 && context !== undefined && findScopedPath(first, context) === undefined &&
+      findScopedPath(first, undefined) !== undefined;
+  };
+  /** PlantUML Class, “Automatic package creation”. Authored paths and
+   * forward relationship paths share the same Package segments.
+   * Track provisional origins so the first declaration can name them.
+   * https://plantuml.com/class-diagram */
+  const enterNamespaceOwners = (parts: readonly string[], origin: SourceLocation, root: boolean,
+    fromReference = false): string | undefined => {
+    scope = root ? [] : [...scope];
+    for (const segment of parts.slice(0, -1)) {
+      const id = scopedDeclarationId(segment, segment);
+      const existing = ids.get(id);
+      const owner = addNode(id, origin, undefined, 'package');
+      const node = nodes[owner]!;
+      if (id !== segment) retainScopedName(owner, segment, origin);
+      if (node.kind !== 'package' || node.parent !== currentOwner()) return segment;
+      const formal = !fromReference && referenceNamespaceOwners.delete(owner);
+      if (existing === undefined || formal) {
+        if (existing === undefined) inferredNamespaceOwners.add(owner);
+        if (fromReference) referenceNamespaceOwners.add(owner);
+        if (formal) sourceMap[`nodes.${owner}.kind`] = origin;
+        if (node.qualifiedName) sourceMap[`nodes.${owner}.qualifiedName`] = origin;
+      }
+      declaredNodes.add(owner);
+      scope.push({ index: owner, location: origin });
+    }
+  };
+  const scopedReferenceId = (name: string, written: string, origin: SourceLocation): string | undefined => {
     const context = currentOwner();
     if (!namedPackageScope || !qualifiedNamespaceToken.test(written))
       return scopedAliases.get(localNameKey(context, name)) ?? sourceNameId(name);
@@ -799,17 +848,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // https://plantuml.com/class-diagram
     const absolute = written.startsWith('.');
     const parts = (absolute ? written.slice(1) : written).split('.');
-    return (!absolute && context !== undefined ? findScopedPath(parts, context) : undefined) ??
+    const known = (!absolute && context !== undefined ? findScopedPath(parts, context) : undefined) ??
       findScopedPath(parts, undefined);
-  };
-  const retainScopedName = (index: number, authoredName: string, origin: SourceLocation): void => {
-    const node = nodes[index]!;
-    node.qualifiedName = [...(node.qualifiedName?.slice(0, -1) ?? []), authoredName];
-    if (node.label === undefined) {
-      node.label = authoredName;
-      sourceMap[`nodes.${index}.label`] = origin;
+    if (known !== undefined) return known;
+    const enclosing = scope;
+    const conflict = enterNamespaceOwners(parts, origin, absolute || usesExistingRoot(parts), true);
+    if (conflict) {
+      scope = enclosing;
+      return undefined;
     }
-    sourceMap[`nodes.${index}.qualifiedName`] ??= origin;
+    const leaf = parts.at(-1)!;
+    const id = scopedDeclarationId(leaf, leaf);
+    const index = addNode(id, origin, leaf);
+    retainScopedName(index, leaf, origin);
+    sourceMap[`nodes.${index}.label`] = origin;
+    implicitQualifiedEndpoints.add(index);
+    scope = enclosing;
+    return id;
   };
   const kindOf = (keyword: string): NodeKind => keyword.toLowerCase() === 'enum' ? 'enumeration' : keyword.toLowerCase() as NodeKind;
   const stateVertex = (kind: 'initial' | 'final'): string => {
@@ -944,29 +999,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     if (explicitPath) {
       const origin = { ...location, column: location.column + explicitPath.offset };
-      const context = currentOwner();
-      const first = [explicitPath.parts[0]!];
-      const existingRoot = !scopeKeyword && explicitPath.parts.length > 1 && context !== undefined &&
-        findScopedPath(first, context) === undefined && findScopedPath(first, undefined) !== undefined;
       // An authored scope restores its enclosing scope at the brace.
       // A classifier uses the temporary parents for its declaration.
-      scope = explicitPath.absolute || existingRoot ? [] : [...scope];
-      for (const segment of explicitPath.parts.slice(0, -1)) {
-        const id = scopedDeclarationId(segment, segment);
-        const existing = ids.get(id);
-        const owner = addNode(id, origin, undefined, 'package');
-        const node = nodes[owner]!;
-        if (id !== segment) retainScopedName(owner, segment, origin);
-        if (node.kind !== 'package' || node.parent !== currentOwner())
-          return fail(`The namespace segment "${segment}" resolves to another element.`,
-            'Use an unambiguous namespace prefix for this declaration.', { location: origin });
-        if (existing === undefined) {
-          inferredNamespaceOwners.add(owner);
-          if (node.qualifiedName) sourceMap[`nodes.${owner}.qualifiedName`] = origin;
-        }
-        declaredNodes.add(owner);
-        scope.push({ index: owner, location: origin });
-      }
+      const root = explicitPath.absolute || !scopeKeyword && usesExistingRoot(explicitPath.parts);
+      const conflict = enterNamespaceOwners(explicitPath.parts, origin, root);
+      if (conflict) return fail(`The namespace segment "${conflict}" resolves to another element.`,
+        'Use an unambiguous namespace prefix for this declaration.', { location: origin });
     }
 
     const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') || namedPackageScope && qualifiedNamespaceInStatement.test(value) || classRows && value.includes('::');
@@ -1221,11 +1259,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       declaredNodes.add(index);
       const node = nodes[index]!;
       node.kind = kind;
+      const forward = implicitQualifiedEndpoints.delete(index);
+      if (forward && label === undefined) delete node.label;
       const inferredOwner = kind === 'package' && inferredNamespaceOwners.delete(index);
-      if (explicitPath || kind === 'package' && (scopeKeyword || inferredOwner))
+      if (forward || explicitPath || kind === 'package' && (scopeKeyword || inferredOwner))
         sourceMap[`nodes.${index}.kind`] = location;
       if (node.qualifiedName && (scopeKeyword || scope.some(frame => nodes[frame.index]?.kind === 'package'))) {
-        sourceMap[`nodes.${index}.qualifiedName`] ??= { ...location, column: location.column + (explicitPath?.offset ?? nameColumn) };
+        const nameAt = { ...location, column: location.column + (explicitPath?.offset ?? nameColumn) };
+        if (forward) sourceMap[`nodes.${index}.qualifiedName`] = nameAt;
+        else sourceMap[`nodes.${index}.qualifiedName`] ??= nameAt;
       }
       bindElementLink(index);
       if (type === 'state' && (kind === 'state' || kind === 'group') && !stateDeclarations.has(index)) {
@@ -1603,7 +1645,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       const packageAlias = !scopeKeyword && type === 'package' && kind === 'package' && !descriptionPackage &&
         label !== undefined && !declaration.quotedIdentity;
-      const inferredCaption = explicitPath && (!scopeKeyword || prior === undefined) ? declaration.id : undefined;
+      const forward = prior !== undefined && implicitQualifiedEndpoints.has(prior);
+      const inferredCaption = explicitPath && !forward && (!scopeKeyword || prior === undefined) ? declaration.id : undefined;
       const display = packageAlias ? id : label ?? inferredCaption;
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
@@ -1766,8 +1809,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // the semantic source and final at the semantic destination.
       const leftVertex = type === 'state' && leftName === '[*]' ? parsedRelation.reverse ? 'final' : 'initial' : undefined;
       const rightVertex = type === 'state' && rightName === '[*]' ? parsedRelation.reverse ? 'initial' : 'final' : undefined;
-      const left = leftVertex ? stateVertex(leftVertex) : leftData ?? scopedStateEndpoint(leftName) ?? scopedReferenceId(elementName(leftName), leftName);
-      const right = rightVertex ? stateVertex(rightVertex) : rightData ?? scopedStateEndpoint(rightName) ?? scopedReferenceId(elementName(rightName), rightName);
+      const left = leftVertex ? stateVertex(leftVertex) : leftData ?? scopedStateEndpoint(leftName) ??
+        scopedReferenceId(elementName(leftName), leftName, { ...location, column: location.column + columns.left![0] });
+      const right = rightVertex ? stateVertex(rightVertex) : rightData ?? scopedStateEndpoint(rightName) ??
+        scopedReferenceId(elementName(rightName), rightName, { ...location, column: location.column + columns.right![0] });
       if (left === undefined || right === undefined) {
         const end = left === undefined ? 'left' : 'right';
         return fail(`Unknown qualified endpoint "${fields[end]}".`,

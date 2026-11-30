@@ -493,6 +493,14 @@ the qualified identity. Members remain on the last element in the path.
 Run `npm run examples -- source-qualified-classifiers`.
 [Harbor layout](../examples/source-qualified-classifiers.ink) · [PlantUML Automatic package creation](https://plantuml.com/class-diagram)
 
+A qualified Class relationship can introduce its endpoints. Later
+declarations can supply their classifier kind and members while the
+relationship keeps the same IDs. An unheaded `--` or dependency
+`..>` can select Class source. A standalone `-->` with two dotted
+names remains a Sequence message with flat participant captions.
+Run `npm run examples -- source-implicit-qualified-endpoints`.
+[Registry handoff](../examples/source-implicit-qualified-endpoints.ink) · [PlantUML Automatic package creation](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.
