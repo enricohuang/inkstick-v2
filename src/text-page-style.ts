@@ -26,7 +26,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -237,6 +237,7 @@ export class TextPageStyles {
   private messageLabelSpan?: 'participants' | 'diagram';
   private readonly terminalPaint: PendingTerminalPaint[] = [];
   private readonly invalidShadows: { rules: readonly StyleRule[]; at: SourceLocation }[] = [];
+  private readonly invalidGroupShadows: { rule: StyleRule; at: SourceLocation }[] = [];
   private readonly classicActivityShapes: ClassicShapeSetting[] = [];
   private readonly conditionViewSettings: ConditionViewSetting[] = [];
   workflowConditionViews: WorkflowConditionViews = {};
@@ -295,6 +296,37 @@ export class TextPageStyles {
     }
     this.map.boxBoundaryPadding = setting.at;
     return setting.value;
+  }
+
+  /** PlantUML style scope follows the drawn interaction frames. A
+   * later winning value can clear an earlier malformed shadow.
+   * https://plantuml.com/style-evolution */
+  finishSequenceGroupShadows(events: readonly SequenceEventInput[]): void {
+    if (!this.invalidGroupShadows.length || this.error) return;
+    const kinds = new Set<string>();
+    function collect(rows: readonly SequenceEventInput[]) {
+      for (const row of rows) {
+        if (row.type === 'group') {
+          if (row.notation !== 'partition') kinds.add('group');
+          collect(row.events);
+        } else if (row.type === 'fragment') {
+          kinds.add(row.operator);
+          for (const operand of row.operands) collect(operand.events);
+        }
+      }
+    }
+    collect(events);
+    const ordered = orderedDiagramRules({ type: 'sequence', styleRules: this.rules });
+    const winners = new Set([...kinds].map(kind => matchingStyleRules(ordered, { kind, notation: 'interaction-frame' })
+      .filter(rule => ['element', 'frame'].includes(rule.selector.target) && 'shadow' in rule.style && rule.style.shadow !== undefined)
+      .at(-1)));
+    for (const { rule, at } of this.invalidGroupShadows) {
+      if (winners.has(rule)) {
+        this.error = this.syntax('Shadowing needs a finite decimal distance.', at, shadowHint);
+        return;
+      }
+      this.warning('This invalid Shadowing value is inactive on the current shapes or overridden by a later rule.', at, shadowHint);
+    }
   }
 
   get participantUnderlineAt(): SourceLocation | undefined {
@@ -1400,13 +1432,18 @@ export class TextPageStyles {
    * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
   private recordShapeShadow(selectors: readonly (StyleSelector & { target: 'node' })[], raw: string,
     at: SourceLocation): void {
+    const distance = this.readShapeShadow(raw, at);
+    const rules = selectors.map(selector => this.recordNodePaint(selector, { shadow: distance ?? 0 }, at));
+    if (distance === undefined) this.invalidShadows.push({ rules, at });
+  }
+
+  private readShapeShadow(raw: string, at: SourceLocation): number | undefined {
     const decimal = raw.replace(/[^0-9.]/g, '');
     const distance = Number(decimal);
-    const valid = decimal.length > 0 && Number.isFinite(distance);
-    const rules = selectors.map(selector => this.recordNodePaint(selector, { shadow: valid ? distance : 0 }, at));
-    if (!valid) this.invalidShadows.push({ rules, at });
-    else if (decimal !== raw) this.warning(
+    if (!decimal.length || !Number.isFinite(distance)) return;
+    if (decimal !== raw) this.warning(
       'This Shadowing value uses native digit/decimal normalization. Signs, quotes and units are discarded.', at, shadowHint);
+    return distance;
   }
 
   private checkShapeShadowValues(type: DiagramType, nodes: readonly ShadowNode[]): void {
@@ -1925,6 +1962,62 @@ export class TextPageStyles {
     return true;
   }
 
+  /** PlantUML Sequence, “Grouping message” and “Color a group
+   * message”. Group body paint selects an independent tab default.
+   * GroupHeader controls that tab, and group fonts style details and
+   * guards. The interaction-frame scope excludes full-width partitions.
+   * https://plantuml.com/sequence-diagram
+   * https://plantuml.com/style-evolution */
+  private assignSequenceGroupCss(header: boolean, field: string, raw: string, origin: SourceLocation,
+    valueAt: SourceLocation): void {
+    const emit = (target: 'frame' | 'frame-tab' | 'frame-header' | 'frame-label' | 'operand', style: Style) =>
+      this.recordRoleStyle({ selector: { target, diagram: 'sequence', cascade: 'source-order',
+        ...(target !== 'operand' && { notation: 'interaction-frame' }) }, style } as StyleRule, origin, valueAt);
+    if (fontProperty(field)) {
+      const typography = this.readFrameTypography(field, raw, origin);
+      if (typography) {
+        emit(header ? 'frame-header' : 'frame-label', { text: typography });
+        if (!header) emit('operand', { text: typography });
+      }
+      return;
+    }
+    if (header && field === 'horizontalalignment') {
+      const alignment = annotationAlignment(raw);
+      if (alignment.warning) this.warning(alignment.warning, origin);
+      emit('frame-header', { text: alignment.text });
+      return;
+    }
+    if (!header && field === 'roundcorner') {
+      const cornerRadius = this.readRoundedCorner(raw, origin);
+      if (cornerRadius !== undefined) emit('frame', { cornerRadius });
+      return;
+    }
+    if (!header && field === 'shadowing') {
+      const distance = this.readShapeShadow(raw, origin);
+      const rule = emit('frame', { shadow: distance ?? 0 });
+      if (distance === undefined) this.invalidGroupShadows.push({ rule, at: origin });
+      return;
+    }
+    const paint = this.parseFramePaint(field, raw, origin);
+    if (paint) {
+      if (header) emit('frame-tab', paint.style);
+      else {
+        emit('frame', paint.style);
+        emit('frame-tab', {});
+      }
+    } else if (!this.error) this.warning(`This ${field} property has no native group effect in this scope.`, origin);
+  }
+
+  private readFrameTypography(field: FontProperty, value: string, origin: SourceLocation): TextStyle | undefined {
+    const typography = this.readTypography(field, value, origin, false);
+    if (typography?.overflow) {
+      this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', origin,
+        'Use a font size through 2147483647.');
+      return;
+    }
+    return typography?.text;
+  }
+
   /** PlantUML “Style (or CSS like style)”, Properties that can be
    * styled. The box role in v1.2026.8 owns its stroke, typography and
    * round corner diameter. Spacing comes from BoxPadding. Its optional
@@ -1935,13 +2028,8 @@ export class TextPageStyles {
     origin: SourceLocation, valueLocation: SourceLocation): void {
     let style: Style | undefined;
     if (fontProperty(field)) {
-      const typography = this.readTypography(field, value, origin, false);
-      if (typography?.overflow) {
-        this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', origin,
-          'Use a font size through 2147483647.');
-        return;
-      }
-      if (typography) style = { text: typography.text };
+      const typography = this.readFrameTypography(field, value, origin);
+      if (typography) style = { text: typography };
     } else if (field === 'horizontalalignment') {
       const alignment = annotationAlignment(value);
       if (alignment.warning) this.warning(alignment.warning, origin);
@@ -1978,6 +2066,14 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    const sequenceGroup = parents[0] === 'sequencediagram' && (
+      parents.length === 1 && (role === 'group' || role === 'groupheader')
+      || parents.length === 2 && parents[1] === 'group' && role === 'header'
+    );
+    if (sequenceGroup) {
+      this.assignSequenceGroupCss(role !== 'group', field, value, { ...location, column: declarationColumn }, valueLocation);
+      return;
+    }
     if (role === 'box' && (!parents.length || family)) {
       this.assignSequenceBoxCss(field, value, family, { ...location, column: declarationColumn }, valueLocation);
       return;

@@ -58,3 +58,15 @@ npm run examples -- sequence-frame-style-roles
 ```
 
 [Shared body, tab, caption and operand roles](../examples/sequence-frame-style-roles.json)
+
+Compact stylesheets use `sequenceDiagram { group { … } }` for
+ordinary group and fragment frames. Set `groupHeader` for the tab
+paint and heading face. Group font properties style the detail
+caption and operand guards. `RoundCorner` sets the frame diameter and
+`Shadowing` sets its offset.
+
+```sh
+npm run examples -- sequence-group-style-source
+```
+
+[Compact group body and tab styles](../examples/sequence-group-style-source.ink) · [PlantUML Sequence, Color a group message](https://plantuml.com/sequence-diagram)
