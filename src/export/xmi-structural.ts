@@ -1,4 +1,5 @@
 import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
+import { graphCommentBody, graphCommentTethers } from './xmi-comments.js';
 import type { XmiContext } from './xmi-context.js';
 import { planStructuralXmi, type StructuralRelationship } from './xmi-structural-plan.js';
 import {
@@ -110,6 +111,33 @@ export function serializeStructuralXmi(context: XmiContext<GraphDiagram>): Carri
     }
   };
   const children = new Map<string | undefined, typeof plan.entities>();
+  const tethers = graphCommentTethers(model, plan.notes);
+  const indices = new Map(model.nodes.map((node, index) => [node.id, index]));
+  const availableTargets = new Set([...plan.byId.keys(), ...plan.notes.map(note => note.id)]);
+  const comments = (depth: number) => {
+    for (const note of plan.notes) {
+      const path = 'nodes.' + indices.get(note.id);
+      const refs = [...(tethers.get(note.id) ?? [])].flatMap(target => {
+        if (availableTargets.has(target)) return [nodeId(target)];
+        diagnose('xmi-structural-comment-target', path, 'This note target has no typed identity in the structural carrier.',
+          'The exact annotation remains in tagged data. Visual groups and unresolved ports do not become Classifiers.');
+        return [];
+      });
+      const body = graphCommentBody(model, note);
+      // UML 2.4.1 Superstructure §7.3.9 and UML 1.4 §2.5.2.11.
+      // The owning Model supplies the Comment identity. Each tether adds
+      // a reference to an already emitted Element, with no Association.
+      // https://www.omg.org/spec/UML/2.4.1/Superstructure/PDF
+      // https://www.omg.org/spec/UML/1.4/PDF
+      start(depth, 'ownedComment', 'Comment', {
+        ...identity(nodeId(note.id)), body: legacy ? body : undefined,
+        annotatedElement: refs.join(' ') || undefined,
+      }, path);
+      annotate(depth + 1, nodeData(note), path);
+      if (!legacy) emit(depth + 1, '<body>' + context.writer.escape(body, path) + '</body>');
+      end(depth, 'ownedComment', 'Comment');
+    }
+  };
   const ownedRelations = new Map<string | undefined, StructuralRelationship[]>();
   for (const row of plan.entities) {
     const siblings = children.get(row.owner) ?? [];
@@ -165,6 +193,7 @@ export function serializeStructuralXmi(context: XmiContext<GraphDiagram>): Carri
     }
     visit(undefined, 4);
     for (const row of plan.relationships) relationship(row, 4);
+    comments(4);
     emit(3, '</UML:Namespace.ownedElement>');
     emit(2, '</UML:Model>');
     emit(1, '</XMI.content>');
@@ -182,6 +211,7 @@ export function serializeStructuralXmi(context: XmiContext<GraphDiagram>): Carri
     annotate(1, snapshot, '$');
     visit(undefined, 1);
     for (const row of ownedRelations.get(undefined) ?? []) relationship(row, 1);
+    comments(1);
     if (options.metadata) {
       emit(1, '<xmi:Extension extender="Inkstick">');
       emit(2, '<ink:metadata' + attrs({ model: JSON.stringify(model), source }, '$') + '/>');
@@ -195,7 +225,7 @@ export function serializeStructuralXmi(context: XmiContext<GraphDiagram>): Carri
     serialization: legacy ? { xmiVersion: '1.1', umlVersion: '1.4' } : { xmiVersion: '2.1', umlVersion: '2.4.1' },
     entityCount: plan.entities.length,
     classifierCount: plan.entities.filter(row => row.kind !== 'Package' && row.kind !== 'Object').length,
-    packageCount, relationshipCount: plan.relationships.length + plan.bindings.length, commentCount: 0,
+    packageCount, relationshipCount: plan.relationships.length + plan.bindings.length, commentCount: plan.notes.length,
   };
 }
 

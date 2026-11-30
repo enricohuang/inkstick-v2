@@ -41,3 +41,14 @@ intake.connect('Audit', 'Request', 'annotation');
 Run `npm run examples -- graph-note-annotations` for a sheet with
 class-to-note and note-to-note tethers. The [JSON example](../examples/graph-note-annotations.json)
 keeps the Dispatch-to-Receipt association separate.
+
+## XMI export
+
+A graph note exports as a UML Comment in the drawing XMI carriers.
+Component, Package, Deployment, and Use Case exports resolve annotation
+tethers to the emitted elements. Class and Object exports retain the
+original tethers in their canonical snapshot tags.
+
+Run the [interchange example](../examples/graph-note-xmi.mjs) with
+`node examples/graph-note-xmi.mjs --xml star`. It emits two Comments and
+a Dependency. Use `argo` for the UML 1.4 carrier.

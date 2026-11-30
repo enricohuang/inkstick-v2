@@ -1,3 +1,4 @@
+import { graphCommentBody } from './xmi-comments.js';
 import { memberLine } from '../members.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram, Member } from '../model.js';
 import { packageVersion } from '../package-version.js';
@@ -55,7 +56,7 @@ type ClassCarrier = Pick<ClassXmiResult, 'family' | 'model' | 'serialization' | 
 const explicitRelations = new Set([
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'dependency', 'realization', 'link',
 ]);
-const isClassifier = (node: DiagramNode) => node.kind !== 'package' && node.kind !== 'group';
+const isClassifier = (node: DiagramNode) => node.kind !== 'package' && node.kind !== 'group' && node.kind !== 'note';
 const asBoolean = (value: boolean | undefined) => value === undefined ? undefined : String(value);
 
 /** UML 1.4 §§2.5.2.3, 2.5.2.5 and 2.5.2.10 define Association, AssociationEnd
@@ -159,7 +160,7 @@ export function serializeClassXmi(context: XmiContext<GraphDiagram>): ClassCarri
 
   let relationshipCount = 0;
   const relation = (edge: DiagramEdge, index: number, depth: number) => {
-    if (edge.kind === 'association-class-binding') return;
+    if (edge.kind === 'association-class-binding' || edge.kind === 'annotation') return;
     const path = `edges.${index}`;
     const owner = (id: string) => nodes.get(id) ?? nodes.get(id.slice(0, id.lastIndexOf('.')));
     const from = owner(edge.from);
@@ -249,6 +250,17 @@ export function serializeClassXmi(context: XmiContext<GraphDiagram>): ClassCarri
     if (model.edges.some(edge => edge.kind === 'realization'))
       emit(4, '<UML:Stereotype xmi.id="inkstick_realize" name="realize" baseClass="Abstraction"/>');
     model.edges.forEach((edge, index) => relation(edge, index, 4));
+  }
+  // UML 1.4 §2.5.2.11. Comments have their own carrier; drawing tethers
+  // remain in the passive snapshot for these Class/Object dialects.
+  // https://www.omg.org/spec/UML/1.4/PDF
+  for (const note of model.nodes.filter(node => node.kind === 'note')) {
+    const path = 'nodes.' + indices.get(note.id);
+    emit(4, '<UML:Comment' + attrs({
+      'xmi.id': nodeId(note.id), body: graphCommentBody(model, note),
+    }, path) + '>');
+    tag(5, semanticNode(note), path);
+    emit(4, '</UML:Comment>');
   }
   emit(3, '</UML:Namespace.ownedElement>');
   emit(2, '</UML:Model>');

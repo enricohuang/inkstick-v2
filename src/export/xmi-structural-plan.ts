@@ -84,13 +84,14 @@ export function planStructuralXmi({ model, dialect, diagnose }: XmiContext<Graph
         'Displayed members, ports, templates, constraints and prose remain passive data in this structural export.',
         'Resolved feature types, property ownership, port contracts and extension points need separate canonical identities; no signature is executed or inferred.');
   }
-  if (model.nodes.some(node => !byId.has(node.id))) diagnose('xmi-structural-view', 'nodes',
+  if (model.nodes.some(node => node.kind !== 'note' && !byId.has(node.id))) diagnose('xmi-structural-view', 'nodes',
     'Visual groups, system boundaries and database stencils remain passive authoring data.',
     'Children attach to their nearest compatible semantic ancestor. No Class, Package, subject or Deployment is invented for a visual boundary.');
 
   const relationships: StructuralRelationship[] = [];
   const bindings: Binding[] = [];
   for (const [index, edge] of model.edges.entries()) {
+    if (edge.kind === 'annotation') continue;
     const path = 'edges.' + index;
     const from = byId.get(edge.from), to = byId.get(edge.to);
     const skip = (message: string) => diagnose('xmi-structural-relation', path, message,
@@ -176,5 +177,6 @@ export function planStructuralXmi({ model, dialect, diagnose }: XmiContext<Graph
         'The binary Association retains classifier endpoints; complete end ownership is separate.');
     relationships.push({ edge, index, kind, owner, role });
   }
-  return { entities, byId, relationships, bindings };
+  const notes = model.nodes.filter(node => node.kind === 'note');
+  return { entities, byId, relationships, bindings, notes };
 }
