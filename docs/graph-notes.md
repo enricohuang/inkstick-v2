@@ -136,3 +136,9 @@ A note can share an Activity or Flowchart lane with its target. Set its
 note uses the same rank and keeps the authored placement side.
 Run `npm run examples -- swimlane-attached-notes` for the
 [parcel intake example](../examples/swimlane-attached-notes.json).
+
+Compact source accepts `note left of Request: Check the sender's details.`
+for a positioned annotation. A side without an explicit target uses the
+last referenced element. Put longer content on following lines and end
+the note with `end note`. Run `npm run examples -- source-positioned-graph-notes`
+for the [parcel handoff source](../examples/source-positioned-graph-notes.ink).

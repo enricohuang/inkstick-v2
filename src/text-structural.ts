@@ -1,4 +1,4 @@
-import { closesGraphNote, graphNoteOpening, readStandaloneGraphNote } from './text-graph-notes.js';
+import { closesGraphNote, graphNoteOpening, readGraphNote } from './text-graph-notes.js';
 import { lateralHint, structuralSheetDirection } from './text-sheet-direction.js';
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
@@ -793,6 +793,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
   let nextSourceId = 1;
   let nextPortId = 1;
+  let nextNoteId = 1;
+  let lastGraphElement: string | undefined;
   let hasHeader = false;
   let umlVersion: string | undefined;
   let stateDescription: { mode: NonNullable<GraphDiagram['stateDescription']>; location: SourceLocation } | undefined;
@@ -807,6 +809,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
 
   const addNode = (id: string, location: SourceLocation, label?: string, kind: NodeKind = defaultKind) => {
+    lastGraphElement = id;
     const index = ids.get(id);
     if (index !== undefined) {
       if (label !== undefined) nodes[index]!.label = label;
@@ -1039,26 +1042,52 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    const standalone = !body && readStandaloneGraphNote(lines, index, value, location);
-    if (standalone) {
-      if ('issue' in standalone) {
-        const { message, hint, at, code } = standalone.issue;
+    const graphNote = !body && readGraphNote(lines, index, value, location);
+    if (graphNote) {
+      if ('issue' in graphNote) {
+        const { message, hint, at, code } = graphNote.issue;
         return fail(message, hint, { location: at, ...(code && { code }) });
       }
-      const { alias, caption, captionAt, rows, stereotype, link, background, end } = standalone;
-      const id = scopedDeclarationId(alias.value, alias.value);
+      const { caption, captionAt, rows, stereotype, link, background, end } = graphNote;
+      const alias = 'alias' in graphNote ? graphNote.alias : undefined;
+      let id: string;
+      if (alias) id = scopedDeclarationId(alias.value, alias.value);
+      else do id = '_text_note_' + nextNoteId++;
+        while (ids.has(id));
       const prior = ids.get(id);
-      if (prior !== undefined && nodes[prior]!.kind !== 'note')
+      if (alias && prior !== undefined && nodes[prior]!.kind !== 'note')
         return fail('This declaration cannot replace the earlier classifier identity of "' + alias.value + '".',
           'Use a distinct note alias.', { location: alias.at });
+      let endpoint: string | undefined;
+      const target = 'position' in graphNote ? graphNote.target : undefined;
+      if ('position' in graphNote) {
+        const written = target?.value;
+        if (written) {
+          const port = portNames.get(written) ?? portNames.get(sourceNames.get(written) ?? '');
+          const exact = namespaceSeparator !== false ? findRelativePath(written.split(namespaceSeparator), currentOwner()) : undefined;
+          const candidate = scopedStateEndpoint(written) ?? exact ?? localReference(currentOwner(), written);
+          endpoint = port ? port.owner.id + '.' + port.owner.ports[port.index]!.id : ids.has(candidate) ? candidate : undefined;
+          if (endpoint === undefined) return fail('Unknown note target "' + written + '".',
+            'Declare or reference the element before its note, then use its alias or qualified name.', { location: target.at });
+        } else endpoint = lastGraphElement;
+        if (endpoint === undefined) return fail('A positioned structural note needs an earlier element.',
+          'Declare an element first, use note right of Alias, or write note as Reason for a standalone note.');
+      }
       const repeated = prior !== undefined && declaredNodes.has(prior);
       const slot = addNode(id, location, repeated ? undefined : caption, 'note');
       const node = nodes[slot]!, path = 'nodes.' + slot;
       declaredNodes.add(slot);
       node.kind = 'note';
       sourceMap[path + '.kind'] = location;
-      sourceMap[path + '.id'] = alias.at;
-      if (id !== alias.value) retainScopedName(slot, alias.value, alias.at);
+      if (alias) {
+        sourceMap[path + '.id'] = alias.at;
+        if (id !== alias.value) retainScopedName(slot, alias.value, alias.at);
+      }
+      if ('position' in graphNote && endpoint !== undefined) {
+        node.attachment = { of: endpoint, position: graphNote.position, floating: false };
+        sourceMap[path + '.attachment.of'] = target?.at ?? location;
+        sourceMap[path + '.attachment.position'] = location;
+      }
       if (!repeated) mapInlineDisplayOrigins(sourceMap, path + '.label', {
         text: caption, location: captionAt, rows: rows.flatMap(row => row.rows), columns: rows.flatMap(row => row.columns),
       });

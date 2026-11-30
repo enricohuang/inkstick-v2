@@ -1,5 +1,5 @@
 import type { SourceLocation } from './diagnostics.js';
-import type { BackgroundPaint, Hyperlink } from './model.js';
+import type { BackgroundPaint, Hyperlink, NoteAttachment } from './model.js';
 import { backgroundValue } from './text-colors.js';
 import { matchDisplaySyntax, readInlineDisplay } from './text-display.js';
 import { opensClassifierMembers } from './text-source.js';
@@ -7,6 +7,9 @@ import { readSourceHyperlink } from './text-hyperlinks.js';
 
 const quoted = /^note\s+("(?:[^"\\]|\\.)*")\s+as\s+([A-Za-z_][\w-]*)(?=\s|$)(.*)$/di;
 const block = /^note\s+as\s+([A-Za-z_][\w-]*)(?=\s|$)(.*)$/di;
+const positioned = /^(?:(floating)\s+)?note\s+(left|right|top|bottom)(?=\s|:|$)/di;
+const targetAtom = /^(?:"(?:[^"\\]|\\.)*"|\[[^\]\r\n]+\]|\([^()\r\n]+\)|:[^:\r\n]+:|[\p{L}_][\p{L}\p{N}_.-]*(?:::[\p{L}\p{N}_.-]+)*)/u;
+const targetPrefix = /^of(?=\s|$)/;
 const closing = /^end\s*note$/i;
 
 export function graphNoteOpening(value: string): 'line' | 'block' | undefined {
@@ -19,8 +22,9 @@ export const closesGraphNote = (value: string): boolean => closing.test(value);
 type Caption = ReturnType<typeof readInlineDisplay>;
 type Located<T> = { value: T; at: SourceLocation };
 
-interface StandaloneNote {
-  alias: Located<string>;
+type NoteIdentity = { alias: Located<string> } | { position: NoteAttachment['position']; target?: Located<string> };
+
+interface NoteCaption {
   background?: Located<BackgroundPaint>;
   stereotype?: Located<string>;
   link?: Located<Hyperlink>;
@@ -36,26 +40,55 @@ type NoteFailure = { message: string; hint: string; at: SourceLocation; code?: '
  * element scope. A multiline note owns its physical rows through endnote,
  * including rows that spell a graph statement or a page command.
  * https://plantuml.com/class-diagram */
-export function readStandaloneGraphNote(lines: readonly string[], index: number, value: string, at: SourceLocation):
-  StandaloneNote | { issue: NoteFailure } | undefined {
+export function readGraphNote(lines: readonly string[], index: number, value: string, at: SourceLocation):
+  (NoteCaption & NoteIdentity) | { issue: NoteFailure } | undefined {
   const inline = matchDisplaySyntax(quoted, value);
-  const match = inline ?? block.exec(value);
-  if (!match) return;
-  const nameAt = inline ? 2 : 1;
+  const named = inline ?? block.exec(value);
+  const side = named ? null : positioned.exec(value);
+  if (!named && !side) return;
   const column = (offset: number): SourceLocation => ({ ...at, column: at.column + offset });
-  const alias = { value: match[nameAt]!, at: column(match.indices![nameAt]![0]) };
-  const rows: Caption[] = [];
-  const note: StandaloneNote = { alias, caption: '', rows, end: index,
-    captionAt: column(inline ? inline.indices![1]![0] : value.length + 1) };
   const refuse = (message: string, hint: string, offset = 0) => ({ issue: { message, hint, at: column(offset) } });
-  let cursor = match.indices![nameAt + 1]![0];
+  if (side?.[1]) return refuse('The floating keyword is invalid for structural note declarations.',
+    'Use an ordinary positioned note in compact graph source. Canonical attachment.floating omits the leader.');
+  let cursor: number;
+  let identity: NoteIdentity;
+  if (named) {
+    const nameAt = inline ? 2 : 1;
+    identity = { alias: { value: named[nameAt]!, at: column(named.indices![nameAt]![0]) } };
+    cursor = named.indices![nameAt + 1]![0];
+  } else {
+    cursor = side![0].length;
+    const tail = value.slice(cursor).trimStart();
+    const prefix = targetPrefix.exec(tail)?.[0];
+    let target: Located<string> | undefined;
+    if (prefix) {
+      const rest = tail.slice(prefix.length).trimStart();
+      cursor = value.length - rest.length;
+      const token = targetAtom.exec(rest)?.[0];
+      if (!token) return refuse('Expected a note target after of.', 'Write note right of a known element alias.', cursor);
+      const name = token[0] === '"' ? readInlineDisplay(token, column(cursor), true, 'name').text
+        : /^[\[(:]/.test(token) ? token.slice(1, -1) : token;
+      target = { value: name, at: column(cursor) };
+      cursor += token.length;
+    }
+    identity = { position: side![2]!.toLowerCase() as NoteAttachment['position'], ...(target && { target }) };
+  }
+  const rows: Caption[] = [];
+  const note: NoteCaption = { caption: '', rows, end: index,
+    captionAt: column(inline ? inline.indices![1]![0] : value.length + 1) };
   for (;;) {
     const tail = value.slice(cursor).trimStart();
     if (!tail) break;
     cursor = value.length - tail.length;
-    if (!inline && tail.startsWith(':')) return refuse('A note as alias requires a multiline body.',
-      'Put the note body on following lines and close it with end note.',cursor);
-    const paint = /^#[^\s<>\[\]]+/.exec(tail)?.[0];
+    if (tail.startsWith(':') && !inline) {
+      if ('alias' in identity) return refuse('A note as alias requires a multiline body.',
+        'Put the note body on following lines and close it with end note.', cursor);
+      const caption = tail.slice(1).trimStart();
+      const captionAt = column(value.length - caption.length);
+      const display = readInlineDisplay(caption, captionAt);
+      return { ...identity, ...note, caption: display.text, captionAt, rows: [display] };
+    }
+    const paint = /^#[^\s:<>\[\]]+/.exec(tail)?.[0];
     const stereotype = /^<<([^<>]+)>>/.exec(tail);
     if (paint && !note.background) {
       const parsed = backgroundValue(paint, false);
@@ -91,7 +124,7 @@ export function readStandaloneGraphNote(lines: readonly string[], index: number,
     note.end = end;
   }
   note.caption = rows.map(row => row.text).join('\n');
-  return note;
+  return { ...identity, ...note };
 }
 
 export function outsideGraphNoteBodies(lines: readonly string[]): string[] {
@@ -103,7 +136,8 @@ export function outsideGraphNoteBodies(lines: readonly string[]): string[] {
       note = false;
     } else if (members) {
       if (value === '}') members = false;
-    } else if (block.test(value)) note = true;
+    } else if (block.test(value) || positioned.test(value) &&
+      !value.replace(/"(?:[^"\\]|\\.)*"|\[\[[\s\S]*?\]\]|::|:[^:\s]+:(?=\s|$)/g, '').includes(':')) note = true;
     else members = opensClassifierMembers(value);
     return raw;
   });

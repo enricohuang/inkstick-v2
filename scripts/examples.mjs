@@ -115,6 +115,7 @@ const exampleEntries = [
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],
   ['standalone-graph-notes', 'standalone-graph-notes.ink'],
   ['source-graph-note-tethers', 'source-graph-note-tethers.ink'],
+  ['source-positioned-graph-notes', 'source-positioned-graph-notes.ink'],
   ['class-member-urls', 'class-member-urls.ink'],
   ['class-url-directives', 'class-url-directives.ink'],
   ['class-url-suffixes', 'class-url-suffixes.ink'],
