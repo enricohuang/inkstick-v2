@@ -12,7 +12,7 @@ import { TextExportSizing } from './text-export-size.js';
 import { lowerLegacyImplementationPlacement } from './implementation-policy.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { DiagramEdge, DiagramNode, Direction, GraphDiagram, GraphType, Hyperlink, NodeKind, ViewOptions, ViewSelector } from './model.js';
+import type { DiagramEdge, DiagramNode, Direction, GraphDiagram, GraphType, Hyperlink, LayoutGroup, NodeKind, ViewOptions, ViewSelector } from './model.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { classifierNotationDefinitions, classifierNotations, type ClassifierNotation } from './classifier-notations.js';
 import { opensClassifierMembers, reorderIndexedLocations, sequenceArrowToken, sourceIdentity, type SourceMap, type TextCompilation } from './text-source.js';
@@ -483,6 +483,9 @@ function usesPackageScopeReader(lines: readonly string[]): boolean {
   return hasDescription && hasPackageBody && (hasInlinePackage || allDescriptionsHaveBodies);
 }
 
+const layoutGroupOpening = /^together\s*\{$/i;
+const layoutGroupCommand = /^together(?:\s*\{|\s+[a-z_][\w-]*\s*\{|\s*$)/i;
+
 export function structuralFamily(lines: readonly string[]): StructuralTextFamily | undefined {
   let object = false;
   let mapClauses = false;
@@ -522,6 +525,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let configured: ConfiguredNamespaceConnection | undefined;
   let memberView = false;
   let wholeView = false;
+  let layoutGrouping = false;
   const mixing = hasCompactMixing(lines);
   let sequenceContext: boolean | undefined;
   for (const raw of lines) {
@@ -536,6 +540,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     if (noteBody) {
       if (closesGraphNote(value)) noteBody = false;
+      continue;
+    }
+    if (layoutGroupCommand.test(value)) {
+      layoutGrouping = true;
       continue;
     }
     const note = graphNoteOpening(value);
@@ -767,7 +775,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     return flatBoxStencil ? 'deployment' : 'class';
   }
   if (packages) return 'package';
-  if (classArrow || interfaceOnly || circleDeclared || namespaceLayoutDirective || sheetOrientation) return 'class';
+  if (classArrow || interfaceOnly || circleDeclared || namespaceLayoutDirective || sheetOrientation || layoutGrouping) return 'class';
   if (!precedingParticipant && (wholeView || standaloneNote)) return 'class';
   if (memberView && !precedingParticipant && !keywordActor && !participantStencil &&
       !entityParticipant && !lines.some(line => isSequenceConversationLine(line.trim()))) return 'class';
@@ -854,6 +862,17 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
   type Scope = { index: number; location: SourceLocation; brace?: SourceLocation; restore?: Scope[]; stateRegion?: number };
   let scope: Scope[] = [];
+  const layoutGroups: LayoutGroup[] = [];
+  const activeLayoutGroups: { index: number; scopeDepth: number; seen: Set<string>; location: SourceLocation }[] = [];
+  const includeInLayoutGroups = (id: string, at: SourceLocation) => {
+    for (const { index, seen } of activeLayoutGroups) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const { members } = layoutGroups[index]!;
+      sourceMap[`layoutGroups.${index}.members.${members.length}`] = at;
+      members.push(id);
+    }
+  };
   const inferredNamespaceOwners = new Set<number>();
   const referenceNamespaceOwners = new Set<number>();
   const implicitQualifiedEndpoints = new Set<number>();
@@ -981,6 +1000,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     });
     sourceMap[key] = location;
     sourceMap[`${key}.kind`] = location;
+    includeInLayoutGroups(id, location);
     return nodes.length - 1;
   };
   const freshSourceElementId = (): string => {
@@ -1351,6 +1371,26 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         const result = addMember(body.index, value, location);
         if (result) return failMember(result);
       }
+      continue;
+    }
+
+    // PlantUML Class, “Help on layout”. Lexical groups collect new
+    // elements while the ordinary scope stack retains UML ownership.
+    // Shield member and note text before looking for the group opener.
+    // https://plantuml.com/class-diagram
+    if (layoutGroupCommand.test(value)) {
+      if (!layoutGroupOpening.test(value)) return fail('Expected an anonymous together block.',
+        'Open with together { on its own line and close it with }.');
+      if (type === 'state') return fail('Together blocks are outside compact State source.',
+        'Use canonical layoutGroups on an ordinary State view, or use together in structural source.', { code: 'text-unsupported' });
+      const group = layoutGroups.length;
+      layoutGroups.push({ members: [] });
+      activeLayoutGroups.push({ index: group, scopeDepth: scope.length, seen: new Set(), location });
+      sourceMap[`layoutGroups.${group}`] = location;
+      continue;
+    }
+    if (value === '}' && activeLayoutGroups.at(-1)?.scopeDepth === scope.length) {
+      activeLayoutGroups.pop();
       continue;
     }
 
@@ -1757,6 +1797,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         'This declaration cannot replace the earlier classifier identity of "' + id + '".',
         'Use a different alias for the classifier or the note.');
       const index = addNode(id, location, label, kind);
+      if (prior !== undefined) includeInLayoutGroups(id, { ...location, column: location.column + nameColumn });
       declaredNodes.add(index);
       const node = nodes[index]!;
       node.kind = kind;
@@ -2847,6 +2888,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     hint: 'Add allowmixing or allow_mixing before the first description/state declaration.',
   }, lines)] };
 
+  for (const group of activeLayoutGroups.splice(0).reverse()) diagnostics.push(withSourceContext({
+    severity: 'warning', code: 'text-implicit-close', path: '$', location: group.location,
+    message: 'Together block closed implicitly at the end of the diagram.',
+    hint: 'Add a standalone } to make the block boundary explicit.',
+  }, lines));
+
   for (const parent of scope.reverse()) {
     if (!expanded.has(parent.index)) markEmptyScope(parent.index, parent.brace);
     diagnostics.push(withSourceContext({
@@ -3408,12 +3455,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     ...(mixed && { mixedView: true as const }),
     ...(umlVersion !== undefined && { umlVersion }),
     ...(sheetDirection && { direction: sheetDirection }),
+    ...(layoutGroups.length && { layoutGroups }),
     ...(namespaceLayout && { namespaceLayout }),
     ...(namespaceJoin && { namespaceDisplaySeparator: namespaceJoin }),
     ...(graphViews.rules.length && { viewRules: graphViews.rules }),
     ...(viewOptions && { viewOptions }),
     ...(type === 'state' && stateDescription && { stateDescription: stateDescription.mode }),
-    ...(allowEmptyPage && !orderedNodes.length && !edges.length && { emptyView: true as const }),
+    ...(allowEmptyPage && !orderedNodes.length && !edges.length && !layoutGroups.length && { emptyView: true as const }),
   });
   for (const { edge, node } of placement.appended) {
     const location = sourceMap[`nodes.${node}`];
