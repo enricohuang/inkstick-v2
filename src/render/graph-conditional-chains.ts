@@ -1,11 +1,46 @@
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
 import { conditionalLayout } from '../conditional-chains.js';
-import type { DiagramEdge, GraphDiagram } from '../model.js';
+import type { ConditionalChain, DiagramEdge, Direction, GraphDiagram } from '../model.js';
 import { routeMeasuredEdges } from './measured-edge-routes.js';
 
 interface ConditionalUnits {
   wrappers: Set<string>;
   verticalRows: Map<string, Map<string, string>>;
+}
+
+function conditionalFlows(diagram: GraphDiagram) {
+  const outgoing = new Map<string, DiagramEdge[]>();
+  const incoming = new Map<string, Set<string>>();
+  const kinds = new Map(diagram.nodes.map(node => [node.id, node.kind]));
+  for (const edge of diagram.edges) {
+    if (edge.kind !== 'control-flow' && edge.kind !== 'object-flow') continue;
+    const sources = incoming.get(edge.to) ?? new Set<string>();
+    sources.add(edge.from);
+    incoming.set(edge.to, sources);
+    if (edge.rankConstraint === false) continue;
+    const flows = outgoing.get(edge.from) ?? [];
+    flows.push(edge);
+    outgoing.set(edge.from, flows);
+  }
+  return { outgoing, incoming, kinds };
+}
+
+function hasRankedFallbacks(chain: ConditionalChain, flows: ReturnType<typeof conditionalFlows>, direction: Direction): boolean {
+  return chain.decisions.slice(1).every((id, previous) => {
+    const links = flows.outgoing.get(chain.decisions[previous]!)?.filter(edge => edge.kind === 'control-flow' && edge.to === id) ?? [];
+    return links.length > 0 && links.every(edge => !edge.layout || edge.layout.direction === direction);
+  });
+}
+
+function branchEntries(predicate: string, flows: ReturnType<typeof conditionalFlows>, direction: Direction): Set<string> {
+  const targets = new Set<string>();
+  for (const edge of flows.outgoing.get(predicate) ?? []) {
+    const kind = flows.kinds.get(edge.to);
+    if (flows.incoming.get(edge.to)?.size === 1 &&
+      kind !== 'decision' && kind !== 'merge' && kind !== 'initial' &&
+      (!edge.layout || edge.layout.direction === direction)) targets.add(edge.to);
+  }
+  return targets;
 }
 
 /** PlantUML Activity “Several tests (horizontal mode)” and “Several
@@ -29,19 +64,7 @@ export function groupConditionalPredicates(root: ElkNode, diagram: GraphDiagram,
     }
   }
 
-  const outgoing = new Map<string, DiagramEdge[]>();
-  const incoming = new Map<string, Set<string>>();
-  const kinds = new Map(diagram.nodes.map(node => [node.id, node.kind]));
-  for (const edge of diagram.edges) {
-    if (edge.kind !== 'control-flow' && edge.kind !== 'object-flow') continue;
-    const sources = incoming.get(edge.to) ?? new Set<string>();
-    sources.add(edge.from);
-    incoming.set(edge.to, sources);
-    if (edge.rankConstraint === false) continue;
-    const flows = outgoing.get(edge.from) ?? [];
-    flows.push(edge);
-    outgoing.set(edge.from, flows);
-  }
+  const flows = conditionalFlows(diagram);
 
   for (const [index, chain] of diagram.conditionalChains.entries()) {
     const predicates = chain.decisions.map(id => ids.get(id));
@@ -50,10 +73,7 @@ export function groupConditionalPredicates(root: ElkNode, diagram: GraphDiagram,
     const direction = conditionalLayout(diagram, chain) === 'vertical' ? 'down' : 'right';
     // Hidden predicates, unranked fallbacks and explicit direction
     // overrides can take away the constraint needed by this scope.
-    if (chain.decisions.slice(1).some((id, previous) => {
-      const links = outgoing.get(chain.decisions[previous]!)?.filter(edge => edge.kind === 'control-flow' && edge.to === id) ?? [];
-      return links.length === 0 || links.some(edge => edge.layout && edge.layout.direction !== direction);
-    })) continue;
+    if (!hasRankedFallbacks(chain, flows, direction)) continue;
 
     const selected = new Set(predicates);
     const id = `conditional-chain-${index}`;
@@ -75,16 +95,11 @@ export function groupConditionalPredicates(root: ElkNode, diagram: GraphDiagram,
       // predicate's row. Leave continuation and shared entry nodes in
       // their ordinary scope, independent of the chosen drawing.
       const children = wrapper.children!.map((predicate, position) => {
-        const arms = new Set<string>();
-        for (const edge of outgoing.get(chain.decisions[position]!) ?? []) {
-          const target = ids.get(edge.to);
-          const kind = kinds.get(edge.to);
-          if (!target || owners.get(target) !== owner || selected.has(target) ||
-            incoming.get(edge.to)?.size !== 1 || kind === 'decision' || kind === 'merge' || kind === 'initial' ||
-            edge.layout && edge.layout.direction !== 'right') continue;
-          arms.add(target);
-        }
-        return [predicate, ...[...arms].map(id => nodes.get(id)!)];
+        const arms = [...branchEntries(chain.decisions[position]!, flows, 'right')].flatMap(id => {
+          const target = ids.get(id);
+          return target && owners.get(target) === owner && !selected.has(target) ? [nodes.get(target)!] : [];
+        });
+        return [predicate, ...arms];
       });
       if (children.some(row => row.length > 1)) {
         const rowPredicates = new Map<string, string>();
@@ -147,4 +162,39 @@ export function packVerticalConditionalRows(scope: ElkNode, units: ConditionalUn
     return { ...edge, sections: [{ id: edge.id + '-section', startPoint: start, endPoint: end }], labels };
   });
   return { ...scope, width, height: y + padding, children: rows, edges };
+}
+
+
+export interface ConditionalLaneTracks {
+  predicates: Set<string>;
+  order: Map<string, { chain: number; position: number }>;
+}
+
+/** PlantUML Activity horizontal and vertical tests are a view preference.
+ * UML 2.5.1 §15.6.4.1 depicts partition lanes as the owning band. A shared
+ * rank aligns eligible cells without moving an activity into another lane.
+ * https://plantuml.com/activity-diagram-beta#several-tests-horizontal-mode
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function conditionalLaneRanks(diagram: GraphDiagram, ranks: Map<string, string>, direction: Direction): ConditionalLaneTracks {
+  const tracks: ConditionalLaneTracks = { predicates: new Set(), order: new Map() };
+  if (!diagram.conditionalChains?.length) return tracks;
+  const flows = conditionalFlows(diagram);
+  const columns = direction === 'down' || direction === 'up';
+  for (const [index, chain] of diagram.conditionalChains.entries()) {
+    const vertical = conditionalLayout(diagram, chain) === 'vertical';
+    if (chain.decisions.some(id => !ranks.has(id)) || !hasRankedFallbacks(chain, flows, vertical ? 'down' : 'right')) continue;
+    const chainRank = ranks.get(chain.decisions[0]!)!;
+    for (const [position, predicate] of chain.decisions.entries()) {
+      if (vertical !== columns) {
+        ranks.set(predicate, chainRank);
+        tracks.order.set(predicate, { chain: index, position });
+        continue;
+      }
+      tracks.predicates.add(predicate);
+      const rank = ranks.get(predicate)!;
+      for (const entry of branchEntries(predicate, flows, vertical ? 'right' : 'down'))
+        if (ranks.has(entry)) ranks.set(entry, rank);
+    }
+  }
+  return tracks;
 }

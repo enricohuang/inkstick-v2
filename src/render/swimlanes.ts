@@ -1,4 +1,5 @@
 import { routeMeasuredEdges } from './measured-edge-routes.js';
+import type { ConditionalLaneTracks } from './graph-conditional-chains.js';
 import { measureSwimlaneNoteUnits } from './swimlane-note-units.js';
 import type { Direction, GraphDiagram } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
@@ -27,6 +28,25 @@ type Route = {
 type Channel = { route: Route; end: 'exit' | 'entry' };
 const padding = 32;
 
+function orderedLaneCells(cells: SwimlaneMeasurement[], order: ConditionalLaneTracks['order']): SwimlaneMeasurement[] {
+  if (!order.size) return cells;
+  const packets = new Map<number, { index: number; position: number; cell: SwimlaneMeasurement }[]>();
+  for (const [index, cell] of cells.entries()) {
+    const entry = order.get(cell.node.id);
+    if (!entry) continue;
+    const packet = packets.get(entry.chain) ?? [];
+    packet.push({ index, position: entry.position, cell });
+    packets.set(entry.chain, packet);
+  }
+  const ordered = [...cells];
+  for (const packet of packets.values()) {
+    const members = packet.map(row => row.index);
+    packet.sort((a, b) => a.position - b.position).forEach(({ cell }, index) => { ordered[members[index]!] = cell; });
+  }
+  return ordered;
+}
+
+
 /**
  * UML 2.5.1 §15.6.4.1 depicts lanes along the flow axis. Rank the workflow
  * globally, then arrange the measured nodes in the authored lane order.
@@ -36,6 +56,7 @@ const padding = 32;
 export function placeSwimlanes(
   diagram: GraphDiagram, measurements: readonly SwimlaneMeasurement[],
   coordinates: ReadonlyMap<string, number>, direction: Direction, captions: readonly (RelationshipNameMetrics | undefined)[],
+  conditional: ConditionalLaneTracks,
 ): GraphLayout {
   const laneIds = new Set(diagram.swimlanes);
   const columns = direction === 'down' || direction === 'up';
@@ -117,16 +138,33 @@ export function placeSwimlanes(
   let crossCursor = columns ? 48 : 40;
   for (const lane of lanes) {
     const rows = area.get(lane.node.id)!;
-    const measured = Math.max(crossSize(lane), 0, ...[...rows.values()].map(span)) + 2 * padding;
+    const rowTracks = new Map<number, { cells: SwimlaneMeasurement[]; leading: number; trailing: number }>();
+    let trackLeading = 0, trackTrailing = 0;
+    if (conditional.predicates.size) for (const [rank, cells] of rows) {
+      const candidates = cells.filter(cell => conditional.predicates.has(cell.node.id));
+      if (candidates.length !== 1) continue;
+      // The cell may include a measured Comment bundle. Align the
+      // predicate inside its footprint, and reserve both sides of it.
+      const [predicate] = candidates;
+      const part = content.get(predicate!.node.id)?.find(({ measurement }) => measurement.node.id === predicate!.node.id);
+      const leading = part ? (columns ? part.offset.x : part.offset.y) + crossSize(part.measurement) / 2 : crossSize(predicate!) / 2;
+      const trailing = span(cells) - leading;
+      rowTracks.set(rank, { cells: [predicate!, ...cells.filter(cell => cell !== predicate)], leading, trailing });
+      trackLeading = Math.max(trackLeading, leading);
+      trackTrailing = Math.max(trackTrailing, trailing);
+    }
+    const measured = Math.max(crossSize(lane), trackLeading + trackTrailing, 0, ...[...rows.values()].map(span)) + 2 * padding;
     const extent = Math.max(measured, captionExtents.get(lane.node.id) ?? 0);
+    const trackAxis = crossCursor + (extent - trackLeading - trackTrailing) / 2 + trackLeading;
     placed.set(lane.node.id, {
       ...lane, ...xy(origin, crossCursor), width: columns ? extent : flowSpan, height: columns ? flowSpan : extent,
       depth: 0, hasChildren: rows.size > 0, ports: [],
       lane: { columns, headerSize },
     });
     for (const [rank, cells] of rows) {
-      let offset = crossCursor + (extent - span(cells)) / 2;
-      for (const cell of cells) {
+      const track = rowTracks.get(rank);
+      let offset = track ? trackAxis - track.leading : crossCursor + (extent - span(cells)) / 2;
+      for (const cell of track?.cells ?? orderedLaneCells(cells, conditional.order)) {
         const along = rankStarts[rank]! + (sizes[rank]! - alongSize(cell)) / 2;
         const origin = xy(along, offset);
         const members = content.get(cell.node.id);

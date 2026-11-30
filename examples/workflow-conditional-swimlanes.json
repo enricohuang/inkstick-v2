@@ -1,0 +1,32 @@
+{
+  "type": "activity",
+  "layoutOptions": { "conditionalLayout": "vertical" },
+  "swimlanes": ["intake", "records"],
+  "nodes": [
+    {"id": "intake", "kind": "swimlane", "label": "Intake desk"},
+    {"id": "records", "kind": "swimlane", "label": "Records office"},
+    {"id": "start", "kind": "initial", "label": "", "parent": "intake"},
+    {"id": "record", "kind": "decision", "label": "Record found?", "parent": "intake"},
+    {"id": "signature", "kind": "decision", "label": "Signature matches the shipment?", "parent": "intake"},
+    {"id": "approved", "kind": "decision", "label": "Approved?", "parent": "intake"},
+    {"id": "reopen", "kind": "action", "label": "Reopen the intake packet", "parent": "intake"},
+    {"id": "inspect", "kind": "action", "label": "Compare the sealed copy against the original signed manifest", "parent": "intake"},
+    {"id": "archive", "kind": "action", "label": "Archive", "parent": "records"},
+    {"id": "merge", "kind": "merge", "label": "", "parent": "records"},
+    {"id": "stop", "kind": "final", "label": "", "parent": "records"}
+  ],
+  "edges": [
+    {"from": "start", "to": "record", "kind": "control-flow"},
+    {"from": "record", "to": "signature", "kind": "control-flow", "guard": "continue with signature review"},
+    {"from": "record", "to": "reopen", "kind": "control-flow", "guard": "missing"},
+    {"from": "signature", "to": "approved", "kind": "control-flow", "guard": "continue with approval"},
+    {"from": "signature", "to": "inspect", "kind": "control-flow", "guard": "check"},
+    {"from": "approved", "to": "archive", "kind": "control-flow", "guard": "yes"},
+    {"from": "approved", "to": "merge", "kind": "control-flow", "guard": "no"},
+    {"from": "reopen", "to": "merge", "kind": "control-flow"},
+    {"from": "inspect", "to": "merge", "kind": "control-flow"},
+    {"from": "archive", "to": "merge", "kind": "control-flow"},
+    {"from": "merge", "to": "stop", "kind": "control-flow"}
+  ],
+  "conditionalChains": [{ "decisions": ["record", "signature", "approved"] }]
+}

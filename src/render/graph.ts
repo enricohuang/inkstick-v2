@@ -1,7 +1,7 @@
 import type { FlowRouteEdge } from './workflow-shafts.js';
 import { connectFlowShafts, finishFlowAnchors, projectFlowAnchors } from './flow-anchors.js';
 import { groupMeasuredAffinities } from './graph-layout-groups.js';
-import { groupConditionalPredicates, packVerticalConditionalRows } from './graph-conditional-chains.js';
+import { conditionalLaneRanks, groupConditionalPredicates, packVerticalConditionalRows } from './graph-conditional-chains.js';
 import { inlineLabelShafts, inlineShaftClearance, placeInlineLabelNodes } from './edge-label-nodes.js';
 import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
 import { nodeNotation } from '../classifier-symbols.js';
@@ -438,12 +438,13 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const columns = direction === 'down' || direction === 'up';
     const cells = diagram.nodes.filter(node => !lanes.has(node.id));
     const rankIds = new Map(cells.map((node, index) => [node.id, 'cell-' + index]));
+    const conditionalTracks = conditionalLaneRanks(diagram, rankIds, direction);
     const ranked = await layoutUnits({
       id: 'ranks',
-      children: cells.map(node => ({ id: rankIds.get(node.id)!, width: 1, height: 1 })),
+      children: [...new Set(rankIds.values())].map(id => ({ id, width: 1, height: 1 })),
       // Comment tethers run through the same channels but do not rank the
       // workflow. A Comment introduces no flow (UML 2.5.1 §7.2.3.2).
-      edges: rankedEdges.filter(edge => edge.kind !== 'annotation' && edge.from !== edge.to).map((edge, index) => ({
+      edges: rankedEdges.filter(edge => edge.kind !== 'annotation' && rankIds.get(edge.from) !== rankIds.get(edge.to)).map((edge, index) => ({
         id: 'rank-edge-' + index, sources: [rankIds.get(edge.from)!], targets: [rankIds.get(edge.to)!],
       })),
       layoutOptions: {
@@ -457,7 +458,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     });
     const positions = new Map((ranked.children ?? []).map(node => [node.id, columns ? node.y! : node.x!]));
     const coordinates = new Map(cells.map(node => [node.id, positions.get(rankIds.get(node.id)!)!]));
-    return placeSwimlanes(diagram, measurements, coordinates, direction, captions);
+    return placeSwimlanes(diagram, measurements, coordinates, direction, captions, conditionalTracks);
   }
   const boundaryColumns = stateBoundaryDemand(diagram, measurements);
   const childIndexes = new Map<string | undefined, number[]>();

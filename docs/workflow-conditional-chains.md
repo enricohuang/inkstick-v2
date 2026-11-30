@@ -31,6 +31,12 @@ predicate column stays aligned when branches have different widths.
 Run `npm run examples -- workflow-vertical-conditional-arms` for the
 [vertical example](../examples/workflow-vertical-conditional-arms.json).
 
+In a swimlane view, eligible predicates or branch entries share a
+rank, with every node inside its authored lane. A lane reserves space
+for aligned predicates and their measured neighbors.
+Run `npm run examples -- workflow-conditional-swimlanes` for the
+[swimlane example](../examples/workflow-conditional-swimlanes.json).
+
 Render the [JSON example](../examples/workflow-conditional-chain.json)
 with both backends using `npm run examples -- workflow-conditional-chain`.
 
