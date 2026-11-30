@@ -44,3 +44,16 @@ has precedence. `vizjs` selects the bundled runtime. `-graphvizdot` and
 requested executable. `--graphviz-timeout` limits one call in seconds.
 
 [PlantUML Graphviz command selection](https://plantuml.com/graphviz-dot)
+
+## Configure the stdio server
+
+```sh
+node dist/mcp-cli.js --dot-path /usr/bin/dot --graphviz-timeout 30
+```
+
+A hosting application can pass `{ graphviz: { executable } }` to
+`createDiagramServer`. Diagram inputs continue to choose the logical
+provider with `layoutOptions.engine: "graphviz"` or `!pragma layout vizjs`.
+Server discovery reports availability and keeps executable paths in host
+configuration. The stdio launcher also accepts `GRAPHVIZ_DOT` and the
+`vizjs` value for bundled execution.

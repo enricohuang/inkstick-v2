@@ -1,3 +1,4 @@
+import { graphvizProcessOptions, type GraphvizProcessOptions } from './render/graphviz-process.js';
 import type { SmetanaOptions } from './render/smetana-runtime.js';
 import { getNativeProfileCapabilities } from './semantic/profile-capabilities.js';
 import { getNativeUmlAuthoringCapabilities } from './semantic/native-authoring.js';
@@ -257,9 +258,12 @@ function xmiToolError(error: unknown) {
 export interface DiagramServerOptions {
   /** Runtime capability supplied once by the server host. */
   smetana?: SmetanaOptions;
+  graphviz?: GraphvizProcessOptions;
 }
 
-export function createDiagramServer({ smetana }: DiagramServerOptions = {}): McpServer {
+export function createDiagramServer(options: DiagramServerOptions = {}): McpServer {
+  const { smetana } = options;
+  const graphviz = options.graphviz ? graphvizProcessOptions(options.graphviz) : undefined;
   const server = new McpServer({ name: 'inkstick', version: packageVersion });
   server.registerTool('inkstick_notations', {
     description: 'List diagram types, notation, renderers and export formats.',
@@ -328,6 +332,10 @@ export function createDiagramServer({ smetana }: DiagramServerOptions = {}): Mcp
       },
       ...(umlVersion && { selectedUmlVersion: umlVersion, capabilities: selected.profile.capabilities }),
       themes: diagramThemeNames,
+      ...(graphviz || smetana ? { layoutExecution: {
+        ...(graphviz && { graphviz: 'process' }), ...(smetana && { smetana: 'local Java bridge' }),
+        configuration: 'trusted host options',
+      } } : {}),
       renderers: {
         default: 'inkstick', supported: rendererNames,
         selection: 'renderer argument to inkstick_render; independent of theme and UML version',
@@ -520,7 +528,7 @@ export function createDiagramServer({ smetana }: DiagramServerOptions = {}): Mcp
       const source = prepared?.diagram ?? diagram;
       const sourceDiagnostics = prepared?.diagnostics ?? [];
       const authoredCollection = prepared?.collection === true || isDocumentSetInput(diagram) || document !== undefined;
-      const collectionOptions = { format, renderer, smetana, scale, metadata, htmlOverview, scxmlProfile, xmiDialect, document, page, pages, collisions };
+      const collectionOptions = { format, renderer, smetana, graphviz, scale, metadata, htmlOverview, scxmlProfile, xmiDialect, document, page, pages, collisions };
       if (format === 'html' || isTextExportFormat(format) || authoredCollection || page !== undefined || pages !== 'auto')
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, authoredCollection, sourceDiagnostics, logs);
       if (format === 'scxml' || format === 'xmi') {
@@ -551,7 +559,7 @@ export function createDiagramServer({ smetana }: DiagramServerOptions = {}): Mcp
       if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics);
       if (hasAutomaticVisualPages(result.diagram, format))
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, false, sourceDiagnostics, logs);
-      const image = await render(result.diagram, { renderer, metadata, smetana });
+      const image = await render(result.diagram, { renderer, metadata, smetana, graphviz });
       const encoded = await encodeSvgExport(image.svg, format, scale);
       if ((format === 'map' || isPrintExportFormat(format)) && visualArtifactBytes(encoded) > maxMcpVisualBytes)
         throw new RangeError('MCP map and print resources are limited to 64 million bytes. Select a smaller page.');
@@ -627,7 +635,7 @@ export function createDiagramServer({ smetana }: DiagramServerOptions = {}): Mcp
       const selected = plan.descriptors().next().value!;
       const model = plan.entry(selected.sourceDocument.id).diagram;
       const freshness = checkImageFreshness(carried, model, {
-        format, renderer, smetana, scale, page: selected.page, ...(collection && { document: selected.sourceDocument }),
+        format, renderer, smetana, graphviz, scale, page: selected.page, ...(collection && { document: selected.sourceDocument }),
       });
       return jsonResult({ ok: true, ...freshness });
     } catch (error) {
