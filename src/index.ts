@@ -33,7 +33,7 @@ export { validateModel, parseModel, type ValidationResult } from './validate.js'
 export { validate, validateAsync, parseDiagram, parseDiagramAsync, parseText, parseTextAsync, parseSequenceText } from './compile.js';
 export { compileText, compileTextAsync, sourceLocation, maxTextLength, type SourceMap, type TextCompilation, type TextDiagramInput } from './text.js';
 export { diagram, GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
-export { resolveStyle, type StyleEnvironment, type StyleSubject } from './styles.js';
+export { resolveSpotStyle, resolveStyle, type StyleEnvironment, type StyleSubject } from './styles.js';
 export { applyStyleRules } from './style-projection.js';
 export { captureStyleTrace, type StyleTrace, type StyleTraceContext } from './style-trace.js';
 export { planExportPages, renderExportPage, type PageGridLayout, type PageViewport, type PageRenderResult, type LogicalPageViewport } from './render/export-pages.js';

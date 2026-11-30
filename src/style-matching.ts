@@ -4,6 +4,7 @@ export const styleSpecificity = (selector: StyleSelector): number =>
   (selector.id === undefined ? 0 : 1_000) + (selector.stereotype === undefined && selector.styleClass === undefined ? 0 : 100)
   + (selector.cascade === 'source-order' ? 0 : (selector.kind === undefined ? 0 : 10)
     + (selector.notation === undefined ? 0 : 10) + (selector.descriptionShape === undefined ? 0 : 10)
+    + (selector.spotLabel === undefined ? 0 : 10)
     + ('labelPlacement' in selector && selector.labelPlacement !== undefined ? 10 : 0)
     + (selector.target === 'element' ? 0 : 1));
 
@@ -12,6 +13,7 @@ interface StyleSubject {
   kind?: string;
   notation?: StyleSelector['notation'];
   descriptionShape?: StyleSelector['descriptionShape'];
+  spotLabel?: StyleSelector['spotLabel'];
   stereotypes?: readonly (string | undefined)[];
   styleClasses?: readonly string[];
   labelPlacement?: 'adjacent' | 'node';
@@ -33,6 +35,7 @@ export function matchingStyleRules(rules: readonly StyleRule[], subject: StyleSu
       || selector.kind !== undefined && selector.kind !== kind
       || kind !== undefined && selector.excludeKinds?.includes(kind)
       || selector.descriptionShape !== undefined && selector.descriptionShape !== descriptionShape
+      || selector.spotLabel !== undefined && selector.spotLabel !== subject.spotLabel
       || selector.notation !== undefined && selector.notation !== notation) return false;
     const { stereotype, styleClass } = selector;
     if (stereotype === undefined && styleClass === undefined) return true;

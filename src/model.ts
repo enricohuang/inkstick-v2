@@ -524,8 +524,8 @@ const graphTextTargets = ['node-header', 'node-member', 'node-stereotype', 'qual
 const participantStyle = FrameStyleSchema.extend({ text: TextStyleSchema.optional(), minimumWidth: StyleSchema.shape.minimumWidth });
 const sequenceStyleTargets = ['participant', 'participant-stereotype',
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'edge', ...sequenceStyleTargets] as const;
-export const StyleSelectorSchema = z.strictObject({
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'edge', ...sequenceStyleTargets] as const;
+const styleSelectorFields = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
   diagram: z.enum(diagramTypes).optional(),
@@ -541,9 +541,14 @@ export const StyleSelectorSchema = z.strictObject({
   stereotypePriority: z.literal('first').optional(),
   notation: z.enum(['classifier-box','object-map']).optional(),
 });
+const spotLabel = z.lazy(() => SpotSchema.shape.label).optional();
+export const StyleSelectorSchema = styleSelectorFields.extend({ spotLabel })
+  .refine(selector => selector.spotLabel === undefined || selector.target === 'spot',
+    'Mark-label selectors belong to spot rules.')
+  .meta({ if: { required: ['spotLabel'] }, then: { properties: { target: { const: 'spot' } } } });
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
 const noKindSelector = { not: { properties: { selector: { required: ['kind'] } } } };
-const documentSelector = StyleSelectorSchema.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
+const documentSelector = styleSelectorFields.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
 const elementStyle = sequenceMessageStyle.omit({ hidden: true, headGradient: true })
   .extend(StyleSchema.pick({ background: true, fill: true, shadow: true, cornerRadius: true, cornerCut: true }).shape)
   .extend({ minimumWidth: StyleSchema.shape.minimumWidth, conditionStyle: StyleSchema.shape.conditionStyle, mergeStyle: StyleSchema.shape.mergeStyle });
@@ -557,28 +562,29 @@ export const StyleRuleSchema = z.union([
     .meta(noKindSelector),
   styleRuleBase.extend({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
   styleRuleBase.extend({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('port') }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('port') }),
     style: StyleSchema.omit({ padding: true, margin: true }) }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: elementStyle }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('node') }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('element') }), style: elementStyle }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('node') }),
     style: StyleSchema.pick({ text: true, minimumWidth: true, conditionStyle: true, mergeStyle: true,
       background: true, fill: true, color: true, strokeGradient: true, width: true, line: true, dash: true,
       roughness: true, shadow: true, cornerRadius: true, cornerCut: true }) }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('note') }), style: StyleSchema }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('note') }), style: StyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('spot'), spotLabel }), style: SpotStyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('participant') }), style: participantStyle }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('participant') }), style: participantStyle }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({
     target: z.literal('edge'), labelPlacement: z.enum(['adjacent', 'node']).optional(),
   }), style: relationshipStroke.omit({ hidden: true, parallel: true }) })
     .refine(rule => rule.style.headColor === undefined || !['sequence', 'timing'].includes(rule.selector.diagram ?? ''),
       'Head colors belong to graph edge rules; use ordinary line paints on other surfaces.'),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum(['divider', 'delay', 'execution']) }), style: StyleSchema }),
-  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('duration') }), style: sequenceDurationStyle }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['divider', 'delay', 'execution']) }), style: StyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('duration') }), style: sequenceDurationStyle }),
 ]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
 

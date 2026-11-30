@@ -2,6 +2,8 @@ import type { Participant, SequenceDiagram, SequenceDuration, SequenceEvent, Str
 import { matchingStyleRules } from '../style-matching.js';
 import { mergeStyles } from '../style-merge.js';
 import { withTextAppearance } from '../text-appearance.js';
+import { nodeStereotypes } from '../stereotypes.js';
+import { resolveSpotStyle, type StyleEnvironment } from '../styles.js';
 
 function strokeFields(style: Style | undefined): StrokeStyle | undefined {
   const { color, line, width, dash, roughness } = style ?? {};
@@ -9,7 +11,7 @@ function strokeFields(style: Style | undefined): StrokeStyle | undefined {
   return Object.values(fields).some(value => value !== undefined) ? fields : undefined;
 }
 
-export function styleSequenceParticipant(participant: Participant, rules: readonly StyleRule[]):
+export function styleSequenceParticipant(participant: Participant, rules: readonly StyleRule[], spotEnvironment?: StyleEnvironment):
   { participant: Participant; executionStyle?: Style } {
   const selected = matchingStyleRules(rules, {
     id: participant.id, kind: participant.kind,
@@ -33,8 +35,13 @@ export function styleSequenceParticipant(participant: Participant, rules: readon
   const lifelineStyle = strokeFields(resolve(['element', 'lifeline'], participant.lifelineStyle));
   const lifelineDelayStyle = strokeFields(resolve(['element', 'lifeline', 'lifeline-delay', 'delay'],
     mergeStyles([participant.lifelineStyle, participant.lifelineDelayStyle])));
+  const { spot, spotStyle: inlineSpotStyle, id, kind } = participant;
+  const labels = spot && spotEnvironment ? nodeStereotypes(participant) : undefined;
+  const spotStyle = labels && spot && spotEnvironment
+    ? resolveSpotStyle(spotEnvironment, { id, kind, stereotype: labels, stereotypeOrder: labels }, spot.color, inlineSpotStyle, spot.label)
+    : inlineSpotStyle;
   return {
-    participant: { ...participant, style, stereotypeTextStyle, lifelineStyle, lifelineDelayStyle },
+    participant: { ...participant, style, stereotypeTextStyle, lifelineStyle, lifelineDelayStyle, ...(spotStyle && { spotStyle }) },
     executionStyle: resolve(['element', 'execution'], participant.executionStyle),
   };
 }

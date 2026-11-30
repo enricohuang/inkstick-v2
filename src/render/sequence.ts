@@ -220,9 +220,11 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     ? [...visible].sort((first, second) => (first.order ?? 0) - (second.order ?? 0)) : visible;
   const showStereotypes = diagram.view?.stereotypes !== false;
   const projectStyles = Boolean(diagram.styleRules?.length || diagram.participants.some(participant => participant.executionStyle));
+  const spotEnvironment = showStereotypes && rules.some(({ selector }) => selector.target === 'spot') ? diagram : undefined;
   const executionDefaults = new Map<string, Style>();
   const lifelines = participants.map<Lifeline>(authored => {
-    const { participant, executionStyle } = projectStyles ? styleSequenceParticipant(authored, rules) : { participant: authored };
+    const { participant, executionStyle } = projectStyles
+      ? styleSequenceParticipant(authored, rules, spotEnvironment) : { participant: authored };
     if (executionStyle) executionDefaults.set(participant.id, executionStyle);
     const spot = showStereotypes && participant.spot;
     const spotMetrics = spot && participant.spotStyle ? measureSpot(spot, participant.spotStyle, text) : undefined;

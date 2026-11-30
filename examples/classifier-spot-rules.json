@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Review a signed parcel receipt",
+  "seed": 31,
+  "styleRules": [
+    { "selector": { "target": "spot", "diagram": "class" },
+      "style": { "radius": 12, "color": "navy", "width": 2, "text": { "size": 18, "font": "mono" } } },
+    { "selector": { "target": "spot", "spotLabel": "R" },
+      "style": { "radius": 22, "text": { "color": "darkblue", "bold": true } } }
+  ],
+  "nodes": [
+    { "id": "Receipt", "kind": "class", "label": "Signed receipt",
+      "spot": { "label": "R", "color": "lightblue" } },
+    { "id": "Archive", "kind": "class", "label": "Parcel archive",
+      "spot": { "label": "A", "color": "palegreen" }, "spotStyle": { "radius": 0 } }
+  ],
+  "edges": [{ "from": "Receipt", "to": "Archive", "kind": "dependency", "label": "file approved receipt" }]
+}

@@ -6,7 +6,7 @@ import { inlineLabelShafts, inlineShaftClearance, placeInlineLabelNodes } from '
 import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
 import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
-import { resolveStyle } from '../styles.js';
+import { resolveSpotStyle, resolveStyle } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
 import { expandGraphAspect } from './graph-aspect.js';
 import { inheritanceBranch, placeInheritanceReceptions, type InheritanceGroup } from './inheritance-receptions.js';
@@ -261,6 +261,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     return restoreSingleSwimlane(layout, diagram, singleLane.lane, direction);
   }
   const diagramRules = orderedDiagramRules(diagram);
+  const hasSpotRules = diagramRules.some(({ selector }) => selector.target === 'spot');
   const partitionRules = partitionCaptionRules(diagramRules);
   const elementRules = diagramRules.filter(rule => rule.selector.target === 'element');
   const shapeRules = diagramRules.filter(({ selector, style }) =>
@@ -417,6 +418,13 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
       return bounds.length ? bounds.reduce((space, q) => space + q[size] + 12, 24) : 0;
     };
     const spot = visibleClassifierSpot(node, view);
+    if (spot && hasSpotRules) {
+      const labels = nodeStereotypes(node);
+      const spotStyle = resolveSpotStyle(diagram, { id: node.id, kind: node.kind, notation: nodeNotation(node) === 'classifier-box'
+        ? 'classifier-box' : undefined, stereotype: labels, stereotypeOrder: labels },
+      node.spot?.color, node.spotStyle, spot.label);
+      if (spotStyle) node = { ...node, spotStyle };
+    }
     const spotMetrics = spot ? measureSpot(spot, node.spotStyle, text) : undefined;
     const spotSpace = spotMetrics?.reserve ?? 0;
     const width = Math.max(

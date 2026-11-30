@@ -1,4 +1,5 @@
 import { nodeNotation } from './classifier-symbols.js';
+import { classifierSpot } from './classifier-notations.js';
 import { descriptionShapeOf } from './description-shapes.js';
 import type { Diagram, DiagramNode, GraphDiagram, SequenceDiagram, SequenceEvent, Style, TextStyle } from './model.js';
 import { resolveDocumentText } from './render/document-style.js';
@@ -8,7 +9,7 @@ import { sequenceDividerDefaults, styleSequenceDivider } from './render/sequence
 import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './render/sequence-style-rules.js';
 import { nodeStereotypes } from './stereotypes.js';
 import { mergeStyles } from './style-merge.js';
-import { resolveStyle, type StyleSubject } from './styles.js';
+import { resolveSpotStyle, resolveStyle, type StyleSubject } from './styles.js';
 
 function subjectFor(node: DiagramNode): Omit<StyleSubject, 'target'> {
   const notation = nodeNotation(node);
@@ -23,7 +24,8 @@ function textPart(diagram: GraphDiagram, target: 'node-header' | 'node-member' |
   return mergeStyles([body, part && { text: part }, inline, specific && { text: specific }])?.text;
 }
 
-function graphStyles(diagram: GraphDiagram) {
+function graphStyles(diagram: GraphDiagram, rules: ReturnType<typeof orderedDiagramRules>) {
+  const spotRules = rules.some(({ selector }) => selector.target === 'spot');
   const nodes = diagram.nodes.map(node => {
     const subject = subjectFor(node);
     const style = resolveStyle(diagram, { target: 'node', ...subject }, node.style);
@@ -31,7 +33,9 @@ function graphStyles(diagram: GraphDiagram) {
       const style = resolveStyle(diagram, { target: 'port', id: port.id, kind: 'port', stereotype: nodeStereotypes(port) }, port.style);
       return style ? { ...port, style } : port;
     });
-    return { ...node, style, ports,
+    const spot = spotRules && classifierSpot(node);
+    const spotStyle = spot ? resolveSpotStyle(diagram, subject, node.spot?.color, node.spotStyle, spot.label) : node.spotStyle;
+    return { ...node, style, ports, ...(spotStyle && { spotStyle }),
       ...(node.outgoingLabel && { outgoingLabelStyle: outgoingLabelStyle(diagram, node) }),
       headerTextStyle: textPart(diagram, 'node-header', subject, style, node.style, node.headerTextStyle),
       memberTextStyle: textPart(diagram, 'node-member', subject, style, node.style, node.memberTextStyle),
@@ -50,7 +54,8 @@ function graphStyles(diagram: GraphDiagram) {
 }
 
 function interactionStyles(diagram: SequenceDiagram, rules: ReturnType<typeof orderedDiagramRules>) {
-  const participants = diagram.participants.map(participant => styleSequenceParticipant(participant, rules));
+  const spotEnvironment = rules.some(({ selector }) => selector.target === 'spot') ? diagram : undefined;
+  const participants = diagram.participants.map(participant => styleSequenceParticipant(participant, rules, spotEnvironment));
   const executions = new Map(participants.map(({ participant, executionStyle }) => [participant.id, executionStyle]));
   const dividers = sequenceDividerDefaults(rules);
   const delay = sequenceDelayCaptionStyle(rules);
@@ -98,7 +103,7 @@ export function applyStyleRules<T extends Diagram>(diagram: T): T {
     ...(diagram.notices ? { notices: diagram.notices.map((notice, index) =>
       resolveDocumentText(rules, 'notice', notice, 'notice-' + index)!) } : {}),
   };
-  if ('nodes' in diagram) return { ...common, ...graphStyles(diagram) } as T;
+  if ('nodes' in diagram) return { ...common, ...graphStyles(diagram, rules) } as T;
   if (diagram.type === 'sequence') return { ...common, ...interactionStyles(diagram, rules) } as T;
   return common as T;
 }

@@ -1,11 +1,11 @@
-import type { Diagram, Style, StyleSelector } from './model.js';
+import type { Diagram, SpotStyle, Style, StyleSelector } from './model.js';
 import { orderedDiagramRules } from './render/page-style.js';
 import { matchingStyleRules } from './style-matching.js';
 import { mergeStyles } from './style-merge.js';
 import { recordStyleSelection } from './style-trace.js';
 
 export type StyleEnvironment = Pick<Diagram, 'type' | 'styleRules' | 'colorScheme'>;
-export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape'> & {
+export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape' | 'spotLabel'> & {
   readonly stereotype?: string | readonly string[];
   readonly stereotypeOrder?: readonly string[];
   readonly stereotypeLabels?: readonly string[];
@@ -27,10 +27,8 @@ const fillFields = new Set(['background', 'fill', 'roughness']);
  * and cascading rules. Select the color-scheme and diagram scope before
  * matching element roles. A final inline value wins one property at a time.
  * https://plantuml.com/style-evolution */
-export function resolveStyle(
-  diagram: StyleEnvironment, subject: StyleSubject, inline?: Style,
-  inheritedTargets: readonly StyleSelector['target'][] = [], inheritElement = true,
-): Style | undefined {
+function matchingSubjectRules(diagram: StyleEnvironment, subject: StyleSubject,
+  inheritedTargets: readonly StyleSelector['target'][] = [], inheritElement = true) {
   const targets = new Set([subject.target, ...inheritedTargets]);
   if (inheritElement && !independentTargets.has(subject.target)) targets.add('element');
   const eligible = orderedDiagramRules(diagram).filter(({ selector }) => targets.has(selector.target));
@@ -38,6 +36,14 @@ export function resolveStyle(
   const stereotypes = typeof stereotype === 'string' ? [stereotype] : stereotype;
   const matched = matchingStyleRules(eligible, { ...subject, stereotypes });
   recordStyleSelection(diagram, subject, matched);
+  return matched;
+}
+
+export function resolveStyle(
+  diagram: StyleEnvironment, subject: StyleSubject, inline?: Style,
+  inheritedTargets: readonly StyleSelector['target'][] = [], inheritElement = true,
+): Style | undefined {
+  const matched = matchingSubjectRules(diagram, subject, inheritedTargets, inheritElement);
   const style = mergeStyles([...matched.map(rule => rule.style), inline]);
   if (!style) return subject.target === 'divider-frame' && matched.some(rule => rule.selector.target === subject.target) ? {} : undefined;
   if (!paddingTargets.has(subject.target)) delete style.padding;
@@ -63,4 +69,14 @@ export function resolveStyle(
   }
   return Object.keys(style).length || subject.target === 'divider-frame' && matched.some(rule => rule.selector.target === subject.target)
     ? style : undefined;
+}
+
+/** PlantUML Class “Specific Spot” gives the glyph its own color. Apply
+ * the authored mark after matched rule defaults, then the inline mark
+ * style. The label selects the displayed mark and carries no UML type.
+ * https://plantuml.com/class-diagram#4b62dd14f1d33739 */
+export function resolveSpotStyle(diagram: StyleEnvironment, subject: Omit<StyleSubject, 'target'>,
+  color: string | undefined, inline?: SpotStyle, label?: string): SpotStyle | undefined {
+  const rules = matchingSubjectRules(diagram, { ...subject, target: 'spot', spotLabel: label });
+  return mergeStyles([...rules.map(rule => rule.style), color ? { background: color } : undefined, inline]);
 }
