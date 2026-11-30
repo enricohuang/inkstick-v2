@@ -57,7 +57,7 @@ export function isDocumentSetInput(input: unknown): boolean {
 }
 
 function* compilePacket(
-  source: string, options: AsyncPreprocessOptions, asynchronousImages = false,
+  source: string, options: AsyncPreprocessOptions, libraries?: LibrarySession, asynchronousImages = false,
 ): Generator<{
   source: string; definitions: SourceDefinition[]; rows?: readonly PhysicalLine[]; configurations?: readonly IncludeSource[];
 }, DocumentSetCompilation, PreprocessResult> {
@@ -158,7 +158,7 @@ function* compilePacket(
       }
       if (svg) applySourceSvgOptions(compiled.input, located.sourceMap, svg);
       const captured = captureSourceImages({ ...compiled, sourceMap: located.sourceMap, diagnostics: [], preprocessed: expanded },
-        source, { ...options, configurations });
+        source, { ...options, configurations }, libraries);
       for (const row of captured.diagnostics) diagnostics.push({ ...row, path: path(row.path) });
       for (const [local, physical] of Object.entries(located.sourceMap)) sourceMap[path(local)] = physical;
       if (!captured.ok) continue;
@@ -209,7 +209,7 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
   // Search paths belong to the full source packet. Preprocess each
   // envelope anew so variables and include-once markers stay local to it.
   const libraries = new LibrarySession();
-  const packet = compilePacket(source, options);
+  const packet = compilePacket(source, options, libraries);
   let step = packet.next();
   while (!step.done) {
     const { source, rows, definitions, configurations } = step.value;
@@ -221,7 +221,7 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
 export async function compileDocumentSetAsync(source: string, options: AsyncAuthoringOptions = {}): Promise<DocumentSetCompilation> {
   const { image, ...synchronous } = options;
   const libraries = new LibrarySession();
-  const packet = compilePacket(source, synchronous, image !== undefined);
+  const packet = compilePacket(source, synchronous, undefined, image !== undefined);
   let step = packet.next();
   while (!step.done) {
     const { source, rows, definitions, configurations } = step.value;

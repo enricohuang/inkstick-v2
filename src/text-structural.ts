@@ -32,7 +32,7 @@ import { orderStateNodes, stateTransition } from './text-state.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { readMapBody, readMapHeader } from './text-object-maps.js';
-import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
+import { mapInlineDisplay, mapInlineDisplayOrigins, readInlineDisplay } from './text-display.js';
 import { applyClassifierLabels, readClassifierLabels, type ClassifierLabels } from './text-classifier-labels.js';
 import { compactDirectionPrefix, malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, structuralArrowWithDirection } from './text-qualified-association.js';
 import { sequenceGroupOpener } from './text-sequence-group-labels.js';
@@ -257,7 +257,8 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   }
   const nameSlot = named ? 4 : 3;
   const labelSlot = reverse ? 4 : named || quoted ? 3 : undefined;
-  const label = labelSlot === undefined ? undefined : match[labelSlot]?.replace(/\\(["\\])/g, '$1');
+  const rawLabel = labelSlot === undefined ? undefined : match[labelSlot];
+  const label = rawLabel?.replace(/\\(["\\])/g, '$1');
   if (linked && label === '') return { issue: {
     offset: match.indices![labelSlot!]![0] - 1,
     message: 'Element names cannot be empty.',
@@ -266,7 +267,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label, labelColumn: labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0], labels, tags: metadata.tags,
+    label, rawLabel, labelColumn: labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0], labels, tags: metadata.tags,
   };
 }
 
@@ -1839,6 +1840,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (literalDot && labelColumn === undefined)
         sourceMap[`nodes.${index}.label`] ??= { ...location, column: location.column + identityColumn };
+      if (labelColumn !== undefined && declaration.rawLabel !== undefined && display === label) {
+        // The token anchor can be on a quote or a namespace. Caption
+        // resources use decoded character columns within the actual label.
+        const path = `nodes.${index}.label`;
+        const anchor = sourceMap[path];
+        const at = { ...location, column: location.column + labelColumn - 1 };
+        mapInlineDisplayOrigins(sourceMap, path, readInlineDisplay(`"${declaration.rawLabel}"`, at, true, 'name'));
+        if (anchor) sourceMap[path] = anchor;
+      }
       if (declaration.quotedIdentity && id !== declaration.id && !explicitPath && !literalDot) {
         const node = nodes[index]!;
         node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], declaration.id];

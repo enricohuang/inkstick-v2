@@ -210,6 +210,14 @@ inkstick render dispatch.json -o dispatch.svg
 
 [Compact source with a local image](../examples/source-inline-images.ink)
 
+A source library can bundle a caption and its image in the same ZIP or
+JAR. A caption inside an imported member resolves the image relative to
+that member. Compilation captures the image and gives it a portable key,
+so libraries can use the same filename for different graphics.
+
+Run `node examples/archive-image-captions.mjs > dispatch.svg`.
+[Draw an archive-owned image](../examples/archive-image-captions.mjs) · [PlantUML Preprocessing, Building custom library](https://plantuml.com/preprocessing)
+
 ## Render marked captions
 
 ```sh

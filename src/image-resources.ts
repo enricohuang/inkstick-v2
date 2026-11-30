@@ -1,8 +1,11 @@
 import { DiagramError, type Diagnostic, type SourceLocation, withSourceContext } from './diagnostics.js';
 import { transferAuthoring } from './authoring-context.js';
+import { ArchiveError } from './archive.js';
 import { diagramImageUses, locateDisplayColumn, type ImageUse } from './display-text.js';
+import { archiveImageKey, rewriteCapturedImageUses, type CapturedImageUse } from './image-reference-rewrite.js';
 import { inlineImage, InlineImageError, InlineImageSchema, ImagesSchema, maxInlineImages, type Images, type InlineImage } from './images.js';
 import { sourceResourceBase } from './preprocess/configurations.js';
+import type { LibrarySession } from './preprocess/library-session.js';
 import type { AsyncPreprocessOptions, PreprocessOptions } from './preprocess/types.js';
 import { sourceLines, sourceLocation, type SourceMap, type TextCompilation } from './text-source.js';
 
@@ -13,6 +16,7 @@ export type AsyncImageResolver = (request: ImageRequest) => ImageData | undefine
 export type AsyncAuthoringOptions = Omit<AsyncPreprocessOptions, 'image'> & { image?: AsyncImageResolver };
 
 type ImageOriginOptions = Pick<PreprocessOptions, 'sourceName' | 'configurations'>;
+type ImageAnswer = { data: ImageData; id?: string };
 
 function imageRequest(use: ImageUse, map?: SourceMap, options?: ImageOriginOptions): ImageRequest {
   const { line, column } = use.textLocation;
@@ -43,11 +47,13 @@ function captureInto(
 }
 
 function imageDiagnostic(error: unknown, use: ImageUse, location: SourceLocation | undefined, text?: string): Diagnostic {
-  const code = error instanceof InlineImageError ? error.unsupported ? 'text-unsupported' : 'image-decode' : 'image-load';
+  const code = error instanceof InlineImageError ? error.unsupported ? 'text-unsupported' : 'image-decode'
+    : error instanceof ArchiveError && error.unsupported ? 'text-unsupported' : 'image-load';
   const diagnostic: Diagnostic = {
     severity: 'error', code, path: use.path, textLocation: use.textLocation, location,
     message: error instanceof Error ? error.message : String(error),
-    hint: 'Supply a complete PNG, JPEG, GIF or static SVG within the image resource budget; use an explicit resolver for files/URLs.',
+    hint: error instanceof ArchiveError ? error.hint
+      : 'Supply a complete PNG, JPEG, GIF or static SVG within the image resource budget; use an explicit resolver for files/URLs.',
   };
   return text === undefined ? diagnostic : withSourceContext(diagnostic, sourceLines(text));
 }
@@ -60,22 +66,50 @@ function imageDiagnostic(error: unknown, use: ImageUse, location: SourceLocation
 export function captureSourceImages(
   compilation: TextCompilation, sourceText: string,
   options?: Pick<PreprocessOptions, 'image' | 'images' | 'sourceName' | 'configurations'>,
+  libraries?: LibrarySession,
 ): TextCompilation {
   if (!compilation.ok) return compilation;
   const { input, sourceMap, preprocessed } = compilation;
   const images: Images = Object.assign(Object.create(null), input.images ?? {});
-  const seen = new Set(Object.keys(images));
+  const provided = new Set(Object.keys(images));
+  const seen = new Set<string>();
+  const library = libraries?.hasLibraries ? libraries : undefined;
+  const choices = new Map<string, ImageAnswer | undefined>();
+  const external = new Map<string, ImageData | undefined>();
+  const rewrites: CapturedImageUse[] = [];
   const diagnostics: Diagnostic[] = [];
   let captured: Images | undefined;
   for (const use of diagramImageUses(input, { richOnly: true })) {
     const { source } = use.reference;
-    if (seen.has(source)) continue;
-    seen.add(source);
+    if (provided.has(source) || !library && seen.has(source)) continue;
+    if (!library) seen.add(source);
     const request = imageRequest(use, sourceMap, options);
     try {
-      const data = options?.images && Object.hasOwn(options.images, source) ? options.images[source]
-        : source.startsWith('data:') ? source : options?.image?.(request);
-      if (data !== undefined) captured = captureInto(images, request, data, sourceMap);
+      let key = source;
+      let data: ImageData | undefined = options?.images && Object.hasOwn(options.images, source) ? options.images[source]
+        : source.startsWith('data:') ? source : undefined;
+      if (data === undefined && library) {
+        // One written source can name different members depending on
+        // which physical library file supplied an expanded caption.
+        const lookup = JSON.stringify([source, request.from]);
+        if (!choices.has(lookup)) {
+          let answer: ImageAnswer | undefined = library.ownedImage(request);
+          if (!answer) {
+            if (!external.has(source)) external.set(source, options?.image?.(request));
+            const supplied = external.get(source);
+            answer = supplied === undefined ? library.importedImage(request) : { data: supplied };
+          }
+          choices.set(lookup, answer);
+        }
+        const answer = choices.get(lookup);
+        data = answer?.data;
+        if (answer?.id !== undefined) {
+          key = archiveImageKey(answer.id);
+          rewrites.push({ ...use, key });
+        }
+      } else if (data === undefined) data = options?.image?.(request);
+      if (data !== undefined && !Object.hasOwn(images, key))
+        captured = captureInto(images, { ...request, source: key }, data, sourceMap);
     } catch (error) {
       const root = options?.sourceName ?? '<input>';
       const file = request.location?.file ?? root;
@@ -87,7 +121,10 @@ export function captureSourceImages(
     ok: false, sourceMap, diagnostics: [...compilation.diagnostics, ...diagnostics],
     ...(preprocessed?.logs.length && { logs: preprocessed.logs }),
   };
-  if (captured) input.images = captured;
+  const rewritten = rewriteCapturedImageUses(input, rewrites, sourceMap);
+  if (captured) rewritten.images = captured;
+  transferAuthoring(input, rewritten);
+  compilation.input = rewritten;
   return compilation;
 }
 

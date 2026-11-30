@@ -1,5 +1,6 @@
 import { ArchiveError } from '../archive.js';
-import type { SourceLibrary } from './archive-library.js';
+import type { ImageRequest } from '../image-resources.js';
+import type { LibraryImage, SourceLibrary } from './archive-library.js';
 import { maxLibraries, maxLibraryBytes } from './library-resolvers.js';
 import type { IncludeRequest, IncludeSource } from './types.js';
 
@@ -46,5 +47,22 @@ export class LibrarySession {
       if (source) return source;
     }
     return undefined;
+  }
+
+  /** The containing archive resolves its paths before external loaders.
+   * The import search model follows PlantUML Preprocessing, “Building
+   * custom library [!import, !include]”. https://plantuml.com/preprocessing */
+  ownedImage(request: ImageRequest): LibraryImage | undefined {
+    const owner = request.from ? this.owners.get(request.from) : undefined;
+    return owner?.image?.(request);
+  }
+
+  importedImage(request: ImageRequest): LibraryImage | undefined {
+    const owner = request.from ? this.owners.get(request.from) : undefined;
+    for (const library of this.libraries.values()) {
+      if (library === owner) continue;
+      const image = library.image?.(request);
+      if (image) return image;
+    }
   }
 }

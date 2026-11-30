@@ -35,7 +35,7 @@ const codeControl: Readonly<Record<string, string>> = {
 };
 
 export function readInlineDisplay(
-  token: string, at: SourceLocation, quoted = false, mode: 'caption' | 'literal' | 'code' = 'caption',
+  token: string, at: SourceLocation, quoted = false, mode: 'caption' | 'literal' | 'code' | 'name' = 'caption',
 ): InlineDisplay {
   const raw = quoted ? token.slice(1, -1) : token;
   const location = { ...at, column: at.column + Number(quoted) };
@@ -49,7 +49,14 @@ export function readInlineDisplay(
     const control = alignmentControl[value];
     // PlantUML display alignment follows the final control in the
     // caption, including the rows already accumulated before it.
-    if (mode === 'code') value = codeControl[value] ?? value;
+    if (mode === 'name') {
+      const next = raw[index + 1];
+      if (value === '\\' && (next === '"' || next === '\\')) {
+        value = next;
+        index++;
+        column++;
+      }
+    } else if (mode === 'code') value = codeControl[value] ?? value;
     else if (mode === 'literal' && control) value = literalControl[value]!;
     else if (control) {
       alignment = { value: control, location: { ...location, column } };

@@ -7,7 +7,7 @@ import { spriteFootprint } from './sprites.js';
 import { imageFootprint, InlineImageError, type ImageReference } from './images.js';
 import type { SourceMap } from './text-source.js';
 
-interface Caption { text: string; path: string; format?: TextFormat }
+interface Caption { text: string; path: string; keys: readonly string[]; format?: TextFormat }
 
 export interface ImageUse {
   path: string;
@@ -30,39 +30,42 @@ const semanticFields = new Set([
   'description', 'implementationBinding', 'exportOptions', 'fonts', 'fontAliases', 'sprites', 'images', 'subdiagrams', 'tags',
 ]);
 
-function* captions(value: unknown, path = '', key = '', format?: TextFormat): Generator<Caption> {
+export function* diagramDisplayCaptions(value: unknown, keys: readonly string[] = [], key = '', format?: TextFormat): Generator<Caption> {
   if (typeof value === 'string') {
+    const path = keys.join('.');
     const associationEnd = /\.(?:source|target)EndLabels\.(?:primary|secondary)$/.test(path);
     const timingCaption = path.includes('.stateLabels.');
     const sectionRow = key === 'rows' && path.includes('.descriptionSections.');
     const memberType = key === 'type' && /\.(?:attributes|operations|sourceQualifiers|targetQualifiers)\./.test(path);
     if (associationEnd || timingCaption || sectionRow || memberType || scalarCaptions.has(key) || captionLists.has(key) ||
-        (key === 'format' && path.startsWith('events.'))) yield { text: value, path, format };
+        (key === 'format' && path.startsWith('events.'))) yield { text: value, path, keys, format };
     return;
   }
   if (Array.isArray(value)) {
-    for (const [index, child] of value.entries()) yield* captions(child, `${path}.${index}`, key, format);
+    for (const [index, child] of value.entries()) yield* diagramDisplayCaptions(child, [...keys, String(index)], key, format);
     return;
   }
   if (!value || typeof value !== 'object') return;
 
   if ('textFormat' in value && (value.textFormat === 'plain' || value.textFormat === 'creole')) format = value.textFormat;
   for (const [field, child] of Object.entries(value)) {
-    const nested = path ? `${path}.${field}` : field;
-    if (field === 'type' && /\.(?:attributes|operations|sourceQualifiers|targetQualifiers)\.[0-9]+$/.test(path)) {
-      yield* captions(child, nested, field, format);
-      continue;
-    }
-    if (semanticFields.has(field)) continue;
+    const memberType = field === 'type' && /^(?:attributes|operations|sourceQualifiers|targetQualifiers)$/.test(keys.at(-2) ?? '');
+    if (semanticFields.has(field) && !memberType && key !== 'stateLabels') continue;
     if (field === 'templateParameters' && 'templateCaption' in value && typeof value.templateCaption === 'string') continue;
-    yield* captions(child, nested, field, format);
+    const nested = [...keys, field];
+    if (field === 'states' && Array.isArray(child) && 'stateLabels' in value && value.stateLabels && typeof value.stateLabels === 'object') {
+      for (const [index, state] of child.entries()) {
+        if (typeof state !== 'string' || !Object.hasOwn(value.stateLabels, state))
+          yield* diagramDisplayCaptions(state, [...nested, String(index)], field, format);
+      }
+    } else yield* diagramDisplayCaptions(child, nested, field, format);
   }
 }
 
 /** Compact source chooses Creole from display spans only. Canonical JSON
  * retains its explicit format independently of any markup in identities. */
 export function selectsCreole(input: unknown): boolean {
-  for (const caption of captions(input)) {
+  for (const caption of diagramDisplayCaptions(input)) {
     if (caption.format === 'plain') continue;
     try {
       const blockScope = !caption.path.endsWith('.guard') && !caption.path.endsWith('.format');
@@ -103,7 +106,7 @@ function* captionRuns(caption: RichText | RichDocument): Generator<RichRun> {
  * PlantUML Creole, "Escape character" and "Code", https://plantuml.com/creole */
 export function diagramImageUses(input: unknown, options: { richOnly?: boolean } = {}): ImageUse[] {
   const uses: ImageUse[] = [];
-  for (const { text, path, format } of captions(input)) {
+  for (const { text, path, format } of diagramDisplayCaptions(input)) {
     if (options.richOnly && format !== 'creole') continue;
     const normalized = text.replace(/\r\n?/g, '\n');
     try {
@@ -137,7 +140,7 @@ function captionImageDiagnostic(diagram: Diagram, path: string, reference: NonNu
 
 export function displayFontOccurrences(input: unknown, knownFont?: RichTextContext['knownFont']) {
   const references: { name: string; path: string; textLocation: ReturnType<typeof captionLocation> }[] = [];
-  for (const { text, path, format } of captions(input)) {
+  for (const { text, path, format } of diagramDisplayCaptions(input)) {
     if (format !== 'creole') continue;
     const inline = path.endsWith('.format');
     const value = inline ? text : text.replace(/\r\n?/g, '\n');
@@ -166,7 +169,7 @@ export function richDisplayDiagnostics(diagram: Diagram): Diagnostic[] {
         'Supply a captured family or a portable alias for the requested font.');
     }
   };
-  for (const { text, path, format } of captions(diagram)) {
+  for (const { text, path, format } of diagramDisplayCaptions(diagram)) {
     if (format !== 'creole') continue;
     const inline = path.endsWith('.format');
     const payload = inline ? text : text.replace(/\r\n?/g, '\n');

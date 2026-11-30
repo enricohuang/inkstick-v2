@@ -1,17 +1,11 @@
 import { posix } from 'node:path';
 import { ArchiveError, archiveLimits, ZipArchiveReader } from '../archive.js';
-import type { SourceLocation } from '../diagnostics.js';
+import type { ImageData, ImageRequest } from '../image-resources.js';
 import type { IncludeResolver } from './types.js';
-
-interface ImageRequest {
-  source: string;
-  from?: string;
-  location?: SourceLocation;
-}
 
 export interface LibraryImage {
   readonly id: string;
-  readonly data: Uint8Array;
+  readonly data: ImageData;
 }
 
 /** A byte-backed source library searches explicitly supplied resources. */

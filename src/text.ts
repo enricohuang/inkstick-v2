@@ -114,8 +114,9 @@ export function compileText(source: string, options?: PreprocessOptions): TextCo
     return captureSourceImages(lowerText(source, ready, undefined, options), source, options);
   const input = readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length);
   const settings = { ...options, configurations: ready.transport.configurations };
-  const expanded = preprocessInSession(input, settings, new LibrarySession(), readerRows);
-  return captureSourceImages(lowerText(source, ready, expanded, settings), source, settings);
+  const libraries = new LibrarySession();
+  const expanded = preprocessInSession(input, settings, libraries, readerRows);
+  return captureSourceImages(lowerText(source, ready, expanded, settings), source, settings, libraries);
 }
 
 export async function compileTextAsync(source: string, options?: AsyncAuthoringOptions): Promise<TextCompilation> {
