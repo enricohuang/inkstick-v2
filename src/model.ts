@@ -181,7 +181,7 @@ export const NodeSchema = z.strictObject({
   link: HyperlinkSchema.optional(),
   abstract: z.boolean().optional(),
   interfaceNotation: z.literal('circle').optional(),
-  classifierSymbol: z.literal('circle').optional(),
+  classifierSymbol: z.enum(classifierSymbols).optional(),
   classifierNotation: z.enum(classifierNotations).optional(),
   spot: z.lazy(() => SpotSchema).optional(),
   spotStyle: z.lazy(() => SpotStyleSchema).optional(),

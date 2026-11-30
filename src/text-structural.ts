@@ -82,7 +82,7 @@ function boxStencilName(name: string | undefined): BoxStencilName | undefined {
   return name && boxStencils.has(name) ? name as BoxStencilName : undefined;
 }
 const extraClassifierNames = classifierNotations.filter(notation => notation !== 'entity');
-const elementNames = ['class', 'object', 'package', 'interface', 'circle', 'enum', 'datatype', 'component', 'artifact', 'state',
+const elementNames = ['class', 'object', 'package', 'interface', 'circle', 'diamond', 'enum', 'datatype', 'component', 'artifact', 'state',
   ...boxStencilNames, ...extraClassifierNames].join('|');
 const sourceClassifierNotation = (name: string | undefined): ClassifierNotation | undefined =>
   name && Object.hasOwn(classifierNotationDefinitions, name) ? name as ClassifierNotation : undefined;
@@ -280,13 +280,14 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   // PlantUML Deployment “Appendix: Test of stereotype with style on all element”.
   // https://plantuml.com/deployment-diagram
   const stencil = isSequenceStencil(boxStencilName(kind));
-  const labels = stencil || sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype'].includes(kind)
+  const labels = stencil || sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype', 'diamond'].includes(kind)
     ? readClassifierLabels(metadata.text, annotationsEnd, kind === 'object' || stencil && kind !== 'entity') : undefined;
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? annotationsEnd;
-  const clauses = readClassifierClauses(metadata.text, end, clauseSeparator);
+  const ignoredDiamondPaint = kind === 'diamond' ? /^\s*#\S+(?:\s+##\S+)?/.exec(metadata.text.slice(end))?.[0] : undefined;
+  const clauses = readClassifierClauses(metadata.text, end + (ignoredDiamondPaint?.length ?? 0), clauseSeparator);
   if ('issue' in clauses) return { issue: clauses.issue };
-  if (clauses.targets.length && !classifier) return { issue: {
+  if (clauses.targets.length && !classifier && kind !== 'diamond' && kind !== 'circle') return { issue: {
     offset: clauses.targets[0]!.clauseAt, message: 'This declaration cannot author an extends or implements clause.',
     hint: 'Use a classifier declaration or connect the intended elements with their explicit relationship.',
   } };
@@ -312,7 +313,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label, rawLabel, labelColumn, labels, tags: metadata.tags, template, clauses: clauses.targets,
+    label, rawLabel, labelColumn, labels, tags: metadata.tags, template, clauses: clauses.targets, ignoredDiamondPaint,
   };
 }
 
@@ -477,6 +478,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let interfaceBody = false;
   let body = false;
   let classArrow = false;
+  let diamondDeclared = false;
   let sheetOrientation = false;
   let dottedLinks = false;
   let configured: ConfiguredNamespaceConnection | undefined;
@@ -519,6 +521,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       continue;
     }
     if (/^allow_?mixing$/i.test(value)) mixing = true;
+    if (/^(?:diamond(?:\s|$)|<>)/i.test(value)) diamondDeclared = true;
     if (namespacePrefix.test(value)) {
       namespaceScope = true;
       packages = true;
@@ -691,7 +694,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // PlantUML Object Diagram, “Display JSON Data” https://plantuml.com/object-diagram
     return joinsImplicitClassifier || interfaceOnly || classArrow || hasJsonArray ? 'class' : 'object';
   }
-  if (mapClauses) return 'class';
+  if (mapClauses || diamondDeclared) return 'class';
   if (object && !mixing) return circleDeclared ? 'class' : 'object';
   if (namespaceScope && dottedLinks) return 'class';
   if (namespaceScope && (deployment || component || useCase || actor || participantStencil || entityParticipant)) return 'class';
@@ -1075,7 +1078,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     scope = enclosing;
     return id;
   };
-  const kindOf = (keyword: string): NodeKind => keyword.toLowerCase() === 'enum' ? 'enumeration' : keyword.toLowerCase() as NodeKind;
+  const kindOf = (keyword: string): NodeKind => {
+    const name = keyword.toLowerCase();
+    return name === 'enum' ? 'enumeration' : name === 'diamond' ? 'association' : name as NodeKind;
+  };
   const stateVertex = (kind: 'initial' | 'final'): string => {
     const key = `${scope.at(-1)?.index ?? 'root'}:${kind}`;
     const previous = stateVertices.get(key);
@@ -1800,6 +1806,31 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
+    // PlantUML Class, Association diamonds. The short form only names
+    // the symbol. The long declaration shares aliases and clauses with
+    // ordinary Class declarations. UML 2.5.1 §11.5.4 separates the
+    // n-ary Association diamond from a classifier member compartment.
+    // https://plantuml.com/class-diagram
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    if (/^<>(?:\s|$)/.test(value) && type === 'class') {
+      const shorthand = /^<>\s+([A-Za-z_][\w-]*)$/d.exec(value);
+      const offset = shorthand?.indices?.[1]?.[0] ?? value.match(/^<>\s*/)?.[0].length ?? 2;
+      const at = { ...location, column: location.column + offset };
+      if (!shorthand) return fail('The <> shorthand accepts a stable name only.',
+        'Write <> Name, or use diamond Name for aliases and inheritance clauses.', { location: at });
+      const rawName = shorthand[1]!;
+      const id = scopedDeclarationId(rawName, rawName);
+      const prior = ids.get(id);
+      if (prior !== undefined && nodes[prior]!.classifierSymbol !== 'diamond')
+        return redeclaration(id, nodes[prior]!.kind, at);
+      const declared = declare('association', id, false, undefined, undefined, offset);
+      if ('issue' in declared) return failMember(declared);
+      nodes[declared.index]!.classifierSymbol = 'diamond';
+      if (id !== rawName) retainScopedName(declared.index, rawName, at);
+      sourceMap[`nodes.${declared.index}.classifierSymbol`] = location;
+      continue;
+    }
+
     const visualScopeReader = type === 'class' || type === 'object' || type === 'package' && !hasHeader;
     const useCase = visualScopeReader || descriptionDiagram ? readUseCaseDeclaration(value) : undefined;
     const typedDescriptionActor = type === 'deployment' && useCase?.kind === 'actor';
@@ -1951,6 +1982,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const classifierNotation = classifierNotationReader ? sourceClassifierNotation(keyword) : undefined;
     const box = classifierNotation ? undefined : boxStencilName(keyword);
     const circleDeclaration = /^circle\s/i.test(value);
+    const diamondDeclaration = /^diamond\s/i.test(value);
     const stateFrame = type === 'state' && box === 'frame';
     // PlantUML Deployment, “Declaring element” and “Packages and nested
     // elements”. A Package declared in this description reader keeps its
@@ -1967,7 +1999,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const nativeObjectName = classRows && keyword === 'object';
     const declaration = box === 'entity' && !sharedPeopleDescription ? undefined
       : structuralDeclaration(value, nativeClassNames || nativeObjectName || elementUrl !== undefined || visualStencil || box !== undefined ||
-        classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration,
+        classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || diamondDeclaration,
         namespaceSeparator !== '.', classRows && namespaceSeparator !== '::', namespaceSeparator);
     if (declaration?.issue) {
       const { issue } = declaration;
@@ -1991,6 +2023,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (earlier) {
         const at = { ...location, column: location.column + nameColumn - (declaration.quotedIdentity ? 1 : 0) };
         if (earlier.objectNotation === 'json') return redeclaration(id, 'json', at);
+        if (diamondDeclaration !== (earlier.classifierSymbol === 'diamond'))
+          return redeclaration(id, earlier.kind, at);
         // PlantUML Class “Declarative element”. A declaration can
         // reopen its own box. Class, Interface and the compatible
         // notations can change presentation at the same source identity.
@@ -2012,7 +2046,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         : visualStencil && (kind === 'component' || kind === 'artifact') ? kind : undefined);
       // The long circle spelling shares the named classifier glyph used
       // by (). Its caption may have an alias, and it has no member body.
-      if (circleDeclaration && tail !== undefined && tail !== '}') return fail(
+      if ((circleDeclaration || diamondDeclaration) && tail !== undefined && tail !== '}') return fail(
         'Compact circles and association diamonds do not open multiline bodies.',
         'Use an ordinary classifier box for members; an inline empty {} is accepted on the long declarations.',
         { location: braceLocation(tail) });
@@ -2092,6 +2126,17 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         nodes[index]!.descriptionShape = stencil;
         sourceMap[`nodes.${index}.descriptionShape`] = location;
       }
+      if (diamondDeclaration) {
+        nodes[index]!.classifierSymbol = 'diamond';
+        sourceMap[`nodes.${index}.classifierSymbol`] = location;
+        if (labels?.groups.length || labels?.spot || declaration.ignoredDiamondPaint) {
+          diagnostics.push(withSourceContext({
+            severity: 'warning', code: 'text-notation-noop', path: '$', location,
+            message: 'Inline stereotype, spot and paint decorations have no native effect on association diamonds.',
+            hint: 'Apply a diamond or root stylesheet rule for diamond paint.',
+          }, lines));
+        }
+      }
       if (circleDeclaration && !descriptionCircle) {
         nodes[index]!.classifierSymbol = 'circle';
         if (kind === 'interface') nodes[index]!.interfaceNotation = 'circle';
@@ -2139,7 +2184,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           if (offset !== undefined) sourceMap[`nodes.${index}.tags.${indexInNode}`] = { ...location, column: location.column + offset };
         }
       }
-      if (labels && (labels.groups.length || labels.spot)) {
+      if (!diamondDeclaration && labels && (labels.groups.length || labels.spot)) {
         const node = nodes[index]!;
         classifierLabels.set(node, { labels, location });
         applyClassifierLabels(node, index, labels, location, sourceMap);

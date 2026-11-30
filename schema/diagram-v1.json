@@ -555,7 +555,10 @@
               },
               "classifierSymbol": {
                 "type": "string",
-                "const": "circle"
+                "enum": [
+                  "circle",
+                  "diamond"
+                ]
               },
               "classifierNotation": {
                 "type": "string",

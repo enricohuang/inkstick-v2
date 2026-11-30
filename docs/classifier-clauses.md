@@ -62,3 +62,20 @@ Run `npm run examples -- source-map-inheritance-clauses` for the
 [dispatch panel](../examples/source-map-inheritance-clauses.ink).
 [PlantUML Map notation](https://plantuml.com/object-diagram#map-table-or-associative-array) ·
 [OMG UML 2.5.1 §§7.7.3.4 and 9.2.3.2](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Use a clause on an Association diamond
+
+Write `diamond Name` or `diamond "Display name" as ID` to declare a
+compact Association symbol. An alias or display name preserves identity.
+The diamond stays unlabeled in the drawing. The short `<> Name` form
+accepts a stable name by itself. Declare the diamond before linking to it.
+
+The long declaration supports `extends` and `implements`. The latter
+produces a generic Realization. The diamond has no member body.
+In JavaScript, `.classifierSymbol('diamond', 'Junction')` creates the
+same kind of canonical node.
+
+Run `npm run examples -- source-association-diamond` for the
+[dispatch junction](../examples/source-association-diamond.ink).
+[PlantUML Class Diagram](https://plantuml.com/class-diagram) ·
+[OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)

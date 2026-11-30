@@ -252,9 +252,16 @@ export function validateModel(input: unknown): ValidationResult {
       add('interface-circle-owner', `nodes.${index}.interfaceNotation`, 'Circle classifier notation requires an interface in a class or mixed object view.',
         'Use an interface node in a class diagram; component views have provided/required interface nodes.');
     }
-    if (node.classifierSymbol && !(node.kind === 'provided-interface' || node.kind === 'interface' && node.interfaceNotation === 'circle')) {
+    const ownsSymbol = node.classifierSymbol === 'diamond' ? node.kind === 'association'
+      : node.kind === 'provided-interface' || node.kind === 'interface' && node.interfaceNotation === 'circle';
+    if (node.classifierSymbol && (!ownsSymbol || node.classifierNotation)) {
       add('classifier-symbol-owner', `nodes.${index}.classifierSymbol`, 'Named circles require a compact interface; diamonds require an association node.',
         'Use classifierSymbol(circle/diamond) in a class view; component circles use provided-interface nodes.');
+    }
+    if (node.kind === 'association' && (node.attributes.length || node.operations.length || node.body.length ||
+      node.memberCompartments || node.constraints.length)) {
+      add('association-symbol-body', `nodes.${index}`, 'Association junctions have no displayed member or constraint compartments.',
+        'Use a separate association-class box for members, or attach a Comment to the junction.');
     }
     for (const compartment of ['attributes', 'operations'] as const) {
       for (const [memberIndex, member] of node[compartment].entries()) {

@@ -8,6 +8,7 @@ import {
   type TimingDiagram, type TimingInput, type TimingPoint, type Visibility, type ViewRuleSchema,
 } from './model.js';
 import { classifierNotationDefinitions, type ClassifierNotation } from './classifier-notations.js';
+import type { ClassifierSymbol } from './classifier-symbols.js';
 import { defaultRelation } from './registry.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { jsonData } from './json-data.js';
@@ -71,6 +72,23 @@ export class GraphBuilder {
 
   json(id: string, label = id, value: unknown = null, options: NodeOptions = {}): this {
     return this.object(id, label, { ...options, objectNotation: 'json', jsonData: jsonData(value) });
+  }
+
+  association(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('association', id, label, options);
+  }
+
+  associationClass(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('association-class', id, label, options);
+  }
+
+  bindAssociationClass(classifier: string, association: string): this {
+    return this.connect(classifier, association, 'association-class-binding');
+  }
+
+  classifierSymbol(symbol: ClassifierSymbol, id: string, label = id, options: NodeOptions = {}): this {
+    if (symbol === 'circle') return this.interface(id, label, { ...options, interfaceNotation: 'circle', classifierSymbol: symbol });
+    return this.association(id, label, { ...options, classifierSymbol: symbol });
   }
 
   interface(id: string, label = id, options: NodeOptions = {}): this {
