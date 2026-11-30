@@ -127,7 +127,8 @@ with `attachment.member`. A relationship can select a displayed row with
 
 Use `class Ledger<Key, Value>` for a displayed generic signature. Canonical
 inputs keep the labels in `templateParameters` and original punctuation in
-`templateCaption` when needed. [Generic classifier captions](generic-classifier-captions.md)
+`templateCaption` when needed. Use `skinparam genericDisplay old` for
+inline signatures. [Generic classifier captions](generic-classifier-captions.md)
 
 Add `<<Tracked>><<Custody record>>` after a classifier name or alias to
 display two stereotype labels in that order. One ordinary label uses `stereotype`

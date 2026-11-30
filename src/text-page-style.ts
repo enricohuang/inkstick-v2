@@ -17,7 +17,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -42,7 +42,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome|sequenceparticipant)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|sequenceparticipant)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -211,6 +211,7 @@ export class TextPageStyles {
   private readonly linkOptions: HyperlinkOptions = {};
   private theme?: string;
   private colorMode?: ColorMode;
+  private genericDisplay?: { value: NonNullable<GraphDiagram['templateDisplay']>; at: SourceLocation };
   private participantUnderline?: { enabled: boolean; location: SourceLocation };
   private stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
   private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
@@ -703,6 +704,10 @@ export class TextPageStyles {
       this.assignParticipantUnderline(value, valueLocation, qualified);
       return true;
     }
+    if (key.endsWith('genericdisplay')) {
+      this.assignGenericDisplay(value, valueLocation, key !== 'genericdisplay' || qualified);
+      return true;
+    }
     if (key.endsWith('monochrome')) {
       if (key !== 'monochrome' || qualified) {
         this.warning('Qualified monochrome has no native paint effect.', location,
@@ -753,6 +758,21 @@ export class TextPageStyles {
       return this.border.readGlobalProperty(key, value, valueLocation, qualified);
     }
     return true;
+  }
+
+  /** PlantUML Class, “Use generics”. The final global skin parameter
+   * chooses the presentation for every earlier classifier as well.
+   * https://plantuml.com/class-diagram */
+  private assignGenericDisplay(value: string, at: SourceLocation, qualified: boolean): void {
+    const hint = 'Use unqualified skinparam genericDisplay old or new.';
+    if (qualified) {
+      this.warning('Qualified GenericDisplay has no native effect.', at, hint);
+      return;
+    }
+    const setting = value.toLowerCase();
+    this.genericDisplay = { value: setting === 'old' ? 'inline' : 'box', at };
+    if (setting !== 'old' && setting !== 'new')
+      this.warning('This GenericDisplay value selects the native boxed fallback.', at, 'Use old or new without quotes or extra words.');
   }
 
   /** PlantUML Sequence, “Skinparam”, demonstrates sequenceParticipant
@@ -984,6 +1004,8 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (!role && property[1]!.toLowerCase() === 'minclasswidth') {
         this.assignMinimumWidth(value,at,group.stereotype ?? property[2],Boolean(group.prefix));
+      } else if (property[1]!.toLowerCase() === 'genericdisplay') {
+        this.assignGenericDisplay(value, at, Boolean(name || group.prefix || group.stereotype || property[2]));
       } else if (!role && property[1]!.toLowerCase() === 'sameclasswidth') {
         this.uniformWidth.add(value,at,Boolean(group.prefix || group.stereotype || property[2]));
       } else if (!role && isGraphSpacing(key)) {
@@ -1029,6 +1051,7 @@ export class TextPageStyles {
     theme?: string; colorMode?: ColorMode; styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
     stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
     layoutOptions?: GraphLayoutOptions;
+    templateDisplay?: GraphDiagram['templateDisplay'];
   } {
     const border = this.border.finish();
     this.error = this.border.error;
@@ -1041,6 +1064,12 @@ export class TextPageStyles {
       ...(engine && {engine}), ...(uniformClassifierWidth !== undefined && {uniformClassifierWidth}),
     } : spacing.options;
     const layoutTrace = this.layoutTrace.finish(structural,engine,this.lines,this.map,this.diagnostics);
+    const genericDisplay = graphTypes.includes(type as typeof graphTypes[number]) ? this.genericDisplay : undefined;
+    if (this.genericDisplay) {
+      this.map.templateDisplay = this.genericDisplay.at;
+      if (!genericDisplay) this.warning('GenericDisplay has no native effect in this diagram family.', this.genericDisplay.at,
+        'Use this property with classifier template signatures.');
+    }
     this.error ??= spacing.error;
     if (type !== 'sequence' && this.participantUnderline) {
       this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
@@ -1092,6 +1121,7 @@ export class TextPageStyles {
       ...(this.stereotypeDelimiters && { stereotypeDelimiters: this.stereotypeDelimiters }),
       ...(this.messageLabelSpan && { messageLabelSpan: this.messageLabelSpan }),
       ...(layoutOptions && { layoutOptions }),
+      ...(genericDisplay && { templateDisplay: genericDisplay.value }),
     };
   }
 
@@ -1183,6 +1213,11 @@ export class TextPageStyles {
     if (field === 'monochrome') {
       this.warning('CSS Monochrome has no native paint effect.', { ...location, column: declarationColumn },
         'Use the global skinparam monochrome true, reverse or false.');
+      return;
+    }
+    if (field === 'genericdisplay') {
+      this.warning('CSS GenericDisplay has no native effect.', { ...location, column: declarationColumn },
+        'Use unqualified skinparam genericDisplay old or new.');
       return;
     }
     if (responseCaptionKey.test(field)) {

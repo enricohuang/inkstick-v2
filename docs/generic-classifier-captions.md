@@ -29,6 +29,16 @@ own display behavior.
 Run `npm run examples -- source-quoted-classifier-templates` for the
 [aliased index and ledger](../examples/source-quoted-classifier-templates.ink).
 
+Use `skinparam genericDisplay old` to put signatures in the heading.
+Use `new` or the default to display a dashed corner box. The last
+unqualified setting applies to the entire sheet. A named skinparam scope,
+stereotype qualifier, or CSS property produces a located warning.
+An unknown setting selects the boxed display and produces a warning.
+
+The diagram's `templateDisplay` field sets the default, and a classifier's
+own value can override it. Run `npm run examples -- source-generic-display`
+for the [inline view](../examples/source-generic-display.ink).
+
 Run `npm run examples -- source-classifier-templates` for the
 [source example](../examples/source-classifier-templates.ink).
 [UML 2.5.1 §7.3.4](https://www.omg.org/spec/UML/2.5.1/PDF) ·
