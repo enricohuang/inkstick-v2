@@ -8,9 +8,11 @@ type AuthoredDiagram<Input> = Input extends DiagramInput
   ? Omit<Input, 'umlVersion' | 'theme'> & { umlVersion?: string; theme?: string }
   : never;
 export type TextDiagramInput = AuthoredDiagram<DiagramInput>;
-export type TextCompilation =
+export const sourceCommandOrigin = Symbol('sourceCommandOrigin');
+export type TextCompilation = (
   | { ok: true; input: TextDiagramInput; sourceMap: SourceMap; diagnostics: Diagnostic[]; preprocessed?: PreprocessedSource; sourceStyleFamily: DiagramType }
-  | { ok: false; diagnostics: Diagnostic[]; sourceMap?: SourceMap; logs?: SourceLog[]; preprocessed?: PreprocessedSource };
+  | { ok: false; diagnostics: Diagnostic[]; sourceMap?: SourceMap; logs?: SourceLog[]; preprocessed?: PreprocessedSource }
+) & { [sourceCommandOrigin]?: true };
 
 export function sourceLines(source: string): string[] {
   return source.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);

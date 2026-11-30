@@ -1,28 +1,20 @@
 import { withSourceContext, type Diagnostic } from './diagnostics.js';
 import { openIconicNames } from './open-iconic.js';
-import { sourceEnvelopeMarker } from './source-wrappers.js';
+import { sourceCatalogStatements } from './text-catalog-statements.js';
 import { isSequenceConversationLine } from './text-sequence.js';
-import type { TextCompilation } from './text-source.js';
-
-function* statements(lines: readonly string[]) {
-  for (const [index, raw] of lines.entries()) {
-    const text = raw.trim();
-    if (!text || text.startsWith("'") || sourceEnvelopeMarker(text)) continue;
-    yield { text, location: { line: index + 1, column: raw.length - raw.trimStart().length + 1 } };
-  }
-}
+import { sourceCommandOrigin, type TextCompilation } from './text-source.js';
 
 /** PlantUML Creole, “OpenIconic”, exposes listopeniconic for a standalone
  * specimen page. Use ordinary caption fields so the diagram can be
  * replayed and exported from its canonical model.
  * https://plantuml.com/creole */
 export function compileOpenIconicCatalog(lines: readonly string[]): TextCompilation | undefined {
-  const input = statements(lines);
+  const input = sourceCatalogStatements(lines);
   const command = input.next().value;
   const token = command?.text.match(/^listopeniconic(?=\s|$)/i)?.[0];
   if (!command || !token || isSequenceConversationLine(command.text)) return;
   const extra = input.next().value;
-  if (extra) return { ok: false, sourceMap: {}, diagnostics: [withSourceContext({
+  if (extra) return { ok: false, sourceMap: { $: { line: 1, column: 1 } }, diagnostics: [withSourceContext({
     severity: 'error', code: 'text-syntax', path: '$', location: extra.location,
     message: 'The icon catalog requires a standalone document.',
     hint: 'Put listopeniconic and UML content in separate @startuml documents.',
@@ -40,7 +32,7 @@ export function compileOpenIconicCatalog(lines: readonly string[]): TextCompilat
     hint: 'Use listopeniconic alone; inspect openIconicNames for programmatic selection.',
   }];
   return {
-    ok: true, sourceStyleFamily: 'sequence',
+    ok: true, sourceStyleFamily: 'sequence', [sourceCommandOrigin]: true,
     input: {
       version: 1, type: 'sequence', participants: [], events: [], textFormat: 'creole',
       title: `Open Iconic · ${openIconicNames.length} icons`,

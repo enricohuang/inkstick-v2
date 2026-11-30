@@ -297,6 +297,16 @@ inkstick render examples/emoji-palette.json --no-metadata -o indicators.html
 
 [EPS](eps-export.md) · [LaTeX](latex-export.md) · [Visio XML](vdx-export.md) · [HTML catalogs](html-catalogs.md)
 
+Use `emoji 26` as a standalone compact source to draw a specimen table.
+The argument selects a case-insensitive prefix from `emojiCatalog`.
+Omit it to use `26`. An empty match produces a located warning.
+
+```sh
+npm run examples -- source-emoji-catalog
+```
+
+[Emoji specimen source](../examples/source-emoji-catalog.ink) · [PlantUML Creole, Emoji](https://plantuml.com/creole)
+
 ## Render marked captions
 
 ```sh

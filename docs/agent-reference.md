@@ -2320,6 +2320,11 @@ references and kinds. See [inline display syntax](rich-text.md).
 Compact source detects Creole markers on display captions. Resolve
 `text-syntax` and `text-unsupported` diagnostics at the marked token.
 
+Use `<:smile:>` for an attributed emoji in a Creole caption. Put
+`emoji 26` on its own in a compact source document to draw a specimen
+table for that prefix. Use `emojiCatalog` to inspect choices in the SDK.
+[Emoji specimens and export notices](rich-text.md#inspect-the-emoji-catalog)
+
 Group Sequence messages with `alt`, `opt`, `loop`, `par`, `break` or
 `critical`. Add the first guard after the opener, use `else` for the next
 operand and close each nested fragment with `end`. Extra regions in an

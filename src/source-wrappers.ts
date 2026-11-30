@@ -1,6 +1,6 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { PhysicalLine } from './preprocess/source.js';
-import { sourceLines, type SourceMap, type TextCompilation } from './text-source.js';
+import { sourceCommandOrigin, sourceLines, type SourceMap, type TextCompilation } from './text-source.js';
 
 interface SourceEnvelope {
   source: string;
@@ -268,7 +268,10 @@ export function locateSourceEnvelope(
     ...(row.location && { location: position(row.location) }),
     ...(row.endLocation && { endLocation: position(row.endLocation) }),
   }, lines));
-  const sourceMap: SourceMap = { $: document.start };
+  // A standalone specimen starts at its command. Ordinary UML document
+  // roots point to their envelope, which may carry names and identifiers.
+  const localRoot = compiled[sourceCommandOrigin] && compiled.sourceMap?.$;
+  const sourceMap: SourceMap = { $: localRoot ? position(localRoot) : document.start };
   for (const [path, local] of Object.entries(compiled.sourceMap ?? {})) if (path !== '$') sourceMap[path] = position(local);
   return { diagnostics, sourceMap };
 }

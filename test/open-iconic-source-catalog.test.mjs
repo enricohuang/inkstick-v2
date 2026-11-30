@@ -10,6 +10,7 @@ test('a standalone Open Iconic listing lowers to one attributed canonical table'
   const names = [...result.input.legend.text.matchAll(/<&([^>]+)>/g)].map(match => match[1]);
   assert.deepEqual(names, openIconicNames);
   assert.equal(result.input.legend.text.split('\n').length, 28);
+  assert.deepEqual(result.sourceMap.$, { line: 2, column: 3 });
   assert.deepEqual(result.sourceMap['legend.text'], { line: 2, column: 3 });
 });
 
