@@ -7,9 +7,9 @@ import type { RelationshipNameMetrics } from './relationship-labels.js';
 import type { GraphLayout, PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT } from './text.js';
 import { fitWorkflowEnds } from './workflow.js';
-import { placeOutgoingLabels } from './outgoing-labels.js';
+import { placeWorkflowCaptions } from './outgoing-labels.js';
 
-export type SwimlaneMeasurement = Pick<PlacedNode, 'node' | 'width' | 'height' | 'header' | 'headerHeight' | 'compartments' | 'outgoingFootprint'>;
+export type SwimlaneMeasurement = Pick<PlacedNode, 'node' | 'width' | 'height' | 'header' | 'headerHeight' | 'compartments' | 'workflowCaptionFootprint'>;
 type Route = {
   index: number;
   edge: GraphDiagram['edges'][number];
@@ -225,7 +225,7 @@ export function placeSwimlanes(
     }
   }
   const nodes = measurements.map(cell => placed.get(cell.node.id)!);
-  const annotations = placeOutgoingLabels(nodes, edges);
+  const annotations = placeWorkflowCaptions(nodes, edges);
   fitWorkflowEnds(nodes, edges);
   const end = xy(origin + flowSpan + padding, crossCursor + outer * 20 + padding);
   for (const edge of edges) for (const label of edge.labels) {

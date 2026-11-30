@@ -19,5 +19,17 @@ stop
 Run `npm run examples -- source-workflow-fork` for the
 [complete example](../examples/source-workflow-fork.ink).
 
-[PlantUML Activity parallel processing](https://plantuml.com/activity-diagram-beta#parallel-processing)
+## Specifications
+
+Append a braced specification to a closer, such as
+`end fork {both records are approved}`. JSON stores these captions in
+the control node's `constraints` array. Both renderers measure the ink
+beside the node and route the incident flows to the actual bar.
+
+Run `npm run examples -- source-workflow-join-specification` for the
+[join specification example](../examples/source-workflow-join-specification.ink).
+
+[OMG UML 2.5.1 §§15.3.3.4 and 15.3.4.2 Join Nodes and their notation](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+[PlantUML Activity parallel processing](https://plantuml.com/activity-diagram-beta#7452578bfebedd2d)
 · [OMG UML 2.5.1 §§15.3.3.3–15.3.3.5 Fork, Join and Merge Nodes](https://www.omg.org/spec/UML/2.5.1/PDF)

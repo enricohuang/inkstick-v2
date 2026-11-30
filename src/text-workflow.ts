@@ -27,7 +27,7 @@ const activityBoundaries = { start: 'initial', stop: 'final', end: 'flow-final' 
 const backwardHead = /^backward\s*:/i;
 const forkHead = /^fork$/i;
 const forkAgain = /^fork again$/i;
-const forkClose = /^end\s*(fork|merge)$/i;
+const forkClose = /^end\s*(fork|merge)(?:\s+\{([^{}]+)\})?$/id;
 const forkCloseHead = /^end\s*(?:fork|merge)(?=\s|;|$)/i;
 const directions = new Map<string, Direction>([
   ['left to right direction', 'right'], ['right to left direction', 'left'],
@@ -242,15 +242,21 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
 
   const mergeKind = type === 'activity' ? 'merge' : 'decision';
 
-  const finishFork = (frame: WorkflowFork, closeAsMerge: boolean, location: SourceLocation) => {
+  const finishFork = (frame: WorkflowFork, closeAsMerge: boolean, location: SourceLocation, specification?: InlineDisplay) => {
     // UML 2.5.1 §§15.3.3.3–15.3.3.5 distinguish the Fork, Join and
     // Merge. PlantUML “Parallel processing” chooses the closing kind.
     // Carry only live tails into the chosen control node.
     // https://www.omg.org/spec/UML/2.5.1/PDF
-    // https://plantuml.com/activity-diagram-beta#parallel-processing
+    // https://plantuml.com/activity-diagram-beta#7452578bfebedd2d
     parkWorkflowArm(frame);
     tails = frame.branches;
-    if (tails.length) append(closeAsMerge ? mergeKind : 'join', '', location);
+    if (tails.length) {
+      append(closeAsMerge ? mergeKind : 'join', '', location);
+      if (specification) {
+        nodes[nodes.length - 1]!.constraints = [specification.text];
+        mapInlineDisplayOrigins(sourceMap, `nodes.${nodes.length - 1}.constraints.0`, specification);
+      }
+    }
   };
 
 
@@ -443,7 +449,12 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         tails = [{ id: frame.fork }];
       } else {
         frames.pop();
-        finishFork(frame, closingFork![1]!.toLowerCase() === 'merge', location);
+        const raw = closingFork![2];
+        const offset = closingFork!.indices![2]?.[0] ?? 0;
+        const specification = raw === undefined ? undefined : readInlineDisplay(raw.trim(), {
+          ...location, column: location.column + offset + raw.length - raw.trimStart().length,
+        });
+        finishFork(frame, closingFork![1]!.toLowerCase() === 'merge', location, specification);
       }
       continue;
     }

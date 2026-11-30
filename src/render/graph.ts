@@ -79,7 +79,7 @@ import { placeStateBoundaries, stateBoundaryDemand } from './state-boundaries.js
 import { layoutOvalScopes, type OvalScope } from './oval-description-layout.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
-import { placeOutgoingLabels, reserveOutgoingLabel, type OutgoingFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
+import { placeWorkflowCaptions, reserveWorkflowCaptions, type WorkflowCaptionFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
@@ -122,7 +122,7 @@ export interface PlacedNode {
   notePointer?: NotePointer;
   lane?: { readonly columns: boolean; readonly headerSize: number };
   regionArea?: boolean;
-  outgoingFootprint?: OutgoingFootprint;
+  workflowCaptionFootprint?: WorkflowCaptionFootprint;
   stateBoundary?: 'west' | 'east';
   compactSymbol?: { readonly shape: 'diamond'; readonly centerY: number; readonly radius: number; readonly labelY?: number };
 }
@@ -410,7 +410,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     // https://plantuml.com/layout-engines
     const minimum = node.style?.minimumWidth;
     if (minimum !== undefined) box.width = Math.max(box.width,minimum + (box.template ? templateOverhang : 0));
-    return reserveOutgoingLabel(box, diagram, direction, text);
+    return reserveWorkflowCaptions(box, diagram, direction, text);
   };
   const measurements = diagram.nodes.map(measureNode);
   if (diagram.layoutOptions?.uniformClassifierWidth) reserveUniformWidths(measurements,authored.nodes,node=>
@@ -688,7 +688,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   fitClassicComponentEnds(nodes, edges);
   fitInterfaceEnds(nodes, edges);
   fitUseCaseEnds(nodes, edges);
-  const annotations = placeOutgoingLabels(nodes, edges);
+  const annotations = placeWorkflowCaptions(nodes, edges);
   fitWorkflowEnds(nodes, edges);
   fitAssociationHubs(nodes, edges);
   fitTemplateEnds(nodes, edges);
@@ -830,7 +830,7 @@ export function paintGraph(
     for (const annotation of layout.annotations ?? []) {
       if (hiddenOwner(annotation.node)) continue;
       drawFocusContext(canvas, [annotation.node], interactive, () =>
-        canvas.group(`data-node-annotation="${escapeXml(annotation.node)}" data-annotation-role="outgoing-label"`, () => {
+        canvas.group(`data-node-annotation="${escapeXml(annotation.node)}" data-annotation-role="${annotation.role}"`, () => {
           let top = annotation.y;
           for (const row of annotation.styledRows) {
             drawStyledCaption(canvas, row, annotation.x + 6, annotation.x + annotation.width - 6, top, 'center', pageBackground);

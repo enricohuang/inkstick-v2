@@ -28,6 +28,7 @@ const exampleEntries = [
   ['source-workflow-vertical-chains', 'source-workflow-vertical-chains.ink'],
   ['source-workflow-switch', 'source-workflow-switch.ink'],
   ['source-workflow-fork', 'source-workflow-fork.ink'],
+  ['source-workflow-join-specification', 'source-workflow-join-specification.ink'],
   ['workflow-local-containers', 'workflow-local-containers.json'],
   ['source-local-workflow-containers', 'source-local-workflow-containers.ink'],
   ['source-workflow-jumps', 'source-workflow-jumps.ink'],
