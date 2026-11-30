@@ -13,7 +13,7 @@ export interface StateXmiRegion {
  * owns a Transition regardless of the separator layout or arrow direction. */
 export function planStateXmi(model: GraphDiagram) {
   const nodes = new Map(model.nodes.map(node => [node.id, node]));
-  const vertices = model.nodes.filter(node => node.kind !== 'group' && node.kind !== 'region');
+  const vertices = model.nodes.filter(node => node.kind !== 'group' && node.kind !== 'region' && node.kind !== 'note');
   const regions: StateXmiRegion[] = [];
   const regionsByOwner = new Map<string | undefined, StateXmiRegion[]>();
   const vertexRegions = new Map<string, StateXmiRegion>();

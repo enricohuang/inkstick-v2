@@ -13,7 +13,7 @@ export function graphCommentBody(model: GraphDiagram, comment: DiagramNode): str
 export function graphCommentTethers(model: GraphDiagram, comments: readonly DiagramNode[]): Map<string, Set<string>> {
   const targets = new Map(comments.map(comment => [comment.id, new Set<string>()]));
   for (const edge of model.edges) {
-    if (edge.kind !== 'annotation') continue;
+    if (edge.kind !== 'annotation' && !(model.type === 'state' && edge.kind === 'view-connection')) continue;
     targets.get(edge.from)?.add(edge.to);
     targets.get(edge.to)?.add(edge.from);
   }

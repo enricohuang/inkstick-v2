@@ -1,6 +1,7 @@
 import type { DiagramEdge, DiagramNode, GraphDiagram, NodeKind } from '../model.js';
 import { isStateFrame } from '../registry.js';
 import { getUmlBackend } from '../uml.js';
+import { graphCommentBody, graphCommentTethers } from './xmi-comments.js';
 import type { XmiContext } from './xmi-context.js';
 import { planStateXmi } from './xmi-state-plan.js';
 import {
@@ -30,13 +31,29 @@ type Carrier = Omit<StateXmiResult, 'xml' | 'diagnostics' | 'format' | 'mimeType
 const nodeId = (id: string) => xmiIdentity('node', id);
 
 export function serializeStateXmi(context: StateContext): Carrier {
-  const { model, dialect, diagnose } = context;
+  const { model, dialect, diagnose, plain } = context;
   const legacy = dialect === 'argo';
   const plan = planStateXmi(model);
   const indices = new Map(model.nodes.map((node, index) => [node.id, index]));
   const path = (node: DiagramNode) => 'nodes.' + indices.get(node.id);
   const transitions = model.edges.map((edge, index) => ({ edge, index })).filter(row => row.edge.kind === 'transition');
-  const frames = model.nodes.filter(isStateFrame);
+  const comments = model.nodes.filter(node => node.kind === 'note' || isStateFrame(node));
+  const tethers = graphCommentTethers(model, comments);
+  const availableTargets = new Map([
+    ...plan.vertices.map(node => [node.id, nodeId(node.id)] as const),
+    ...comments.map(node => [node.id, nodeId(node.id)] as const),
+    ...plan.regions.flatMap(region => region.node ? [[region.node.id, legacy ? nodeId(region.node.id) : region.id] as const] : []),
+  ]);
+  const commentAttributes = (note: DiagramNode) => {
+    const targets = [...(tethers.get(note.id) ?? [])].flatMap(target => {
+      const identity = availableTargets.get(target);
+      if (identity) return [identity];
+      diagnose('xmi-state-comment-target', path(note), 'This displayed note target has no typed semantic identity in the State carrier.',
+        'The drawing attachment remains in the authoring data. A visual group needs no State identity.');
+      return [];
+    });
+    return { body: isStateFrame(note) ? plain(note.label ?? note.id) : graphCommentBody(model, note), annotatedElement: targets.join(' ') || undefined };
+  };
   const nativeLegacy = getUmlBackend(model.umlVersion).rules.stateMachine.containment === 'composite-substates';
   const vertexIds = new Set(plan.vertices.map(node => node.id));
   if (legacy && nativeLegacy) for (const node of model.nodes) if (node.kind === 'region') vertexIds.add(node.id);
@@ -78,14 +95,14 @@ export function serializeStateXmi(context: StateContext): Carrier {
     version: model.version, umlVersion: model.umlVersion, type: model.type,
     nodes: model.nodes.map(nodeData), edges: model.edges.map(edgeData),
   };
-  const input = { context, plan, path, frames, transitions, snapshot };
+  const input = { context, plan, path, comments, commentAttributes, transitions, snapshot };
   const counts = legacy ? emitLegacyState(input) : emitModernState(input);
   const serialization = legacy
     ? { xmiVersion: '1.1' as const, umlVersion: '1.4' as const }
     : { xmiVersion: '2.1' as const, umlVersion: '2.4.1' as const };
   return {
     family: 'state', model, serialization, vertexCount: vertexIds.size,
-    transitionCount: transitions.length, commentCount: frames.length, ...counts,
+    transitionCount: transitions.length, commentCount: comments.length, ...counts,
   };
 }
 
@@ -120,7 +137,8 @@ interface StateCarrierInput {
   context: StateContext;
   plan: Plan;
   path(node: DiagramNode): string;
-  frames: DiagramNode[];
+  comments: DiagramNode[];
+  commentAttributes(node: DiagramNode): { body: string; annotatedElement?: string };
   transitions: Transition[];
   snapshot: unknown;
 }
@@ -129,7 +147,7 @@ const edgeId = (edge: DiagramEdge, index: number) => xmiIdentity('edge', edge.id
 /** UML 2.4.1 Superstructure §§15.3.8, 15.3.10, 15.3.12 and 15.3.14.
  * Connection points belong to their State or StateMachine. Guards and
  * effects use distinct opaque elements; trigger text creates no Event. */
-function emitModernState({ context, plan, path, frames, transitions, snapshot }: StateCarrierInput) {
+function emitModernState({ context, plan, path, comments, commentAttributes, transitions, snapshot }: StateCarrierInput) {
   const { model, options, source, writer, diagnose, plain, attrs, emit } = context;
   const typed = (tag: string, kind: string, fields: Record<string, string | undefined>, at: string, depth: number, open = false) =>
     emit(depth, '<' + tag + attrs({ 'xmi:type': 'uml:' + kind, ...fields }, at) + (open ? '>' : '/>'));
@@ -217,9 +235,12 @@ function emitModernState({ context, plan, path, frames, transitions, snapshot }:
   typed('packagedElement', 'StateMachine', { 'xmi:id': 'inkstick_state_machine', name: title }, '$', 1, true);
   regions(undefined, 2);
   connections(undefined, 2);
-  for (const frame of frames) typed('ownedComment', 'Comment', {
-    'xmi:id': nodeId(frame.id), body: plain(frame.label ?? frame.id), 'ink:data': JSON.stringify(nodeData(frame)),
-  }, path(frame), 2);
+  // UML 2.4.1 Superstructure §§7.3.9 and 7.3.14. The StateMachine
+  // owns Comment objects. Its Region only admits actual vertices.
+  // https://www.omg.org/spec/UML/2.4.1/Superstructure/PDF
+  for (const note of comments) typed('ownedComment', 'Comment', {
+    'xmi:id': nodeId(note.id), ...commentAttributes(note), 'ink:data': JSON.stringify(nodeData(note)),
+  }, path(note), 2);
   emit(1, '</packagedElement>');
   emit(1, '<xmi:Extension extender="Inkstick">');
   emit(2, '<ink:annotations' + attrs({ model: JSON.stringify(snapshot) }, '$') + '/>');
@@ -232,7 +253,7 @@ function emitModernState({ context, plan, path, frames, transitions, snapshot }:
 /** UML 1.4 §§2.12.2.3, 2.12.2.7, 2.12.2.11 and 2.12.2.17.
  * Legacy CompositeState ownership carries each Region's displayed
  * identity. UML 2 connection point kinds use passive legacy carriers. */
-function emitLegacyState({ context, plan, path, frames, transitions, snapshot }: StateCarrierInput) {
+function emitLegacyState({ context, plan, path, comments, commentAttributes, transitions, snapshot }: StateCarrierInput) {
   const { model, options, source, diagnose, plain, attrs, emit } = context;
   let stateCount = 0, pseudostateCount = 0, regionCount = 0;
   const tag = (depth: number, data: unknown, at: string) => {
@@ -241,7 +262,7 @@ function emitLegacyState({ context, plan, path, frames, transitions, snapshot }:
     emit(depth, '</UML:ModelElement.taggedValue>');
   };
   const children = new Map<string | undefined, DiagramNode[]>();
-  for (const node of model.nodes.filter(node => node.kind !== 'group')) {
+  for (const node of model.nodes.filter(node => node.kind !== 'group' && node.kind !== 'note')) {
     const parent = plan.nearest(node, ['state', 'region'])?.id;
     const siblings = children.get(parent) ?? [];
     siblings.push(node);
@@ -325,9 +346,9 @@ function emitLegacyState({ context, plan, path, frames, transitions, snapshot }:
   }
   emit(5, '</UML:StateMachine.transitions>');
   emit(4, '</UML:StateMachine>');
-  for (const frame of frames) {
-    emit(4, '<UML:Comment' + attrs({ 'xmi.id': nodeId(frame.id), body: plain(frame.label ?? frame.id) }, path(frame)) + '>');
-    tag(5, nodeData(frame), path(frame));
+  for (const note of comments) {
+    emit(4, '<UML:Comment' + attrs({ 'xmi.id': nodeId(note.id), ...commentAttributes(note) }, path(note)) + '>');
+    tag(5, nodeData(note), path(note));
     emit(4, '</UML:Comment>');
   }
   emit(3, '</UML:Namespace.ownedElement>');

@@ -52,3 +52,17 @@ original tethers in their canonical snapshot tags.
 Run the [interchange example](../examples/graph-note-xmi.mjs) with
 `node examples/graph-note-xmi.mjs --xml star`. It emits two Comments and
 a Dependency. Use `argo` for the UML 1.4 carrier.
+
+## State diagrams
+
+StateMachine XMI lists notes as Comments alongside the regions and resolves
+each tether to its emitted target. SCXML retains notes and tethers in its
+`ink:notes` and `ink:annotations` extension attributes. Both SCXML profiles
+produce the same executable states and transitions with or without the notes.
+
+Render both carriers directly from the [dispatch state example](../examples/state-note-interchange.json).
+
+```sh
+inkstick render examples/state-note-interchange.json --format xmi -o dispatch.xmi
+inkstick render examples/state-note-interchange.json --format scxml -o dispatch.scxml
+```

@@ -89,7 +89,12 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
     'Use SVG/PNG/PDF/text for another family, or author a state diagram.',
   );
   const diagram: GraphDiagram = model;
-  const vertices = diagram.nodes.filter(node => !isStateFrame(node));
+  // SCXML 1.0 §§3.3–3.5 enumerate executable state and transition
+  // elements. Diagram Comments and their tethers use Inkstick extension
+  // data on the root in both profiles.
+  // https://www.w3.org/TR/2015/REC-scxml-20150901/
+  const notes = diagram.nodes.filter(node => node.kind === 'note' || isStateFrame(node));
+  const vertices = diagram.nodes.filter(node => node.kind !== 'note' && !isStateFrame(node));
   if (!vertices.length) return reject(
     'scxml-empty', 'nodes', 'SCXML requires at least one state vertex.',
     'Add a state; annotations and page metadata alone do not define a state machine.',
@@ -197,13 +202,14 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
     writer.emit(depth, '</' + tag + '>');
   }
 
-  const notes = diagram.nodes.filter(isStateFrame);
+  const annotations = diagram.edges.filter(edge => edge.kind === 'annotation' || edge.kind === 'view-connection');
   writer.emit(0, '<?xml version="1.0" encoding="UTF-8"?>');
   writer.emit(0, '<scxml' + writer.attributes({
     xmlns: scxmlNamespace, 'xmlns:ink': inkstickScxmlNamespace, version: '1.0', datamodel: 'null',
     initial: initialFor(undefined), 'ink:profile': profile, 'ink:umlVersion': diagram.umlVersion,
     'ink:title': diagram.title || undefined,
     'ink:notes': notes.length ? JSON.stringify(notes) : undefined,
+    'ink:annotations': annotations.length ? JSON.stringify(annotations) : undefined,
     'ink:initial': initialAnnotation(undefined),
     'ink:model': options.metadata ? JSON.stringify(diagram) : undefined,
     'ink:source': options.metadata && typeof input === 'string' ? input : undefined,

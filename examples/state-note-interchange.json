@@ -1,0 +1,15 @@
+{
+  "type": "state",
+  "title": "Dispatch queue",
+  "nodes": [
+    { "id": "Begin", "kind": "initial" },
+    { "id": "Pending", "kind": "state", "label": "Pending dispatch" },
+    { "id": "Sent", "kind": "state", "label": "Sent" },
+    { "id": "Audit", "kind": "note", "label": "Keep a record for audit." }
+  ],
+  "edges": [
+    { "from": "Begin", "to": "Pending", "kind": "transition" },
+    { "from": "Pending", "to": "Sent", "kind": "transition", "trigger": "dispatch" },
+    { "from": "Pending", "to": "Audit", "kind": "annotation" }
+  ]
+}
