@@ -1,5 +1,5 @@
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
-import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, Style, TextAlignment } from '../model.js';
+import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, Style, TextAlignment, TextStyle } from '../model.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
 import { messageLifecycle } from '../sequence-messages.js';
@@ -27,6 +27,7 @@ import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './
 import { sequenceBoxDefaults, sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceMessages, styleSequenceParticipant } from './sequence-style-rules.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { mergeStyles } from '../style-merge.js';
+import { withTextAppearance } from '../text-appearance.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from '../stereotypes.js';
 import { drawSequenceBoxes, measureSequenceBoxes, sequenceBoxPaintExtent, sequenceBoxScopes, sizeSequenceBoxes, type SequenceParticipantBox } from './sequence-boxes.js';
@@ -689,9 +690,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
             secondary = opening + secondary + ']';
           }
           const span = (partition ? outerWidth : width) - 2 * x;
-          const group = measureSequenceBlockFrame(partition ? 'partition' : 'group', label, secondary, x, y, span, text);
-          if (event.style) group.style = event.style;
-          if (event.headerStyle) group.headerStyle = event.headerStyle;
+          const group = measureSequenceBlockFrame(partition ? 'partition' : 'group', label, secondary, x, y, span, text, event);
           if (paged) Object.assign(group, { startPage: page, index: frames.length });
           frames.push(group);
           if (event.events.some(member => member.type === 'section')) group.guards.push({
@@ -717,7 +716,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           // separator. The surrounding event order keeps the activation
           // and numbering cursors continuous across that divider.
           // https://plantuml.com/sequence-diagram
-          const captions = measureSequenceGuard(numberedCaptions.get(event) ?? event.label, width - 118, text);
+          const typography = event.style?.text ? withTextAppearance<TextStyle>(owner.labelTextStyle, event.style.text) : owner.labelTextStyle;
+          const captions = measureSequenceGuard(numberedCaptions.get(event) ?? event.label, width - 118, text, typography);
           const start = y - 6;
           const previous = owner.guards.at(-1)!;
           previous.end = start;
@@ -725,7 +725,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           owner.guards.push({
             y, start, end: y, lines: captions.map(row => row.text), divider: true,
             ...(event.style && { style: event.style }),
-            ...captionPlacement(event.style?.text?.alignment, captions),
+            ...(typography && { captionRows: captions }),
+            ...captionPlacement(typography?.alignment, captions),
             ...(paged && { startPage: page, index: owner.guards.length }),
           });
           y += captionRowsHeight(captions) + LINE_HEIGHT + 16;
@@ -734,9 +735,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
         case 'fragment': {
           const x = 35 + sequenceBlockInset(width, depth);
           const label = numberedCaptions.get(event) ?? event.label;
-          const nested = measureSequenceBlockFrame(event.operator, event.operator, label, x, y, width - 2 * x, text);
-          if (event.style) nested.style = event.style;
-          if (event.headerStyle) nested.headerStyle = event.headerStyle;
+          const nested = measureSequenceBlockFrame(event.operator, event.operator, label, x, y, width - 2 * x, text, event);
           if (paged) Object.assign(nested, { startPage: page, index: frames.length });
           frames.push(nested);
           placement.set(event, nested);
@@ -752,14 +751,16 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
             restore();
             const executionOffset = executions.length;
             const guard = numberedGuards.get(operand) ?? operand.guard;
-            const captions = measureSequenceGuard(guard, nested.width - 48, text);
+            const typography = operand.style?.text ? withTextAppearance<TextStyle>(nested.labelTextStyle, operand.style.text) : nested.labelTextStyle;
+            const captions = measureSequenceGuard(guard, nested.width - 48, text, typography);
             const lines = captions.map(row => row.text);
             const start = operandIndex === 0 ? nested.y : y - 6;
             const band: SequenceFrame['guards'][number] = {
               y, lines, start, end: y, divider: operandIndex > 0,
               ...(paged && { startPage: page, index: operandIndex }),
               ...(operand.style && { style: operand.style }),
-              ...captionPlacement(operand.style?.text?.alignment, captions),
+              ...(typography && { captionRows: captions }),
+              ...captionPlacement(typography?.alignment, captions),
             };
             const previousBand = nested.guards.at(-1);
             if (previousBand) previousBand.end = start;

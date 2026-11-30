@@ -508,6 +508,7 @@ const exampleEntries = [
   ['sequence-sections-source', 'sequence-sections-source.ink'],
   ['sequence-frame-body-paint', 'sequence-frame-body-paint.json'],
   ['sequence-frame-header-paint', 'sequence-frame-header-paint.json'],
+  ['sequence-frame-typography', 'sequence-frame-typography.json'],
   ['sequence-frame-paint-source', 'sequence-frame-paint-source.ink'],
   ['sequence-frame-band-paint', 'sequence-frame-band-paint.json'],
   ['sequence-band-paint-source', 'sequence-band-paint-source.ink'],

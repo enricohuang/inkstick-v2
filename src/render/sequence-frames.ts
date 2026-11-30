@@ -1,8 +1,11 @@
 import type { RendererName } from './backend.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import type { DrawingSurface } from './canvas.js';
-import type { FrameStyle, Hyperlink, PageBorder, SequenceHeaderStyle, TextAlignment } from '../model.js';
-import { LINE_HEIGHT, captionRowsHeight, escapeXml, measureCaptionRows, type TextMetrics } from './text.js';
+import type { BackgroundPaint, FrameStyle, Hyperlink, PageBorder, SequenceFrameOptions, SequenceHeaderStyle, Style, TextAlignment, TextStyle } from '../model.js';
+import { withTextAppearance } from '../text-appearance.js';
+import { measureSequenceCaption } from './sequence-caption.js';
+import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
+import { LINE_HEIGHT, captionRowsHeight, escapeXml, type TextMetrics } from './text.js';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -12,10 +15,14 @@ export interface SequenceFrame extends Box {
   labelLines: string[];
   tabWidth: number;
   headerHeight: number;
-  style?: FrameStyle;
+  style?: Style;
   headerStyle?: SequenceHeaderStyle;
+  headerRows?: StyledCaptionRow[];
+  labelRows?: StyledCaptionRow[];
+  labelTextStyle?: TextStyle;
   guards: {
     y: number; lines: string[]; start: number; end: number; startPage?: number; endPage?: number; index?: number; divider?: boolean;
+    captionRows?: StyledCaptionRow[];
     alignment?: TextAlignment; captionWidth?: number; style?: FrameStyle;
   }[];
   index?: number;
@@ -40,57 +47,94 @@ const lineGap = 4;
  * https://plantuml.com/sequence-diagram */
 export function measureSequenceBlockFrame(
   operator: string, label: string, secondary: string | undefined,
-  x: number, y: number, width: number, text: TextMetrics,
+  x: number, y: number, width: number, text: TextMetrics, options: SequenceFrameOptions,
 ): SequenceFrame {
+  const { style, headerStyle, labelTextStyle } = options;
+  const headingFace = headerStyle?.text ? withTextAppearance(style?.text, headerStyle.text) : style?.text;
+  const detailFace = labelTextStyle ? withTextAppearance(style?.text, labelTextStyle) : style?.text;
   const headingWidth = operator === 'partition' ? width - 24 : width / 2 - 26;
-  const captions = measureCaptionRows(label, Math.max(40, headingWidth), text, headerFont, undefined, false);
+  const captions = measureSequenceCaption(label, Math.max(40, headingWidth), text, headerFont, headingFace, false);
   const tabWidth = Math.max(40, ...captions.map(row => (row.width ?? text.measure(row.text, headerFont)) + 26));
-  const detail = secondary ? measureCaptionRows(secondary, Math.max(40, width - tabWidth - 40), text, headerFont, undefined, false) : [];
+  const detail = secondary ? measureSequenceCaption(secondary, Math.max(40, width - tabWidth - 40), text, headerFont, detailFace, false) : [];
   const headerHeight = Math.max(38, Math.max(captionRowsHeight(captions), captionRowsHeight(detail)) + 14);
   return {
     operator, x, y, width, height: headerHeight, headerHeight, tabWidth, guards: [],
     headerLines: captions.map(row => row.text), labelLines: detail.map(row => row.text),
+    ...(style && { style }),
+    ...(headerStyle && { headerStyle }),
+    ...(headingFace && { headerRows: captions }),
+    ...(detailFace && { labelRows: detail, labelTextStyle: detailFace }),
   };
 }
 
-export function measureSequenceGuard(label: string | undefined, width: number, text: TextMetrics) {
-  return label ? measureCaptionRows('[' + label + ']', Math.max(40, width), text, headerFont, undefined, false) : [];
+export function measureSequenceGuard(label: string | undefined, width: number, text: TextMetrics, style?: TextStyle) {
+  const { alignment: _alignment, ...typography } = style ?? {};
+  const face = Object.keys(typography).length ? style : undefined;
+  return label ? measureSequenceCaption('[' + label + ']', Math.max(40, width), text, headerFont, face, false) : [];
 }
 
-/** PlantUML “Newline” aligns the full guard caption. Derive the text
- * anchor once so the visible rows and the dashed Lifeline exclusions
- * use the same bounds. https://plantuml.com/newline */
-function guardCaption(frame: SequenceFrame, guard: SequenceFrame['guards'][number]) {
-  const alignment = guard.alignment ?? 'left';
-  const left = frame.x + 12, width = guard.captionWidth ?? 0;
-  if (alignment === 'right') return { x: left + width, alignment };
-  if (alignment === 'center') return { x: left + width / 2, alignment };
-  return { x: left, alignment };
+interface FrameCaption {
+  lines: readonly string[];
+  styled?: readonly StyledCaptionRow[];
+  left: number;
+  right: number;
+  y: number;
+  alignment: TextAlignment;
 }
 
-/** Use the same measured caption boxes to interrupt the dashed stems. */
+function frameHeading(frame: SequenceFrame): FrameCaption {
+  const partition = frame.operator === 'partition';
+  return { lines: frame.headerLines, styled: frame.headerRows, left: frame.x + (partition ? 12 : 10),
+    right: frame.x + (partition ? frame.width - 12 : frame.tabWidth - 8),
+    y: frame.y + lineGap, alignment: partition ? 'center' : 'left' };
+}
+
+function frameDetail(frame: SequenceFrame): FrameCaption {
+  return { lines: frame.labelLines, styled: frame.labelRows, left: frame.x + frame.tabWidth + 16,
+    right: frame.x + frame.width - 12, y: frame.y + lineGap, alignment: 'left' };
+}
+
+// PlantUML “Newline” aligns the full guard caption. Share its measured
+// position with the exclusion in the dashed lifeline.
+// https://plantuml.com/newline
+function guardCaption(frame: SequenceFrame, guard: SequenceFrame['guards'][number]): FrameCaption {
+  const left = frame.x + 12;
+  return { lines: guard.lines, styled: guard.captionRows, left, right: left + (guard.captionWidth ?? 0),
+    y: guard.y + 8, alignment: guard.alignment ?? 'left' };
+}
+
+function captionAnchor({ left, right }: FrameCaption, alignment: TextAlignment): number {
+  return alignment === 'left' ? left : alignment === 'right' ? right : (left + right) / 2;
+}
+
+/** The measured text and its lifeline exclusions use one positioned
+ * caption. CSS Fonts 4 §5 keeps every selected face on the same metrics.
+ * https://www.w3.org/TR/2024/WD-css-fonts-4-20240201/#font-matching-algorithm */
 export function frameCaptionBoxes(frame: SequenceFrame, text: TextMetrics): Box[] {
-  const lines = (captions: readonly string[], x: number, y: number, alignment: TextAlignment = 'left'): Box[] =>
-    captions.map((caption, index) => {
-      const width = text.measure(caption, headerFont);
+  const captions = [frameHeading(frame), frameDetail(frame), ...frame.guards.map(guard => guardCaption(frame, guard))];
+  return captions.flatMap(caption => {
+    let y = caption.y;
+    return caption.lines.map((line, index) => {
+      const row = caption.styled?.[index];
+      const width = row?.width ?? text.measure(line, headerFont);
+      const height = row?.height ?? LINE_HEIGHT;
+      const alignment = row?.appearance?.style.alignment ?? caption.alignment;
       const shift = alignment === 'right' ? width : alignment === 'center' ? width / 2 : 0;
-      return { x: x - shift - 4, y: y + index * LINE_HEIGHT - 2, width: width + 8, height: LINE_HEIGHT + 4 };
+      const box = { x: captionAnchor(caption, alignment) - shift - 4, y: y - 2, width: width + 8, height: height + 4 };
+      y += height;
+      return box;
     });
-  const heading = frameHeading(frame);
-  return [
-    ...lines(frame.headerLines, heading.x, frame.y + lineGap, heading.alignment),
-    ...lines(frame.labelLines, frame.x + frame.tabWidth + 16, frame.y + lineGap),
-    ...frame.guards.flatMap(guard => {
-      const caption = guardCaption(frame, guard);
-      return lines(guard.lines, caption.x, guard.y + 8, caption.alignment);
-    }),
-  ];
+  });
 }
 
-function frameHeading(frame: SequenceFrame): { x: number; alignment: TextAlignment } {
-  return frame.operator === 'partition'
-    ? { x: frame.x + frame.width / 2, alignment: 'center' }
-    : { x: frame.x + 10, alignment: 'left' };
+function drawFrameCaption(canvas: DrawingSurface, caption: FrameCaption, background?: BackgroundPaint, halo?: BackgroundPaint | true): void {
+  let y = caption.y;
+  for (const [index, line] of caption.lines.entries()) {
+    const row = caption.styled?.[index];
+    if (row?.appearance) drawStyledCaption(canvas, row, caption.left, caption.right, y, caption.alignment, background, { halo });
+    else canvas.text(line, captionAnchor(caption, caption.alignment), y, headerFont, caption.alignment, halo ? { halo } : undefined);
+    y += row?.height ?? LINE_HEIGHT;
+  }
 }
 
 function drawStyledSequenceHeader(
@@ -167,21 +211,16 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
         canvas.line(points, key + ':tab', false, headerStroke);
       }
     }
-    const heading = frameHeading(frame);
-    frame.headerLines.forEach((line, position) =>
-      canvas.text(line, heading.x, y + lineGap + position * LINE_HEIGHT, headerFont, heading.alignment));
-    frame.labelLines.forEach((line, position) =>
-      canvas.text(line, x + tabWidth + 16, y + lineGap + position * LINE_HEIGHT, headerFont, 'left'));
+    drawFrameCaption(canvas, frameHeading(frame), frame.headerStyle?.background ?? style?.background);
+    drawFrameCaption(canvas, frameDetail(frame), style?.background);
     frame.guards.forEach((guard, position) => {
-      const { y: guardY, lines, divider, index } = guard;
+      const { divider, index } = guard;
       if ((divider ?? position !== 0) && stroke?.width !== 0)
         canvas.line([{ x, y: guard.start }, { x: x + width, y: guard.start }], key + ':operand:' + (index ?? position), true, stroke);
-      const caption = guardCaption(frame, guard);
       // Guard labels cross dashed lifelines. Select the halo from the
       // authored band, the enclosing frame or the page backing paint.
-      const halo = guard.style?.background ?? style?.background ?? true;
-      lines.forEach((line, row) =>
-        canvas.text(line, caption.x, guardY + 8 + row * LINE_HEIGHT, headerFont, caption.alignment, { halo }));
+      const background = guard.style?.background ?? style?.background;
+      drawFrameCaption(canvas, guardCaption(frame, guard), background, background ?? true);
     });
   });
 }

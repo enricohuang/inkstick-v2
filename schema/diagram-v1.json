@@ -14501,10 +14501,13 @@
           "type": "object",
           "properties": {
             "style": {
-              "$ref": "#/$defs/FrameStyle"
+              "$ref": "#/$defs/Style"
             },
             "headerStyle": {
               "$ref": "#/$defs/SequenceHeaderStyle"
+            },
+            "labelTextStyle": {
+              "$ref": "#/$defs/TextStyle"
             },
             "notation": {
               "type": "string",
@@ -14576,10 +14579,13 @@
               "const": true
             },
             "style": {
-              "$ref": "#/$defs/FrameStyle"
+              "$ref": "#/$defs/Style"
             },
             "headerStyle": {
               "$ref": "#/$defs/SequenceHeaderStyle"
+            },
+            "labelTextStyle": {
+              "$ref": "#/$defs/TextStyle"
             },
             "operands": {
               "minItems": 1,
@@ -15331,6 +15337,47 @@
             "zigzag-line",
             "none"
           ]
+        },
+        "shadow": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cornerCut": {
+          "type": "number",
+          "minimum": 0
+        },
+        "minimumWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "conditionStyle": {
+          "type": "string",
+          "enum": [
+            "inside",
+            "diamond",
+            "inside-diamond"
+          ]
+        },
+        "mergeStyle": {
+          "type": "string",
+          "enum": [
+            "diamond",
+            "hline",
+            "wire"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/TextStyle"
+        },
+        "padding": {
+          "$ref": "#/$defs/BoxSpacing"
+        },
+        "margin": {
+          "$ref": "#/$defs/BoxSpacing"
         },
         "inherit": {
           "type": "boolean"

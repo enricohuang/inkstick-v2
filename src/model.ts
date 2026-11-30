@@ -427,12 +427,6 @@ export type FillStyle = z.infer<typeof FillStyleSchema>;
 export const InterfaceFillSchema = FrameStyleSchema.pick({ background: true, fill: true }).meta({ id: 'InterfaceFill' });
 export type InterfaceFill = z.infer<typeof InterfaceFillSchema>;
 
-/** A Sequence tab can inherit the frame outline or select its own paint. */
-export const SequenceHeaderStyleSchema = FrameStyleSchema.extend({
-  inherit: z.boolean().optional(),
-}).meta({ id: 'SequenceHeaderStyle' });
-export type SequenceHeaderStyle = z.infer<typeof SequenceHeaderStyleSchema>;
-
 export const TextAlignmentSchema = z.enum(['left', 'center', 'right']);
 export type TextAlignment = z.infer<typeof TextAlignmentSchema>;
 export const MessageLabelAlignmentSchema = z.enum(['left', 'center', 'right', 'source', 'target']);
@@ -484,6 +478,20 @@ export const StyleSchema = FrameStyleSchema.extend({
   text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional(), margin: BoxSpacingSchema.optional(),
 }).meta({ id: 'Style' });
 export type Style = z.infer<typeof StyleSchema>;
+
+/** A Sequence tab can inherit its outline and compose its own typography. */
+export const SequenceHeaderStyleSchema = StyleSchema.extend({
+  inherit: z.boolean().optional(),
+}).meta({ id: 'SequenceHeaderStyle' });
+export type SequenceHeaderStyle = z.infer<typeof SequenceHeaderStyleSchema>;
+
+export const SequenceFrameOptionsSchema = z.strictObject({
+  style: StyleSchema.optional(),
+  headerStyle: SequenceHeaderStyleSchema.optional(),
+  labelTextStyle: TextStyleSchema.optional(),
+}).meta({ id: 'SequenceFrameOptions' });
+export type SequenceFrameOptions = z.infer<typeof SequenceFrameOptionsSchema>;
+
 const sequenceDurationStyle = StyleSchema.omit({
   strokeGradient: true, padding: true, margin: true, shadow: true, cornerRadius: true, cornerCut: true,
 });
@@ -939,19 +947,15 @@ export interface SequenceOperand<Event = SequenceEvent> {
   events: Event[];
   style?: SequenceBandStyle;
 }
-interface SequenceFragment<Event> {
+interface SequenceFragment<Event> extends SequenceFrameOptions {
   type: 'fragment';
   operator: (typeof fragmentOperators)[number];
   label?: string;
   viewOnly?: true;
-  style?: FrameStyle;
-  headerStyle?: SequenceHeaderStyle;
   operands: SequenceOperand<Event>[];
 }
 
-const sequenceGroupOptions = z.strictObject({
-  style: FrameStyleSchema.optional(),
-  headerStyle: SequenceHeaderStyleSchema.optional(),
+const sequenceGroupOptions = SequenceFrameOptionsSchema.extend({
   notation: z.literal('partition').optional(),
   secondaryLabel: text.optional(),
   secondaryLabelNotation: z.enum(['plain', 'bracketed']).optional(),
@@ -983,8 +987,7 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
   sequenceGroupOptions.extend({ type: z.literal('group'), label: text, events: z.array(SequenceEventSchema) }),
   z.strictObject({
     type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
-    viewOnly: z.literal(true).optional(), style: FrameStyleSchema.optional(),
-    headerStyle: SequenceHeaderStyleSchema.optional(), operands: z.array(z.strictObject({
+    viewOnly: z.literal(true).optional(), ...SequenceFrameOptionsSchema.shape, operands: z.array(z.strictObject({
       guard: text.optional(), events: z.array(SequenceEventSchema), style: sequenceBandStyle.optional(),
     })).min(1),
   }),

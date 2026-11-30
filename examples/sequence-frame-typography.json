@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Route a parcel pickup",
+  "participants": [
+    { "id": "Desk", "label": "Pickup desk" },
+    { "id": "Locker", "label": "Parcel locker" }
+  ],
+  "events": [
+    {
+      "type": "group",
+      "label": "Parcel pickup",
+      "secondaryLabel": "Monitored compartment",
+      "style": { "background": "ivory", "fill": "solid", "text": { "size": 18 } },
+      "headerStyle": { "background": "lightblue", "fill": "solid", "text": { "color": "navy", "size": 22, "bold": true } },
+      "labelTextStyle": { "color": "purple", "size": 20 },
+      "events": [
+        { "type": "message", "from": "Desk", "to": "Locker", "label": "Check the parcel code" }
+      ]
+    },
+    {
+      "type": "fragment",
+      "operator": "alt",
+      "label": "Pickup routes",
+      "headerStyle": { "text": { "color": "navy", "font": "mono" } },
+      "labelTextStyle": { "color": "darkgreen", "size": 19 },
+      "operands": [
+        {
+          "guard": "locker available",
+          "events": [
+            { "type": "message", "from": "Desk", "to": "Locker", "label": "Open the compartment" },
+            { "type": "page-break", "title": "Staff-assisted pickup" }
+          ]
+        },
+        {
+          "guard": "locker unavailable",
+          "events": [
+            { "type": "message", "from": "Desk", "to": "Locker", "label": "Request a manual release" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import {
   MessageSchema, type ConditionalChain, type FlowAnchor, type FlowJump, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
   type ExternalMessageEndpoint, type FrameStyle, type GraphType, type MapEntry, type MessageEndpoint,
   type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
-  type SequenceDiagram, type SequenceDividerOptions, type SequenceDuration, type SequenceInput, type SequenceGroupOptions, type SequenceHeaderStyle, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
+  type SequenceDiagram, type SequenceDividerOptions, type SequenceDuration, type SequenceInput, type SequenceFrameOptions, type SequenceGroupOptions, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
   type SequenceReferenceOptions, type Style,
   type TimingDiagram, type TimingInput, type TimingPoint, type Visibility, type ViewRuleSchema,
 } from './model.js';
@@ -469,7 +469,7 @@ export class SequenceBuilder {
   fragment(
     operator: Extract<SequenceEvent, { type: 'fragment' }>['operator'],
     operands: (Omit<SequenceOperand, 'events'> & { build: (builder: SequenceBuilder) => void })[],
-    options?: string | { label?: string; viewOnly?: true; style?: FrameStyle; headerStyle?: SequenceHeaderStyle },
+    options?: string | (SequenceFrameOptions & { label?: string; viewOnly?: true }),
   ): this {
     this.data.events.push({
       type: 'fragment', operator, ...(typeof options === 'string' ? { label: options } : options),
