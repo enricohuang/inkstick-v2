@@ -885,7 +885,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
   const stateVertices = new Map<string, string>();
   const inferredHistoryNodes = new Set<number>();
-  const qualifiedHistories: { edge: DiagramEdge; end: 'from' | 'to'; history: QualifiedStateHistory; at: SourceLocation }[] = [];
+  const qualifiedHistories: { edge: DiagramEdge; index: number; end: 'from' | 'to'; history: QualifiedStateHistory; at: SourceLocation }[] = [];
   const stateDeclarations = new Set<number>();
   const stateLabelHides = new Map<string, SourceLocation>();
   const stateDisplays = new Map<DiagramNode, StateDisplayDeclaration>();
@@ -2678,8 +2678,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         layout: explicitDirection ? { direction: explicitDirection }
           : { direction: qualified && left === right ? 'right' : direction, priority: 'normal', ...(length && { length }) },
       };
-      if (leftHistory) qualifiedHistories.push({ edge, end: reverse ? 'to' : 'from', history: leftHistory, at: start });
-      if (rightHistory) qualifiedHistories.push({ edge, end: reverse ? 'from' : 'to', history: rightHistory, at: end });
+      if (leftHistory) qualifiedHistories.push({ edge, index: edges.length, end: reverse ? 'to' : 'from', history: leftHistory, at: start });
+      if (rightHistory) qualifiedHistories.push({ edge, index: edges.length, end: reverse ? 'from' : 'to', history: rightHistory, at: end });
       if (leftWhole) deferredClauseEnds.push({ edge, end: reverse ? 'to' : 'from', supplier: leftWhole });
       if (rightWhole) deferredClauseEnds.push({ edge, end: reverse ? 'from' : 'to', supplier: rightWhole });
       for (const { writtenLeft, kind, key: selector, at } of receptionOrigins) {
@@ -2895,22 +2895,27 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   diagnostics.push(...stateDisplayDiagnostics);
   if (stateDisplayDiagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics, sourceMap };
 
-  // Resolve a sequential scope against its finished declarations.
-  // Named and anonymous History use the same vertex in that scope
-  // (PlantUML State “History” and UML 2.5.1 §14.2.3.4.4).
+  // PlantUML State “History” resolves the selected scope after its
+  // declarations. Sequential references use an owned vertex. A
+  // concurrent owner keeps its canonical State endpoint and depth
+  // (UML 2.5.1 §14.2.3.4.4 resolves actual History within a Region).
   // https://plantuml.com/state-diagram
   // https://www.omg.org/spec/UML/2.5.1/PDF
-  for (const { edge, end, history, at } of qualifiedHistories) {
+  for (const { edge, index, end, history, at } of qualifiedHistories) {
     const owner = nodes[ids.get(edge[end])!];
-    if (owner?.kind !== 'state' || owner.regionLayout) {
-      const invalidKind = owner?.kind !== 'state';
+    if (owner?.kind !== 'state') {
       diagnostics.push(withSourceContext({
-        severity: 'error', code: invalidKind ? 'text-syntax' : 'text-unsupported', path: '$',
-        location: invalidKind ? at : { ...at, column: at.column + history.offset },
-        message: invalidKind ? 'A history reference must name a state.' : 'Compact composite-wide History needs an owned Region selector.',
-        hint: invalidKind ? 'Use CompositeState[H] or CompositeState[H*].' : 'Reference a History alias within a Region.',
+        severity: 'error', code: 'text-syntax', path: '$', location: at,
+        message: 'A history reference must name a state.',
+        hint: 'Use CompositeState[H] or CompositeState[H*].',
       }, lines));
       return { ok: false, diagnostics, sourceMap };
+    }
+    if (owner.regionLayout) {
+      const field = end === 'from' ? 'sourceHistory' : 'targetHistory';
+      edge[field] = history.depth;
+      sourceMap['edges.' + index + '.' + field] = { ...at, column: at.column + history.offset };
+      continue;
     }
     const kind = history.depth === 'deep' ? 'deep-history' : 'history';
     const existing = nodes.find((node, index) => node.kind === kind && node.parent === owner.id && !discardedHistory.has(index));

@@ -144,6 +144,7 @@ const exampleEntries = [
   ['source-state-history-endpoints', 'source-state-history-endpoints.ink'],
   ['source-qualified-state-history', 'source-qualified-state-history.ink'],
   ['canonical-orthogonal-state-history', 'canonical-orthogonal-state-history.json'],
+  ['source-orthogonal-state-history', 'source-orthogonal-state-history.ink'],
   ['source-concurrent-state-regions', 'source-concurrent-state-regions.ink'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],

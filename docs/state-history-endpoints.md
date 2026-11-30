@@ -66,3 +66,13 @@ Run `npm run examples -- canonical-orthogonal-state-history` for
 [the concurrent packing example](../examples/canonical-orthogonal-state-history.json).
 [OMG UML 2.5.1 §14.2.3.4.4](https://www.omg.org/spec/UML/2.5.1/PDF) ·
 [W3C SCXML 1.0 §3.10](https://www.w3.org/TR/2015/REC-scxml-20150901/#history)
+
+Compact source accepts the same qualified markers over a concurrent
+State. Write `Paused --> Preparing[H*]` to select deep History.
+`Preparing[H] <-- Paused` selects shallow History at the same
+semantic target. Inside each Region, an unqualified `[H]` still
+identifies that Region's own History vertex.
+
+Run `npm run examples -- source-orthogonal-state-history` for
+[the resumed packing example](../examples/source-orthogonal-state-history.ink).
+[PlantUML State, History and Concurrent state](https://plantuml.com/state-diagram)
