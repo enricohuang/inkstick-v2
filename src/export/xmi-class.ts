@@ -1,5 +1,5 @@
 import { graphCommentBody } from './xmi-comments.js';
-import { memberLine } from '../members.js';
+import { memberEntries, memberLine } from '../members.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram, Member } from '../model.js';
 import { packageVersion } from '../package-version.js';
 import type { XmiContext } from './xmi-context.js';
@@ -34,21 +34,6 @@ function semanticNode(node: DiagramNode) {
 function semanticEdge(edge: DiagramEdge) {
   const { style, layout, ...value } = edge;
   return value;
-}
-
-function memberEntries(node: DiagramNode): { key: string; member: Member; operation: boolean }[] {
-  return [
-    ...node.attributes.map((member, index) => ({ key: 'attributes.' + index, member, operation: false })),
-    ...node.operations.map((member, index) => ({ key: 'operations.' + index, member, operation: true })),
-    ...node.body.map((value, index) => {
-      const style = node.bodyPresentations?.[index];
-      const member = style ? { name: value, ...style, display: style.display ?? value } : value;
-      const operation = style?.displayKind === undefined
-        ? ['enumeration', 'object'].includes(node.kind) && value.includes('(')
-        : style.displayKind === 'method';
-      return { key: 'body.' + index, member, operation };
-    }),
-  ];
 }
 
 type ClassCarrier = Pick<ClassXmiResult, 'family' | 'model' | 'serialization' | 'classifierCount' | 'relationshipCount'>

@@ -33,14 +33,19 @@ const semanticFields = new Set([
   'description', 'implementationBinding', 'exportOptions', 'fonts', 'fontAliases', 'sprites', 'images', 'subdiagrams', 'tags',
 ]);
 
+const compartmentRow = (keys: readonly string[]) => keys.at(-2) === 'rows' && keys.at(-4) === 'memberCompartments';
+const memberTypeAt = (keys: readonly string[]) =>
+  /^(?:attributes|operations|sourceQualifiers|targetQualifiers)$/.test(keys.at(-2) ?? '') ||
+  keys.at(-1) === 'member' && compartmentRow(keys.slice(0, -1));
+
 export function* diagramDisplayCaptions(value: unknown, keys: readonly string[] = [], key = '', format?: TextFormat): Generator<Caption> {
   if (typeof value === 'string') {
     const path = keys.join('.');
     const associationEnd = /\.(?:source|target)EndLabels\.(?:primary|secondary)$/.test(path);
     const timingCaption = path.includes('.stateLabels.');
     const sectionRow = key === 'rows' && path.includes('.descriptionSections.');
-    const memberType = key === 'type' && /\.(?:attributes|operations|sourceQualifiers|targetQualifiers)\./.test(path);
-    if (associationEnd || timingCaption || sectionRow || memberType || scalarCaptions.has(key) || captionLists.has(key) ||
+    const memberCaption = key === 'type' && memberTypeAt(keys.slice(0, -1));
+    if (associationEnd || timingCaption || sectionRow || memberCaption || scalarCaptions.has(key) || captionLists.has(key) ||
         (key === 'format' && path.startsWith('events.'))) yield { text: value, path, keys, format };
     return;
   }
@@ -52,7 +57,7 @@ export function* diagramDisplayCaptions(value: unknown, keys: readonly string[] 
 
   if ('textFormat' in value && (value.textFormat === 'plain' || value.textFormat === 'creole')) format = value.textFormat;
   for (const [field, child] of Object.entries(value)) {
-    const memberType = field === 'type' && /^(?:attributes|operations|sourceQualifiers|targetQualifiers)$/.test(keys.at(-2) ?? '');
+    const memberType = field === 'type' && memberTypeAt(keys);
     if (semanticFields.has(field) && !memberType && key !== 'stateLabels') continue;
     if (field === 'templateParameters' && 'templateCaption' in value && typeof value.templateCaption === 'string') continue;
     const nested = [...keys, field];

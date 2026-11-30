@@ -1,6 +1,6 @@
 import { hasRichBlock } from '../rich-blocks.js';
 import { withTextAppearance } from '../text-appearance.js';
-import { displayedBodyMember, memberLine, presentedMember, visibilitySymbols } from '../members.js';
+import { compartmentMemberEntries, displayedBodyMember, memberLine, visibilitySymbols } from '../members.js';
 import type { DiagramNode, GraphDiagram, Hyperlink, Member, MemberCompartment, TextStyle, Visibility } from '../model.js';
 import { LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 import { visibleMember, type ClassifierView } from './classifier-view.js';
@@ -69,13 +69,8 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
       const path = 'memberCompartments.' + sourceIndex;
       const title = group.title?.trim() ? measureStyledCaption(group.title, 300, text, { size: 15, alignment: 'center' }, {})
         .map(row => ({ ...row, key: path + '.title', leadingWidth: 0 })) : [];
-      const body = group.rows.flatMap((entry, index) => {
-        const member = entry.kind === 'literal' ? presentedMember(entry.member, entry.presentation) : entry.member;
-        const operation = entry.kind === 'operation' || entry.kind === 'literal' &&
-          (entry.presentation?.displayKind ?? (node.kind === 'enumeration' && entry.member.includes('(') ? 'method' : 'field')) === 'method';
-        return visibleMember(member, operation, node, view)
-          ? measure(member, path + '.rows.' + index, operation, entry.kind === 'literal' ? entry.textStyle : undefined) : [];
-      });
+      const body = compartmentMemberEntries(node, group, sourceIndex).flatMap(({ member, key, operation, textStyle }) =>
+        visibleMember(member, operation, node, view) ? measure(member, key, operation, textStyle) : []);
       const titleHeight = title.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
       const bodyHeight = body.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
       rows.push([...title, ...body]);

@@ -1,4 +1,4 @@
-import type { DiagramNode, Member, MemberPresentation, Visibility } from './model.js';
+import type { DiagramNode, Member, MemberCompartment, MemberPresentation, TextStyle, Visibility } from './model.js';
 
 export const visibilitySymbols: Readonly<Record<Visibility, string>> = {
   public: '+', private: '-', protected: '#', package: '~',
@@ -33,5 +33,46 @@ export function displayedBodyMember(node: DiagramNode, index: number): Member {
 }
 
 export function presentedMember(value: string, presentation?: MemberPresentation): Member {
-  return presentation ? { name: value, display: value, ...presentation } : value;
+  return presentation ? { name: value, ...presentation, display: presentation.display ?? value } : value;
+}
+
+export interface MemberEntry {
+  key: string;
+  member: Member;
+  operation: boolean;
+  textStyle?: TextStyle;
+}
+
+/** Source-order addresses stay stable as captions wrap or view filters
+ * remove rows. Drawing XMI and the renderers use the same addresses. */
+export function compartmentMemberEntries(node: DiagramNode, compartment: MemberCompartment, groupIndex: number): MemberEntry[] {
+  return compartment.rows.map((row, rowIndex) => {
+    const key = `memberCompartments.${groupIndex}.rows.${rowIndex}`;
+    if (row.kind !== 'literal') return { key, member: row.member, operation: row.kind === 'operation' };
+    const operation = row.presentation?.displayKind === undefined
+      ? node.kind === 'enumeration' && row.member.includes('(')
+      : row.presentation.displayKind === 'method';
+    return { key, member: presentedMember(row.member, row.presentation), operation, textStyle: row.textStyle };
+  });
+}
+
+export function memberEntries(node: DiagramNode): MemberEntry[] {
+  if (node.objectNotation === 'map') {
+    return (node.mapEntries ?? []).map((entry, index) => ({ key: `mapEntries.${index}`, member: entry.key, operation: false }));
+  }
+  if (node.memberCompartments) {
+    return node.memberCompartments.flatMap((group, index) => compartmentMemberEntries(node, group, index));
+  }
+  return [
+    ...node.attributes.map((member, index) => ({ key: `attributes.${index}`, member, operation: false })),
+    ...node.operations.map((member, index) => ({ key: `operations.${index}`, member, operation: true })),
+    ...node.body.map((value, index) => {
+      const member = displayedBodyMember(node, index);
+      const displayKind = node.bodyPresentations?.[index]?.displayKind;
+      const operation = displayKind === undefined
+        ? (node.kind === 'enumeration' && value.includes('(')) || (node.kind === 'object' && memberLine(member).text.includes('('))
+        : displayKind === 'method';
+      return { key: `body.${index}`, member, operation };
+    }),
+  ];
 }

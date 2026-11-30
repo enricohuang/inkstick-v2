@@ -10,6 +10,10 @@ The separator can be `none`, `solid`, `dotted`, `double`, or `thin`.
 The title fits into an opening in the separator. Its placement and the body
 rows use the renderer's measured text widths and heights.
 
+Drawing XMI retains field and method rows in their authored order. Row
+identities follow their compartment and row indices, so view filtering or
+line wrapping has no effect on the exported identities.
+
 ```js
 import { diagram, renderSvg } from '@inkstick/core';
 
