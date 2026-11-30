@@ -2129,6 +2129,9 @@
           "minimum": 24,
           "maximum": 300
         },
+        "layoutOptions": {
+          "$ref": "#/$defs/GraphLayoutOptions"
+        },
         "swimlanes": {
           "minItems": 1,
           "type": "array",
@@ -11365,6 +11368,22 @@
             "zigzag-line",
             "none"
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "GraphLayoutOptions": {
+      "type": "object",
+      "properties": {
+        "nodeSpacing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "rankSpacing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2147483647
         }
       },
       "additionalProperties": false

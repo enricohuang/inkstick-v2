@@ -1,3 +1,4 @@
+import { graphMinimumSpacing } from './graph-spacing.js';
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
 import type { Direction, GraphDiagram } from '../model.js';
 import type { Point } from './canvas.js';
@@ -79,6 +80,7 @@ export async function placeStateRegions(
       }
       return undefined;
     };
+    const spacing = graphMinimumSpacing(diagram, diagram.spacing + 36);
     const positioned = await layout({
       id: 'scope',
       children: children.map(child => ({
@@ -95,8 +97,8 @@ export async function placeStateRegions(
       }),
       layoutOptions: {
         'elk.algorithm': 'layered', 'elk.direction': direction.toUpperCase(),
-        'elk.randomSeed': String(diagram.seed), 'elk.spacing.nodeNode': String(diagram.spacing),
-        'elk.layered.spacing.nodeNodeBetweenLayers': String(diagram.spacing + 36),
+        'elk.randomSeed': String(diagram.seed), 'elk.spacing.nodeNode': String(spacing.nodes),
+        'elk.layered.spacing.nodeNodeBetweenLayers': String(spacing.ranks),
         'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
         'elk.padding': `[top=${item ? header + 28 : 40},left=40,bottom=32,right=40]`,
       },

@@ -1,3 +1,4 @@
+import { graphMinimumSpacing } from './graph-spacing.js';
 import { graphViewEdgeHidden, projectGraphView, type GraphView } from '../graph-view.js';
 import { compactNamespaceView } from './graph-namespaces.js';
 import { classifierView, visibleClassifierSpot } from './classifier-view.js';
@@ -339,6 +340,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
   }
   const hierarchy = diagram.nodes.some(node => node.parent !== undefined);
   const compactInterfaces = diagram.edges.some(edge => edge.interfaces);
+  const spacing = graphMinimumSpacing(diagram, diagram.spacing + graphRankPadding);
   const root: ElkNode = {
     id: 'root',
     layoutOptions: {
@@ -347,9 +349,9 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
       'elk.edgeRouting': 'ORTHOGONAL',
       ...(hierarchy && { 'elk.hierarchyHandling': 'INCLUDE_CHILDREN' }),
       'elk.padding': '[top=40,left=48,bottom=40,right=48]',
-      'elk.spacing.nodeNode': String(diagram.spacing),
+      'elk.spacing.nodeNode': String(spacing.nodes),
       'elk.layered.spacing.nodeNodeBetweenLayers': String(Math.max(
-        diagram.spacing + graphRankPadding, compactInterfaces ? compactInterfaceRankGap : 0,
+        spacing.ranks, compactInterfaces ? compactInterfaceRankGap : 0,
       )),
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       'elk.randomSeed': String(diagram.seed),
@@ -387,7 +389,8 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
     graphNodes[index]!.layoutOptions = {
       ...graphNodes[index]!.layoutOptions,
       'elk.padding': `[top=${contentTop},left=${componentView(node) === 'uml1' ? 30 + componentGutter : 30},bottom=30,right=30]`,
-      'elk.layered.spacing.nodeNodeBetweenLayers': '20',
+      ...(diagram.layoutOptions?.nodeSpacing !== undefined && { 'elk.spacing.nodeNode': String(spacing.nodes) }),
+      'elk.layered.spacing.nodeNodeBetweenLayers': String(diagram.layoutOptions?.rankSpacing ?? 20),
     };
   }
   // ELK ids are private to the layout pass. Reversal for placement must
