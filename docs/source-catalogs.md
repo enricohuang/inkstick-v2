@@ -40,3 +40,16 @@ member snapshot.
 ```sh
 node examples/combined-source-catalog.mjs
 ```
+
+## Capture installed source directories
+
+Pass `themePaths` or `standardLibraryPaths` to `createFileSourceCatalog`.
+Each theme directory can contain `puml-theme-NAME.puml` and its auxiliary
+source. Each standard-library root contains one directory per library.
+Search roots apply in order. Files are captured once and their real paths
+remain available to source diagnostics. UTF-8 is the default. Supply
+`decode: createSourceDecoder(charset)` for another charset.
+
+```sh
+node examples/file-source-catalog.mjs
+```
