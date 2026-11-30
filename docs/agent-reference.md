@@ -1209,6 +1209,8 @@ Use `flowJumps` or `.flowJump(from, to, options)` to draw a transfer. Supply
 an existing flow ID as `edge` to bind it to the real continuation.
 In compact Activity or Flowchart, use `label NAME` and `goto NAME`.
 Names are unquoted and case sensitive.
+[While loops](workflow-loops.md) use `while (condition) is (body)`,
+`endwhile (exit)` and `break`.
 
 ## Interaction Overview
 

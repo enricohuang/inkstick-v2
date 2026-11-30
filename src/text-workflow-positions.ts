@@ -9,6 +9,7 @@ export interface WorkflowTail {
   guardDisplay?: 'plain' | 'hidden';
   location?: SourceLocation;
   positions?: string[];
+  arrow?: WorkflowArrow;
 }
 
 export interface WorkflowArrow {
@@ -92,9 +93,15 @@ export class WorkflowPositions {
   continueAt(id: string, tails: readonly WorkflowTail[]): void {
     // The preceding arm may be parked while its sibling is compiled.
     // Bind that arm's positions when the merge consumes its own tails.
-    for (const position of [...this.pending, ...tails.flatMap(tail => tail.positions ?? [])])
-      this.positions.get(position)!.anchor.before = id;
+    for (const position of this.pending) this.positions.get(position)!.anchor.before = id;
     this.pending = [];
+    this.bindTails(id, tails);
+  }
+
+  bindTails(id: string, tails: readonly WorkflowTail[]): void {
+    const bound = new Set(tails.flatMap(tail => tail.positions ?? []));
+    for (const position of bound) this.positions.get(position)!.anchor.before = id;
+    if (bound.size) this.pending = this.pending.filter(position => !bound.has(position));
   }
 
   finish(emit: (tail: WorkflowTail, target: string, location: SourceLocation, arrow?: WorkflowArrow) => WorkflowEdge):
@@ -114,7 +121,7 @@ export class WorkflowPositions {
       used.add(anchor.id);
       for (const tail of transfer.tails) {
         for (const id of tail.positions ?? []) used.add(id);
-        const arrow = transfer.arrow;
+        const arrow = transfer.arrow ?? tail.arrow;
         const edge = anchor.before ? emit(tail, anchor.before, location, arrow) : undefined;
         if (edge) edge.id = '_text_jump_' + (jumps.length + 1);
         const jump: FlowJump = {

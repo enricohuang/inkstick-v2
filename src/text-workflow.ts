@@ -9,6 +9,7 @@ import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-e
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { Direction, GraphInput, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
+import { readWhileCondition, readWhileExit, whileClose, whileHead } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
 
 type WorkflowFamily = 'flowchart' | 'activity';
@@ -23,10 +24,20 @@ const directions = new Map<string, Direction>([
 ]);
 
 interface Conditional {
+  kind: 'if';
   decision: string;
   location: SourceLocation;
   thenTails?: WorkflowTail[];
 }
+
+interface WhileLoop {
+  kind: 'while';
+  decision: string;
+  location: SourceLocation;
+  breaks: WorkflowTail[];
+}
+
+type WorkflowFrame = Conditional | WhileLoop;
 
 function branchTail(id: string, fallback: 'true' | 'false', location: SourceLocation, label?: string): WorkflowTail {
   const text = label?.trim();
@@ -55,7 +66,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     // declaration or link. Only action text selects the Activity reader.
     const action = value.startsWith(':') && !/^:[^:]+:\/?(?:$|\s+(?:as\b|[-.<]))/i.test(value);
     const annotation = activityPaintedArrow.test(value) || activityLinkPaint.test(value) || /^->\s*.*;$/.test(value);
-    if (boundaryWord.test(value) || action || /^(?:if|else|endif)\b/i.test(value) ||
+    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || /^(?:if|else|endif|break)\b/i.test(value) ||
       annotation && lines.some(line => boundaryWord.test(line.trim()))) return 'activity';
     return undefined;
   }
@@ -70,7 +81,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
   let tails: WorkflowTail[] = [];
-  const conditionals: Conditional[] = [];
+  const frames: WorkflowFrame[] = [];
   const diagnostics: Diagnostic[] = [];
   const positions = new WorkflowPositions(lines, sourceMap, diagnostics);
   let pendingArrow: WorkflowArrow | undefined;
@@ -79,7 +90,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   let direction: Direction | undefined;
   let envelope: 'none' | 'open' | 'closed' = 'none';
 
-  const appendEdge = (tail: WorkflowTail, target: string, location: SourceLocation, arrow?: WorkflowArrow) => {
+  const appendEdge = (tail: WorkflowTail, target: string, location: SourceLocation, arrow = tail.arrow) => {
     const key = `edges.${edges.length}`;
     const edge: typeof edges[number] = {
       from: tail.id, to: target, kind: 'control-flow',
@@ -123,6 +134,18 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     if (tails.length) append(type === 'activity' ? 'merge' : 'decision', '', location);
   };
 
+  const closeWhile = (loop: WhileLoop, location: SourceLocation, label?: string, labelLocation = location) => {
+    // UML 2.5.1 §§15.3.3.5–15.3.3.6 distinguish merge and decision.
+    // A break contributes an exit branch. It does not share the loop's
+    // body return or implicitly synchronize multiple incoming paths.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    positions.bindTails(loop.decision, tails);
+    for (const tail of tails) appendEdge(tail, loop.decision, location, pendingArrow ?? tail.arrow);
+    pendingArrow = undefined;
+    tails = [branchTail(loop.decision, 'false', labelLocation, label), ...loop.breaks];
+    if (tails.length > 1) append(type === 'activity' ? 'merge' : 'decision', '', location);
+  };
+
   for (let index = 0; index < lines.length; index++) {
     const raw = lines[index]!;
     const value = raw.trim();
@@ -141,7 +164,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       continue;
     }
     if (envelope === 'closed') return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
-    const uml = readUmlEditionDeclaration(value, location, lines, sourceMap, conditionals.length !== 0);
+    const uml = readUmlEditionDeclaration(value, location, lines, sourceMap, frames.length !== 0);
     if (uml) {
       if ('diagnostic' in uml) return { ok: false, diagnostics: [uml.diagnostic] };
       umlVersion = uml.edition;
@@ -157,7 +180,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       arrowGap = { width, location };
       continue;
     }
-    if (conditionals.length === 0 && sizing.read(value, location)) continue;
+    if (frames.length === 0 && sizing.read(value, location)) continue;
     const styleEnd = pageStyles.readBlock(index, location);
     if (styleEnd !== undefined) {
       if (pageStyles.error) return { ok: false, diagnostics: [...pageStyles.diagnostics, pageStyles.error] };
@@ -192,15 +215,15 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     const conditional = ifLine.exec(value);
     if (conditional) {
       const decision = append('decision', conditional[1]!, location, false, true);
-      conditionals.push({ decision, location });
+      frames.push({ kind: 'if', decision, location });
       const column = conditional.indices?.[2]?.[0] ?? 0;
       tails = [branchTail(decision, 'true', { ...location, column: location.column + column }, conditional[2])];
       continue;
     }
     const otherwise = elseLine.exec(value);
     if (otherwise) {
-      const frame = conditionals.at(-1);
-      if (!frame || frame.thenTails) return fail(`Unexpected ${value}; expected an open if block.`, 'Open a if block first.');
+      const frame = frames.at(-1);
+      if (frame?.kind !== 'if' || frame.thenTails) return fail(`Unexpected ${value}; expected an open if block.`, 'Open a if block first.');
       frame.thenTails = tails;
       positions.nextBranch();
       const column = otherwise.indices?.[1]?.[0] ?? 0;
@@ -209,8 +232,9 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       continue;
     }
     if (/^endif$/i.test(value)) {
-      const frame = conditionals.pop();
-      if (!frame) return fail(`Unexpected ${value}; expected an open if block.`, 'Open a if block first.');
+      const frame = frames.at(-1);
+      if (frame?.kind !== 'if') return fail(`Unexpected ${value}; expected an open if block.`, 'Open a if block first.');
+      frames.pop();
       closeConditional(frame, location);
       continue;
     }
@@ -218,6 +242,41 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     if (conditionHead && !value.slice(conditionHead[0].length).startsWith('(')) {
       return fail('Expected a parenthesized condition or branch label.', 'Put the condition or branch label in parentheses: (text).',
         { expected: ['('], location: { ...location, column: location.column + conditionHead[0].length } });
+    }
+    const loopHead = whileHead.exec(value);
+    if (loopHead) {
+      const read = readWhileCondition(value, loopHead[0].length);
+      if ('message' in read) return fail(read.message, read.hint,
+        { expected: read.expected, location: { ...location, column: location.column + read.offset } });
+      const decision = append('decision', read.condition.value, location, false, true);
+      const captionLocation = { ...location, column: location.column + read.condition.offset };
+      sourceMap[`nodes.${nodes.length - 1}.label`] = captionLocation;
+      const guardLocation = read.branch ? { ...location, column: location.column + read.branch.offset } : location;
+      frames.push({ kind: 'while', decision, location, breaks: [] });
+      tails = [branchTail(decision, 'true', guardLocation, read.branch?.value)];
+      continue;
+    }
+    const loopClose = whileClose.exec(value);
+    if (loopClose) {
+      const frame = frames.at(-1);
+      if (frame?.kind !== 'while') return fail(`Unexpected ${value}; expected an open while block.`,
+        'Open a while block before its closer.');
+      const read = readWhileExit(value, loopClose[0].length);
+      if ('message' in read) return fail(read.message, read.hint,
+        { expected: read.expected, location: { ...location, column: location.column + read.offset } });
+      frames.pop();
+      const guardLocation = read.branch ? { ...location, column: location.column + read.branch.offset } : location;
+      closeWhile(frame, location, read.branch?.value, guardLocation);
+      continue;
+    }
+    if (/^break$/i.test(value)) {
+      const loop = frames.slice().reverse().find(frame => frame.kind === 'while');
+      if (!loop) return fail('break requires an enclosing loop.', 'Use break inside a while loop.');
+      loop.breaks.push(...tails.map(tail => ({ ...tail, arrow: pendingArrow ?? tail.arrow })));
+      tails = [];
+      pendingArrow = undefined;
+      positions.nextBranch();
+      continue;
     }
     const position = workflowPositionHead(value);
     if (position) {
@@ -303,12 +362,14 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       location: { line: lines.length, column: (lines.at(-1)?.length ?? 0) + 1 },
     }, lines)] };
   }
-  for (const frame of conditionals.reverse()) {
-    closeConditional(frame, frame.location);
+  for (const frame of frames.reverse()) {
+    if (frame.kind === 'if') closeConditional(frame, frame.location);
+    else closeWhile(frame, frame.location);
     diagnostics.push(withSourceContext({
       severity: 'warning', code: 'text-implicit-close', path: '$', location: frame.location,
-      message: 'An unfinished conditional closes at the diagram end, matching native source behavior.',
-      hint: 'Add endif to make the branch boundary explicit.',
+      message: frame.kind === 'if' ? 'An unfinished conditional closes at the diagram end, matching native source behavior.'
+        : 'The while loop closes at the diagram end, matching native source behavior.',
+      hint: frame.kind === 'if' ? 'Add endif to make the branch boundary explicit.' : 'Add endwhile to make the loop boundary explicit.',
     }, lines));
   }
   const flowView = positions.finish((tail, target, location, arrow) => {
