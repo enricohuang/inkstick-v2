@@ -1,23 +1,28 @@
 import type { Style } from '../model.js';
+import type { CornerBox } from './corners.js';
 import type { PlacedNode } from './graph.js';
 
-interface ShadowBox { x: number; y: number; width: number; height: number }
 export interface ShadowSilhouette {
-  box: ShadowBox;
+  box: CornerBox;
   distance: number;
   fill: boolean;
   strokeWidth?: number;
   radius?: number;
   innerDisc?: boolean;
+  outline?: string;
 }
 
 const bars = new Set(['fork', 'join', 'synchronization']);
 const circles = new Set(['initial', 'final', 'flow-final', 'flow-connector', 'history', 'deep-history']);
 
-function shadowFilled(style: Style): boolean {
+export function shadowFilled(style: Style): boolean {
   if (style.fill === 'none') return false;
   const paint = style.background;
   return typeof paint !== 'string' || (paint !== 'transparent' && !/^#[a-f0-9]{6}00$/i.test(paint));
+}
+
+export function shadowDistance(style: Style | undefined, { width, height }: Pick<CornerBox, 'width' | 'height'>): number {
+  return Math.min(style?.shadow ?? 0, Math.min(width, height) / 2);
 }
 
 /** SVG 2 §13 defines shape fill and stroke separately. Derive a passive
@@ -29,7 +34,7 @@ export function compactSymbolShadow(placed: PlacedNode): ShadowSilhouette | unde
   const { node, x, y, width, height } = placed;
   const { kind, style } = node;
   if (!style?.shadow || (!circles.has(kind) && !bars.has(kind))) return;
-  const distance = Math.min(style.shadow, Math.min(width, height) / 2);
+  const distance = shadowDistance(style, placed);
   if (distance <= 0) return;
   const history = kind === 'history' || kind === 'deep-history';
   const box = history ? { x: x + width / 2 - 15, y: y + height / 2 - 15, width: 30, height: 30 }
@@ -38,19 +43,4 @@ export function compactSymbolShadow(placed: PlacedNode): ShadowSilhouette | unde
   const ring = kind === 'final' || kind === 'flow-final';
   return { box, distance, fill: ring ? false : fill, strokeWidth: style.width,
     ...(kind === 'final' && fill && { innerDisc: true }), ...(bars.has(kind) && { radius: 3 }) };
-}
-
-export function compactShadowExtent(
-  nodes: readonly PlacedNode[], size: { width: number; height: number },
-): { width: number; height: number } {
-  let { width, height } = size;
-  for (const node of nodes) {
-    const shadow = compactSymbolShadow(node);
-    if (!shadow) continue;
-    const { box, distance } = shadow;
-    const padding = (shadow.strokeWidth ?? 2) / 2 + 2;
-    width = Math.max(width, Math.ceil(box.x + box.width + distance + padding));
-    height = Math.max(height, Math.ceil(box.y + box.height + distance + padding));
-  }
-  return { width, height };
 }

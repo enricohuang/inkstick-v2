@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Inspect and file a receipt",
+  "direction": "down",
+  "seed": 87,
+  "pageStyle": { "background": "transparent" },
+  "styleRules": [
+    { "selector": { "target": "node", "kind": "class" }, "style": { "shadow": 9 } }
+  ],
+  "nodes": [
+    { "id": "Receipt", "kind": "class", "label": "Inspect the receipt", "attributes": ["entry: Receipt"],
+      "style": { "background": "lightblue", "cornerRadius": 20, "fill": "solid", "roughness": 0 } },
+    { "id": "Record", "kind": "class", "label": "Record the inspection", "templateParameters": ["R"],
+      "style": { "background": "transparent", "fill": "none", "cornerCut": 10, "color": "darkgreen", "roughness": 0 } },
+    { "id": "Archive", "kind": "class", "label": "File the receipt",
+      "style": { "shadow": 0 } }
+  ],
+  "edges": [
+    { "from": "Receipt", "to": "Record", "kind": "dependency", "label": "inspection" },
+    { "from": "Record", "to": "Archive", "kind": "dependency", "label": "recorded" }
+  ]
+}

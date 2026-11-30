@@ -1,28 +1,36 @@
 import type { DiagramNode, Style, StyleRule } from '../model.js';
 import { nodeNotation } from '../classifier-symbols.js';
+import { nodeStereotypes } from '../stereotypes.js';
+import { matchingStyleRules } from '../style-matching.js';
 import { boxCorners, cornerBoxContact, hasBoxCorners, type CornerBox } from './corners.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
-import { matchingGraphTextRules } from './graph-text-rules.js';
 import { moveOrthogonalEnd } from './orthogonal-ends.js';
 import { classifierBody } from './templates.js';
 
-function cornerOwner(node: DiagramNode): boolean {
+export function classifierBoxOwner(node: DiagramNode): boolean {
   return !node.descriptionShape && !node.containerShape && !node.classifierSymbol &&
     (node.kind === 'part' || nodeNotation(node) === 'classifier-box');
 }
 
-export function applyClassifierCorners(node: DiagramNode, rules: readonly StyleRule[]): DiagramNode {
-  if (!cornerOwner(node) || !rules.length) return node;
-  const corners: Pick<Style, 'cornerCut' | 'cornerRadius'> = {};
-  for (const { style } of matchingGraphTextRules(rules, node, node)) {
-    if ('cornerRadius' in style && style.cornerRadius !== undefined) corners.cornerRadius = style.cornerRadius;
-    if ('cornerCut' in style && style.cornerCut !== undefined) corners.cornerCut = style.cornerCut;
+export function applyClassifierShape(node: DiagramNode, rules: readonly StyleRule[]): DiagramNode {
+  if (!classifierBoxOwner(node) || !rules.length) return node;
+  const shape: Pick<Style, 'cornerCut' | 'cornerRadius' | 'shadow'> = {};
+  const labels = nodeStereotypes(node), classes = node.styleClasses ?? [];
+  const names = [...labels, ...classes];
+  const matches = matchingStyleRules(rules, {
+    id: node.id, kind: node.kind, notation: node.kind === 'part' ? undefined : 'classifier-box',
+    stereotypes: names, stereotypeLabels: labels, stereotypeOrder: names, styleClasses: classes,
+  });
+  for (const { style } of matches) {
+    if ('cornerRadius' in style && style.cornerRadius !== undefined) shape.cornerRadius = style.cornerRadius;
+    if ('cornerCut' in style && style.cornerCut !== undefined) shape.cornerCut = style.cornerCut;
+    if ('shadow' in style && style.shadow !== undefined) shape.shadow = style.shadow;
   }
-  return hasBoxCorners(corners) ? { ...node, style: { ...corners, ...node.style } } : node;
+  return Object.keys(shape).length ? { ...node, style: { ...shape, ...node.style } } : node;
 }
 
 export function classifierCornerInset(node: DiagramNode, measured: Pick<CornerBox, 'width' | 'height'>): number {
-  if (!cornerOwner(node) || !hasBoxCorners(node.style)) return 0;
+  if (!classifierBoxOwner(node) || !hasBoxCorners(node.style)) return 0;
   const { radius, cut } = boxCorners(measured, node.style);
   return cut || radius;
 }
@@ -33,7 +41,7 @@ export function classifierCornerInset(node: DiagramNode, measured: Pick<CornerBo
  * its ports and preserve explicit member and qualifier ownership.
  * https://www.omg.org/spec/UML/2.5.1/PDF */
 export function fitClassifierCornerReceptions(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const placed = new Map(nodes.filter(({ node }) => cornerOwner(node) && hasBoxCorners(node.style))
+  const placed = new Map(nodes.filter(({ node }) => classifierBoxOwner(node) && hasBoxCorners(node.style))
     .map(owner => [owner.node.id, owner]));
   if (!placed.size) return;
   const portShifts = new Map<string, { x: number; y: number }>();

@@ -258,12 +258,12 @@ export class Canvas {
     return paint.fill;
   }
 
-  symbolShadow({ box, distance, fill, strokeWidth, radius, innerDisc }: ShadowSilhouette): void {
+  symbolShadow({ box, distance, fill, strokeWidth, radius, innerDisc, outline }: ShadowSilhouette): void {
     const { x, y, width, height } = box;
     const cx = x + width / 2, cy = y + height / 2;
     const stroke = strokeWidth === 0 ? 'none' : '#000000';
     const paint = ` fill="${fill ? '#000000' : 'none'}" stroke="${stroke}" stroke-width="${strokeWidth ?? this.backend.strokeWidth}"`;
-    const body = radius === undefined
+    const body = outline ? `<path d="${outline}"${paint} stroke-linejoin="round"/>` : radius === undefined
       ? `<ellipse cx="${cx}" cy="${cy}" rx="${width / 2}" ry="${height / 2}"${paint}/>`
       : `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}"${paint}/>`;
     const disc = innerDisc

@@ -51,9 +51,9 @@ import { edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
 import { balanceInterfaceCaption, drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
-import { compactShadowExtent } from './compact-shadow.js';
+import { classifierBoxShadow, graphShadowExtent } from './graph-shadow.js';
 import { boxCorners, hasBoxCorners } from './corners.js';
-import { applyClassifierCorners, classifierCornerInset, fitClassifierCornerReceptions } from './classifier-corners.js';
+import { applyClassifierShape, classifierCornerInset, fitClassifierCornerReceptions } from './classifier-corners.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import type { FrameSwatch } from './document-frame.js';
 import { baseAppearance, themedClassifierSwatch } from './base-appearance.js';
@@ -263,12 +263,14 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const diagramRules = orderedDiagramRules(diagram);
   const partitionRules = partitionCaptionRules(diagramRules);
   const elementRules = diagramRules.filter(rule => rule.selector.target === 'element');
-  if (elementRules.length) {
-    diagram = {
-      ...diagram, nodes: diagram.nodes.map(node => classifierBlockKinds.has(node.kind)
-        ? styleGraphElement(node, elementRules) : node),
-    };
-  }
+  const shapeRules = diagramRules.filter(({ selector, style }) =>
+    (selector.target === 'node' || selector.target === 'element') &&
+    (hasBoxCorners(style) || 'shadow' in style && style.shadow !== undefined));
+  const paintClassifier = (node: DiagramNode) => {
+    const owner = applyClassifierShape(node, shapeRules);
+    return elementRules.length && classifierBlockKinds.has(node.kind) ? styleGraphElement(owner, elementRules) : owner;
+  };
+  if (elementRules.length || shapeRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(paintClassifier) };
   const compactRules = diagramRules.filter(rule => rule.selector.target === 'node' ||
     (rule.selector.target === 'element' && 'shadow' in rule.style && rule.style.shadow !== undefined));
   if (diagramRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(node => {
@@ -441,8 +443,6 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const widthRules = diagramRules.filter(rule=>'minimumWidth' in rule.style && rule.style.minimumWidth!==undefined && ['node','element'].includes(rule.selector.target));
   const widthEnvironment = widthRules.length ? { ...diagram,styleRules:widthRules } : undefined;
   const inlineWidths = widthRules.length ? new Map(authored.nodes.map(node=>[node.id,node.style?.minimumWidth])) : undefined;
-  const cornerRules = diagramRules.filter(({ selector, style }) =>
-    (selector.target === 'node' || selector.target === 'element') && hasBoxCorners(style));
   const measureNode = (node: DiagramNode) => {
     if (flow.anchors.has(node.id)) return { node, width: 2, height: 2, headerHeight: 0, header: [], compartments: [] };
     if (widthEnvironment) {
@@ -453,7 +453,6 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
         inline === undefined ? undefined : {minimumWidth:inline});
       if (style?.minimumWidth !== undefined) node = {...node,style:{...node.style,minimumWidth:style.minimumWidth}};
     }
-    node = applyClassifierCorners(node, cornerRules);
     const measured = measureIntrinsic(node);
     const box = diagram.layoutOptions?.balanceInterfaceLabels ? balanceInterfaceCaption(measured) : measured;
     const cornerInset = text.terminal ? 0 : classifierCornerInset(node, box);
@@ -473,7 +472,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   };
   const measurements = diagram.nodes.map(measureNode);
   if (diagram.layoutOptions?.uniformClassifierWidth) reserveUniformWidths(measurements,authored.nodes,node=>
-    measureNode(elementRules.length && classifierBlockKinds.has(node.kind) ? styleGraphElement(node,elementRules) : node));
+    measureNode(paintClassifier(node)));
   const stateRegions = diagram.type === 'state' && diagram.nodes.some(node => node.kind === 'region' ||
     node.kind === 'group' && node.descriptionShape === undefined);
   const edgeStyles = diagram.edges.map(edge => {
@@ -820,7 +819,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const backend = getDiagramRenderingBackend(diagram, options);
   const view = graphRenderingView(diagram);
   const layout = await placeProjectedGraph(view, backend.text, backend.id, options, diagnostics, diagram);
-  const document = documentLayout(diagram, compactShadowExtent(layout.nodes, layout), backend.text);
+  const document = documentLayout(diagram, graphShadowExtent(layout.nodes, layout, view.hidden), backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
   const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);
   paintGraph(diagram, layout, document, canvas, pageBackground, backend.id, view);
@@ -1119,6 +1118,8 @@ function drawInteractionReference(canvas: DrawingSurface, { node, x, y, width, h
 function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: FrameSwatch): void {
   const visibility = node.node.visibility ? ` data-visibility="${node.node.visibility}"` : '';
   canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"${visibility}`, () => {
+    const shadow = classifierBoxShadow(node);
+    if (shadow) canvas.symbolShadow(shadow);
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.5 use rounded State outlines.
     const database = node.node.kind === 'database';
     if (node.node.kind === 'state') {
