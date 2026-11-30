@@ -174,6 +174,7 @@ const exampleEntries = [
   ['source-compact-terminal-directions', 'source-compact-terminal-directions.ink'],
   ['bitmap-sprite-captions', 'bitmap-sprite-captions.json'],
   ['svg-sprite-captions', 'svg-sprite-captions.json'],
+  ['source-bitmap-sprites', 'source-bitmap-sprites.ink'],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],

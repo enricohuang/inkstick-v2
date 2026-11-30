@@ -77,6 +77,16 @@ Repeated references reuse one drawing definition per resource and tint.
 Run `npm run examples -- bitmap-sprite-captions`.
 [Bitmap sprite captions](../examples/bitmap-sprite-captions.json) · [PlantUML Defining and using sprites](https://plantuml.com/sprite)
 
+## Declare a bitmap in compact source
+
+Use `sprite $seal {` followed by hexadecimal rows and a separate `}`.
+This form infers the width from the first row and the height from the
+row count. For packed 4- and 8-level rows, provide a format such as
+`[3x4/4]`. A format ending in `z` takes a raw Deflate token. Captions can
+reference a declaration anywhere in the same diagram using `<$seal>`.
+Run `npm run examples -- source-bitmap-sprites`.
+[Seal acknowledgement](../examples/source-bitmap-sprites.ink) · [PlantUML Defining and using sprites and Encoding Sprite](https://plantuml.com/sprite)
+
 ## Draw a static SVG sprite
 
 Place an `svgSprite` snapshot in the same `sprites` record and use its

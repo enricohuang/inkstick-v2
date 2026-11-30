@@ -64,7 +64,7 @@ function closingRole(line: string): Role | undefined {
 
 /** Class members and Sequence annotations own their literal rows. Mask document
  * metadata and Timing note bodies for family inference while preserving rows. */
-export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
+export function outsideDocumentAnnotations(lines: readonly string[], preserveBraceBodies = true): string[] {
   let role: Role | undefined;
   let literal: 'brace' | 'style' | 'timing-note' | 'participant-header' | SequenceAnnotationHeader | undefined;
   let jsonEnd = -1;
@@ -90,9 +90,10 @@ export function outsideDocumentAnnotations(lines: readonly string[]): string[] {
         if (text === ']') literal = undefined;
         return '';
       }
+      const protectedBrace = literal === 'brace' && !preserveBraceBodies;
       const closed = literal === 'brace' ? text === '}' : /^<\/style>/i.test(text);
       if (closed) literal = undefined;
-      return row;
+      return protectedBrace ? '' : row;
     }
     if (opensClassifierMembers(text) || isPageBorderBlock(text)) literal = 'brace';
     else if (/^<style>\s*$/i.test(text)) literal = 'style';

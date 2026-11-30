@@ -18,6 +18,7 @@ import { LibrarySession } from './preprocess/library-session.js';
 import { withSourceContext } from './diagnostics.js';
 import { captureSourceFonts } from './text-fonts.js';
 import { scopedReaderText, sourceLines, type TextCompilation } from './text-source.js';
+import { readSourceSprites } from './text-sprites.js';
 import type { SequenceEventInput } from './model.js';
 
 export { sourceLines, sourceLocation, type SourceMap, type TextDiagramInput, type TextCompilation } from './text-source.js';
@@ -131,7 +132,10 @@ export function compileTextBody(
   source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings,
   runtime?: AsyncPreprocessOptions['runtime'],
 ): TextCompilation {
-  const lines = sourceLines(source);
+  const authored = sourceLines(source);
+  const resources = readSourceSprites(authored);
+  if (resources && 'diagnostic' in resources) return { ok: false, diagnostics: [withSourceContext(resources.diagnostic, authored)] };
+  const lines = resources?.lines ?? authored;
   const detection = pageFamily ? lines : outsidePageStyleBlocks(outsideDocumentAnnotations(lines));
   const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
   const workflow = pageFamily || explicitTiming ? undefined : workflowFamily(detection);
@@ -140,6 +144,11 @@ export function compileTextBody(
     : workflow ? compileWorkflow(lines, workflow)
     : explicitTiming || timingFamily(detection) ? compileTiming(lines, runtime?.timeZone)
     : compileSequence(lines);
+  if (result.ok && resources) {
+    result.input.sprites = resources.sprites;
+    Object.assign(result.sourceMap, resources.sourceMap);
+    result.diagnostics.unshift(...resources.diagnostics);
+  }
   if (result.ok && selectsCreole(result.input)) result.input.textFormat = 'creole';
   if (result.ok && result.input.type === 'sequence' && runtime?.locale !== undefined
     && (result.input.numbering || hasNumberingControl(result.input.events))) {
