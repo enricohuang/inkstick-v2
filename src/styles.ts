@@ -2,6 +2,7 @@ import type { Diagram, Style, StyleSelector } from './model.js';
 import { orderedDiagramRules } from './render/page-style.js';
 import { matchingStyleRules } from './style-matching.js';
 import { mergeStyles } from './style-merge.js';
+import { recordStyleSelection } from './style-trace.js';
 
 export type StyleEnvironment = Pick<Diagram, 'type' | 'styleRules' | 'colorScheme'>;
 export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape'> & {
@@ -36,6 +37,7 @@ export function resolveStyle(
   const stereotype = subject.stereotype;
   const stereotypes = typeof stereotype === 'string' ? [stereotype] : stereotype;
   const matched = matchingStyleRules(eligible, { ...subject, stereotypes });
+  recordStyleSelection(diagram, subject, matched);
   const style = mergeStyles([...matched.map(rule => rule.style), inline]);
   if (!style) return subject.target === 'divider-frame' && matched.some(rule => rule.selector.target === subject.target) ? {} : undefined;
   if (!paddingTargets.has(subject.target)) delete style.padding;

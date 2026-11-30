@@ -15,3 +15,16 @@ node examples/style-resolution.mjs
 ```
 
 [Runnable style selection](../examples/style-resolution.mjs) · [PlantUML Style Evolution](https://plantuml.com/style-evolution)
+
+## Capture a style receipt
+
+Wrap a style query in `captureStyleTrace` to see the matched rules in
+cascade order. Each receipt includes the original rule indices, subject
+and color scheme. One capture retains up to 256 distinct contexts and
+64 matches per context. Async calls get their own receipts.
+
+```sh
+node examples/style-trace.mjs
+```
+
+[Runnable style trace](../examples/style-trace.mjs)
