@@ -25,6 +25,12 @@ Predicates default to a horizontal row. Set
 its second argument. Visual containment and explicit flow placement
 take precedence and yield located warnings when they conflict.
 
+In a vertical chain, an entry owned by one predicate sits to its right.
+Shared entries and merge nodes use their ordinary placement. The
+predicate column stays aligned when branches have different widths.
+Run `npm run examples -- workflow-vertical-conditional-arms` for the
+[vertical example](../examples/workflow-vertical-conditional-arms.json).
+
 Render the [JSON example](../examples/workflow-conditional-chain.json)
 with both backends using `npm run examples -- workflow-conditional-chain`.
 

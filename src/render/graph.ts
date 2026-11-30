@@ -1,7 +1,7 @@
 import type { FlowRouteEdge } from './workflow-shafts.js';
 import { connectFlowShafts, finishFlowAnchors, projectFlowAnchors } from './flow-anchors.js';
 import { groupMeasuredAffinities } from './graph-layout-groups.js';
-import { groupConditionalPredicates } from './graph-conditional-chains.js';
+import { groupConditionalPredicates, packVerticalConditionalRows } from './graph-conditional-chains.js';
 import { inlineLabelShafts, inlineShaftClearance, placeInlineLabelNodes } from './edge-label-nodes.js';
 import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
 import { nodeNotation } from '../classifier-symbols.js';
@@ -571,9 +571,10 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const noteUnits = groupGraphNoteUnits(root, diagram, ids, relationNotes.anchors);
   const affinityUnits = groupMeasuredAffinities(root, diagram.layoutGroups, ids, noteUnits);
   const conditionalUnits = groupConditionalPredicates(root, diagram, ids);
-  const measuredUnits = noteUnits.size > 0 || affinityUnits.size > 0 || conditionalUnits.size > 0;
+  const measuredUnits = noteUnits.size > 0 || affinityUnits.size > 0 || conditionalUnits.wrappers.size > 0;
   const result = await layoutOvalScopes(root, ovalScopes, measuredUnits || scoped && measured
-    ? node => layoutMeasuredScopes(node, measuredUnits ? scope => packGraphNoteScope(scope, noteUnits, layoutUnits) : layoutUnits)
+    ? node => layoutMeasuredScopes(node, measuredUnits ? async scope =>
+      packVerticalConditionalRows(scope, conditionalUnits) ?? packGraphNoteScope(scope, noteUnits, layoutUnits) : layoutUnits)
     : layoutUnits);
   const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();
   const routes = new Map<string, { edge: ElkExtendedEdge; scope: Point }>();
@@ -583,7 +584,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const absolute = { x: point.x + (box.x ?? 0), y: point.y + (box.y ?? 0) };
     positions.set(box.id, { box, point: absolute, depth });
     for (const edge of box.edges ?? []) routes.set(edge.id, { edge, scope: absolute });
-    const childDepth = noteUnits.has(box.id) || affinityUnits.has(box.id) || conditionalUnits.has(box.id) ? depth : depth + 1;
+    const childDepth = noteUnits.has(box.id) || affinityUnits.has(box.id) || conditionalUnits.wrappers.has(box.id) ? depth : depth + 1;
     for (const child of box.children ?? []) pending.push({ box: child, point: absolute, depth: childDepth });
   }
   const nodes: PlacedNode[] = measurements.map((node, index) => {
