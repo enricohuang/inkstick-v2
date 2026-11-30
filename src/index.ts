@@ -501,6 +501,7 @@ export {
 } from './image-resources.js';
 export { createFileImageResolver, createWebImageResolver } from './image-resolvers.js';
 export { imageToSprite, spriteSource } from './sprite-encoding.js';
+export { getOpenIconic, openIconicNames } from './open-iconic.js';
 
 export { colorHex, normalizeColor, namedColorNames, paletteColorNames } from './colors.js';
 export { parseBackgroundPaint, PaintError, parseTextColor } from './paint.js';

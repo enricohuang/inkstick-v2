@@ -349,6 +349,9 @@ The sprite SDK follows PlantUML's public monochrome bitmap, packed
 encoding, and display reference formats.
 [PlantUML Sprites](https://plantuml.com/sprite) · [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951)
 
+The Open Iconic catalog preserves Waybury's MIT-licensed SVG artwork.
+[Open Iconic](https://github.com/iconic/open-iconic) · [Open Iconic notice](THIRD_PARTY_NOTICES.md#open-iconic)
+
 Image snapshots read intrinsic dimensions from PNG, JPEG, and GIF and
 preserve the original bytes. The SDK also admits byte arrays and data URLs.
 [PNG Third Edition §11.2.1](https://www.w3.org/TR/png-3/#11IHDR) · [JPEG T.81 Annex B](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) · [GIF89a §§17–18](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) · [RFC 2397](https://www.rfc-editor.org/rfc/rfc2397)

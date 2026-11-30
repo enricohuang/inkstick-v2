@@ -219,6 +219,13 @@ Run `node examples/archive-image-captions.mjs > dispatch.svg`.
 Add `--async` to use the same pack through asynchronous authoring.
 [Draw an archive-owned image](../examples/archive-image-captions.mjs) · [PlantUML Preprocessing, Building custom library](https://plantuml.com/preprocessing)
 
+## Look up Open Iconic artwork
+
+`openIconicNames` lists the available names and `getOpenIconic(name)`
+returns the original 8 by 8 SVG viewport. Names are case sensitive.
+Run `node examples/open-iconic-inspect.mjs` to look up the `check` icon.
+[Lookup example](../examples/open-iconic-inspect.mjs) · [Open Iconic notice](../THIRD_PARTY_NOTICES.md#open-iconic)
+
 ## Render marked captions
 
 ```sh

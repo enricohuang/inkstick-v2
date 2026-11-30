@@ -126,6 +126,14 @@ resources and its viewport model. The unmodified MIT-licensed
 `@xmldom/xmldom` 0.9.12 parses and serializes the XML.
 [W3C SVG 2 §§2.2.6 and 2.3](https://www.w3.org/TR/SVG2/conform.html#secure-static-mode) · [xmldom license](third_party/xmldom/LICENSE) · [package provenance](third_party/xmldom/provenance.json)
 
+## Open Iconic
+
+Open Iconic artwork is copyright © 2014 Waybury and licensed under the
+MIT License. The catalog groups the original SVG artwork by its public
+name. The provenance records the upstream commit, original file hashes,
+and the catalog transform.
+[Open Iconic](https://github.com/iconic/open-iconic) · [Icon license](third_party/open-iconic/LICENSE) · [Pinned provenance](third_party/open-iconic/provenance.json)
+
 ## Native XML interchange
 
 The native XMI codec follows the OMG XMI 2.5 PTC mapping document
