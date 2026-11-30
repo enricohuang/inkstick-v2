@@ -1454,6 +1454,11 @@ to add the members. Down and up diagrams use columns. Right and left
 diagrams use rows. See the [parcel handoff example](../examples/activity-swimlanes.json).
 Give a local group or partition a lane parent and use `within` again to nest actions.
 See the [nested lane example](workflow-nested-swimlanes.md).
+For a comment outside arranged workflow lanes, omit `parent` and use
+`attachment.of` with a lane, slice or action ID, or use
+`attachment.edge` with a named relationship.
+[External workflow notes](workflow-nested-swimlanes.md#comments-outside-the-lanes)
+
 In compact Activity or Flowchart, select a lane with `|ops|` and add a caption with `|ops| Operations`.
 
 ### Colored Activity arrows

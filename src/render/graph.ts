@@ -80,6 +80,7 @@ import { layoutOvalScopes, type OvalScope } from './oval-description-layout.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
 import { measureSwimlaneScopes } from './swimlane-scopes.js';
 import { measureSwimlaneBands } from './swimlane-partition-bands.js';
+import { arrangeWorkflowNotes, workflowBody } from './workflow-scope-notes.js';
 import { restoreSingleSwimlane, singleSwimlaneView } from './single-swimlane.js';
 import { workflowLaneCells } from '../workflow-swimlanes.js';
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
@@ -189,7 +190,9 @@ export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: R
 async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName, options: RenderOptions, diagnostics: Diagnostic[], authored: GraphDiagram): Promise<GraphLayout> {
   const start = diagnostics.length;
   const flow = projectFlowAnchors(view.diagram, view.maskedFrames);
-  const layout = await placeGraphGeometry(view, flow, text, options, diagnostics, authored).catch(error => {
+  const body = workflowBody(flow.diagram);
+  const layout = await placeGraphGeometry({ ...view, diagram: body.diagram }, { ...flow, diagram: body.diagram },
+    text, options, diagnostics, authored).catch(error => {
     if (error instanceof SmetanaError || error instanceof GraphvizProcessError) {
       error.diagnostics = locatedLayoutDiagnostics(authored,error.diagnostics);
       error.message = new DiagramError(error.diagnostics).message;
@@ -203,8 +206,6 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
       if (view.hidden.has(`${node.node.id}.${port.id}`)) port.hidden = true;
     }
   }
-  for (const placed of layout.edges) if (placed.edge.id && view.noteAttachmentEdges?.has(placed.edge.id))
-    placed.derived = 'note-attachment';
   fitDescriptionEnds(layout.nodes, layout.edges);
   fitStateStencilEnds(layout.nodes, layout.edges);
   if (expandGraphAspect(layout, view.diagram.layoutOptions?.aspectRatio)) {
@@ -212,6 +213,9 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
     if (layout.ownershipDots) layout.ownershipDots = placeOwnershipDots(layout.edges, layout.qualifiers ?? []);
   }
   placeStateBoundaries(view.diagram, layout);
+  arrangeWorkflowNotes(view.diagram, layout, body.notes, body.annotations, text);
+  for (const placed of layout.edges) if (placed.edge.id && view.noteAttachmentEdges?.has(placed.edge.id))
+    placed.derived = 'note-attachment';
   routeGraphMemberNotes(layout, view);
   const leaders = unsplitNoteLeaders(view.diagram, layout);
   if (leaders.length) layout.noteLinks = [...layout.noteLinks ?? [], ...leaders];

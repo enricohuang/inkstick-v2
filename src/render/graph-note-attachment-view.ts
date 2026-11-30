@@ -1,5 +1,6 @@
 import type { DiagramEdge, DiagramNode } from '../model.js';
 import { graphViewEdgeHidden, type GraphView } from '../graph-view.js';
+import { externalWorkflowNote } from '../workflow-swimlanes.js';
 import { selectedMember } from '../members.js';
 import { classifierView, memberEntryVisible } from './classifier-view.js';
 
@@ -70,11 +71,12 @@ export function graphNoteAttachmentView(view: GraphView): GraphView {
     const owner = byId.get(of);
     // Keep the long wedge in the reserved side gap for an ordinary
     // body. Detailed receptions already have a measured route.
-    if (member === undefined && note.noteShape === 'callout' && owner && owner.parent === note.parent && !decorated.has(of)) {
+    if (member === undefined && note.noteShape === 'callout' && owner && owner.parent === note.parent &&
+        !decorated.has(of) && !externalWorkflowNote(diagram, note)) {
       localNoteCallouts.set(note.id, of);
       continue;
     }
-    if (diagram.swimlanes?.includes(of) || member === undefined && explicit.has(pairKey(note.id, of))) continue;
+    if (member === undefined && explicit.has(pairKey(note.id, of))) continue;
     let id = '__attachment_' + note.id;
     for (let suffix = 1; usedIds.has(id); suffix++) id = '__attachment_' + note.id + '_' + suffix;
     usedIds.add(id);

@@ -28,7 +28,8 @@ into the compiler. Canonical JSON carries the resulting UML elements.
 [Configuration fragments and envelopes](source-configurations.md) supply
 ordered defaults and named documents through SDK, CLI and MCP.
 
-[Graph notes](graph-notes.md) provide measured standalone Comment bodies across graph sheets.
+[Graph notes](graph-notes.md) provide measured Comment bodies across graph sheets.
+[External workflow notes](workflow-nested-swimlanes.md#comments-outside-the-lanes) attach to whole lanes, spanning partitions, actions and relationships.
 [Ordered classifier compartments](classifier-compartments.md) place named attribute, operation and prose sections in authored order.
 [Classifier member links](member-links.md) attach relationship ends to visible rows.
 [Generic classifier captions](generic-classifier-captions.md) preserve authored parameter labels and spacing.

@@ -110,3 +110,17 @@ Run `npm run examples -- source-spanning-workflow-partitions` for the
 [compact shared inspection](../examples/source-spanning-workflow-partitions.ink).
 
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 ActivityPartition and nested lane notation](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Comments outside the lanes
+
+Omit `parent` on a note with an `attachment` to place it outside the
+arranged workflow. Use `attachment.of` with a lane ID to annotate that
+lane. Use the ID of any slice to annotate its logical partition. The
+leader reaches the exposed slice on the requested side. An external
+note can also name an action or name a relationship with `attachment.edge`.
+
+Use `position` to choose a side, or `floating: true` to hide the
+leader. The example combines a folded lane note, a callout for a shared
+partition and a note on the handoff. Run
+`npm run examples -- workflow-external-notes`.
+[External workflow notes](../examples/workflow-external-notes.json) · [OMG UML 2.5.1 §§7.2.4, 7.8.2.5 and 15.6.4.1](https://www.omg.org/spec/UML/2.5.1/PDF)

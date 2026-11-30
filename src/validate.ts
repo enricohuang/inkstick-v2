@@ -21,7 +21,7 @@ import { visibleSequenceParticipants } from './sequence-participants.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type DiagramEdge, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { boxedClassifierKinds, containerKinds, umlPortOwners } from './registry.js';
-import { workflowLaneCells } from './workflow-swimlanes.js';
+import { externalWorkflowNote, workflowLaneCells } from './workflow-swimlanes.js';
 import { validateWorkflowPartitions } from './workflow-partitions.js';
 import { memberSelectorOwner, selectedMember } from './members.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
@@ -508,9 +508,9 @@ export function validateModel(input: unknown): ValidationResult {
   if (diagram.swimlanes) {
     const cells = workflowLaneCells(diagram.nodes, lanes);
     for (const [index, node] of diagram.nodes.entries()) {
-      if (!lanes.has(node.id) && !cells.has(node.id))
-        add('swimlane-ownership', `nodes.${index}.parent`, 'Each workflow node in an arranged view must belong to a declared lane.',
-          'Set its parent to a lane or to a local container inside that lane.');
+      if (!lanes.has(node.id) && !cells.has(node.id) && !externalWorkflowNote(diagram, node))
+        add('swimlane-ownership', `nodes.${index}.parent`, 'An arranged view requires a lane owner or a root note with an attachment.',
+          'Set parent to a lane or a container inside it. For an external note, declare its attachment.');
     }
   }
 
@@ -638,7 +638,7 @@ export function validateModel(input: unknown): ValidationResult {
         edge.kind === 'view-connection' ? 'For view connections, use sourceRole/targetRole for literal end labels.'
           : 'Use sourceRole or targetRole for literal captions on other relationships.');
     }
-    if (lanes.has(edge.from) || lanes.has(edge.to)) {
+    if (edge.kind !== 'annotation' && (lanes.has(edge.from) || lanes.has(edge.to))) {
       add('swimlane-endpoint', path, 'Connect workflow nodes inside lanes.');
     }
     if (edge.id !== undefined) {

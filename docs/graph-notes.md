@@ -42,6 +42,11 @@ Run `npm run examples -- graph-note-annotations` for a sheet with
 class-to-note and note-to-note tethers. The [JSON example](../examples/graph-note-annotations.json)
 keeps the Dispatch-to-Receipt association separate.
 
+In an arranged workflow, an attached note with no parent sits outside the
+lane frames. It can name a complete lane, a slice of a shared partition,
+an action or a relationship.
+[External workflow notes](workflow-nested-swimlanes.md#comments-outside-the-lanes)
+
 ## XMI export
 
 A graph note exports as a UML Comment in the drawing XMI carriers.

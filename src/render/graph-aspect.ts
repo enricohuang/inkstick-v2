@@ -63,6 +63,24 @@ export function expandGraphAspect(layout: GraphLayout, ratio: number | undefined
   const down = axisExpansion('y', layout.height, height - layout.height, [
     ...ink, ...frames.map(node => ({ ...node, height: node.lane?.columns ? node.lane.headerSize : node.headerHeight })),
   ]);
+  mapGraphInk(layout, across, down, frame);
+  layout.width = width;
+  layout.height = height;
+  return true;
+}
+
+/** Shift the full measured view when a top or left annotation adds a margin. */
+export function shiftGraphOrigin(layout: GraphLayout, dx: number, dy: number): void {
+  if (dx === 0 && dy === 0) return;
+  mapGraphInk(layout, x => x + dx, y => y + dy, () => false);
+  layout.width += dx;
+  layout.height += dy;
+}
+
+function mapGraphInk(
+  layout: GraphLayout, across: (x: number) => number, down: (y: number) => number,
+  stretch: (node: GraphLayout['nodes'][number]) => boolean,
+): void {
   const translated = new WeakSet<Point>();
   const move = (point: Point) => {
     if (translated.has(point)) return;
@@ -71,7 +89,7 @@ export function expandGraphAspect(layout: GraphLayout, ratio: number | undefined
     point.y = down(point.y);
   };
   for (const node of layout.nodes) {
-    const resize = frame(node);
+    const resize = stretch(node);
     const right = resize ? across(node.x + node.width) : undefined;
     const bottom = resize ? down(node.y + node.height) : undefined;
     move(node);
@@ -91,7 +109,4 @@ export function expandGraphAspect(layout: GraphLayout, ratio: number | undefined
   for (const { point } of layout.noteAnchors ?? []) move(point);
   for (const qualifier of layout.qualifiers ?? []) move(qualifier);
   for (const annotation of layout.annotations ?? []) move(annotation);
-  layout.width = width;
-  layout.height = height;
-  return true;
 }
