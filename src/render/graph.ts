@@ -36,7 +36,7 @@ import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
-import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, Direction, FlowAnchor, GraphDiagram, Spot, TextColor } from '../model.js';
+import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, Direction, FlowAnchor, GraphDiagram, Spot, StyleRule, TextColor } from '../model.js';
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { escapeRichLiteral } from '../rich-text.js';
@@ -248,6 +248,15 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     return restoreSingleSwimlane(layout, diagram, singleLane.lane, direction);
   }
   const diagramRules = orderedDiagramRules(diagram);
+  // The legacy lane-title wrap alias belongs to arranged lane headers.
+  // Local partitions retain their ordinary heading measure and other
+  // explicitly authored text styles, even though both use kind swimlane.
+  const partitionRules = diagramRules.map((rule): StyleRule => {
+    if (rule.selector.target !== 'node-header' || rule.selector.kind !== 'swimlane' ||
+      !('text' in rule.style) || rule.style.text?.wrapWidth === undefined) return rule;
+    return { ...rule, selector: { ...rule.selector, target: 'node-header' },
+      style: { text: { ...rule.style.text, wrapWidth: undefined } } };
+  });
   const elementRules = diagramRules.filter(rule => rule.selector.target === 'element');
   if (elementRules.length) {
     diagram = {
@@ -301,9 +310,10 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const classifier = classifierBlockKinds.has(node.kind);
     const useCase = node.kind === 'actor' || node.kind === 'usecase';
     const captionLimit = useCase || node.classifierNotation || node.objectNotation === 'map' ? 330 : 340;
-    const containerShape = diagram.swimlanes?.includes(node.id) ? undefined : localContainerShape(node);
-    const styles = (classifier || useCase || node.kind === 'state' || isDescriptionNode(node) || containerShape) && !text.terminal
-      ? classifierTextStyles(node, diagramRules) : undefined;
+    const arrangedLane = diagram.swimlanes?.includes(node.id);
+    const containerShape = arrangedLane ? undefined : localContainerShape(node);
+    const styles = (classifier || useCase || arrangedLane || node.kind === 'state' || isDescriptionNode(node) || containerShape) && !text.terminal
+      ? classifierTextStyles(node, node.kind === 'swimlane' && !arrangedLane ? partitionRules : diagramRules) : undefined;
     const nameText = styles?.['node-header'];
     const stereotypeText = styles?.['node-stereotype'];
     // Angle display keeps the authored rows and spacing. Other captions

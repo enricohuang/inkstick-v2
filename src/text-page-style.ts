@@ -74,7 +74,10 @@ const arrowWidthSkin = /^skinparam(?:locked)?\s+(maxmessagesize|wrapmessagewidth
 const arrowWidthKey = /^(maxmessagesize|wrapmessagewidth)$/;
 const legacyArrowColor = /^skinparam(?:locked)?\s+([a-z]*arrowcolor)(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
-const flatSwimlaneWidth = /^skinparam(?:locked)?\s+swimlanewidth(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const flatSwimlaneSizing = /^skinparam(?:locked)?\s+(swimlanewidth|swimlanewraptitlewidth)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+type SwimlaneSizingKey = 'swimlanewidth' | 'swimlanewraptitlewidth';
+type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boolean };
+const isSwimlaneSizing = (key: string): key is SwimlaneSizingKey => key === 'swimlanewidth' || key === 'swimlanewraptitlewidth';
 const legacyArrowHead = /^skinparam(?:locked)?\s+arrowheadcolor(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
 const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state(?:diagram)?|usecase|swimlane|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
@@ -185,7 +188,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   conditionalLayoutPragma.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
-  flatSwimlaneWidth.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
+  flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -237,7 +240,7 @@ export class TextPageStyles {
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private readonly descriptionFontRules = new Set<StyleRule>();
   private graphNodes?: readonly DiagramNode[];
-  private readonly swimlaneWidths: { value: string; at: SourceLocation; qualified: boolean }[] = [];
+  private readonly swimlaneSizing: (SwimlaneSizingValue & { key: SwimlaneSizingKey })[] = [];
   private readonly arrowWidths: Record<'legacy' | 'css', ArrowWidthDeclaration[]> = { legacy: [], css: [] };
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
@@ -514,12 +517,14 @@ export class TextPageStyles {
       else this.uniformWidth.add(value,uniform[2] === undefined ? origin : location,Boolean(uniform[1] || uniform[2]));
       return true;
     }
-    const swimlaneWidth = flatSwimlaneWidth.exec(statement);
-    if (swimlaneWidth) {
-      const [ , qualifier, value ] = swimlaneWidth;
-      const at = { ...location, column: location.column + (swimlaneWidth.indices![2]?.[0] ?? statement.length) };
-      if (value === undefined) this.error = this.syntax('swimlaneWidth needs a value.', location, 'Use same or a positive whole number.');
-      else this.swimlaneWidths.push({ value, at, qualified: qualifier !== undefined });
+    const laneSizing = flatSwimlaneSizing.exec(statement);
+    if (laneSizing) {
+      const [, spelling, qualifier, value] = laneSizing;
+      const key = spelling!.toLowerCase() as SwimlaneSizingKey;
+      const at = { ...location, column: location.column + (laneSizing.indices![3]?.[0] ?? statement.length) };
+      if (value === undefined) this.error = this.syntax('A swimlane sizing property needs a value.', location,
+        'Use same or a positive whole number for width, and an integer for title wrapping.');
+      else this.swimlaneSizing.push({ key, value, at, qualified: qualifier !== undefined });
       return true;
     }
     const gap = flatSpacing.exec(statement);
@@ -1163,8 +1168,8 @@ export class TextPageStyles {
         this.assignGenericDisplay(value, at, Boolean(name || group.prefix || group.stereotype || property[2]));
       } else if (!role && property[1]!.toLowerCase() === 'sameclasswidth') {
         this.uniformWidth.add(value,at,Boolean(group.prefix || group.stereotype || property[2]));
-      } else if (!role && key === 'swimlanewidth') {
-        this.swimlaneWidths.push({ value, at, qualified: (group.stereotype ?? property[2]) !== undefined });
+      } else if (!role && isSwimlaneSizing(key)) {
+        this.swimlaneSizing.push({ key, value, at, qualified: (group.stereotype ?? property[2]) !== undefined });
       } else if (!role && isGraphSpacing(key)) {
         this.graphSpacing.add(key, value, at, (group.stereotype ?? property[2]) !== undefined);
       } else if (!role && key === 'sequenceparticipant') {
@@ -1224,7 +1229,9 @@ export class TextPageStyles {
     const grouping = this.inheritanceGrouping.finish(type === 'class' || type === 'object', this.lines, this.map, this.diagnostics);
     const balanceInterfaceLabels = this.finishInterfaceLabelBalance(structural);
     const conditionalLayout = this.finishConditionalLayout(type);
-    const swimlaneWidth = this.finishSwimlaneWidth(arrangedLanes);
+    const laneSizing = this.finalSwimlaneSizing(arrangedLanes);
+    const swimlaneWidth = this.finishSwimlaneWidth(laneSizing.get('swimlanewidth'));
+    const laneWrap = laneSizing.get('swimlanewraptitlewidth');
     const layoutOptions = engine || uniformClassifierWidth !== undefined || aspect.ratio !== undefined || routing || grouping.threshold || balanceInterfaceLabels !== undefined || conditionalLayout || swimlaneWidth !== undefined ? { ...spacing.options,
       ...(engine && {engine}), ...(uniformClassifierWidth !== undefined && {uniformClassifierWidth}),
       ...(aspect.ratio !== undefined && { aspectRatio: aspect.ratio }),
@@ -1287,6 +1294,7 @@ export class TextPageStyles {
       }
     }
     this.resetScalarArrowDefaults();
+    if (laneWrap) this.finishSwimlaneWrap(laneWrap);
     const withTrace = layoutTrace === undefined ? sizing : { ...sizing,layoutTrace };
     const exportOptions = Object.keys(this.svg).length ? { ...withTrace, svg: { ...sizing?.svg, ...this.svg } } : withTrace;
     return {
@@ -1356,19 +1364,22 @@ export class TextPageStyles {
     return layout;
   }
 
-  /** PlantUML's lane-width answer specifies equal widths or a numeric
-   * minimum. Resolve the last global value after the source has selected
-   * its lanes. Scoped forms are recognized with a located no-op.
-   * https://forum.plantuml.net/5201/please-provide-a-skinparam-to-set-the-swimlanes-width */
-  private finishSwimlaneWidth(arrangedLanes: boolean): GraphLayoutOptions['swimlaneWidth'] {
-    const global = this.swimlaneWidths.filter(entry => {
+  /** PlantUML’s global width and title-wrap aliases resolve as final
+   * diagram settings. Resolve one value per property after lane selection.
+   * https://forum.plantuml.net/5201/please-provide-a-skinparam-to-set-the-swimlanes-width
+   * https://plantuml.com/activity-diagram-beta#dadd115c61036c7a */
+  private finalSwimlaneSizing(arrangedLanes: boolean): Map<SwimlaneSizingKey, SwimlaneSizingValue> {
+    const chosen = new Map<SwimlaneSizingKey, SwimlaneSizingValue>();
+    for (const entry of this.swimlaneSizing) {
       if (!arrangedLanes || entry.qualified) {
-        this.warning('swimlaneWidth has no effect without an unqualified arranged workflow lane setting.', entry.at,
+        this.warning(`${entry.key} has no effect without an unqualified arranged workflow lane setting.`, entry.at,
           'Use the global property with compact Activity or Flowchart lanes.');
-        return false;
-      }
-      return true;
-    }).at(-1);
+      } else chosen.set(entry.key, entry);
+    }
+    return chosen;
+  }
+
+  private finishSwimlaneWidth(global: SwimlaneSizingValue | undefined): GraphLayoutOptions['swimlaneWidth'] {
     if (!global) return;
     const { value, at } = global;
     const width = /^\d+$/.test(value) ? Number(value) : 0;
@@ -1384,6 +1395,18 @@ export class TextPageStyles {
     }
     this.map['layoutOptions.swimlaneWidth'] = at;
     return selected;
+  }
+
+  private finishSwimlaneWrap({ value, at }: SwimlaneSizingValue): void {
+    const numeric = Number(value);
+    const valid = /^-?\d+$/.test(value) && Number.isInteger(numeric) && Math.abs(numeric) <= 2147483647;
+    const wrapWidth = valid ? Math.abs(numeric) : 0;
+    const rule = this.recordRule({ selector: { target: 'node-header', kind: 'swimlane' }, style: { text: { wrapWidth } } }, at);
+    const path = rule + '.style.text.wrapWidth';
+    this.map[path] = at;
+    if (!valid) this.diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-style-noop', path, location: at,
+      message: 'swimlaneWrapTitleWidth uses the native zero fallback.',
+      hint: 'Use an integer logical-pixel width, or zero to keep authored line breaks.' }, this.lines));
   }
 
   private syntax(message: string, location: SourceLocation,

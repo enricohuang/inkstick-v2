@@ -66,4 +66,16 @@ Run `npm run examples -- source-swimlane-width` for the
 [compact equal-width example](../examples/source-swimlane-width.ink).
 [PlantUML lane width guidance](https://forum.plantuml.net/5201/please-provide-a-skinparam-to-set-the-swimlanes-width)
 
+## Wrapped lane headings
+
+`skinparam swimlaneWrapTitleWidth 130` wraps arranged lane headings
+using the selected font. `WrapTitleWidth` also works in a named
+`skinparam swimlane` block. The width leaves actions and nested
+partition labels to their own styles. Use zero to keep authored line
+breaks only. For a canonical individual heading, set
+`headerTextStyle.wrapWidth` on the lane node.
+
+Run `npm run examples -- source-swimlane-heading-wrap` for the
+[compact heading wrap example](../examples/source-swimlane-heading-wrap.ink).
+
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 ActivityPartition and nested lane notation](https://www.omg.org/spec/UML/2.5.1/PDF)
