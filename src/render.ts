@@ -1,5 +1,5 @@
 import { collectLayoutTrace, combineLayoutTraces, type LayoutTrace } from './render/layout-trace.js';
-import { authoringMetadata, transferAuthoring } from './authoring-context.js';
+import { authoringMetadata, locatedLayoutDiagnostics, transferAuthoring } from './authoring-context.js';
 import { withSvgMetadata, type DiagramMetadata } from './image-metadata.js';
 import { GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
@@ -106,8 +106,9 @@ async function renderMeasuredScene(
   const { result,trace } = await collectLayoutTrace(model.exportOptions?.layoutTrace === true,model.type,
     () => renderScene(display,options,renderer,authoringDiagnostics,metadata));
   if (report) {
-    result.diagnosticReport = report;
-    result.diagnostics.push(...report.diagnostics.map(row => ({ ...row, severity: 'warning' as const })));
+    const diagnostics = locatedLayoutDiagnostics(model, report.diagnostics);
+    result.diagnosticReport = { ...report, diagnostics };
+    result.diagnostics.push(...diagnostics.map(row => ({ ...row, severity: 'warning' as const })));
   }
   if (trace) result.layoutTrace = trace;
   return result;

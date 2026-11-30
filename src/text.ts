@@ -17,7 +17,7 @@ import { compileWorkflow, workflowFamily } from './text-workflow.js';
 import { locateSourceEnvelope } from './source-wrappers.js';
 import { configuredSourceEnvelopes } from './text-configured-envelopes.js';
 import { LibrarySession } from './preprocess/library-session.js';
-import { DiagramError, withSourceContext } from './diagnostics.js';
+import { DiagramError, sourceSpanLocation, withSourceContext } from './diagnostics.js';
 import { captureSourceFonts } from './text-fonts.js';
 import { captureSourceImages, resolveDiagramImages, type AsyncAuthoringOptions } from './image-resources.js';
 import { scopedReaderText, sourceLines, sourceLocation, type TextCompilation } from './text-source.js';
@@ -31,6 +31,7 @@ import type { Fonts } from './fonts.js';
 import { validateModel } from './validate.js';
 import { extractSubdiagrams, mapSubdiagramCompilation } from './text-subdiagrams.js';
 import { subdiagramLimits } from './subdiagrams.js';
+import { readGraphvizCheck } from './text-graphviz-check.js';
 
 export { sourceLines, sourceLocation };
 export type { SourceMap, TextDiagramInput, TextCompilation } from './text-source.js';
@@ -103,7 +104,13 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
       ok: false, diagnostics, ...(expanded.logs.length && { logs: expanded.logs }),
       ...(compiled.sourceMap && { sourceMap: located.sourceMap }),
     };
-    const svg = readSourceSvgOptions(expanded);
+    const liveReport = 'nodes' in compiled.input && compiled.input.diagnosticView;
+    if (liveReport) for (const row of [...expanded.svgOptionDirectives ?? [], ...expanded.handwrittenOptionDirectives ?? []]) {
+      const location = sourceSpanLocation(row.origins, 0) ?? row.location;
+      diagnostics.push({ severity: 'warning', code: 'text-diagnostic-noop', path: 'diagnosticView', location,
+        message: 'Standalone testdot ignores this presentation option.', hint: 'Use canonical JSON to style the report.' });
+    }
+    const svg = liveReport ? undefined : readSourceSvgOptions(expanded);
     if (svg && 'diagnostic' in svg) return { ok: false, diagnostics: [...diagnostics, svg.diagnostic],
       ...(expanded.logs.length && { logs: expanded.logs }) };
     if (svg) applySourceSvgOptions(compiled.input, located.sourceMap, svg);
@@ -222,6 +229,8 @@ function compileFamilyBody(
   runtime?: AsyncPreprocessOptions['runtime'], catalog?: SourceCatalog, fonts?: Readonly<Fonts>,
 ): TextCompilation {
   const authored = sourceLines(source);
+  const report = readGraphvizCheck(authored);
+  if (report) return report;
   const resources = readSourceSprites(authored);
   if (resources && 'diagnostic' in resources) return { ok: false, diagnostics: [withSourceContext(resources.diagnostic, authored)] };
   const lines = resources?.lines ?? authored;

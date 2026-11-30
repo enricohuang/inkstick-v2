@@ -4,6 +4,19 @@ Request a Graphviz installation report with an empty Class presentation.
 Rendering exercises the selected runtime with a small layout and displays
 the installed version, status, and any diagnostic text.
 
+The compact equivalent is a standalone `testdot` document.
+
+```plantuml
+@startuml
+testdot
+@enduml
+```
+
+Start `testdot` in the first column. Keep UML elements and document
+headings in separate documents. Compilation records the request and
+reporting starts when the request is rendered. Run
+`npm run examples -- source-graphviz-check` for the [source example](../examples/source-graphviz-check.ink).
+
 ```js
 import { diagram, graphvizDiagnosticReport, render } from '@inkstick/core';
 

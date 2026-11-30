@@ -49,7 +49,7 @@ export function authoringFamilySource(model: object): FamilySource | undefined {
 /** Preserve one physical pragma excerpt for deferred provider failures.
  * Include/configuration origins remain outside the canonical JSON. */
 export function captureLayoutSource(map: SourceMap | undefined, root: readonly string[], lookup?: (file: string) => string | undefined): FamilySource | undefined {
-  const location = map?.['layoutOptions.engine'];
+  const location = map?.['layoutOptions.engine'] ?? map?.diagnosticView;
   if (!location) return undefined;
   const text = location.file ? lookup?.(location.file) : undefined;
   return { location, sourceLine: (text === undefined ? root : sourceLines(text))[location.line - 1] };
@@ -59,7 +59,7 @@ export function locatedLayoutDiagnostics(model: object, diagnostics: Diagnostic[
   const source = contexts.get(model)?.layoutSource;
   if (!source) return diagnostics;
   return diagnostics.map(diagnostic => {
-    if (diagnostic.location || diagnostic.path !== 'layoutOptions.engine') return diagnostic;
+    if (diagnostic.location || !['layoutOptions.engine', 'diagnosticView'].includes(diagnostic.path)) return diagnostic;
     const { location,sourceLine } = source;
     const trace = location.expansionTrace ? { expansionTrace: location.expansionTrace } : {};
     if (sourceLine === undefined) return { ...diagnostic, location, ...trace };

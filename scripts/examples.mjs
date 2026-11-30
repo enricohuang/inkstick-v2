@@ -160,6 +160,7 @@ const exampleEntries = [
   ['balanced-interface-captions', 'balanced-interface-captions.json'],
   ['source-balanced-interface-captions', 'source-balanced-interface-captions.ink'],
   ['canonical-graphviz-diagnostic-view', 'canonical-graphviz-diagnostic-view.json'],
+  ['source-graphviz-check', 'source-graphviz-check.ink'],
   ['canonical-graph-rank-constraints', 'canonical-graph-rank-constraints.json'],
   ['source-graph-rank-constraints', 'source-graph-rank-constraints.ink'],
   ['unranked-relationship-attachments', 'unranked-relationship-attachments.json'],
