@@ -25,6 +25,11 @@ Run `npm run examples -- source-while-review` for a
 
 ## Unconnected decision captions
 
+An explicit `endwhile (exit)` caption stays visible when the diagram
+ends at the loop. If a real successor or a jump follows, its guarded
+route carries the caption. Run `npm run examples -- source-while-exit-caption`
+for an [exit without a successor](../examples/source-while-exit-caption.ink).
+
 Use `outgoingLabel` on a decision to display a caption for a path with
 no target. Style it with `outgoingLabelStyle` or a control-flow text rule.
 The label occupies measured space outside the decision, follows the

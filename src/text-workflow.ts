@@ -9,6 +9,7 @@ import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-e
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { Direction, GraphInput, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
+import { mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { readWhileCondition, readWhileExit, whileClose, whileHead } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
 
@@ -84,6 +85,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const frames: WorkflowFrame[] = [];
   const diagnostics: Diagnostic[] = [];
   const positions = new WorkflowPositions(lines, sourceMap, diagnostics);
+  const exitCaptions = new Map<string, InlineDisplay>();
   let pendingArrow: WorkflowArrow | undefined;
   let arrowGap: { width: number; location: SourceLocation } | undefined;
   let umlVersion: string | undefined;
@@ -101,6 +103,9 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     edges.push(edge);
     sourceMap[key] = location;
     if (tail.location) sourceMap[key + '.guard'] = tail.location;
+    const exitCaption = exitCaptions.get(tail.id);
+    if (exitCaption && tail.guard === exitCaption.text) mapInlineDisplayOrigins(sourceMap, key + '.guard', exitCaption);
+    exitCaptions.delete(tail.id);
     if (arrow?.label !== undefined) sourceMap[key + '.label'] = arrow.location;
     if (arrow?.paint) {
       sourceMap[key + '.style'] = arrow.location;
@@ -142,7 +147,9 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     positions.bindTails(loop.decision, tails);
     for (const tail of tails) appendEdge(tail, loop.decision, location, pendingArrow ?? tail.arrow);
     pendingArrow = undefined;
-    tails = [branchTail(loop.decision, 'false', labelLocation, label), ...loop.breaks];
+    const caption = label ? readInlineDisplay(label, labelLocation) : undefined;
+    if (caption?.text.trim()) exitCaptions.set(loop.decision, caption);
+    tails = [branchTail(loop.decision, 'false', labelLocation, caption?.text), ...loop.breaks];
     if (tails.length > 1) append(type === 'activity' ? 'merge' : 'decision', '', location);
   };
 
@@ -286,6 +293,9 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       if (position.command === 'label') tails = positions.label(position.name, tails, nodes.at(-1)?.id, location);
       else {
         positions.jump(position.name, tails, pendingArrow, location);
+        // A transfer consumes the exit cue even when it lands at an
+        // empty position. Its own guarded shaft already carries the cue.
+        for (const tail of tails) exitCaptions.delete(tail.id);
         tails = [];
         pendingArrow = undefined;
       }
@@ -377,6 +387,16 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     sourceMap[`edges.${edges.length - 1}.id`] = location;
     return edge;
   });
+  // A loop can end at the document boundary. Keep its explicit cue
+  // as view data when no real edge or empty-position transfer consumed it.
+  // PlantUML Activity, “While loop”, defines the closer's exit-caption form.
+  // https://plantuml.com/activity-diagram-beta#while-loop
+  if (exitCaptions.size) for (const [index, node] of nodes.entries()) {
+    const caption = exitCaptions.get(node.id);
+    if (!caption) continue;
+    node.outgoingLabel = caption.text;
+    mapInlineDisplayOrigins(sourceMap, `nodes.${index}.outgoingLabel`, caption);
+  }
   if (pendingArrow) warnArrow('Arrow annotation has no following control-flow edge and is omitted.', pendingArrow.location);
   if (arrowGap) for (const [index, edge] of edges.entries()) {
     if (!edge.style?.parallel) continue;
