@@ -102,6 +102,7 @@ const exampleEntries = [
   ['document-annotations', 'document-annotations.ink'],
   ['document-cover', 'document-cover.ink'],
   ['document-mainframe', 'document-mainframe.json'],
+  ['document-mainframe-appearance', 'document-mainframe-appearance.json'],
   ['document-mainframe-source', 'document-mainframe.ink'],
   ['document-frame-paints', 'document-frame-paints.json'],
   ['document-frame-patterns', 'document-frame-patterns.json'],

@@ -43,3 +43,22 @@ an emphasized heading and keeps the caption outside the frame.
 ```sh
 npm run examples -- document-mainframe-source
 ```
+
+## Set the body, tab, and caption appearance
+
+Pass `.mainframe(label, options)` to the Graph, Sequence, or Timing
+builder. In JSON, put the same fields beside `mainframe.label`.
+Use `style` for the mainframe's body, `headerStyle` for its tab, and
+`labelTextStyle` for the caption. The caption combines the body face,
+tab face, and caption overrides in that order. An independent tab
+uses `headerStyle.inherit: false` to choose its own outline.
+
+A positive body shadow follows the measured outline. The document
+includes its visible bounds, and each Sequence page measures its
+own fitted mainframe.
+
+```sh
+npm run examples -- document-mainframe-appearance
+```
+
+[Receiving records with a styled mainframe](../examples/document-mainframe-appearance.json)

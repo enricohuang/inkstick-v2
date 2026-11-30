@@ -5,7 +5,7 @@ import type { Diagram, DocumentText, FrameStyle, Insets, TextFormat } from '../m
 import type { RichStyle } from '../rich-text.js';
 import { boxInsets, orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
-import { drawMainframe, measureMainframe, type MainframeLayout } from './mainframe.js';
+import { drawMainframe, mainframePaintExtent, measureMainframe, type MainframeLayout } from './mainframe.js';
 import { hasDocumentFrame } from './document-frame.js';
 import { resolveDocumentText } from './document-style.js';
 import type { RenderingBackend } from './backend.js';
@@ -249,8 +249,9 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const { top, right, bottom, left } = boxInsets(pageStyle.margin);
   // The margin counts outside the measured header, body and footer.
   // Translate together so their internal anchors and routes stay aligned.
-  const sheetWidth = Math.ceil(width + left + right);
-  const sheetHeight = Math.ceil(y + top + bottom);
+  const placedMainframe = mainframe && { ...mainframe, x: mainframe.x + left, y: mainframe.y + top };
+  const size = { width: Math.ceil(width + left + right), height: Math.ceil(y + top + bottom) };
+  const { width: sheetWidth, height: sheetHeight } = placedMainframe ? mainframePaintExtent(placedMainframe, size) : size;
   const pageBorder = layoutPageBorder(pageStyle.border, sheetWidth, sheetHeight);
   return {
     width: sheetWidth,
@@ -263,7 +264,7 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
         x: block.x + left, y: block.y + top };
     }),
     ...(pageBorder && { pageBorder }),
-    ...(mainframe && { mainframe: { ...mainframe, x: mainframe.x + left, y: mainframe.y + top } }),
+    ...(placedMainframe && { mainframe: placedMainframe }),
   };
 }
 

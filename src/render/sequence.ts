@@ -23,7 +23,7 @@ import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenc
 import { measureSequenceCaption, sequenceMessageCaptionPlacement, sequenceMessageCaptionTop, sequenceSpanningCaptionStart } from './sequence-caption.js';
 import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
 import { drawSequenceArrow, sequenceArrowEnds } from './sequence-arrows.js';
-import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
+import { drawMainframe, mainframePaintExtent, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { sequenceBoxDefaults, sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceMessages, styleSequenceParticipant } from './sequence-style-rules.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { mergeStyles } from '../style-merge.js';
@@ -200,7 +200,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   const visible = visibleSequenceParticipants(diagram);
   if (visible.length === 0) {
     if (diagram.mainframe) {
-      const heading = measureMainframeHeading(diagram.mainframe.label, 400, text);
+      const heading = measureMainframeHeading(diagram.mainframe, 400, text);
       const width = Math.ceil(Math.max(160, heading.tabWidth + 44));
       const height = Math.ceil(heading.headerHeight + 64);
       const frame = { ...heading, x: 16, y: 16, width: width - 32, height: height - 32, labelLines: heading.lines };
@@ -456,7 +456,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   // https://www.omg.org/spec/UML/2.5.1/PDF
   // https://plantuml.com/commons
   const outerWidth = width + (diagram.mainframe ? 12 : 0);
-  const heading = diagram.mainframe && measureMainframeHeading(diagram.mainframe.label, Math.max(40, width - 64), text);
+  const heading = diagram.mainframe && measureMainframeHeading(diagram.mainframe, Math.max(40, width - 64), text);
   const frame = heading && { ...heading, x: 16, y: 16, width: outerWidth - 32, height: 0, labelLines: heading.lines };
   const frameInset = headerInset(frame);
   const boxStyle = boxScopes.length ? sequenceBoxDefaults(rules) : undefined;
@@ -1118,7 +1118,8 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
 
 export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceLayout, options: RenderOptions = {}) {
   const backend = getDiagramRenderingBackend(diagram, options);
-  const paintSize = layout.boxes ? sequenceBoxPaintExtent(layout.boxes, layout, backend.strokeWidth) : layout;
+  const boxSize = layout.boxes ? sequenceBoxPaintExtent(layout.boxes, layout, backend.strokeWidth) : layout;
+  const paintSize = layout.mainframe ? mainframePaintExtent(layout.mainframe, boxSize) : boxSize;
   const document = documentLayout(diagram, paintSize, backend.text);
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background, diagram.linkOptions);
   paintSequence(diagram, layout, document, canvas, backend.text, backend.id);

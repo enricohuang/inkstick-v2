@@ -632,7 +632,8 @@ export const DocumentLegendSchema = DocumentTextSchema.extend({
   position: z.enum(['top', 'bottom']).default('bottom'),
 }).meta({ id: 'DocumentLegend' });
 export type DocumentLegend = z.infer<typeof DocumentLegendSchema>;
-export const MainframeSchema = z.strictObject({ label: text.min(1) }).meta({ id: 'Mainframe' });
+export type MainframeOptions = SequenceFrameOptions;
+export const MainframeSchema = SequenceFrameOptionsSchema.extend({ label: text.min(1) }).meta({ id: 'Mainframe' });
 export const SequenceMainframeSchema = MainframeSchema;
 export type Mainframe = z.infer<typeof MainframeSchema>;
 export type SequenceMainframe = Mainframe;

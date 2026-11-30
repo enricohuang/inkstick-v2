@@ -1,7 +1,7 @@
 import type { GraphLayoutEngine } from './layout-engines.js';
 import type { z } from 'zod';
 import {
-  MessageSchema, type ConditionalChain, type FlowAnchor, type FlowJump, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
+  MessageSchema, type ConditionalChain, type FlowAnchor, type FlowJump, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput, type MainframeOptions,
   type ExternalMessageEndpoint, type FrameStyle, type GraphType, type MapEntry, type MessageEndpoint,
   type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
   type SequenceDiagram, type SequenceDividerOptions, type SequenceDuration, type SequenceInput, type SequenceFrameOptions, type SequenceGroupOptions, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
@@ -305,8 +305,8 @@ export class GraphBuilder {
     return this;
   }
 
-  mainframe(label: string): this {
-    this.data.mainframe = { label };
+  mainframe(label: string, options: MainframeOptions = {}): this {
+    this.data.mainframe = { label, ...options };
     return this;
   }
 
@@ -427,8 +427,8 @@ export class SequenceBuilder {
     return this;
   }
 
-  mainframe(label: string): this {
-    this.data.mainframe = { label };
+  mainframe(label: string, options: MainframeOptions = {}): this {
+    this.data.mainframe = { label, ...options };
     return this;
   }
 
@@ -551,8 +551,8 @@ export class TimingBuilder {
     return this;
   }
 
-  mainframe(label: string): this {
-    this.data.mainframe = { label };
+  mainframe(label: string, options: MainframeOptions = {}): this {
+    this.data.mainframe = { label, ...options };
     return this;
   }
 

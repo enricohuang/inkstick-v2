@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Parcel receipt records",
+  "caption": { "text": "A receipt is associated with its storage manifest." },
+  "mainframe": {
+    "label": "Receiving records",
+    "style": { "color": "navy", "background": "ivory", "fill": "solid", "cornerRadius": 9, "shadow": 8 },
+    "headerStyle": { "inherit": false, "color": "teal", "background": "lightblue", "fill": "solid",
+      "text": { "font": "mono", "color": "navy" } },
+    "labelTextStyle": { "color": "purple", "size": 22, "bold": true }
+  },
+  "nodes": [
+    { "id": "Receipt", "kind": "class", "label": "ParcelReceipt" },
+    { "id": "Manifest", "kind": "class", "label": "StorageManifest" }
+  ],
+  "edges": [{ "from": "Receipt", "to": "Manifest", "kind": "association", "label": "stored on" }]
+}
