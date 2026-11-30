@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
 import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
+import { filletPath } from './route-fillets.js';
 import { gradientBounds, svgBackgroundPaint, type GradientBounds } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, documentPaletteStroke, type FrameSwatch } from './document-frame.js';
@@ -419,7 +420,7 @@ export class Canvas {
     this.line([{ x, y: y + 18 }, { x: x + width, y: y + 18 }], `${key}:tab`);
   }
 
-  line(points: Point[], key: string, dashed = false, style?: PageBorder): void {
+  line(points: Point[], key: string, dashed = false, style?: PageBorder, radii?: readonly number[]): void {
     const vertices = points.map(({ x, y }): [number, number] => [x, y]);
     const xs = points.map(point => point.x);
     const ys = points.map(point => point.y);
@@ -439,7 +440,8 @@ export class Canvas {
     // The backend can adjust the default pen for dashed lines. Keep an
     // explicit width in drawing units, as for the document outline.
     if (style?.width !== undefined) draw.strokeWidth = style.width;
-    this.draw(this.generator.linearPath(vertices, draw));
+    const path = radii && filletPath(points, radii);
+    this.draw(path ? this.generator.path(path, draw) : this.generator.linearPath(vertices, draw));
   }
 
   private drawExtendedArrowHead(
@@ -465,7 +467,7 @@ export class Canvas {
 
   arrow(
     points: Point[], marker: ArrowMarker, key: string, dashed = false, style?: ArrowPaint,
-    sourceMarker?: ArrowMarker, sketchHeads = false,
+    sourceMarker?: ArrowMarker, sketchHeads = false, radii?: readonly number[],
   ): void {
     const last = points.length - 1;
     const route = [...points];
@@ -521,7 +523,7 @@ export class Canvas {
       }
       return [{ side: end.side, marker, vertices, stem, dots, scale }];
     });
-    this.line(route, key, dashed, style);
+    this.line(route, key, dashed, style, radii);
     // Endpoint glyphs retain their ordinary pen. The author's width
     // and pattern belong to the shaft while ink and roughness are shared.
     const roughness = style?.roughness === undefined ? undefined : Math.min(1, style.roughness);

@@ -24,3 +24,9 @@ Run `npm run examples -- polyline-graph-routes` for the
 [dispatch fan-out](../examples/polyline-graph-routes.json).
 [PlantUML Layout Engines and Options](https://plantuml.com/layout-engines) ·
 [Graphviz edge routes](https://graphviz.org/docs/attrs/splines/).
+
+Choose `spline` to round clear corners with tangent quadratic curves.
+The layout checks the control triangle against nearby ink and preserves
+contact points. Parallel shafts use their own curve clearances.
+Run `npm run examples -- spline-graph-routes` for a
+[curved dispatch fan-out](../examples/spline-graph-routes.json).

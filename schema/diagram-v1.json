@@ -11964,7 +11964,8 @@
           "type": "string",
           "enum": [
             "orthogonal",
-            "polyline"
+            "polyline",
+            "spline"
           ]
         },
         "nodeSpacing": {

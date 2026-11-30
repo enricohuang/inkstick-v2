@@ -3,7 +3,7 @@ import { descriptionShapeOf } from '../description-shapes.js';
 import { resolveStyle } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
 import { expandGraphAspect } from './graph-aspect.js';
-import { preparePolylineGraph } from './graph-edge-routing.js';
+import { preparePolylineGraph, prepareSplineGraph } from './graph-edge-routing.js';
 import { groupGraphNoteUnits, packGraphNoteScope } from './graph-note-units.js';
 import { relationshipNoteRequests, relationshipNoteWaypoints, unsplitNoteLeaders,
   type RelationshipNoteLeader } from './graph-note-relationships.js';
@@ -114,6 +114,8 @@ export interface PlacedEdge {
   points: Point[];
   labels: PlacedEdgeLabel[];
   derived?: 'note-attachment';
+  cornerRadii?: number[];
+  shaftCornerRadii?: number[][];
 }
 
 export interface PlacedEdgeLabel {
@@ -183,10 +185,14 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
     if (leaders.length) layout.noteLinks = leaders;
   }
   placeGraphNotePointers(layout, view);
-  if (view.diagram.layoutOptions?.edgeRouting === 'polyline') preparePolylineGraph(layout);
+  const edgeRouting = view.diagram.layoutOptions?.edgeRouting;
+  if (edgeRouting === 'polyline' || edgeRouting === 'spline') preparePolylineGraph(layout);
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
   if (compact.length) layout.interfaceGlyphs = [...(layout.interfaceGlyphs ?? []), ...compact];
-  return text.terminal ? layout : placeParallelGraphInk(layout, renderer);
+  if (text.terminal) return layout;
+  const painted = placeParallelGraphInk(layout, renderer);
+  if (edgeRouting === 'spline') prepareSplineGraph(painted, renderer);
+  return painted;
 }
 
 async function placeGraphGeometry(projection: GraphView, text: TextMetrics, options: RenderOptions, diagnostics: Diagnostic[], authored: GraphDiagram): Promise<GraphLayout> {
@@ -701,7 +707,7 @@ export function paintGraph(
       group.push(glyph);
       glyphByEdge.set(glyph.edgeIndex, group);
     }
-    layout.edges.forEach(({ edge, points }, index) => {
+    layout.edges.forEach(({ edge, points, cornerRadii, shaftCornerRadii }, index) => {
       if (edgeHidden(edge) || !graphEdgeVisible(edge)) return;
       const { source, target, dashed, authoredEnds } = edgeViewNotation(edge, nodesById.get(edge.to));
       const pen = edgeShaftPaint(edge.style, renderer);
@@ -728,20 +734,24 @@ export function paintGraph(
       // https://www.w3.org/TR/SVG2/linking.html#Links
       drawFocusContext(canvas, edgeOwners(edge), interactive, () => canvas.group(attrs + stroke + binding, () => {
         const route = adornments ? ownershipDotRoute(edge, points) : points;
-        const drawSegment = (segment: Point[], style: ArrowShaft | undefined, mark: string, first: boolean, last: boolean) => {
+        const routeRadii = cornerRadii && (route === points ? cornerRadii : route.map(point =>
+          cornerRadii[points.findIndex(original => original.x === point.x && original.y === point.y)] ?? 0));
+        const drawSegment = (segment: Point[], style: ArrowShaft | undefined, mark: string, first: boolean, last: boolean,
+          radii?: readonly number[]) => {
           if (adornments) return drawAssociationTerminals(canvas, {
             source: first ? adornments.source : undefined,
             target: last ? adornments.target : undefined,
-          }, segment, mark, dashed, style);
+          }, segment, mark, dashed, style, radii);
           const from = first ? source : 'none', to = last ? target : 'none';
-          if (authoredEnds) return canvas.arrow(segment, to, mark, dashed, style, from, true);
+          if (authoredEnds) return canvas.arrow(segment, to, mark, dashed, style, from, true, radii);
           // A whole-part marker paints at the semantic source.
           const fromEnd = from !== 'none';
-          canvas.arrow(fromEnd ? [...segment].reverse() : segment, fromEnd ? from : to, mark, dashed, style);
+          canvas.arrow(fromEnd ? [...segment].reverse() : segment, fromEnd ? from : to, mark, dashed, style, undefined, false,
+            fromEnd && radii ? [...radii].reverse() : radii);
         };
-        const draw = (shaft: Point[], style: ArrowShaft | undefined, mark: string) => {
+        const draw = (shaft: Point[], style: ArrowShaft | undefined, mark: string, radii?: readonly number[]) => {
           if (assembly) return drawAssemblyStems(canvas, shaft, assembly, mark, dashed, style);
-          if (!compact.length) return drawSegment(shaft, style, mark, true, true);
+          if (!compact.length) return drawSegment(shaft, style, mark, true, true, radii);
           const parts = compactInterfaceRoute(shaft, compact);
           for (const [partIndex, part] of parts.entries()) if (part.length > 1)
             drawSegment(part, style, mark + ':part:' + partIndex, partIndex === 0, partIndex === parts.length - 1);
@@ -749,7 +759,7 @@ export function paintGraph(
         const shafts = placeParallelShafts(edge, route, renderer);
         if (!shafts) {
           if (assembly) drawAssembly(canvas, points, assembly, key, dashed, pen);
-          else draw(route, pen, key);
+          else draw(route, pen, key, routeRadii);
           return;
         }
         for (const shaft of shafts) {
@@ -757,7 +767,7 @@ export function paintGraph(
           const color = escapeXml(shaft.style.color ?? 'default');
           const line = shaft.style.line ?? (dashed ? 'dashed' : 'solid');
           canvas.group(`data-arrow-shaft="${shaft.index}" data-shaft-offset="${shaft.offset}" data-shaft-color="${color}" data-shaft-line="${line}"`,
-            () => draw(shaft.points, shaft.style, key + ':shaft:' + shaft.index));
+            () => draw(shaft.points, shaft.style, key + ':shaft:' + shaft.index, shaftCornerRadii?.[shaft.index]));
         }
         if (assembly) drawAssemblySymbol(canvas, assembly, key, pen);
       }, edge.link), true);

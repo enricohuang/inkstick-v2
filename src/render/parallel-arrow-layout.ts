@@ -66,6 +66,10 @@ export function placeParallelGraphInk(layout: GraphLayout, renderer: RendererNam
     node.ports = node.ports.map(port => ({
       ...move(port), ...(port.caption && { caption: move(port.caption) }),
     }));
+    if (node.notePointer) node.notePointer = {
+      ...node.notePointer, tip: move(node.notePointer.tip),
+      base: [move(node.notePointer.base[0]), move(node.notePointer.base[1])],
+    };
   }
   for (const edge of layout.edges) {
     edge.points = edge.points.map(move);
@@ -73,6 +77,8 @@ export function placeParallelGraphInk(layout: GraphLayout, renderer: RendererNam
   }
   layout.interfaceGlyphs = layout.interfaceGlyphs?.map(glyph => ({ ...glyph, center: move(glyph.center), bounds: move(glyph.bounds) }));
   layout.associationClassLinks = layout.associationClassLinks?.map(link => ({ ...link, points: link.points.map(move) }));
+  layout.noteLinks = layout.noteLinks?.map(link => ({ ...link, points: link.points.map(move) }));
+  layout.noteAnchors = layout.noteAnchors?.map(anchor => ({ ...anchor, point: move(anchor.point) }));
   layout.qualifiers = layout.qualifiers?.map(move);
   layout.separators = layout.separators?.map(separator => ({ ...separator, points: [move(separator.points[0]), move(separator.points[1])] }));
   layout.ownershipDots = layout.ownershipDots?.map(dot => ({ ...dot, anchor: move(dot.anchor), center: move(dot.center) }));

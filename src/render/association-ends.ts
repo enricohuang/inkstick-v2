@@ -67,17 +67,19 @@ export function drawAssociationTerminals(
   key: string,
   dashed: boolean,
   pen?: DiagramEdge['style'],
+  radii?: readonly number[],
 ): void {
   const route = points.filter((point, index) =>
     index === 0 || point.x !== points[index - 1]!.x || point.y !== points[index - 1]!.y);
   if (route.length < 2) return;
+  const corners = radii && (route.length === points.length ? radii : route.map(point => radii[points.indexOf(point)] ?? 0));
   if (pen?.headColor === 'none') {
-    canvas.line(route, key, dashed, pen);
+    canvas.line(route, key, dashed, pen, corners);
     return;
   }
   const source = terminalGeometry(adornments.source, route, route.length === 2)!;
   const target = terminalGeometry(adornments.target, [...route].reverse(), route.length === 2)!;
-  canvas.line([source.shaftStart, ...route.slice(1, -1), target.shaftStart], key, dashed, pen);
+  canvas.line([source.shaftStart, ...route.slice(1, -1), target.shaftStart], key, dashed, pen, corners);
   const head = pen?.headGradient === undefined && pen?.headColor === undefined ? pen?.strokeGradient : pen?.headGradient;
   const color = pen?.headColor ?? pen?.color;
   const mark = !head && color === undefined && pen?.roughness === undefined ? undefined : {

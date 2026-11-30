@@ -1,6 +1,9 @@
 import type { Point } from './canvas.js';
 import type { GraphLayout, PlacedEdge } from './graph.js';
 import { expanded, segmentCrossesBox, type Rectangle } from './orthogonal-routing.js';
+import type { RendererName } from './backend.js';
+import { placeParallelShafts } from './parallel-arrows.js';
+import { clearFilletRadii } from './route-fillets.js';
 
 type RetainedPoint = { point: Point; fixed: boolean };
 
@@ -57,18 +60,18 @@ function keepRouteContacts({ points, labels }: PlacedEdge, attachments: readonly
   return path;
 }
 
-/** PlantUML “Layout Engines and Options”, polyline. Keep original
- * terminal tangents and retain constrained segments when a direct run
- * intersects measured ink. Each shortcut changes drawing geometry only.
- * https://plantuml.com/layout-engines
- * https://graphviz.org/docs/attrs/splines/ */
-export function preparePolylineGraph(layout: GraphLayout): void {
+function graphRoutingConstraints(layout: GraphLayout) {
   const nodes = new Map(layout.nodes.map(node => [node.node.id, node]));
   const labels = layout.edges.flatMap(edge => edge.labels);
-  const fixedInk = [
+  const fixedInk: Rectangle[] = [
     ...layout.nodes.flatMap(node => node.ports.flatMap(port => [port, ...(port.caption ? [port.caption] : [])])),
     ...(layout.qualifiers ?? []), ...labels,
   ];
+  for (const { notePointer } of layout.nodes) if (notePointer) {
+    const points = [notePointer.tip, ...notePointer.base];
+    const x = Math.min(...points.map(point => point.x)), y = Math.min(...points.map(point => point.y));
+    fixedInk.push({ x, y, width: Math.max(...points.map(point => point.x)) - x, height: Math.max(...points.map(point => point.y)) - y });
+  }
   const retained = new Map<number, Point[]>();
   for (const { edgeIndex, point } of layout.noteAnchors ?? []) {
     const points = retained.get(edgeIndex) ?? [];
@@ -81,18 +84,15 @@ export function preparePolylineGraph(layout: GraphLayout): void {
     contacts.push(points[0]);
     retained.set(edgeIndex, contacts);
   }
-  const assembly = new Set(layout.interfaceGlyphs?.map(glyph => glyph.edgeIndex));
-  for (const [index, placed] of layout.edges.entries()) {
-    const { edge, points } = placed;
-    // Assembly cuts address part of a straight run and parallel slots
-    // need their own stroke envelopes. Keep those established routes.
-    if (points.length < 3 || placed.derived || edge.interfaces || edge.style?.parallel || assembly.has(index)) continue;
+  const glyphs = layout.interfaceGlyphs ?? [];
+  const assembly = new Set(glyphs.map(glyph => glyph.edgeIndex));
+  const obstacles = ({ edge }: PlacedEdge, index: number, pen: number) => {
     const ancestors = new Set<string>();
     for (const end of [edge.from, edge.to]) {
       for (let ancestor = nodes.get(end.split('.', 1)[0]!)?.node.parent; ancestor; ancestor = nodes.get(ancestor)?.node.parent)
         ancestors.add(ancestor);
     }
-    const boxes: Rectangle[] = [...fixedInk];
+    const boxes: Rectangle[] = [...fixedInk, ...glyphs.filter(glyph => glyph.edgeIndex !== index).map(glyph => glyph.bounds)];
     for (const node of layout.nodes) {
       if (node.lane) {
         boxes.push(node.lane.columns ? { ...node, height: node.lane.headerSize } : { ...node, width: node.lane.headerSize });
@@ -100,7 +100,24 @@ export function preparePolylineGraph(layout: GraphLayout): void {
         if (node.headerHeight) boxes.push({ ...node, height: node.headerHeight });
       } else boxes.push(node);
     }
-    const obstacles = boxes.map(box => expanded(box, 5 + (edge.style?.width ?? 2) / 2));
+    return boxes.map(box => expanded(box, 5 + pen / 2));
+  };
+  return { obstacles, retained, assembly };
+}
+
+/** PlantUML “Layout Engines and Options”, polyline. Keep original
+ * terminal tangents and retain constrained segments when a direct run
+ * intersects measured ink. Each shortcut changes drawing geometry only.
+ * https://plantuml.com/layout-engines
+ * https://graphviz.org/docs/attrs/splines/ */
+export function preparePolylineGraph(layout: GraphLayout): void {
+  const { obstacles, retained, assembly } = graphRoutingConstraints(layout);
+  for (const [index, placed] of layout.edges.entries()) {
+    const { edge, points } = placed;
+    // Assembly cuts address part of a straight run and parallel slots
+    // need their own stroke envelopes. Keep those established routes.
+    if (points.length < 3 || placed.derived || edge.interfaces || edge.style?.parallel || assembly.has(index)) continue;
+    const bounds = obstacles(placed, index, edge.style?.width ?? (edge.style?.line === 'bold' ? 4 : 2));
     const route = keepRouteContacts(placed, retained.get(index) ?? []);
     const shortened: Point[] = [];
     for (let at = 0; at < route.length;) {
@@ -109,9 +126,23 @@ export function preparePolylineGraph(layout: GraphLayout): void {
       if (at === route.length - 1) break;
       let limit = at + 1;
       while (limit < route.length - 1 && !route[limit]!.fixed) limit++;
-      while (limit > at + 1 && obstacles.some(box => segmentCrossesBox(point, route[limit]!.point, box))) limit--;
+      while (limit > at + 1 && bounds.some(box => segmentCrossesBox(point, route[limit]!.point, box))) limit--;
       at = limit;
     }
     placed.points = shortened;
+  }
+}
+
+export function prepareSplineGraph(layout: GraphLayout, renderer: RendererName): void {
+  const { obstacles, retained, assembly } = graphRoutingConstraints(layout);
+  for (const [index, placed] of layout.edges.entries()) {
+    const { edge, points } = placed;
+    if (points.length < 3 || placed.derived || edge.interfaces || assembly.has(index)) continue;
+    const contacts = retained.get(index) ?? [];
+    const width = edge.style?.width ?? (edge.style?.line === 'bold' ? 4 : 2);
+    placed.cornerRadii = clearFilletRadii(points, obstacles(placed, index, width), contacts);
+    const shafts = placeParallelShafts(edge, points, renderer);
+    if (shafts) placed.shaftCornerRadii = shafts.map(shaft =>
+      clearFilletRadii(shaft.points, obstacles(placed, index, shaft.width), contacts));
   }
 }

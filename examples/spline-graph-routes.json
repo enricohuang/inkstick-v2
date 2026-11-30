@@ -1,0 +1,29 @@
+{
+  "type": "class",
+  "layoutOptions": { "edgeRouting": "spline" },
+  "nodes": [
+    { "id": "Conveyor", "kind": "class" },
+    { "id": "Intake", "kind": "class" },
+    { "id": "Packing", "kind": "class" },
+    { "id": "Dispatch", "kind": "class" }
+  ],
+  "edges": [
+    { "from": "Conveyor", "to": "Intake", "kind": "dependency" },
+    { "id": "pack", "from": "Conveyor", "to": "Packing", "kind": "dependency" },
+    {
+      "id": "send",
+      "from": "Conveyor",
+      "to": "Dispatch",
+      "kind": "dependency",
+      "style": {
+        "parallel": {
+          "gap": 9,
+          "shafts": [
+            { "color": "#285691", "width": 2 },
+            { "color": "#8b4371", "line": "dotted", "width": 4 }
+          ]
+        }
+      }
+    }
+  ]
+}
