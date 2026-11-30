@@ -6,6 +6,7 @@ import type { IncludeSource } from './preprocess/types.js';
 import { configuredSourceEnvelopes } from './text-configured-envelopes.js';
 import { locateDisplayDiagnostic } from './display-text.js';
 import { captureSourceFonts } from './text-fonts.js';
+import { captureSourceImages } from './image-resources.js';
 import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessedSource, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { LibrarySession } from './preprocess/library-session.js';
 import { expandedLocation, locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
@@ -34,7 +35,7 @@ export interface DocumentSetTextInput {
 }
 export type DocumentSetCompilation =
   | { ok: true; input: DocumentSetTextInput; sourceMap: SourceMap; diagnostics: Diagnostic[];
-      source: string; sources: Record<string, string>; preprocessed?: PreprocessedSource[]; logs?: SourceLog[] }
+      source: string; sources: Record<string, string>; preprocessed: PreprocessedSource[]; logs: SourceLog[] }
   | { ok: false; sourceMap: SourceMap; diagnostics: Diagnostic[]; logs?: SourceLog[] };
 
 export interface DocumentSetValidation {
@@ -70,7 +71,8 @@ function* compilePacket(
   const expandedDocuments: PreprocessedSource[] = [];
   const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
-  const explicit = options.include || options.library || options.definitions || options.configurations || options.includeBehavior || options.limits || options.variables || options.runtime !== undefined ? options : undefined;
+  const explicit = options.include || options.library || options.definitions || options.configurations || options.includeBehavior ||
+    options.limits || options.variables || options.image || options.images || options.runtime !== undefined ? options : undefined;
   const definitions = new Map<string, SourceDefinition>();
   for (const definition of options.definitions ?? []) {
     const key = definitionKey(definition.id);
@@ -155,7 +157,11 @@ function* compilePacket(
         continue;
       }
       if (svg) applySourceSvgOptions(compiled.input, located.sourceMap, svg);
+      const captured = captureSourceImages({ ...compiled, sourceMap: located.sourceMap, diagnostics: [], preprocessed: expanded },
+        source, { ...options, configurations });
+      for (const row of captured.diagnostics) diagnostics.push({ ...row, path: path(row.path) });
       for (const [local, physical] of Object.entries(located.sourceMap)) sourceMap[path(local)] = physical;
+      if (!captured.ok) continue;
       // A later document consumer can reject a diagram family without
       // running the reader or invoking its includes a second time.
       const familyLocation = located.sourceMap.type ?? Object.entries(located.sourceMap)
@@ -170,7 +176,7 @@ function* compilePacket(
         ...(familyLocation && { familySource: { location: familyLocation, sourceLine: familyLine } }),
       });
       entries.push({
-        id, diagram: compiled.input,
+        id, diagram: captured.input,
         ...(document.sourceId === undefined ? {} : { sourceId: document.sourceId }),
         ...(document.outputName === undefined ? {} : { outputName: document.outputName }),
         ...(sourcePage && { sourcePage }),
@@ -195,7 +201,7 @@ function* compilePacket(
   return {
     ok: true, input: { version: 1, type: 'document-set', documents: entries },
     source, sources: Object.fromEntries(sources), sourceMap, diagnostics,
-    ...(expandedDocuments.length && { preprocessed: expandedDocuments }), ...(logs.length && { logs }),
+    preprocessed: expandedDocuments, logs,
   };
 }
 

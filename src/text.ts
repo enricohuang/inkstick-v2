@@ -17,6 +17,7 @@ import { configuredSourceEnvelopes } from './text-configured-envelopes.js';
 import { LibrarySession } from './preprocess/library-session.js';
 import { withSourceContext } from './diagnostics.js';
 import { captureSourceFonts } from './text-fonts.js';
+import { captureSourceImages } from './image-resources.js';
 import { scopedReaderText, sourceLines, type TextCompilation } from './text-source.js';
 import { readSourceSprites } from './text-sprites.js';
 import type { SequenceEventInput } from './model.js';
@@ -109,22 +110,24 @@ export function compileText(source: string, options?: PreprocessOptions): TextCo
   const ready = readSingleText(source, options);
   if (!ready.ok) return ready;
   const { source: reader, lineOffset, definitionHeader, readerRows } = ready.transport.documents[0]!;
-  if (definitionHeader === undefined && !usesPreprocessor(reader, options)) return lowerText(source, ready, undefined, options);
+  if (definitionHeader === undefined && !usesPreprocessor(reader, options))
+    return captureSourceImages(lowerText(source, ready, undefined, options), source, options);
   const input = readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length);
   const settings = { ...options, configurations: ready.transport.configurations };
   const expanded = preprocessInSession(input, settings, new LibrarySession(), readerRows);
-  return lowerText(source, ready, expanded, settings);
+  return captureSourceImages(lowerText(source, ready, expanded, settings), source, settings);
 }
 
 export async function compileTextAsync(source: string, options?: AsyncPreprocessOptions): Promise<TextCompilation> {
   const ready = readSingleText(source, options);
   if (!ready.ok) return ready;
   const { source: reader, lineOffset, definitionHeader, readerRows } = ready.transport.documents[0]!;
-  if (definitionHeader === undefined && !usesPreprocessor(reader, options)) return lowerText(source, ready, undefined, options);
+  if (definitionHeader === undefined && !usesPreprocessor(reader, options))
+    return captureSourceImages(lowerText(source, ready, undefined, options), source, options);
   const input = readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length);
   const settings = { ...options, configurations: ready.transport.configurations };
   const expanded = await preprocessInSessionAsync(input, settings, new LibrarySession(), readerRows);
-  return lowerText(source, ready, expanded, settings);
+  return captureSourceImages(lowerText(source, ready, expanded, settings), source, settings);
 }
 
 /** Read one body after envelope transport has been resolved. */

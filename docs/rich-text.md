@@ -152,6 +152,16 @@ with effective Creole formatting.
 Run `node examples/inline-image-uses.mjs`.
 [Discover image uses](../examples/inline-image-uses.mjs)
 
+When compiling compact source, pass captured images in `options.images`
+or a synchronous `options.image` resolver. Inkstick resolves each source
+key once per diagram, using a supplied capture first, then an inline data
+URL or the resolver. The resolver receives the authored source key and
+its physical location. The resulting diagram carries its image data for
+offline rendering.
+
+Run `node examples/compile-image-caption.mjs > dock.svg`.
+[Compile and draw an image caption](../examples/compile-image-caption.mjs) · [RFC 2397 §2](https://www.rfc-editor.org/rfc/rfc2397#section-2)
+
 ## Render marked captions
 
 ```sh

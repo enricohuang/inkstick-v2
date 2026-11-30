@@ -6,6 +6,13 @@ import type { IncludeSource } from './types.js';
 
 export const configurationLimits = { fragments: 1000, nameCharacters: 8000, fragmentCharacters: 200_000 } as const;
 
+/** Configuration fragments share the root resource directory. Diagnostics
+ * still point to the physical fragment that produced the image reference. */
+export function sourceResourceBase(file?: string,
+  options?: { sourceName?: string; configurations?: readonly IncludeSource[] }): string | undefined {
+  return !file || options?.configurations?.some(entry => entry.id === file) ? options?.sourceName : file;
+}
+
 /** PlantUML Command line, “Configuration File”. The caller supplies
  * ordered source snapshots, which the interpreter can read across async
  * resolver calls without observing subsequent changes to the input records.

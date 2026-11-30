@@ -217,17 +217,19 @@ export function richDisplayDiagnostics(diagram: Diagram): Diagnostic[] {
   return result;
 }
 
+export function locateDisplayColumn(from: SourceMap[string], column: number): SourceMap[string] {
+  const { displayColumns, displayOrigins, ...position } = from;
+  return sourceSpanLocation(displayOrigins, column - 1) ?? {
+    ...position, column: displayColumns?.[column - 1] ?? from.column + column - 1,
+  };
+}
+
 export function locateDisplayDiagnostic(diagnostic: Diagnostic, sourceMap: SourceMap): Diagnostic {
   const detail = diagnostic.textLocation;
   if (!detail) return diagnostic;
   const from = sourceMap[`${diagnostic.path}.$display.${detail.line - 1}`] ??
     (detail.line === 1 ? sourceMap[diagnostic.path] : undefined);
-  const { displayColumns, displayOrigins, ...position } = from ?? {};
   const code = diagnostic.code === 'rich-text-syntax' ? 'text-syntax' :
     diagnostic.code === 'rich-text-unsupported' ? 'text-unsupported' : diagnostic.code;
-  return { ...diagnostic, code, ...(from && {
-    location: sourceSpanLocation(displayOrigins, detail.column - 1) ?? {
-      ...position, line: from.line, column: displayColumns?.[detail.column - 1] ?? from.column + detail.column - 1,
-    },
-  }) };
+  return { ...diagnostic, code, ...(from && { location: locateDisplayColumn(from, detail.column) }) };
 }
