@@ -8,6 +8,7 @@ import { type Box } from './svg-scene.js';
 import { materializeSvgDimensions } from './svg-viewport.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
 import { withRegisteredFontFiles, type EmbeddedFace } from './font-resources.js';
+import { svgWithSubdiagramPixels } from './subdiagram-pixels.js';
 
 function merged(boxes: readonly Box[], viewport: Box): Box[] {
   const result: Box[] = [];
@@ -39,7 +40,8 @@ export function epsRasterPatches(svg: string, view: { width: number; height: num
   if (!regions.length) return [];
   if (Math.ceil(view.width * scale) * Math.ceil(view.height * scale) > 64_000_000)
     throw new RangeError('EPS compositing exceeds 64 million raster pixels. Use page tiles or reduce rasterScale.');
-  const image = withRegisteredFontFiles(registered, files => new Resvg(materializeSvgDimensions(svg), {
+  const rasterSource = svgWithSubdiagramPixels(svg, scale);
+  const image = withRegisteredFontFiles(registered, files => new Resvg(materializeSvgDimensions(rasterSource), {
     fitTo: { mode: 'zoom', value: scale },
     font: { loadSystemFonts: false, defaultFontFamily: 'Kalam',
       fontFiles: [...[fontPath,excalifontPath,monoFontPath].map(file=>fileURLToPath(file)), ...cjkFontPaths(svg), ...files] },

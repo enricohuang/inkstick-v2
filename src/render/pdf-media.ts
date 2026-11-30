@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { children, readStaticSvg, svgLength } from './svg-scene.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
 import { cjkFontPaths } from './cjk-fonts.js';
+import { prepareSubdiagramImagePixels } from './subdiagram-pixels.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const media = /^data:image\/(png|jpeg|svg\+xml);base64,([a-z0-9+/]+={0,2})$/i;
@@ -54,6 +55,7 @@ function prefixIds(svg: Element, reserved: Set<string>, prefixFor: (ids: string[
  * the embedded region, at the image's authored size.
  * https://www.w3.org/TR/SVG2/embedded.html#ImageElement */
 export function preparePdfImages(root: Element): void {
+  prepareSubdiagramImagePixels(root, 2);
   const document = root.ownerDocument!;
   const ids = new Set([root, ...Array.from(root.getElementsByTagName('*'))].flatMap(element =>
     element.hasAttribute('id') ? [element.getAttribute('id')!] : []));

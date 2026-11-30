@@ -3,7 +3,7 @@ import { emojiArtifactNotice, svgHasEmojiLicense } from '../emoji-license.js';
 import { mathArtifactNotice, svgHasMathLicense } from '../math-license.js';
 import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { svgBundledFont, svgBundledFontNotices, svgFontFamily } from './svg-fonts.js';
-import { cjkFontPaths } from './cjk-fonts.js';
+import { cjkFontPaths, svgHasCjkFontNotice } from './cjk-fonts.js';
 import { pathBounds, readSvgPath, rectangle, svgShape, unionBoxes, type Segment } from './svg-path.js';
 import {
   children, compose, identity, readStaticSvg, svgLength, svgNumbers, svgResourceStyle, svgStyle, svgTransform, svgViewport, translate,
@@ -418,7 +418,7 @@ export function svgToEps(svg: string, options: EpsOptions = {}): string {
   const title = children(root).find(item => item.localName === 'title')?.textContent ?? 'Inkstick diagram';
   const description = children(root).find(item => item.localName === 'desc')?.textContent ?? '';
   const metadata = /inkstick-source|<\?plantuml-src|<!--\s*SRC=\[/.test(svg) ? extractDiagramMetadata(svg) : undefined;
-  const artifactNotices = [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...notices];
+  const artifactNotices = [svgBundledFontNotices(svgHasCjkFontNotice(svg) || cjkFontPaths(svg).length > 0), ...notices];
   if (svgHasEmojiLicense(svg)) artifactNotices.push(emojiArtifactNotice);
   if (svgHasMathLicense(svg)) artifactNotices.push(mathArtifactNotice);
   const scale = 72 / dpi;

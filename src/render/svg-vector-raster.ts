@@ -8,6 +8,7 @@ import type { Box } from './svg-scene.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
 import { cjkFontPaths } from './cjk-fonts.js';
 import { withRegisteredFontFiles, type EmbeddedFace } from './font-resources.js';
+import { prepareSubdiagramImagePixels } from './subdiagram-pixels.js';
 
 export interface VectorImage {
   kind: 'image';
@@ -58,6 +59,7 @@ export class VectorRaster {
 
   image(element: Element, reason: string, extent?: Box, fullPage = false): VectorImage | undefined {
     const scoped = this.isolate(element);
+    prepareSubdiagramImagePixels(scoped, this.scale);
     const source = materializeSvgDimensions(serializer.serializeToString(scoped));
     return withRegisteredFontFiles(this.fonts, files => {
       const raster = new Resvg(source, {

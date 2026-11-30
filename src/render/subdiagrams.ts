@@ -76,7 +76,10 @@ export async function prepareSubdiagramResources(
         throw new RangeError('Subdiagram footprint exceeds 8192 logical pixels per side. Reduce its model or scale.');
       const outlined = withRegisteredFontFiles(svg, files => new Resvg(materializeSvgDimensions(svg), {
         font: { fontFiles: [...bundledFonts, ...cjkFontPaths(svg), ...files], loadSystemFonts: false, defaultFontFamily: 'Kalam' },
-      }).toString());
+      }).toString())
+        // RFC 2397 §2. The native serializer inserts a space before
+        // the Base64 data. Emit the data URL in its portable compact form.
+        .replace(/(data:image\/(?:svg\+xml|png|jpeg|gif);base64,)\s+/g, '$1');
       bytes += Buffer.byteLength(outlined);
       if (bytes > subdiagramLimits.vectorBytes)
         throw new RangeError('Prepared subdiagrams exceed 16 million vector bytes. Reduce child count or artwork complexity.');

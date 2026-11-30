@@ -6,7 +6,7 @@ import { render, type RenderResult } from '../render.js';
 import type { RenderOptions } from './backend.js';
 import { decimalNumber as number } from './decimal-number.js';
 import { svgBundledFontNotices } from './svg-fonts.js';
-import { cjkFontPaths } from './cjk-fonts.js';
+import { cjkFontPaths, svgHasCjkFontNotice } from './cjk-fonts.js';
 import { svgExportPixels } from './svg-print-viewport.js';
 import type { Box, Point } from './svg-scene.js';
 import { rectangle, type Segment } from './svg-path.js';
@@ -199,7 +199,7 @@ export function svgToVdx(svg: string, options: VdxOptions = {}): VdxResult {
     : '';
   const title = scene.root.getElementsByTagName('title')[0]?.textContent ?? 'Inkstick diagram';
   const desc = scene.root.getElementsByTagName('desc')[0]?.textContent ?? '';
-  const notices = [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...scene.fontNotices];
+  const notices = [svgBundledFontNotices(svgHasCjkFontNotice(svg) || cjkFontPaths(svg).length > 0), ...scene.fontNotices];
   if (svgHasEmojiLicense(svg)) notices.push(emojiArtifactNotice);
   if (svgHasMathLicense(svg)) notices.push(mathArtifactNotice);
   const palette = Array.from(colors, ([hex, index]) => `<ColorEntry IX="${index}" RGB="${hex}"/>`).join('');

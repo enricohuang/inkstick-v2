@@ -12,7 +12,7 @@ import { enablePdfDashPatterns } from './pdf-strokes.js';
 import { PdfTextLayers } from './pdf-text.js';
 import { svgPrintViewport } from './svg-print-viewport.js';
 import { excalifontPath, fontPath, monoFontPath } from './text.js';
-import { cjkFont } from './cjk-fonts.js';
+import { cjkFont, svgHasCjkFontNotice } from './cjk-fonts.js';
 import { mergeRegisteredSvgFonts, type EmbeddedFace } from './font-resources.js';
 
 export const maxPdfPagePoints = 14_400;
@@ -81,6 +81,7 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
   const registeredCjk = new Set<string>();
   const registered = new Map<string, EmbeddedFace>();
   const fontNotices = new Set<string>();
+  let cjkUsed = false;
   let emojiUsed = false;
   let mathUsed = false;
   let pages = 0;
@@ -90,6 +91,7 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
       if (++pages > maximum) throw new RangeError(`PDF exceeds maxPages ${maximum}. Select fewer pages/documents or increase maxPages.`);
       const viewport = svgPdfViewport(svg);
       const scene = pdfScene(svg, viewport, textLayers);
+      cjkUsed ||= svgHasCjkFontNotice(svg);
       emojiUsed ||= svgHasEmojiLicense(svg);
       mathUsed ||= svgHasMathLicense(svg);
       const added = [...scene.fonts].filter(([name]) => !registered.has(name));
@@ -146,7 +148,7 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
       name: 'inkstick-registered-font-notices.txt', type: 'text/plain',
       description: 'Supplied registered-font provenance and license notices', creationDate: epoch, modifiedDate: epoch,
     });
-    document.file(Buffer.from(svgBundledFontNotices(registeredCjk.size > 0)), { name: 'inkstick-font-licenses.txt', type: 'text/plain',
+    document.file(Buffer.from(svgBundledFontNotices(cjkUsed || registeredCjk.size > 0)), { name: 'inkstick-font-licenses.txt', type: 'text/plain',
       description: 'Bundled font copyright and SIL Open Font License notices', creationDate: epoch, modifiedDate: epoch });
     if (emojiUsed) {
       // ISO 32000-1:2008 §7.11.4. One passive embedded license covers

@@ -67,3 +67,9 @@ export function cjkFontPaths(svg: string): string[] {
 export function cjkFontNotice(): string {
   return license ??= 'Xiaolai SC / Inkstick CJK\n' + readFileSync(licenseUrl, 'utf8');
 }
+
+/** Child outlines retain their notice after the glyphs cease to need
+ * a font file in the enclosing scene. Preserve that credit in exports. */
+export function svgHasCjkFontNotice(svg: string): boolean {
+  return /<metadata\b[^>]*\sdata-inkstick-cjk-license="true"/.test(svg);
+}

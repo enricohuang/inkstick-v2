@@ -1,14 +1,21 @@
 import type { Element } from '@xmldom/xmldom';
 import { maxImageBytes } from '../image-metadata.js';
+import { subdiagramLimits } from '../subdiagrams.js';
 import { readStaticSvg } from './svg-scene.js';
+
+export function preparedSvgImages(root: Element): Element[] {
+  return Array.from(root.getElementsByTagName('image')).filter(image => image.hasAttribute('data-subdiagram-definition'));
+}
 
 // Embedded SVG can contain its own reference tree. Check each level before
 // giving a rasterizer bytes, with the same local-resource rules as the root.
 export function readEmbeddedSvgs(root: Element, transport: string): ReadonlyMap<Element, Element> {
   const documents = new Map<Element, Element>();
+  // A prepared diagram can own an additional, independent SVG asset chain.
+  const limit = 8 + (preparedSvgImages(root).length ? subdiagramLimits.depth : 0);
   let bytes = 0;
   const verify = (document: Element, depth: number): void => {
-    if (depth > 8) throw new RangeError(`${transport} embedded SVG images may nest at most eight levels.`);
+    if (depth > limit) throw new RangeError(`${transport} embedded SVG images may nest at most ${limit === 8 ? 'eight' : limit} levels.`);
     for (const image of Array.from(document.getElementsByTagName('image'))) {
       const href = image.getAttribute('href') || image.getAttribute('xlink:href') || '';
       if (!/^data:image\/svg\+xml;base64,/i.test(href)) continue;

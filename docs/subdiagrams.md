@@ -47,6 +47,9 @@ local IDs and styles scoped and draws lettering with the selected backend's
 font outlines. Wrap the whole reference in an inline hyperlink to make the
 child drawing a link. The rendered scene retains child license notices and
 stores the original child models when source metadata is enabled.
+Static exports keep decoded child artwork visible. Print formats can keep
+simple child views as vectors and composite nested artwork as a bounded
+pixel snapshot. Hyperlinks inside the child image are passive.
 
 For direct family layout, call `await prepareSubdiagrams(model, options)`
 and pass the returned diagram into `layoutGraph`, `layoutSequence` or
