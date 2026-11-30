@@ -2329,6 +2329,10 @@ Use `<qrcode:PAYLOAD>` to encode data in a compact display caption.
 The module scale defaults to 3. An explicit Creole caption in canonical
 JSON accepts the same spelling. [QR symbols](qrcodes.md)
 
+Use `<math>sqrt(x^2+y^2)</math>` or `<latex>\frac{x}{y}</latex>`
+for a mathematical display span. Put the formula on one caption row
+and supply the same tags in canonical Creole text. [Mathematics](mathematics.md)
+
 Group Sequence messages with `alt`, `opt`, `loop`, `par`, `break` or
 `critical`. Add the first guard after the opener, use `else` for the next
 operand and close each nested fragment with `end`. Extra regions in an

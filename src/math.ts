@@ -20,6 +20,22 @@ export class MathError extends Error {
   }
 }
 
+/** PlantUML, “Ascii Math syntax for complex formulas”, defines two
+ * paired display envelopes. Formula punctuation belongs to the
+ * expression, including a comparison that looks like an angle tag.
+ * https://plantuml.com/ascii-math */
+export function mathSpan(text: string, start: number): { reference: MathReference; end: number } | undefined {
+  const tag = text.startsWith('<math>', start) ? 'math' : text.startsWith('<latex>', start) ? 'latex' : undefined;
+  if (!tag) return;
+  const openingEnd = start + tag.length + 2;
+  const close = '</' + tag + '>';
+  const closingStart = text.indexOf(close, openingEnd);
+  if (closingStart === -1) throw new MathError(`Unclosed <${tag}> formula.`, false,
+    `Add ${close} on the same display line. Use <code> to show literal markup.`);
+  return { reference: { syntax: tag === 'math' ? 'asciimath' : 'latex', source: text.slice(openingEnd, closingStart) },
+    end: closingStart + close.length };
+}
+
 const emptyFormula: Readonly<MathVector> = Object.freeze({
   kind: 'svg', width: 0, height: 0, baseline: 0,
   svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>',

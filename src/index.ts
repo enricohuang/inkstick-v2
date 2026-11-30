@@ -503,7 +503,7 @@ export { createFileImageResolver, createWebImageResolver } from './image-resolve
 export { imageToSprite, spriteSource } from './sprite-encoding.js';
 export { compileQrCode, qrCodeFootprint, qrCodeReference, QrCodeError, maxQrCodeCharacters, maxQrCodeDimension,
   type QrCodeReference, type QrCodeVector } from './qrcode.js';
-export { compileMath, mathFootprint, mathPackages, MathError, maxMathCharacters, maxMathDepth,
+export { compileMath, mathFootprint, mathSpan, mathPackages, MathError, maxMathCharacters, maxMathDepth,
   type MathReference, type MathSyntax, type MathVector } from './math.js';
 export { getOpenIconic, iconFootprint, iconReference, openIconicNames, type IconReference } from './open-iconic.js';
 export {

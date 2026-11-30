@@ -7,6 +7,7 @@ import { spriteFootprint } from './sprites.js';
 import { imageFootprint, InlineImageError, type ImageReference } from './images.js';
 import { getOpenIconic, iconFootprint } from './open-iconic.js';
 import { emojiCode, emojiFootprint } from './emoji.js';
+import { MathError, mathFootprint } from './math.js';
 import type { SourceMap } from './text-source.js';
 
 interface Caption { text: string; path: string; keys: readonly string[]; format?: TextFormat }
@@ -200,6 +201,16 @@ export function richDisplayDiagnostics(diagram: Diagram): Diagnostic[] {
       // empty ink. Report its display span while preserving the caption.
       // https://plantuml.com/sprite
       for (const run of captionRuns(caption)) {
+        if (run.math) {
+          try {
+            mathFootprint(run.math, (run.style.size ?? 17) * (run.style.script ? .8 : 1));
+          } catch (error) {
+            if (!(error instanceof MathError)) throw error;
+            result.push({ severity: 'error', code: error.unsupported ? 'rich-text-unsupported' : 'rich-text-syntax',
+              path, message: error.message, hint: error.hint, textLocation: at(run.offset!) });
+          }
+          continue;
+        }
         if (run.emoji) {
           const { name, invalidColor } = run.emoji;
           const textLocation = at(run.offset!);

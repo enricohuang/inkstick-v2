@@ -1,4 +1,5 @@
 import type { SourceLocation } from './diagnostics.js';
+import { MathError, mathSpan } from './math.js';
 import type { TextAlignment } from './model.js';
 import type { SourceMap } from './text-source.js';
 
@@ -10,13 +11,28 @@ export const sourceDisplayControls = {
   newline: '\ue100', left: '\ue101', right: '\ue102', backslash: '\ue110', tab: '\ue111',
 } as const;
 
-/** QR content is data, even when it looks like a type delimiter,
+function sourceFormulaEnd(value: string, start: number): number | undefined {
+  try { return mathSpan(value, start)?.end; }
+  catch (error) { if (!(error instanceof MathError)) throw error; }
+}
+
+/** QR and formula content is data, even when it looks like a type delimiter,
  * assignment or modifier. Keep one placeholder per UTF-16 code unit
  * so member captures can recover the exact authored text.
  * QR envelope observed in PlantUML 1.2026.8.
  * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
 export function maskDisplayPunctuation(value: string): string {
-  return value.replace(/<qrcode[:\s][^>]*>/g, span => 'X'.repeat(span.length));
+  let retained = 0;
+  const parts: string[] = [];
+  for (const opening of value.matchAll(/<(?:qrcode(?=[:\s])|(?:math|latex)>)/g)) {
+    const start = opening.index;
+    if (start < retained) continue;
+    const end = opening[0] === '<qrcode' ? value.indexOf('>', start + opening[0].length) + 1 : sourceFormulaEnd(value, start);
+    if (!end) continue;
+    parts.push(value.slice(retained, start), 'X'.repeat(end - start));
+    retained = end;
+  }
+  return parts.length ? parts.join('') + value.slice(retained) : value;
 }
 
 /** Match a source shape with indices and restore its authored captures.
@@ -74,6 +90,16 @@ export function readInlineDisplay(
   for (let index = 0; index < raw.length; index++) {
     let column = location.column + index;
     let value = raw[index]!;
+    // Source escape sequences apply to surrounding display text. Start
+    // using them again after the formula's paired delimiter.
+    const formulaEnd = value === '<' && mode !== 'code' && mode !== 'name' ? sourceFormulaEnd(raw, index) : undefined;
+    if (formulaEnd !== undefined) {
+      text += raw.slice(index, formulaEnd);
+      for (; index < formulaEnd; index++) columns.at(-1)!.push(location.column + index);
+      index--;
+      carriage = false;
+      continue;
+    }
     const control = alignmentControl[value];
     // PlantUML display alignment follows the final control in the
     // caption, including the rows already accumulated before it.

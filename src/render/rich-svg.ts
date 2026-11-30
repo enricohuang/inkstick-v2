@@ -20,6 +20,7 @@ interface CaptionPaint {
   sprite?(name: string, resource: Sprite, color: string, tint?: string): string;
   image?(source: string, resource: InlineImage): string;
   emoji?(code: string, resource: Readonly<SvgSprite>, reference: EmojiReference): string;
+  formulaPainted?(): void;
 }
 
 function inlineOwnership(content: string, href: string | undefined, title: string | undefined, target?: string): string {
@@ -82,6 +83,23 @@ export function richSvg(
       const color = href ? paint.link?.(run.contrastSurface) ?? '#0000ff' : style.color ?? paint.text?.(run.contrastSurface) ?? ink;
       const graphic = run.graphic;
       if (graphic) {
+        if (graphic.kind === 'math') {
+          const { asset, height, reference } = graphic;
+          if (width > 0 && height > 0) {
+            const key = createHash('sha256').update(JSON.stringify(reference)).digest('hex');
+            const id = paint.sprite?.('math:' + key, asset, color);
+            if (id) {
+              paint.formulaPainted?.();
+              const label = escapeXml(reference.source);
+              const transform = `translate(${px} ${py}) scale(${width / asset.width} ${height / asset.height})`;
+              const box = style.background
+                ? `<rect x="${px}" y="${py}" width="${width}" height="${height}" fill="${style.background}"/>` : '';
+              const formula = `<use href="#${id}" data-math="${reference.syntax}" role="img" aria-label="${label}" transform="${transform}"><title>${label}</title></use>`;
+              output.push(inlineOwnership(box + formula, href, style.tooltip ?? href, paint.linkOptions?.target));
+            }
+          }
+          continue;
+        }
         if (graphic.kind === 'qrcode') {
           const { asset, height, source } = graphic;
           const key = createHash('sha256').update(source).digest('hex');

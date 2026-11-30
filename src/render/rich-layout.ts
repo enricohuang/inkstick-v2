@@ -13,11 +13,13 @@ import { getOpenIconic, iconFootprint } from '../open-iconic.js';
 import type { SvgSprite } from '../svg-sprites.js';
 import { emojiCode, emojiFootprint, getEmoji, type EmojiReference } from '../emoji.js';
 import { compileQrCode, qrCodeFootprint } from '../qrcode.js';
+import { compileMath, mathFootprint, type MathReference, type MathVector } from '../math.js';
 
 type GraphicBox = { height: number } & (
   { kind: 'sprite' | 'icon'; asset: Sprite; name: string; tint?: string } |
   { kind: 'emoji'; asset: Readonly<SvgSprite>; reference: EmojiReference; code: string } |
   { kind: 'qrcode'; asset: Readonly<SvgSprite>; source: string } |
+  { kind: 'math'; asset: Readonly<MathVector>; reference: MathReference; baseline: number } |
   { kind: 'image'; asset: InlineImage; source: string }
 );
 
@@ -123,7 +125,11 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     if (isGraphicRun(run)) {
       let graphic: GraphicBox | undefined;
       let width = 0;
-      if (run.qrcode) {
+      if (run.math) {
+        const box = mathFootprint(run.math, fontSize);
+        width = box.width;
+        graphic = { kind: 'math', asset: compileMath(run.math), reference: run.math, height: box.height, baseline: box.baseline };
+      } else if (run.qrcode) {
         const box = qrCodeFootprint(run.qrcode);
         width = box.width;
         graphic = { kind: 'qrcode', asset: compileQrCode(run.qrcode.source), source: run.qrcode.source, height: box.height };
@@ -153,7 +159,10 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
       if (graphic) {
         // The graphic's bottom descends by a fifth of the row's size.
         // Resolve its top against the same baseline as the text runs.
-        const top = (graphic.kind === 'sprite' ? shift : 0) - (graphic.height - size * .2);
+        // A formula supplies its own rise from its outline origin.
+        // Align that baseline to the surrounding measured text.
+        const top = graphic.kind === 'math' ? shift - graphic.baseline
+          : (graphic.kind === 'sprite' ? shift : 0) - (graphic.height - size * .2);
         baseline = Math.max(baseline, -top);
         placed.push({ ...run, style, x, width, size: fontSize, baseline: top, face: preferred, stroke: 0, graphic });
         x += width;

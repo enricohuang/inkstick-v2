@@ -22,6 +22,7 @@ import { bitmapSpriteDefinition } from './bitmap-sprite.js';
 import { svgSpriteDefinition } from './svg-sprite.js';
 import { inlineImageUri } from './inline-image.js';
 import { emojiArtifactNotice } from '../emoji-license.js';
+import { mathArtifactNotice } from '../math-license.js';
 import { paintEmoji } from '../emoji-paint.js';
 import { extendedArrowHead, isExtendedArrowMarker, type ExtendedArrowHead, type ExtendedArrowMarker } from './extended-arrow-heads.js';
 
@@ -73,6 +74,7 @@ export class Canvas {
   private readonly paintDefinitions = new Set<string>();
   private readonly graphicDefinitions = new Map<string, string>();
   private emojiUsed = false;
+  private mathUsed = false;
   private readonly usedFaces = new Map<string, TextMetrics>();
   private readonly fontNotices = new Map<string, { source?: string; notices: Set<string> }>();
   private linkSurface?: BackgroundPaint;
@@ -643,6 +645,7 @@ export class Canvas {
           this.graphicDefinitions.set(key, definition.id);
           return definition.id;
         },
+        formulaPainted: () => { this.mathUsed = true; },
         image: (source, resource) => {
           const digest = createHash('sha256').update(JSON.stringify(resource)).digest('hex');
           const id = 'inkstick-image-' + digest;
@@ -694,9 +697,11 @@ export class Canvas {
       `<metadata data-inkstick-font-license="true">${escapeXml([name, source ?? '', [...notices].join('\n\n')].join('\n'))}</metadata>\n`).join('');
     const emoji = this.emojiUsed
       ? `<metadata data-inkstick-emoji-license="true">${escapeXml(emojiArtifactNotice)}</metadata>\n` : '';
+    const math = this.mathUsed
+      ? `<metadata data-inkstick-math-license="true">${escapeXml(mathArtifactNotice)}</metadata>\n` : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
       `<style>@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${embeddedFont}) format('truetype')}${extra.join('')}</style>\n` +
-      registered + notices + attribution + emoji + definitions +
+      registered + notices + attribution + emoji + math + definitions +
       `<rect width="100%" height="100%" fill="${surface}"/>\n${this.parts.join('\n')}\n</svg>\n`;
   }
 }

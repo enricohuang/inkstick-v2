@@ -5,6 +5,7 @@ import { imageReference, InlineImageError, type ImageReference } from './images.
 import { iconReference, type IconReference } from './open-iconic.js';
 import { emojiCode, emojiReference, type EmojiReference } from './emoji.js';
 import { qrCodeFootprint, QrCodeError, qrCodeReference, type QrCodeReference } from './qrcode.js';
+import { compileMath, MathError, mathSpan, type MathReference } from './math.js';
 
 export interface RichStyle {
   weight?: number;
@@ -33,12 +34,13 @@ export interface RichRun {
   icon?: IconReference;
   emoji?: EmojiReference;
   qrcode?: QrCodeReference;
+  math?: MathReference;
   offset?: number;
 }
 export interface RichText { runs: RichRun[]; marked: boolean }
 export const isGraphicRun = (run: RichRun): boolean =>
   run.sprite !== undefined || run.image !== undefined || run.icon !== undefined ||
-  run.emoji !== undefined || run.qrcode !== undefined;
+  run.emoji !== undefined || run.qrcode !== undefined || run.math !== undefined;
 
 export class RichTextError extends Error {
   constructor(message: string, readonly offset: number, readonly hint: string, readonly unsupported = true) {
@@ -260,7 +262,7 @@ export function parseRichText(source: string, context: RichTextContext = createR
       else {
         const label = link.label || href || '';
         const linkedStyle = { ...style, ...(href && { href, underline: true }), ...(tooltip !== undefined && { tooltip }) };
-        if (/<(?:qrcode[:\s]|img[:\s]|(?:#[^$<>]+)?\$|(?:#[^&<>]+)?&|(?:#\w+)?:)/.test(label)) {
+        if (/<(?:math>|latex>|qrcode[:\s]|img[:\s]|(?:#[^$<>]+)?\$|(?:#[^&<>]+)?&|(?:#\w+)?:)/.test(label)) {
           // PlantUML Hyperlinks “Format definition” permits a text label.
           // Graphic runs inside it carry that link. Translate their local
           // offsets back to the full authored caption before replay.
@@ -291,6 +293,19 @@ export function parseRichText(source: string, context: RichTextContext = createR
       const end = source.indexOf('>', index + 1);
       if (end >= 0) {
         const body = source.slice(index + 1, end);
+        if (body === 'math' || body === 'latex') {
+          try {
+            const span = mathSpan(source, index)!;
+            compileMath(span.reference);
+            runs.push({ text: span.reference.source, style: { ...style }, math: span.reference, offset: index });
+            marked = true;
+            index = span.end;
+            continue;
+          } catch (error) {
+            if (!(error instanceof MathError)) throw error;
+            throw new RichTextError(error.message, index, error.hint, error.unsupported);
+          }
+        }
         if (/^qrcode(?=[:\s]|$)/i.test(body)) {
           let qrcode: QrCodeReference | undefined;
           try {
@@ -446,7 +461,7 @@ export function escapeRichLiteral(value: string): string {
  * time. Escape literal markers so a cut or decoded entity cannot open a
  * fresh formatting span at the beginning of a continuation. */
 export function serializeRichRuns(runs: readonly RichRun[]): string {
-  return runs.map(({ text, style, sprite, image, icon, emoji, qrcode }) => {
+  return runs.map(({ text, style, sprite, image, icon, emoji, qrcode, math }) => {
     const tags: [string, string][] = [];
     const add = (tag: string, argument?: string) => tags.push([argument === undefined ? '<' + tag + '>' : '<' + tag + ':' + argument + '>',
       '</' + tag + '>']);
@@ -465,7 +480,10 @@ export function serializeRichRuns(runs: readonly RichRun[]): string {
       tags.push([`<font name="${name}">`, '</font>']);
     }
     let glyph: string | undefined;
-    if (qrcode) {
+    if (math) {
+      const tag = math.syntax === 'latex' ? 'latex' : 'math';
+      glyph = `<${tag}>${math.source}</${tag}>`;
+    } else if (qrcode) {
       // An all-space payload is valid in the default envelope. A
       // modifier would move the last byte back into leading whitespace.
       const scale = /^[ \t]+$/.test(qrcode.source) ? '' : `{scale=${qrcode.scale}}`;
