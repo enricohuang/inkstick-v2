@@ -470,6 +470,9 @@ explicit view connection. These ends share the known participant's row
 without adding lifelines.
 [Parcel pickup and audit](../examples/sequence-message-ends.json)
 
+Use the [external Sequence builder helpers](sequence-boundary-builder.md)
+to author the same MessageEnds as compact arrows and canonical JSON.
+
 Sequence supports ordered operand frames and passive InteractionUse references.
 Use `mainframe` for the Interaction heading and `fragment` for an operator
 with one or more ordered operands and optional guards. Reference boxes span

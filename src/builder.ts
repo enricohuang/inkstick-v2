@@ -2,7 +2,8 @@ import type { GraphLayoutEngine } from './layout-engines.js';
 import type { z } from 'zod';
 import {
   MessageSchema, type ConditionalChain, type FlowAnchor, type FlowJump, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
-  type FrameStyle, type GraphType, type MapEntry, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
+  type ExternalMessageEndpoint, type FrameStyle, type GraphType, type MapEntry, type MessageEndpoint,
+  type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
   type SequenceDiagram, type SequenceDividerOptions, type SequenceDuration, type SequenceInput, type SequenceGroupOptions, type SequenceHeaderStyle, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
   type SequenceReferenceOptions, type Style,
   type TimingDiagram, type TimingInput, type TimingPoint, type Visibility, type ViewRuleSchema,
@@ -313,6 +314,7 @@ export class GraphBuilder {
 type SequenceOptions = Omit<SequenceInput, 'type' | 'participants' | 'events'>;
 type ParticipantOptions = Omit<z.input<typeof ParticipantSchema>, 'id' | 'label'>;
 type MessageOptions = Omit<z.input<typeof MessageSchema>, 'type' | 'from' | 'to' | 'label'>;
+type ExternalMessageOptions = MessageOptions & Partial<Pick<ExternalMessageEndpoint, 'side' | 'short'>>;
 
 export class SequenceBuilder {
   private readonly data: SequenceInput;
@@ -329,6 +331,28 @@ export class SequenceBuilder {
   message(from: MessageEndpoint, to: MessageEndpoint, label: string, options: MessageOptions = {}): this {
     this.data.events.push(MessageSchema.parse({ type: 'message', from, to, label, ...options }));
     return this;
+  }
+
+  /** UML 2.5.1 §17.4.4.1 fixes the known send and receive ends for
+   * lost and found Messages. PlantUML “Incoming and outgoing
+   * messages” and “Short arrows” supply independent visual side and
+   * reach choices. Keep these details on the external end only.
+   * https://www.omg.org/spec/UML/2.5.1/PDF
+   * https://plantuml.com/sequence-diagram */
+  incoming(to: string, label: string, { side = 'left', short, ...options }: ExternalMessageOptions = {}): this {
+    return this.message({ kind: 'boundary', side, ...(short !== undefined && { short }) }, to, label, options);
+  }
+
+  outgoing(from: string, label: string, { side = 'right', short, ...options }: ExternalMessageOptions = {}): this {
+    return this.message(from, { kind: 'boundary', side, ...(short !== undefined && { short }) }, label, options);
+  }
+
+  found(to: string, label: string, { side = 'left', short, ...options }: ExternalMessageOptions = {}): this {
+    return this.message({ kind: 'found', side, ...(short !== undefined && { short }) }, to, label, options);
+  }
+
+  lost(from: string, label: string, { side = 'right', short, ...options }: ExternalMessageOptions = {}): this {
+    return this.message(from, { kind: 'lost', side, ...(short !== undefined && { short }) }, label, options);
   }
 
   numbering(options: Omit<Extract<SequenceNumberingEvent, { action: 'start' }>, 'type' | 'action'> = {}): this {
