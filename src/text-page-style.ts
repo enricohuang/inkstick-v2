@@ -45,7 +45,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -224,6 +224,7 @@ export class TextPageStyles {
   private stateCaptionDefaultStyle?: { text: TextStyle; at: SourceLocation; origin: SourceLocation };
   private stateTransitions?: readonly DiagramEdge[];
   private participantUnderline?: { enabled: boolean; location: SourceLocation };
+  private readonly interfaceLabelBalance: { raw: string; at: SourceLocation }[] = [];
   private stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
   private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
   private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
@@ -520,7 +521,7 @@ export class TextPageStyles {
     if (!value) {
       const message = 'A skinparam property needs a value; blocks need separate closing lines.';
       if (key === 'defaultfontname') this.error = this.missingFont(location);
-      else if (key === 'guillemet' || key === 'sequenceparticipant' || key === 'statediagramedgelabelstyle' || key.endsWith('linetype') || key.endsWith('groupinheritance')) this.error = this.syntax(message, location,
+      else if (key === 'guillemet' || key === 'sequenceparticipant' || key === 'statediagramedgelabelstyle' || key === 'fixcirclelabeloverlapping' || key.endsWith('linetype') || key.endsWith('groupinheritance')) this.error = this.syntax(message, location,
         'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
       else this.error = this.syntax(message, valueLocation);
       return true;
@@ -740,6 +741,12 @@ export class TextPageStyles {
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
+    if (key === 'fixcirclelabeloverlapping') {
+      if (qualified) this.warning('Qualified fixCircleLabelOverlapping has no native effect.', location,
+        'Use the global property or canonical layoutOptions.balanceInterfaceLabels.');
+      else this.interfaceLabelBalance.push({ raw: value, at: valueLocation });
+      return true;
+    }
     if (key === 'statediagramedgelabelstyle') {
       this.assignStateCaptionPlacement(value, valueLocation, qualified);
       return true;
@@ -1123,6 +1130,8 @@ export class TextPageStyles {
         this.assignMinimumWidth(value,at,group.stereotype ?? property[2],Boolean(group.prefix));
       } else if (!role && key === 'statediagramedgelabelstyle') {
         this.assignStateCaptionPlacement(value, at, Boolean(group.stereotype || property[2]));
+      } else if (!role && key === 'fixcirclelabeloverlapping') {
+        this.assignLegacyPageProperty(key, value, origin, at, Boolean(group.stereotype || property[2]));
       } else if (!role && property[1]!.toLowerCase() === 'linetype') {
         this.assignEdgeRouting(key, value, origin, at, Boolean(group.stereotype || property[2]));
       } else if (!role && property[1]!.toLowerCase() === 'groupinheritance') {
@@ -1188,11 +1197,13 @@ export class TextPageStyles {
       this.lines, this.map, this.diagnostics);
     const routing = this.edgeRouting.finish(structural, this.lines, this.map, this.diagnostics);
     const grouping = this.inheritanceGrouping.finish(type === 'class' || type === 'object', this.lines, this.map, this.diagnostics);
-    const layoutOptions = engine || uniformClassifierWidth !== undefined || aspect.ratio !== undefined || routing || grouping.threshold ? { ...spacing.options,
+    const balanceInterfaceLabels = this.finishInterfaceLabelBalance(structural);
+    const layoutOptions = engine || uniformClassifierWidth !== undefined || aspect.ratio !== undefined || routing || grouping.threshold || balanceInterfaceLabels !== undefined ? { ...spacing.options,
       ...(engine && {engine}), ...(uniformClassifierWidth !== undefined && {uniformClassifierWidth}),
       ...(aspect.ratio !== undefined && { aspectRatio: aspect.ratio }),
       ...(routing && { edgeRouting: routing }),
       ...(grouping.threshold && { groupInheritance: grouping.threshold }),
+      ...(balanceInterfaceLabels !== undefined && { balanceInterfaceLabels }),
     } : spacing.options;
     const layoutTrace = this.layoutTrace.finish(structural,engine,this.lines,this.map,this.diagnostics);
     const genericDisplay = graphTypes.includes(type as typeof graphTypes[number]) ? this.genericDisplay : undefined;
@@ -1261,6 +1272,33 @@ export class TextPageStyles {
       ...(layoutOptions && { layoutOptions }),
       ...(genericDisplay && { templateDisplay: genericDisplay.value }),
     };
+  }
+
+  /** PlantUML issue 1460 identifies this legacy spelling. Only the
+   * final unqualified value can change the measured Description view.
+   * https://github.com/plantuml/plantuml/issues/1460 */
+  private finishInterfaceLabelBalance(structural: boolean): boolean | undefined {
+    if (!structural) {
+      for (const { at } of this.interfaceLabelBalance)
+        this.warning('fixCircleLabelOverlapping has no native effect in this diagram family.', at);
+      return;
+    }
+    const setting = this.interfaceLabelBalance.at(-1);
+    if (!setting) return;
+    const { raw, at } = setting;
+    if (!this.graphNodes?.some(node => node.kind === 'provided-interface' || node.kind === 'required-interface'
+      || node.descriptionShape === 'interface' || node.descriptionShape === 'circle')) {
+      this.warning('fixCircleLabelOverlapping has no native effect without Description circle or interface views.', at,
+        'Use a Component interface or Description circle, or choose canonical balanceInterfaceLabels for a compact Class interface.');
+      return;
+    }
+    const path = 'layoutOptions.balanceInterfaceLabels';
+    this.map[path] = at;
+    if (!/^(?:true|false)$/i.test(raw)) this.diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'text-style-noop', path, location: at,
+      message: 'fixCircleLabelOverlapping uses the native false fallback.', hint: 'Use unquoted true or false.',
+    }, this.lines));
+    return raw.toLowerCase() === 'true';
   }
 
   private syntax(message: string, location: SourceLocation,

@@ -2113,7 +2113,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // PlantUML Component guide, “Interfaces”. An explicit () marks the
       // named circle. UML 2.5.1 §10.4.4 also supports circles in Class views.
       const [, rawLabel, alias, name] = circle;
-      const label = rawLabel?.replace(/\\(["\\])/g, '$1');
+      const columns = circle.indices![1];
+      const at = columns && { ...location, column: location.column + columns[0] - 1 };
+      // The quoted interface title uses the same display escapes as
+      // an ordinary measured caption, including authored line breaks.
+      const display = rawLabel !== undefined && at ? readInlineDisplay(`"${rawLabel}"`, at, true) : undefined;
+      const label = display?.text;
       const id = alias ?? name ?? sourceNameId(label!);
       const nameColumn = circle.indices![alias ? 2 : name ? 3 : 1]![0] - (alias || name ? 0 : 1);
       const incompatible = implicitRoleIssue(id, nameColumn);
@@ -2132,10 +2137,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       node.classifierSymbol = 'circle';
       if (type === 'class') node.interfaceNotation = 'circle';
       sourceMap[`nodes.${index}.classifierSymbol`] = location;
-      const columns = circle.indices![1];
-      if (columns) {
-        const at = { ...location, column: location.column + columns[0] - 1 };
-        sourceMap[`nodes.${index}.label`] = at;
+      if (display && at) {
+        const path = `nodes.${index}.label`;
+        mapInlineDisplayOrigins(sourceMap, path, display);
+        sourceMap[path] = at;
         if (!alias && id !== label) {
           node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], label!];
           sourceMap[`nodes.${index}.qualifiedName`] = at;

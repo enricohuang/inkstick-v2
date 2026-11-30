@@ -262,6 +262,9 @@ caption in the shaft. Use `labelFrameStyle` for an optional frame and
 Use `.together([...nodeIds])` or `layoutGroups` to keep graph nodes close
 while their model owners stay intact. [Invisible graph layout groups](layout-groups.md)
 
+Use `layoutOptions.balanceInterfaceLabels` to balance the reserved space
+above a compact interface glyph. [Balanced interface captions](interface-caption-space.md)
+
 Component, Deployment and Use Case support layered bracket options.
 Inkstick draws one pen using the first color and the final line and
 thickness options. A `hidden` option in any layer hides

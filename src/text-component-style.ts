@@ -63,6 +63,11 @@ export function readComponentStyle(lines: readonly string[], index: number,
     if (statement === '}') return { lastLine: row, rules, warnings };
     const match = property.exec(statement);
     const at = position(lines[row]!, row);
+    if (/^fixCircleLabelOverlapping(?:<<[^<>]+>>)?\s+\S/i.test(statement)) {
+      warnings.push(styleWarning(lines, at, 'Component-scoped fixCircleLabelOverlapping has no native effect.',
+        'Use the unqualified global skin parameter to select caption clearance.'));
+      continue;
+    }
     if (!match && readProperty?.(statement, at, stereotype)) continue;
     if (!match) return error(at, 'Malformed skinparam block property or stereotype qualifier.', 'Write one Property<<name>> value per line with a closing >>, without a colon.');
     add(match, at, Boolean(opening[1] || match[1]));
