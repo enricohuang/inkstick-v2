@@ -8,12 +8,13 @@ import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
 import { drawMainframe, measureMainframe, type MainframeLayout } from './mainframe.js';
 import { hasDocumentFrame } from './document-frame.js';
 import { resolveDocumentText } from './document-style.js';
+import type { RenderingBackend } from './backend.js';
 import type { DrawingSurface, ScopedLinkPaint, TextPaint } from './canvas.js';
 import { scopedLinkPaint } from './styled-caption.js';
 import { styledCaption, wrapStyledCaption } from './rich-layout.js';
 import { FONT_SIZE, measureCaptionRows, textMetricsFor, wrapMeasured, type TextMetrics } from './text.js';
 
-interface TextBlock {
+export interface TextBlock {
   role: 'title' | 'description' | 'header' | 'footer' | 'caption' | 'legend' | 'notice';
   index?: number;
   alignment?: DocumentText['alignment'];
@@ -37,6 +38,18 @@ interface TextBlock {
   width: number;
   height: number;
   lines: string[];
+}
+
+export type DocumentBlockKind = TextBlock['role'];
+
+/** The renderer's measured metrics, including the public kind and size
+ * names used by callers that compose documents without painting them. */
+export interface DocumentBlock extends TextBlock {
+  kind: DocumentBlockKind;
+  size: number;
+  lineHeight: number;
+  padding: number;
+  framed: boolean;
 }
 
 type UnplacedText = Omit<TextBlock, 'y'>;
@@ -102,9 +115,16 @@ export interface DocumentLayout {
   width: number;
   height: number;
   body: { x: number; y: number; width: number; height: number };
-  blocks: TextBlock[];
+  blocks: DocumentBlock[];
   pageBorder?: PageBorderLayout;
   mainframe?: MainframeLayout;
+}
+
+/** Compose page annotations around a measured body. The body's geometry
+ * stays local to its family and the supplied backend measures the outer
+ * captions with the same faces it uses to paint them. */
+export function layoutDocument(diagram: Diagram, bodyWidth: number, bodyHeight: number, backend: RenderingBackend): DocumentLayout {
+  return documentLayout(diagram, { width: bodyWidth, height: bodyHeight }, backend.text);
 }
 
 export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'width' | 'height'>, text: TextMetrics): DocumentLayout {
@@ -236,7 +256,12 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
     width: sheetWidth,
     height: sheetHeight,
     body: { ...body, x: body.x + left, y: body.y + top },
-    blocks: blocks.map(block => ({ ...block, x: block.x + left, y: block.y + top })),
+    blocks: blocks.map(block => {
+      const size = block.fontSize ?? (block.role === 'title' ? 24 : block.role === 'description' ? FONT_SIZE : 14);
+      const lineHeight = block.rowHeights?.length ? Math.max(...block.rowHeights) : size + 9;
+      return { ...block, kind: block.role, size, lineHeight, padding: block.padding ?? 0, framed: block.framed ?? false,
+        x: block.x + left, y: block.y + top };
+    }),
     ...(pageBorder && { pageBorder }),
     ...(mainframe && { mainframe: { ...mainframe, x: mainframe.x + left, y: mainframe.y + top } }),
   };
