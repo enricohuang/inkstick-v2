@@ -179,6 +179,7 @@ const exampleEntries = [
   ['source-svg-sprites', 'source-svg-sprites.ink'],
   ['open-iconic-captions', 'open-iconic-captions.json'],
   ['emoji-captions', 'emoji-captions.json'],
+  ['emoji-palette', 'emoji-palette.json'],
   ['source-open-iconic-catalog', 'source-open-iconic-catalog.ink'],
   ['inline-image-captions', 'inline-image-captions.json'],
   ['source-inline-images', async () => {

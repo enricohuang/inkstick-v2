@@ -11,11 +11,11 @@ import { spriteFootprint, type Sprite } from '../sprites.js';
 import { imageFootprint, type InlineImage } from '../images.js';
 import { getOpenIconic, iconFootprint } from '../open-iconic.js';
 import type { SvgSprite } from '../svg-sprites.js';
-import { emojiCode, emojiFootprint, getEmoji } from '../emoji.js';
+import { emojiCode, emojiFootprint, getEmoji, type EmojiReference } from '../emoji.js';
 
 type GraphicBox = { height: number } & (
   { kind: 'sprite' | 'icon'; asset: Sprite; name: string; tint?: string } |
-  { kind: 'emoji'; asset: Readonly<SvgSprite>; name: string; code: string } |
+  { kind: 'emoji'; asset: Readonly<SvgSprite>; reference: EmojiReference; code: string } |
   { kind: 'image'; asset: InlineImage; source: string }
 );
 
@@ -124,7 +124,7 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
       if (run.emoji && emoji) {
         const box = emojiFootprint(style.size ?? size);
         width = box.width;
-        graphic = { kind: 'emoji', asset: emoji, name: run.emoji.name, code: emojiCode(run.emoji.name)!, height: box.height };
+        graphic = { kind: 'emoji', asset: emoji, reference: run.emoji, code: emojiCode(run.emoji.name)!, height: box.height };
       } else if (run.icon) {
         const asset = getOpenIconic(run.icon.name);
         if (asset) {

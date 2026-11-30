@@ -616,6 +616,7 @@ Canonical diagrams can opt in to [Creole inline display](rich-text.md).
 [Open Iconic captions](../examples/open-iconic-captions.json) measure and paint built-in vector icons with optional color, scale, and links.
 The [compact Open Iconic catalog](../examples/source-open-iconic-catalog.ink) renders all names with the upstream copyright and license.
 [Emoji captions](../examples/emoji-captions.json) draw original Twemoji paths inline, with artwork credit and license metadata in SVG.
+[Emoji palette variants](../examples/emoji-palette.json) include grayscale and HSLuv tinting while preserving visible tones and source opacity.
 [Inline image captions](../examples/inline-image-captions.json) embed captured raster and static SVG resources with measured size, shared definitions and optional links.
 [Compact inline images](../examples/source-inline-images.ink) resolve authored file and HTTP(S) references at CLI compilation and capture resources for offline playback.
 SVG and PNG use the shared measured runs for both rendering styles.

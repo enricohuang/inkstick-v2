@@ -148,6 +148,11 @@ The public emoji names and Unicode associations from gemoji are copyright
 PlantUML `emoji` catalog command determines the supported name set.
 [gemoji](https://github.com/github/gemoji) · [Metadata license](third_party/gemoji/LICENSE) · [Metadata provenance](third_party/gemoji/provenance.json) · [PlantUML Creole, Emoji](https://plantuml.com/creole)
 
+Emoji tinting uses the unmodified HSLuv JavaScript 1.0.2 runtime under
+the MIT License. The pinned integrity and runtime file hashes are
+recorded with the original license.
+[HSLuv](https://www.hsluv.org/) · [HSLuv license](third_party/hsluv/LICENSE) · [Runtime provenance](third_party/hsluv/provenance.json)
+
 ## Native XML interchange
 
 The native XMI codec follows the OMG XMI 2.5 PTC mapping document

@@ -22,6 +22,7 @@ import { bitmapSpriteDefinition } from './bitmap-sprite.js';
 import { svgSpriteDefinition } from './svg-sprite.js';
 import { inlineImageUri } from './inline-image.js';
 import { emojiArtifactNotice } from '../emoji-license.js';
+import { paintEmoji } from '../emoji-paint.js';
 import { extendedArrowHead, isExtendedArrowMarker, type ExtendedArrowHead, type ExtendedArrowMarker } from './extended-arrow-heads.js';
 
 export interface Point { x: number; y: number; }
@@ -631,12 +632,13 @@ export class Canvas {
           this.graphicDefinitions.set(key, definition.id);
           return definition.id;
         },
-        emoji: (code, resource) => {
+        emoji: (code, resource, reference) => {
           this.emojiUsed = true;
-          const key = `emoji:${code}:color`;
+          const variant = reference.color ?? (reference.grayscale ? 'gray' : 'color');
+          const key = `emoji:${code}:${variant}`;
           const saved = this.graphicDefinitions.get(key);
           if (saved) return saved;
-          const definition = svgSpriteDefinition(key, resource, '#000000', undefined, this.backend.text);
+          const definition = svgSpriteDefinition(key, paintEmoji(resource, reference), '#000000', undefined, this.backend.text);
           this.paintDefinitions.add(definition.svg);
           this.graphicDefinitions.set(key, definition.id);
           return definition.id;

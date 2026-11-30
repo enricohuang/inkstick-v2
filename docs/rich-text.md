@@ -266,6 +266,13 @@ license even when editable source metadata is disabled.
 Run `npm run examples -- emoji-captions`.
 [Dispatch emoji captions](../examples/emoji-captions.json) · [Emoji notices](../THIRD_PARTY_NOTICES.md#twemoji-artwork-and-gemoji-metadata)
 
+Use `<#0:smile:>` to draw grayscale artwork or `<#teal:smile:>` to
+apply a color. Chromatic tints retain lightness differences between the
+original paints. Plain, grayscale and tinted instances keep the same
+caption dimensions.
+Run `npm run examples -- emoji-palette`.
+[Emoji palette example](../examples/emoji-palette.json) · [HSLuv](https://www.hsluv.org/)
+
 ## Render marked captions
 
 ```sh

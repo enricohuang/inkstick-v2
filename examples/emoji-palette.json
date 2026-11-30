@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Inspection indicators",
+  "textFormat": "creole",
+  "nodes": [
+    { "id": "Incoming", "kind": "class", "label": "Original <size:26><:smile:></size>" },
+    { "id": "Reviewed", "kind": "class", "label": "Grayscale <size:26><#0:smile:></size>" },
+    { "id": "Cleared", "kind": "class", "label": "Teal <size:26><#teal:smile:></size>" }
+  ],
+  "edges": [
+    { "from": "Incoming", "to": "Reviewed", "kind": "dependency" },
+    { "from": "Reviewed", "to": "Cleared", "kind": "dependency" }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "source": "https://github.com/hsluv/hsluv-javascript",
+  "version": "1.0.2",
+  "registry": "https://registry.npmjs.org/hsluv/-/hsluv-1.0.2.tgz",
+  "integrity": "sha512-HTYvUWwnkH63bzIWEz0wek//GCqSRv6Tqeo9RWhEvra3dVsjiPVIvPYZs7/LbCkEuR03lfJvqRyCSI5HXAMpqA==",
+  "license": "MIT",
+  "files": {
+    "LICENSE": "09f0d3d40e6ddb242332b34344b7f6611514ed186f1ea5a0cb9cc358caf1fcb7",
+    "dist/hsluv.mjs": "81ff6368d7e71fa8d1d2f0952d0ca8539c78df2a0e4ff7cf1c8a200ffffcd799",
+    "dist/hsluv.cjs": "8ea1d8ac563c2e551bbcfada42bb5001ac348abbcf8c29373a367df0da2e7863",
+    "dist/hsluv.d.ts": "72fbdfef20b1c3935fddda400d633d554b16ec0d562acc15e9a971d6f562beab"
+  }
+}
