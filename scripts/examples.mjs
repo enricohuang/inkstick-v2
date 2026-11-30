@@ -516,6 +516,7 @@ const exampleEntries = [
   ['sequence-frame-style-roles', 'sequence-frame-style-roles.json'],
   ['sequence-group-style-source', 'sequence-group-style-source.ink'],
   ['sequence-reference-mainframe-style-source', 'sequence-reference-mainframe-style-source.ink'],
+  ['sequence-legacy-frame-style', 'sequence-legacy-frame-style.ink'],
   ['sequence-frame-paint-source', 'sequence-frame-paint-source.ink'],
   ['sequence-frame-band-paint', 'sequence-frame-band-paint.json'],
   ['sequence-band-paint-source', 'sequence-band-paint-source.ink'],

@@ -1782,6 +1782,10 @@ frame heading and outline.
 
 [Compact Reference and Mainframe styles](sequence-frame-typography.md#compact-references-and-the-diagram-mainframe)
 
+[Legacy Sequence frame skin parameters](sequence-frame-typography.md#legacy-sequence-frame-skin-parameters)
+use the flat `SequenceGroup…` and `SequenceReference…` aliases or
+a `skinparam sequence` block.
+
 An operand or visual section can provide its own `style.background` and
 `style.fill`. Each band starts with its frame's body paint. Setting
 `fill: "none"` clears that band's underlay. The builder accepts options

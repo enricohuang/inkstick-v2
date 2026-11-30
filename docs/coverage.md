@@ -488,6 +488,8 @@ existing participant IDs and preserve the declaration order of nested scopes.
 heading, detail, and guard captions with their assigned faces.
 [Compact Reference and Mainframe styles](../examples/sequence-reference-mainframe-style-source.ink)
 assign separate appearances to the outer heading, reference body, tab and caption.
+[Legacy Sequence frame paints](../examples/sequence-legacy-frame-style.ink)
+apply the group and reference aliases to the same measured surfaces.
 [Canonical Sequence reference links](../examples/linked-sequence-references.json)
 cover the measured frame and preserve independent inline links and page selection.
 [Compact Sequence reference links](../examples/sequence-reference-urls.ink)

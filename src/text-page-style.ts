@@ -73,7 +73,14 @@ const flatParticipantFont = new RegExp(String.raw`^skinparam(?:locked)?\s+(${par
 const dividerSkinKey = /^(sequence)?divider(fontcolor|fontsize|fontstyle|fontname|backgroundcolor|bordercolor|borderthickness|linestyle)$/i;
 const lifelineSkinKey = /^(sequence)?lifeline(backgroundcolor|bordercolor|borderthickness|linestyle|strategy)$/i;
 const delaySkinKey = /^(sequence)?delay(fontcolor|fontsize|fontstyle|fontname)$/i;
-const flatSequenceSkin = /^skinparam(?:locked)?\s+((?:sequence)?(?:divider|lifeline|delay)[a-z]+)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const frameSkinPaint = /^(?:sequence)?(?:group(?:body|header)?|reference(?:header)?)(backgroundcolor|bordercolor|borderthickness|linestyle)$/i;
+const flatSequenceSkin = /^skinparam(?:locked)?\s+((?:sequence)?(?:divider|lifeline|delay|group|reference)[a-z]+)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const legacyFramePaintParts: Readonly<Record<string, 'body' | 'tab' | 'outline'>> = {
+  sequencegroupbackgroundcolor: 'tab', sequencegroupbodybackgroundcolor: 'body',
+  sequencegroupbordercolor: 'outline', sequencegroupborderthickness: 'body',
+  sequencereferencebackgroundcolor: 'body', sequencereferenceheaderbackgroundcolor: 'tab',
+  sequencereferencebordercolor: 'outline',
+};
 const responseCaptionSkin = /^skinparam(?:locked)?\s+((?:sequence)?responsemessagebelowarrow)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/i;
 const responseCaptionKey = /^(?:sequence)?responsemessagebelowarrow$/;
 const messageAlignmentSkin = /^skinparam(?:locked)?\s+(sequencemessagealign|messagealign|sequencereferencealign)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
@@ -584,7 +591,7 @@ export class TextPageStyles {
       const value = sequenceStyle[3];
       if (value !== undefined && this.assignLegacySequenceStyle(key, value, location,
         { ...location, column: location.column + sequenceStyle.indices![3]![0] }, sequenceStyle[2])) return true;
-      if (value === undefined && (dividerSkinKey.test(key) || lifelineSkinKey.test(key) || delaySkinKey.test(key))) {
+      if (value === undefined && (dividerSkinKey.test(key) || lifelineSkinKey.test(key) || delaySkinKey.test(key) || frameSkinPaint.test(key))) {
         this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
         return true;
       }
@@ -2462,6 +2469,7 @@ export class TextPageStyles {
   private assignLegacySequenceStyle(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualifier?: string): boolean {
     if (this.assignLegacyDivider(key, value, location, valueLocation, qualifier)) return true;
+    if (this.assignLegacyFramePaint(key, value, location, valueLocation, qualifier)) return true;
     const scope: SequenceRoleScope = { diagram: 'sequence', ...(qualifier !== undefined && { stereotype: qualifier.trim() }) };
     const lifeline = lifelineSkinKey.exec(key);
     if (lifeline) {
@@ -2527,6 +2535,34 @@ export class TextPageStyles {
     if (role === kind) rules.push(this.recordRoleStyle({ selector: { target: 'participant', ...scope }, style }, location, valueLocation));
     rules.push(this.recordRoleStyle({ selector: { target: 'participant-stereotype', ...scope }, style }, location, valueLocation));
     if (parsed.overflow) this.overflowingFontSizes.set(location, rules);
+    return true;
+  }
+
+  /** PlantUML Skinparam, “Nested”, and Sequence, “Color a group
+   * message” and “Reference”. Use the aliases observed in v1.2026.8.
+   * A legacy body paint selects a separate tab default. BorderColor
+   * owns both outlines, so apply its stroke to that tab as well.
+   * https://plantuml.com/skinparam
+   * https://plantuml.com/sequence-diagram */
+  private assignLegacyFramePaint(key: string, value: string, origin: SourceLocation,
+    valueAt: SourceLocation, qualifier?: string): boolean {
+    const match = frameSkinPaint.exec(key);
+    if (!match) return false;
+    const part = legacyFramePaintParts[key];
+    if (!part) {
+      this.warning(`Skinparam ${key} has no native auxiliary paint effect in the pinned version.`, origin,
+        'Use a documented sequence alias or a CSS group, groupHeader, reference or referenceHeader role.');
+      return true;
+    }
+    const paint = this.parseFramePaint(match[1]!, value, origin);
+    if (!paint) return true;
+    const group = key.startsWith('sequencegroup');
+    const emit = (target: 'frame' | 'frame-tab' | 'reference' | 'reference-tab', style: FrameStyle) =>
+      this.recordRoleStyle({ selector: { target, diagram: 'sequence', cascade: 'source-order',
+        ...(group && { notation: 'interaction-frame' }), ...(qualifier && { stereotype: qualifier.trim() }) },
+        style } as StyleRule, origin, valueAt);
+    if (part !== 'tab') emit(group ? 'frame' : 'reference', paint.style);
+    emit(group ? 'frame-tab' : 'reference-tab', part === 'body' ? {} : paint.style);
     return true;
   }
 

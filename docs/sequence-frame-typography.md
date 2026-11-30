@@ -85,3 +85,19 @@ npm run examples -- sequence-reference-mainframe-style-source
 ```
 
 [Parcel handoff reference example](../examples/sequence-reference-mainframe-style-source.ink) · [PlantUML Sequence reference](https://plantuml.com/sequence-diagram) · [PlantUML mainframe](https://plantuml.com/commons)
+
+## Legacy Sequence frame skin parameters
+
+In a `skinparam sequence` block, use `GroupBackgroundColor` for
+Group tabs and `GroupBodyBackgroundColor` for the enclosure. Use
+`ReferenceBackgroundColor` and `ReferenceHeaderBackgroundColor` for
+reference bodies and tabs. Both shapes accept `BorderColor` through
+their own prefix. The same settings work as flat `SequenceGroup…`
+and `SequenceReference…` declarations. A later scoped stylesheet can
+replace an earlier paint.
+
+```sh
+npm run examples -- sequence-legacy-frame-style
+```
+
+[Paint the tool return workflow](../examples/sequence-legacy-frame-style.ink) · [PlantUML Skinparam, Nested](https://plantuml.com/skinparam)
