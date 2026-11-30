@@ -393,16 +393,18 @@ export function validateModel(input: unknown): ValidationResult {
       add('guard-display-owner', `${path}.guardDisplay`, 'Guard display requires a guard on the same relationship.',
         'Keep an ordinary caption in label; use guardDisplay only to present an existing guard.');
     }
+    const noteAnnotation = edge.kind === 'annotation' && [edge.from, edge.to].some(endpoint =>
+      nodes.get(endpoint.split('.', 1)[0]!)?.kind === 'note');
     if (edge.endNotation !== undefined) {
       const structural = viewEndKinds.includes(edge.kind);
       const flow = (edge.kind === 'control-flow' || edge.kind === 'object-flow') &&
         Object.values(edge.endNotation).every(end => end === undefined || flowEndKinds.includes(end));
-      if (!structural && !flow) add('end-notation-owner', path + '.endNotation',
+      if (!structural && !flow && !noteAnnotation) add('end-notation-owner', path + '.endNotation',
         'Explicit end views require a structural association/link, component connector, flow head, note annotation or view connection.',
         'Flow ends accept only filled/notched or half arrow views. Keep true inheritance, transitions and dependencies distinct; note annotation heads are presentation.');
     }
     const interfaceConnector = edge.interfaces && (edge.kind === 'connector' || edge.kind === 'assembly');
-    if (edge.navigation !== undefined && !navigationKinds.includes(edge.kind) && !interfaceConnector) {
+    if (edge.navigation !== undefined && !navigationKinds.includes(edge.kind) && !interfaceConnector && !noteAnnotation) {
       add('navigation-kind', path + '.navigation',
         'Navigation requires an association, whole-part link, dependency, view connection or note annotation.',
         'Note annotation heads are presentation. Omit navigation on inheritance, realization, transitions or annotations without note endpoints.');

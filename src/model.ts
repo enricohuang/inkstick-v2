@@ -38,7 +38,7 @@ export const nodeKinds = [
 ] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation', 'include', 'extend',
-  'control-flow', 'object-flow', 'transition', 'message', 'extension', 'association-class-binding', 'view-connection',
+  'control-flow', 'object-flow', 'transition', 'message', 'extension', 'association-class-binding', 'view-connection', 'annotation',
 ] as const;
 export type GraphType = typeof graphTypes[number];
 export type DiagramType = typeof diagramTypes[number];

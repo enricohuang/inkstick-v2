@@ -323,7 +323,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       },
       graphNotation: umlVersion ? selectedGraph : notation,
       nodeKinds: umlVersion ? nodeKinds.filter(kind => kind === 'group' || kind === 'note' || vocabulary.some(family => family.nodes.includes(kind))) : nodeKinds,
-      relationKinds: umlVersion ? relationKinds.filter(kind => vocabulary.some(family => family.edges.includes(kind))) : relationKinds,
+      relationKinds: umlVersion ? relationKinds.filter(kind => kind === 'annotation' || vocabulary.some(family => family.edges.includes(kind))) : relationKinds,
       uml: {
         default: defaultUmlVersion, selected: selected.profile.version, supported: supportedUmlVersions,
         defaultVersion: defaultUmlVersion, supportedVersions: supportedUmlVersions, profiles: umlProfiles,

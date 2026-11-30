@@ -121,7 +121,7 @@ function backend<V extends SupportedUmlVersion>(
     // describe it at Element level, independent of classifier or behavior kinds.
     // https://www.omg.org/spec/UML/2.5.1/PDF
     allowsNode: (type, kind) => kind === 'note' || registry[type].nodes.includes(kind),
-    allowsEdge: (type, kind) => registry[type].edges.includes(kind),
+    allowsEdge: (type, kind) => kind === 'annotation' || registry[type].edges.includes(kind),
   };
 }
 

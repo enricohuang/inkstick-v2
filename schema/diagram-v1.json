@@ -1297,7 +1297,8 @@
                   "message",
                   "extension",
                   "association-class-binding",
-                  "view-connection"
+                  "view-connection",
+                  "annotation"
                 ]
               },
               "label": {

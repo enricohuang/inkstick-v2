@@ -26,3 +26,18 @@ UML 2.5.1 §7.2.4 and Figure 7.2 specify the folded-corner Comment symbol.
 PlantUML Class documents the rectangular and hexagonal variants under
 “More on notes”. [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF),
 [PlantUML Class diagrams](https://plantuml.com/class-diagram).
+
+## Annotated elements
+
+An `annotation` edge connects the note to an element using a dashed tether
+without arrowheads by default. Connect the same note to several elements by
+giving each target its own annotation edge. The graph model keeps the
+authored endpoint IDs. The annotation carries prose and presentation.
+
+```js
+intake.connect('Audit', 'Request', 'annotation');
+```
+
+Run `npm run examples -- graph-note-annotations` for a sheet with
+class-to-note and note-to-note tethers. The [JSON example](../examples/graph-note-annotations.json)
+keeps the Dispatch-to-Receipt association separate.

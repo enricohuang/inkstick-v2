@@ -22,6 +22,9 @@ const classRelations: Record<RelationKind, EdgeNotation> = {
   link: { source: 'none', target: 'none', dashed: false },
   association: { source: 'none', target: 'none', dashed: false },
   'association-class-binding': { source: 'none', target: 'none', dashed: true },
+  // UML 2.5.1 §7.2.4 and Figure 7.2 depict an undirected dashed tether.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  annotation: { source: 'none', target: 'none', dashed: true },
   'directed-association': { source: 'none', target: 'open', dashed: false },
   aggregation: { source: 'diamond', target: 'none', dashed: false },
   composition: { source: 'diamond-filled', target: 'none', dashed: false },

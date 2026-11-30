@@ -1,0 +1,17 @@
+{
+  "type": "class",
+  "title": "Dispatch review",
+  "direction": "right",
+  "nodes": [
+    { "id": "Dispatch", "kind": "class" },
+    { "id": "Receipt", "kind": "class" },
+    { "id": "Retention", "kind": "note", "label": "Retain every receipt for audit." },
+    { "id": "Window", "kind": "note", "label": "Review monthly.", "noteShape": "rectangle" }
+  ],
+  "edges": [
+    { "id": "creates", "from": "Dispatch", "to": "Receipt", "kind": "directed-association" },
+    { "id": "retention", "from": "Retention", "to": "Receipt", "kind": "annotation" },
+    { "id": "schedule", "from": "Window", "to": "Retention", "kind": "annotation",
+      "style": { "color": "#427c5d" } }
+  ]
+}

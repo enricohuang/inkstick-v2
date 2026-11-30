@@ -373,7 +373,9 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     const ranked = await layoutUnits({
       id: 'ranks',
       children: cells.map(node => ({ id: rankIds.get(node.id)!, width: 1, height: 1 })),
-      edges: diagram.edges.filter(edge => edge.from !== edge.to).map((edge, index) => ({
+      // Comment tethers run through the same channels but do not rank the
+      // workflow. A Comment introduces no flow (UML 2.5.1 §7.2.3.2).
+      edges: diagram.edges.filter(edge => edge.kind !== 'annotation' && edge.from !== edge.to).map((edge, index) => ({
         id: 'rank-edge-' + index, sources: [rankIds.get(edge.from)!], targets: [rankIds.get(edge.to)!],
       })),
       layoutOptions: {
