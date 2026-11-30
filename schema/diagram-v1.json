@@ -552,6 +552,10 @@
                 "type": "boolean",
                 "const": true
               },
+              "partitionGroup": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+              },
               "containerShape": {
                 "type": "string",
                 "enum": [
@@ -2365,6 +2369,13 @@
           "items": {
             "type": "string",
             "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+          }
+        },
+        "partitionGroups": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PartitionGroup"
           }
         },
         "namespaceLayout": {
@@ -12709,6 +12720,23 @@
       "required": [
         "from",
         "to"
+      ],
+      "additionalProperties": false
+    },
+    "PartitionGroup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        },
+        "parent": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        }
+      },
+      "required": [
+        "id"
       ],
       "additionalProperties": false
     },

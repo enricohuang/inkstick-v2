@@ -78,4 +78,19 @@ breaks only. For a canonical individual heading, set
 Run `npm run examples -- source-swimlane-heading-wrap` for the
 [compact heading wrap example](../examples/source-swimlane-heading-wrap.ink).
 
+## Partition group identity
+
+Use `partitionGroups` to give lane-local slices a shared identity.
+Set each slice’s `partitionGroup` to that ID. Set its `parent` to the
+actual lane, or to the parent group’s slice in that same lane. A group
+has at most one slice per lane. Flows still connect the action and
+control node IDs inside the slices.
+
+The builder uses `.partitionGroup(id, parent)` for the logical group.
+Use `.group(id, label, body, { partitionGroup: idOfGroup })` for each
+physical slice and `within` to select its real owner.
+
+Run `npm run examples -- workflow-partition-groups` for the
+[shared inspection example](../examples/workflow-partition-groups.json).
+
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 ActivityPartition and nested lane notation](https://www.omg.org/spec/UML/2.5.1/PDF)

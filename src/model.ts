@@ -181,6 +181,7 @@ export const NodeSchema = z.strictObject({
   stereotypeTextStyle: z.lazy(() => TextStyleSchema).optional(),
   qualifiedName: QualifiedNameSchema.optional(),
   container: z.literal(true).optional(),
+  partitionGroup: id.optional(),
   containerShape: z.enum(['group', 'partition', 'package', 'rectangle', 'card']).optional(),
   label: text.optional(),
   outgoingLabel: text.regex(/\S/, 'An outgoing label cannot be blank.').optional(),
@@ -692,6 +693,13 @@ export const ConditionalChainSchema = z.strictObject({
 }).meta({ id: 'ConditionalChain' });
 export type ConditionalChain = z.infer<typeof ConditionalChainSchema>;
 
+/** UML 2.5.1 §§15.6.3.1 and 15.6.4.1 describe nested partitions.
+ * A logical group identifies slices across lanes. Each slice retains
+ * its own local parent and the identity of its real workflow children.
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export const PartitionGroupSchema = z.strictObject({ id, parent: id.optional() }).meta({ id: 'PartitionGroup' });
+export type PartitionGroup = z.infer<typeof PartitionGroupSchema>;
+
 /** Layout proximity of existing graph elements, independent of ownership. */
 export const LayoutGroupSchema = z.strictObject({ members: z.array(id).max(8000) }).meta({ id: 'LayoutGroup' });
 export type LayoutGroup = z.infer<typeof LayoutGroupSchema>;
@@ -731,6 +739,7 @@ export const GraphSchema = z.strictObject({
   flowAnchors: z.array(FlowAnchorSchema).min(1).max(1000).optional(),
   flowJumps: z.array(FlowJumpSchema).min(1).max(8000).optional(),
   swimlanes: z.array(id).min(1).optional(),
+  partitionGroups: z.array(PartitionGroupSchema).min(1).optional(),
   namespaceLayout: z.enum(['nested', 'compact']).optional(),
   namespaceDisplaySeparator: z.string().min(1).max(64).regex(/^[^\r\n]*$/, 'A namespace caption joiner must fit on one line.').optional(),
   stateDescription: z.enum(['always', 'nonempty']).optional(),

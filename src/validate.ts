@@ -22,6 +22,7 @@ import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type DiagramEdge, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { boxedClassifierKinds, containerKinds, umlPortOwners } from './registry.js';
 import { workflowLaneCells } from './workflow-swimlanes.js';
+import { validateWorkflowPartitions } from './workflow-partitions.js';
 import { memberSelectorOwner, selectedMember } from './members.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { analogRange, clockCycleBounds, timingValueStates, timingWindow } from './timing.js';
@@ -513,6 +514,8 @@ export function validateModel(input: unknown): ValidationResult {
     }
   }
 
+  validateWorkflowPartitions(diagram, lanes, nodes, add);
+
   const edgeIds = new Set<string>();
   const associationClassLinks = new Map<string, number>();
   const associationKinds = ['association', 'directed-association', 'aggregation', 'composition'];
@@ -642,6 +645,9 @@ export function validateModel(input: unknown): ValidationResult {
       if (edgeIds.has(edge.id)) add('duplicate-id', `${path}.id`, `Duplicate edge ID "${edge.id}".`);
       edgeIds.add(edge.id);
     }
+    if (edge.kind !== 'annotation' && (nodes.get(edge.from)?.partitionGroup || nodes.get(edge.to)?.partitionGroup))
+      add('partition-group-endpoint', path, 'A shared partition slice groups workflow elements.',
+        'Connect the actions or control nodes inside the participating slices.');
     const source = resolveEndpoint(edge.from, `${path}.from`);
     const target = resolveEndpoint(edge.to, `${path}.to`);
     for (const [field, endpoint, owner] of [

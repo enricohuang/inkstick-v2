@@ -50,6 +50,11 @@ export class GraphBuilder {
     return this;
   }
 
+  partitionGroup(id: string, parent?: string): this {
+    (this.data.partitionGroups ??= []).push({ id, ...(parent && { parent }) });
+    return this;
+  }
+
   /** Record an unpainted workflow position in the current scope. */
   flowAnchor(id: string, options: Omit<FlowAnchor, 'id'> = {}): this {
     (this.data.flowAnchors ??= []).push({ id, ...(this.parent && { parent: this.parent }), ...options });

@@ -19,6 +19,7 @@ const exampleEntries = [
   ['workflow-swimlane-sizing', 'workflow-swimlane-sizing.json'],
   ['source-swimlane-width', 'source-swimlane-width.ink'],
   ['source-swimlane-heading-wrap', 'source-swimlane-heading-wrap.ink'],
+  ['workflow-partition-groups', 'workflow-partition-groups.json'],
   ['workflow-flow-anchors', 'workflow-flow-anchors.json'],
   ['typed-workflow-anchor-shafts', 'typed-workflow-anchor-shafts.json'],
   ['workflow-jump-bindings', 'workflow-jump-bindings.json'],

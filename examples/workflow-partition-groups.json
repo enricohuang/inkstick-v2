@@ -1,0 +1,17 @@
+{
+  "type": "activity",
+  "title": "Shared inspection procedure",
+  "swimlanes": ["intake", "archive"],
+  "partitionGroups": [{ "id": "inspection" }, { "id": "checks", "parent": "inspection" }],
+  "nodes": [
+    { "id": "intake", "kind": "swimlane", "label": "Intake" },
+    { "id": "archive", "kind": "swimlane", "label": "Archive" },
+    { "id": "inspection", "kind": "group", "label": "Inspection", "parent": "intake", "partitionGroup": "inspection", "containerShape": "partition" },
+    { "id": "inspection-archive", "kind": "group", "label": "Inspection", "parent": "archive", "partitionGroup": "inspection", "containerShape": "partition" },
+    { "id": "checks-intake", "kind": "group", "label": "Checks", "parent": "inspection", "partitionGroup": "checks", "containerShape": "card" },
+    { "id": "checks-archive", "kind": "group", "label": "Checks", "parent": "inspection-archive", "partitionGroup": "checks", "containerShape": "card" },
+    { "id": "receive", "kind": "action", "label": "Record seal number", "parent": "checks-intake" },
+    { "id": "file", "kind": "action", "label": "File the inspection result", "parent": "checks-archive" }
+  ],
+  "edges": [{ "from": "receive", "to": "file", "kind": "control-flow" }]
+}
