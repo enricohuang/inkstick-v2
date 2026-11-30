@@ -284,6 +284,19 @@ inkstick render examples/emoji-palette.json --no-metadata -o indicators.pdf
 
 [PNG Third Edition §11.3.3.4](https://www.w3.org/TR/2025/REC-png-3-20250624/#11iTXt) · [PDFKit embedded files](https://pdfkit.org/docs/attachments.html)
 
+EPS and LaTeX retain the artwork notice in UTF-8 comment records. Visio
+XML includes it in the document description. The HTML catalog keeps the
+notice in its embedded SVG overview when the drawing contains emoji.
+
+```sh
+inkstick render examples/emoji-palette.json --no-metadata -o indicators.eps
+inkstick render examples/emoji-palette.json --no-metadata -o indicators.tex
+inkstick render examples/emoji-palette.json --no-metadata -o indicators.vdx
+inkstick render examples/emoji-palette.json --no-metadata -o indicators.html
+```
+
+[EPS](eps-export.md) · [LaTeX](latex-export.md) · [Visio XML](vdx-export.md) · [HTML catalogs](html-catalogs.md)
+
 ## Render marked captions
 
 ```sh

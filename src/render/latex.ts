@@ -1,3 +1,4 @@
+import { emojiArtifactNotice, svgHasEmojiLicense } from '../emoji-license.js';
 import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { render, type RenderResult } from '../render.js';
 import type { RenderOptions } from './backend.js';
@@ -156,9 +157,10 @@ export function svgToLatex(svg: string, options: LatexOptions = {}): LatexResult
   const description = root.getElementsByTagName('desc')[0]?.textContent ?? '';
   // Keep authored strings in passive comments, even if they contain newlines
   // or TeX control characters. The body uses only generated numeric operands.
-  const notices = [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...scene.fontNotices].join('\n\n');
+  const notices = [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...scene.fontNotices];
+  if (svgHasEmojiLicense(svg)) notices.push(emojiArtifactNotice);
   const header = '% Inkstick LaTeX/TikZ 1; units: big points (1/72 inch)\n' +
-    record('Title', title) + record('Description', description) + record('Notices', notices) +
+    record('Title', title) + record('Description', description) + record('Notices', notices.join('\n\n')) +
     (metadata ? record('Metadata', JSON.stringify(metadata)) : '');
 
   // PlantUML “How to Use LaTeX Generation” defines standalone and nopreamble

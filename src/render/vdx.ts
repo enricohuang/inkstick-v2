@@ -1,4 +1,5 @@
 import { deflateRawSync } from 'node:zlib';
+import { emojiArtifactNotice, svgHasEmojiLicense } from '../emoji-license.js';
 import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { render, type RenderResult } from '../render.js';
 import type { RenderOptions } from './backend.js';
@@ -197,11 +198,12 @@ export function svgToVdx(svg: string, options: VdxOptions = {}): VdxResult {
     : '';
   const title = scene.root.getElementsByTagName('title')[0]?.textContent ?? 'Inkstick diagram';
   const desc = scene.root.getElementsByTagName('desc')[0]?.textContent ?? '';
-  const notices = [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...scene.fontNotices].join('\n\n');
+  const notices = [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...scene.fontNotices];
+  if (svgHasEmojiLicense(svg)) notices.push(emojiArtifactNotice);
   const palette = Array.from(colors, ([hex, index]) => `<ColorEntry IX="${index}" RGB="${hex}"/>`).join('');
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + record +
     `<VisioDocument xmlns="${vdxNamespace}" xml:space="preserve"><DocumentProperties>` +
-    cell('Title', title) + '<Creator>Inkstick</Creator>' + cell('Desc', desc + '\n\n' + notices) +
+    cell('Title', title) + '<Creator>Inkstick</Creator>' + cell('Desc', desc + '\n\n' + notices.join('\n\n')) +
     '</DocumentProperties><Colors>' + palette + '</Colors><Pages><Page ID="0" Name="Diagram" NameU="Diagram">' +
     '<PageSheet><PageProps>' + distance('PageWidth', view.width) + distance('PageHeight', view.height) +
     '<PageScale>1</PageScale><DrawingScale>1</DrawingScale><DrawingScaleType>0</DrawingScaleType></PageProps></PageSheet><Shapes>' +

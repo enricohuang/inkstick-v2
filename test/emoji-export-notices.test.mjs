@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { extractDiagramMetadata, render, renderPdf, renderPng, rendererNames, svgsToPdf } from '@inkstick/core';
+import { DOMParser } from '@xmldom/xmldom';
+import {
+  exportHtml, extractDiagramMetadata, render, renderPdf, renderPng, rendererNames,
+  svgToEps, svgToLatex, svgToVdx, svgsToPdf,
+} from '@inkstick/core';
 import { readPngChunks } from '../dist/png-chunks.js';
 
 const license = readFileSync(new URL('../third_party/twemoji/LICENSE-GRAPHICS', import.meta.url), 'utf8');
@@ -11,6 +15,18 @@ const attachment = 'inkstick-emoji-license.txt';
 function pngCredits(bytes) {
   return [...readPngChunks(bytes)].filter(chunk =>
     chunk.type === 'iTXt' && chunk.data.subarray(0, 10).toString('ascii') === 'Copyright\0');
+}
+
+function commentNotices(text) {
+  const [, size, rows] = text.match(/^% Inkstick-Notices-UTF8-Hex: (\d+) bytes\n((?:% [\da-f]+\n)+)/m);
+  const data = Buffer.from(rows.replace(/% |\n/g, ''), 'hex');
+  assert.equal(data.length, Number(size));
+  return data.toString('utf8');
+}
+
+function documentDescription(xml) {
+  return new DOMParser().parseFromString(xml, 'application/xml')
+    .getElementsByTagName('DocumentProperties')[0].getElementsByTagName('Desc')[0].textContent;
 }
 
 for (const renderer of rendererNames) {
@@ -26,7 +42,34 @@ for (const renderer of rendererNames) {
       assert.equal(extractDiagramMetadata(png)?.source, metadata ? source : undefined);
     }
   });
+
+  test(`${renderer} carries the same passive notice in print and vector artifacts`, async () => {
+    const drawing = await render(source, { renderer, metadata: false });
+    const eps = svgToEps(drawing.svg);
+    const tex = svgToLatex(drawing.svg).tex;
+    const vdx = svgToVdx(drawing.svg).xml;
+    for (const notice of [commentNotices(eps), commentNotices(tex), documentDescription(vdx)]) {
+      assert.ok(notice.endsWith(license));
+      assert.equal(notice.split('Twemoji artwork\nCopyright').length, 2);
+      assert.match(notice, /SIL OPEN FONT LICENSE/);
+    }
+    assert.doesNotMatch(eps + tex + vdx, /Inkstick-Metadata/);
+    const ordinary = await render('class Dock', { renderer, metadata: false });
+    assert.doesNotMatch(commentNotices(svgToEps(ordinary.svg)), /Twemoji artwork/);
+    assert.doesNotMatch(commentNotices(svgToLatex(ordinary.svg).tex), /Twemoji artwork/);
+    assert.doesNotMatch(documentDescription(svgToVdx(ordinary.svg).xml), /Twemoji artwork/);
+  });
 }
+
+test('the HTML overview supplies the same credit and only includes graphics when requested', async () => {
+  for (const overview of [true, false]) {
+    const catalog = await exportHtml(source, { overview, metadata: false });
+    const { text: html } = catalog.files.find(file => file.fileName === 'index.html');
+    assert.equal(html.includes('data-inkstick-emoji-license="true"'), overview);
+    assert.equal(html.includes('<a href="https://github.com/jdecked/twemoji"'), overview);
+    assert.doesNotMatch(html, /<template id="inkstick-source"/);
+  }
+});
 
 test('a print document retains passive artwork credit independently of edits', async () => {
   const authoring = await renderPdf(source, { metadata: true });

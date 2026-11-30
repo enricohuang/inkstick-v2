@@ -1,4 +1,5 @@
 import type { Element } from '@xmldom/xmldom';
+import { emojiArtifactNotice, svgHasEmojiLicense } from '../emoji-license.js';
 import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { svgBundledFont, svgBundledFontNotices, svgFontFamily } from './svg-fonts.js';
 import { cjkFontPaths } from './cjk-fonts.js';
@@ -416,13 +417,15 @@ export function svgToEps(svg: string, options: EpsOptions = {}): string {
   const title = children(root).find(item => item.localName === 'title')?.textContent ?? 'Inkstick diagram';
   const description = children(root).find(item => item.localName === 'desc')?.textContent ?? '';
   const metadata = /inkstick-source|<\?plantuml-src|<!--\s*SRC=\[/.test(svg) ? extractDiagramMetadata(svg) : undefined;
+  const artifactNotices = [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...notices];
+  if (svgHasEmojiLicense(svg)) artifactNotices.push(emojiArtifactNotice);
   const scale = 72 / dpi;
   const result = [
     '%!PS-Adobe-3.0 EPSF-3.0', `%%BoundingBox: 0 0 ${Math.ceil(width)} ${Math.ceil(height)}`,
     `%%HiResBoundingBox: 0 0 ${number(width)} ${number(height)}`, '%%Creator: Inkstick',
     '%%LanguageLevel: 3', '%%Pages: 1', '%%DocumentData: Clean7Bit', '%%EndComments',
     commentRecord('Title', title), commentRecord('Description', description),
-    commentRecord('Notices', [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...notices].join('\n\n')),
+    commentRecord('Notices', artifactNotices.join('\n\n')),
     ...(metadata ? [commentRecord('Metadata', JSON.stringify(metadata))] : []),
     `% Inkstick-Text: ${mode}`, `% Inkstick-Compositing-Islands: ${patches.length}`,
     '%%BeginProlog', '/inkstickSave save def', '12 dict begin', ...(fonts?.definitions() ?? []), '%%EndProlog',
