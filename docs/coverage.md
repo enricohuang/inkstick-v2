@@ -232,6 +232,7 @@ shows a scoped Entity with class members and a derived spot.
 [Qualified namespace source](../examples/source-qualified-namespace-scopes.ink) opens multiple dotted paths with one shared root and restores the surrounding scope on close.
 [Scoped short names](../examples/source-scoped-short-names.ink) keep repeated aliases and relationship endpoints distinct across package scopes.
 [Qualified endpoint source](../examples/source-qualified-namespace-references.ink) binds explicit relative and root paths to declared models before drawing the arrow.
+[Qualified classifier source](../examples/source-qualified-classifiers.ink) creates package ancestors and retains the leaf caption, members and dependency.
 [Stereotype lookups](../examples/stereotype-lookups.mjs) retain the authored selection names and printed delimiter choices.
 [Classifier notation source](../examples/classifier-notation-source.ink)
 shows the native boxes with members and retained Class and Interface roles.

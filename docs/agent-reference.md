@@ -486,6 +486,13 @@ such as `Receiving.Queue --> Dispatch.Queue`. A leading dot, as in
 Run `npm run examples -- source-qualified-namespace-references`.
 [Parcel transfer](../examples/source-qualified-namespace-references.ink) · [PlantUML Namespaces](https://plantuml.com/class-diagram)
 
+A declaration such as `class Harbor.Receiving.Manifest` creates the
+missing packages along its path. Use `class "Manifest desk" as
+Harbor.Receiving.Manifest` to keep a readable caption while preserving
+the qualified identity. Members remain on the last element in the path.
+Run `npm run examples -- source-qualified-classifiers`.
+[Harbor layout](../examples/source-qualified-classifiers.ink) · [PlantUML Automatic package creation](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.

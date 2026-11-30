@@ -44,6 +44,8 @@ const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const namespacePrefix = /^namespace(?:\s+|$)/i;
 const namespaceName = /^(?:"(?:[^"\\]|\\.)*"\s+as\s+)?(?<path>[.A-Za-z_][.A-Za-z0-9_-]*)(?=\s|\{|$)/id;
 const namespaceSegment = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+const classifierNamespacePrefix = /^(?:abstract\s+)?(?:class|interface|enum)\s+/i;
+const quotedNamespaceName = /^"(?<path>[.A-Za-z_][.A-Za-z0-9_-]*)"(?=\s|\{|$)/d;
 const bracketName = '\\[([^\\[\\]]+)\\]';
 const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'id');
 const qualifiedNamespaceEndpoint = String.raw`(?:\.${identifier}(?:\.${identifier})*|${identifier}(?:\.${identifier})+)`;
@@ -893,30 +895,38 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // https://plantuml.com/class-diagram
     // https://www.omg.org/spec/UML/2.5.1/PDF
     const scopeKeyword = namespacePrefix.exec(value);
-    let explicitPath: { parts: string[]; offset: number; absolute: boolean; enclosing: Scope[] } | undefined;
-    if (scopeKeyword) {
-      const prefix = scopeKeyword[0].length;
-      const name = namespaceName.exec(value.slice(prefix));
+    const pathKeyword = scopeKeyword ?? (namedPackageScope ? classifierNamespacePrefix.exec(value) : null);
+    let explicitPath: { parts: string[]; offset: number; absolute: boolean; enclosing: Scope[]; quoted: boolean } | undefined;
+    if (pathKeyword && value.includes('.')) {
+      const prefix = pathKeyword[0].length;
+      const rest = value.slice(prefix);
+      const unquoted = namespaceName.exec(rest);
+      const quoted = !unquoted && !scopeKeyword ? quotedNamespaceName.exec(rest) : null;
+      const name = unquoted ?? quoted;
       const path = name?.groups?.path;
       if (path?.includes('.')) {
-        const offset = prefix + name!.indices!.groups!.path![0];
+        const offset = prefix + name!.indices!.groups!.path![0] - (quoted ? 1 : 0);
         const absolute = path.startsWith('.');
         const parts = (absolute ? path.slice(1) : path).split('.');
         let position = offset + (absolute ? 1 : 0);
         for (const part of parts) {
           if (!namespaceSegment.test(part)) return fail('A namespace path needs a nonempty name at each separator.',
             'Write a dot-separated path such as Warehouse.Intake with a name on each side.', {
-              location: { ...location, column: location.column + Math.max(offset, position - 1) },
+              location: { ...location, column: location.column + (scopeKeyword ? Math.max(offset, position - 1) : offset) },
             });
           position += part.length + 1;
         }
+        // PlantUML Class, “Automatic package creation”. Use the regular
+        // declaration grammar for the leaf and keep all physical columns.
+        // https://plantuml.com/class-diagram
         const leaf = parts.at(-1)!;
-        // Reuse the ordinary Package declaration for the final segment.
-        // Padding keeps the original token width and brace placement.
+        const token = quoted ? '"' + leaf + '"' : leaf;
         const width = path.length - leaf.length;
-        value = value.slice(0, offset) + ' '.repeat(width) + leaf + value.slice(offset + path.length);
-        explicitPath = { parts, offset, absolute, enclosing: scope };
+        value = value.slice(0, offset) + ' '.repeat(width) + token + value.slice(offset + width + token.length);
+        explicitPath = { parts, offset, absolute, enclosing: scope, quoted: quoted !== null };
       }
+    }
+    if (scopeKeyword) {
       value = 'package  ' + value.slice('namespace'.length);
       const declaration = structuralDeclaration(value);
       if (!declaration || declaration.issue) return fail('Expected a namespace name or a quoted display name followed by an alias.',
@@ -931,28 +941,31 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         'Put the closing brace on its own line.', {
           location: { ...location, column: location.column + value.lastIndexOf('{', value.length - declaration.tail.length - 1) },
         });
-      if (explicitPath) {
-        const origin = { ...location, column: location.column + explicitPath.offset };
-        // The synthetic owners establish containment only for this
-        // declaration and its members. Its closing brace restores
-        // the enclosing scope, including for a root-relative path.
-        scope = explicitPath.absolute ? [] : [...scope];
-        for (const segment of explicitPath.parts.slice(0, -1)) {
-          const id = scopedDeclarationId(segment, segment);
-          const existing = ids.get(id);
-          const owner = addNode(id, origin, undefined, 'package');
-          const node = nodes[owner]!;
-          if (id !== segment) retainScopedName(owner, segment, origin);
-          if (node.kind !== 'package' || node.parent !== currentOwner())
-            return fail(`The namespace segment "${segment}" resolves to another element.`,
-              'Use an unambiguous namespace prefix for this scope.', { location: origin });
-          if (existing === undefined) {
-            inferredNamespaceOwners.add(owner);
-            if (node.qualifiedName) sourceMap[`nodes.${owner}.qualifiedName`] = origin;
-          }
-          declaredNodes.add(owner);
-          scope.push({ index: owner, location: origin });
+    }
+    if (explicitPath) {
+      const origin = { ...location, column: location.column + explicitPath.offset };
+      const context = currentOwner();
+      const first = [explicitPath.parts[0]!];
+      const existingRoot = !scopeKeyword && explicitPath.parts.length > 1 && context !== undefined &&
+        findScopedPath(first, context) === undefined && findScopedPath(first, undefined) !== undefined;
+      // An authored scope restores its enclosing scope at the brace.
+      // A classifier uses the temporary parents for its declaration.
+      scope = explicitPath.absolute || existingRoot ? [] : [...scope];
+      for (const segment of explicitPath.parts.slice(0, -1)) {
+        const id = scopedDeclarationId(segment, segment);
+        const existing = ids.get(id);
+        const owner = addNode(id, origin, undefined, 'package');
+        const node = nodes[owner]!;
+        if (id !== segment) retainScopedName(owner, segment, origin);
+        if (node.kind !== 'package' || node.parent !== currentOwner())
+          return fail(`The namespace segment "${segment}" resolves to another element.`,
+            'Use an unambiguous namespace prefix for this declaration.', { location: origin });
+        if (existing === undefined) {
+          inferredNamespaceOwners.add(owner);
+          if (node.qualifiedName) sourceMap[`nodes.${owner}.qualifiedName`] = origin;
         }
+        declaredNodes.add(owner);
+        scope.push({ index: owner, location: origin });
       }
     }
 
@@ -1208,9 +1221,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       declaredNodes.add(index);
       const node = nodes[index]!;
       node.kind = kind;
-      if (kind === 'package' && (scopeKeyword || inferredNamespaceOwners.delete(index))) {
+      const inferredOwner = kind === 'package' && inferredNamespaceOwners.delete(index);
+      if (explicitPath || kind === 'package' && (scopeKeyword || inferredOwner))
         sourceMap[`nodes.${index}.kind`] = location;
-      }
       if (node.qualifiedName && (scopeKeyword || scope.some(frame => nodes[frame.index]?.kind === 'package'))) {
         sourceMap[`nodes.${index}.qualifiedName`] ??= { ...location, column: location.column + (explicitPath?.offset ?? nameColumn) };
       }
@@ -1590,7 +1603,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       const packageAlias = !scopeKeyword && type === 'package' && kind === 'package' && !descriptionPackage &&
         label !== undefined && !declaration.quotedIdentity;
-      const display = packageAlias ? id : label ?? (explicitPath ? declaration.id : undefined);
+      const inferredCaption = explicitPath && (!scopeKeyword || prior === undefined) ? declaration.id : undefined;
+      const display = packageAlias ? id : label ?? inferredCaption;
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
@@ -1624,12 +1638,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       } else if (labelColumn !== undefined) {
         sourceMap[`nodes.${index}.label`] = {
           ...location, column: location.column + labelColumn -
-            (classifierNotation || declaration.kind === 'interface' || type === 'class' && declaration.kind === 'package' ? 1 : 0),
+            (explicitPath || classifierNotation || declaration.kind === 'interface' || type === 'class' && declaration.kind === 'package' ? 1 : 0),
         };
       }
-      if (explicitPath && labelColumn === undefined)
-        sourceMap[`nodes.${index}.label`] ??= { ...location, column: location.column + explicitPath.offset };
-      if (declaration.quotedIdentity && id !== declaration.id) {
+      if (explicitPath && (labelColumn === undefined || explicitPath.quoted) && display !== undefined) {
+        const at = { ...location, column: location.column + explicitPath.offset };
+        if (scopeKeyword) sourceMap[`nodes.${index}.label`] ??= at;
+        else sourceMap[`nodes.${index}.label`] = at;
+      }
+      if (declaration.quotedIdentity && id !== declaration.id && !explicitPath) {
         const node = nodes[index]!;
         node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], declaration.id];
         sourceMap[`nodes.${index}.qualifiedName`] = { ...location, column: location.column + nameColumn };
@@ -1649,6 +1666,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (stencil && isSequenceStencil(stencil) && node.stereotype !== undefined && labels.firstContent !== undefined)
           sourceMap[`nodes.${index}.stereotype`] = { ...location, column: location.column + labels.firstContent };
       }
+      if (explicitPath && !scopeKeyword) scope = explicitPath.enclosing;
       continue;
     }
     if (member) {
