@@ -47,6 +47,11 @@ export function measureWorkflow(
     return { node, header, width: Math.max(50, ...header.map(row => text.measure(row.text) + 24)),
       height: headerHeight + 38, headerHeight, compartments: [] };
   }
+  if (shape === 'icon') {
+    const height = Math.max(28, header.length * LINE_HEIGHT + 8);
+    return { node, header, width: Math.max(35, ...header.map(row => text.measure(row.text) + 16)),
+      height, headerHeight: height, compartments: [] };
+  }
   const lines = header.map(row => row.text);
   const labelWidth = Math.max(...lines.map(line => text.measure(line, inside(node) ? 15 : undefined)), 0);
   const labelHeight = lines.length * LINE_HEIGHT;
@@ -101,7 +106,7 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode): void {
       return;
     }
     const shape = activityViewShape(node.node);
-    if (shape && shape !== 'object') drawActivityGlyph(canvas, node, shape);
+    if (shape && (shape !== 'object' || node.node.activityShape)) drawActivityGlyph(canvas, node, shape);
     else if (kind === 'process' || kind === 'object-node') canvas.rectangle(x, y, width, height, id);
     else if (kind === 'terminator' || kind === 'action') canvas.roundedRectangle(x, y, width, height, cornerRadius(node), id);
     else canvas.outline(corners(node), id);
@@ -131,7 +136,7 @@ export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly Pl
     const node = shapes.get(edge[end]);
     if (!node || points.length < 2) continue;
     const shape = activityViewShape(node.node);
-    if (shape && shape !== 'object') {
+    if (shape && (shape !== 'object' || node.node.activityShape)) {
       fitActivityGlyph(node, points, end === 'from', shape);
       continue;
     }

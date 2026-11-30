@@ -27,4 +27,20 @@ await renderSvg(receipt);
 Run `npm run examples -- workflow-signal-actions` for
 [signal delivery with an object flow and a timed action](../examples/workflow-signal-actions.json).
 
+## Workflow stencils
+
+Use `activityShape` on an Activity or Interaction Overview action or a
+Flowchart process. The catalogue includes `input`, `output`,
+`procedure`, `load`, `save`, `continuous`, `task`, `trigger`,
+`object`, `object-signal`, `accept-event`, `time-event`,
+`send-signal`, `octagon`, and `icon`. These values choose drawing
+geometry. Use the separate `actionType` field when a UML 2 action
+specialization supplies the notation.
+
+The `continuous` stencil uses two open chevrons and the `icon`
+stencil displays its caption without a frame. Run
+`npm run examples -- workflow-stencil-palette` for a
+[workflow with several stencils and an icon](../examples/workflow-stencil-palette.json).
+
+[PlantUML Activity, SDL and UML shapes](https://plantuml.com/activity-diagram-beta) ·
 [OMG UML 2.5.1 §§15.4.4.1, 16.3.4.3, and 16.10.4](https://www.omg.org/spec/UML/2.5.1/PDF)

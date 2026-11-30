@@ -1221,6 +1221,7 @@ Put `backward:Action;` directly in either loop for a return step.
 `send-signal`, `accept-event`, or `accept-time-event`. Use
 `objectNodeNotation: "signal"` on an ObjectNode and connect it with
 `object-flow` edges.
+Use `activityShape` for generic workflow stencils.
 
 ## Interaction Overview
 

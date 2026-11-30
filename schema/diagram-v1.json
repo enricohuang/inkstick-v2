@@ -560,6 +560,26 @@
               "outgoingLabelStyle": {
                 "$ref": "#/$defs/TextStyle"
               },
+              "activityShape": {
+                "type": "string",
+                "enum": [
+                  "input",
+                  "output",
+                  "procedure",
+                  "load",
+                  "save",
+                  "continuous",
+                  "task",
+                  "trigger",
+                  "object",
+                  "object-signal",
+                  "accept-event",
+                  "time-event",
+                  "send-signal",
+                  "octagon",
+                  "icon"
+                ]
+              },
               "actionType": {
                 "type": "string",
                 "enum": [

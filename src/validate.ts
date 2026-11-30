@@ -387,12 +387,18 @@ export function validateModel(input: unknown): ValidationResult {
         add('note-shape', 'nodes.' + index + '.noteShape', 'A callout requires a non-floating attachment or one annotation to a whole non-note element.',
           'Use folded notes for floating notes, multiple connections or note-to-note paths.');
     }
+    if (node.activityShape && (!['activity', 'flowchart', 'interaction-overview'].includes(diagram.type) ||
+      !['action', 'process'].includes(node.kind)))
+      add('activity-shape-owner', `nodes.${index}.activityShape`, 'Activity stencils require a workflow action or Flowchart process.');
+    if (node.actionType && node.activityShape)
+      add('action-type-shape', `nodes.${index}.activityShape`, 'Specialized UML Actions supply their own notation.',
+        'Choose actionType for a semantic specialization or activityShape for a stencil.');
     if (node.actionType && (node.kind !== 'action' || !['activity', 'interaction-overview'].includes(diagram.type)))
       add('action-type-owner', `nodes.${index}.actionType`, 'A UML action specialization requires an activity Action.',
         'Use a workflow action to select an event or signal operation.');
     if (node.objectNodeNotation && node.kind !== 'object-node')
       add('object-node-notation-owner', `nodes.${index}.objectNodeNotation`, 'Signal object notation requires a UML ObjectNode.');
-    if ((node.actionType || node.kind === 'object-node') &&
+    if ((node.activityShape || node.actionType || node.kind === 'object-node') &&
       (node.attributes.length || node.operations.length || node.body.length || node.memberCompartments || node.templateParameters))
       add('activity-shape-body', `nodes.${index}`, 'Activity symbols do not have classifier member compartments or template signatures.',
         'Put the activity text in label and constraints.');

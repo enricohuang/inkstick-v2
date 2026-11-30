@@ -1,0 +1,22 @@
+{
+  "type": "flowchart",
+  "title": "Prepare and archive a shipment",
+  "direction": "down",
+  "seed": 173,
+  "textFormat": "creole",
+  "nodes": [
+    { "id": "receive", "kind": "process", "label": "Receive the shipment list", "activityShape": "input" },
+    { "id": "review", "kind": "process", "label": "Verify counts", "activityShape": "procedure" },
+    { "id": "load", "kind": "process", "label": "Load signed manifest", "activityShape": "load" },
+    { "id": "scan", "kind": "process", "label": "Monitor barcode stream", "activityShape": "continuous", "style": { "background": "#d3ebe9", "fill": "hachure" } },
+    { "id": "done", "kind": "process", "label": "<&check>", "activityShape": "icon" },
+    { "id": "save", "kind": "process", "label": "Archive verified data", "activityShape": "save" }
+  ],
+  "edges": [
+    { "from": "receive", "to": "review", "kind": "control-flow" },
+    { "from": "review", "to": "load", "kind": "control-flow" },
+    { "from": "load", "to": "scan", "kind": "control-flow" },
+    { "from": "scan", "to": "done", "kind": "control-flow" },
+    { "from": "done", "to": "save", "kind": "control-flow" }
+  ]
+}
