@@ -120,6 +120,13 @@ bytes, media type, and intrinsic pixel dimensions. Use `ImagesSchema`
 to validate a group of snapshots keyed by source name.
 [Inline image snapshot](../examples/inline-image-snapshot.mjs) · [RFC 2397 §2](https://www.rfc-editor.org/rfc/rfc2397#section-2)
 
+Pass `img:"dock map.png"{scale=0.5}` to `imageReference` to keep a
+space inside the source name and select a scale. `imageFootprint`
+measures that reference against a captured image. Raster extents round
+to whole logical pixels. Static SVG extents may be fractional.
+Run `node examples/inline-image-viewport.mjs`.
+[Inline image viewport](../examples/inline-image-viewport.mjs) · [PlantUML Creole, Legacy HTML](https://plantuml.com/creole)
+
 ## Render marked captions
 
 ```sh

@@ -161,3 +161,46 @@ export function inlineImage(input: Uint8Array | string): InlineImage {
   const data = bytes.toString('base64');
   return RasterImageSchema.parse({ kind: 'raster', ...inspectRaster(data), data });
 }
+
+export interface ImageReference {
+  source: string;
+  scale: number;
+}
+
+/** PlantUML Creole “Legacy HTML” documents img: and {scale=...}.
+ * Preserve the written source key and the case-sensitive tag spelling.
+ * https://plantuml.com/creole */
+export function imageReference(body: string): ImageReference | undefined {
+  let source: string | undefined;
+  if (body.startsWith('img:')) source = body.slice(4);
+  else {
+    const attribute = /^img\s+src=(?:"([^"{}]+)"|([^\s"'{}]+))$/.exec(body);
+    source = attribute?.[1] ?? attribute?.[2];
+  }
+  if (!source) return;
+  const suffix = /\{scale=([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\}$/.exec(source);
+  if (!suffix && /[{}]/.test(source)) return;
+  if (suffix) source = source.slice(0, -suffix[0].length);
+
+  if (source.startsWith('"') && source.endsWith('"')) source = source.slice(1, -1);
+  else if (/\s/.test(source)) return;
+  if (!source || /[<>\r\n]/.test(source)) return;
+  const scale = suffix ? Number(suffix[1]) : 1;
+  if (!Number.isFinite(scale) || scale <= 0) throw new InlineImageError('Image scale must be finite and greater than zero.');
+  return { source, scale };
+}
+
+/** SVG 2 §8.6 preserves fractional viewBox units. Raster captions
+ * round their resized viewport to a whole number of pixels per side.
+ * https://www.w3.org/TR/SVG2/coords.html#ViewBoxAttribute */
+export function imageFootprint(image: InlineImage, reference: ImageReference): { width: number; height: number } {
+  const scaled = (extent: number) => image.kind === 'raster'
+    ? Math.round(extent * reference.scale) : extent * reference.scale;
+  const width = scaled(image.width);
+  const height = scaled(image.height);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || Math.max(width, height) > maxRasterSide)
+    throw new InlineImageError('Inline image footprint exceeds 8192 logical pixels.', true);
+  if (reference.scale <= 0 || width <= 0 || height <= 0)
+    throw new InlineImageError('Image scale must produce positive dimensions.');
+  return { width, height };
+}

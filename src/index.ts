@@ -491,9 +491,9 @@ export {
   type BitmapSprite, type Sprite, type SpriteReference, type Sprites,
 } from './sprites.js';
 export {
-  RasterImageSchema, InlineImageSchema, ImagesSchema, inlineImage, InlineImageError,
+  RasterImageSchema, InlineImageSchema, ImagesSchema, inlineImage, imageReference, imageFootprint, InlineImageError,
   maxInlineImageBytes, maxInlineImagePixels, maxInlineImages, maxInlineImageTotalBytes,
-  type RasterImage, type RasterMediaType, type InlineImage, type Images,
+  type RasterImage, type RasterMediaType, type InlineImage, type Images, type ImageReference,
 } from './images.js';
 
 export { colorHex, normalizeColor, namedColorNames, paletteColorNames } from './colors.js';
