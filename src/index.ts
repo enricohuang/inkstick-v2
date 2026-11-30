@@ -1,3 +1,4 @@
+export { graphLayoutEngines, bundledGraphLayoutEngines, type GraphLayoutEngine } from './layout-engines.js';
 export { classifierNotations, classifierNotationDefinitions, classifierViewNotation, type ClassifierNotation } from './classifier-notations.js';
 export { classifierSymbols, nodeNotations, nodeNotation, type ClassifierSymbol, type NodeNotation } from './classifier-symbols.js';
 export * from './model.js';

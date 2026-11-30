@@ -1,3 +1,4 @@
+import { graphLayoutEngines } from './layout-engines.js';
 import { z } from 'zod';
 import { maxStyleRules } from './style-limits.js';
 import { classifierNotations } from './classifier-notations.js';
@@ -598,6 +599,7 @@ export type ViewOptions = z.infer<typeof ViewOptionsSchema>;
 /** Logical minimum distances for measured graph nodes. They belong to
  * presentation and leave UML endpoints and containment intact. */
 export const GraphLayoutOptionsSchema = z.strictObject({
+  engine: z.enum(graphLayoutEngines).optional(),
   nodeSpacing: z.number().nonnegative().max(2147483647).optional(),
   rankSpacing: z.number().nonnegative().max(2147483647).optional(),
 }).meta({ id: 'GraphLayoutOptions' });

@@ -28,6 +28,9 @@ into the compiler. Canonical JSON carries the resulting UML elements.
 [Configuration fragments and envelopes](source-configurations.md) supply
 ordered defaults and named documents through SDK, CLI and MCP.
 
+[Measured graph layout options](graph-layout-options.md) include logical spacing,
+structural sheet orientation, and a bundled Graphviz provider for flat sheets.
+
 Class relationship endpoints are model IDs. Diagram direction and edge layout
 preferences describe placement. The renderer uses bundled Kalam for both label
 measurement and SVG text. The `seed` field controls the repeatable sketch strokes.

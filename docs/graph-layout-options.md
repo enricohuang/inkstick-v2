@@ -49,3 +49,18 @@ node examples/check-graphviz.mjs
 ```
 
 [Runnable runtime check](../examples/check-graphviz.mjs) · [Graphviz JSON output](https://graphviz.org/docs/outputs/json/)
+
+## Choose the measured provider
+
+Use `layoutOptions.engine` in a graph model or `.layoutEngine('graphviz')`
+on a graph builder. The default is `elk`. Graphviz uses the bundled Viz.js
+runtime for flat sheets with unadorned endpoints. The existing ELK pass
+handles contained views and fixed ports. Both drawing styles measure the
+same authored fields and retain the same semantic relationships.
+
+```sh
+node examples/graphviz-warehouse.mjs > warehouse.svg
+node examples/graphviz-warehouse.mjs excalidraw > warehouse-sketch.svg
+```
+
+[Runnable warehouse graph](../examples/graphviz-warehouse.mjs) · [Graphviz dot](https://graphviz.org/docs/layouts/dot/)

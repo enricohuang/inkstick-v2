@@ -1,3 +1,4 @@
+import type { GraphLayoutEngine } from './layout-engines.js';
 import type { z } from 'zod';
 import {
   MessageSchema, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
@@ -20,6 +21,11 @@ export class GraphBuilder {
 
   constructor(type: GraphType, options: DiagramOptions = {}) {
     this.data = { ...options, type, nodes: [], edges: [] };
+  }
+
+  layoutEngine(engine: GraphLayoutEngine): this {
+    this.data.layoutOptions = { ...this.data.layoutOptions, engine };
+    return this;
   }
 
   view(rule: z.input<typeof ViewRuleSchema>): this {

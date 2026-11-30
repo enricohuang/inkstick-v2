@@ -11375,6 +11375,13 @@
     "GraphLayoutOptions": {
       "type": "object",
       "properties": {
+        "engine": {
+          "type": "string",
+          "enum": [
+            "elk",
+            "graphviz"
+          ]
+        },
         "nodeSpacing": {
           "type": "number",
           "minimum": 0,
