@@ -108,6 +108,7 @@ const exampleEntries = [
   ['linked-class-members', 'linked-class-members.json'],
   ['graph-notes', 'graph-notes.json'],
   ['graph-note-annotations', 'graph-note-annotations.json'],
+  ['graph-note-callouts', 'graph-note-callouts.json'],
   ['standalone-graph-notes', 'standalone-graph-notes.ink'],
   ['class-member-urls', 'class-member-urls.ink'],
   ['class-url-directives', 'class-url-directives.ink'],

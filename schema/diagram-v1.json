@@ -526,7 +526,8 @@
                 "enum": [
                   "folded",
                   "rectangle",
-                  "hexagon"
+                  "hexagon",
+                  "callout"
                 ]
               },
               "tags": {

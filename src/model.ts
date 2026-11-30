@@ -131,7 +131,7 @@ export type MapEntry = z.infer<typeof MapEntrySchema>;
 export const QualifiedNameSchema = z.array(text.regex(/\S/, 'A name segment cannot be blank.')).min(1).max(20);
 export type QualifiedName = z.infer<typeof QualifiedNameSchema>;
 
-export const GraphNoteShapeSchema = z.enum(['folded', 'rectangle', 'hexagon']);
+export const GraphNoteShapeSchema = z.enum(['folded', 'rectangle', 'hexagon', 'callout']);
 export type GraphNoteShape = z.infer<typeof GraphNoteShapeSchema>;
 
 export const NodeSchema = z.strictObject({

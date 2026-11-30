@@ -14,7 +14,7 @@ import { sequenceControlDiagnostics } from './sequence-controls.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { visibleSequenceParticipants } from './sequence-participants.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
-import { DiagramSchema, type Diagram, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
+import { DiagramSchema, type Diagram, type DiagramEdge, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { containerKinds, umlPortOwners } from './registry.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { analogRange, clockCycleBounds, timingValueStates, timingWindow } from './timing.js';
@@ -276,7 +276,21 @@ export function validateModel(input: unknown): ValidationResult {
     nodes.set(node.id, node);
   }
 
+  const calloutEdges = new Map(diagram.nodes.filter(node => node.noteShape === 'callout')
+    .map(node => [node.id, [] as DiagramEdge[]]));
+  if (calloutEdges.size) for (const edge of diagram.edges) {
+    calloutEdges.get(edge.from)?.push(edge);
+    if (edge.to !== edge.from) calloutEdges.get(edge.to)?.push(edge);
+  }
   for (const [index, node] of diagram.nodes.entries()) {
+    if (node.noteShape === 'callout') {
+      const incident = calloutEdges.get(node.id);
+      const link = incident?.length === 1 && incident[0]?.kind === 'annotation' ? incident[0] : undefined;
+      const target = link && nodes.get(link.from === node.id ? link.to : link.from);
+      if (!target || target.kind === 'note') add('note-shape', 'nodes.' + index + '.noteShape',
+        'A callout requires one annotation to a whole non-note element.',
+        'Use folded notes for multiple connections or note-to-note paths.');
+    }
     if (node.parent === undefined) continue;
     const path = `nodes.${index}.parent`;
     const parent = nodes.get(node.parent);

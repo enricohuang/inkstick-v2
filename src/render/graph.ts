@@ -2,6 +2,7 @@ import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
 import { resolveStyle } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
+import { placeGraphNotePointers, type NotePointer } from './graph-note-pointers.js';
 import { drawGraphNote, measureGraphNote } from './graph-note-body.js';
 import { beginLayoutPass } from './layout-trace.js';
 import { GraphvizProcessError } from './graphviz-process.js';
@@ -93,6 +94,7 @@ export interface PlacedNode {
   jsonTable?: JsonTableMetrics;
   mapTable?: MapTableMetrics;
   interfaceOpening?: Point;
+  notePointer?: NotePointer;
   lane?: { readonly columns: boolean; readonly headerSize: number };
   regionArea?: boolean;
   compactSymbol?: { readonly shape: 'diamond'; readonly centerY: number; readonly radius: number; readonly labelY?: number };
@@ -157,6 +159,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
     }
   }
   fitDescriptionEnds(layout.nodes, layout.edges);
+  placeGraphNotePointers(layout, view);
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
   if (compact.length) layout.interfaceGlyphs = [...(layout.interfaceGlyphs ?? []), ...compact];
   return text.terminal ? layout : placeParallelGraphInk(layout, renderer);

@@ -1,0 +1,10 @@
+{
+  "type": "class",
+  "title": "Dispatch procedures",
+  "direction": "right",
+  "nodes": [
+    { "id": "Queue", "kind": "class", "label": "Dispatch queue" },
+    { "id": "Procedure", "kind": "note", "label": "Verify the receipt before dispatch.", "noteShape": "callout" }
+  ],
+  "edges": [{ "id": "procedure", "from": "Procedure", "to": "Queue", "kind": "annotation" }]
+}

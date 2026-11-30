@@ -85,3 +85,12 @@ end note
 
 Run `npm run examples -- standalone-graph-notes` for the
 [complete text example](../examples/standalone-graph-notes.ink).
+
+## Callouts
+
+Set `noteShape: "callout"` and connect the note to a single whole element
+with one `annotation` edge. The pointer extends from the note on the side
+where the tether leaves it. The tether continues from the pointer tip.
+
+Run `npm run examples -- graph-note-callouts` for the
+[callout example](../examples/graph-note-callouts.json).
