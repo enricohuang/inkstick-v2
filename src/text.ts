@@ -1,7 +1,7 @@
 import { layoutDirectiveOnly } from './text-layout-engine.js';
 import { definitionReceipt } from './text-definition-receipt.js';
 import { applySourceSvgOptions, readSourceSvgOptions } from './text-svg-options.js';
-import { rememberAuthoring } from './authoring-context.js';
+import { captureLayoutSource, rememberAuthoring } from './authoring-context.js';
 import { locateDisplayDiagnostic, selectsCreole } from './display-text.js';
 import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
@@ -106,12 +106,14 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
     if (svg && 'diagnostic' in svg) return { ok: false, diagnostics: [...diagnostics, svg.diagnostic],
       ...(expanded.logs.length && { logs: expanded.logs }) };
     if (svg) applySourceSvgOptions(compiled.input, located.sourceMap, svg);
-    rememberAuthoring(compiled.input, source, reader, 0, sourceLines(reader).length, undefined, document.scope);
+    rememberAuthoring(compiled.input, source, reader, 0, sourceLines(reader).length, undefined, document.scope, undefined,
+      captureLayoutSource(located.sourceMap, lines, file => expanded.sources[file]));
     return { ...compiled, ...located, diagnostics, preprocessed: expanded };
   }
-  if (compiled.ok) rememberAuthoring(compiled.input, source, document.source, document.lineOffset, lines.length, undefined, document.scope);
-  if (!transport.wrapped) return compiled;
-  const located = locateSourceEnvelope(compiled, document, lines);
+  const located = transport.wrapped ? locateSourceEnvelope(compiled, document, lines) : undefined;
+  if (compiled.ok) rememberAuthoring(compiled.input, source, document.source, document.lineOffset, lines.length, undefined,
+    document.scope, undefined, captureLayoutSource(located?.sourceMap ?? compiled.sourceMap, lines));
+  if (!located) return compiled;
   const diagnostics = [...transport.diagnostics, ...located.diagnostics];
   return compiled.ok || compiled.sourceMap ? { ...compiled, sourceMap: located.sourceMap, diagnostics } : { ok: false, diagnostics };
 }

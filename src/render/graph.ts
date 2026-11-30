@@ -1,5 +1,8 @@
+import { GraphvizProcessError } from './graphviz-process.js';
+import { SmetanaError } from './smetana-runtime.js';
 import { createNativeGraphvizLayout } from './native-graphviz-layout.js';
-import type { Diagnostic } from '../diagnostics.js';
+import { DiagramError, type Diagnostic } from '../diagnostics.js';
+import { locatedLayoutDiagnostics } from '../authoring-context.js';
 import { createSmetanaLayout } from './smetana-layout.js';
 import { layoutMeasuredScopes } from './measured-scopes.js';
 import { layoutMeasuredGraphviz } from './graphviz-measured-layout.js';
@@ -128,11 +131,20 @@ export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}):
 }
 
 export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick', options: RenderOptions = {}, diagnostics: Diagnostic[] = []): Promise<GraphLayout> {
-  return placeProjectedGraph(graphRenderingView(diagram), text, renderer, options, diagnostics);
+  return placeProjectedGraph(graphRenderingView(diagram), text, renderer, options, diagnostics, diagram);
 }
 
-async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName, options: RenderOptions, diagnostics: Diagnostic[]): Promise<GraphLayout> {
-  const layout = await placeGraphGeometry(view, text, options, diagnostics);
+async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName, options: RenderOptions, diagnostics: Diagnostic[], authored: GraphDiagram): Promise<GraphLayout> {
+  const start = diagnostics.length;
+  const layout = await placeGraphGeometry(view, text, options, diagnostics).catch(error => {
+    if (error instanceof SmetanaError || error instanceof GraphvizProcessError) {
+      error.diagnostics = locatedLayoutDiagnostics(authored,error.diagnostics);
+      error.message = new DiagramError(error.diagnostics).message;
+    }
+    throw error;
+  });
+  const warnings = diagnostics.splice(start);
+  diagnostics.push(...locatedLayoutDiagnostics(authored,warnings));
   if (view.hidden.size) for (const node of layout.nodes) {
     for (const port of node.ports) {
       if (view.hidden.has(`${node.node.id}.${port.id}`)) port.hidden = true;
@@ -517,7 +529,7 @@ function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
 export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}, diagnostics: Diagnostic[] = []) {
   const backend = getDiagramRenderingBackend(diagram, options);
   const view = graphRenderingView(diagram);
-  const layout = await placeProjectedGraph(view, backend.text, backend.id, options, diagnostics);
+  const layout = await placeProjectedGraph(view, backend.text, backend.id, options, diagnostics, diagram);
   const document = documentLayout(diagram, layout, backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
   const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);

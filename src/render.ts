@@ -1,4 +1,4 @@
-import { authoringMetadata } from './authoring-context.js';
+import { authoringMetadata, transferAuthoring } from './authoring-context.js';
 import { withSvgMetadata, type DiagramMetadata } from './image-metadata.js';
 import { GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
@@ -56,10 +56,12 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
   } : undefined;
   if (diagram.exportOptions?.svg?.responsiveColorScheme) {
     const fallback = diagram.colorScheme ?? 'light';
-    const [light, dark] = await Promise.all([
-      renderMeasuredScene({ ...diagram, colorScheme: 'light' }, options, renderer, diagnostics),
-      renderMeasuredScene({ ...diagram, colorScheme: 'dark' }, options, renderer, diagnostics),
-    ]);
+    const drawAppearance = (colorScheme: 'light' | 'dark') => {
+      const appearance = { ...diagram, colorScheme };
+      transferAuthoring(diagram,appearance);
+      return renderMeasuredScene(appearance,options,renderer,diagnostics);
+    };
+    const [light, dark] = await Promise.all([drawAppearance('light'),drawAppearance('dark')]);
     const pages = diagram.exportOptions.pages;
     const combine = (light: RenderResult, dark: RenderResult): RenderResult => {
       const paired = responsiveSvg(light, dark, fallback);
@@ -89,6 +91,7 @@ async function renderMeasuredScene(
 ): Promise<RenderResult> {
   const diagnostics = [...authoringDiagnostics];
   const diagram = await prepareSubdiagramResources(model, child => renderMeasuredScene(child, options, renderer, []));
+  transferAuthoring(model,diagram);
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options, diagnostics);
   const sized = sizeExport(image, diagram.exportOptions);

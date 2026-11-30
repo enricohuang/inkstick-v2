@@ -60,3 +60,6 @@ server can pass `{ smetana: { jar } }` to `createDiagramServer`. Startup
 uses the same environment fallback, Java path, and timeout as the CLI.
 The tool schema carries only the diagram, provider selection and
 ordinary presentation arguments.
+
+When a selected runtime is unavailable, the rendering diagnostic points to
+its originating `!pragma layout` line, including a supplied source module.
