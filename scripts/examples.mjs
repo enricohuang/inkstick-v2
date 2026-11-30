@@ -26,6 +26,7 @@ const exampleEntries = [
   ['source-compact-bar-css', 'source-compact-bar-css.ink'],
   ['source-history-glyph-paints', 'source-history-glyph-paints.ink'],
   ['compact-symbol-shadows', 'compact-symbol-shadows.json'],
+  ['source-compact-symbol-shadows', 'source-compact-symbol-shadows.ink'],
   ['activity-conditional', 'activity-conditional.ink'],
   ['activity-fork-join', 'activity-fork-join.json'],
   ['activity-swimlanes', 'activity-swimlanes.json'],

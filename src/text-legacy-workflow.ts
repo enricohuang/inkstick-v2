@@ -797,7 +797,7 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     message: 'The classic Activity branch is still open.', hint: 'Add endif to make the scope explicit.',
   }, lines));
   styles.applyClassicActivityShapes(nodes);
-  const document = styles.finish(type, annotations.fields, sizing.finish());
+  const document = styles.finish(type, annotations.fields, sizing.finish(), false, nodes);
   diagnostics.push(...sizing.diagnostics, ...styles.diagnostics);
   if (styles.error) return { ok: false, diagnostics: [...diagnostics, styles.error], sourceMap };
   return { ok: true, input: { version: 1, type, nodes, edges, ...annotations.fields, ...mainframe.fields, ...document,

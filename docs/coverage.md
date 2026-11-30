@@ -24,7 +24,7 @@
 [Synchronization bar paint](legacy-activity-source.md#bar-paint) covers classic and compact Activity and State.
 [Compact circle paints](compact-circle-paints.md) select State and Activity terminal marks while keeping their control-flow roles.
 [State History paint](compact-circle-paints.md#state-history) measures the H and H* glyphs with the active font.
-[Compact symbol shadows](compact-circle-paints.md#compact-symbol-shadows) retain graph routes and reserve export bounds.
+[Compact symbol shadows](compact-circle-paints.md#compact-symbol-shadows) accept canonical model and compact stylesheet distances, retain graph routes and reserve export bounds.
 
 [ZIP and JAR source libraries](archive-libraries.md) supply SDK module resolvers.
 Compact source can reuse [explicit modules](preprocessing.md) across diagram

@@ -13,6 +13,8 @@ import { colorHex } from './colors.js';
 import { PaintError, parseBackgroundPaint } from './paint.js';
 import { maxStyleRules } from './style-limits.js';
 import { matchingStyleRules, styleSpecificity } from './style-matching.js';
+import { orderedDiagramRules } from './render/page-style.js';
+import { matchingGraphTextRules } from './render/graph-text-rules.js';
 import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-paint.js';
 import { graphTypes } from './diagram-families.js';
 import { descriptionShapeOf } from './description-shapes.js';
@@ -85,6 +87,10 @@ const compactBarRoles = new Set(['fork', 'join', 'activitybar']);
 const compactHistoryRoles = new Set(['history', 'history*', 'deephistory', 'deephistory*', 'statehistory']);
 const compactPaintRoles = new Set([...compactCircleRoles, ...compactBarRoles, ...compactHistoryRoles]);
 const compactCircleProperties = new Set(['backgroundcolor', 'linecolor', 'linethickness', 'linestyle']);
+type CompactPaint = FrameStyle & { shadow?: number };
+type ShadowNode = Pick<DiagramNode, 'id' | 'kind' | 'stereotype' | 'stereotypes' |
+  'descriptionShape' | 'objectNotation' | 'interfaceNotation'> & { style?: { shadow?: number } };
+const shadowHint = 'Use a nonnegative decimal distance such as 4 or 0.';
 const activityTerminalSkin = /^skinparam(?:locked)?\s+((?:activity|state)(?:start|end)color)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const terminalPaintKey = /^(?:activity|state)(?:start|end)color$/i;
 type PendingTerminalPaint = { rule: StyleRule; value: string; at: SourceLocation; origin: SourceLocation };
@@ -229,6 +235,7 @@ export class TextPageStyles {
   responseCaptionBelowAt?: SourceLocation;
   private messageLabelSpan?: 'participants' | 'diagram';
   private readonly terminalPaint: PendingTerminalPaint[] = [];
+  private readonly invalidShadows: { rules: readonly StyleRule[]; at: SourceLocation }[] = [];
   private readonly classicActivityShapes: ClassicShapeSetting[] = [];
   private readonly conditionViewSettings: ConditionViewSetting[] = [];
   workflowConditionViews: WorkflowConditionViews = {};
@@ -1331,10 +1338,50 @@ export class TextPageStyles {
   }
 
   private recordCompactPaint(
-    selector: StyleSelector & { target: 'node' }, style: FrameStyle, at: SourceLocation,
-  ): void {
-    const path = this.recordRule({ selector, style }, at);
+    selector: StyleSelector & { target: 'node' }, style: CompactPaint, at: SourceLocation,
+  ): StyleRule {
+    const rule: StyleRule = { selector, style };
+    const path = this.recordRule(rule, at);
     for (const key of Object.keys(style)) this.map[path + '.style.' + key] = at;
+    return rule;
+  }
+
+  /** PlantUML Style “Additional visuals and effects” defines the source
+   * distance. The v1.2026.8 reader normalizes to digits and decimal
+   * points. A malformed value matters only if it survives the cascade
+   * on an existing symbol. Keep a zero placeholder in the same rule
+   * position until diagram and node selection are known.
+   * https://plantuml.com/style
+   * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
+  private recordCompactShadow(selectors: readonly (StyleSelector & { target: 'node' })[], raw: string,
+    at: SourceLocation): void {
+    const decimal = raw.replace(/[^0-9.]/g, '');
+    const distance = Number(decimal);
+    const valid = decimal.length > 0 && Number.isFinite(distance);
+    const rules = selectors.map(selector => this.recordCompactPaint(selector, { shadow: valid ? distance : 0 }, at));
+    if (!valid) this.invalidShadows.push({ rules, at });
+    else if (decimal !== raw) this.warning(
+      'This Shadowing value uses native digit/decimal normalization. Signs, quotes and units are discarded.', at, shadowHint);
+  }
+
+  private checkCompactShadowValues(type: DiagramType, nodes: readonly ShadowNode[]): void {
+    if (!this.invalidShadows.length || this.error) return;
+    const possible = orderedDiagramRules({ type, styleRules: this.rules }).filter(
+      rule => (rule.selector.target === 'node' || rule.selector.target === 'element') &&
+        'shadow' in rule.style && rule.style.shadow !== undefined);
+    const winning = new Set(nodes.filter(node => node.style?.shadow === undefined)
+      .map(node => matchingGraphTextRules(possible, node, node).at(-1)));
+    for (const { rules, at } of this.invalidShadows) {
+      if (rules.some(rule => winning.has(rule))) {
+        this.error = this.syntax('Shadowing needs a finite decimal distance.', at, shadowHint);
+        return;
+      }
+      const index = this.rules.indexOf(rules[0]!);
+      this.diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-style-noop',
+        path: `styleRules.${index}.style.shadow`, location: at,
+        message: 'This invalid Shadowing value is inactive on the current shapes or overridden by a later rule.',
+        hint: shadowHint }, this.lines));
+    }
   }
 
   private assignTerminalPaint(key: string, value: string, origin: SourceLocation, at: SourceLocation, qualifier?: string): void {
@@ -1430,7 +1477,8 @@ export class TextPageStyles {
     }
   }
 
-  finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions, arrangedLanes = false): {
+  finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions, arrangedLanes = false,
+    graphNodes: readonly ShadowNode[] = this.graphNodes ?? []): {
     theme?: string; colorMode?: ColorMode; styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
     stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
     layoutOptions?: GraphLayoutOptions;
@@ -1523,6 +1571,7 @@ export class TextPageStyles {
     }
     this.resetScalarArrowDefaults();
     if (laneWrap) this.finishSwimlaneWrap(laneWrap);
+    this.checkCompactShadowValues(type, graphNodes);
     const withTrace = layoutTrace === undefined ? sizing : { ...sizing,layoutTrace };
     const exportOptions = Object.keys(this.svg).length ? { ...withTrace, svg: { ...sizing?.svg, ...this.svg } } : withTrace;
     return {
@@ -1744,6 +1793,10 @@ export class TextPageStyles {
         : state || classic ? [] : ['final'];
       return kinds.map(kind => ({ target: 'node' as const, cascade: 'source-order' as const, diagram, kind }));
     });
+    if (selectors.length && field === 'shadowing') {
+      this.recordCompactShadow(selectors, raw, at);
+      return true;
+    }
     if (selectors.length && /^(?:padding|margin|minimumwidth|maximumwidth|horizontalalignment|roundcorner|diagonalcorner|hyperlink)/.test(field)) {
       this.diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-style-unsupported',
         path: '$', location: at, message: 'This compact circle property has no implemented effect.',
@@ -1758,8 +1811,8 @@ export class TextPageStyles {
     }
     if (!selectors.length || (bar ? field !== 'backgroundcolor' : !compactCircleProperties.has(field))) {
       this.warning('This property has no native compact symbol effect.', at, bar
-        ? 'Use BackgroundColor on a compact bar.'
-        : 'Use BackgroundColor, LineColor, LineThickness or numeric LineStyle on a circle role.');
+        ? 'Use BackgroundColor or Shadowing on a compact bar.'
+        : 'Use BackgroundColor, LineColor, LineThickness, numeric LineStyle or Shadowing on a circle role.');
       return true;
     }
     let value = raw;

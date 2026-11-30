@@ -1174,7 +1174,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const headLimit = pageStyles.finishGraphHeadPaint(type, edges);
   if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
   const exportOptions = sizing.finish();
-  const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions, laneAliases.size > 0);
+  const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions, laneAliases.size > 0, nodes);
   const conditionViews = pageStyles.workflowConditionViews;
   const chained = new Set(conditionalChains.flatMap(chain => chain.decisions));
   for (const [index, node] of nodes.entries()) {

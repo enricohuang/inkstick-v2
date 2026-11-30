@@ -51,3 +51,15 @@ meet the original symbol.
 
 Run `npm run examples -- compact-symbol-shadows`.
 [Receipt inspection shadows](../examples/compact-symbol-shadows.json) · [SVG 2 §13, Painting](https://www.w3.org/TR/SVG2/painting.html)
+
+In compact source, set `Shadowing` on a `circle`, terminal, History
+or bar role. The role selects the same symbols as its paint properties.
+Use a nonnegative decimal such as `5.5`, or `0` to clear a previous
+style. The PlantUML 1.2026.8 compatibility reader normalizes numeric
+text to digits and decimal points. For example, `-4px` becomes `4`
+and reports a located warning. An invalid value gives a syntax
+error when its rule wins on a present symbol. A later valid
+rule can supersede it, leaving a warning at the original property.
+
+Run `npm run examples -- source-compact-symbol-shadows`.
+[Receipt handoff stylesheet](../examples/source-compact-symbol-shadows.ink) · [PlantUML Style, Additional visuals and effects](https://plantuml.com/style) · [PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)
