@@ -189,6 +189,9 @@ function compileChildTree(
     if (parsed.ok) {
       const validated = validateModel(parsed.input);
       for (const issue of validated.diagnostics) {
+        // The resolver sees the final physical source map after lowering.
+        // Report unavailable images only once that pass has finished.
+        if (issue.code === 'rich-image-missing') continue;
         const at = locateDisplayDiagnostic(issue, parsed.sourceMap);
         parsed.diagnostics.push({ ...at, location: at.location ?? sourceLocation(parsed.sourceMap, at.path) });
       }

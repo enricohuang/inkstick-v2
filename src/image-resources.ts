@@ -8,6 +8,8 @@ import { sourceResourceBase } from './preprocess/configurations.js';
 import type { LibrarySession } from './preprocess/library-session.js';
 import type { AsyncPreprocessOptions, PreprocessOptions } from './preprocess/types.js';
 import { sourceLines, sourceLocation, type SourceMap, type TextCompilation } from './text-source.js';
+import type { SubdiagramsInput } from './model.js';
+import { subdiagramDiagnosticAt, subdiagramTreeDiagnostic } from './subdiagrams.js';
 
 export interface ImageRequest { source: string; from?: string; location?: SourceLocation }
 export type ImageData = Uint8Array | string | InlineImage;
@@ -17,10 +19,28 @@ export type AsyncAuthoringOptions = Omit<AsyncPreprocessOptions, 'image'> & { im
 
 type ImageOriginOptions = Pick<PreprocessOptions, 'sourceName' | 'configurations'>;
 type ImageAnswer = { data: ImageData; id?: string };
+interface ImageModel { textFormat?: string; images?: Images; subdiagrams?: SubdiagramsInput }
+type CaptureOptions = Pick<PreprocessOptions, 'image' | 'images' | 'sourceName' | 'configurations'>;
+type AsyncOrigins = ImageOriginOptions & { sourceMap?: SourceMap; sources?: Readonly<Record<string, string>> };
 
 // Authoring sessions retain loader capabilities in memory. Canonical
 // snapshots carry only image bytes and the portable resource keys.
 const imageLibraries = new WeakMap<object, LibrarySession>();
+
+/** Asset names are local to a diagram. Translate only the model paths,
+ * leaving physical include-file coordinates available to the resolver. */
+function childImageLocations(id: string, parent?: SourceMap) {
+  const prefix = `subdiagrams.${id}.diagram`;
+  const sourceMap: SourceMap = {};
+  for (const [path, at] of Object.entries(parent ?? {})) {
+    if (path === prefix) sourceMap.$ = at;
+    else if (path.startsWith(prefix + '.')) sourceMap[path.slice(prefix.length + 1)] = at;
+  }
+  return { sourceMap, store() {
+    if (parent) for (const [path, at] of Object.entries(sourceMap))
+      parent[path === '$' ? prefix : `${prefix}.${path}`] = at;
+  } };
+}
 
 function imageRequest(use: ImageUse, map?: SourceMap, options?: ImageOriginOptions): ImageRequest {
   const { line, column } = use.textLocation;
@@ -69,12 +89,40 @@ function imageDiagnostic(error: unknown, use: ImageUse, location: SourceLocation
  * https://www.rfc-editor.org/rfc/rfc2397#section-2 */
 export function captureSourceImages(
   compilation: TextCompilation, sourceText: string,
-  options?: Pick<PreprocessOptions, 'image' | 'images' | 'sourceName' | 'configurations'>,
+  options?: CaptureOptions,
   libraries?: LibrarySession,
   deferArchiveImages = false,
 ): TextCompilation {
   if (!compilation.ok) return compilation;
-  const { input, sourceMap, preprocessed } = compilation;
+  const { sourceMap, preprocessed } = compilation;
+  const outcome = captureImageTree(compilation.input, sourceMap, {
+    sourceText, options, libraries, deferArchiveImages, sources: preprocessed?.sources,
+  });
+  if (outcome.diagnostics.length) return {
+    ok: false, sourceMap, diagnostics: [...compilation.diagnostics, ...outcome.diagnostics],
+    ...(preprocessed?.logs.length && { logs: preprocessed.logs }),
+  };
+  return { ...compilation, input: outcome.input };
+}
+
+interface ImageCapture {
+  sourceText: string; options?: CaptureOptions; libraries?: LibrarySession;
+  deferArchiveImages: boolean; sources?: Readonly<Record<string, string>>;
+}
+
+function captureImageTree<T extends ImageModel>(input: T, sourceMap: SourceMap, context: ImageCapture): {
+  input: T; diagnostics: Diagnostic[];
+} {
+  const { sourceText, options, libraries, deferArchiveImages, sources } = context;
+  const children: SubdiagramsInput = Object.create(null);
+  for (const [id, entry] of Object.entries(input.subdiagrams ?? {})) {
+    const scope = childImageLocations(id, sourceMap);
+    const child = captureImageTree(entry.diagram, scope.sourceMap, context);
+    if (child.diagnostics.length)
+      return { input, diagnostics: child.diagnostics.map(issue => subdiagramDiagnosticAt(id, issue)) };
+    children[id] = { ...entry, diagram: child.input };
+    scope.store();
+  }
   const images: Images = Object.assign(Object.create(null), input.images ?? {});
   const provided = new Set(Object.keys(images));
   const seen = new Set<string>();
@@ -119,29 +167,43 @@ export function captureSourceImages(
     } catch (error) {
       const root = options?.sourceName ?? '<input>';
       const file = request.location?.file ?? root;
-      const text = preprocessed?.sources[file] ?? (file === root ? sourceText : undefined);
+      const text = sources?.[file] ?? (file === root ? sourceText : undefined);
       diagnostics.push(imageDiagnostic(error, use, request.location, text));
     }
   }
-  if (diagnostics.length) return {
-    ok: false, sourceMap, diagnostics: [...compilation.diagnostics, ...diagnostics],
-    ...(preprocessed?.logs.length && { logs: preprocessed.logs }),
-  };
+  if (diagnostics.length) return { input, diagnostics };
   const rewritten = rewriteCapturedImageUses(input, rewrites, sourceMap);
   if (captured) rewritten.images = captured;
+  if (input.subdiagrams) rewritten.subdiagrams = children;
   if (available) imageLibraries.set(rewritten, available);
   transferAuthoring(input, rewritten);
-  compilation.input = rewritten;
-  return compilation;
+  return { input: rewritten, diagnostics };
 }
 
 /** Capture resources for a prepared model without replaying its source.
  * Keeping the authoring context on the copied model lets an SVG still
  * carry editable source after the author has resolved its images. */
-export async function resolveDiagramImages<T extends { textFormat?: string; images?: Images }>(
+export async function resolveDiagramImages<T extends ImageModel>(input: T, resolver: AsyncImageResolver, options: AsyncOrigins = {}): Promise<T> {
+  const issue = subdiagramTreeDiagnostic(input);
+  if (issue) throw new DiagramError([issue]);
+  return resolveImageTree(input, resolver, options);
+}
+
+async function resolveImageTree<T extends ImageModel>(
   input: T, resolver: AsyncImageResolver,
-  options: ImageOriginOptions & { sourceMap?: SourceMap; sources?: Readonly<Record<string, string>> } = {},
+  options: AsyncOrigins,
 ): Promise<T> {
+  const children: SubdiagramsInput = Object.create(null);
+  for (const [id, entry] of Object.entries(input.subdiagrams ?? {})) {
+    const scope = childImageLocations(id, options.sourceMap);
+    try {
+      children[id] = { ...entry, diagram: await resolveImageTree(entry.diagram, resolver, { ...options, sourceMap: scope.sourceMap }) };
+      scope.store();
+    } catch (error) {
+      if (!(error instanceof DiagramError)) throw error;
+      throw new DiagramError(error.diagnostics.map(issue => subdiagramDiagnosticAt(id, issue)));
+    }
+  }
   const images: Images = Object.assign(Object.create(null), input.images ?? {});
   const provided = new Set(Object.keys(images));
   const seen = new Set<string>();
@@ -184,9 +246,12 @@ export async function resolveDiagramImages<T extends { textFormat?: string; imag
       throw new DiagramError([diagnostic]);
     }
   }
-  if (!Object.keys(images).length) return input;
-  const resolved = rewriteCapturedImageUses({ ...input, images: captured ?? ImagesSchema.parse(images) },
-    rewrites, options.sourceMap ?? {});
+  const hasImages = Object.keys(images).length > 0;
+  if (!hasImages && !input.subdiagrams) return input;
+  const resolved = rewriteCapturedImageUses({ ...input,
+    ...(hasImages && { images: captured ?? ImagesSchema.parse(images) }),
+  }, rewrites, options.sourceMap ?? {});
+  if (input.subdiagrams) resolved.subdiagrams = children;
   if (library) imageLibraries.set(resolved, library);
   transferAuthoring(input, resolved);
   return resolved;

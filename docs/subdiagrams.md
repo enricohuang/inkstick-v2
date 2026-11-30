@@ -13,6 +13,12 @@ The compiler records each child under `subdiagrams` and places the matching
 Creole reference in the caption. The source preprocessor runs once before
 the compiler gives each child its own reader scope.
 
+Images in a child use the same explicit loader options as other captions.
+Relative references retain their physical include-file origin. Each child
+captures its own used assets, so a compiled diagram can render after the
+loader is gone. In a local checkout, run
+`node examples/subdiagram-image.mjs > dispatch-image.svg`.
+
 ```sh
 npm run examples -- subdiagram-source
 ```
