@@ -63,6 +63,7 @@ const usage = `Inkstick — declarative UML diagrams
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
     Use !import to add local or HTTP ZIP/JAR source libraries.
     Repeat --theme-path DIR or --stdlib-path DIR to supply installed source catalogs.
+    Use --source-theme NAME for an initial source theme in each text document.
     Use repeatable --config PATH (or -config PATH) for ordered source configurations.
     Use --charset NAME (or -charset NAME) to decode local source, defaults and includes (default UTF-8).
     Use repeatable --font NAME=PATH to capture local TTF or OTF faces for text.
@@ -341,6 +342,7 @@ async function main(): Promise<void> {
       charset: { type: 'string' },
       'include-path': { type: 'string', multiple: true },
       'theme-path': { type: 'string', multiple: true },
+      'source-theme': { type: 'string' },
       'stdlib-path': { type: 'string', multiple: true },
       'extract-stdlib': { type: 'string' },
       'include-behavior': { type: 'string' },
@@ -554,21 +556,32 @@ async function main(): Promise<void> {
   if (values.font && !['preprocess', 'compile', 'validate', 'render'].includes(command))
     throw new Error('--font applies to preprocess, compile, validate and render.');
   const catalogRoots = values['theme-path'] !== undefined || values['stdlib-path'] !== undefined;
-  const localPreprocess = catalogRoots || values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
+  const sourceTheme = values['source-theme'];
+  if (sourceTheme !== undefined && (!sourceTheme || sourceTheme.length > 8000 || /[\r\n\0]/.test(sourceTheme)))
+    throw new DiagramError([{ severity: 'error', code: 'cli', path: '$',
+      message: '--source-theme needs one bounded theme name.' }]);
+  const localPreprocess = catalogRoots || sourceTheme !== undefined || values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
     values.config !== undefined || values.font !== undefined || values.define !== undefined || runtimeFlag !== undefined;
   if (localPreprocess && !['preprocess', 'compile', 'validate', 'render'].includes(command))
     throw new Error(values.config ? '--config applies to preprocess, compile, validate and render.'
       : runtimeFlag ? '--' + runtimeFlag + ' applies to preprocess, compile, validate and render.'
-        : 'Include options apply to preprocess, compile, validate and render.');
+        : sourceTheme !== undefined ? '--source-theme applies to text authoring commands.'
+          : 'Include options apply to preprocess, compile, validate and render.');
   const sourceOptions = async (file: string): Promise<AsyncPreprocessOptions> => {
     const localReaders = { paths: values['include-path'], decode: sourceDecoder ?? defaultSourceDecoder };
     const local = createFileIncludeResolver(localReaders);
     const web = createWebIncludeResolver();
     const localLibrary = createFileLibraryResolver(localReaders);
     const webLibrary = createWebLibraryResolver();
+    let configurations = await readCliConfigurations(values.config, sourceDecoder);
+    // Match other source defaults by inserting the selected theme into
+    // the configuration stream before each independent root body.
+    if (sourceTheme !== undefined) configurations = [...(configurations ?? []), {
+      id: '<command-line-theme>', source: '!theme ' + JSON.stringify(sourceTheme),
+    }];
     return {
       sourceName: file === '-' ? undefined : resolve(file),
-      configurations: await readCliConfigurations(values.config, sourceDecoder),
+      configurations,
       fonts: await readCliFonts(values.font),
       includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
       // The file resolver leaves URL-owned relative paths to the web
@@ -603,7 +616,7 @@ async function main(): Promise<void> {
     return { ...await sourceOptions(file), image: request => local(request) ?? web(request) };
   };
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'config', 'font', 'define', 'verbose', ...runtimeFlags];
+    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'font', 'define', 'verbose', ...runtimeFlags];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
@@ -919,7 +932,8 @@ async function main(): Promise<void> {
   if (localPreprocess && typeof source !== 'string')
     throw new Error(values.config ? '--config requires text input.'
       : values.font ? '--font requires text input. Supply fonts directly in canonical JSON.'
-      : runtimeFlag ? '--' + runtimeFlag + ' requires text input.' : 'Include options require text input.');
+      : runtimeFlag ? '--' + runtimeFlag + ' requires text input.'
+        : sourceTheme !== undefined ? '--source-theme requires text source.' : 'Include options require text input.');
   const requestedPacket = Boolean(values['document-set'] || values.document !== undefined ||
     values['output-dir'] !== undefined || isDocumentSetInput(source));
   const requestedCollection = requestedPacket || selected;

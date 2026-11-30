@@ -142,3 +142,16 @@ node dist/cli.js stdlib --stdlib-path examples/source-catalog-installation/stdli
 ```
 
 [PlantUML Standard Library, “List of Standard Library”](https://plantuml.com/stdlib)
+
+## Set the initial source theme from the CLI
+
+`--source-theme NAME` applies a named import after configuration files and
+before the body of each independent text document. Use it with a built-in
+name or a name from `--theme-path`. Later authored styling follows the
+ordinary source cascade. `--theme` selects base appearance separately.
+
+```sh
+node dist/cli.js render examples/source-theme-default.ink --source-theme bluegray -o gates.svg
+```
+
+[Runnable command-line default](../examples/source-theme-default.ink)
