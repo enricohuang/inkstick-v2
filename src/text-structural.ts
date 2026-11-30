@@ -600,6 +600,13 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     if (link?.left === '[*]' || link?.right === '[*]') return 'state';
     if (link) {
       const ends = [link.left!, link.right!];
+      // A left member selector can introduce an implicit classifier.
+      // A plain sender and a right-hand colon can still begin a
+      // Sequence message. Existing participant declarations take priority.
+      // PlantUML Class, “Arrows from/to class members”.
+      // https://plantuml.com/class-diagram
+      if (!precedingParticipant && (dataEndpoint.test(link.left!) ||
+        link.left!.startsWith('"') && link.left!.includes('::'))) classArrow = true;
       const caseEnd = ends.some(end => useCaseEndpointKind(end) === 'usecase');
       const businessEnd = ends.some(isBusinessUseCaseEndpoint);
       business ||= businessEnd;
@@ -790,7 +797,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const classRows = type === 'class' || type === 'object';
   const dataAttachments: { id: string; ownerAt: SourceLocation }[] = [];
   const rowOwnerId = (name: string) => {
-    if (!name.includes('.')) return localReference(currentOwner(), name);
+    if (!name.includes('.')) {
+      const known = localReference(currentOwner(), name);
+      return known === name ? sourceNameId(name) : known;
+    }
     const node = nodes.find(candidate => sourcePath(candidate).join('.') === name);
     return node?.id ?? sourceNameId(name);
   };
@@ -803,8 +813,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const bare = !quoted && dataEndpoint.exec(name);
     const ownerName = quoted ? name.slice(0, split) : bare ? bare[1] : undefined;
     const fragment = quoted ? name.slice(split + 2) : bare ? bare[2] : undefined;
-    if (split < 1 || !ownerName || !fragment || !quotedRowOwner.test(ownerName)) return;
-    const row = { ownerName, fragment, offset: end.lastIndexOf('::') + 2 };
+    if (split < 1 || !ownerName?.trim() || !fragment) return;
+    // The complete quoted spelling separates a selector from its source
+    // owner. An unbound display caption becomes its own inferred name;
+    // the authored alias continues to own its existing fields.
+    const ownerToken = quotedRowOwner.test(ownerName) ? ownerName : JSON.stringify(ownerName);
+    const row = { ownerName, ownerToken, fragment, offset: end.lastIndexOf('::') + 2 };
     if (namespaceSeparator !== '::') return row;
     const owner = nodes[ids.get(rowOwnerId(ownerName))!];
     // A known non-Package owner can use a row fragment. In the
@@ -2202,8 +2216,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         }
       }
       for (const [id, name, point, vertex] of [
-        [left, leftRow?.ownerName ?? leftName, start, leftVertex],
-        [right, rightRow?.ownerName ?? rightName, end, rightVertex],
+        [left, leftRow?.ownerToken ?? leftName, start, leftVertex],
+        [right, rightRow?.ownerToken ?? rightName, end, rightVertex],
       ] as const) {
         const bracketed = name.startsWith('[');
         if (portNames.has(id)) {

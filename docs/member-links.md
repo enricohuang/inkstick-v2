@@ -41,5 +41,10 @@ If none of the display rows match, compact source issues a warning at
 the selector and attaches to the whole owner. Use dot-qualified owner
 names for namespaces containing member relationships.
 
+The member arrow can introduce an implicit class even when the source
+has no earlier classifier declarations. A quoted display name with an
+explicit alias introduces a separate inferred owner when used by itself.
+Reference the alias to reach the rows of that declaration.
+
 Run `npm run examples -- source-member-links` for the
 [compact order and invoice example](../examples/source-member-links.ink).
