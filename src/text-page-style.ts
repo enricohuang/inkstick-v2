@@ -178,8 +178,10 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
   });
 }
 
+const conditionalLayoutPragma = /^!pragma\s+useVerticalIf(?=\s|$)\s*(.*)$/id;
+
 export const isPageStyleDirective = (statement: string): boolean =>
-  isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
+  conditionalLayoutPragma.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
   flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
@@ -205,6 +207,7 @@ export class TextPageStyles {
   readonly diagnostics: Diagnostic[] = [];
   responseCaptionBelowAt?: SourceLocation;
   private messageLabelSpan?: 'participants' | 'diagram';
+  private conditionalLayout?: { layout: 'horizontal' | 'vertical'; fallback: boolean; at: SourceLocation };
   error?: Diagnostic;
   private readonly border: TextPageBorder;
   private readonly graphSpacing = new TextGraphSpacing();
@@ -335,6 +338,16 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
+    const conditional = conditionalLayoutPragma.exec(statement);
+    if (conditional) {
+      const value = conditional[1]!.trim().toLowerCase();
+      this.conditionalLayout = {
+        layout: value === 'on' || value === 'true' ? 'vertical' : 'horizontal',
+        fallback: !['on', 'off', 'true', 'false'].includes(value),
+        at: { ...location, column: location.column + conditional.indices![1]![0] },
+      };
+      return true;
+    }
     if (this.graphAspect.read(statement, location)) return true;
     if (this.layoutTrace.read(statement,location)) return true;
     const engine = this.layoutEngine.read(statement, location);
@@ -1198,12 +1211,14 @@ export class TextPageStyles {
     const routing = this.edgeRouting.finish(structural, this.lines, this.map, this.diagnostics);
     const grouping = this.inheritanceGrouping.finish(type === 'class' || type === 'object', this.lines, this.map, this.diagnostics);
     const balanceInterfaceLabels = this.finishInterfaceLabelBalance(structural);
-    const layoutOptions = engine || uniformClassifierWidth !== undefined || aspect.ratio !== undefined || routing || grouping.threshold || balanceInterfaceLabels !== undefined ? { ...spacing.options,
+    const conditionalLayout = this.finishConditionalLayout(type);
+    const layoutOptions = engine || uniformClassifierWidth !== undefined || aspect.ratio !== undefined || routing || grouping.threshold || balanceInterfaceLabels !== undefined || conditionalLayout ? { ...spacing.options,
       ...(engine && {engine}), ...(uniformClassifierWidth !== undefined && {uniformClassifierWidth}),
       ...(aspect.ratio !== undefined && { aspectRatio: aspect.ratio }),
       ...(routing && { edgeRouting: routing }),
       ...(grouping.threshold && { groupInheritance: grouping.threshold }),
       ...(balanceInterfaceLabels !== undefined && { balanceInterfaceLabels }),
+      ...(conditionalLayout && { conditionalLayout }),
     } : spacing.options;
     const layoutTrace = this.layoutTrace.finish(structural,engine,this.lines,this.map,this.diagnostics);
     const genericDisplay = graphTypes.includes(type as typeof graphTypes[number]) ? this.genericDisplay : undefined;
@@ -1299,6 +1314,32 @@ export class TextPageStyles {
       message: 'fixCircleLabelOverlapping uses the native false fallback.', hint: 'Use unquoted true or false.',
     }, this.lines));
     return raw.toLowerCase() === 'true';
+  }
+
+  /** PlantUML Activity, “Several tests (vertical mode)”. A pragma
+   * belongs to the whole diagram. Read through the full body, so the
+   * last declaration applies to predicates on either side of it.
+   * https://plantuml.com/activity-diagram-beta#several-tests-vertical-mode */
+  private finishConditionalLayout(type: DiagramType): GraphLayoutOptions['conditionalLayout'] {
+    const selected = this.conditionalLayout;
+    if (!selected) return;
+    const { layout, fallback, at } = selected;
+    if (type !== 'activity' && type !== 'flowchart') {
+      this.diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-pragma-noop', path: '$', location: at,
+        message: 'useVerticalIf has no layout effect in this diagram dialect.',
+        hint: 'Use this pragma with modern Activity if/elseif chains.',
+      }, this.lines));
+      return;
+    }
+    const path = 'layoutOptions.conditionalLayout';
+    this.map[path] = at;
+    if (fallback) this.diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'text-pragma-fallback', path, location: at,
+      message: 'This useVerticalIf value selects horizontal layout.',
+      hint: 'Use !pragma useVerticalIf on or off to make the layout explicit.',
+    }, this.lines));
+    return layout;
   }
 
   private syntax(message: string, location: SourceLocation,

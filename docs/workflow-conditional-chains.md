@@ -60,6 +60,14 @@ stop
 Run `npm run examples -- source-workflow-conditional-chains` for the
 [runnable compact example](../examples/source-workflow-conditional-chains.ink).
 
+Set `!pragma useVerticalIf on` or `true` for vertical predicate chains.
+`off` and `false` select horizontal layout. The last value applies to
+the whole Activity or flowchart, including chains written earlier.
+Other values use the horizontal fallback with a source warning.
+
+Run `npm run examples -- source-workflow-vertical-chains` for the
+[vertical compact example](../examples/source-workflow-vertical-chains.ink).
+
 Render the [JSON example](../examples/workflow-conditional-chain.json)
 with both backends using `npm run examples -- workflow-conditional-chain`.
 

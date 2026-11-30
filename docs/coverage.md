@@ -9,7 +9,7 @@
 | Package | Package scopes, dependencies, import and merge | Tabbed frames and compound routes |
 | Deployment | Devices, execution environments and artifacts | Three-faced node silhouettes and nested placement |
 | Use Case | Actors, use cases, system boundaries, Include and Extend | Actor glyphs, use case ellipses and attached relationship routes |
-| Activity | Actions, object nodes, control and object flows, and one-level lanes | Rounded actions, initial/final glyphs and oriented fork/join bars |
+| Activity | Actions, object nodes, control and object flows, [conditional chains](workflow-conditional-chains.md) and one-level lanes | Rounded actions, initial/final glyphs, oriented fork/join bars and measured predicate rows or columns |
 | State | States, compound scopes, [ordered Regions](state-regions.md), [history endpoints](state-history-endpoints.md), pseudostates and [transition adornments](state-transition-adornments.md) | Rounded state boxes, internal captions, directed pseudostates and [boundary display stencils](state-display-stencils.md) |
 | Profile | Stereotype definitions, metaclass references and Extension edges | Classifier compartments and filled Extension heads |
 | Communication | Collaborator objects, actor and component views, links and numbered messages | Sequence expression captions and directed message paths |
@@ -41,6 +41,7 @@ structural sheet orientation, bundled Graphviz, and the [host-supplied Smetana](
 [Empty workflow positions](workflow-anchors.md) support invisible placement and displayed jumps in Activity, Interaction Overview and Flowchart.
 [Compact while and repeat loops](workflow-loops.md) preserve body guards, returns and exits in Activity and Flowchart.
 Canonical unconnected decision captions share measured rendering in the three workflow families.
+[Compact conditional chains](workflow-conditional-chains.md) preserve authored fallback flows and support the global `useVerticalIf` preference.
 [Typed workflow action and object glyphs](workflow-actions.md) preserve signal sending, event acceptance and ObjectFlow endpoints.
 [Balanced compact-interface captions](interface-caption-space.md) reserve upper clearance around measured glyphs.
 [Graphviz installation views](diagnostic-views.md) render a live check of the bundled or configured provider.
@@ -71,6 +72,9 @@ Class text supports plain declarations, quoted labels with aliases, bare
 associations, generalization in either spelling direction, and the optional
 `@startuml` / `@enduml` envelope. The text equivalent of the canonical
 example lives in [class.ink](../examples/class.ink).
+Compact Class also supports [classifier visibility](classifier-visibility.md),
+[leading-dash names](source-leading-dash-names.md) and
+[dotted associations](source-compact-dotted-relationships.md).
 Classifiers and Objects can carry [ordered stereotype labels](../examples/classifier-labels.ink)
 after their source name or alias.
 Compact [URL directives](../examples/class-url-directives.ink) link
