@@ -474,6 +474,12 @@ reuse the root package. Closing the brace restores the previous scope.
 Run `npm run examples -- source-qualified-namespace-scopes`.
 [Receiving and dispatch source](../examples/source-qualified-namespace-scopes.ink) · [PlantUML Automatic package creation](https://plantuml.com/class-diagram)
 
+Multiple Package scopes can use the same short name. Each declaration
+retains its qualified path and a distinct model ID. A relationship
+inside a scope uses the local declarations for its short endpoints.
+Run `npm run examples -- source-scoped-short-names`.
+[Parallel receiving and dispatch](../examples/source-scoped-short-names.ink) · [PlantUML Namespaces](https://plantuml.com/class-diagram) · [OMG UML 2.5.1 §7.4.3.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.

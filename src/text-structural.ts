@@ -658,6 +658,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const ids = new Map<string, number>();
   let envelope: 'none' | 'open' | 'closed' = 'none';
   const sourceNames = new Map<string, string>();
+  const scopedAliases = new Map<string, string>();
   const portNames = new Map<string, {
     owner: DiagramNode; declarationOwner: DiagramNode; index: number; keyword: string; identity: string; at: SourceLocation;
   }>();
@@ -734,17 +735,54 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     sourceMap[`${key}.kind`] = location;
     return nodes.length - 1;
   };
+  const freshSourceElementId = (): string => {
+    let id: string;
+    do id = `_text_element_${nextSourceId++}`;
+    while (ids.has(id));
+    return id;
+  };
   // Delimited captions can be human-readable names. Keep the generated
   // endpoint ID separate from the exact source name and rendered caption.
   const sourceNameId = (label: string): string => {
     if (/^[A-Za-z_][\w-]*$/.test(label)) return label;
     const previous = sourceNames.get(label);
     if (previous) return previous;
-    let id: string;
-    do id = `_text_element_${nextSourceId++}`;
-    while (ids.has(id));
+    const id = freshSourceElementId();
     sourceNames.set(label, id);
     return id;
+  };
+  const namedPackageScope = type === 'class' || type === 'object' || type === 'package';
+  const currentOwner = () => {
+    const frame = scope.at(-1);
+    return frame === undefined ? undefined : nodes[frame.index]!.id;
+  };
+  const localNameKey = (name: string, owner = currentOwner()) => JSON.stringify([owner ?? null, name]);
+  // UML 2.5.1 §7.4.3.1 uses owned namespace segments to distinguish
+  // equal leaf names. The compact Class syntax allocates a second ID
+  // when the first namespace already uses the written alias.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  // https://plantuml.com/class-diagram
+  const scopedDeclarationId = (proposedId: string, sourceName: string): string => {
+    if (!namedPackageScope) return proposedId;
+    const owner = currentOwner();
+    const key = localNameKey(sourceName, owner);
+    const reserved = scopedAliases.get(key);
+    if (reserved) return reserved;
+    const existing = ids.get(proposedId);
+    if (existing === undefined || nodes[existing]!.parent === owner) return proposedId;
+    const id = freshSourceElementId();
+    scopedAliases.set(key, id);
+    return id;
+  };
+  const scopedReferenceId = (name: string) => scopedAliases.get(localNameKey(name)) ?? sourceNameId(name);
+  const retainScopedName = (index: number, authoredName: string, origin: SourceLocation): void => {
+    const node = nodes[index]!;
+    node.qualifiedName = [...(node.qualifiedName?.slice(0, -1) ?? []), authoredName];
+    if (node.label === undefined) {
+      node.label = authoredName;
+      sourceMap[`nodes.${index}.label`] = origin;
+    }
+    sourceMap[`nodes.${index}.qualifiedName`] ??= origin;
   };
   const kindOf = (keyword: string): NodeKind => keyword.toLowerCase() === 'enum' ? 'enumeration' : keyword.toLowerCase() as NodeKind;
   const stateVertex = (kind: 'initial' | 'final'): string => {
@@ -875,11 +913,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         // the enclosing scope, including for a root-relative path.
         scope = explicitPath.absolute ? [] : [...scope];
         for (const segment of explicitPath.parts.slice(0, -1)) {
-          const parent = scope.at(-1);
-          const existing = ids.get(segment);
-          const owner = addNode(segment, origin, undefined, 'package');
+          const id = scopedDeclarationId(segment, segment);
+          const existing = ids.get(id);
+          const owner = addNode(id, origin, undefined, 'package');
           const node = nodes[owner]!;
-          if (node.kind !== 'package' || node.parent !== (parent && nodes[parent.index]!.id))
+          if (id !== segment) retainScopedName(owner, segment, origin);
+          if (node.kind !== 'package' || node.parent !== currentOwner())
             return fail(`The namespace segment "${segment}" resolves to another element.`,
               'Use an unambiguous namespace prefix for this scope.', { location: origin });
           if (existing === undefined) {
@@ -1459,7 +1498,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     if (declaration) {
       const { label, labelColumn, nameColumn, tail, labels } = declaration;
-      const id = declaration.quotedIdentity ? sourceNameId(declaration.id) : declaration.id;
+      const proposedId = declaration.quotedIdentity ? sourceNameId(declaration.id) : declaration.id;
+      const id = scopedDeclarationId(proposedId, declaration.id);
       if (portNames.has(id)) return fail(`Element alias "${id}" conflicts with a port alias.`,
         'Use a distinct alias or an explicit qualified element name.', { location: { ...location, column: location.column + nameColumn } });
       const prior = ids.get(id);
@@ -1529,6 +1569,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
+      if (id !== proposedId) retainScopedName(index, declaration.id,
+        { ...location, column: location.column + (explicitPath?.offset ?? nameColumn) });
       const notationKey = `nodes.${index}.classifierNotation`;
       if (classifierNotation) {
         nodes[index]!.classifierNotation = classifierNotation;
@@ -1681,8 +1723,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // the semantic source and final at the semantic destination.
       const leftVertex = type === 'state' && leftName === '[*]' ? parsedRelation.reverse ? 'final' : 'initial' : undefined;
       const rightVertex = type === 'state' && rightName === '[*]' ? parsedRelation.reverse ? 'initial' : 'final' : undefined;
-      const left = leftVertex ? stateVertex(leftVertex) : leftData ?? scopedStateEndpoint(leftName) ?? sourceNameId(elementName(leftName));
-      const right = rightVertex ? stateVertex(rightVertex) : rightData ?? scopedStateEndpoint(rightName) ?? sourceNameId(elementName(rightName));
+      const left = leftVertex ? stateVertex(leftVertex) : leftData ?? scopedStateEndpoint(leftName) ?? scopedReferenceId(elementName(leftName));
+      const right = rightVertex ? stateVertex(rightVertex) : rightData ?? scopedStateEndpoint(rightName) ?? scopedReferenceId(elementName(rightName));
       // A written keyword caption belongs to this Dependency's view.
       // Only explicit canonical `kind` asserts a Package import or merge.
       const labelAt = columns.label === undefined ? undefined : { ...location, column: location.column + columns.label[0] };
