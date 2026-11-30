@@ -24,3 +24,34 @@ export function readNamespaceSeparator(value: string): SeparatorStatement | unde
   if (token === '::' || asciiSeparators.has(token) || unicodeSeparator.test(token)) return { separator: token, offset };
   return { issue: 'Expected namespace punctuation or none.', offset };
 }
+
+export interface NamespaceSyntax {
+  separator: string;
+  endpoint: string;
+  token: RegExp;
+  inStatement: RegExp;
+  segment: RegExp;
+  name: RegExp;
+  quotedName: RegExp;
+}
+
+/** PlantUML Class, “Namespaces”. The selected separator delimits
+ * logical segments while the verbatim token keeps its source span.
+ * Compile its lexical rules together for declarations and endpoints.
+ * https://plantuml.com/class-diagram */
+export function namespaceSyntax(separator: string, identifier: string): NamespaceSyntax {
+  const escaped = Array.from(separator, char => '\\u{' + char.codePointAt(0)!.toString(16) + '}').join('');
+  const word = separator === '-' ? '[A-Za-z_][A-Za-z0-9_]*' : identifier;
+  const atom = separator === '.' ? word : String.raw`${word}(?:\.${word})*`;
+  const endpoint = `(?:${escaped}${atom}(?:${escaped}${atom})*|${atom}(?:${escaped}${atom})+)`;
+  const path = `(?:[.A-Za-z_]|${escaped})(?:[.A-Za-z0-9_-]|${escaped})*`;
+  const alias = String.raw`(?:"(?:[^"\\]|\\.)*"\s+as\s+)?`;
+  return {
+    separator, endpoint,
+    token: new RegExp(`^${endpoint}$`, 'u'),
+    inStatement: new RegExp(String.raw`(?:^|\s)${endpoint}(?=\s|$)`, 'u'),
+    segment: new RegExp(`^${atom}$`, 'u'),
+    name: new RegExp(String.raw`^${alias}(?<path>${path})(?=\s|\{|$)`, 'idu'),
+    quotedName: new RegExp(String.raw`^"(?<path>${path})"(?=\s|\{|$)`, 'du'),
+  };
+}

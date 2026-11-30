@@ -508,6 +508,16 @@ when a separator command appears.
 Run `npm run examples -- source-namespace-separator-defaults`.
 [Parcel names](../examples/source-namespace-separator-defaults.ink) · [PlantUML Packages and Namespaces Enhancement](https://plantuml.com/class-diagram)
 
+Use `set namespaceSeparator ::` or another admitted punctuation
+separator to write qualified names with that glyph. With `::`,
+`::Harbor::Dispatch` starts at the root. Dots remain part of a name
+segment until you restore the dot separator. Bare `namespace` scopes
+use ASCII separators. Classifier declarations also accept supported
+Unicode separators. Use `.` or `none` for `Owner::member` or
+`Map::key` row endpoints.
+Run `npm run examples -- source-configured-namespace-separators`.
+[Harbor dispatch](../examples/source-configured-namespace-separators.ink) · [PlantUML Namespaces](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.
