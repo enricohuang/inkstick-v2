@@ -2007,6 +2007,13 @@ Use the silhouette name to scope a legacy font setting. For example,
 Run `npm run examples -- source-participant-shape-fonts`.
 [Dispatch triage](../examples/source-participant-shape-fonts.ink) · [PlantUML Skinparam](https://plantuml.com/skinparam)
 
+In a `<style>` block, use `participant { ... }` for ordinary participant
+font settings. It also styles the stereotype row. Nest `.priority { ... }`
+inside the role to qualify a rule. When more than one displayed stereotype
+provides the same property, the first stereotype in the declaration wins.
+Run `npm run examples -- source-participant-css-fonts`.
+[Manifest approval](../examples/source-participant-css-fonts.ink) · [PlantUML Style](https://plantuml.com/style-evolution)
+
 In compact source, put the participant color after the alias, any order
 and any owner link. For example, `participant Desk order 2 #lightblue`
 selects a solid fill, and `actor Gate #palegreen|darkseagreen` selects a

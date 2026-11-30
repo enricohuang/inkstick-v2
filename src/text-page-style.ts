@@ -1134,6 +1134,16 @@ export class TextPageStyles {
         this.assignArrowCss(field, key, value, { ...location, column: declarationColumn }, valueLocation, arrow, stylesheet, dark);
       return;
     }
+    if (fontProperty(field) && names.includes('participant')) {
+      const origin = { ...location, column: declarationColumn };
+      const scope = cssPartScope(scopes, 'participant');
+      if (scope && !scope.mixed) this.assignParticipantCssTypography(field, value, origin, valueLocation, scope);
+      else if (names.includes('stereotype'))
+        this.warning(`Style selector ${scopes.join(' ')} has no native typography effect in the pinned version.`, origin);
+      else this.warning(scope?.mixed ? 'Distinct nested stereotype scopes do not select a joint UML signature.'
+        : 'These distinct descendant roles have no joint native UML style signature.', origin);
+      return;
+    }
     const sequenceRole = names.find((name): name is SequenceCssRole => sequenceCssRoles.some(role => role === name));
     const sequenceScope = sequenceRole && cssPartScope(scopes, sequenceRole);
     if (sequenceRole && sequenceScope && sequenceScope.explicit) {
@@ -1648,6 +1658,30 @@ export class TextPageStyles {
       if (parsed.overflow) this.overflowingFontSizes.set(location, rules);
     }
     return true;
+  }
+
+  /** PlantUML Style, “Adding user defined style targets (stereotype)”.
+   * The participant role paints both caption rows. A nested dot selector
+   * ranks by the declaration order of the participant's stereotype labels.
+   * https://plantuml.com/style-evolution */
+  private assignParticipantCssTypography(field: FontProperty, value: string, origin: SourceLocation,
+    valueLocation: SourceLocation, scope: PartCssScope): void {
+    const parsed = this.readTypography(field, value, origin, false);
+    if (!parsed) return;
+    const rules: StyleRule[] = [];
+    const style = { text: parsed.text };
+    for (const diagram of scope.families ?? [undefined]) {
+      for (const stereotype of scope.stereotypes ?? [undefined]) {
+        const selector = {
+          kind: 'participant', cascade: 'source-order' as const, ...(diagram && { diagram }),
+          ...(stereotype !== undefined && { stereotype, stereotypePriority: 'first' as const,
+            ...((!diagram || diagram === 'state') && { excludeKinds: ['initial', 'final', 'choice'] }) }),
+        };
+        rules.push(this.recordRoleStyle({ selector: { target: 'participant', ...selector }, style }, origin, valueLocation));
+        rules.push(this.recordRoleStyle({ selector: { target: 'participant-stereotype', ...selector }, style }, origin, valueLocation));
+      }
+    }
+    if (parsed.overflow) this.overflowingFontSizes.set(origin, rules);
   }
 
   private namedSequenceStroke(role: SequenceCssRole, field: string, value: string, location: SourceLocation): string {
