@@ -29,6 +29,7 @@ import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { mergeStyles } from '../style-merge.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from '../stereotypes.js';
+import { drawSequenceBoxes, measureSequenceBoxes, sequenceBoxScopes, sizeSequenceBoxes, type SequenceParticipantBox } from './sequence-boxes.js';
 
 type Fragment = Extract<SequenceEvent, { type: 'fragment' }>;
 export interface SequencePageBoundary { y: number; title?: string }
@@ -111,6 +112,7 @@ export interface SequenceLayout {
   contentWidth?: number;
   mainframe?: MainframeLayout & { labelLines: string[] };
   frames?: SequenceFrame[];
+  boxes?: SequenceParticipantBox[];
   references?: SequenceReference[];
   destructions?: Destruction[];
   pageBreaks?: SequencePageBoundary[];
@@ -333,6 +335,9 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   });
 
   const creationInset = groupCreationInset(diagram.events);
+  const boxScopes = sequenceBoxScopes(diagram.boxes, lifelines);
+  const boxDepth = Math.max(0, ...boxScopes.map(scope => scope.ancestors.length));
+  const edgeMargin = Math.max(margin, 55 + boxDepth * 10);
   let leftNoteMargin = Math.max(creationInset, captionInset);
   let rightSpace = Math.max(creationInset, leftLoops.size ? captionInset : 0);
   const sideNotes = new Map<SequenceNote, { column: number; width: number; side: 'left' | 'right' }>();
@@ -362,7 +367,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   for (const [index, line] of lifelines.entries()) {
     const before = lifelines[index - 1];
     if (!before) {
-      line.x = Math.max(margin + line.width / 2 + leftNoteMargin, (leftLoops.get(index) ?? 0) + 50);
+      line.x = Math.max(edgeMargin + line.width / 2 + leftNoteMargin, (leftLoops.get(index) ?? 0) + 50);
       continue;
     }
     const rightReserve = rightLoops.get(index - 1);
@@ -374,7 +379,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   }
   const lastIndex = lifelines.length - 1;
   const last = lifelines[lastIndex]!;
-  const lastOffset = Math.max(last.width / 2 + margin + (creationInset ? rightSpace : 0), (rightLoops.get(lastIndex) ?? 0) + 50);
+  const lastOffset = Math.max(last.width / 2 + edgeMargin + (creationInset ? rightSpace : 0), (rightLoops.get(lastIndex) ?? 0) + 50);
   if (creationInset) rightSpace = 0;
   const previousWidth = last.x + lastOffset;
   let leftSpace = 0;
@@ -438,7 +443,9 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   const outerWidth = width + (diagram.mainframe ? 12 : 0);
   const heading = diagram.mainframe && measureMainframeHeading(diagram.mainframe.label, Math.max(40, width - 64), text);
   const frame = heading && { ...heading, x: 16, y: 16, width: outerWidth - 32, height: 0, labelLines: heading.lines };
-  const headerOffset = headerInset(frame);
+  const frameInset = headerInset(frame);
+  const boxes = measureSequenceBoxes(boxScopes, lifelines, firstHeaderY + frameInset - 16, text);
+  const headerOffset = frameInset + boxes.clearance;
   for (const line of lifelines) {
     line.headerY += headerOffset;
     line.start += headerOffset;
@@ -798,6 +805,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     ...((frame || annotations.durations.length) && { contentWidth: width }),
     ...(annotations.durations.length > 0 && { durations: annotations.durations }),
     ...(frames.length ? { frames } : {}),
+    ...(boxes.boxes.length && { boxes: sizeSequenceBoxes(boxes.boxes, lifelines, bottom, showFootbox), defaultHeaderY }),
     ...(visibleExecutions.length ? { executions: visibleExecutions } : {}),
     ...(references.length ? { references } : {}),
     ...(destructions.length ? { destructions } : {}),
@@ -1121,6 +1129,7 @@ export function paintSequence(
   canvas.translate(document.body.x, document.body.y, () => {
     if (layout.mainframe) canvas.group('data-sequence-mainframe="true"', () =>
       drawMainframe(canvas, layout.mainframe!, 'sequence'));
+    if (layout.boxes) drawSequenceBoxes(canvas, layout.boxes);
     const frames = layout.frames ?? [];
     frames.forEach((frame, index) => drawSequenceFrameFills(canvas, frame, frame.index ?? index));
     frames.forEach((frame, index) => drawSequenceFrame(canvas, frame, frame.index ?? index, renderer));

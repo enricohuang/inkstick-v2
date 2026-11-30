@@ -15,3 +15,22 @@ node examples/sequence-box-membership.mjs
 ```
 
 [Parcel scope membership example](../examples/sequence-box-membership.mjs) · [PlantUML Sequence, Participants encompass](https://plantuml.com/sequence-diagram) · [OMG UML 2.5.1 §17.3.4.1, Lifeline](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Measure and draw boxes
+
+The outer boxes reserve room for their labels above the selected
+participant headers. Nested boxes reserve their own caption rows.
+The active font measurement sets wrapping and label clearance in
+both renderers. The box spans the leftmost and rightmost member
+axes, with additional padding for its outline. A hidden participant
+contributes no measured span.
+
+Style the box with a regular stroke and fill. Each logical page
+keeps the shared participant axes and reuses the boxes with a
+bottom edge fitted to the visible page.
+
+```sh
+npm run examples -- sequence-participant-boxes
+```
+
+[Parcel pickup and archive boxes](../examples/sequence-participant-boxes.json)

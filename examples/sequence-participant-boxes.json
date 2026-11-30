@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Collect a signed parcel",
+  "seed": 47,
+  "participants": [
+    { "id": "Desk", "label": "Pickup desk" },
+    { "id": "Locker", "label": "Parcel locker" },
+    { "id": "Store", "label": "Receipt archive" }
+  ],
+  "boxes": [
+    { "participants": ["Desk", "Locker"], "label": "Pickup service",
+      "style": { "background": "aliceblue", "fill": "solid", "color": "steelblue", "text": { "size": 21 } } },
+    { "participants": ["Locker"], "label": "Controlled\ncompartment",
+      "style": { "background": "honeydew", "fill": "solid", "color": "darkgreen", "text": { "size": 17 } } }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Locker", "label": "Open the compartment" },
+    { "type": "message", "from": "Locker", "to": "Desk", "label": "Report the pickup", "kind": "reply" },
+    { "type": "message", "from": "Desk", "to": "Store", "label": "File the signed receipt" }
+  ]
+}

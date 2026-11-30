@@ -2,6 +2,7 @@ import { captionRowsHeight, LINE_HEIGHT } from './text.js';
 import { PageIntervalIndex } from './page-intervals.js';
 import type { SequenceLayout, SequencePageWindow } from './sequence.js';
 import { sequenceMessageCaptionTop } from './sequence-caption.js';
+import { sizeSequenceBoxes } from './sequence-boxes.js';
 
 type Row = SequenceLayout['rows'][number];
 type Reference = NonNullable<SequenceLayout['references']>[number];
@@ -147,6 +148,7 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
   const height = Math.ceil(bottom + (showFootbox ? Math.max(...lifelines.map(line => line.headerHeight)) : 0) + 42);
   return {
     ...base, page, height, lifelines, rows, references, destructions, executions, frames,
+    ...(source.boxes && { boxes: sizeSequenceBoxes(source.boxes, lifelines, bottom, showFootbox) }),
     ...(durations.length > 0 && { durations }),
     ...(showFootbox && { footboxY: bottom }),
     ...(source.mainframe && { mainframe: { ...source.mainframe, height: height - 32 } }),
