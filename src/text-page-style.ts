@@ -26,7 +26,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, actorStyles, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, actorStyles, packageStyles, participantKinds, type PackageStyle, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -81,6 +81,7 @@ const legacyFramePaintParts: Readonly<Record<string, 'body' | 'tab' | 'outline'>
   sequencereferencebackgroundcolor: 'body', sequencereferenceheaderbackgroundcolor: 'tab',
   sequencereferencebordercolor: 'outline',
 };
+const packageStyleSkin = /^skinparam(?:locked)?\s+([a-z]*packagestyle)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const actorStyleSkin = /^skinparam(?:locked)?\s+([a-z]*actorstyle)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const responseCaptionSkin = /^skinparam(?:locked)?\s+((?:sequence)?responsemessagebelowarrow)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/i;
 const responseCaptionKey = /^(?:sequence)?responsemessagebelowarrow$/;
@@ -111,14 +112,14 @@ type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boole
 const isSwimlaneSizing = (key: string): key is SwimlaneSizingKey => key === 'swimlanewidth' || key === 'swimlanewraptitlewidth';
 const legacyArrowHead = /^skinparam(?:locked)?\s+arrowheadcolor(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
-const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state(?:diagram)?|usecase|swimlane|activity|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
+const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
 const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*)?\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const graphSkinSubgroup = new RegExp(String.raw`^(class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|usecase|swimlane|activity|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const legacyNestedSkinScope = new RegExp(`^(?:class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|usecase|swimlane|activity|sequence(?:divider|delay|lifeline)?)$`);
+const graphSkinSubgroup = new RegExp(String.raw`^(class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
+const legacyNestedSkinScope = new RegExp(`^(?:class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence(?:divider|delay|lifeline)?)$`);
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 type ArrowWidthDeclaration = { width: number; origin: SourceLocation; families: readonly DiagramType[]; stereotypes?: string[] };
@@ -218,7 +219,7 @@ const conditionalLayoutPragma = /^!pragma\s+useVerticalIf(?=\s|$)\s*(.*)$/id;
 
 export const isPageStyleDirective = (statement: string): boolean =>
   conditionalLayoutPragma.test(statement) || conditionViewSkin.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
-  flatGraphFont.test(statement) || flatParticipantFont.test(statement) || actorStyleSkin.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
+  flatGraphFont.test(statement) || flatParticipantFont.test(statement) || packageStyleSkin.test(statement) || actorStyleSkin.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) || stateNodeFont.test(statement) ||
   classicShapeSkin.test(statement) || activityTerminalSkin.test(statement) || activityBarSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
@@ -245,6 +246,8 @@ export class TextPageStyles {
   private messageLabelSpan?: 'participants' | 'diagram';
   private readonly terminalPaint: PendingTerminalPaint[] = [];
   private readonly invalidShadows: { rules: readonly StyleRule[]; at: SourceLocation }[] = [];
+  private readonly packageStyleSettings: { value: PackageStyle; at: SourceLocation }[] = [];
+  private packageStyleScopeLine = Infinity;
   private readonly invalidFrameShadows: { rules: readonly StyleRule[]; at: SourceLocation }[] = [];
   private readonly classicActivityShapes: ClassicShapeSetting[] = [];
   private readonly conditionViewSettings: ConditionViewSetting[] = [];
@@ -547,6 +550,16 @@ export class TextPageStyles {
     const metadata = skinPrefix.test(statement) ? flatAnnotationProperty.exec(statement) : null;
     if (metadata) {
       this.readFlatAnnotationProperty(metadata, statement.length, location);
+      return true;
+    }
+    const packageStyle = packageStyleSkin.exec(statement);
+    if (packageStyle) {
+      const key = packageStyle[1]!.toLowerCase(), value = packageStyle[3];
+      if (!value) this.error = this.syntax('PackageStyle needs a value.', location,
+        'Write skinparam packageStyle folder or another Package stencil.');
+      else if (key !== 'packagestyle') this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
+      else this.assignPackageStyle(value,
+        { ...location, column: location.column + packageStyle.indices![3]![0] }, packageStyle[2]);
       return true;
     }
     const actorStyle = actorStyleSkin.exec(statement);
@@ -1050,6 +1063,46 @@ export class TextPageStyles {
       this.warning('This GenericDisplay value selects the native boxed fallback.', at, 'Use old or new without quotes or extra words.');
   }
 
+  private assignPackageStyle(raw: string, at: SourceLocation, qualifier?: string): void {
+    if (qualifier !== undefined) {
+      this.warning('Stereotype-qualified PackageStyle has no native effect.', at,
+        'Use the unqualified property or canonical style.packageStyle on a Package.');
+      return;
+    }
+    const normalized = raw.toLowerCase();
+    const value = packageStyles.find(style => style === normalized);
+    if (!value) this.warning(`PackageStyle ${raw.slice(0, 80)} uses the native Package fallback.`, at,
+      'Use package, node, rectangle, folder, frame, cloud, database or card.');
+    this.packageStyleSettings.push({ value: value ?? 'package', at });
+  }
+
+  /** PlantUML Class, “Packages style”. Version 1.2026.8 takes the
+   * diagram-wide PackageStyle from before the first multiline structural
+   * scope. Inline empty scopes and inferred namespaces do not capture it.
+   * https://plantuml.com/class-diagram
+   * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
+  capturePackageStyle(scope: SourceLocation): void {
+    this.packageStyleScopeLine = Math.min(this.packageStyleScopeLine, scope.line);
+  }
+
+  private finishPackageStyles(nodes: readonly DiagramNode[]): void {
+    if (!this.packageStyleSettings.length) return;
+    const any = nodes.some(node => node.kind === 'package');
+    let selected: { value: PackageStyle; at: SourceLocation } | undefined;
+    for (const rule of this.packageStyleSettings) {
+      if (any && rule.at.line < this.packageStyleScopeLine) selected = rule;
+      else this.warning(any ? 'PackageStyle after the first multiline structural scope has no native effect.'
+        : 'PackageStyle has no package view in this diagram.', rule.at,
+      'Place skinparam packageStyle before the first multiline structural scope.');
+    }
+    if (!selected) return;
+    for (const [index, node] of nodes.entries()) {
+      if (node.kind !== 'package') continue;
+      node.style = { ...node.style, packageStyle: selected.value };
+      this.map[`nodes.${index}.style.packageStyle`] = selected.at;
+    }
+  }
+
   /** PlantUML Sequence and Use Case, “Change Actor style”. The
    * unqualified skin parameter selects the diagram-wide glyph. The
    * source value stays located even when it falls back to Stickman.
@@ -1379,6 +1432,8 @@ export class TextPageStyles {
         this.conditionViewSettings.push({ key, value, location: at, qualified: (group.stereotype ?? property[2]) !== undefined });
       } else if (!role && key.startsWith('statefont') && this.assignStateNodeTypography(
         key.slice('state'.length), value, origin, at, group.stereotype ?? property[2])) {
+      } else if (!role && key === 'packagestyle') {
+        this.assignPackageStyle(value, at, group.stereotype ?? property[2]);
       } else if (!role && key === 'actorstyle') {
         this.assignActorStyle(value, origin, at, group.stereotype ?? property[2]);
       } else if (!role && key === 'activitybarcolor') {
@@ -1754,6 +1809,7 @@ export class TextPageStyles {
     this.resetScalarArrowDefaults();
     if (laneWrap) this.finishSwimlaneWrap(laneWrap);
     this.checkShapeShadowValues(type, graphNodes);
+    this.finishPackageStyles(this.graphNodes ?? []);
     const withTrace = layoutTrace === undefined ? sizing : { ...sizing,layoutTrace };
     const exportOptions = Object.keys(this.svg).length ? { ...withTrace, svg: { ...sizing?.svg, ...this.svg } } : withTrace;
     return {
@@ -2181,6 +2237,11 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    if (field === 'packagestyle') {
+      this.warning('CSS PackageStyle has no native effect. Use unqualified skinparam packageStyle.',
+        { ...location, column: declarationColumn });
+      return;
+    }
     const groupHeader = role === 'header' && parents.at(-1) === 'group';
     if (role === 'group' || role === 'groupheader' || groupHeader) {
       const groupParents = (groupHeader ? parents.slice(0, -1) : parents).filter(scope => scope !== 'element');

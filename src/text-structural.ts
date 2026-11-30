@@ -1904,7 +1904,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (kind !== 'class' && containerKinds.has(kind)) {
         const brace = braceLocation(tail);
         if (tail.trim() === '}') markEmptyScope(index, brace);
-        else scope.push({ index, location, brace, ...(explicitPath && { restore: explicitPath.enclosing }) });
+        else {
+          pageStyles.capturePackageStyle(location);
+          scope.push({ index, location, brace, ...(explicitPath && { restore: explicitPath.enclosing }) });
+        }
         return { index };
       }
       const sameLine = tail.endsWith('}');

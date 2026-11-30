@@ -28,3 +28,17 @@ npm run examples -- hidden-package-frame
 ```
 
 [Tool loan with a hidden Package frame](../examples/hidden-package-frame.json)
+
+## Set a compact Package stencil default
+
+Put `skinparam packageStyle folder` before the first multiline
+structural scope. A `skinparam package` block can set `Style folder`.
+Every Package that uses the default then uses the captured stencil.
+Inline empty blocks and implicitly created namespaces still use the last
+setting when the source has no multiline structural scope.
+
+```sh
+npm run examples -- source-package-style-capture
+```
+
+[Capture a Package style before a multiline scope](../examples/source-package-style-capture.ink) · [PlantUML Class, Packages style](https://plantuml.com/class-diagram)

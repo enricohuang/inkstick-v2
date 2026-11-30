@@ -312,6 +312,7 @@ const exampleEntries = [
   ['package-description-stencils', 'package-description-stencils.json'],
   ['package-stencil-views', 'package-stencil-views.json'],
   ['hidden-package-frame', 'hidden-package-frame.json'],
+  ['source-package-style-capture', 'source-package-style-capture.ink'],
   ['compact-namespace-views', 'compact-namespace-views.json'],
   ['source-namespace-scopes', 'source-namespace-scopes.ink'],
   ['source-qualified-namespace-scopes', 'source-qualified-namespace-scopes.ink'],

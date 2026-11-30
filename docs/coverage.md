@@ -386,6 +386,8 @@ dependencies both within scopes and across their borders.
 Dependency ends across eight visible presentations.
 [Hidden Package frame](../examples/hidden-package-frame.json)
 retains child placement and virtual bounds for dependencies.
+[Compact PackageStyle](../examples/source-package-style-capture.ink)
+chooses the default before the first multiline structural scope.
 
 Package text accepts named and aliased package scopes, nested declarations and
 dependencies between declared IDs. A nested class retains a logical
