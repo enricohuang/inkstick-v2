@@ -612,6 +612,7 @@ Canonical diagrams can opt in to [Creole inline display](rich-text.md).
 [Bitmap sprite captions](../examples/bitmap-sprite-captions.json) use the shared font-relative measurement, bitmap shades and a dedicated vector definition in both renderers.
 [Compact bitmap declarations](../examples/source-bitmap-sprites.ink) lower source pixel rows and packed dimensions to canonical snapshots with physical row locations.
 [SVG sprite captions](../examples/svg-sprite-captions.json) retain fractional viewports, isolated local SVG references and backend-specific bundled font outlines.
+[Compact SVG declarations](../examples/source-svg-sprites.ink) capture a complete XML resource and map syntax and static-image diagnostics to the authored rows.
 SVG and PNG use the shared measured runs for both rendering styles.
 
 Compact [Sequence branches](../examples/sequence-branches.ink) lower into

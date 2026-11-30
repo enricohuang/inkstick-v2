@@ -97,6 +97,13 @@ concrete paints, including gradient stops.
 Run `npm run examples -- svg-sprite-captions`.
 [SVG sprite captions](../examples/svg-sprite-captions.json) · [PlantUML Inline SVG sprite](https://plantuml.com/sprite) · [SVG 2 §2.3](https://www.w3.org/TR/SVG2/conform.html#processing-modes-for-svg-sub-resource-documents)
 
+In compact source, start a declaration with `sprite $signal <svg ...>`.
+The resource can span multiple lines through its outer `</svg>`.
+Use `viewBox` or numeric dimensions on the SVG itself and local fragment
+references for its paint and geometry.
+Run `npm run examples -- source-svg-sprites`.
+[Dock signal status](../examples/source-svg-sprites.ink) · [PlantUML Inline SVG sprite](https://plantuml.com/sprite)
+
 ## Render marked captions
 
 ```sh

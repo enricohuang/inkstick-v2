@@ -134,26 +134,34 @@ function* portSelectors(scope: PartCssScope): Generator<StyleSelector & { target
 }
 
 // Family detection and structural page splitting ignore stylesheet syntax.
+export function createSkinBlockMask(includePageBorder = true): (value: string) => boolean {
+  let skinDepth = 0;
+  return value => {
+    if (skinDepth) {
+      if (value === '}') skinDepth--;
+      else if (svgSubgroup.test(value) || graphSkinSubgroup.test(value)) skinDepth++;
+      return true;
+    }
+    if (isPageBorderBlock(value) ? includePageBorder : skinBlock.test(value)) {
+      skinDepth = 1;
+      return true;
+    }
+    return false;
+  };
+}
+
 export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
   let stylesheet = false;
-  let skinDepth = 0;
+  const maskedSkin = createSkinBlockMask();
   return lines.map(line => {
     const value = line.trim();
     if (stylesheet) {
       if (styleClose.test(value)) stylesheet = false;
       return '';
     }
-    if (skinDepth) {
-      if (value === '}') skinDepth--;
-      else if (svgSubgroup.test(value) || graphSkinSubgroup.test(value)) skinDepth++;
-      return '';
-    }
+    if (maskedSkin(value)) return '';
     if (styleOpen.test(value)) {
       if (!/<\/style>\s*$/i.test(value)) stylesheet = true;
-      return '';
-    }
-    if (isPageBorderBlock(value) || skinBlock.test(value)) {
-      skinDepth = 1;
       return '';
     }
     return line;

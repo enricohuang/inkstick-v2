@@ -64,12 +64,14 @@ function closingRole(line: string): Role | undefined {
 
 /** Class members and Sequence annotations own their literal rows. Mask document
  * metadata and Timing note bodies for family inference while preserving rows. */
-export function outsideDocumentAnnotations(lines: readonly string[], preserveBraceBodies = true): string[] {
+export function outsideDocumentAnnotations(lines: readonly string[], preserveBraceBodies = true,
+  consumeStatement?: (text: string, index: number) => number | undefined): string[] {
   let role: Role | undefined;
   let literal: 'brace' | 'style' | 'timing-note' | 'participant-header' | SequenceAnnotationHeader | undefined;
   let jsonEnd = -1;
+  let consumedUntil = -1;
   return lines.map((row, index) => {
-    if (index <= jsonEnd) return '';
+    if (index <= jsonEnd || index <= consumedUntil) return '';
     const text = row.trim();
     if (role) {
       if (closingRole(text) === role || wrapper.test(text)) role = undefined;
@@ -94,6 +96,11 @@ export function outsideDocumentAnnotations(lines: readonly string[], preserveBra
       const closed = literal === 'brace' ? text === '}' : /^<\/style>/i.test(text);
       if (closed) literal = undefined;
       return protectedBrace ? '' : row;
+    }
+    const consumed = consumeStatement?.(text, index);
+    if (consumed !== undefined) {
+      consumedUntil = consumed;
+      return '';
     }
     if (opensClassifierMembers(text) || isPageBorderBlock(text)) literal = 'brace';
     else if (/^<style>\s*$/i.test(text)) literal = 'style';

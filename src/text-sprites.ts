@@ -1,7 +1,8 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { decodeSpriteData, maxSpriteDimension, maxSpritePixels, maxSprites, type BitmapSprite, type Sprite, type Sprites } from './sprites.js';
+import { maxSvgSpriteTotalCharacters, SvgSpriteError, svgSprite } from './svg-sprites.js';
 import { outsideDocumentAnnotations } from './text-document-annotations.js';
-import { outsidePageStyleBlocks } from './text-page-style.js';
+import { createSkinBlockMask } from './text-page-style.js';
 import { isSequenceConversationLine } from './text-sequence.js';
 import type { SourceMap } from './text-source.js';
 
@@ -89,39 +90,126 @@ function readBitmapDeclaration(lines: readonly string[], index: number, header: 
   return { name: name!, sprite, end, sourceMap, warning };
 }
 
+/** XML 1.0 Fifth Edition §§2.5, 2.7 and 3.1 distinguish comments,
+ * CDATA and markup boundaries. Find the end of the outer SVG without
+ * interpreting its content as surrounding diagram statements.
+ * https://www.w3.org/TR/xml/#sec-comments
+ * https://www.w3.org/TR/xml/#sec-cdata-sect */
+function svgBoundary(source: string): number | undefined {
+  let depth = 0;
+  for (let cursor = 0; cursor < source.length;) {
+    const opening = source.indexOf('<', cursor);
+    if (opening < 0) return;
+    const terminator = source.startsWith('<!--', opening) ? '-->' : source.startsWith('<![CDATA[', opening) ? ']]>'
+      : source.startsWith('<?', opening) ? '?>' : undefined;
+    if (terminator) {
+      const close = source.indexOf(terminator, opening + 2);
+      if (close < 0) return;
+      cursor = close + terminator.length;
+      continue;
+    }
+    let close = opening + 1;
+    for (; close < source.length && source[close] !== '>'; close++) {
+      const character = source[close]!;
+      if (character !== '"' && character !== "'") continue;
+      close = source.indexOf(character, close + 1);
+      if (close < 0) return;
+    }
+    if (close === source.length) return;
+    const name = source.slice(opening + 1, close).trim();
+    if (/^\/?(?:[\w.-]+:)?svg(?:\s|\/|$)/.test(name)) {
+      if (name.startsWith('/')) depth--;
+      else if (!name.endsWith('/')) depth++;
+      if (depth === 0) return close + 1;
+    }
+    cursor = close + 1;
+  }
+}
+
+/** PlantUML Sprites, “Inline SVG sprite”. Transport the entire XML
+ * resource through the shared static snapshot validator. Its diagnostic
+ * coordinates are relative to the <svg opener, including indentation.
+ * https://plantuml.com/sprite */
+function readSvgDeclaration(lines: readonly string[], index: number, header: RegExpExecArray): DeclaredSprite | SpriteIssue {
+  const [, name, nominalWidth, , , , tail] = header;
+  const location = locationAt(lines, index);
+  if (nominalWidth !== undefined) return spriteIssue(location, 'An SVG sprite uses its SVG dimensions, without a bitmap format header.',
+    'Use sprite $name <svg width="24" height="24">…</svg>.');
+  const available = [tail!];
+  for (let row = index + 1; row < lines.length && !lines[row]!.trimStart().startsWith('@end'); row++) available.push(lines[row]!);
+  const source = available.join('\n');
+  const close = svgBoundary(source);
+  if (close === undefined) return spriteIssue(location, 'Unclosed SVG sprite.',
+    'Close the root with </svg> before the next diagram statement or @enduml.');
+
+  const svg = source.slice(0, close);
+  const rows = svg.split('\n');
+  const end = index + rows.length - 1;
+  const opener = lines[index]!.indexOf(tail!);
+  const lineEnd = source.indexOf('\n', close);
+  const trailing = source.slice(close, lineEnd < 0 ? undefined : lineEnd);
+  if (trailing.trim()) {
+    return spriteIssue({ line: end + 1, column: rows.at(-1)!.length + trailing.length - trailing.trimStart().length + 1 +
+      (end === index ? opener : 0) }, 'Unexpected text after the SVG sprite.',
+    'End the declaration after </svg> or a self-closing <svg …/>.');
+  }
+  try {
+    const sprite = svgSprite(svg);
+    const path = 'sprites.' + name;
+    return { name: name!, sprite, end, sourceMap: { [path]: location, [path + '.kind']: location,
+      [path + '.width']: location, [path + '.height']: location, [path + '.svg']: { line: location.line, column: opener + 1 } } };
+  } catch (error) {
+    if (!(error instanceof SvgSpriteError)) throw error;
+    return spriteIssue({ line: index + error.line, column: error.column + (error.line === 1 ? opener : 0) },
+      error.message, error.hint, error.unsupported ? 'text-unsupported' : 'text-syntax');
+  }
+}
+
 /** Blank resource rows before family inference. Source mapping retains
  * physical indices in expanded source and in transported documents. */
 export function readSourceSprites(lines: string[]):
   { lines: string[]; sprites: Sprites; sourceMap: SourceMap; diagnostics: Diagnostic[] } | SpriteIssue | undefined {
   if (!lines.some(row => spriteKeyword.test(row.trimStart()))) return;
-  const visible = outsidePageStyleBlocks(outsideDocumentAnnotations(lines, false));
   const rest = [...lines];
   const catalog = new Map<string, Sprite>();
   const sourceMap: SourceMap = {};
   const diagnostics: Diagnostic[] = [];
+  const inSkin = createSkinBlockMask(false);
   let pixels = 0;
+  let svgCharacters = 0;
   let closed = false;
-  for (let index = 0; index < visible.length; index++) {
-    const text = visible[index]!.trim();
+  let failure: SpriteIssue | undefined;
+  const capture = (text: string, index: number): number | undefined => {
+    if (failure || inSkin(text)) return index;
     if (/^@enduml\b/i.test(text)) closed = true;
-    if (!spriteKeyword.test(text) || isSequenceConversationLine(text)) continue;
+    if (!spriteKeyword.test(text) || isSequenceConversationLine(text)) return;
     const at = locationAt(lines, index);
     const header = spriteHeader.exec(text);
-    if (closed) return spriteIssue(at, 'Only comments and blank lines may follow @enduml.');
-    if (!header) return spriteIssue(at, 'Malformed sprite declaration.');
-    if (header[1]!.includes('/')) return spriteIssue(at, 'Sprite names cannot contain a slash.');
-    const declaration = readBitmapDeclaration(lines, index, header);
-    if ('diagnostic' in declaration) return declaration;
+    let declaration: DeclaredSprite | SpriteIssue;
+    if (closed) declaration = spriteIssue(at, 'Only comments and blank lines may follow @enduml.');
+    else if (!header) declaration = spriteIssue(at, 'Malformed sprite declaration.');
+    else if (header[1]!.includes('/')) declaration = spriteIssue(at, 'Sprite names cannot contain a slash.');
+    else if (/^<svg(?:\s|>|\/)/.test(header[6]!)) declaration = readSvgDeclaration(lines, index, header);
+    else declaration = readBitmapDeclaration(lines, index, header);
+    if ('diagnostic' in declaration) {
+      failure = declaration;
+      return index;
+    }
     const { name, sprite, end, warning } = declaration;
     const old = catalog.get(name);
     pixels += sprite.width * sprite.height - (old ? old.width * old.height : 0);
+    svgCharacters += (sprite.kind === 'svg' ? sprite.svg.length : 0) - (old?.kind === 'svg' ? old.svg.length : 0);
     catalog.set(name, sprite);
-    if (catalog.size > maxSprites || pixels > maxSpritePixels) return spriteIssue(at, 'Diagram sprites exceed their resource budget.',
+    if (catalog.size > maxSprites || pixels > maxSpritePixels) failure = spriteIssue(at, 'Diagram sprites exceed their resource budget.',
       `Use at most ${maxSprites} sprites and ${maxSpritePixels} total pixels.`, 'text-unsupported');
+    else if (svgCharacters > maxSvgSpriteTotalCharacters) failure = spriteIssue(at, 'Diagram SVG sprites exceed their character budget.',
+      `Use at most ${maxSvgSpriteTotalCharacters} total SVG characters.`, 'text-unsupported');
     Object.assign(sourceMap, declaration.sourceMap);
     if (warning) diagnostics.push(withSourceContext(warning, lines));
     rest.fill('', index, end + 1);
-    index = end;
-  }
+    return end;
+  };
+  outsideDocumentAnnotations(lines, false, capture);
+  if (failure) return failure;
   if (catalog.size) return { lines: rest, sprites: Object.fromEntries(catalog), sourceMap, diagnostics };
 }
