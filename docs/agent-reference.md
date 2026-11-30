@@ -253,6 +253,10 @@ explicit bracket color paints both shaft and head.
 Run `npm run examples -- graph-inline-shafts`.
 [Graph inline shaft options](../examples/graph-inline-shafts.ink) · [PlantUML Class diagram](https://plantuml.com/class-diagram)
 
+Set `labelPlacement: "node"` on a graph relationship to place its center
+caption in the shaft. Use `labelFrameStyle` for an optional frame and
+`style.text` for the caption. [Inline relationship captions](inline-edge-captions.md)
+
 Component, Deployment and Use Case support layered bracket options.
 Inkstick draws one pen using the first color and the final line and
 thickness options. A `hidden` option in any layer hides

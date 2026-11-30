@@ -1,0 +1,32 @@
+{
+  "type": "state",
+  "direction": "right",
+  "layoutOptions": { "rankSpacing": 240 },
+  "nodes": [
+    { "id": "Waiting", "kind": "state" },
+    { "id": "Reviewing", "kind": "state" },
+    { "id": "Complete", "kind": "state" }
+  ],
+  "edges": [
+    {
+      "id": "Review",
+      "from": "Waiting",
+      "to": "Reviewing",
+      "kind": "transition",
+      "trigger": "submit",
+      "guard": "ready",
+      "effect": "record",
+      "labelPlacement": "node",
+      "labelFrameStyle": { "color": "saddlebrown", "background": "lemonchiffon", "fill": "hachure", "width": 1.5 },
+      "style": { "text": { "color": "navy", "size": 16 } }
+    },
+    {
+      "id": "Approve",
+      "from": "Reviewing",
+      "to": "Complete",
+      "kind": "transition",
+      "trigger": "approve",
+      "labelPlacement": "adjacent"
+    }
+  ]
+}

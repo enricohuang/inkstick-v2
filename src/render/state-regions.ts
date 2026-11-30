@@ -37,9 +37,10 @@ export async function placeStateRegions(
   const boundaryColumns = stateBoundaryDemand(diagram, measurements);
   const childrenOf = new Map<string | undefined, Measure[]>();
   const positionedNotes = diagram.nodes.filter(node => node.attachment);
-  const edgeCaptions = captions.map(caption => caption ? {
+  const edgeCaptions = captions.map((caption, index) => caption ? {
       text: caption.lines.join('\n'), width: caption.width, height: caption.height,
-      layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
+      layoutOptions: { 'elk.edgeLabels.placement': 'CENTER',
+        ...(diagram.edges[index]?.labelPlacement === 'node' && { 'elk.edgeLabels.inline': 'true' }) },
     } : undefined);
   for (const item of measurements) {
     const siblings = childrenOf.get(item.node.parent) ?? [];

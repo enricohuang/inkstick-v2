@@ -8,6 +8,7 @@ import { LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 
 const readingSpace = 20;
 const fontSize = 15;
+const nodeInset = 7;
 export type RelationshipNameMetrics = Pick<PlacedEdgeLabel, 'lines' | 'width' | 'height' | 'styledRows' | 'readingColor'>;
 
 /** Reserve the reading symbol in every layout that measures the center
@@ -25,8 +26,10 @@ export function measureRelationshipName(
   if (!lines.length) lines.push('');
   const measuredBox = styledRows?.length ? styledCaptionExtent(styledRows)
     : { width: Math.max(...lines.map(line => text.measure(line, fontSize))), height: lines.length * LINE_HEIGHT };
+  const inset = edge.labelPlacement === 'node' ? nodeInset : 0;
   return {
-    lines, width: measuredBox.width + padding + (edge.labelDirection ? readingSpace : 0), height: measuredBox.height,
+    lines, width: measuredBox.width + padding + 2 * inset + (edge.labelDirection ? readingSpace : 0),
+    height: measuredBox.height + 2 * inset,
     ...(styledRows?.length && { styledRows }),
     ...(edge.labelDirection && style?.color !== undefined && { readingColor: style.color }),
   };
@@ -61,11 +64,13 @@ function readingTriangle(placed: PlacedEdge, label: PlacedEdgeLabel): Point[] {
   ];
 }
 
-export function drawRelationshipRows(surface: DrawingSurface, label: PlacedEdgeLabel, width = label.width): void {
+export function drawRelationshipRows(
+  surface: DrawingSurface, label: PlacedEdgeLabel, width = label.width, background?: BackgroundPaint,
+): void {
   if (label.styledRows) {
     let top = label.y;
     for (const row of label.styledRows) {
-      drawStyledCaption(surface, row, label.x + 4, label.x + width - 4, top, 'center');
+      drawStyledCaption(surface, row, label.x + 4, label.x + width - 4, top, 'center', background);
       top += row.height ?? LINE_HEIGHT;
     }
   } else {
@@ -77,13 +82,21 @@ export function drawRelationshipRows(surface: DrawingSurface, label: PlacedEdgeL
 export function drawRelationshipName(surface: DrawingSurface, placed: PlacedEdge, label: PlacedEdgeLabel, key: string,
   page: BackgroundPaint = defaultPageBackground): void {
   const direction = placed.edge.labelDirection;
-  drawRelationshipRows(surface, label, label.width - (direction ? readingSpace : 0));
+  const frame = placed.edge.labelFrameStyle;
+  const inset = placed.edge.labelPlacement === 'node' ? nodeInset : 0;
+  if (label.inlineNode && frame) {
+    surface.group(`data-edge-label-frame="${key}"`, () =>
+      surface.documentFrame(label.x, label.y, label.width, label.height, key + ':caption', frame));
+  }
+  const body = inset ? { ...label, x: label.x + inset, y: label.y + inset, width: label.width - 2 * inset } : label;
+  const background = label.inlineNode ? (frame?.fill === 'none' ? page : frame?.background ?? page) : undefined;
+  drawRelationshipRows(surface, body, body.width - (direction ? readingSpace : 0), background);
   if (direction) {
     // PlantUML Class “Label on relations”. The triangle reads as part of
     // its caption and uses the same ink; the arrowhead is an end marker.
     // https://plantuml.com/class-diagram#label-on-relations
-    const ink = label.readingColor === undefined ? undefined : resolveTextColor(label.readingColor, page);
+    const ink = label.readingColor === undefined ? undefined : resolveTextColor(label.readingColor, background ?? page);
     surface.group(`data-label-direction="${direction}"`,
-      () => surface.outline(readingTriangle(placed, label), key + ':reading-direction', true, ink ? { color: ink, background: ink } : undefined));
+      () => surface.outline(readingTriangle(placed, body), key + ':reading-direction', true, ink ? { color: ink, background: ink } : undefined));
   }
 }

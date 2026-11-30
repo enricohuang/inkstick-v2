@@ -35,6 +35,7 @@ ordered defaults and named documents through SDK, CLI and MCP.
 
 [Measured graph layout options](graph-layout-options.md) include logical spacing,
 structural sheet orientation, bundled Graphviz, and the [host-supplied Smetana](smetana.md) provider.
+[Inline relationship captions](inline-edge-captions.md) place measured text in a connector.
 [Relationship rank controls](edge-ranking.md) keep visible return arrows independent of node ranking.
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout

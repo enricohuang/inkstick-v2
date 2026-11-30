@@ -1,3 +1,4 @@
+import { inlineLabelShafts, placeInlineLabelNodes } from './edge-label-nodes.js';
 import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
 import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
@@ -135,6 +136,7 @@ export interface PlacedEdgeLabel {
   width: number;
   height: number;
   position: 'center' | `${AssociationEnd}-${'primary' | 'secondary'}`;
+  inlineNode?: boolean;
 }
 
 export interface GraphLayout {
@@ -191,6 +193,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   }
   placeStateBoundaries(view.diagram, layout);
   routeGraphMemberNotes(layout, view);
+  placeInlineLabelNodes(layout);
   const leaders = unsplitNoteLeaders(view.diagram, layout);
   if (leaders.length) layout.noteLinks = [...layout.noteLinks ?? [], ...leaders];
   placeGraphNotePointers(layout, view);
@@ -516,7 +519,11 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     const caption = captions[index];
     const labels = caption ? [{
       text: caption.lines.join('\n'), width: caption.width, height: caption.height,
-      layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
+      // ELK Inline Edge Labels, center placement. Keep a measured
+      // caption gap regardless of which vector backend draws it.
+      // https://eclipse.dev/elk/reference/options/org-eclipse-elk-edgeLabels-inline.html
+      layoutOptions: { 'elk.edgeLabels.placement': 'CENTER',
+        ...(edge.labelPlacement === 'node' && { 'elk.edgeLabels.inline': 'true' }) },
     }] : undefined;
     const sources = [graphEndpoint(edge, index, 'from')], targets = [graphEndpoint(edge, index, 'to')];
     const associationClass = associationClassRoutesByIndex.get(index);
@@ -847,9 +854,18 @@ export function paintGraph(
           canvas.arrow(fromEnd ? [...segment].reverse() : segment, fromEnd ? from : to, mark, dashed, style, undefined, false,
             fromEnd && radii ? [...radii].reverse() : radii);
         };
+        const inlineLabel = placed.labels.find(label => label.inlineNode);
         const draw = (shaft: Point[], style: ArrowShaft | undefined, mark: string, radii?: readonly number[]) => {
           if (assembly) return drawAssemblyStems(canvas, shaft, assembly, mark, dashed, style);
-          if (!compact.length) return drawSegment(shaft, style, mark, true, true, radii);
+          if (!compact.length && !inlineLabel) return drawSegment(shaft, style, mark, true, true, radii);
+          if (!compact.length && inlineLabel) {
+            for (const [partIndex, part] of inlineLabelShafts(shaft, inlineLabel).entries()) {
+              const corners = radii?.length ? part.map(point => radii[shaft.indexOf(point)] ?? 0) : undefined;
+              drawSegment(part, style, mark + ':caption:' + partIndex, part[0] === shaft[0],
+                part.at(-1) === shaft.at(-1), corners);
+            }
+            return;
+          }
           const parts = compactInterfaceRoute(shaft, compact);
           for (const [partIndex, part] of parts.entries()) if (part.length > 1)
             drawSegment(part, style, mark + ':part:' + partIndex, partIndex === 0, partIndex === parts.length - 1);
@@ -936,7 +952,9 @@ export function paintGraph(
       for (const label of placed.labels) {
         const key = placed.edge.id ?? String(index);
         drawFocusContext(canvas, edgeOwners(placed.edge), interactive, () => canvas.link(placed.edge.link, () => {
-          if (label.position === 'center') drawRelationshipName(canvas, placed, label, key, pageBackground);
+          if (label.position === 'center' && label.inlineNode) canvas.group(`data-edge-label-node="true" data-label-edge="${escapeXml(key)}"`,
+            () => drawRelationshipName(canvas, placed, label, key, pageBackground));
+          else if (label.position === 'center') drawRelationshipName(canvas, placed, label, key, pageBackground);
           else canvas.group(`data-edge-label="${label.position}" data-label-edge="${escapeXml(key)}"`,
             () => drawRelationshipRows(canvas, label));
         }, label), true);

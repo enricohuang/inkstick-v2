@@ -47,7 +47,7 @@ export function placeInheritanceReceptions(diagram: GraphDiagram, layout: GraphL
   const candidates = new Map<string, Member[]>();
   for (const [edgeIndex, placed] of layout.edges.entries()) {
     const { edge } = placed;
-    if (placed.derived || edge.from === edge.to || edge.inheritanceGrouping === 'separate' || edge.interfaces
+    if (placed.derived || edge.from === edge.to || edge.inheritanceGrouping === 'separate' || edge.labelPlacement === 'node' || edge.interfaces
       || edge.style?.parallel || edge.endAdornments || occupied.has(edgeIndex)) continue;
     const notation = edgeViewNotation(edge, nodes.get(edge.to)?.node);
     for (const end of ['source', 'target'] as const) {

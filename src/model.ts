@@ -284,6 +284,8 @@ export const EdgeSchema = z.strictObject({
   toMember: text.min(1).optional(),
   kind: z.enum(relationKinds),
   label: text.optional(),
+  labelPlacement: z.enum(['adjacent', 'node']).optional(),
+  labelFrameStyle: z.lazy(() => FrameStyleSchema).optional(),
   link: HyperlinkSchema.optional(),
   /** Name-reading symbol relative to the canonical relationship ends. */
   labelDirection: z.enum(['source', 'target']).optional(),
@@ -331,7 +333,7 @@ export const EdgeSchema = z.strictObject({
 export type DiagramEdge = z.infer<typeof EdgeSchema>;
 export type EdgeOptions = Omit<z.input<typeof EdgeSchema>, 'from' | 'to' | 'kind'>;
 export type ViewConnectionOptions = Pick<EdgeOptions,
-  'id' | 'label' | 'labelDirection' | 'fromMember' | 'toMember' | 'fromEntry' | 'toEntry' |
+  'id' | 'label' | 'labelDirection' | 'labelPlacement' | 'labelFrameStyle' | 'fromMember' | 'toMember' | 'fromEntry' | 'toEntry' |
   'endNotation' | 'navigation' | 'sourceRole' | 'targetRole' |
   'sourceEndLabels' | 'targetEndLabels' | 'sourceQualifierLabel' | 'targetQualifierLabel' |
   'sourceQualifierTextStyle' | 'targetQualifierTextStyle' | 'inheritanceGrouping' | 'interfaces' | 'layout' | 'style' | 'link'>;

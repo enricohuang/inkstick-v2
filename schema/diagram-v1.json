@@ -1370,6 +1370,16 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "labelPlacement": {
+                "type": "string",
+                "enum": [
+                  "adjacent",
+                  "node"
+                ]
+              },
+              "labelFrameStyle": {
+                "$ref": "#/$defs/FrameStyle"
+              },
               "link": {
                 "$ref": "#/$defs/Hyperlink"
               },

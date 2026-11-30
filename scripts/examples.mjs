@@ -148,6 +148,7 @@ const exampleEntries = [
   ['source-orthogonal-state-history', 'source-orthogonal-state-history.ink'],
   ['canonical-state-transition-adornments', 'canonical-state-transition-adornments.json'],
   ['source-state-transition-adornments', 'source-state-transition-adornments.ink'],
+  ['canonical-inline-edge-captions', 'canonical-inline-edge-captions.json'],
   ['canonical-graph-rank-constraints', 'canonical-graph-rank-constraints.json'],
   ['source-graph-rank-constraints', 'source-graph-rank-constraints.ink'],
   ['unranked-relationship-attachments', 'unranked-relationship-attachments.json'],
