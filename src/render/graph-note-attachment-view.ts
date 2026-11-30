@@ -1,5 +1,6 @@
 import type { DiagramEdge, DiagramNode } from '../model.js';
 import { graphViewEdgeHidden, type GraphView } from '../graph-view.js';
+import { activityViewShape } from '../activity-shapes.js';
 import { externalWorkflowNote } from '../workflow-swimlanes.js';
 import { resolveStyle } from '../styles.js';
 import { nodeStereotypes } from '../stereotypes.js';
@@ -84,9 +85,10 @@ export function graphNoteAttachmentView(view: GraphView): GraphView {
     if (floating || !visibleNode(note)) continue;
     const owner = byId.get(of);
     // Keep the long wedge in the reserved side gap for an ordinary
-    // body. Detailed receptions already have a measured route.
+    // body. A timer needs a routed leader around its separate caption.
+    // Detailed receptions use their measured route.
     if (member === undefined && note.noteShape === 'callout' && owner && owner.parent === note.parent &&
-        !decorated.has(of) && !externalWorkflowNote(diagram, note)) {
+        !decorated.has(of) && !externalWorkflowNote(diagram, note) && activityViewShape(owner) !== 'time-event') {
       localNoteCallouts.set(note.id, of);
       continue;
     }

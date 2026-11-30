@@ -16,7 +16,7 @@ const openInset = 10;
 function glyphOutline(shape: ActivityGlyph, box: Rectangle): Point[] {
   const { x, y, width, height } = box;
   const point = (dx: number, dy: number) => ({ x: x + dx, y: y + dy });
-  const cut = Math.min(18, width / 4, height / 3);
+  const cut = Math.min(18, width / 4);
   const center = height / 2;
   const topLeft = point(0, 0), topRight = point(width, 0);
   const bottomRight = point(width, height), bottomLeft = point(0, height);
@@ -32,10 +32,13 @@ function glyphOutline(shape: ActivityGlyph, box: Rectangle): Point[] {
     case 'time-event': return [topLeft, topRight, bottomLeft, bottomRight];
     case 'load': return [topLeft, point(width - cut, 0), bottomRight, point(cut, height)];
     case 'save': return [point(cut, 0), topRight, point(width - cut, height), bottomLeft];
-    case 'octagon': return [
-      point(cut, 0), point(width - cut, 0), point(width, cut), point(width, height - cut),
-      point(width - cut, height), point(cut, height), point(0, height - cut), point(0, cut),
-    ];
+    case 'octagon': {
+      const corner = Math.min(cut, height / 3);
+      return [
+        point(corner, 0), point(width - corner, 0), point(width, corner), point(width, height - corner),
+        point(width - corner, height), point(corner, height), point(0, height - corner), point(0, corner),
+      ];
+    }
     case 'continuous': return [
       point(openInset, 0), point(width - openInset, 0), point(width, center),
       point(width - openInset, height), point(openInset, height), point(0, center),
@@ -72,6 +75,22 @@ export function drawActivityGlyph(canvas: DrawingSurface, node: PlacedNode, shap
   });
 }
 
+/** PlantUML Activity, “UML (Unified Modeling Language) Shape”,
+ * supplies the source stencils. Edges and callout wedges meet the
+ * visible cutout or sloping face instead of the measured text box.
+ * An open chevron has only its horns on a vertical approach.
+ * https://plantuml.com/activity-diagram-beta#72b61284e9743f76 */
+export function activityGlyphContact(shape: ActivityGlyph, box: Rectangle, point: Point, next: Point, horizontal: boolean): Point {
+  if (shape === 'icon') return point;
+  if (shape === 'continuous' && !horizontal) {
+    return {
+      x: box.x + (point.x < box.x + box.width / 2 ? openInset : box.width - openInset),
+      y: box.y + (next.y < box.y + box.height / 2 ? 0 : box.height),
+    };
+  }
+  return polygonReception(glyphOutline(shape, box), point, next, horizontal);
+}
+
 /** The same visible boundary clips both backends, regardless of the
  * directed edge's authored order or the layout's reading direction. */
 export function fitActivityGlyph(node: PlacedNode, points: Point[], from: boolean, shape: ActivityGlyph): void {
@@ -90,15 +109,12 @@ export function fitActivityGlyph(node: PlacedNode, points: Point[], from: boolea
   if (shape === 'continuous' && !horizontal) {
     // No horizontal bar closes the chevrons. Land on the nearest
     // visible horn and keep the last approach outside the caption.
-    const west = point.x < unit.x + unit.width / 2;
-    const above = next.y < unit.y + unit.height / 2;
-    const x = unit.x + (west ? openInset : unit.width - openInset);
-    const y = unit.y + (above ? 0 : unit.height);
-    const rail = y + (above ? -6 : 6);
-    const lead = [{ x, y }, { x, y: rail }, { x: point.x, y: rail }];
+    const contact = activityGlyphContact(shape, unit, point, next, horizontal);
+    const rail = contact.y + (contact.y === unit.y ? -6 : 6);
+    const lead = [contact, { x: contact.x, y: rail }, { x: point.x, y: rail }];
     const route = from ? [...lead, ...points.slice(1)] : [...points.slice(0, -1), ...lead.reverse()];
     points.splice(0, points.length, ...simplifyRoute(route));
     return;
   }
-  points[index] = polygonReception(glyphOutline(shape, unit), point, next, horizontal);
+  points[index] = activityGlyphContact(shape, unit, point, next, horizontal);
 }

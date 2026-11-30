@@ -1,3 +1,5 @@
+import { activityViewShape } from '../activity-shapes.js';
+import { activityGlyphBody, activityGlyphContact } from './activity-glyphs.js';
 import type { Point } from './canvas.js';
 import type { GraphLayout, PlacedNode } from './graph.js';
 import type { GraphView } from '../graph-view.js';
@@ -103,11 +105,17 @@ function directNotePointer(note: PlacedNode, owner: PlacedNode): NotePointer | u
     bottom: { x: cx, y: note.y },
   }[position];
   const clearance = 6;
-  const tip = {
-    left: { x: owner.x - clearance, y: clamp(cy, owner.y, owner.height) },
-    right: { x: owner.x + owner.width + clearance, y: clamp(cy, owner.y, owner.height) },
-    top: { x: clamp(cx, owner.x, owner.width), y: owner.y - clearance },
-    bottom: { x: clamp(cx, owner.x, owner.width), y: owner.y + owner.height + clearance },
+  const shape = activityViewShape(owner.node);
+  const body = shape ? activityGlyphBody(owner) : owner;
+  const boundary = {
+    left: { x: body.x, y: clamp(cy, body.y, body.height) },
+    right: { x: body.x + body.width, y: clamp(cy, body.y, body.height) },
+    top: { x: clamp(cx, body.x, body.width), y: body.y },
+    bottom: { x: clamp(cx, body.x, body.width), y: body.y + body.height },
   }[position];
+  const dx = position === 'left' ? -clearance : position === 'right' ? clearance : 0;
+  const dy = position === 'top' ? -clearance : position === 'bottom' ? clearance : 0;
+  const contact = shape ? activityGlyphContact(shape, body, boundary, { x: boundary.x + dx, y: boundary.y + dy }, dx !== 0) : boundary;
+  const tip = { x: contact.x + dx, y: contact.y + dy };
   return notePointer(note, owner.node.id, anchor, tip, false);
 }

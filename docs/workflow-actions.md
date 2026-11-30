@@ -74,3 +74,13 @@ Run `npm run examples -- source-workflow-list-actions` for
 
 [PlantUML Activity, SDL and UML shapes](https://plantuml.com/activity-diagram-beta) ·
 [OMG UML 2.5.1 §§15.4.4.1, 16.3.4.3, and 16.10.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Notes on workflow stencils
+
+A callout follows the visible outline of a concave, sloped or open
+stencil. Timer notes use a routed leader to reach the hourglass below
+its caption. Attach the note by the action ID in JSON, or place
+`note left` or `note right` after the instruction in compact source.
+
+Run `npm run examples -- source-workflow-stencil-notes`.
+[Signal, save and timer notes](../examples/source-workflow-stencil-notes.ink) · [PlantUML Activity shapes](https://plantuml.com/activity-diagram-beta#72b61284e9743f76)
