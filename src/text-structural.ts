@@ -2676,6 +2676,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         from: reverse ? right : left,
         to: reverse ? left : right,
         kind, ...stateEnds?.decorations, ...(label !== undefined && { label }),
+        ...(arrowOptions?.rankOffset !== undefined && { rankConstraint: false }),
         ...((line || arrowOptions || (suffixPaint && Object.keys(suffixPaint.style).length)) &&
           { style: { ...(line && { line }), ...shaftPaint, ...suffixPaint?.style } }), ...transition,
         ...(labelDirection && { labelDirection }),
@@ -2712,6 +2713,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edges.push(edge);
       sourceMap[key] = location;
       sourceMap[key + '.kind'] = packageView ? arrowLocation : location;
+      if (arrowOptions?.rankOffset !== undefined) sourceMap[key + '.rankConstraint'] = {
+        ...location, column: shaftColumn + arrowOptions.rankOffset,
+      };
       if (edge.sourceDecoration) sourceMap[key + '.sourceDecoration'] = arrowLocation;
       if (edge.targetDecoration) sourceMap[key + '.targetDecoration'] = arrowLocation;
       if (navigation) sourceMap[key + '.navigation'] = arrowLocation;

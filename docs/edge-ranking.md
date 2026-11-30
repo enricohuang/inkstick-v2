@@ -38,3 +38,16 @@ ranking. A ranked relationship can carry attachments on the same sheet.
 Run `npm run examples -- unranked-relationship-attachments` for
 [the review record and return note](../examples/unranked-relationship-attachments.json).
 [OMG UML 2.5.1 §§7.8.2.5 and 11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Write an unranked compact arrow
+
+Put `norank` in the arrow's bracket options, for example
+`Archive -[#darkgreen,dashed,norank]-> Receive : request revision`.
+The same option works on compact Class, Object, Component, Deployment,
+Use Case, Package, and State connections. It can appear with visible
+ink or with `hidden`. Keep the `norank` token adjacent to its comma or
+bracket. Repeating the option keeps one canonical flag.
+
+Run `npm run examples -- source-graph-rank-constraints` for the
+[compact review return arrow](../examples/source-graph-rank-constraints.ink).
+[PlantUML Layout Engines and Options, norank and hidden](https://plantuml.com/layout-engines)
