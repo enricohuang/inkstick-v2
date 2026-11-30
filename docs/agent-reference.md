@@ -532,6 +532,14 @@ current scope. Write a qualified endpoint to choose a specific match.
 Run `npm run examples -- source-unqualified-name-resolution`.
 [Intake and dispatch queues](../examples/source-unqualified-name-resolution.ink) · [PlantUML Namespaces](https://plantuml.com/class-diagram)
 
+Use `hide Receiving.Item attributes` or `hide Dispatch.Item methods`
+to change a compartment on an already declared element. Inside a
+namespace, a short selector uses the local declaration first. Quote
+absolute paths and paths containing `::` or `/`. An ambiguous short
+selector reports where it needs a qualified name.
+Run `npm run examples -- source-qualified-member-controls`.
+[Receiving and dispatch compartments](../examples/source-qualified-member-controls.ink) · [PlantUML Hide attributes, methods](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.

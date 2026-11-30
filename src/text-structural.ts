@@ -848,6 +848,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     return owner;
   };
+  const findRelativePath = (parts: readonly string[], context: string | undefined) =>
+    (context === undefined ? undefined : findScopedPath(parts, context)) ?? findScopedPath(parts, undefined);
   const retainScopedName = (index: number, authoredName: string, origin: SourceLocation): void => {
     const node = nodes[index]!;
     node.qualifiedName = [...(node.qualifiedName?.slice(0, -1) ?? []), authoredName];
@@ -910,8 +912,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // may bind a repeated name. A short name with several remaining
       // candidates creates a local identity, just like a forward path.
       // https://plantuml.com/class-diagram
-      return (context === undefined ? undefined : findScopedPath([name], context)) ??
-        findScopedPath([name], undefined) ?? addImplicitNamedEndpoint(name, origin);
+      return findRelativePath([name], context) ?? addImplicitNamedEndpoint(name, origin);
     }
     // PlantUML Class, “Namespaces”, reads explicit dotted paths as
     // name segments. A leading dot selects the root. Resolve the
@@ -923,8 +924,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const separator = syntax.separator;
     const absolute = written.startsWith(separator);
     const parts = (absolute ? written.slice(separator.length) : written).split(separator);
-    const known = (!absolute && context !== undefined ? findScopedPath(parts, context) : undefined) ??
-      findScopedPath(parts, undefined);
+    const known = findRelativePath(parts, absolute ? undefined : context);
     if (known !== undefined) return known;
     const enclosing = scope;
     const conflict = enterNamespaceOwners(parts, origin, absolute || usesExistingRoot(parts), true);
@@ -1169,12 +1169,37 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const view = readMemberView(value, location, (name, quoted) => {
         const port = resolvePortView(name);
         if (port) return port;
+        if (namedPackageScope) {
+          // PlantUML Class “Hide attributes, methods...”: a member
+          // filter binds its name at the current statement. Use the
+          // same namespace order as relationships, with an ambiguity
+          // diagnostic because a view command cannot introduce a node.
+          // https://plantuml.com/class-diagram
+          const separator = namespaceSeparator === '\\' ? '\\\\' : namespaceSeparator;
+          const absolute = separator !== false && name.startsWith(separator);
+          const path = absolute ? name.slice(separator.length) : name;
+          const parts = separator ? path.split(separator) : [path];
+          if (parts.some(part => !part.trim())) return {
+            error: 'A qualified name has an empty segment.',
+            hint: 'Supply a name on both sides of each separator.',
+          };
+          const scoped = findRelativePath(parts, absolute ? undefined : currentOwner());
+          if (scoped || absolute || parts.length > 1) return scoped;
+          if (repeatedShortNames.has(name)) return {
+            error: `Ambiguous view target ${JSON.stringify(name)}.`,
+            hint: 'Use the fully qualified name of the element whose member area should change.',
+            expected: ['qualified name'],
+          };
+          const id = sourceNames.get(name) ?? name;
+          return ids.has(id) ? id : undefined;
+        }
         if (ids.has(name)) return name;
         if (quoted) {
           return sourceNames.get(name) ?? nodes.find(node => node.qualifiedName?.join('.') === name)?.id;
         }
       }) ?? readWholeElementView(value, location, owner && sourcePath(owner));
-      if (view && 'error' in view) return fail(view.error, view.hint, { location: view.location, code: view.code ?? 'text-syntax' });
+      if (view && 'error' in view) return fail(view.error, view.hint,
+        { location: view.location, code: view.code ?? 'text-syntax', expected: view.expected });
       if (view && 'warning' in view) {
         diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-notation-noop', path: '$',
           message: view.warning, hint: view.hint, location: view.location }, lines));

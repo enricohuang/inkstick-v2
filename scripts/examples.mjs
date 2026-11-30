@@ -169,6 +169,7 @@ const exampleEntries = [
   ['source-configured-namespace-separators', 'source-configured-namespace-separators.ink'],
   ['source-namespace-compaction-pragma', 'source-namespace-compaction-pragma.ink'],
   ['source-unqualified-name-resolution', 'source-unqualified-name-resolution.ink'],
+  ['source-qualified-member-controls', 'source-qualified-member-controls.ink'],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],

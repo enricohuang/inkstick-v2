@@ -238,6 +238,7 @@ shows a scoped Entity with class members and a derived spot.
 [Configured namespace separators](../examples/source-configured-namespace-separators.ink) bind declared and implicit paths using punctuation or supported Unicode separators.
 [Namespace compaction pragma](../examples/source-namespace-compaction-pragma.ink) uses the final source separator for the joined drawing caption while retaining the semantic model.
 [Unqualified relationship endpoints](../examples/source-unqualified-name-resolution.ink) select local, root or unique short names and create a local endpoint for ambiguous reads.
+[Qualified member controls](../examples/source-qualified-member-controls.ink) bind namespaced classifiers at the command and apply the visibility rule to the selected compartment.
 [Stereotype lookups](../examples/stereotype-lookups.mjs) retain the authored selection names and printed delimiter choices.
 [Classifier notation source](../examples/classifier-notation-source.ink)
 shows the native boxes with members and retained Class and Interface roles.

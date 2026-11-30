@@ -17,6 +17,7 @@ const visibilities = ['public', 'private', 'protected', 'package'] as const;
 
 type Area = ViewRule['area'];
 type Token = { raw: string; start: number };
+type MemberTargetIssue = { error: string; hint: string; expected?: string[] };
 export interface LocatedViewRule {
   rule: ViewRule;
   origins: SourceMap;
@@ -24,7 +25,7 @@ export interface LocatedViewRule {
 }
 export type ViewReadResult =
   | LocatedViewRule
-  | { error: string; hint: string; location: SourceLocation; code?: string }
+  | (MemberTargetIssue & { location: SourceLocation; code?: string })
   | { warning: string; hint: string; location: SourceLocation };
 
 function memberArea(area: Area): boolean {
@@ -36,7 +37,7 @@ function commandHead(text: string) {
   if (!action) return;
   const area = /(?:^|\s)([a-z]+)$/i.exec(text)?.[1]?.toLowerCase();
   const remainder = text.slice(action[0].length);
-  if (!area || !Object.hasOwn(areas, area) || /^(?:[-.\\/]|<(?!<))/.test(remainder)) return;
+  if (!area || !Object.hasOwn(areas, area) || /^(?:[-\\/]|\.(?![A-Za-z_])|<(?!<))/.test(remainder)) return;
   return { action: action[1]!.toLowerCase() as ViewRule['action'], start: action[0].length, remainder,
     area: areas[area as keyof typeof areas] };
 }
@@ -54,7 +55,7 @@ export function memberViewFamilyHint(text: string): 'compartment' | 'heading' | 
  * https://plantuml.com/class-diagram
  * https://www.omg.org/spec/UML/2.5.1/PDF (§9.2.4.1) */
 export function readMemberView(text: string, location: SourceLocation,
-  resolve: (name: string, quoted: boolean) => string | Extract<ViewSelector, { kind: 'port' }> | undefined): ViewReadResult | undefined {
+  resolve: (name: string, quoted: boolean) => string | Extract<ViewSelector, { kind: 'port' }> | MemberTargetIssue | undefined): ViewReadResult | undefined {
   const command = commandHead(text);
   if (!command) return;
   const { action, area } = command;
@@ -113,12 +114,17 @@ export function readMemberView(text: string, location: SourceLocation,
       selector = { kind: 'stereotype', value: triple ? `<${label}>` : label };
     } else {
       if (quoted && !token.raw.endsWith('"')) return error(token.start, 'Unclosed quoted selector.', 'Close the quoted source name.');
+      if (!quoted && token.raw.startsWith('.')) return {
+        ...error(areaToken.start, `Unexpected text ${JSON.stringify(areaToken.raw)}.`, 'Quote the absolute name before the member area.'),
+        expected: ['end of line'],
+      };
       if (!quoted && /[:/]/.test(token.raw))
         return error(token.start, 'This member selector requires a quoted name.', 'Quote the qualified owner or use a stable alias.');
       const value = sourceIdentity(token.raw);
       const id = resolve(value, quoted);
       if (!id) return error(token.start, `Unknown view target "${value}" at this statement.`,
         'Declare or reference the element earlier, then use its stable alias.');
+      if (typeof id !== 'string' && 'error' in id) return { ...id, location: at(token.start) };
       if (typeof id !== 'string') return { warning: 'This port area filter has no native effect.',
         hint: 'Use an element filter for the port alias, tag or stereotype.', location: at(token.start) };
       selector = { kind: 'id', value: id };
