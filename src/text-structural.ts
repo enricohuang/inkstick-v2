@@ -37,7 +37,8 @@ import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, re
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { boxedClassifierKinds, containerKinds, isStateFrame, umlPortOwners } from './registry.js';
 import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
-import { namedStateMarker, orderStateNodes, stateTransition } from './text-state.js';
+import { applyStateDisplayDeclarations, namedStateMarker, orderStateNodes, stateDisplayMarker, stateTransition,
+  type StateDisplayDeclaration } from './text-state.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { readMapBody, readMapHeader } from './text-object-maps.js';
@@ -857,6 +858,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const stateVertices = new Map<string, string>();
   const stateDeclarations = new Set<number>();
   const stateLabelHides = new Map<string, SourceLocation>();
+  const stateDisplays = new Map<DiagramNode, StateDisplayDeclaration>();
   const declaredNodes = new Set<number>();
   const implicitDescriptionRoles = new Map<number, 'classifier' | 'unspecified'>();
   const classRows = type === 'class' || type === 'object';
@@ -2039,11 +2041,25 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const nativeClassNames = type === 'class' && ['class', 'interface', 'enum', 'datatype'].some(name => name === keyword);
     const nativeObjectName = classRows && keyword === 'object';
     const nativeStateName = (type === 'state' || mixed) && keyword === 'state';
-    const mixedStateRow = mixed ? /^(state\s+[A-Za-z_][\w-]*)\s*:\s*(.+)$/id.exec(value) : null;
-    const declaration = box === 'entity' && !sharedPeopleDescription && !mixed ? undefined
-      : structuralDeclaration(mixedStateRow?.[1] ?? value, nativeClassNames || nativeObjectName || nativeStateName || elementUrl !== undefined || visualStencil || box !== undefined ||
-        classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || diamondDeclaration,
-        namespaceSeparator !== '.', classRows && namespaceSeparator !== '::', namespaceSeparator);
+    const readDeclaration = (statement: string) => structuralDeclaration(statement,
+      nativeClassNames || nativeObjectName || nativeStateName || elementUrl !== undefined || visualStencil || box !== undefined ||
+      classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || diamondDeclaration,
+      namespaceSeparator !== '.', classRows && namespaceSeparator !== '::', namespaceSeparator);
+    let declaration = box === 'entity' && !sharedPeopleDescription && !mixed ? undefined : readDeclaration(value);
+    let stateRow: { text: string; column: number; colon: number } | undefined;
+    if (nativeStateName && (!declaration || declaration.issue)) {
+      // Reuse the declaration scanner so colons in a quoted alias or
+      // stereotype stay within that token. A valid prefix ends at the
+      // first single delimiter outside those tokens.
+      for (const { index: colon } of value.matchAll(/(?<!:):(?!:)/g)) {
+        const prefix = readDeclaration(value.slice(0, colon).trimEnd());
+        if (!prefix || prefix.issue || prefix.tail !== undefined) continue;
+        const text = value.slice(colon + 1).trimStart();
+        declaration = prefix;
+        stateRow = { text, column: location.column + value.length - text.length, colon };
+        break;
+      }
+    }
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue && issue.hint !== undefined ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -2144,7 +2160,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
       const marker = nativeStateName && kind === 'state' ? namedStateMarker(labels) : undefined;
+      const displayMarker = nativeStateName && kind === 'state' ? stateDisplayMarker(labels) : undefined;
       if (nativeStateName) {
+        const node = nodes[index]!;
+        stateDisplays.delete(node);
+        if (displayMarker && labels?.firstContent !== undefined) stateDisplays.set(node, {
+          index, symbol: displayMarker, location: { ...location, column: location.column + labels.firstContent },
+          braces: tail !== undefined,
+        });
         sourceMap[`nodes.${index}.kind`] = location;
         if (earlierChoiceCaption && display === undefined && marker !== 'choice') {
           delete nodes[index]!.label;
@@ -2162,9 +2185,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         }
       }
       recordClauses(id, { ...location, column: location.column + nameColumn }, location, declaration.clauses);
-      if (mixedStateRow) {
-        const at = { ...location, column: location.column + mixedStateRow.indices![2]![0] };
-        addMember(index, mixedStateRow[2]!, at);
+      if (stateRow) {
+        if (marker) return fail('Unexpected description on a named State symbol.',
+          'Put descriptions on ordinary State boxes.', { location: { ...location, column: location.column + stateRow.colon } });
+        if (stateRow.text) addMember(index, stateRow.text, { ...location, column: stateRow.column });
       }
       if (template) {
         const node = nodes[index]!;
@@ -2261,11 +2285,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           if (offset !== undefined) sourceMap[`nodes.${index}.tags.${indexInNode}`] = { ...location, column: location.column + offset };
         }
       }
-      const stateOnlyMarker = marker && labels?.groupCount === 1;
+      const stateOnlyMarker = displayMarker || marker && labels?.groupCount === 1;
       if (stateOnlyMarker) {
         delete nodes[index]!.stereotype;
         delete nodes[index]!.stereotypes;
         classifierLabels.delete(nodes[index]!);
+        const path = 'nodes.' + index;
+        for (const key of Object.keys(sourceMap)) {
+          if (key === path + '.stereotype' || key === path + '.stereotypes' || key.startsWith(path + '.stereotypes.')) delete sourceMap[key];
+        }
       }
       if (!diamondDeclaration && !stateOnlyMarker && labels && (labels.groups.length || labels.spot)) {
         const node = nodes[index]!;
@@ -2274,7 +2302,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (stencil && isSequenceStencil(stencil) && node.stereotype !== undefined && labels.firstContent !== undefined)
           sourceMap[`nodes.${index}.stereotype`] = { ...location, column: location.column + labels.firstContent };
       }
-      if (nativeStateName && !mixedStateRow && (nodes[index]!.stereotype || nodes[index]!.stereotypes?.length))
+      if (nativeStateName && (nodes[index]!.stereotype || nodes[index]!.stereotypes?.length))
         stateLabelHides.set(id, location);
       if (explicitPath && !scopeKeyword) scope = explicitPath.enclosing;
       continue;
@@ -2771,6 +2799,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[path + '.style.line'] = at;
     }
   };
+
+  const stateDisplayDiagnostics = applyStateDisplayDeclarations(nodes, stateDisplays, sourceMap, lines);
+  diagnostics.push(...stateDisplayDiagnostics);
+  if (stateDisplayDiagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics, sourceMap };
 
   // UML 2.5.1 §§9.2.3.2 and 10.4.3.1. Finish declarations before
   // choosing the supplier and Realization kind. A later explicit Class

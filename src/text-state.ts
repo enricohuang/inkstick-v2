@@ -1,4 +1,6 @@
+import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { DiagramEdge, DiagramNode } from './model.js';
+import { stateBoundaryOwner, stateSymbolDefinitions, stateSymbols, type StateSymbol } from './state-symbols.js';
 import type { ClassifierLabels } from './text-classifier-labels.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 
@@ -16,7 +18,63 @@ export function namedStateMarker(labels: ClassifierLabels | undefined): DiagramN
   const first = labels?.groups[0];
   if (!first || labels?.spot && labels.spot.offset === first.contentOffset) return;
   const name = typeof first.label === 'string' ? first.label : first.label.name;
-  return symbolKinds.get(name.toLowerCase());
+  return symbolKinds.get(name.trim().toLowerCase());
+}
+
+export interface StateDisplayDeclaration {
+  index: number;
+  symbol: StateSymbol;
+  location: SourceLocation;
+  braces: boolean;
+}
+
+/** PlantUML State, “Point”, “Pin”, “Expansion” and “Conditional [choice]”.
+ * A single marker selects the outline. Preserve ordinary labels when
+ * the declaration carries several groups.
+ * https://plantuml.com/state-diagram */
+export function stateDisplayMarker(labels: ClassifierLabels | undefined): StateSymbol | undefined {
+  if (labels?.groupCount !== 1 || labels.spot) return;
+  const label = labels.groups[0]?.label;
+  const name = typeof label === 'string' ? label : label?.name;
+  return stateSymbols.find(symbol => stateSymbolDefinitions[symbol].source.toLowerCase() === name?.trim().toLowerCase());
+}
+
+export function applyStateDisplayDeclarations(
+  nodes: readonly DiagramNode[], declarations: ReadonlyMap<DiagramNode, StateDisplayDeclaration>, map: SourceMap, lines: readonly string[],
+): Diagnostic[] {
+  const results: Diagnostic[] = [];
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  const parents = new Set(nodes.map(node => node.parent));
+  for (const [node, { index, symbol, location, braces }] of declarations) {
+    const definition = stateSymbolDefinitions[symbol];
+    // Ownership is settled after the last declaration. A later substate
+    // makes this a composite regardless of the earlier display marker
+    // (UML 2.5.1 §14.2.4.2, State).
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    if (parents.has(node.id)) {
+      results.push(withSourceContext({ severity: 'warning', code: 'text-state-symbol-noop', path: '$', location,
+        message: 'A composite state retains ordinary box notation; its symbol stereotype has no displayed effect.',
+        hint: 'Put the symbol on a separate leaf inside the containing state.' }, lines));
+      continue;
+    }
+    if (definition.boundary && (braces || !stateBoundaryOwner(node, byId))) {
+      results.push(withSourceContext({ severity: 'error', code: 'text-syntax', path: '$', location,
+        message: braces ? 'A boundary symbol does not accept an empty brace body.' : 'A state boundary symbol needs a containing state or frame.',
+        hint: braces ? 'Declare the leaf without braces inside a composite state.'
+          : 'Declare the symbol inside state Machine { ... } or frame Panel { ... }; its alias remains available to external transitions.' }, lines));
+      break;
+    }
+    node.kind = definition.kind;
+    const path = 'nodes.' + index;
+    map[path + '.kind'] = location;
+    if (symbol !== 'entry-point' && symbol !== 'exit-point') {
+      node.stateNotation = symbol;
+      map[path + '.stateNotation'] = location;
+    }
+    delete node.container;
+    delete map[path + '.container'];
+  }
+  return results;
 }
 
 const transition = /^([^[/]*?)(?:\s*\[([^\]]*)\])?(?:\s*\/\s*(.*))?$/;

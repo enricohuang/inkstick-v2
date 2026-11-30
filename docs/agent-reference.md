@@ -1411,7 +1411,8 @@ caption and paint. Run `npm run examples -- activity-colored-arrows`.
 ### State regions
 
 Use `stateNotation` on a leaf State for pin, expansion or SDL receive
-display. [State display stencils](state-display-stencils.md)
+display. Compact State source accepts a single marker such as `<<inputPin>>`
+or `<<sdlreceive>>` on the declaration. [State display stencils](state-display-stencils.md)
 
 Give a compound State or machine frame explicit `region` children. Set
 `regionLayout: "stacked"` or `regionLayout: "side-by-side"` on their parent.

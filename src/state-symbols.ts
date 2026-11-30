@@ -1,7 +1,7 @@
 import type { DiagramNode, GraphDiagram, NodeKind } from './model.js';
 import { isStateFrame } from './registry.js';
 
-/** PlantUML State, “Expansion input and output” and “Conditional
+/** PlantUML State, “Pin”, “Expansion” and “Conditional
  * [choice]”, supply these display markers. A State with one of these
  * outlines keeps its State identity and never introduces an Activity
  * pin or expansion region (UML 2.5.1 §§14.2.3, 16.14.23 and 16.14.33).
@@ -28,8 +28,16 @@ export function stateSymbol(node: Pick<DiagramNode, 'kind' | 'stateNotation'>): 
   if (node.kind === 'entry-point' || node.kind === 'exit-point') return node.kind;
 }
 
-/** The owner is used for the drawn boundary. Semantic parentage is
- * stored separately and is unchanged by intervening drawing frames. */
+/** This is visual ownership. Intervening frames preserve the semantic parent. */
+export function stateBoundaryOwner(node: DiagramNode, byId: ReadonlyMap<string, DiagramNode>): string | undefined {
+  const visited = new Set<string>();
+  for (let parent = node.parent; parent && !visited.has(parent); parent = byId.get(parent)?.parent) {
+    const candidate = byId.get(parent);
+    if (candidate && (candidate.kind === 'state' || candidate.kind === 'region' || isStateFrame(candidate))) return parent;
+    visited.add(parent);
+  }
+}
+
 export function stateBoundaryOwners({ type, nodes }: Pick<GraphDiagram, 'type' | 'nodes'>): Map<string, string> {
   const owners = new Map<string, string>();
   if (type !== 'state') return owners;
@@ -37,15 +45,8 @@ export function stateBoundaryOwners({ type, nodes }: Pick<GraphDiagram, 'type' |
   for (const node of nodes) {
     const symbol = stateSymbol(node);
     if (!symbol || !stateSymbolDefinitions[symbol].boundary) continue;
-    const visited = new Set<string>();
-    for (let parent = node.parent; parent && !visited.has(parent); parent = byId.get(parent)?.parent) {
-      const candidate = byId.get(parent);
-      if (candidate && (candidate.kind === 'state' || candidate.kind === 'region' || isStateFrame(candidate))) {
-        owners.set(node.id, parent);
-        break;
-      }
-      visited.add(parent);
-    }
+    const owner = stateBoundaryOwner(node, byId);
+    if (owner) owners.set(node.id, owner);
   }
   return owners;
 }

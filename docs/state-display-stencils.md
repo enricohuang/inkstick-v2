@@ -55,3 +55,21 @@ Run `npm run examples -- source-named-state-markers` for the
 [pickup decision](../examples/source-named-state-markers.ink).
 [PlantUML State, stereotype examples](https://plantuml.com/state-diagram) ·
 [OMG UML 2.5.1 §§14.2.4.5–6](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Write compact pin and boundary symbols
+
+Put a single marker on a leaf declaration. Use `<<entryPoint>>` or
+`<<exitPoint>>` for connection point pseudostates, `<<inputPin>>` or
+`<<outputPin>>` for pins, and `<<expansionInput>>` or `<<expansionOutput>>`
+for strips. Declare these inside a State, Region or State frame. A leaf
+with `<<sdlreceive>>` can stand on its own. Use its alias on transitions
+inside and outside the owner.
+
+Several stereotype groups retain their ordinary meanings. A State with
+children retains its composite outline, and the compiler reports a
+located warning if a marker requests a leaf outline.
+
+Run `npm run examples -- source-state-display-stencils` for the
+[compact dispatch example](../examples/source-state-display-stencils.ink).
+[PlantUML State, Point, Pin, Expansion and Conditional](https://plantuml.com/state-diagram) ·
+[OMG UML 2.5.1 §§14.2.4.2 and 14.2.4.6](https://www.omg.org/spec/UML/2.5.1/PDF)
