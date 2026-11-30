@@ -31,6 +31,7 @@ ordered defaults and named documents through SDK, CLI and MCP.
 [Graph notes](graph-notes.md) provide measured standalone Comment bodies across graph sheets.
 [Ordered classifier compartments](classifier-compartments.md) place named attribute, operation and prose sections in authored order.
 [Classifier member links](member-links.md) attach relationship ends to visible rows.
+[Generic classifier captions](generic-classifier-captions.md) preserve authored parameter labels and spacing.
 
 [Measured graph layout options](graph-layout-options.md) include logical spacing,
 structural sheet orientation, bundled Graphviz, and the [host-supplied Smetana](smetana.md) provider.

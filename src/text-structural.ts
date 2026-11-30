@@ -18,6 +18,7 @@ import { matchesNodeViewRule } from './view-selectors.js';
 import { finishGraphViews, readWholeElementView, selectsWholeElementView, structuralNamePath } from './text-element-views.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import { lowerMemberCompartments, readMemberSeparator, type LocatedMemberSeparator } from './text-member-compartments.js';
+import { readTextTemplateLabels } from './text-template-labels.js';
 import { memberSelectorOwner, selectedMember } from './members.js';
 import {
   classArrowStart, classRelationship, descriptionRelationship, graphicalRelationship, isDescriptionArrow, lateTildeOffset, packageRelationship, plainClassArrow,
@@ -248,7 +249,13 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   const match = named ?? reverse ?? quoted ?? bareElement.exec(value);
   if (!match) return;
   const kind = match[2]!.toLowerCase();
-  const metadata = readDeclarationTags(value, match[0].length);
+  const template = readTextTemplateLabels(value, match[0].length);
+  if (template && 'issue' in template) return template;
+  if (template && !['class', 'interface', 'enum', 'datatype'].includes(kind) && !sourceClassifierNotation(kind))
+    return { issue: { offset: template.open, message: 'Template parameter boxes require a classifier.',
+      hint: 'Use class or interface for the parameterized declaration.', unsupported: true } };
+  const annotationsEnd = template?.end ?? match[0].length;
+  const metadata = readDeclarationTags(value, annotationsEnd);
   if (metadata.issue) return { issue: metadata.issue };
   // Deployment and Sequence share these stencil words. Recognize a
   // stereotype during family detection so it cannot hide a declaration
@@ -257,9 +264,9 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   // https://plantuml.com/deployment-diagram
   const stencil = isSequenceStencil(boxStencilName(kind));
   const labels = stencil || sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype'].includes(kind)
-    ? readClassifierLabels(metadata.text, match[0].length, kind === 'object' || stencil && kind !== 'entity') : undefined;
+    ? readClassifierLabels(metadata.text, annotationsEnd, kind === 'object' || stencil && kind !== 'entity') : undefined;
   if (labels?.issue) return { issue: labels.issue };
-  const end = labels?.end ?? match[0].length;
+  const end = labels?.end ?? annotationsEnd;
   const suffix = metadata.text.slice(end).trimStart();
   const unquotedAlias = linked && !named && !reverse && !quoted ? /^as\s+\S/.exec(suffix) : null;
   if (unquotedAlias) return { issue: {
@@ -283,7 +290,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label, rawLabel, labelColumn: labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0], labels, tags: metadata.tags,
+    label, rawLabel, labelColumn: labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0], labels, tags: metadata.tags, template,
   };
 }
 
@@ -1907,10 +1914,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       return fail(issue.message, 'hint' in issue && issue.hint !== undefined ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
         location: { ...location, column: location.column + issue.offset },
         ...('unsupported' in issue && issue.unsupported && { code: 'text-unsupported' }),
+        ...('expected' in issue && Array.isArray(issue.expected) && { expected: issue.expected }),
       });
     }
     if (declaration) {
-      const { label, labelColumn, nameColumn, tail, labels } = declaration;
+      const { label, labelColumn, nameColumn, tail, labels, template } = declaration;
       const literalName = namespaceSeparator !== '.' && declaration.id.includes('.') ||
         classRows && namespaceSeparator !== '::' && declaration.id.includes('::');
       const proposedId = declaration.quotedIdentity || literalName ? sourceNameId(declaration.id) : declaration.id;
@@ -1987,6 +1995,26 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
+      if (template) {
+        const node = nodes[index]!;
+        const base = `nodes.${index}.template`;
+        const parameterPath = base + 'Parameters';
+        const captionPath = base + 'Caption';
+        for (const key of Object.keys(sourceMap)) {
+          if (key.startsWith(parameterPath + '.') || key.startsWith(captionPath + '.')) delete sourceMap[key];
+        }
+        node.templateParameters = template.parameters.map(parameter => parameter.label);
+        if (template.caption === node.templateParameters.join(', ')) delete node.templateCaption;
+        else node.templateCaption = template.caption;
+        sourceMap[parameterPath] = { ...location, column: location.column + template.open };
+        template.parameters.forEach(({ offset }, position) => {
+          sourceMap[parameterPath + '.' + position] = { ...location, column: location.column + offset };
+        });
+        const captionColumn = location.column + template.open + 1;
+        sourceMap[captionPath] = { ...location, column: captionColumn };
+        sourceMap[captionPath + '.$display.0'] = { ...sourceMap[captionPath],
+          displayColumns: Array.from({ length: template.caption.length }, (_, offset) => captionColumn + offset) };
+      }
       const identityColumn = explicitPath?.offset ?? nameColumn - (declaration.quotedIdentity ? 1 : 0);
       if (id !== proposedId || literalName) retainScopedName(index, declaration.id, { ...location, column: location.column + identityColumn });
       const notationKey = `nodes.${index}.classifierNotation`;

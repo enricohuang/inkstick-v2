@@ -119,6 +119,16 @@ For compact Class text, start with [the equivalent source](../examples/class.ink
 Use `class ID` for a declaration and `Specific --|> General` for a
 generalization. Assign a separate display label with `class "Display" as ID`.
 
+Keep member rows in written order with compact section separators or the
+canonical `memberCompartments` field. A note can select a field or overload
+with `attachment.member`. A relationship can select a displayed row with
+`fromMember` or `toMember` while its endpoints keep the owner IDs.
+[Ordered compartments](classifier-compartments.md) · [Graph notes](graph-notes.md) · [Member links](member-links.md)
+
+Use `class Ledger<Key, Value>` for a displayed generic signature. Canonical
+inputs keep the labels in `templateParameters` and original punctuation in
+`templateCaption` when needed. [Generic classifier captions](generic-classifier-captions.md)
+
 Add `<<Tracked>><<Custody record>>` after a classifier name or alias to
 display two stereotype labels in that order. One ordinary label uses `stereotype`
 in the model, and multiple labels use `stereotypes`. The node keeps its ID
