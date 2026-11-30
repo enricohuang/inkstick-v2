@@ -126,3 +126,19 @@ node dist/cli.js render examples/source-catalog-installation/loading.ink \
 ```
 
 [Runnable installation](../examples/source-catalog-installation/loading.ink) · [PlantUML Standard Library](https://plantuml.com/stdlib)
+
+## List and export installed libraries
+
+`stdlib` lists the namespaces in the roots you provide. Use
+`--extract-stdlib DIR` to write the captured text under the same
+namespace and member paths. The original source and line endings are
+preserved as UTF-8. Extraction rejects destination symlinks below the
+selected directory. The compatibility alias `-extractstdlib` writes to
+`./stdlib`.
+
+```sh
+node dist/cli.js stdlib --stdlib-path examples/source-catalog-installation/stdlib \
+  --extract-stdlib ./exported-libraries --json
+```
+
+[PlantUML Standard Library, “List of Standard Library”](https://plantuml.com/stdlib)

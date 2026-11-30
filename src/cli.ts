@@ -38,6 +38,7 @@ import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadat
 import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding } from './source-codecs.js';
 import { createSourceDecoder, SourceDecodingError, type SourceDecoder } from './source-decoding.js';
 import { createFileSourceCatalog } from './preprocess/catalog-files.js';
+import { extractLibrarySources } from './cli-source-library.js';
 import { sourceKeywords, sourceLanguage } from './source-language.js';
 
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
@@ -77,6 +78,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick versions [--json]
   inkstick keywords [--json]
   inkstick language [--json]
+  inkstick stdlib [--stdlib-path DIR] [--extract-stdlib DIR] [--charset NAME] [--json]
   inkstick schema [--document-set] [-o schema.json]
   inkstick semantic-xmi-export <model-or-diagrams.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-xmi-import <bundle.json|-> [-o import.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
@@ -322,7 +324,13 @@ async function main(): Promise<void> {
     ['-checkmetadata', '--checkmetadata'], ['-config', '--config'], ['-charset', '--charset'],
     ['--list-keywords', 'keywords'], ['--language', 'language'], ['-language', 'language'],
   ]);
-  const args = argv.map((token, index) => positionalOnly === -1 || index < positionalOnly ? aliases.get(token) ?? token : token);
+  const args = argv.flatMap((token, index) => {
+    if (positionalOnly !== -1 && index >= positionalOnly) return [token];
+    // PlantUML Standard Library documents both compatibility commands.
+    // https://plantuml.com/stdlib
+    if (token === '-extractstdlib') return ['stdlib', '--extract-stdlib', 'stdlib'];
+    return [token === '-stdlib' ? 'stdlib' : aliases.get(token) ?? token];
+  });
   const { values, positionals } = parseArgs({
     args, allowPositionals: true,
     options: {
@@ -334,6 +342,7 @@ async function main(): Promise<void> {
       'include-path': { type: 'string', multiple: true },
       'theme-path': { type: 'string', multiple: true },
       'stdlib-path': { type: 'string', multiple: true },
+      'extract-stdlib': { type: 'string' },
       'include-behavior': { type: 'string' },
       config: { type: 'string', multiple: true },
       font: { type: 'string', multiple: true },
@@ -469,10 +478,30 @@ async function main(): Promise<void> {
     }
     return;
   }
-  if (values.charset !== undefined && !['preprocess', 'compile', 'validate', 'render', 'encode'].includes(command))
+  if (values.charset !== undefined && !['preprocess', 'compile', 'validate', 'render', 'encode', 'stdlib'].includes(command))
     throw new DiagramError([{ severity: 'error', code: 'cli', path: '$',
-      message: '--charset applies to source input: preprocess, compile, validate, render and encode.' }]);
+      message: '--charset applies to source input: preprocess, compile, validate, render, encode and stdlib.' }]);
   const sourceDecoder = values.charset === undefined ? undefined : createSourceDecoder(values.charset);
+  if (command === 'stdlib') {
+    const allowed = ['stdlib-path', 'extract-stdlib', 'charset', 'json', 'overwrite'];
+    if (positionals.length !== 1 || Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
+      throw new Error('stdlib takes --stdlib-path DIR and optional --extract-stdlib DIR, without input files.');
+    const catalog = createFileSourceCatalog({ standardLibraryPaths: values['stdlib-path'], decode: sourceDecoder });
+    const libraries = Object.values(catalog.standardLibraries);
+    const extraction = values['extract-stdlib'] === undefined ? undefined :
+      await extractLibrarySources(catalog, values['extract-stdlib'], (source, file) => writeOutput(source, file, values.overwrite));
+    if (values.json) process.stdout.write(JSON.stringify({ libraries, ...(extraction && { extraction }) }, null, 2) + '\n');
+    else {
+      process.stdout.write(libraries.length
+        ? libraries.map(library => [library.name, library.version && 'Version ' + library.version,
+          library.source && 'Source ' + library.source].filter(Boolean).join('\n')).join('\n\n') + '\n'
+        : 'No installed standard libraries. Use --stdlib-path DIR to supply compatible source modules.\n');
+      if (extraction) process.stderr.write(`Extracted ${extraction.files} source modules → ${extraction.directory}\n`);
+    }
+    return;
+  }
+  if (values['extract-stdlib'] !== undefined) throw new Error('--extract-stdlib applies to stdlib.');
+
   if (values.metadata && values['no-metadata']) throw new Error('Choose --metadata or --no-metadata.');
   const metadata = values['no-metadata'] ? false : values.metadata;
   if (command === 'extract') {
