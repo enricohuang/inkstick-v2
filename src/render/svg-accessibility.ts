@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Diagram } from '../model.js';
 import { graphViewEdgeHidden, projectGraphView } from '../graph-view.js';
+import { graphNoteAttachmentView } from './graph-note-attachment-view.js';
 import { jsonDataText } from '../json-data.js';
 import { richDocumentPlainText } from '../rich-blocks.js';
 import type { RendererName } from './backend.js';
@@ -47,7 +48,7 @@ function defaultDescription(diagram: Diagram): string {
     const tracks = diagram.tracks.map(row => display(row.label ?? row.id));
     return `Timing tracks: ${tracks.join(', ')}; duration ${diagram.duration} ${diagram.unit}.`;
   }
-  const view = projectGraphView(diagram);
+  const view = graphNoteAttachmentView(projectGraphView(diagram));
   const nodes = view.diagram.nodes.filter(node => !view.hidden.has(node.id)).map(node => {
     const label = `${display(node.label ?? node.id)} (${node.kind})`;
     if (node.objectNotation === 'map') {

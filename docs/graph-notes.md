@@ -101,3 +101,20 @@ several targets, each connection is drawn as a separate annotation tether.
 
 Run `npm run examples -- source-graph-note-tethers` for a [source sheet](../examples/source-graph-note-tethers.ink)
 with both forms.
+
+## Positioned attachments
+
+Set `attachment.of` to a node ID or a declared `owner.port` endpoint.
+Use `attachment.position` to put the note on the left, right, top, or
+bottom. The default is right. The renderer derives the dashed leader
+from the attachment. Set `attachment.floating` to keep the position
+and omit the leader. The original graph retains its own relationships.
+
+```js
+intake.note('Retention', 'Keep one copy.', {
+  attachment: { of: 'Request', position: 'left', floating: true },
+});
+```
+
+Run `npm run examples -- positioned-graph-notes` for a
+[port attachment and floating note](../examples/positioned-graph-notes.json).

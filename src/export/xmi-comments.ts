@@ -11,7 +11,7 @@ export function graphCommentBody(model: GraphDiagram, comment: DiagramNode): str
  * the Comment end, and repeated tethers resolve to a single reference.
  * https://www.omg.org/spec/UML/2.5.1/PDF */
 export function graphCommentTethers(model: GraphDiagram, comments: readonly DiagramNode[]): Map<string, Set<string>> {
-  const targets = new Map(comments.map(comment => [comment.id, new Set<string>()]));
+  const targets = new Map(comments.map(comment => [comment.id, new Set(comment.attachment ? [comment.attachment.of] : [])]));
   for (const edge of model.edges) {
     if (edge.kind !== 'annotation' && !(model.type === 'state' && edge.kind === 'view-connection')) continue;
     targets.get(edge.from)?.add(edge.to);

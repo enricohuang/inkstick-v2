@@ -134,6 +134,16 @@ export type QualifiedName = z.infer<typeof QualifiedNameSchema>;
 export const GraphNoteShapeSchema = z.enum(['folded', 'rectangle', 'hexagon', 'callout']);
 export type GraphNoteShape = z.infer<typeof GraphNoteShapeSchema>;
 
+/** UML 2.5.1 §§7.2.4 and 7.8.2.5. A Comment can reference an existing
+ * Element independently of drawing-side and leader visibility choices.
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export const NoteAttachmentSchema = z.strictObject({
+  of: endpoint,
+  position: z.enum(['left', 'right', 'top', 'bottom']).default('right'),
+  floating: z.boolean().default(false),
+}).meta({ id: 'NoteAttachment' });
+export type NoteAttachment = z.infer<typeof NoteAttachmentSchema>;
+
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
@@ -146,6 +156,7 @@ export const NodeSchema = z.strictObject({
   container: z.literal(true).optional(),
   label: text.optional(),
   noteShape: GraphNoteShapeSchema.optional(),
+  attachment: NoteAttachmentSchema.optional(),
   tags: z.array(tagName).min(1).optional(),
   link: HyperlinkSchema.optional(),
   abstract: z.boolean().optional(),

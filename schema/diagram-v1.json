@@ -530,6 +530,9 @@
                   "callout"
                 ]
               },
+              "attachment": {
+                "$ref": "#/$defs/NoteAttachment"
+              },
               "tags": {
                 "minItems": 1,
                 "type": "array",
@@ -10794,6 +10797,33 @@
           "maximum": 3
         }
       },
+      "additionalProperties": false
+    },
+    "NoteAttachment": {
+      "type": "object",
+      "properties": {
+        "of": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)?$"
+        },
+        "position": {
+          "default": "right",
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        "floating": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "of"
+      ],
       "additionalProperties": false
     },
     "Hyperlink": {

@@ -2,6 +2,8 @@ import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
 import { resolveStyle } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
+import { groupGraphNoteUnits, packGraphNoteScope } from './graph-note-units.js';
+import { graphNoteAttachmentView } from './graph-note-attachment-view.js';
 import { placeGraphNotePointers, type NotePointer } from './graph-note-pointers.js';
 import { drawGraphNote, measureGraphNote } from './graph-note-body.js';
 import { beginLayoutPass } from './layout-trace.js';
@@ -104,6 +106,7 @@ export interface PlacedEdge {
   edge: DiagramEdge;
   points: Point[];
   labels: PlacedEdgeLabel[];
+  derived?: 'note-attachment';
 }
 
 export interface PlacedEdgeLabel {
@@ -130,7 +133,7 @@ export interface GraphLayout {
 }
 
 function graphRenderingView(diagram: GraphDiagram): GraphView {
-  return compactNamespaceView(projectGraphView(diagram));
+  return compactNamespaceView(graphNoteAttachmentView(projectGraphView(diagram)));
 }
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
@@ -158,6 +161,8 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
       if (view.hidden.has(`${node.node.id}.${port.id}`)) port.hidden = true;
     }
   }
+  for (const placed of layout.edges) if (placed.edge.id && view.noteAttachmentEdges?.has(placed.edge.id))
+    placed.derived = 'note-attachment';
   fitDescriptionEnds(layout.nodes, layout.edges);
   placeGraphNotePointers(layout, view);
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
@@ -481,8 +486,10 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
       : [{ id: `edge-${index}`, sources, targets, labels }];
   });
   const scoped = hierarchy || graphNodes.some(node => node.ports?.length);
-  const result = await layoutOvalScopes(root, ovalScopes, scoped && measured
-    ? node => layoutMeasuredScopes(node, measured) : layoutUnits);
+  const noteUnits = groupGraphNoteUnits(root, diagram, ids);
+  const result = await layoutOvalScopes(root, ovalScopes, noteUnits.size || scoped && measured
+    ? node => layoutMeasuredScopes(node, noteUnits.size ? scope => packGraphNoteScope(scope, noteUnits, layoutUnits) : layoutUnits)
+    : layoutUnits);
   const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();
   const routes = new Map<string, { edge: ElkExtendedEdge; scope: Point }>();
   const pending = [{ box: result, point: { x: 0, y: 0 }, depth: -1 }];
@@ -491,7 +498,8 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     const absolute = { x: point.x + (box.x ?? 0), y: point.y + (box.y ?? 0) };
     positions.set(box.id, { box, point: absolute, depth });
     for (const edge of box.edges ?? []) routes.set(edge.id, { edge, scope: absolute });
-    for (const child of box.children ?? []) pending.push({ box: child, point: absolute, depth: depth + 1 });
+    const childDepth = noteUnits.has(box.id) ? depth : depth + 1;
+    for (const child of box.children ?? []) pending.push({ box: child, point: absolute, depth: childDepth });
   }
   const nodes: PlacedNode[] = measurements.map((node, index) => {
     const placed = positions.get(`node-${index}`);

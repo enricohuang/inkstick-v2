@@ -276,20 +276,45 @@ export function validateModel(input: unknown): ValidationResult {
     nodes.set(node.id, node);
   }
 
-  const calloutEdges = new Map(diagram.nodes.filter(node => node.noteShape === 'callout')
+  const calloutEdges = new Map(diagram.nodes.filter(node => node.noteShape === 'callout' && !node.attachment)
     .map(node => [node.id, [] as DiagramEdge[]]));
   if (calloutEdges.size) for (const edge of diagram.edges) {
     calloutEdges.get(edge.from)?.push(edge);
     if (edge.to !== edge.from) calloutEdges.get(edge.to)?.push(edge);
   }
   for (const [index, node] of diagram.nodes.entries()) {
+    const attachment = node.attachment;
+    const attachmentPath = 'nodes.' + index + '.attachment';
+    if (attachment) {
+      if (node.kind !== 'note') add('note-attachment', attachmentPath, 'Only a note can declare a note attachment.');
+      const [owner, port] = attachment.of.split('.');
+      const target = nodes.get(owner!);
+      if (!target) add('note-attachment', attachmentPath + '.of',
+        'A note attachment must identify an existing element or declared port.',
+        'Use a stable node ID or a declared owner.port identity.');
+      else if (port && !target.ports.some(entry => entry.id === port)) add('note-port', attachmentPath + '.of',
+        'A port note must identify a declared owner.port endpoint.');
+      const visited = new Set([node.id]);
+      for (let current = target; current?.kind === 'note'; current = nodes.get(current.attachment?.of.split('.', 1)[0] ?? '')) {
+        if (visited.has(current.id)) {
+          add('note-attachment-cycle', attachmentPath + '.of', 'Positioned notes must not form an attachment cycle.',
+            'Use one attachment path back to a whole element.');
+          break;
+        }
+        visited.add(current.id);
+        if (visited.size > 32) {
+          add('note-attachment-depth', attachmentPath + '.of', 'A positioned note chain exceeds 32 levels.');
+          break;
+        }
+      }
+    }
     if (node.noteShape === 'callout') {
       const incident = calloutEdges.get(node.id);
       const link = incident?.length === 1 && incident[0]?.kind === 'annotation' ? incident[0] : undefined;
       const target = link && nodes.get(link.from === node.id ? link.to : link.from);
-      if (!target || target.kind === 'note') add('note-shape', 'nodes.' + index + '.noteShape',
-        'A callout requires one annotation to a whole non-note element.',
-        'Use folded notes for multiple connections or note-to-note paths.');
+      if (attachment ? attachment.floating : !target || target.kind === 'note')
+        add('note-shape', 'nodes.' + index + '.noteShape', 'A callout requires a non-floating attachment or one annotation to a whole non-note element.',
+          'Use folded notes for floating notes, multiple connections or note-to-note paths.');
     }
     if (node.parent === undefined) continue;
     const path = `nodes.${index}.parent`;
@@ -470,6 +495,9 @@ export function validateModel(input: unknown): ValidationResult {
     }
     const source = resolveEndpoint(edge.from, `${path}.from`);
     const target = resolveEndpoint(edge.to, `${path}.to`);
+    if (edge.kind !== 'annotation' && (source?.attachment || target?.attachment))
+      add('note-attachment-flow', path, 'A positioned note can only participate in an annotation connection.',
+        'Connect workflow or relationship ends to their declared elements.');
     for (const [end, owner] of [['from', source], ['to', target]] as const) {
       const field = end === 'from' ? 'fromEntry' : 'toEntry';
       const key = edge[field];

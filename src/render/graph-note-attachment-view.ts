@@ -1,0 +1,54 @@
+import type { DiagramEdge, DiagramNode } from '../model.js';
+import type { GraphView } from '../graph-view.js';
+
+const ownerId = (endpoint: string) => endpoint.split('.', 1)[0]!;
+const pairKey = (from: string, to: string) => from < to ? from + '\0' + to : to + '\0' + from;
+
+/** A leader is a view of the Comment attachment. Keep it in the drawing
+ * projection so structural, executable and canonical data stay stable.
+ * UML 2.5.1 §§7.2.4 and 7.8.2.5 allow the attachment even when its
+ * dashed leader is suppressed.
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function graphNoteAttachmentView(view: GraphView): GraphView {
+  const { diagram, maskedFrames } = view;
+  const candidates = diagram.nodes.filter(node => node.attachment);
+  if (!candidates.length) return view;
+  const hidden = new Set(view.hidden);
+  const removed = new Set<string>();
+  const byId = new Map(diagram.nodes.map(node => [node.id, node]));
+  const endpointExists = (ref: string, target: DiagramNode) =>
+    ref === target.id || target.ports.some(port => ref === target.id + '.' + port.id);
+  for (const note of candidates) {
+    let endpoint = note.attachment?.of;
+    while (endpoint) {
+      const owner = ownerId(endpoint), target = byId.get(owner);
+      if (!target || !endpointExists(endpoint, target)) {
+        removed.add(note.id);
+        break;
+      }
+      if (hidden.has(endpoint) || hidden.has(owner) || maskedFrames.has(owner)) hidden.add(note.id);
+      endpoint = target.attachment?.of;
+    }
+  }
+
+  const visibleNode = (node: DiagramNode) => !removed.has(node.id);
+  const edges = removed.size
+    ? diagram.edges.filter(edge => !removed.has(ownerId(edge.from)) && !removed.has(ownerId(edge.to)))
+    : [...diagram.edges];
+  const usedIds = new Set(edges.flatMap(edge => edge.id ? [edge.id] : []));
+  const explicit = new Set(edges.filter(edge => edge.kind === 'annotation').map(edge => pairKey(edge.from, edge.to)));
+  const noteAttachmentEdges = new Set<string>();
+  for (const note of candidates) {
+    const { of, floating } = note.attachment!;
+    if (floating || diagram.swimlanes?.includes(of) || !visibleNode(note) || explicit.has(pairKey(note.id, of))) continue;
+    let id = '__attachment_' + note.id;
+    for (let suffix = 1; usedIds.has(id); suffix++) id = '__attachment_' + note.id + '_' + suffix;
+    usedIds.add(id);
+    noteAttachmentEdges.add(id);
+    const style: DiagramEdge["style"] = note.style?.color === undefined ? undefined : { color: note.style.color };
+    edges.push({ id, from: note.id, to: of, kind: 'annotation', ...(style && { style }) });
+  }
+  return { ...view, hidden, noteAttachmentEdges, diagram: {
+    ...diagram, nodes: removed.size ? diagram.nodes.filter(visibleNode) : diagram.nodes, edges,
+  } };
+}

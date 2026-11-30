@@ -1,0 +1,13 @@
+{
+  "type": "class",
+  "title": "Intake review",
+  "nodes": [
+    { "id": "Request", "kind": "class", "label": "Customer request", "ports": [{ "id": "receive", "side": "east" }] },
+    { "id": "Dispatch", "kind": "class", "label": "Dispatch record" },
+    { "id": "Entry", "kind": "note", "label": "Review the request on arrival.",
+      "attachment": { "of": "Request.receive", "position": "right" } },
+    { "id": "Policy", "kind": "note", "label": "Keep exactly one log.",
+      "attachment": { "of": "Request", "position": "left", "floating": true } }
+  ],
+  "edges": [{ "id": "records", "from": "Request", "to": "Dispatch", "kind": "directed-association" }]
+}
