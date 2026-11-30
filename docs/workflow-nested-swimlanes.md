@@ -173,3 +173,15 @@ Use `back:`, `line:` and `text:` for their respective colors.
 The first `<<qualifier>>` becomes a presentation class.
 Run `npm run examples -- source-colored-workflow-notes`.
 [Colored note source](../examples/source-colored-workflow-notes.ink) · [PlantUML Activity notes](https://plantuml.com/activity-diagram-beta#f4c6f851b00d5518)
+
+### Reuse a note style
+
+Put note-specific paint and typography in a `note` stylesheet role.
+A nested `.audit` rule selects notes whose first qualifier is
+`<<audit>>`. Inline paint overrides its matching property. Other
+properties, including the measured `MaximumWidth`, keep the role's
+settings. In JSON and builders, use a `note` style rule and select
+a presentation class with `styleClass`.
+
+Run `npm run examples -- source-workflow-note-style`.
+[Reusable note style example](../examples/source-workflow-note-style.ink) · [PlantUML style scopes](https://plantuml.com/style-evolution#7cd6128ffaad52c3)

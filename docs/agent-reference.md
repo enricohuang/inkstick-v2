@@ -1462,7 +1462,7 @@ attachment points to a different scope.
 [External workflow notes](workflow-nested-swimlanes.md#comments-outside-the-lanes) · [Owned workflow notes](workflow-nested-swimlanes.md#comments-owned-by-another-lane-or-partition)
 For compact Activity, place `note left: Caption` or `note right: Caption`
 after an instruction. Use `end note` to close a multiline body.
-[Compact workflow notes](workflow-nested-swimlanes.md#notes-in-compact-activity-and-flowchart) · [Colored note headers](workflow-nested-swimlanes.md#colored-note-headers)
+[Compact workflow notes](workflow-nested-swimlanes.md#notes-in-compact-activity-and-flowchart) · [Colored note headers](workflow-nested-swimlanes.md#colored-note-headers) · [Reusable note style](workflow-nested-swimlanes.md#reuse-a-note-style)
 
 
 In compact Activity or Flowchart, select a lane with `|ops|` and add a caption with `|ops| Operations`.

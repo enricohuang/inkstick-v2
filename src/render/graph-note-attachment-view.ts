@@ -1,6 +1,8 @@
 import type { DiagramEdge, DiagramNode } from '../model.js';
 import { graphViewEdgeHidden, type GraphView } from '../graph-view.js';
 import { externalWorkflowNote } from '../workflow-swimlanes.js';
+import { resolveStyle } from '../styles.js';
+import { nodeStereotypes } from '../stereotypes.js';
 import { selectedMember } from '../members.js';
 import { classifierView, memberEntryVisible } from './classifier-view.js';
 
@@ -13,9 +15,21 @@ const pairKey = (from: string, to: string) => from < to ? from + '\0' + to : to 
  * dashed leader is suppressed.
  * https://www.omg.org/spec/UML/2.5.1/PDF */
 export function graphNoteAttachmentView(view: GraphView): GraphView {
-  const { diagram, maskedFrames } = view;
+  const { maskedFrames } = view;
+  const model = view.diagram;
+  const diagram = model.styleRules?.some(rule => rule.selector.target === 'note') ? {
+    ...model, nodes: model.nodes.map(node => {
+      if (node.kind !== 'note') return node;
+      const style = resolveStyle(model, {
+        target: 'note', kind: 'note', id: node.id,
+        stereotype: node.styleClasses?.slice(0, 1) ?? nodeStereotypes(node),
+        styleClasses: node.styleClasses,
+      }, node.style);
+      return style ? { ...node, style } : node;
+    }),
+  } : model;
   const candidates = diagram.nodes.filter(node => node.attachment);
-  if (!candidates.length) return view;
+  if (!candidates.length) return diagram === model ? view : { ...view, diagram };
   const hidden = new Set(view.hidden);
   const removed = new Set<string>();
   const byId = new Map(diagram.nodes.map(node => [node.id, node]));

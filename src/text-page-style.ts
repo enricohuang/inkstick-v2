@@ -93,6 +93,7 @@ type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 type ArrowWidthDeclaration = { width: number; origin: SourceLocation; families: readonly DiagramType[]; stereotypes?: string[] };
 type SequenceRoleScope = FrameScope & Pick<StyleSelector, 'stereotypePriority'>;
 type SequenceCaptionRole = 'divider' | 'delay';
+type NoteStyleRule = Extract<StyleRule, { selector: { target: 'note' } }>;
 const sequenceCssRoles = ['separator', 'lifeline', 'delay', 'activationbox'] as const;
 type SequenceCssRole = typeof sequenceCssRoles[number];
 type FontProperty = 'fontcolor' | 'fontname' | 'fontstyle' | 'fontsize';
@@ -1557,6 +1558,11 @@ export class TextPageStyles {
       else this.assignSequenceStrokeRole(sequenceRole, field, key, value, origin, valueLocation, selectors);
       return;
     }
+    const noteScope = cssPartScope(scopes, 'note');
+    if (noteScope?.explicit && !this.options.sequence && !this.options.timing) {
+      this.assignGraphNoteCss(noteScope, field, key, value, { ...location, column: declarationColumn }, valueLocation);
+      return;
+    }
     const portScope = cssPartScope(scopes, 'port');
     if (portScope && (this.options.ownedPorts || portScope.explicit)) {
       const origin = { ...location, column: declarationColumn };
@@ -2247,6 +2253,51 @@ export class TextPageStyles {
     if (!parsed) return;
     const generated = this.recordAnnotationText(target, parsed.text, location, valueLocation, family, stereotype);
     if (parsed.overflow) this.overflowingFontSizes.set(location, generated);
+  }
+
+  /** PlantUML style, “Current Working Model” and “Properties that can
+   * be styled”. Qualifiers match the note's presentation identity. Keep
+   * ordered role rules separate from inline ink and from UML stereotypes.
+   * https://plantuml.com/style-evolution#7cd6128ffaad52c3
+   * https://plantuml.com/style-evolution#faebbd3c7bf835b5 */
+  private assignGraphNoteCss(scope: PartCssScope, field: string, name: string, value: string,
+    origin: SourceLocation, valueLocation: SourceLocation): void {
+    if (scope.mixed && !scope.stereotypes?.length) {
+      this.warning('Distinct nested style qualifiers do not select a joint note signature.', origin);
+      return;
+    }
+    let style: NoteStyleRule['style'];
+    if (field === 'maximumwidth') {
+      const { width, warning } = annotationWidth(value);
+      if (warning) this.warning(warning, valueLocation);
+      style = { text: { wrapWidth: width } };
+    } else if (field === 'horizontalalignment') {
+      const { text, warning } = annotationAlignment(value);
+      if (warning) this.warning(warning, valueLocation);
+      style = { text };
+    } else if (fontProperty(field)) {
+      const parsed = this.readTypography(field, value, origin, false);
+      if (!parsed) return;
+      style = { text: parsed.text };
+    } else {
+      const parsed = this.parseFramePaint(field, value, valueLocation);
+      if (!parsed) {
+        if (!this.error) this.warning(`Note style property ${name} has no implemented effect.`, origin);
+        return;
+      }
+      style = parsed.style;
+    }
+    for (const diagram of scope.families ?? [undefined]) {
+      for (const stereotype of scope.stereotypes ?? [undefined]) {
+        const selector: NoteStyleRule['selector'] = {
+          target: 'note', cascade: 'source-order',
+          ...(stereotype && { stereotypePriority: 'first', stereotype }),
+          ...(diagram ? { diagram } : stereotype && field !== 'maximumwidth'
+            ? { excludeKinds: ['initial', 'final', 'choice'] } : {}),
+        };
+        this.recordRoleStyle({ selector, style }, origin, valueLocation);
+      }
+    }
   }
 
   private recordPortText(text: TextStyle, location: SourceLocation, valueLocation: SourceLocation, scope: PartCssScope): void {

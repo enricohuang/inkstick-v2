@@ -504,7 +504,7 @@ const graphTextTargets = ['node-header', 'node-member', 'node-stereotype', 'qual
 const participantStyle = FrameStyleSchema.extend({ text: TextStyleSchema.optional(), minimumWidth: StyleSchema.shape.minimumWidth });
 const sequenceStyleTargets = ['participant', 'participant-stereotype',
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'edge', ...sequenceStyleTargets] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'edge', ...sequenceStyleTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -542,6 +542,7 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: elementStyle }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('node') }),
     style: StyleSchema.pick({ text: true, minimumWidth: true }) }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('note') }), style: StyleSchema }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('participant') }), style: participantStyle }),

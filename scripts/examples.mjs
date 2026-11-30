@@ -216,6 +216,7 @@ const exampleEntries = [
   ['workflow-owned-notes', 'workflow-owned-notes.json'],
   ['source-workflow-notes', 'source-workflow-notes.ink'],
   ['source-colored-workflow-notes', 'source-colored-workflow-notes.ink'],
+  ['source-workflow-note-style', 'source-workflow-note-style.ink'],
   ['standalone-graph-notes', 'standalone-graph-notes.ink'],
   ['source-graph-note-tethers', 'source-graph-note-tethers.ink'],
   ['source-positioned-graph-notes', 'source-positioned-graph-notes.ink'],
