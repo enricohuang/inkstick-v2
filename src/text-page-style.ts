@@ -26,7 +26,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -51,7 +51,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|(?:sequence)?boxpadding|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|(?:sequence)?boxpadding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -859,6 +859,11 @@ export class TextPageStyles {
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
+    if (key.startsWith('box') && key !== 'boxpadding') {
+      this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location,
+        'Use a CSS box selector to set the participant box paint or caption.');
+      return true;
+    }
     if (key === 'sequenceboxpadding') {
       this.warning('SequenceBoxPadding has no native effect.', location, 'Use unqualified skinparam BoxPadding.');
       return true;
@@ -1452,17 +1457,22 @@ export class TextPageStyles {
       return true;
     }
 
+    const cornerRadius = this.readRoundedCorner(raw, at);
+    if (cornerRadius !== undefined) for (const selector of selectors) this.recordNodePaint(selector, { cornerRadius }, at);
+    return true;
+  }
+
+  private readRoundedCorner(raw: string, at: SourceLocation): number | undefined {
     const decimal = raw.replace(/[^0-9.]/g, '');
     const diameter = Number(decimal);
     const hint = 'Use a nonnegative decimal diameter such as 20.';
     if (!Number.isFinite(diameter)) {
       this.error = this.syntax('Corner size needs a finite decimal distance.', at, hint);
-      return true;
+      return;
     }
     if (decimal !== raw) this.warning(
       'This RoundCorner value uses native digit/decimal normalization. Signs, quotes and units are discarded.', at, hint);
-    for (const selector of selectors) this.recordNodePaint(selector, { cornerRadius: diameter / 2 }, at);
-    return true;
+    return diameter / 2;
   }
 
   private assignTerminalPaint(key: string, value: string, origin: SourceLocation, at: SourceLocation, qualifier?: string): void {
@@ -1915,6 +1925,42 @@ export class TextPageStyles {
     return true;
   }
 
+  /** PlantUML “Style (or CSS like style)”, Properties that can be
+   * styled. The box role in v1.2026.8 owns its stroke, typography and
+   * round corner diameter. Spacing comes from BoxPadding. Its optional
+   * inline color supplies a solid fill after the role defaults.
+   * https://plantuml.com/style-evolution
+   * https://plantuml.com/sequence-diagram */
+  private assignSequenceBoxCss(field: string, value: string, family: readonly DiagramType[] | undefined,
+    origin: SourceLocation, valueLocation: SourceLocation): void {
+    let style: Style | undefined;
+    if (fontProperty(field)) {
+      const typography = this.readTypography(field, value, origin, false);
+      if (typography?.overflow) {
+        this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', origin,
+          'Use a font size through 2147483647.');
+        return;
+      }
+      if (typography) style = { text: typography.text };
+    } else if (field === 'horizontalalignment') {
+      const alignment = annotationAlignment(value);
+      if (alignment.warning) this.warning(alignment.warning, origin);
+      style = { text: alignment.text };
+    } else if (field === 'roundcorner') {
+      const cornerRadius = this.readRoundedCorner(value, origin);
+      if (cornerRadius !== undefined) style = { cornerRadius };
+    } else {
+      style = this.parseFramePaint(field, value, origin)?.style;
+      if (!style && !this.error) this.warning(`The box selector has no native ${field} effect.`, origin,
+        'Use box stroke, font or RoundCorner properties, or skinparam BoxPadding for space between groups.');
+    }
+    if (!style) return;
+    for (const diagram of family ?? [undefined]) {
+      this.recordRoleStyle({ selector: { target: 'box', cascade: 'source-order', ...(diagram && { diagram }) }, style },
+        origin, valueLocation);
+    }
+  }
+
   private property(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number,
     stylesheet: number, dark = false): void {
     const property = styleProperty.exec(token);
@@ -1932,12 +1978,8 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
-    if (role === 'box' && field === 'padding') {
-      const before = this.lines[location.line - 1]!.slice(0, declarationColumn - 1);
-      const opening = before.lastIndexOf('{');
-      const column = opening >= 0 && !before.slice(opening + 1).trim() ? opening + 2 : declarationColumn;
-      this.warning('CSS Padding on a participant box has no native effect.', { ...location, column },
-        'Use skinparam BoxPadding to add clearance between boxes.');
+    if (role === 'box' && (!parents.length || family)) {
+      this.assignSequenceBoxCss(field, value, family, { ...location, column: declarationColumn }, valueLocation);
       return;
     }
     if (this.compactSymbolCss(names, field, value, { ...location, column: declarationColumn })) return;

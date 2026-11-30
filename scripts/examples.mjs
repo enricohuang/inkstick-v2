@@ -14,6 +14,7 @@ const exampleEntries = [
   ['sequence-box-outlines', 'sequence-box-outlines.json'],
   ['sequence-box-style-rules', 'sequence-box-style-rules.json'],
   ['sequence-box-source', 'sequence-box-source.ink'],
+  ['sequence-box-style-source', 'sequence-box-style-source.ink'],
   ['sequence-box-padding-source', 'sequence-box-padding-source.ink'],
   ['source-legacy-workflow', 'source-legacy-workflow.ink'],
   ['source-legacy-endpoint-names', 'source-legacy-endpoint-names.ink'],

@@ -121,3 +121,14 @@ npm run examples -- sequence-box-style-rules
 ```
 
 [Shared box paint with an inline override](../examples/sequence-box-style-rules.json) · [PlantUML Style, Current Working Model](https://plantuml.com/style-evolution)
+
+In compact source, use a `box` selector in a stylesheet to set the
+outline and caption for the participant boxes. The sample uses
+`RoundCorner 24` to set a 12-unit radius, `LineStyle 4-2` for a dash
+and gap, and an inline color on the `box` command for the solid fill.
+
+```sh
+npm run examples -- sequence-box-style-source
+```
+
+[Compact box outline and caption styles](../examples/sequence-box-style-source.ink) · [PlantUML Style, Properties that can be styled](https://plantuml.com/style-evolution)
