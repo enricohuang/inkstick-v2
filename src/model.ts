@@ -522,7 +522,7 @@ const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
 const graphTextTargets = ['node-header', 'node-member', 'node-stereotype', 'qualifier'] as const;
 const participantStyle = FrameStyleSchema.extend({ text: TextStyleSchema.optional(), minimumWidth: StyleSchema.shape.minimumWidth });
-const sequenceStyleTargets = ['participant', 'participant-stereotype',
+const sequenceStyleTargets = ['participant', 'participant-stereotype', 'box',
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
 export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'edge', ...sequenceStyleTargets] as const;
 const styleSelectorFields = z.strictObject({
@@ -583,7 +583,7 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['divider', 'delay', 'execution']) }), style: StyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['box', 'divider', 'delay', 'execution']) }), style: StyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('duration') }), style: sequenceDurationStyle }),
 ]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;

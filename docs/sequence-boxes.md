@@ -107,3 +107,17 @@ npm run examples -- sequence-box-outlines
 ```
 
 [Rounded service and beveled compartment](../examples/sequence-box-outlines.json)
+
+## Share box appearance rules
+
+A style rule with `"target": "box"` supplies the same defaults to
+all matching participant boxes. An optional `"diagram": "sequence"`
+keeps the rule scoped to Sequence drawings. Each box's inline
+style takes precedence. Use its inline style to distinguish an
+individual box by appearance.
+
+```sh
+npm run examples -- sequence-box-style-rules
+```
+
+[Shared box paint with an inline override](../examples/sequence-box-style-rules.json) · [PlantUML Style, Current Working Model](https://plantuml.com/style-evolution)

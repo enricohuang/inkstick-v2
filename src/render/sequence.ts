@@ -24,7 +24,7 @@ import { measureSequenceCaption, sequenceMessageCaptionPlacement, sequenceMessag
 import { drawSequenceDuration, measureSequenceDurations, placeSequenceDurations, type DurationAnnotation } from './sequence-durations.js';
 import { drawSequenceArrow, sequenceArrowEnds } from './sequence-arrows.js';
 import { drawMainframe, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
-import { sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceMessages, styleSequenceParticipant } from './sequence-style-rules.js';
+import { sequenceBoxDefaults, sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceMessages, styleSequenceParticipant } from './sequence-style-rules.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { mergeStyles } from '../style-merge.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
@@ -458,7 +458,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   const heading = diagram.mainframe && measureMainframeHeading(diagram.mainframe.label, Math.max(40, width - 64), text);
   const frame = heading && { ...heading, x: 16, y: 16, width: outerWidth - 32, height: 0, labelLines: heading.lines };
   const frameInset = headerInset(frame);
-  const boxes = measureSequenceBoxes(boxScopes, lifelines, firstHeaderY + frameInset - 16, text);
+  const boxStyle = boxScopes.length ? sequenceBoxDefaults(rules) : undefined;
+  const boxes = measureSequenceBoxes(boxScopes, lifelines, firstHeaderY + frameInset - 16, text, boxStyle);
   const headerOffset = frameInset + boxes.clearance;
   for (const line of lifelines) {
     line.headerY += headerOffset;

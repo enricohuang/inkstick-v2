@@ -71,6 +71,15 @@ export function styleSequenceMessages(diagram: SequenceDiagram, rules: readonly 
   return { ...diagram, events: project(diagram.events) };
 }
 
+/** PlantUML “Style (or CSS like style)”, Current Working Model.
+ * The participant box is its own style subject. Its member IDs and
+ * caption belong to the group layout and supply no selector identity.
+ * https://plantuml.com/style-evolution */
+export function sequenceBoxDefaults(rules: readonly StyleRule[]): Style | undefined {
+  const selected = matchingStyleRules(rules, {}).filter(({ selector }) => selector.target === 'box' || selector.target === 'element');
+  return mergeStyles(selected.map(rule => rule.style));
+}
+
 export function sequenceDelayCaptionStyle(rules: readonly StyleRule[]): TextStyle | undefined {
   const readable = matchingStyleRules(rules, {}).filter(({ selector }) => selector.target === 'element' || selector.target === 'delay');
   return mergeStyles(readable.map(rule => rule.style))?.text;

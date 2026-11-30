@@ -1,4 +1,5 @@
 import type { SequenceDiagram, Style } from '../model.js';
+import { mergeStyles } from '../style-merge.js';
 import type { DrawingSurface } from './canvas.js';
 import { shadowDistance, type ShadowSilhouette } from './compact-shadow.js';
 import { boxCorners, cornerBoxPath, type BoxCorners } from './corners.js';
@@ -52,7 +53,8 @@ export function sequenceBoxScopes(boxes: SequenceDiagram['boxes'], lifelines: re
   }));
 }
 
-export function measureSequenceBoxes(scopes: readonly BoxScope[], lifelines: readonly Lifeline[], top: number, text: TextMetrics) {
+export function measureSequenceBoxes(scopes: readonly BoxScope[], lifelines: readonly Lifeline[], top: number,
+  text: TextMetrics, defaults?: Style) {
   const byId = new Map(lifelines.map(line => [line.participant.id, line]));
   const depth = Math.max(0, ...scopes.map(scope => scope.ancestors.length));
   const measured = scopes.map(scope => {
@@ -60,7 +62,8 @@ export function measureSequenceBoxes(scopes: readonly BoxScope[], lifelines: rea
     const padding = 20 + (depth - scope.ancestors.length) * 10;
     const left = Math.min(...members.map(line => line.x - line.width / 2)) - padding;
     const right = Math.max(...members.map(line => line.x + line.width / 2)) + padding;
-    const { label, style } = scope.definition;
+    const { label } = scope.definition;
+    const style = defaults ? mergeStyles([defaults, scope.definition.style]) : scope.definition.style;
     const captionRows = label ? measureSequenceCaption(label, right - left - 24, text, captionSize, style?.text) : [];
     const header = Math.max(24, captionRowsHeight(captionRows) + 12);
     return { scope, left, width: right - left, style, captionRows, header };

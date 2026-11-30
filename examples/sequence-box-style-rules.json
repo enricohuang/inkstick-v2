@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Route a sealed parcel",
+  "participants": [
+    { "id": "Desk", "label": "Parcel intake" },
+    { "id": "Locker", "label": "Secure locker" },
+    { "id": "Audit", "label": "Audit archive" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "box", "diagram": "sequence" },
+      "style": { "color": "teal", "background": "lightblue", "fill": "solid", "cornerRadius": 16,
+        "shadow": 6, "text": { "color": "darkslategray", "size": 17 } } }
+  ],
+  "boxes": [
+    { "label": "Parcel service", "participants": ["Desk", "Locker"] },
+    { "label": "Secure pickup", "participants": ["Locker"],
+      "style": { "background": "ivory", "shadow": 0, "text": { "bold": true } } }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Locker", "label": "Check parcel seal" },
+    { "type": "message", "from": "Locker", "to": "Audit", "label": "Record pickup" }
+  ]
+}
