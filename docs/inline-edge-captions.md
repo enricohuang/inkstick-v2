@@ -25,6 +25,11 @@ precedence over its `DefaultFont` counterpart on an inline caption.
 Run `npm run examples -- source-inline-caption-fonts` to see the
 [inline and adjacent typography](../examples/source-inline-caption-fonts.ink).
 
+Compact CSS root and arrow fonts apply to adjacent captions. Use the
+legacy skin parameters above to style inline captions in compact source.
+Run `npm run examples -- source-state-caption-css` to render a
+[sheet with all three font scopes](../examples/source-state-caption-css.ink).
+
 ## Canonical JSON and builders
 
 Set `labelPlacement: "node"` to place a measured caption on the

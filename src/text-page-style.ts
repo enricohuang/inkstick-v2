@@ -1441,16 +1441,24 @@ export class TextPageStyles {
       this.warning(`Style selector ${scopes.join(' ').replaceAll('"', '')} has no implemented effect.`, { ...location, column: declarationColumn });
       return;
     }
-    // The compact CSS FontName declaration starts immediately after its
-    // delimiter. Retain its span even when the name token is indented.
-    const declaration = field === 'fontname' ? { ...location, column: declarationColumn } : location;
-    const body = field === 'fontname' ? graphCssFontScope(scopes, diagramScopes) : undefined;
-    if (body) {
-      const font = this.readFontName(value, declaration);
-      if (font !== undefined) {
-        if (body.metadataDefaults) this.recordAnnotationText('root', { font }, declaration, valueLocation, body.family);
-        this.recordGraphText(graphCssTextRules({ font }, body), declaration, valueLocation);
+    // PlantUML State “Edge Label Style” consumes skin typography for
+    // node captions. CSS body fonts still reach State rows and adjacent
+    // labels. Preserve the declaration origin separately from its value.
+    // https://plantuml.com/state-diagram
+    // https://plantuml.com/style-evolution
+    const stateBodyFont = this.options.state && (role === 'root' || role === 'element') && fontProperty(field);
+    const declaration = field === 'fontname' || stateBodyFont ? { ...location, column: declarationColumn } : location;
+    const body = field === 'fontname' || stateBodyFont ? graphCssFontScope(scopes, diagramScopes) : undefined;
+    if (body && fontProperty(field)) {
+      const parsed = this.readTypography(field, value, declaration, false);
+      if (!parsed) return;
+      const metadata = body.metadataDefaults ? this.recordAnnotationText('root', parsed.text, declaration, valueLocation, body.family) : [];
+      const rules = graphCssTextRules(parsed.text, body);
+      if (this.options.state) for (const { selector } of rules) {
+        if (selector.target === 'edge') selector.labelPlacement = 'adjacent';
       }
+      this.recordGraphText(rules, declaration, valueLocation);
+      if (parsed.overflow) this.overflowingFontSizes.set(declaration, [...metadata, ...rules]);
       return;
     }
     if (hyperlinkDecorationProperty(field)) {
@@ -1779,7 +1787,8 @@ export class TextPageStyles {
         : field === 'hyperlinkcolor' ? { text: this.readHyperlinkText(value, origin, 'css') }
         : this.readTypography(field, value, origin, false);
       if (!typography?.text) return;
-      if ('overflow' in typography && typography.overflow) {
+      const overflow = 'overflow' in typography && typography.overflow;
+      if (overflow && !this.options.state) {
         this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', origin,
           'Use digits whose concatenated value is at most 2147483647; signs, decimal points and units are removed before this check.');
         return;
@@ -1788,10 +1797,12 @@ export class TextPageStyles {
         this.warning('This FontStyle value uses native plain fallback or numeric weight clamping. Use bold, italic, plain or an integer weight from 100 through 900; combined role words are plain.',
           origin, 'Use role FontStyle bold, italic, plain or an integer weight from 100 through 900.');
       const style = { text: typography.text };
+      const edgeRules: StyleRule[] = [];
       for (const scope of scopes) {
-        this.recordRoleStyle({ selector: { target: 'edge', labelPlacement: 'adjacent', ...scope }, style }, origin, origin);
+        edgeRules.push(this.recordRoleStyle({ selector: { target: 'edge', labelPlacement: 'adjacent', ...scope }, style }, origin, origin));
         this.recordRoleStyle({ selector: { target: 'message', ...scope }, style }, origin, origin);
       }
+      if (overflow) this.overflowingFontSizes.set(origin, edgeRules);
       return;
     }
     if (field === 'headcolor') {
@@ -2255,7 +2266,7 @@ export class TextPageStyles {
           labelPlacement: edge.labelPlacement, stereotypes: edge.styleClasses, styleClasses: edge.styleClasses }).at(-1));
       }
     }
-    if (this.descriptionFontRules.size && this.graphNodes) {
+    if ((this.descriptionFontRules.size || type === 'state') && this.graphNodes) {
       const candidates = this.fontSizeRules(type);
       for (const node of this.graphNodes) {
         const stereotypes = nodeStereotypes(node);

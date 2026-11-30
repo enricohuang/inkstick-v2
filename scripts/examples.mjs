@@ -153,6 +153,7 @@ const exampleEntries = [
   ['source-inline-state-captions', 'source-inline-state-captions.ink'],
   ['styled-inline-edge-captions', 'styled-inline-edge-captions.json'],
   ['source-inline-caption-fonts', 'source-inline-caption-fonts.ink'],
+  ['source-state-caption-css', 'source-state-caption-css.ink'],
   ['canonical-graph-rank-constraints', 'canonical-graph-rank-constraints.json'],
   ['source-graph-rank-constraints', 'source-graph-rank-constraints.ink'],
   ['unranked-relationship-attachments', 'unranked-relationship-attachments.json'],

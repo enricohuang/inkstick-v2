@@ -268,7 +268,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     const classifier = classifierBlockKinds.has(node.kind);
     const useCase = node.kind === 'actor' || node.kind === 'usecase';
     const captionLimit = useCase || node.classifierNotation || node.objectNotation === 'map' ? 330 : 340;
-    const styles = (classifier || useCase || isDescriptionNode(node)) && !text.terminal
+    const styles = (classifier || useCase || node.kind === 'state' || isDescriptionNode(node)) && !text.terminal
       ? classifierTextStyles(node, diagramRules) : undefined;
     const nameText = styles?.['node-header'];
     const stereotypeText = styles?.['node-stereotype'];
