@@ -495,6 +495,10 @@ export function validateModel(input: unknown): ValidationResult {
       add('guard-display-owner', `${path}.guardDisplay`, 'Guard display requires a guard on the same relationship.',
         'Keep an ordinary caption in label; use guardDisplay only to present an existing guard.');
     }
+    if ((edge.sourceDecoration || edge.targetDecoration) && (diagram.type !== 'state' || edge.kind !== 'transition')) {
+      add('transition-decoration-owner', path, 'Circle and circled-cross adornments require a State transition.',
+        'Keep transition kind and logical vertices; structural association ends use endNotation.');
+    }
     const noteAnnotation = edge.kind === 'annotation' && [edge.from, edge.to].some(endpoint =>
       nodes.get(endpoint.split('.', 1)[0]!)?.kind === 'note');
     if (edge.endNotation !== undefined) {

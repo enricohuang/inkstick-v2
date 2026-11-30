@@ -1,0 +1,29 @@
+{
+  "type": "state",
+  "direction": "right",
+  "nodes": [
+    { "id": "Prepared", "kind": "state" },
+    { "id": "Review", "kind": "state" },
+    { "id": "Archived", "kind": "state" }
+  ],
+  "edges": [
+    {
+      "id": "Submit",
+      "from": "Prepared",
+      "to": "Review",
+      "kind": "transition",
+      "trigger": "submit",
+      "sourceDecoration": "circled-cross",
+      "targetDecoration": "circle",
+      "style": { "color": "navy", "headColor": "teal" }
+    },
+    {
+      "id": "Accept",
+      "from": "Review",
+      "to": "Archived",
+      "kind": "transition",
+      "trigger": "accept",
+      "targetDecoration": "circle"
+    }
+  ]
+}

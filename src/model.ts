@@ -293,6 +293,9 @@ export const EdgeSchema = z.strictObject({
   sequence: text.optional(),
   trigger: text.optional(),
   effect: text.optional(),
+  /** Transition adornments preserve both logical State endpoints. */
+  sourceDecoration: z.enum(['circle', 'circled-cross']).optional(),
+  targetDecoration: z.enum(['circle', 'circled-cross']).optional(),
   /** Orthogonal History selection keeps the canonical State endpoint. */
   sourceHistory: z.enum(['shallow', 'deep']).optional(),
   targetHistory: z.enum(['shallow', 'deep']).optional(),

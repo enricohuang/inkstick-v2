@@ -64,6 +64,7 @@ import { placeParallelGraphInk } from './parallel-arrow-layout.js';
 import { expandGraphEdgeLengths, graphRankPadding } from './graph-edge-lengths.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
+import { paintTransitionDecorations } from './transition-decorations.js';
 import { projectStateHistory } from './state-history-view.js';
 import { placeStateRegions, type RegionSeparator } from './state-regions.js';
 import { drawStateStencil, fitStateStencilEnds, measureStateStencil } from './state-display-stencils.js';
@@ -757,7 +758,12 @@ export function paintGraph(
             dashed, pen, inheritanceGroup.end === 'source' ? 'none' : source, false, radii);
           return;
         }
-        const route = adornments ? ownershipDotRoute(edge, points) : points;
+        const terminalRoute = adornments ? ownershipDotRoute(edge, points) : points;
+        // A transition has one mark at each logical end. Trim the
+        // shared route before offsetting any parallel painted shafts.
+        const route = edge.sourceDecoration || edge.targetDecoration
+          ? paintTransitionDecorations(canvas, edge, terminalRoute, key, pen, pageBackground)
+          : terminalRoute;
         const routeRadii = cornerRadii && (route === points ? cornerRadii : route.map(point =>
           cornerRadii[points.findIndex(original => original.x === point.x && original.y === point.y)] ?? 0));
         const drawSegment = (segment: Point[], style: ArrowShaft | undefined, mark: string, first: boolean, last: boolean,

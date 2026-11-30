@@ -1407,6 +1407,20 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "sourceDecoration": {
+                "type": "string",
+                "enum": [
+                  "circle",
+                  "circled-cross"
+                ]
+              },
+              "targetDecoration": {
+                "type": "string",
+                "enum": [
+                  "circle",
+                  "circled-cross"
+                ]
+              },
               "sourceHistory": {
                 "type": "string",
                 "enum": [
