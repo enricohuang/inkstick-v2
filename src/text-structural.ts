@@ -196,8 +196,14 @@ function structuralDeclaration(value: string, linked = false) {
   const kind = match[2]!.toLowerCase();
   const metadata = readDeclarationTags(value, match[0].length);
   if (metadata.issue) return { issue: metadata.issue };
-  const labels = sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype'].includes(kind)
-    ? readClassifierLabels(metadata.text, match[0].length, kind === 'object') : undefined;
+  // Deployment and Sequence share these stencil words. Recognize a
+  // stereotype during family detection so it cannot hide a declaration
+  // from the Description reader. Entity keeps its Class member grammar.
+  // PlantUML Deployment “Appendix: Test of stereotype with style on all element”.
+  // https://plantuml.com/deployment-diagram
+  const stencil = isSequenceStencil(boxStencilName(kind));
+  const labels = stencil || sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype'].includes(kind)
+    ? readClassifierLabels(metadata.text, match[0].length, kind === 'object' || stencil && kind !== 'entity') : undefined;
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? match[0].length;
   const suffix = metadata.text.slice(end).trimStart();
@@ -804,7 +810,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    const extendedNames = extendedEndpoints || classRows && value.includes('::');
+    const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') || classRows && value.includes('::');
     let connection = readStructuralConnection(value, extendedNames);
     let relationshipUrl: { link: Hyperlink; at: SourceLocation } | undefined;
     if (!connection) {
@@ -1188,11 +1194,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
 
     const visualScopeReader = type === 'class' || type === 'object' || type === 'package' && !hasHeader;
-    const useCase = visualScopeReader || type === 'use-case' || peopleContours ? readUseCaseDeclaration(value) : undefined;
+    const useCase = visualScopeReader || descriptionDiagram ? readUseCaseDeclaration(value) : undefined;
+    const typedDescriptionActor = type === 'deployment' && useCase?.kind === 'actor';
     const requireMixing = () => fail('Mixed classifiers/objects and description/state elements require allowmixing.',
       'Add allowmixing or allow_mixing before the first description/state declaration.');
     if (visualScopeReader && (useCase?.kind === 'usecase' || useCase?.businessOffset !== undefined)) return requireMixing();
-    if (useCase && (type === 'use-case' || peopleContours) && !(peopleContours && useCase.kind === 'system')) {
+    if (useCase && (type === 'use-case' || peopleContours || typedDescriptionActor) &&
+        !(peopleContours && useCase.kind === 'system')) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
       const stencil = peopleContours && useCase.kind !== 'system'
         ? useCaseDescriptionShape(useCase.kind, useCase.businessOffset !== undefined) : undefined;
@@ -1220,6 +1228,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (stencil) {
         node.descriptionShape = stencil;
         sourceMap[key + '.descriptionShape'] = { ...location, column: location.column + (useCase.businessOffset ?? 0) };
+      }
+      if (useCase.stereotype) {
+        node.stereotype = useCase.stereotype.label;
+        sourceMap[key + '.stereotype'] = { ...location, column: location.column + useCase.stereotype.offset };
       }
       if (caption !== undefined || stencil && useCase.keyword) {
         const at = { ...location, column: location.column + useCase.offset };
@@ -1474,6 +1486,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         const node = nodes[index]!;
         classifierLabels.set(node, { labels, location });
         applyClassifierLabels(node, index, labels, location, sourceMap);
+        if (stencil && isSequenceStencil(stencil) && node.stereotype !== undefined && labels.firstContent !== undefined)
+          sourceMap[`nodes.${index}.stereotype`] = { ...location, column: location.column + labels.firstContent };
       }
       continue;
     }

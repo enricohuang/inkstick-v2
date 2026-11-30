@@ -185,6 +185,7 @@ const exampleEntries = [
   ['use-case-caption-metrics', 'use-case-caption-metrics.json'],
   ['collections-description-stencil', 'collections-description-stencil.json'],
   ['people-robustness-description-source', 'people-robustness-description-source.ink'],
+  ['source-description-stereotypes', 'source-description-stereotypes.ink'],
   ['classifier-notations', 'classifier-notations.json'],
   ['entity-classifier-source', 'entity-classifier-source.ink'],
   ['classifier-notation-source', 'classifier-notation-source.ink'],

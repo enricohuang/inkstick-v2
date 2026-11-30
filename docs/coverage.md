@@ -218,6 +218,8 @@ show passive Description icons, circle reception and exterior captions.
 shows paired faces and a graphical connection below the heading area.
 [People and robustness source](../examples/people-robustness-description-source.ink)
 shows the native stencils and typed Package scope with graphical links.
+[Description stereotype source](../examples/source-description-stereotypes.ink)
+shows native qualifiers, a reverse alias and a quoted relationship endpoint.
 [Classifier notations](../examples/classifier-notations.json)
 show canonical Entity, Protocol and Record boxes with derived and authored spots.
 [Entity classifier source](../examples/entity-classifier-source.ink)

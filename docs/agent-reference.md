@@ -428,6 +428,12 @@ these stencils alongside structural Description elements. In Sequence source,
 Run `npm run examples -- people-robustness-description-source`.
 [Native stencil example](../examples/people-robustness-description-source.ink) · [PlantUML Deployment](https://plantuml.com/deployment-diagram) · [PlantUML Sequence participants](https://plantuml.com/sequence-diagram#declaring-participant)
 
+Add `<<role>>` after the name or alias to label an Actor, Boundary, Control,
+Entity, Database or Queue in a compact Deployment view. A quoted name
+without an alias stays available as a quoted relationship endpoint.
+Run `npm run examples -- source-description-stereotypes`.
+[Return authorization example](../examples/source-description-stereotypes.ink) · [PlantUML Deployment stereotypes](https://plantuml.com/deployment-diagram)
+
 For a language-specific classifier box, set `classifierNotation` or use
 `diagram('class').classifier('protocol', id)`. Annotation and Protocol
 use Interface identity. Entity, Exception, Record, Dataclass, Struct,
