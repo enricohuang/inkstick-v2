@@ -1246,6 +1246,8 @@ In classic branches, each `else` starts from its decision. Use a named
 action as a shared continuation and connect it explicitly from each arm.
 Use `partition "Name" {` and `}` to group classic endpoints. A later
 reference keeps the endpoint in its first scope.
+For classic attached notes, use `note left/right/top/bottom` and a
+colon caption or physical rows ending with `end note`.
 [Classic Activity source](legacy-activity-source.md)
 
 

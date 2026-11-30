@@ -1,5 +1,5 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { Direction, GraphInput } from './model.js';
+import type { BackgroundPaint, Direction, GraphInput } from './model.js';
 import { PaintError, parseBackgroundPaint } from './paint.js';
 import { mapInlineDisplayOrigins, matchDisplaySyntax, readInlineDisplay } from './text-display.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
@@ -10,6 +10,7 @@ import { structuralArrowWithDirection } from './text-qualified-association.js';
 import { lateralHint } from './text-sheet-direction.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-edition.js';
+import { classicWorkflowNoteWord, readClassicWorkflowNote, workflowNoteCloser } from './text-workflow-notes.js';
 
 type WorkflowNode = GraphInput['nodes'][number];
 type Family = 'activity' | 'flowchart';
@@ -201,7 +202,7 @@ export function legacyWorkflowFamily(lines: readonly string[]): Family | undefin
       declared = true;
       continue;
     }
-    if (partitionStart.test(value) || value === '}') continue;
+    if (partitionStart.test(value) || classicWorkflowNoteWord.test(value) || workflowNoteCloser.test(value) || value === '}') continue;
     if (boundary.test(value) || synchronization.test(value)) return family;
     if (branchStart.test(value)) {
       const caption = value.slice(2).trimStart();
@@ -260,6 +261,17 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   const where = (at: SourceLocation, offset: number) => ({ ...at, column: at.column + offset });
   const fail = (location: SourceLocation, message: string, hint: string, code = 'text-syntax'): TextCompilation =>
     ({ ok: false, diagnostics: [...diagnostics, withSourceContext({ severity: 'error', code, path: '$', location, message, hint }, lines)], sourceMap });
+
+  function literalBackground(value: string, at: SourceLocation): BackgroundPaint | TextCompilation {
+    const hint = 'Use a CSS color or a two-stop gradient after #.';
+    try {
+      return parseBackgroundPaint(value, true) ??
+        fail(at, 'Unknown classic background color.', hint, 'text-unsupported');
+    } catch (error) {
+      if (!(error instanceof PaintError)) throw error;
+      return fail(where(at, error.offset), error.message, hint, error.unsupported ? 'text-unsupported' : 'text-syntax');
+    }
+  }
 
   function allocateId(): string {
     let id: string;
@@ -397,16 +409,10 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       }
       if (header.paint) {
         const colorAt = where(at, header.paint.offset);
-        const hint = 'Use a CSS color or a two-stop gradient after #.';
-        try {
-          const background = parseBackgroundPaint(header.paint.text, true);
-          if (!background) return fail(colorAt, 'Unknown classic partition background.', hint, 'text-unsupported');
-          record.node.style = { background, fill: 'solid' };
-          sourceMap[`nodes.${record.index}.style.background`] = colorAt;
-        } catch (error) {
-          if (!(error instanceof PaintError)) throw error;
-          return fail(where(colorAt, error.offset), error.message, hint, error.unsupported ? 'text-unsupported' : 'text-syntax');
-        }
+        const background = literalBackground(header.paint.text, colorAt);
+        if (typeof background !== 'string' && 'ok' in background) return background;
+        record.node.style = { background, fill: 'solid' };
+        sourceMap[`nodes.${record.index}.style.background`] = colorAt;
       }
       scopes.push({ id: record.node.id, at });
       continue;
@@ -417,6 +423,34 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       continue;
     }
 
+    if (classicWorkflowNoteWord.test(value)) {
+      const note = readClassicWorkflowNote(lines, index, value, at);
+      if ('severity' in note) return { ok: false, diagnostics: [...diagnostics, note], sourceMap };
+      // OMG UML 2.5.1 §7.2.3.2 gives a Comment an annotatedElement.
+      // In classic Activity that element is the current endpoint.
+      // A note before any transition selects the shared initial node.
+      // The comment itself leaves the transition cursor at that node.
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      current ??= identify({ text: '(*)', label: '', offset: 0 }, 'source', at);
+      const parent = scopes.at(-1)?.id;
+      const path = `nodes.${nodes.length}`;
+      const node: WorkflowNode = { id: allocateId(), kind: 'note', label: note.caption,
+        attachment: { of: current, position: note.side, floating: false }, ...(parent && { parent }) };
+      sourceMap[path] = at;
+      const rows = note.rows.flatMap(display => display.rows);
+      const columns = note.rows.flatMap(display => display.columns);
+      mapInlineDisplayOrigins(sourceMap, path + '.label', { text: note.caption, location: rows[0] ?? at, rows, columns });
+      if (note.paint) {
+        const colorAt = where(at, note.paint.offset);
+        const background = literalBackground(note.paint.value, colorAt);
+        if (typeof background !== 'string' && 'ok' in background) return background;
+        node.style = { background, fill: 'solid' };
+        sourceMap[path + '.style.background'] = colorAt;
+      }
+      nodes.push(node);
+      index = note.end;
+      continue;
+    }
     if (/^else$/i.test(value)) {
       const branch = branches.at(-1);
       if (!branch) return fail(at, 'else has no open classic branch.', 'Open a branch with if "Condition" then.');

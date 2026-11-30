@@ -99,3 +99,18 @@ swimlanes.
 
 Run `npm run examples -- source-legacy-partitions`.
 [Parcel-return partitions](../examples/source-legacy-partitions.ink) · [PlantUML legacy Activity partition](https://plantuml.com/activity-diagram-legacy#3349300356cb3141) · [OMG UML 2.5.1 §15.6.4.1, ActivityPartitions](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Attached notes
+
+Use `note left`, `note right`, `note top` or `note bottom`.
+Put an inline caption after a colon or write the body on subsequent
+physical rows and close with `end note`. An optional color between
+the side and the caption or body applies to the note.
+
+Each note attaches to the current endpoint. A note before the first
+transition attaches to the shared initial vertex. A note after a final
+receiver attaches there. The next leading arrow still uses the same
+receiver. A partition containing the note supplies its owner.
+
+Run `npm run examples -- source-legacy-notes`.
+[Parcel inspection comments](../examples/source-legacy-notes.ink) · [PlantUML legacy Activity notes](https://plantuml.com/activity-diagram-legacy#f4c6f851b00d5518) · [OMG UML 2.5.1 §7.2.3.2, Comments](https://www.omg.org/spec/UML/2.5.1/PDF)

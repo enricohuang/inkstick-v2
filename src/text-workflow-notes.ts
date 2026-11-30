@@ -1,10 +1,12 @@
 import { colorHex } from './colors.js';
 import type { Diagnostic, SourceLocation } from './diagnostics.js';
 import { withSourceContext } from './diagnostics.js';
-import type { Style } from './model.js';
+import type { NoteAttachment, Style } from './model.js';
 import { PaintError, parseBackgroundPaint } from './paint.js';
 import { readDisplayBody, readInlineDisplay, type InlineDisplay } from './text-display.js';
 
+export const classicWorkflowNoteWord = /^note(?=\s|$)/i;
+const classicNoteHeader = /^note\s+(left|right|top|bottom)(?:\s+(#[^\s:]+))?(?:\s*(:))?/di;
 const noteLead = /^(floating\s+)?note(?=\s|:|$)/i;
 const sideWord = /^(left|right|top|bottom)(?=\s|:|$)/i;
 const color = String.raw`[a-z0-9]+(?:[-|/\\][a-z0-9]+)?`;
@@ -162,6 +164,46 @@ function notePresentation(heading: Heading, inline: boolean, at: (offset: number
   return { ...result, style, origins };
 }
 
+function readWorkflowNoteCaption(
+  lines: readonly string[], index: number, value: string, at: SourceLocation, inlineOffset?: number,
+) {
+  if (inlineOffset !== undefined) {
+    const raw = value.slice(inlineOffset), caption = raw.trimStart();
+    const location = { ...at, column: at.column + inlineOffset + raw.length - caption.length };
+    const display = readInlineDisplay(caption, location, false, 'note-inline');
+    return { end: index, caption: display.text, rows: [display] };
+  }
+  const body: { raw: string; line: number }[] = [];
+  for (let end = index + 1; end < lines.length; end++) {
+    const raw = lines[end]!;
+    if (workflowNoteCloser.test(raw.trim())) {
+      const rows = readDisplayBody(body, 'note-body');
+      return { end, caption: rows.map(row => row.text).join('\n'), rows };
+    }
+    if (/^@enduml$/i.test(raw.trim())) break;
+    body.push({ raw, line: end + 1 });
+  }
+}
+
+/** PlantUML legacy Activity “Notes” gives four physical sides. Its
+ * caption starts after the side and optional literal background.
+ * https://plantuml.com/activity-diagram-legacy#f4c6f851b00d5518 */
+export function readClassicWorkflowNote(lines: readonly string[], index: number, value: string, at: SourceLocation) {
+  const header = classicNoteHeader.exec(value);
+  if (!header || (!header[3] && header[0].length !== value.length)) return withSourceContext({
+    severity: 'error', code: 'text-unsupported', path: '$', location: at,
+    message: 'This classic Activity note form is outside the supported syntax.',
+    hint: 'Use note left, right, top or bottom and add a colon or a body closed by end note.',
+  }, lines);
+  const text = readWorkflowNoteCaption(lines, index, value, at, header[3] ? header[0].length : undefined);
+  if (!text) return withSourceContext({
+    severity: 'error', code: 'text-syntax', path: '$', location: at,
+    message: 'Unclosed Activity note.', hint: 'Close the note with end note.',
+  }, lines);
+  const paint = header[2] ? { value: header[2], offset: header.indices![2]![0] } : undefined;
+  return { ...text, side: header[1]!.toLowerCase() as NoteAttachment['position'], paint };
+}
+
 export function readWorkflowNote(
   lines: readonly string[], index: number, value: string, at: SourceLocation,
 ): WorkflowNote | Diagnostic | undefined {
@@ -177,20 +219,7 @@ export function readWorkflowNote(
     hint: 'Write note left: Caption, or put the body on following lines and close with end note.' });
   const presentation = notePresentation(heading, inline, location);
   if ('message' in presentation) return fail(presentation);
-  if (inline) {
-    const raw = value.slice(offset + 1), caption = raw.trimStart();
-    const display = readInlineDisplay(caption, location(offset + 1 + raw.length - caption.length), false, 'note-inline');
-    return { ...presentation, end: index, floating, side, caption: display.text, rows: [display] };
-  }
-  const body: { raw: string; line: number }[] = [];
-  for (let end = index + 1; end < lines.length; end++) {
-    const raw = lines[end]!;
-    if (workflowNoteCloser.test(raw.trim())) {
-      const rows = readDisplayBody(body, 'note-body');
-      return { ...presentation, end, floating, side, caption: rows.map(row => row.text).join('\n'), rows };
-    }
-    if (/^@enduml$/i.test(raw.trim())) break;
-    body.push({ raw, line: end + 1 });
-  }
+  const caption = readWorkflowNoteCaption(lines, index, value, at, inline ? offset + 1 : undefined);
+  if (caption) return { ...presentation, ...caption, floating, side };
   return fail({ offset: 0, message: 'Unclosed Activity note.', hint: 'Close the note with end note.' });
 }
