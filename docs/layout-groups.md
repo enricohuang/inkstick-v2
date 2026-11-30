@@ -32,6 +32,10 @@ groups. An arrow referencing an earlier element leaves its membership
 alone. Nested groups share their members with their enclosing groups.
 Run `npm run examples -- source-layout-groups` for
 [nested affinities inside and across a Package](../examples/source-layout-groups.ink).
+New suppliers inferred from `extends` or `implements` join the groups
+open at the clause. Their later declarations can supply the final type
+and label. Run `npm run examples -- layout-group-clause-suppliers` for an
+[earlier interface and a deferred superclass](../examples/layout-group-clause-suppliers.ink).
 
 [PlantUML Class, Help on layout](https://plantuml.com/class-diagram) ·
 [OMG UML 2.5.1 §7.4.3.1](https://www.omg.org/spec/UML/2.5.1/PDF)

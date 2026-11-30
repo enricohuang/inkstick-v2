@@ -845,6 +845,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     edge: DiagramEdge; index: number; target: ClassifierClause; location: SourceLocation;
     scope: { index: number; location: SourceLocation }[];
     mapRows: boolean;
+    groupIndices: number[];
   };
   const deferredClauses: DeferredClause[] = [];
   const earlierClauseSuppliers = new Map<string, DeferredClause>();
@@ -864,6 +865,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   let scope: Scope[] = [];
   const layoutGroups: LayoutGroup[] = [];
   const activeLayoutGroups: { index: number; scopeDepth: number; seen: Set<string>; location: SourceLocation }[] = [];
+  const deferredGroupMembers = new Map<number, { id: string; at: SourceLocation }[]>();
   const includeInLayoutGroups = (id: string, at: SourceLocation) => {
     for (const { index, seen } of activeLayoutGroups) {
       if (seen.has(id)) continue;
@@ -1036,7 +1038,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[edgePath + '.from'] = clientAt;
       if (target.kind === 'implements')
         sourceMap[edgePath + '.realizationType'] = { ...location, column: location.column + target.clauseAt };
-      const clause = { edge, index: relationIndex, target, location, scope: [...scope], mapRows };
+      const clause = { edge, index: relationIndex, target, location, scope: [...scope], mapRows,
+        groupIndices: activeLayoutGroups.map(group => group.index) };
       deferredClauses.push(clause);
       const key = localNameKey(currentOwner(), target.name);
       if (!earlierClauseSuppliers.has(key)) earlierClauseSuppliers.set(key, clause);
@@ -3013,6 +3016,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   // https://www.omg.org/spec/UML/2.5.1/PDF
   // PlantUML Class, “Extends and implements”. https://plantuml.com/class-diagram
   const beforeClauseScope = scope;
+  const inferredGroupSuppliers = new Set<string>();
   const hasDeclaredClassifier = [...declaredNodes].some(index => boxedClassifierKinds.some(kind => kind !== 'object' && kind === nodes[index]!.kind));
   for (const clause of deferredClauses) {
     const { edge, target, location } = clause;
@@ -3066,6 +3070,21 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edge.to = id;
     }
     const supplier = nodes[ids.get(edge.to)!];
+    if (layoutGroups.length && supplier) {
+      const firstAt = sourceMap[`nodes.${ids.get(supplier.id)!}`];
+      // Resolve the ID and role after reading the document. A supplier
+      // introduced by a clause still joins only the groups open at its
+      // first occurrence. PlantUML Class, “Extends and implements” and
+      // “Help on layout”. https://plantuml.com/class-diagram
+      if ((firstAt?.line ?? Infinity) >= at.line && !inferredGroupSuppliers.has(supplier.id)) {
+        inferredGroupSuppliers.add(supplier.id);
+        for (const group of clause.groupIndices) {
+          const members = deferredGroupMembers.get(group) ?? [];
+          members.push({ id: supplier.id, at });
+          deferredGroupMembers.set(group, members);
+        }
+      }
+    }
     // PlantUML Object, “Map table or associative array”, retains the
     // instance even when the clause draws an inheritance triangle.
     // https://plantuml.com/object-diagram#map-table-or-associative-array
@@ -3357,6 +3376,29 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     orderedNodes = orderStateNodes(nodes, stateDeclarations, sourceMap, discardedHistory);
   }
   if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
+  if (layoutGroups.length) {
+    const retained = new Set(orderedNodes.map(node => node.id));
+    layoutGroups.forEach((group, index) => {
+      const prefix = `layoutGroups.${index}.members.`;
+      const ordinary = group.members.map((id, i) => {
+        const at = sourceMap[prefix + i]!;
+        delete sourceMap[prefix + i];
+        return { id, at };
+      });
+      // Supplier clauses introduce inferred nodes before declaring the
+      // client on the same row. Stable sorting keeps token order across
+      // several suppliers and preserves matching physical origins.
+      const ordered = [...deferredGroupMembers.get(index) ?? [], ...ordinary].sort((a, b) => a.at.line - b.at.line);
+      const seen = new Set<string>();
+      group.members = [];
+      for (const { id, at } of ordered) {
+        if (seen.has(id) || !retained.has(id)) continue;
+        seen.add(id);
+        sourceMap[prefix + group.members.length] = at;
+        group.members.push(id);
+      }
+    });
+  }
   if (stateDescription) {
     if (type === 'state') sourceMap.stateDescription = stateDescription.location;
     else diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-state-description-noop', path: '$',

@@ -156,6 +156,7 @@ const exampleEntries = [
   ['source-state-caption-css', 'source-state-caption-css.ink'],
   ['canonical-layout-groups', 'canonical-layout-groups.json'],
   ['source-layout-groups', 'source-layout-groups.ink'],
+  ['layout-group-clause-suppliers', 'layout-group-clause-suppliers.ink'],
   ['canonical-graph-rank-constraints', 'canonical-graph-rank-constraints.json'],
   ['source-graph-rank-constraints', 'source-graph-rank-constraints.ink'],
   ['unranked-relationship-attachments', 'unranked-relationship-attachments.json'],
