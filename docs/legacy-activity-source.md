@@ -83,3 +83,19 @@ compact Activity. Both dialects return the same canonical model type.
 
 Run `npm run examples -- source-legacy-named-tests`.
 [Named audit test](../examples/source-legacy-named-tests.ink) · [PlantUML 1.2026.8 source dialect](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)
+
+## Lexical partitions
+
+Open a scope with `partition "Intake desk" {` and close it with `}`.
+Nested scopes carry ownership. A partition reopened under the same
+parent reuses its first frame. An explicit color on the new header
+updates that frame's fill.
+
+Name an action or synchronization bar to connect to it from another
+partition. The endpoint keeps its first owner and the transition
+connects the written endpoints across frames. Use classic arrows inside
+these scopes. The compact Activity `|Lane|` syntax supplies aligned
+swimlanes.
+
+Run `npm run examples -- source-legacy-partitions`.
+[Parcel-return partitions](../examples/source-legacy-partitions.ink) · [PlantUML legacy Activity partition](https://plantuml.com/activity-diagram-legacy#3349300356cb3141) · [OMG UML 2.5.1 §15.6.4.1, ActivityPartitions](https://www.omg.org/spec/UML/2.5.1/PDF)

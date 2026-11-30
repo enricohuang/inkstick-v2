@@ -1,5 +1,6 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { Direction, GraphInput } from './model.js';
+import { PaintError, parseBackgroundPaint } from './paint.js';
 import { mapInlineDisplayOrigins, matchDisplaySyntax, readInlineDisplay } from './text-display.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
 import { isExportSizingDirective, TextExportSizing } from './text-export-size.js';
@@ -10,6 +11,7 @@ import { lateralHint } from './text-sheet-direction.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-edition.js';
 
+type WorkflowNode = GraphInput['nodes'][number];
 type Family = 'activity' | 'flowchart';
 interface Slice { text: string; offset: number }
 interface Endpoint extends Slice {
@@ -23,12 +25,13 @@ interface Endpoint extends Slice {
 const branchStart = /^if(?:\s+|$)/i;
 const branchEvidence = /\bif(?:\s|$)/i;
 const branchEnd = /\s+then(?=\s|$)/i;
-const quotedCondition = /^("(?:[^"\\]|\\.)*")(?=\s|$)/d;
+const quotedCaption = /^("(?:[^"\\]|\\.)*")/d;
 const thenHead = /^then(?=\s|$)/i;
 const boundary = /^\(\*(?:top)?\)$/i;
 const boundaryEvidence = /\(\*(?:top)?\)/i;
 const barEvidence = /={2,}[\p{L}\p{N}_.]+={2,}/u;
 const synchronization = /^={2,}([\p{L}\p{N}_.]+)={2,}$/u;
+const partitionStart = /^partition(?=\s|$)/i;
 const explicitFamily = /^diagram\s+(activity|flowchart)$/i;
 const sheetDirection = /^(left to right|top to bottom) direction$/i;
 const header = /^@(?:start|end)uml$/i;
@@ -52,6 +55,21 @@ function slice(value: string, start: number, end = value.length): Slice {
   return { text: raw.trim(), offset: start + raw.length - raw.trimStart().length };
 }
 
+function readPartition(value: string) {
+  const body = slice(value, 'partition'.length);
+  const quoted = matchDisplaySyntax(quotedCaption, body.text)?.[1];
+  const name = quoted ?? (body.text.startsWith('"') ? undefined : /^[^\s#{]+/.exec(body.text)?.[0]);
+  if (name === undefined) return { issue: body.offset };
+  const afterName = slice(value, body.offset + name.length);
+  const color = /^#[^\s{]+/.exec(afterName.text)?.[0];
+  const brace = color ? slice(value, afterName.offset + color.length) : afterName;
+  if (!brace.text.startsWith('{')) return { issue: brace.offset };
+  const extra = slice(value, brace.offset + 1);
+  if (extra.text) return { issue: extra.offset };
+  return { name: { text: name, offset: body.offset }, quoted: quoted !== undefined,
+    paint: color ? { text: color, offset: afterName.offset } : undefined };
+}
+
 /** PlantUML legacy Activity “Branches”. A bare test is display prose.
  * Quoted tests may declare an alias before the then delimiter.
  * https://plantuml.com/activity-diagram-legacy#dfc7e74a2707af63 */
@@ -61,7 +79,7 @@ function branchEndpoint(token: Slice): Endpoint | undefined {
   const head = prefix[0].length;
   const body = slice(token.text, head);
   const captionOffset = token.offset + body.offset;
-  const quoted = matchDisplaySyntax(quotedCondition, body.text)?.[1];
+  const quoted = matchDisplaySyntax(quotedCaption, body.text)?.[1];
   if (quoted !== undefined) {
     const afterQuote = slice(body.text, quoted.length);
     const then = thenHead.exec(afterQuote.text);
@@ -183,6 +201,7 @@ export function legacyWorkflowFamily(lines: readonly string[]): Family | undefin
       declared = true;
       continue;
     }
+    if (partitionStart.test(value) || value === '}') continue;
     if (boundary.test(value) || synchronization.test(value)) return family;
     if (branchStart.test(value)) {
       const caption = value.slice(2).trimStart();
@@ -208,7 +227,7 @@ export function legacyWorkflowFamily(lines: readonly string[]): Family | undefin
 }
 
 export function compileLegacyWorkflow(lines: readonly string[], type: Family): TextCompilation {
-  const nodes: GraphInput['nodes'] = [];
+  const nodes: WorkflowNode[] = [];
   const edges: NonNullable<GraphInput['edges']> = [];
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const diagnostics: Diagnostic[] = [];
@@ -230,6 +249,8 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   }
 
   const branches: { id: string; at: SourceLocation }[] = [];
+  const partitions = new Map<string, { node: WorkflowNode; index: number }>();
+  const scopes: { id: string; at: SourceLocation }[] = [];
   let current: string | undefined;
   let direction: Direction | undefined;
   let umlVersion: string | undefined;
@@ -239,6 +260,12 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   const where = (at: SourceLocation, offset: number) => ({ ...at, column: at.column + offset });
   const fail = (location: SourceLocation, message: string, hint: string, code = 'text-syntax'): TextCompilation =>
     ({ ok: false, diagnostics: [...diagnostics, withSourceContext({ severity: 'error', code, path: '$', location, message, hint }, lines)], sourceMap });
+
+  function allocateId(): string {
+    let id: string;
+    do { id = '_legacy_' + ++serial; } while (aliases.has(id));
+    return id;
+  }
 
   function identify(token: Endpoint, end: 'source' | 'target', location: SourceLocation): string {
     const marker = boundary.test(token.text);
@@ -263,10 +290,7 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     // source identities. Preserve their single segment while assigning a
     // safe endpoint ID. A dot here has no port or namespace meaning.
     // https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
-    let id = token.alias && backendId.test(token.alias) ? token.alias : undefined;
-    if (!id) {
-      do { id = '_legacy_' + ++serial; } while (aliases.has(id));
-    }
+    const id = token.alias && backendId.test(token.alias) ? token.alias : allocateId();
     if (key !== undefined) references.set(key, id);
     const kind = token.branch ? 'decision' : token.bar ? 'synchronization' : marker ? type === 'flowchart' ? 'terminator' : end === 'source' ? 'initial' : 'final'
       : type === 'flowchart' ? 'process' : 'action';
@@ -276,7 +300,8 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     const qualifiedName = token.alias && token.alias !== id ? [token.alias] : undefined;
     if (aliasLocation) sourceMap[path + (qualifiedName ? '.qualifiedName.0' : '.id')] = aliasLocation;
     if (display) mapInlineDisplayOrigins(sourceMap, path + '.label', display);
-    nodes.push({ id, kind, label, ...(qualifiedName && { qualifiedName }) });
+    const owner = scopes.at(-1);
+    nodes.push({ id, kind, label, ...(qualifiedName && { qualifiedName }), ...(owner && { parent: owner.id }) });
     return id;
   }
 
@@ -343,6 +368,52 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     }
     if (mainframe.read(value, at)) {
       if (mainframe.error) return { ok: false, diagnostics: [mainframe.error], sourceMap };
+      continue;
+    }
+
+    if (partitionStart.test(value)) {
+      const header = readPartition(value);
+      if (!header.name) return fail(where(at, header.issue), 'Malformed classic partition.',
+        'Write partition "Title" {, followed by activities and a closing brace.');
+      if (scopes.length >= 20) return fail(at, 'Use at most 20 nested partitions.',
+        'Close the current partition before opening another.');
+      const display = readInlineDisplay(header.name.text, where(at, header.name.offset), header.quoted);
+      const parent = scopes.at(-1)?.id;
+      // PlantUML legacy Activity “Partition” opens a lexical container.
+      // Reopening it uses the same parent and name. Endpoints are global
+      // and keep the owner from their first appearance. UML 2.5.1
+      // §15.6.4.1 uses partition notation to show groups of activity nodes.
+      // https://plantuml.com/activity-diagram-legacy#3349300356cb3141
+      const key = JSON.stringify([parent, display.text]);
+      let record = partitions.get(key);
+      if (!record) {
+        const node: WorkflowNode = { id: allocateId(), kind: 'group', label: display.text,
+          containerShape: 'partition', ...(parent && { parent }) };
+        record = { node, index: nodes.length };
+        nodes.push(node);
+        partitions.set(key, record);
+        sourceMap[`nodes.${record.index}`] = at;
+        mapInlineDisplayOrigins(sourceMap, `nodes.${record.index}.label`, display);
+      }
+      if (header.paint) {
+        const colorAt = where(at, header.paint.offset);
+        const hint = 'Use a CSS color or a two-stop gradient after #.';
+        try {
+          const background = parseBackgroundPaint(header.paint.text, true);
+          if (!background) return fail(colorAt, 'Unknown classic partition background.', hint, 'text-unsupported');
+          record.node.style = { background, fill: 'solid' };
+          sourceMap[`nodes.${record.index}.style.background`] = colorAt;
+        } catch (error) {
+          if (!(error instanceof PaintError)) throw error;
+          return fail(where(colorAt, error.offset), error.message, hint, error.unsupported ? 'text-unsupported' : 'text-syntax');
+        }
+      }
+      scopes.push({ id: record.node.id, at });
+      continue;
+    }
+    if (value === '}') {
+      if (!scopes.pop()) return fail(at, 'Closing brace has no open classic partition.',
+        'Open a partition with partition "Title" {.');
       continue;
     }
 
@@ -451,6 +522,8 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     edges[index]!.layout = { direction: direction === 'right' ? lateralHint[request.direction] : request.direction };
     sourceMap[`edges.${index}.layout.direction`] = request.at;
   }
+  const unclosed = scopes.at(-1);
+  if (unclosed) return fail(unclosed.at, 'Unclosed classic partition.', 'Add a closing brace for this partition.');
   for (const branch of branches) diagnostics.push(withSourceContext({
     severity: 'warning', code: 'legacy-open-branch', path: '$', location: branch.at,
     message: 'The classic Activity branch is still open.', hint: 'Add endif to make the scope explicit.',
