@@ -86,6 +86,7 @@ import { shareWorkflowNoteRanks, workflowLaneCells } from '../workflow-swimlanes
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
 import { placeWorkflowCaptions, reserveWorkflowCaptions, type WorkflowCaptionFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
 import { drawWorkflow, fitWorkflowEnds, isSplitJunction, measureWorkflow, workflowMergeLine, paintedCompactSymbols, workflowShapes, workflowWirePaint } from './workflow.js';
+import { isStateHistory, measureHistoryMark } from './state-pseudostates.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
 import { drawOwnershipDot, ownershipDotRoute, placeOwnershipDots, type PlacedOwnershipDot } from './ownership-dots.js';
@@ -132,6 +133,7 @@ export interface PlacedNode {
   workflowCaptionFootprint?: WorkflowCaptionFootprint;
   wirePaint?: ReturnType<typeof workflowWirePaint>;
   stateBoundary?: 'west' | 'east';
+  historyMark?: ReturnType<typeof measureHistoryMark>;
   compactSymbol?: { readonly shape: 'diamond'; readonly centerY: number; readonly radius: number; readonly labelY?: number };
 }
 
@@ -264,8 +266,12 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     };
   }
   const compactRules = diagramRules.filter(rule => rule.selector.target === 'node');
-  if (compactRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(node =>
-    paintedCompactSymbols.has(node.kind) ? styleGraphElement(node, compactRules) : node) };
+  if (diagramRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(node => {
+    const painted = paintedCompactSymbols.has(node.kind) && compactRules.length ? styleGraphElement(node, compactRules) : node;
+    if (!isStateHistory(painted)) return painted;
+    const { 'node-header': appearance } = classifierTextStyles(painted, diagramRules);
+    return appearance ? { ...painted, headerTextStyle: appearance } : painted;
+  }) };
   if (diagramRules.some(({ style }) => ('conditionStyle' in style && style.conditionStyle !== undefined) ||
     ('mergeStyle' in style && style.mergeStyle !== undefined))) {
     diagram = { ...diagram, nodes: diagram.nodes.map(node => {

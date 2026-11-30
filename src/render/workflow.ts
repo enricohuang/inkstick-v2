@@ -5,14 +5,14 @@ import { resolveStyle } from '../styles.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { measureStyledCaption, styledCaptionExtent } from './styled-caption.js';
 import type { DrawingSurface, Point } from './canvas.js';
-import { drawSmallStateSymbol, fitSmallStateSymbol, smallStateSymbols, stateConnectionPoint } from './state-pseudostates.js';
+import { drawSmallStateSymbol, fitSmallStateSymbol, isStateHistory, measureHistoryMark, smallStateSymbols, stateConnectionPoint } from './state-pseudostates.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { ellipseReception, polygonReception } from './orthogonal-routing.js';
 import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 
 const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
 const syncBars = new Set<DiagramNode['kind']>(['fork', 'join', 'synchronization']);
-export const paintedCompactSymbols = new Set<DiagramNode['kind']>([...boundaries, ...syncBars, 'flow-connector']);
+export const paintedCompactSymbols = new Set<DiagramNode['kind']>([...boundaries, ...syncBars, 'flow-connector', 'history', 'deep-history']);
 
 function hasCompactPaint(style: Style | undefined): style is Style {
   return Boolean(style && (style.background !== undefined || style.fill !== undefined || style.color !== undefined ||
@@ -58,13 +58,19 @@ const rounded = (node: DiagramNode) => node.kind === 'state' || node.kind === 'a
 
 export function measureWorkflow(
   node: DiagramNode, header: PlacedNode['header'], text: TextMetrics, direction: Direction,
-): Pick<PlacedNode, 'node' | 'header' | 'width' | 'height' | 'headerHeight' | 'compartments'> {
+): Pick<PlacedNode, 'node' | 'header' | 'width' | 'height' | 'headerHeight' | 'compartments' | 'historyMark'> {
   if (stateConnectionPoint(node)) {
     // The circle occupies the top of the layout box. A measured caption
     // below it leaves the complete circle available to transition endpoints.
     const width = Math.max(42, ...header.map(row => text.measure(row.text) + 27));
     const height = 38 + header.length * LINE_HEIGHT;
     return { node, header, width, height, headerHeight: height, compartments: [] };
+  }
+  if (isStateHistory(node)) {
+    const historyMark = measureHistoryMark(node, text);
+    const width = Math.max(34, historyMark.extent.width + 6);
+    const height = Math.max(34, historyMark.extent.height + 6);
+    return { node, header: [], width, height, headerHeight: height, compartments: [], historyMark };
   }
   if (smallStateSymbols.has(node.kind)) {
     return { node, header: [], width: 34, height: 34, headerHeight: 34, compartments: [] };

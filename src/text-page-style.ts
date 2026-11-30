@@ -59,6 +59,7 @@ const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontname|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const flatGraphFont = new RegExp(`^skinparam(?:locked)?\\s+(${legacyGraphFontKey})(?:<<([^<>]+)>>)?(?:\\s+(.*))?$`, 'id');
 const stateCaptionFontKey = /^(default|(?:state)?arrow)(fontcolor|fontname|fontsize|fontstyle)$/;
+const stateNodeFont = /^skinparam(?:locked)?\s+statefont(color|name|size|style)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const stateCaptionFontDeclaration = /^skinparam(?:locked)?\s+((?:default|(?:state)?arrow)font(?:color|name|size|style))(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const participantFontBlock = '(?:' + participantKinds.join('|') + ')(?:stereotype)?';
 const participantFontRole = '(?:sequence)?(?:' + participantFontBlock + '|stereotype)';
@@ -81,7 +82,8 @@ const activityBarSkin = /^skinparam(?:locked)?\s+activitybarcolor(?:<<([^<>]+)>>
 const compactWorkflowFamilies = ['state', 'activity', 'interaction-overview', 'flowchart'] as const;
 const compactCircleRoles = new Set(['circle', 'start', 'end', 'stop']);
 const compactBarRoles = new Set(['fork', 'join', 'activitybar']);
-const compactPaintRoles = new Set([...compactCircleRoles, ...compactBarRoles]);
+const compactHistoryRoles = new Set(['history', 'history*', 'deephistory', 'deephistory*', 'statehistory']);
+const compactPaintRoles = new Set([...compactCircleRoles, ...compactBarRoles, ...compactHistoryRoles]);
 const compactCircleProperties = new Set(['backgroundcolor', 'linecolor', 'linethickness', 'linestyle']);
 const activityTerminalSkin = /^skinparam(?:locked)?\s+((?:activity|state)(?:start|end)color)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const terminalPaintKey = /^(?:activity|state)(?:start|end)color$/i;
@@ -202,7 +204,7 @@ const conditionalLayoutPragma = /^!pragma\s+useVerticalIf(?=\s|$)\s*(.*)$/id;
 export const isPageStyleDirective = (statement: string): boolean =>
   conditionalLayoutPragma.test(statement) || conditionViewSkin.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
-  sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
+  sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) || stateNodeFont.test(statement) ||
   classicShapeSkin.test(statement) || activityTerminalSkin.test(statement) || activityBarSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
@@ -537,6 +539,16 @@ export class TextPageStyles {
       if (this.assignLegacyParticipantTypography(participantFont[1]!.toLowerCase(), value, location, at, participantFont[2])) return true;
     }
     const graphFont = flatGraphFont.exec(statement);
+    const stateNode = stateNodeFont.exec(statement);
+    if (stateNode) {
+      const field = stateNode[1]!.toLowerCase();
+      const value = stateNode[3];
+      if (!value) this.error = this.syntax('A State font property needs a value.', location,
+        'Write skinparam StateFontSize 19 or a State font name, color or style.');
+      else this.assignStateNodeTypography('font' + field, value, location,
+        { ...location, column: location.column + stateNode.indices![3]![0] }, stateNode[2]);
+      return true;
+    }
     const stateFont = this.options.state && stateCaptionFontDeclaration.exec(statement);
     if (stateFont) {
       const value = stateFont[3];
@@ -971,6 +983,18 @@ export class TextPageStyles {
     this.assignLegacyAnnotationProperty(role, key, value, location, valueLocation, stereotype);
   }
 
+  private assignStateNodeTypography(key: string, value: string, origin: SourceLocation, at: SourceLocation, qualifier?: string): boolean {
+    if (!fontProperty(key)) return false;
+    const typography = this.readTypography(key, value, origin, true);
+    if (!typography) return true;
+    const stereotype = qualifier?.trim();
+    const roles = ['node-header', 'node-stereotype', 'node-member'] as const;
+    for (const kind of ['state', 'entry-point', 'exit-point']) for (const target of roles)
+      this.recordRoleStyle({ selector: { target, kind, cascade: 'source-order',
+        ...(stereotype && { stereotype, stereotypeCase: 'insensitive' }) }, style: { text: typography.text } }, origin, at);
+    return true;
+  }
+
   private assignLegacyGraphFont(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, stereotype?: string, arrowFamilies?: readonly DiagramType[]): boolean {
     if (!isGraphFontProperty(key)) return false;
@@ -1221,6 +1245,8 @@ export class TextPageStyles {
         this.uniformWidth.add(value,at,Boolean(group.prefix || group.stereotype || property[2]));
       } else if (!role && isConditionViewParameter(key)) {
         this.conditionViewSettings.push({ key, value, location: at, qualified: (group.stereotype ?? property[2]) !== undefined });
+      } else if (!role && key.startsWith('statefont') && this.assignStateNodeTypography(
+        key.slice('state'.length), value, origin, at, group.stereotype ?? property[2])) {
       } else if (!role && key === 'activitybarcolor') {
         this.assignActivityBarPaint(value, origin, group.stereotype ?? property[2]);
       } else if (!role && terminalPaintKey.test(key)) {
@@ -1696,8 +1722,11 @@ export class TextPageStyles {
     const localScopes = scopes.filter(scope => !compactPaintRoles.has(scope) &&
       !Object.hasOwn(diagramScopes, scope) && scope !== 'root' && scope !== 'element');
     const bar = compactBarRoles.has(role);
+    // The observed CSS history* alias still selects shallow History.
+    // Canonical deep-history selectors can style H* independently.
+    const history = role === 'history' || role === 'history*';
     const hint = 'Use a supported circle or bar role directly inside root, element or a diagram scope.';
-    const validShape = roles.length === 1 || (roles.length === 2 && roles[0] === 'circle' && !bar && role !== 'circle');
+    const validShape = roles.length === 1 || (roles.length === 2 && roles[0] === 'circle' && compactCircleRoles.has(role) && role !== 'circle');
     if (localScopes.length || diagramScopesSeen.length > 1 || !validShape) {
       this.warning('This compact symbol descendant has no native effect.', at, hint);
       return true;
@@ -1707,7 +1736,8 @@ export class TextPageStyles {
     const selectors = families.flatMap(diagram => {
       if (!(compactWorkflowFamilies as readonly DiagramType[]).includes(diagram)) return [];
       const state = diagram === 'state', classic = Boolean(this.options.classicActivity);
-      const kinds = role === 'activitybar' ? state ? ['fork', 'join'] : ['fork', 'join', 'synchronization']
+      const kinds = compactHistoryRoles.has(role) ? history && state ? ['history'] : []
+        : role === 'activitybar' ? state ? ['fork', 'join'] : ['fork', 'join', 'synchronization']
         : bar ? state ? [role] : []
         : role === 'circle' ? state ? ['initial', 'final'] : ['initial', 'final', 'flow-final', 'flow-connector']
         : role === 'start' ? ['initial'] : role === 'end' ? [state || classic ? 'final' : 'flow-final']
@@ -1718,6 +1748,12 @@ export class TextPageStyles {
       this.diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-style-unsupported',
         path: '$', location: at, message: 'This compact circle property has no implemented effect.',
         hint: 'Use the documented compact symbol paints or a canonical node style.' }, this.lines));
+      return true;
+    }
+    if (selectors.length && history && fontProperty(field)) {
+      const text = this.readTypography(field, raw, at, false);
+      if (text) for (const selector of selectors) this.recordRoleStyle(
+        { selector: { ...selector, target: 'node-header' }, style: { text: text.text } }, at, at);
       return true;
     }
     if (!selectors.length || (bar ? field !== 'backgroundcolor' : !compactCircleProperties.has(field))) {

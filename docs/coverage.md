@@ -23,6 +23,7 @@
 [Activity terminal paints](legacy-activity-source.md#terminal-paints) apply to both Activity source dialects.
 [Synchronization bar paint](legacy-activity-source.md#bar-paint) covers classic and compact Activity and State.
 [Compact circle paints](compact-circle-paints.md) select State and Activity terminal marks while keeping their control-flow roles.
+[State History paint](compact-circle-paints.md#state-history) measures the H and H* glyphs with the active font.
 
 [ZIP and JAR source libraries](archive-libraries.md) supply SDK module resolvers.
 Compact source can reuse [explicit modules](preprocessing.md) across diagram
