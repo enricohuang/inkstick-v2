@@ -14,6 +14,7 @@ import { displayValue, type SourceValue } from './json-values.js';
 import { VariableScope } from './variables.js';
 import { webIncludeLimits } from './web.js';
 import { ArchiveError, archiveLimits } from '../archive.js';
+import { CatalogError, catalogLimits, combineSourceCatalogs, type SourceCatalog } from './catalog.js';
 import { maxFontFaceBytes, maxFontFacesPerFamily, maxFontFamilies, maxFontRegistryBytes } from '../fonts.js';
 import type { SourceLibrary } from './archive-library.js';
 import { LibrarySession } from './library-session.js';
@@ -35,6 +36,7 @@ const maximum: PreprocessLimits = { steps: 1_000_000, outputCharacters: 200_000,
 
 export const preprocessingCapabilities = {
   includeBehaviors,
+  catalogs: { option: 'catalog', limits: catalogLimits, reference: 'docs/source-catalogs.md' },
   includes: ['include', 'includeurl', 'include_once', 'include_many', 'includesub'],
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
   control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
@@ -161,8 +163,10 @@ function* expand(
   let definitions = new Map<string, SourceDefinition>();
   let activeCallable: CallableDefinition | undefined;
   let runtime: PreprocessRuntime;
+  let catalog: SourceCatalog | undefined;
   let seen = new Set<string>();
   const configurationFiles = new Set<string>();
+  const catalogSources = new Set<string>();
   const pinned = options.includeBehavior === 'plantuml-1.2026.8';
   let inputSize = source.length, outputSize = 0, logSize = 0, steps = 0;
   const locate = (diagnostic: Diagnostic) => withSourceContext(diagnostic,
@@ -198,7 +202,7 @@ function* expand(
     if (error instanceof AsyncResolverRequired)
       return failure(error.message, token, trace, 'text-unsupported',
         'Use preprocessTextAsync, compileTextAsync or compileDocumentSetAsync with this resolver.');
-    if (error instanceof ArchiveError)
+    if (error instanceof ArchiveError || error instanceof CatalogError)
       return failure(error.message, token, trace, error.unsupported ? 'text-unsupported' : 'text-syntax', error.hint);
     if (error instanceof ExpressionFailure && error.limit)
       return failure(error.message, token, trace, 'text-unsupported', error.hint);
@@ -208,21 +212,25 @@ function* expand(
 
   function* readResource(target: string, row: ReaderLine, trace: SourceLocation[], required = false): SourceWork<IncludeSource | undefined> {
     const token = firstToken(row);
-    if (!options.include && !libraries.hasLibraries)
-      return failure('This source requires an include resolver.', token, trace, 'text-unsupported',
-        'Pass an include callback to the SDK, supply a source catalog, import a library, or use a local input file with the CLI.');
     const request = { target, from: resourceBase(row.location.file), location: row.location };
+    const namespaced = /^(?:theme|stdlib):\/\/\//.test(target) || target.startsWith('<') ||
+      catalogSources.has(row.location.file ?? '');
     let imported: IncludeSource | undefined;
     try {
-      // Inside an archive, its sibling members precede the explicit resolver.
-      // At the root, the explicit resolver precedes the imported library list.
-      imported = libraries.ownedMember(request);
+      // A supplied catalog can own the reference. The containing archive
+      // then has first access to siblings, ahead of other resolve paths.
+      imported = catalog?.include(request);
+      if (imported) catalogSources.add(imported.id);
+      if (!imported) imported = libraries.ownedMember(request);
       if (!imported && options.include) imported = (yield request) as IncludeSource | undefined;
       if (!imported) imported = libraries.importedMember(request);
     } catch (error) {
       return resolverFailure(error, target, token, trace);
     }
     if (!imported) {
+      if (!options.include && !libraries.hasLibraries && !namespaced)
+        return failure('This source requires an include resolver.', token, trace, 'text-unsupported',
+          'Pass an include callback to the SDK, supply a source catalog, import a library, or use a local input file with the CLI.');
       if (required) return failure(`Include ${target} was not found.`, token, trace, 'text-syntax',
         'Provide the referenced module through a source catalog, include resolver or imported archive.');
       return;
@@ -794,7 +802,8 @@ function* expand(
       const includeTrace = [...trace, token];
       let selected: ReturnType<typeof selectIncludedSource>;
       try {
-        selected = selectIncludedSource(physicalLines(source, id, true), selector, mode === 'includesub', pinned, /^https?:\/\//i.test(id) || libraries.owns(id));
+        selected = selectIncludedSource(physicalLines(source, id, true), selector, mode === 'includesub', pinned,
+          /^https?:\/\//i.test(id) || libraries.owns(id) || catalogSources.has(id));
       } catch (error) {
         if (error instanceof SourceReadError)
           return failure(error.message, error.location, includeTrace, 'text-syntax', error.hint);
@@ -823,6 +832,7 @@ function* expand(
     try {
       runtime = new PreprocessRuntime(options.runtime);
       variables = new VariableScope(options.variables);
+      if (options.catalog) catalog = combineSourceCatalogs(options.catalog);
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
       failure(error.message, root, [], error.limit ? 'text-unsupported' : 'text-syntax', error.hint);

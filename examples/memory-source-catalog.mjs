@@ -11,5 +11,5 @@ const catalog = createMemorySourceCatalog({
     },
   },
 });
-const model = parseText('!include <dispatch/review/start>\nclass Dispatch\nDispatch --> Manifest', { include: catalog.include });
+const model = parseText('!include <dispatch/review/start>\nclass Dispatch\nDispatch --> Manifest', { catalog });
 process.stdout.write(JSON.stringify(model, null, 2) + '\n');

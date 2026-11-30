@@ -6,6 +6,10 @@ description, and a dictionary of source modules. The resolver accepts
 `<library/member>` and checks `.puml` and `.iuml` when the member omits an
 extension. Library names are case-insensitive, while member names follow
 their authored case. Relative includes start beside the calling member.
+Pass the result as the compiler's `catalog` option. Preprocessing checks
+it before the containing archive, explicit include resolver and other
+imported archives. Both synchronous and asynchronous compilation accept
+the same catalog.
 
 ```sh
 node examples/memory-source-catalog.mjs > dispatch.json

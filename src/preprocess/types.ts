@@ -7,6 +7,7 @@ import type { SourceDefinition } from './definitions.js';
 import type { Fonts } from '../fonts.js';
 import type { Images } from '../images.js';
 import type { ImageResolver } from '../image-resources.js';
+import type { SourceCatalog } from './catalog.js';
 
 export const includeBehaviors = ['documented', 'plantuml-1.2026.8'] as const;
 export type IncludeBehavior = typeof includeBehaviors[number];
@@ -73,6 +74,7 @@ export interface PreprocessOptions {
   variables?: Readonly<Record<string, PreprocessValue>>;
   include?: IncludeResolver;
   library?: LibraryResolver;
+  catalog?: SourceCatalog;
   definitions?: readonly SourceDefinition[];
   fonts?: Readonly<Fonts>;
   images?: Readonly<Images>;
