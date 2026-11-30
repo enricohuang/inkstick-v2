@@ -590,6 +590,8 @@ export const GraphSchema = z.strictObject({
   direction: DirectionSchema.optional(),
   spacing: z.number().min(24).max(300).default(64),
   swimlanes: z.array(id).min(1).optional(),
+  namespaceLayout: z.enum(['nested', 'compact']).optional(),
+  namespaceDisplaySeparator: z.string().min(1).max(64).regex(/^[^\r\n]*$/, 'A namespace caption joiner must fit on one line.').optional(),
   stateDescription: z.enum(['always', 'nonempty']).optional(),
   templateDisplay: z.enum(['box', 'inline']).optional(),
   visibilityIcons: VisibilityIconsSchema.optional(),

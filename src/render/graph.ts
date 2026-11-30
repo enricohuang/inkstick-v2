@@ -1,4 +1,5 @@
 import { graphViewEdgeHidden, projectGraphView, type GraphView } from '../graph-view.js';
+import { compactNamespaceView } from './graph-namespaces.js';
 import { classifierView, visibleClassifierSpot } from './classifier-view.js';
 import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
@@ -111,13 +112,17 @@ export interface GraphLayout {
   ownershipDots?: PlacedOwnershipDot[];
 }
 
+function graphRenderingView(diagram: GraphDiagram): GraphView {
+  return compactNamespaceView(projectGraphView(diagram));
+}
+
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {
   const backend = getDiagramRenderingBackend(diagram, options);
   return placeGraph(diagram, backend.text, backend.id);
 }
 
 export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick'): Promise<GraphLayout> {
-  return placeProjectedGraph(projectGraphView(diagram), text, renderer);
+  return placeProjectedGraph(graphRenderingView(diagram), text, renderer);
 }
 
 async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName): Promise<GraphLayout> {
@@ -498,7 +503,7 @@ function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
 
 export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}) {
   const backend = getDiagramRenderingBackend(diagram, options);
-  const view = projectGraphView(diagram);
+  const view = graphRenderingView(diagram);
   const layout = await placeProjectedGraph(view, backend.text, backend.id);
   const document = documentLayout(diagram, layout, backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
@@ -512,7 +517,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
 
 export function paintGraph(
   source: GraphDiagram, layout: GraphLayout, document: DocumentLayout, canvas: DrawingSurface, pageBackground?: BackgroundPaint,
-  renderer: RendererName = 'inkstick', view: GraphView = projectGraphView(source),
+  renderer: RendererName = 'inkstick', view: GraphView = graphRenderingView(source),
 ): void {
   const { diagram, hidden } = view;
   paintDocument(canvas, diagram, document);

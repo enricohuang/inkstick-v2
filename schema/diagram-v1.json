@@ -2105,6 +2105,19 @@
             "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
           }
         },
+        "namespaceLayout": {
+          "type": "string",
+          "enum": [
+            "nested",
+            "compact"
+          ]
+        },
+        "namespaceDisplaySeparator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[^\\r\\n]*$"
+        },
         "stateDescription": {
           "type": "string",
           "enum": [

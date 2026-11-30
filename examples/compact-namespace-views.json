@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Fleet receiving",
+  "namespaceLayout": "compact",
+  "namespaceDisplaySeparator": " :: ",
+  "nodes": [
+    { "id": "Fleet", "kind": "package", "style": { "background": "#e5f2fa" } },
+    { "id": "Inbound", "kind": "package", "parent": "Fleet", "qualifiedName": ["Fleet", "Inbound"] },
+    { "id": "Bay", "kind": "package", "parent": "Inbound", "qualifiedName": ["Fleet", "Inbound", "North Bay"], "style": { "color": "#68495e" } },
+    { "id": "Manifest", "kind": "class", "parent": "Bay", "qualifiedName": ["Fleet", "Inbound", "North Bay", "Manifest"] },
+    { "id": "Arrival", "kind": "class", "parent": "Bay", "qualifiedName": ["Fleet", "Inbound", "North Bay", "Arrival"] }
+  ],
+  "edges": [
+    { "from": "Manifest", "to": "Arrival", "kind": "association" }
+  ]
+}

@@ -453,6 +453,14 @@ path and `findShort(name)` for candidates in diagram order. Relationships
 continue to reference node IDs. Run `node examples/qualified-name-lookups.mjs`.
 [Qualified-name lookups](../examples/qualified-name-lookups.mjs) · [OMG UML 2.5.1 §§7.4.3.1–2](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Set `namespaceLayout: "compact"` in JSON or builder options to draw an
+eligible single-child package chain in one frame. Use
+`namespaceDisplaySeparator` to join its captions with a one-line
+string. Referenced or hidden package boundaries stay separate. Class
+XMI drawing metadata retains the original package paths and ownership.
+Run `npm run examples -- compact-namespace-views`.
+[Compact namespace view](../examples/compact-namespace-views.json) · [PlantUML Packages and Namespaces Enhancement](https://plantuml.com/class-diagram) · [OMG UML 2.5.1 §§7.4.3.1 and 12.2.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.
