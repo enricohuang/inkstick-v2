@@ -46,6 +46,9 @@ const namespaceName = /^(?:"(?:[^"\\]|\\.)*"\s+as\s+)?(?<path>[.A-Za-z_][.A-Za-z
 const namespaceSegment = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const bracketName = '\\[([^\\[\\]]+)\\]';
 const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'id');
+const qualifiedNamespaceEndpoint = String.raw`(?:\.${identifier}(?:\.${identifier})*|${identifier}(?:\.${identifier})+)`;
+const qualifiedNamespaceToken = new RegExp(`^${qualifiedNamespaceEndpoint}$`);
+const qualifiedNamespaceInStatement = new RegExp(String.raw`(?:^|\s)${qualifiedNamespaceEndpoint}(?=\s|$)`);
 const simpleEndpoint = `${identifier}(?:::[\\w-]+)?`;
 const rowOwner = String.raw`${identifier}(?:\.${identifier})*`;
 const rowKey = String.raw`[\p{L}\p{M}\p{N}_.-]+`;
@@ -86,7 +89,7 @@ const stateDescriptionCommand = /^(hide|show)\s+empty\s+description\b/i;
 const relationshipTail = String.raw`(?:\s+(?=(?<paint>#(?:(?:line|text|back|header):\S*|[a-zA-Z0-9]+(?=[:\s]|$)|\S*)))\k<paint>)?(?:\s*:\s*(?<label>.*)|(?<=:)\s+.*)?$`;
 const relationshipArrow = `(?:${plainClassArrow}|${qualifiedArrow})`;
 const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${relationshipArrow})\\s+(?<right>${endpoint})${relationshipTail}`, 'd');
-const extendedEndpoint = `(?:${rowEndpoint}|${portSourceName}|${endpoint})`;
+const extendedEndpoint = `(?:${rowEndpoint}|${qualifiedNamespaceEndpoint}|${portSourceName}|${endpoint})`;
 const extendedRelationship = new RegExp(
   `^(?<left>${extendedEndpoint})\\s+(?<arrow>${relationshipArrow})\\s+(?<right>${extendedEndpoint})${relationshipTail}`, 'du',
 );
@@ -756,7 +759,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const frame = scope.at(-1);
     return frame === undefined ? undefined : nodes[frame.index]!.id;
   };
-  const localNameKey = (name: string, owner = currentOwner()) => JSON.stringify([owner ?? null, name]);
+  const localNameKey = (owner: string | undefined, name: string) => JSON.stringify([owner ?? null, name]);
   // UML 2.5.1 §7.4.3.1 uses owned namespace segments to distinguish
   // equal leaf names. The compact Class syntax allocates a second ID
   // when the first namespace already uses the written alias.
@@ -765,7 +768,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const scopedDeclarationId = (proposedId: string, sourceName: string): string => {
     if (!namedPackageScope) return proposedId;
     const owner = currentOwner();
-    const key = localNameKey(sourceName, owner);
+    const key = localNameKey(owner, sourceName);
     const reserved = scopedAliases.get(key);
     if (reserved) return reserved;
     const existing = ids.get(proposedId);
@@ -774,7 +777,29 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     scopedAliases.set(key, id);
     return id;
   };
-  const scopedReferenceId = (name: string) => scopedAliases.get(localNameKey(name)) ?? sourceNameId(name);
+  const localReference = (owner: string | undefined, name: string) => scopedAliases.get(localNameKey(owner, name)) ?? name;
+  const findScopedPath = (parts: readonly string[], owner: string | undefined): string | undefined => {
+    for (const name of parts) {
+      const id = localReference(owner, name);
+      const index = ids.get(id);
+      if (index === undefined || nodes[index]!.parent !== owner) return undefined;
+      owner = id;
+    }
+    return owner;
+  };
+  const scopedReferenceId = (name: string, written: string): string | undefined => {
+    const context = currentOwner();
+    if (!namedPackageScope || !qualifiedNamespaceToken.test(written))
+      return scopedAliases.get(localNameKey(context, name)) ?? sourceNameId(name);
+    // PlantUML Class, “Namespaces”, reads explicit dotted paths as
+    // name segments. A leading dot selects the root. Resolve the
+    // segments before the shared arrow reader binds canonical IDs.
+    // https://plantuml.com/class-diagram
+    const absolute = written.startsWith('.');
+    const parts = (absolute ? written.slice(1) : written).split('.');
+    return (!absolute && context !== undefined ? findScopedPath(parts, context) : undefined) ??
+      findScopedPath(parts, undefined);
+  };
   const retainScopedName = (index: number, authoredName: string, origin: SourceLocation): void => {
     const node = nodes[index]!;
     node.qualifiedName = [...(node.qualifiedName?.slice(0, -1) ?? []), authoredName];
@@ -931,7 +956,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
     }
 
-    const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') || classRows && value.includes('::');
+    const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') || namedPackageScope && qualifiedNamespaceInStatement.test(value) || classRows && value.includes('::');
     let connection = readStructuralConnection(value, extendedNames);
     let relationshipUrl: { link: Hyperlink; at: SourceLocation } | undefined;
     if (!connection) {
@@ -1723,8 +1748,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // the semantic source and final at the semantic destination.
       const leftVertex = type === 'state' && leftName === '[*]' ? parsedRelation.reverse ? 'final' : 'initial' : undefined;
       const rightVertex = type === 'state' && rightName === '[*]' ? parsedRelation.reverse ? 'initial' : 'final' : undefined;
-      const left = leftVertex ? stateVertex(leftVertex) : leftData ?? scopedStateEndpoint(leftName) ?? scopedReferenceId(elementName(leftName));
-      const right = rightVertex ? stateVertex(rightVertex) : rightData ?? scopedStateEndpoint(rightName) ?? scopedReferenceId(elementName(rightName));
+      const left = leftVertex ? stateVertex(leftVertex) : leftData ?? scopedStateEndpoint(leftName) ?? scopedReferenceId(elementName(leftName), leftName);
+      const right = rightVertex ? stateVertex(rightVertex) : rightData ?? scopedStateEndpoint(rightName) ?? scopedReferenceId(elementName(rightName), rightName);
+      if (left === undefined || right === undefined) {
+        const end = left === undefined ? 'left' : 'right';
+        return fail(`Unknown qualified endpoint "${fields[end]}".`,
+          'Declare the endpoint in its Package scope before adding this relationship.',
+          { location: { ...location, column: location.column + columns[end]![0] } });
+      }
       // A written keyword caption belongs to this Dependency's view.
       // Only explicit canonical `kind` asserts a Package import or merge.
       const labelAt = columns.label === undefined ? undefined : { ...location, column: location.column + columns.label[0] };

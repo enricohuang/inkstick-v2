@@ -162,6 +162,7 @@ const exampleEntries = [
   ['source-namespace-scopes', 'source-namespace-scopes.ink'],
   ['source-qualified-namespace-scopes', 'source-qualified-namespace-scopes.ink'],
   ['source-scoped-short-names', 'source-scoped-short-names.ink'],
+  ['source-qualified-namespace-references', 'source-qualified-namespace-references.ink'],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],

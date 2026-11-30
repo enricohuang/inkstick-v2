@@ -480,6 +480,12 @@ inside a scope uses the local declarations for its short endpoints.
 Run `npm run examples -- source-scoped-short-names`.
 [Parallel receiving and dispatch](../examples/source-scoped-short-names.ink) · [PlantUML Namespaces](https://plantuml.com/class-diagram) · [OMG UML 2.5.1 §7.4.3.1](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+To link declared nodes across scopes, write the qualified endpoints,
+such as `Receiving.Queue --> Dispatch.Queue`. A leading dot, as in
+`.Dispatch.Queue`, starts the lookup at the root.
+Run `npm run examples -- source-qualified-namespace-references`.
+[Parcel transfer](../examples/source-qualified-namespace-references.ink) · [PlantUML Namespaces](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.
