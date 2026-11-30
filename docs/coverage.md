@@ -227,6 +227,7 @@ show canonical Entity, Protocol and Record boxes with derived and authored spots
 [Entity classifier source](../examples/entity-classifier-source.ink)
 shows a scoped Entity with class members and a derived spot.
 [Qualified-name lookups](../examples/qualified-name-lookups.mjs) resolve namespaced nodes through exact paths and return short-name candidates in diagram order.
+[Stereotype lookups](../examples/stereotype-lookups.mjs) retain the authored selection names and printed delimiter choices.
 [Classifier notation source](../examples/classifier-notation-source.ink)
 shows the native boxes with members and retained Class and Interface roles.
 [Classifier spots](../examples/classifier-source-spots.ink)

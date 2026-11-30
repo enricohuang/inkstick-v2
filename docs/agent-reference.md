@@ -453,6 +453,12 @@ path and `findShort(name)` for candidates in diagram order. Relationships
 continue to reference node IDs. Run `node examples/qualified-name-lookups.mjs`.
 [Qualified-name lookups](../examples/qualified-name-lookups.mjs) · [OMG UML 2.5.1 §§7.4.3.1–2](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+Use `nodeStereotypes(node)` for selector names and
+`nodeStereotypeLabels(node, 'angle')` for printable captions.
+The latter honors each label's explicit delimiter choice.
+Run `node examples/stereotype-lookups.mjs`.
+[Stereotype lookups](../examples/stereotype-lookups.mjs) · [OMG UML 2.5.1 §12.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 The Class reader accepts native `annotation`, `exception`, `protocol`,
 `record`, `dataclass`, `struct`, `metaclass` and `stereotype` boxes with the
 same names and member syntax as classes. Annotation, Record and

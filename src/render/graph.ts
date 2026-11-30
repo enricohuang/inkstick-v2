@@ -8,7 +8,7 @@ import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagra
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
-import { formatStereotypeLabel } from './stereotype-label.js';
+import { formatStereotypeLabel } from '../stereotypes.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';

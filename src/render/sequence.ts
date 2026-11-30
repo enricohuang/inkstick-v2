@@ -28,7 +28,7 @@ import { sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceMessa
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { mergeStyles } from '../style-merge.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
-import { formatStereotypeLabel } from './stereotype-label.js';
+import { formatStereotypeLabel } from '../stereotypes.js';
 
 type Fragment = Extract<SequenceEvent, { type: 'fragment' }>;
 export interface SequencePageBoundary { y: number; title?: string }

@@ -5,6 +5,7 @@ import { matchingStyleRules, styleSpecificity } from './style-matching.js';
 import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-paint.js';
 import { graphTypes } from './diagram-families.js';
 import { descriptionShapeOf } from './description-shapes.js';
+import { nodeStereotypes } from './stereotypes.js';
 import { annotationFramePaint, annotationRole, annotationRoles, numericStrokePattern, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
 import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
@@ -1915,8 +1916,7 @@ export class TextPageStyles {
   bindDescriptionTypography(nodes: readonly DiagramNode[]): void {
     this.descriptionFontNodes = nodes;
     const rules = this.rules.filter(rule => participantFontTarget(rule.selector.target) || this.descriptionFontRules.has(rule));
-    if (rules.length) this.bindStereotypeCase(rules, nodes.flatMap(node => node.stereotypes?.map(
-      label => typeof label === 'string' ? label : label.name) ?? [node.stereotype]));
+    if (rules.length) this.bindStereotypeCase(rules, nodes.flatMap(nodeStereotypes));
   }
 
   private bindStereotypeCase(rules: readonly StyleRule[], names: readonly (string | undefined)[]): void {
@@ -2010,7 +2010,7 @@ export class TextPageStyles {
     if (this.descriptionFontRules.size && this.descriptionFontNodes) {
       const candidates = this.fontSizeRules(type);
       for (const node of this.descriptionFontNodes) {
-        const stereotypes = node.stereotypes?.map(label => typeof label === 'string' ? label : label.name) ?? [node.stereotype];
+        const stereotypes = nodeStereotypes(node);
         const matching = matchingStyleRules(candidates, { id: node.id, kind: node.kind,
           descriptionShape: descriptionShapeOf(node), stereotypes });
         const general = matching.filter(rule => rule.selector.target === 'element' || rule.selector.target === 'node').at(-1);

@@ -9,7 +9,7 @@ import { descriptionCircleCenter, descriptionCircleRadius } from './interface-sy
 import { polygonReception, type Rectangle } from './orthogonal-routing.js';
 import { ovalPadding } from './oval-description-layout.js';
 import { drawPeopleStencil, peopleStencil } from './people-stencil.js';
-import { formatStereotypeLabel } from './stereotype-label.js';
+import { nodeStereotypeLabels } from '../stereotypes.js';
 import { drawStyledCaption, measureStyledCaption } from './styled-caption.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 
@@ -32,10 +32,9 @@ export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionS
   const rows = (value: string, appearance?: TextStyle, italic?: boolean) => appearance
     ? measureStyledCaption(value, 280, text, appearance, { underline: false, italic })
     : measureCaptionRows(value, 280, text).map(row => ({ ...row, underline: false }));
-  const stereotypes = node.stereotypes ?? (node.stereotype ? [node.stereotype] : []);
   const stereotypeText = typography?.['node-stereotype'];
   const header = [
-    ...stereotypes.flatMap(value => rows(formatStereotypeLabel(value, delimiters), stereotypeText, stereotypeText?.italic ?? true)),
+    ...nodeStereotypeLabels(node, delimiters).flatMap(label => rows(label, stereotypeText, stereotypeText?.italic ?? true)),
     ...rows(node.label ?? node.id, typography?.['node-header']),
     ...node.constraints.flatMap(value => rows(`{${value}}`)),
   ];
