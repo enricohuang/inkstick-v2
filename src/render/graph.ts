@@ -262,6 +262,15 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
         ? styleGraphElement(node, elementRules) : node),
     };
   }
+  if (diagramRules.some(rule => 'conditionStyle' in rule.style && rule.style.conditionStyle !== undefined)) {
+    diagram = { ...diagram, nodes: diagram.nodes.map(node => {
+      if (node.kind !== 'decision' && node.kind !== 'merge') return node;
+      const style = resolveStyle(diagram, {
+        target: 'node', id: node.id, kind: node.kind, stereotype: nodeStereotypes(node), styleClasses: node.styleClasses,
+      }, node.style);
+      return style ? { ...node, style: { ...node.style, conditionStyle: style.conditionStyle } } : node;
+    }) };
+  }
   const edgeRules = diagramRules.filter(({ selector }) => selector.target === 'element' || selector.target === 'edge');
   if (edgeRules.length) diagram = { ...diagram, edges: diagram.edges.map(edge => styleRelationship(edge, edgeRules)) };
   const qualifierMetrics = measureQualifiers(diagram, direction, text, diagramRules);
@@ -863,18 +872,19 @@ export function paintGraph(
         canvas.group(`data-state-region-separator="${escapeXml(separator.state)}" data-orientation="${separator.orientation}"`, () =>
           canvas.line([...separator.points], `${separator.state}:region:${separator.after}`, true)));
     }
+    const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
     for (const annotation of layout.annotations ?? []) {
       if (hiddenOwner(annotation.node)) continue;
+      const condition = annotation.role === 'condition-caption';
       drawFocusContext(canvas, [annotation.node], interactive, () =>
         canvas.group(`data-node-annotation="${escapeXml(annotation.node)}" data-annotation-role="${annotation.role}"`, () => {
           let top = annotation.y;
           for (const row of annotation.styledRows) {
-            drawStyledCaption(canvas, row, annotation.x + 6, annotation.x + annotation.width - 6, top, 'center', pageBackground);
+            drawStyledCaption(canvas, row, annotation.x + 6, annotation.x + annotation.width - 6, top, condition ? 'left' : 'center', pageBackground);
             top += row.height ?? LINE_HEIGHT;
           }
-        }));
+        }, condition ? nodesById.get(annotation.node)?.link : undefined, annotation));
     }
-    const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
     const junctionArms = new Map<string, boolean>();
     if (diagram.nodes.some(node => isSplitJunction(node.kind))) for (const { edge } of layout.edges) {
       if (edge.kind === 'annotation') continue;

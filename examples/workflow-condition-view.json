@@ -1,0 +1,21 @@
+{
+  "type": "activity",
+  "title": "Inspection decision",
+  "seed": 43,
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "ready", "kind": "decision", "label": "Does the shipment pass inspection?\nCheck the seal number", "link": { "href": "https://example.org/inspection" }, "style": { "conditionStyle": "diamond", "background": "lightblue", "fill": "cross-hatch" } },
+    { "id": "record", "kind": "action", "label": "Record inspection" },
+    { "id": "defer", "kind": "action", "label": "Defer the shipment" },
+    { "id": "continue", "kind": "merge", "label": "", "style": { "conditionStyle": "inside-diamond" } },
+    { "id": "done", "kind": "final" }
+  ],
+  "edges": [
+    { "id": "evaluate", "from": "start", "to": "ready", "kind": "control-flow" },
+    { "id": "approved", "from": "ready", "to": "record", "kind": "control-flow", "guard": "seal verified" },
+    { "id": "review", "from": "ready", "to": "defer", "kind": "control-flow", "guard": "needs review" },
+    { "from": "record", "to": "continue", "kind": "control-flow" },
+    { "from": "defer", "to": "continue", "kind": "control-flow" },
+    { "from": "continue", "to": "done", "kind": "control-flow" }
+  ]
+}

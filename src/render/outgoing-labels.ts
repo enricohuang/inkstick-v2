@@ -1,4 +1,6 @@
 import type { DiagramNode, Direction, GraphDiagram, TextStyle } from '../model.js';
+import { withTextAppearance } from '../text-appearance.js';
+import { externalConditionCaption } from './workflow.js';
 import { resolveStyle } from '../styles.js';
 import type { GraphLayout, PlacedNode } from './graph.js';
 import { rejoinNodeBody, type Rectangle } from './orthogonal-routing.js';
@@ -7,7 +9,7 @@ import type { TextMetrics } from './text.js';
 
 export interface WorkflowAnnotation extends Rectangle {
   node: string;
-  role: 'outgoing-label' | 'control-specification';
+  role: 'outgoing-label' | 'control-specification' | 'condition-caption';
   lines: string[];
   styledRows: StyledCaptionRow[];
 }
@@ -37,6 +39,21 @@ export function reserveWorkflowCaptions<T extends Pick<PlacedNode, 'node' | 'wid
   const { node, width, height } = measured;
   const captions: WorkflowCaptionFootprint['captions'] = [];
   const gap = 14;
+  let balancedLeft = 0;
+  const caption = node.label ?? node.id;
+  if (externalConditionCaption(node) && caption) {
+    // PlantUML Activity “Condition Style” places an external caption
+    // above and to the right of the diamond. Reserve the same width to
+    // its left so layout aligns the diamond with its adjacent ranks.
+    // https://plantuml.com/activity-diagram-beta#d6bf58f32e2a3e02
+    const appearance = text.terminal ? {} : withTextAppearance(node.style?.text, node.headerTextStyle ?? {});
+    const styledRows = measureStyledCaption(caption, 330, text, { size: 15, ...appearance }, {});
+    const extent = styledCaptionExtent(styledRows);
+    const captionWidth = extent.width + 12;
+    balancedLeft = -captionWidth - 18;
+    captions.push({ ...extent, width: captionWidth, x: width + 18, y: -extent.height - 12, role: 'condition-caption',
+      lines: styledRows.map(row => row.text), styledRows });
+  }
   if (node.outgoingLabel) {
     const style = outgoingLabelStyle(diagram, node);
     const styledRows = measureStyledCaption(node.outgoingLabel, 240, text, { size: 14, ...style }, {}, false);
@@ -65,7 +82,7 @@ export function reserveWorkflowCaptions<T extends Pick<PlacedNode, 'node' | 'wid
     });
   }
   if (!captions.length) return measured;
-  const left = Math.min(0, ...captions.map(caption => caption.x));
+  const left = Math.min(balancedLeft, ...captions.map(caption => caption.x));
   const top = Math.min(0, ...captions.map(caption => caption.y));
   return {
     ...measured,

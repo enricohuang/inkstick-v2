@@ -312,7 +312,11 @@
                   },
                   "conditionStyle": {
                     "type": "string",
-                    "const": "inside"
+                    "enum": [
+                      "inside",
+                      "diamond",
+                      "inside-diamond"
+                    ]
                   },
                   "color": {
                     "anyOf": [
@@ -5047,6 +5051,14 @@
           "type": "number",
           "minimum": 0
         },
+        "conditionStyle": {
+          "type": "string",
+          "enum": [
+            "inside",
+            "diamond",
+            "inside-diamond"
+          ]
+        },
         "text": {
           "$ref": "#/$defs/TextStyle"
         },
@@ -7904,6 +7916,14 @@
                   "type": "number",
                   "minimum": 0
                 },
+                "conditionStyle": {
+                  "type": "string",
+                  "enum": [
+                    "inside",
+                    "diamond",
+                    "inside-diamond"
+                  ]
+                },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
                 }
@@ -8281,6 +8301,14 @@
                 "minimumWidth": {
                   "type": "number",
                   "minimum": 0
+                },
+                "conditionStyle": {
+                  "type": "string",
+                  "enum": [
+                    "inside",
+                    "diamond",
+                    "inside-diamond"
+                  ]
                 }
               },
               "additionalProperties": false
@@ -8437,6 +8465,14 @@
                 "minimumWidth": {
                   "type": "number",
                   "minimum": 0
+                },
+                "conditionStyle": {
+                  "type": "string",
+                  "enum": [
+                    "inside",
+                    "diamond",
+                    "inside-diamond"
+                  ]
                 }
               },
               "additionalProperties": false
@@ -10946,6 +10982,14 @@
                 "minimumWidth": {
                   "type": "number",
                   "minimum": 0
+                },
+                "conditionStyle": {
+                  "type": "string",
+                  "enum": [
+                    "inside",
+                    "diamond",
+                    "inside-diamond"
+                  ]
                 },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
@@ -14527,6 +14571,14 @@
             "minimumWidth": {
               "type": "number",
               "minimum": 0
+            },
+            "conditionStyle": {
+              "type": "string",
+              "enum": [
+                "inside",
+                "diamond",
+                "inside-diamond"
+              ]
             },
             "text": {
               "$ref": "#/$defs/TextStyle"

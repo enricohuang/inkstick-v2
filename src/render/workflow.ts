@@ -18,6 +18,8 @@ export const workflowShapes = new Set<DiagramNode['kind']>([
 const slope = 18;
 const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge' || node.kind === 'choice';
 const inside = (node: DiagramNode) => predicate(node) && node.style?.conditionStyle === 'inside';
+export const externalConditionCaption = (node: DiagramNode): boolean =>
+  (node.kind === 'decision' || node.kind === 'merge') && node.style?.conditionStyle === 'diamond';
 const rounded = (node: DiagramNode) => node.kind === 'state' || node.kind === 'action' || node.kind === 'terminator' || boundaries.has(node.kind);
 
 export function measureWorkflow(
@@ -68,6 +70,7 @@ export function measureWorkflow(
     return { node, header, width: Math.max(35, ...header.map(row => text.measure(row.text) + 16)),
       height, headerHeight: height, compartments: [] };
   }
+  if (externalConditionCaption(node)) return { node, header, width: 46, height: 46, headerHeight: 46, compartments: [] };
   const lines = header.map(row => row.text);
   const labelWidth = Math.max(...lines.map(line => text.measure(line, inside(node) ? 15 : undefined)), 0);
   const labelHeight = lines.length * LINE_HEIGHT;
@@ -108,7 +111,9 @@ function cornerRadius(node: PlacedNode): number {
 export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJunction = true): void {
   const { id, kind } = node.node;
   const { x, y, width, height } = node;
-  canvas.group(`data-node="${escapeXml(id)}" data-kind="${kind}" data-workflow-shape="${kind}"`, () => {
+  const condition = predicate(node.node) && node.node.style?.conditionStyle;
+  const view = condition ? ` data-condition-view="${condition}"` : '';
+  canvas.group(`data-node="${escapeXml(id)}" data-kind="${kind}" data-workflow-shape="${kind}"${view}`, () => {
     if (smallStateSymbols.has(kind)) {
       drawSmallStateSymbol(canvas, node);
       return;
@@ -139,6 +144,7 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJu
     else if (kind === 'terminator' || kind === 'action')
       canvas.roundedRectangle(x, y, width, height, cornerRadius(node), id, node.node.style, true);
     else canvas.outline(corners(node), id, false, node.node.style);
+    if (externalConditionCaption(node.node)) return;
     const top = shape === 'time-event' ? y + 5 : y + (height - captionRowsHeight(node.header)) / 2;
     node.header.forEach(({ text }, index) => canvas.text(text, x + width / 2, top + index * LINE_HEIGHT, inside(node.node) ? 15 : undefined));
   }, node.node.link, node);
