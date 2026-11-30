@@ -34,3 +34,17 @@ npm run examples -- sequence-participant-boxes
 ```
 
 [Parcel pickup and archive boxes](../examples/sequence-participant-boxes.json)
+
+## Build boxes in JavaScript
+
+Call `.box(participantIds, label, style)` on a Sequence builder. Give
+each participant the same ID you use in messages. The caption and
+style are optional. Constructor boxes and fluent boxes share the same
+membership checks when you call `.build()`.
+
+```sh
+node examples/sequence-box-builder.mjs > pickup.svg
+node examples/sequence-box-builder.mjs --model > pickup.json
+```
+
+[Runnable Sequence box builder](../examples/sequence-box-builder.mjs)

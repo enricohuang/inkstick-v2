@@ -336,6 +336,15 @@ export class SequenceBuilder {
     return this;
   }
 
+  box(participants: string[], label?: string, style?: Style): this {
+    this.data.boxes = [...(this.data.boxes ?? []), {
+      participants,
+      ...(label !== undefined && { label }),
+      ...(style && { style }),
+    }];
+    return this;
+  }
+
   message(from: MessageEndpoint, to: MessageEndpoint, label: string, options: MessageOptions = {}): this {
     this.data.events.push(MessageSchema.parse({ type: 'message', from, to, label, ...options }));
     return this;
