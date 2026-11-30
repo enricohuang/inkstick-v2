@@ -486,6 +486,8 @@ existing participant IDs and preserve the declaration order of nested scopes.
 [Parcel handoff Sequence](../examples/sequence-operands.json)
 [Sequence frame typography](sequence-frame-typography.md) measures the
 heading, detail, and guard captions with their assigned faces.
+[Compact Reference and Mainframe styles](../examples/sequence-reference-mainframe-style-source.ink)
+assign separate appearances to the outer heading, reference body, tab and caption.
 [Canonical Sequence reference links](../examples/linked-sequence-references.json)
 cover the measured frame and preserve independent inline links and page selection.
 [Compact Sequence reference links](../examples/sequence-reference-urls.ink)

@@ -70,3 +70,18 @@ npm run examples -- sequence-group-style-source
 ```
 
 [Compact group body and tab styles](../examples/sequence-group-style-source.ink) · [PlantUML Sequence, Color a group message](https://plantuml.com/sequence-diagram)
+
+## Compact references and the diagram mainframe
+
+Use `reference` for an InteractionUse enclosure and its caption.
+Use `referenceHeader` for its painted tab and heading, and
+`mainframe` for the outer frame and its heading. A `header` block
+nested inside `reference` is equivalent to `referenceHeader`.
+`RoundCorner` on `reference` and `mainframe` uses diameter, while
+canonical `cornerRadius` uses radius.
+
+```sh
+npm run examples -- sequence-reference-mainframe-style-source
+```
+
+[Parcel handoff reference example](../examples/sequence-reference-mainframe-style-source.ink) · [PlantUML Sequence reference](https://plantuml.com/sequence-diagram) · [PlantUML mainframe](https://plantuml.com/commons)

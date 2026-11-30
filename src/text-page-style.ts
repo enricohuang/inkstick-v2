@@ -237,7 +237,7 @@ export class TextPageStyles {
   private messageLabelSpan?: 'participants' | 'diagram';
   private readonly terminalPaint: PendingTerminalPaint[] = [];
   private readonly invalidShadows: { rules: readonly StyleRule[]; at: SourceLocation }[] = [];
-  private readonly invalidGroupShadows: { rule: StyleRule; at: SourceLocation }[] = [];
+  private readonly invalidFrameShadows: { rules: readonly StyleRule[]; at: SourceLocation }[] = [];
   private readonly classicActivityShapes: ClassicShapeSetting[] = [];
   private readonly conditionViewSettings: ConditionViewSetting[] = [];
   workflowConditionViews: WorkflowConditionViews = {};
@@ -301,9 +301,10 @@ export class TextPageStyles {
   /** PlantUML style scope follows the drawn interaction frames. A
    * later winning value can clear an earlier malformed shadow.
    * https://plantuml.com/style-evolution */
-  finishSequenceGroupShadows(events: readonly SequenceEventInput[]): void {
-    if (!this.invalidGroupShadows.length || this.error) return;
+  finishSequenceFrameShadows(events: readonly SequenceEventInput[], type: DiagramType = 'sequence'): void {
+    if (!this.invalidFrameShadows.length || this.error) return;
     const kinds = new Set<string>();
+    let reference = false;
     function collect(rows: readonly SequenceEventInput[]) {
       for (const row of rows) {
         if (row.type === 'group') {
@@ -312,16 +313,18 @@ export class TextPageStyles {
         } else if (row.type === 'fragment') {
           kinds.add(row.operator);
           for (const operand of row.operands) collect(operand.events);
-        }
+        } else if (row.type === 'reference') reference = true;
       }
     }
     collect(events);
-    const ordered = orderedDiagramRules({ type: 'sequence', styleRules: this.rules });
-    const winners = new Set([...kinds].map(kind => matchingStyleRules(ordered, { kind, notation: 'interaction-frame' })
-      .filter(rule => ['element', 'frame'].includes(rule.selector.target) && 'shadow' in rule.style && rule.style.shadow !== undefined)
-      .at(-1)));
-    for (const { rule, at } of this.invalidGroupShadows) {
-      if (winners.has(rule)) {
+    const ordered = orderedDiagramRules({ type, styleRules: this.rules });
+    const winner = (target: 'frame' | 'reference', subject: Parameters<typeof matchingStyleRules>[1]) =>
+      matchingStyleRules(ordered, subject).filter(rule => (rule.selector.target === 'element' || rule.selector.target === target)
+        && 'shadow' in rule.style && rule.style.shadow !== undefined).at(-1);
+    const winners = new Set([...kinds].map(kind => winner('frame', { kind, notation: 'interaction-frame' })));
+    if (reference) winners.add(winner('reference', {}));
+    for (const { rules, at } of this.invalidFrameShadows) {
+      if (rules.some(rule => winners.has(rule))) {
         this.error = this.syntax('Shadowing needs a finite decimal distance.', at, shadowHint);
         return;
       }
@@ -1660,7 +1663,10 @@ export class TextPageStyles {
       message: 'stateDiagramEdgeLabelStyle has no native effect outside State diagrams.',
       hint: 'Use State source, or explicit canonical labelPlacement on another graph family.',
     }, this.lines));
-    if (type !== 'sequence') this.finishBoxBoundaryPadding(false);
+    if (type !== 'sequence') {
+      this.finishBoxBoundaryPadding(false);
+      this.finishSequenceFrameShadows([], type);
+    }
     if (type !== 'sequence' && this.participantUnderline) {
       this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
         'Use Sequence source, or canonical Participant.headerUnderline for individual captions.');
@@ -1995,7 +2001,7 @@ export class TextPageStyles {
     if (!header && field === 'shadowing') {
       const distance = this.readShapeShadow(raw, origin);
       const rule = emit('frame', { shadow: distance ?? 0 });
-      if (distance === undefined) this.invalidGroupShadows.push({ rule, at: origin });
+      if (distance === undefined) this.invalidFrameShadows.push({ rules: [rule], at: origin });
       return;
     }
     const paint = this.parseFramePaint(field, raw, origin);
@@ -2006,6 +2012,51 @@ export class TextPageStyles {
         emit('frame-tab', {});
       }
     } else if (!this.error) this.warning(`This ${field} property has no native group effect in this scope.`, origin);
+  }
+
+  /** PlantUML Sequence, “Reference”, and Commons, “Mainframe”. A
+   * reference draws a separate tab and caption, while a mainframe has
+   * one heading around the whole diagram. A scoped Mainframe Shadowing
+   * rule carries the interaction-frame qualifier and stays dormant.
+   * https://plantuml.com/sequence-diagram
+   * https://plantuml.com/commons
+   * https://plantuml.com/style-evolution */
+  private assignReferenceFrameCss(role: 'reference' | 'referenceheader' | 'header' | 'mainframe', key: string,
+    value: string, family: readonly DiagramType[] | undefined, origin: SourceLocation,
+    valueAt: SourceLocation): void {
+    const field = key.toLowerCase();
+    const outer = role === 'mainframe';
+    const header = role === 'referenceheader' || role === 'header';
+    const body = outer ? 'frame' : 'reference';
+    const emit = (target: 'frame' | 'reference' | 'reference-tab' | 'reference-label' | 'reference-header',
+      style: Style, notation?: 'interaction-frame') => (family ?? [undefined]).map(diagram =>
+      this.recordRoleStyle({ selector: { target, cascade: 'source-order', ...(outer && { kind: 'mainframe' }),
+        ...(diagram && { diagram }), ...(notation && { notation }) }, style } as StyleRule, origin, valueAt));
+    if (fontProperty(field)) {
+      const text = this.readFrameTypography(field, value, origin);
+      if (text) emit(outer ? 'frame' : header ? 'reference-header' : 'reference-label', { text });
+    } else if (field === 'horizontalalignment') {
+      if (role === 'reference') {
+        const alignment = annotationAlignment(value);
+        if (alignment.warning) this.warning(alignment.warning, origin);
+        emit('reference-label', { text: alignment.text });
+      } else this.warning('This alignment declaration has no native effect on the selected text parts.', origin);
+    } else if (field === 'roundcorner' && !header) {
+      const cornerRadius = this.readRoundedCorner(value, origin);
+      if (cornerRadius !== undefined) emit(body, { cornerRadius });
+    } else if (field === 'shadowing' && !header) {
+      const distance = this.readShapeShadow(value, origin);
+      const rules = emit(body, { shadow: distance ?? 0 }, outer ? 'interaction-frame' : undefined);
+      if (distance === undefined) this.invalidFrameShadows.push({ rules, at: origin });
+    } else if (['backgroundcolor', 'linecolor', 'linestyle', 'linethickness'].includes(field)) {
+      const paint = this.parseFramePaint(field, value, origin);
+      if (paint) {
+        emit(header ? 'reference-tab' : body, paint.style);
+        if (role === 'reference') emit('reference-tab', {});
+      }
+    } else if (['roundcorner', 'diagonalcorner', 'shadowing'].includes(field)) {
+      this.warning(`Style ${role} ${key} has no native effect on this frame part.`, origin);
+    } else this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`, origin);
   }
 
   private readFrameTypography(field: FontProperty, value: string, origin: SourceLocation): TextStyle | undefined {
@@ -2072,6 +2123,16 @@ export class TextPageStyles {
     );
     if (sequenceGroup) {
       this.assignSequenceGroupCss(role !== 'group', field, value, { ...location, column: declarationColumn }, valueLocation);
+      return;
+    }
+    const referenceParent = role === 'header' && parents.at(-1) === 'reference';
+    const frameParents = referenceParent ? parents.slice(0, -1) : parents;
+    const frameFamily = frameParents.length === 1 && Object.hasOwn(diagramScopes, frameParents[0]!)
+      ? diagramScopes[frameParents[0]!] : undefined;
+    if ((!frameParents.length || frameFamily) && (
+      role === 'reference' || role === 'referenceheader' || role === 'mainframe' || referenceParent && role === 'header'
+    )) {
+      this.assignReferenceFrameCss(role, key, value, frameFamily, { ...location, column: declarationColumn }, valueLocation);
       return;
     }
     if (role === 'box' && (!parents.length || family)) {

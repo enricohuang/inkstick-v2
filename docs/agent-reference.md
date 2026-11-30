@@ -1776,6 +1776,12 @@ partition keywords. Inkstick accepts gradients in both partition swatches.
 Run `npm run examples -- sequence-frame-paint-source`.
 [Compact Sequence frame paints](../examples/sequence-frame-paint-source.ink) · [PlantUML Sequence, Color a group message](https://plantuml.com/sequence-diagram)
 
+Use compact `reference` and `referenceHeader` style blocks for
+interaction reference bodies and tabs. Use `mainframe` for the outer
+frame heading and outline.
+
+[Compact Reference and Mainframe styles](sequence-frame-typography.md#compact-references-and-the-diagram-mainframe)
+
 An operand or visual section can provide its own `style.background` and
 `style.fill`. Each band starts with its frame's body paint. Setting
 `fill: "none"` clears that band's underlay. The builder accepts options
