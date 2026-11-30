@@ -1,4 +1,5 @@
-import { finishFlowAnchors, projectFlowAnchors } from './flow-anchors.js';
+import type { FlowRouteEdge } from './workflow-shafts.js';
+import { connectFlowShafts, finishFlowAnchors, projectFlowAnchors } from './flow-anchors.js';
 import { groupMeasuredAffinities } from './graph-layout-groups.js';
 import { inlineLabelShafts, inlineShaftClearance, placeInlineLabelNodes } from './edge-label-nodes.js';
 import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
@@ -125,6 +126,7 @@ export interface PlacedEdge {
   points: Point[];
   labels: PlacedEdgeLabel[];
   derived?: 'note-attachment' | 'flow-anchor';
+  semanticEdge?: string;
   inheritanceGroup?: { index: number; end: 'source' | 'target' };
   cornerRadii?: number[];
   shaftCornerRadii?: number[][];
@@ -204,6 +206,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   const edgeRouting = view.diagram.layoutOptions?.edgeRouting;
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
   if (compact.length) layout.interfaceGlyphs = [...(layout.interfaceGlyphs ?? []), ...compact];
+  connectFlowShafts(layout, flow.anchors);
   placeInlineLabelNodes(layout, renderer);
   const painted = text.terminal ? layout : placeParallelGraphInk(layout, renderer);
   placeInheritanceReceptions(view.diagram, painted);
@@ -757,13 +760,15 @@ export function paintGraph(
   const paintNode = (node: DiagramNode, draw: () => void) => drawFocusNode(canvas, node, interactive,
     () => canvas.withLinkSurface(linkSurface(node), draw));
   const relationships = new Map(diagram.edges.flatMap(edge => edge.id ? [[edge.id, edge]] : []));
-  const edgeHidden = (edge: DiagramEdge) => {
-    if (graphViewEdgeHidden(edge, view)) return true;
+  const hiddenOwner = (owner: string) => hidden.has(owner) || view.maskedFrames.has(owner);
+  const edgeHidden = (edge: FlowRouteEdge) => {
+    if (graphViewEdgeHidden(edge, view) || edge.flowTerminals?.every(ends => ends.some(hiddenOwner))) return true;
     const bound = edge.kind === 'association-class-binding' && relationships.get(edge.to);
     return !!bound && graphViewEdgeHidden(bound, view);
   };
   const nodeFor = (endpoint: string) => endpoint.split('.', 1)[0]!;
-  const edgeOwners = (edge: DiagramEdge): string[] => {
+  const edgeOwners = (edge: FlowRouteEdge): string[] => {
+    if (edge.flowTerminals) return [...new Set(edge.flowTerminals.flat())];
     const relation = edge.kind === 'association-class-binding' ? relationships.get(edge.to) : undefined;
     const endpoints = relation ? [edge.from, nodeFor(relation.from), nodeFor(relation.to)] : [nodeFor(edge.from), nodeFor(edge.to)];
     if (edge.associationClass) endpoints.push(edge.associationClass);
@@ -821,7 +826,10 @@ export function paintGraph(
       };
       const edgeId = edge.id ?? String(index);
       const grouped = inheritanceGroup && layout.inheritanceGroups?.[inheritanceGroup.index];
-      const attrs = `data-edge="${escapeXml(edgeId)}" data-kind="${edge.kind}" data-source-marker="${sourceMarker}" data-target-marker="${targetMarker}"` +
+      const flow = placed.derived === 'flow-anchor'
+        ? ` data-flow-view="flow-anchor" data-semantic-edge="${escapeXml(placed.semanticEdge ?? '')}"` : '';
+      const kind = flow ? 'view-connection' : edge.kind;
+      const attrs = `data-edge="${escapeXml(edgeId)}" data-kind="${kind}" data-source-marker="${sourceMarker}" data-target-marker="${targetMarker}"` + flow +
         companion('source') + companion('target') + (grouped ? ` data-inheritance-branch="${inheritanceGroup.index}"` : '');
       const stroke = edge.style?.parallel || edge.interfaces ? ` data-stroke="${edge.style?.line ?? (dashed ? 'dashed' : 'solid')}"` : '';
       const binding = edge.kind === 'association-class-binding'

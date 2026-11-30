@@ -1,0 +1,28 @@
+{
+  "type": "activity",
+  "title": "Dispatch evidence",
+  "seed": 83,
+  "direction": "right",
+  "nodes": [
+    { "id": "inspect", "kind": "action", "label": "Inspect parcel" },
+    { "id": "record", "kind": "object-node", "label": "Inspection record" },
+    { "id": "dispatch", "kind": "action", "label": "Dispatch parcel" }
+  ],
+  "edges": [
+    {
+      "id": "file",
+      "kind": "object-flow",
+      "from": "inspect",
+      "to": "record",
+      "label": "File evidence",
+      "guard": "passed",
+      "endNotation": { "source": "half-arrow-clockwise", "target": "filled-arrow" },
+      "style": { "color": "#24695f", "line": "dashed", "width": 2 }
+    },
+    { "id": "use", "from": "record", "to": "dispatch", "kind": "object-flow" }
+  ],
+  "flowAnchors": [
+    { "id": "intake", "after": ["inspect"], "before": "record" },
+    { "id": "storage", "after": ["intake"], "before": "record" }
+  ]
+}

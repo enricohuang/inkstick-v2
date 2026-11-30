@@ -1,5 +1,7 @@
 import type { DiagramEdge, DiagramNode, FlowAnchor, GraphDiagram } from '../model.js';
 import type { GraphLayout } from './graph.js';
+import type { Point } from './canvas.js';
+import { splitWorkflowShafts, type FlowRouteEdge } from './workflow-shafts.js';
 
 interface FlowAnchorProjection {
   diagram: GraphDiagram;
@@ -47,7 +49,31 @@ export function projectFlowAnchors(diagram: GraphDiagram, maskedFrames: Readonly
     for (const predecessor of anchor.after ?? []) edges.push(rank(predecessor, id));
     if (anchor.before) edges.push(rank(id, anchor.before));
   }
-  return { anchors, diagram: { ...diagram, nodes: [...diagram.nodes, ...boxes], edges: [...diagram.edges, ...edges] } };
+  return {
+    anchors, diagram: { ...diagram, nodes: [...diagram.nodes, ...boxes],
+      edges: splitWorkflowShafts(diagram.edges, edges, anchors) },
+  };
+}
+
+/** The router contacts each side of a tiny box. Join both contacts at
+ * its center so a workflow shaft continues through an unpainted position. */
+export function connectFlowShafts(layout: GraphLayout, anchors: ReadonlyMap<string, FlowAnchor>): void {
+  if (!anchors.size) return;
+  const centers = new Map(layout.nodes.flatMap(({ node, x, y, width, height }) =>
+    anchors.has(node.id) ? [[node.id, { x: x + width / 2, y: y + height / 2 }] as const] : []));
+  const extension = (contact: Point, center: Point): Point[] => {
+    if (contact.x === center.x && contact.y === center.y) return [];
+    return contact.x === center.x || contact.y === center.y
+      ? [center] : [{ x: center.x, y: contact.y }, center];
+  };
+  for (const placed of layout.edges) {
+    const edge: FlowRouteEdge = placed.edge;
+    if (!edge.flowTerminals || placed.points.length < 2) continue;
+    const start = centers.get(edge.from);
+    const end = centers.get(edge.to);
+    if (start) placed.points.unshift(...extension(placed.points[0]!, start).reverse());
+    if (end) placed.points.push(...extension(placed.points.at(-1)!, end));
+  }
 }
 
 export function finishFlowAnchors(layout: GraphLayout, anchors: ReadonlyMap<string, FlowAnchor>): GraphLayout {
@@ -59,7 +85,9 @@ export function finishFlowAnchors(layout: GraphLayout, anchors: ReadonlyMap<stri
     return !anchor;
   });
   for (const placed of layout.edges) {
-    if (anchors.has(placed.edge.from) || anchors.has(placed.edge.to)) placed.derived = 'flow-anchor';
+    const edge: FlowRouteEdge = placed.edge;
+    if (anchors.has(edge.from) || anchors.has(edge.to)) placed.derived = 'flow-anchor';
+    if (edge.semanticEdge !== undefined) placed.semanticEdge = edge.semanticEdge;
   }
   layout.flowAnchors = positions;
   return layout;

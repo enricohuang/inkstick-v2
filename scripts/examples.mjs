@@ -13,6 +13,7 @@ const exampleEntries = [
   ['activity-fork-join', 'activity-fork-join.json'],
   ['activity-swimlanes', 'activity-swimlanes.json'],
   ['workflow-flow-anchors', 'workflow-flow-anchors.json'],
+  ['typed-workflow-anchor-shafts', 'typed-workflow-anchor-shafts.json'],
   ['activity-colored-arrows', 'activity-colored-arrows.ink'],
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],
