@@ -24,6 +24,7 @@ export { validate, validateAsync, parseDiagram, parseDiagramAsync, parseText, pa
 export { compileText, compileTextAsync, sourceLocation, maxTextLength, type SourceMap, type TextCompilation, type TextDiagramInput } from './text.js';
 export { diagram, GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
 export { resolveStyle, type StyleEnvironment, type StyleSubject } from './styles.js';
+export { applyStyleRules } from './style-projection.js';
 export { captureStyleTrace, type StyleTrace, type StyleTraceContext } from './style-trace.js';
 export { planExportPages, renderExportPage, type PageGridLayout, type PageViewport, type PageRenderResult, type LogicalPageViewport } from './render/export-pages.js';
 export type { PageExportSummary } from './render/page-sources.js';

@@ -28,3 +28,17 @@ node examples/style-trace.mjs
 ```
 
 [Runnable style trace](../examples/style-trace.mjs)
+
+## Project rules onto a model
+
+`applyStyleRules` resolves the current rules for graph bodies, caption
+parts, document annotations, and supported Sequence targets. Use it to
+inspect effective presentation fields or compare them with authored
+fields. It preserves identities, edge directions and the original rules.
+
+```sh
+node examples/project-styles.mjs > effective.json
+node examples/project-styles.mjs --svg > dispatch.svg
+```
+
+[Runnable projection](../examples/project-styles.mjs)
