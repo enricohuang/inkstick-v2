@@ -1,6 +1,8 @@
 import type { RendererName } from './backend.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
 import type { DrawingSurface } from './canvas.js';
+import { shadowDistance, shadowFilled, type ShadowSilhouette } from './compact-shadow.js';
+import { boxCorners, cornerBoxPath } from './corners.js';
 import type { BackgroundPaint, FrameStyle, Hyperlink, PageBorder, SequenceFrameOptions, SequenceHeaderStyle, SequenceReferenceOptions, Style, TextAlignment, TextStyle } from '../model.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { measureSequenceCaption } from './sequence-caption.js';
@@ -199,6 +201,47 @@ function drawStyledSequenceHeader(
   });
 }
 
+type FrameOwner = SequenceFrame | SequenceReference;
+
+function frameCorners(owner: FrameOwner) {
+  const style = owner.style;
+  const radius = style?.cornerRadius;
+  const headingHeight = 'headerHeight' in owner ? owner.headerHeight : owner.headHeight ?? 30;
+  return boxCorners(owner, radius === undefined ? style : { ...style, cornerRadius: Math.min(radius, headingHeight / 2) });
+}
+
+function referenceBody(reference: SequenceReference): FrameStyle | undefined {
+  const { headerStyle, style } = reference;
+  const independent = headerStyle?.inherit === false;
+  if (!style && !independent) return;
+  return { color: 'gray', fill: independent && !style?.background && !style?.fill ? 'none' : 'solid', ...style };
+}
+
+function frameShadow(owner: FrameOwner): ShadowSilhouette | undefined {
+  const distance = shadowDistance(owner.style, owner);
+  if (!distance) return;
+  const paint = 'operator' in owner ? owner.style : referenceBody(owner);
+  const fill = paint !== undefined && (paint.fill !== undefined || paint.background !== undefined) && shadowFilled(paint);
+  if (!fill && paint?.width === 0) return;
+  const corners = frameCorners(owner);
+  return { box: owner, distance, fill, strokeWidth: paint?.width, radius: 0,
+    ...(corners.radius || corners.cut ? { outline: cornerBoxPath(owner, corners) } : {}) };
+}
+
+export function sequenceFramePaintExtent(frames: readonly SequenceFrame[], references: readonly SequenceReference[],
+  size: { width: number; height: number }, strokeWidth: number) {
+  let { width, height } = size;
+  for (const reference of references) width = Math.max(width, Math.ceil(reference.x + reference.width + 2));
+  for (const frame of [...frames, ...references]) {
+    const shadow = frameShadow(frame);
+    if (!shadow) continue;
+    const padding = (shadow.strokeWidth ?? strokeWidth) / 2 + 2;
+    width = Math.max(width, Math.ceil(frame.x + frame.width + shadow.distance + padding));
+    height = Math.max(height, Math.ceil(frame.y + frame.height + shadow.distance + padding));
+  }
+  return { width, height };
+}
+
 /** Paint measured bands in event order before the outlines and Lifelines.
  * SVG 2 §13.4 applies a separate fill to each closed region. An authored
  * band fill can clear the body underlay while leaving the frame boundary.
@@ -207,14 +250,18 @@ export function drawSequenceFrameFills(canvas: DrawingSurface, frame: SequenceFr
   const { x, y, width, height, style, guards } = frame;
   const divided = guards.length > 0;
   const regions = divided ? guards : [{ start: y, end: y + height, style: undefined, index: undefined }];
-  for (const [offset, region] of regions.entries()) {
-    const paint = { ...style, ...region.style };
-    if (region.end <= region.start || paint.fill === 'none' || (!paint.fill && paint.background === undefined)) continue;
-    const slot = region.index ?? offset;
-    const marker = divided ? `data-operand-fill="${index}:${slot}"` : `data-frame-fill="${index}"`;
-    canvas.group(marker, () => canvas.frameFill(x, region.start, width, region.end - region.start,
-      `sequence-frame-${index}:fill:${slot}`, paint));
-  }
+  const shadow = frameShadow(frame);
+  if (shadow) canvas.symbolShadow(shadow);
+  canvas.clipBox(frame, frameCorners(frame), () => {
+    for (const [offset, region] of regions.entries()) {
+      const paint = { ...style, ...region.style };
+      if (region.end <= region.start || paint.fill === 'none' || (!paint.fill && paint.background === undefined)) continue;
+      const slot = region.index ?? offset;
+      const marker = divided ? `data-operand-fill="${index}:${slot}"` : `data-frame-fill="${index}"`;
+      canvas.group(marker, () => canvas.frameFill(x, region.start, width, region.end - region.start,
+        `sequence-frame-${index}:fill:${slot}`, paint));
+    }
+  });
 }
 
 export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, index: number, renderer: RendererName): void {
@@ -230,10 +277,11 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
   // UML 2.5.1 §17.6.4.3 places the CombinedFragment descriptor
   // in the upper-left tab of its rectangular boundary.
   canvas.group(`data-sequence-fragment="${escapeXml(frame.operator)}"`, () => {
-    if (style) canvas.rectangle(x, y, width, height, key + ':box', false, { ...style, fill: 'none' });
+    const corners = frameCorners(frame);
+    if (style) canvas.rectangle(x, y, width, height, key + ':box', false, { ...style, fill: 'none' }, undefined, corners);
     else canvas.line([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height },
       { x, y: y + height }, { x, y }], key + ':box');
-    if (!frame.continued) {
+    if (!frame.continued) canvas.clipBox(frame, corners, () => {
       if (frame.headerStyle) drawStyledSequenceHeader(canvas, frame, key + ':header', renderer, frame.headerStyle, headerStroke);
       else if (frame.operator === 'partition') {
         const paint = headerStroke && { ...headerStroke, color: headerStroke.color ?? 'gray', fill: 'solid' as const };
@@ -242,7 +290,7 @@ export function drawSequenceFrame(canvas: DrawingSurface, frame: SequenceFrame, 
         const points = [{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: tabBottom }, { x, y: tabBottom }];
         canvas.line(points, key + ':tab', false, headerStroke);
       }
-    }
+    });
     drawFrameCaption(canvas, frameHeading(frame), frame.headerStyle?.background ?? style?.background);
     drawFrameCaption(canvas, frameDetail(frame), style?.background);
     frame.guards.forEach((guard, position) => {
@@ -265,18 +313,20 @@ export function drawSequenceReference(canvas: DrawingSurface, reference: Sequenc
   // https://www.w3.org/TR/SVG2/linking.html#Links
   const key = 'sequence-reference-' + index;
   canvas.group('data-sequence-reference="true"', () => {
-    const independentlyFilled = headerStyle?.inherit === false;
-    const body: FrameStyle | undefined = style || independentlyFilled
-      ? { color: 'gray', fill: independentlyFilled && !style?.background && !style?.fill ? 'none' : 'solid', ...style }
-      : undefined;
-    canvas.rectangle(x, y, width, height, key, false, body);
-    if (headerStyle) {
-      drawStyledSequenceHeader(canvas, { ...reference, operator: 'reference', headerHeight: headHeight + 8 },
-        key + ':tab', renderer, headerStyle, body);
-    } else {
-      canvas.line([{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: y + headHeight }, { x, y: y + headHeight }],
-        key + ':tab', false, style);
-    }
+    const body = referenceBody(reference);
+    const corners = frameCorners(reference);
+    const shadow = frameShadow(reference);
+    if (shadow) canvas.symbolShadow(shadow);
+    canvas.rectangle(x, y, width, height, key, false, body, undefined, corners);
+    canvas.clipBox(reference, corners, () => {
+      if (headerStyle) {
+        drawStyledSequenceHeader(canvas, { ...reference, operator: 'reference', headerHeight: headHeight + 8 },
+          key + ':tab', renderer, headerStyle, body);
+      } else {
+        canvas.line([{ x: x + tabWidth + 10, y }, { x: x + tabWidth, y: y + headHeight }, { x, y: y + headHeight }],
+          key + ':tab', false, style);
+      }
+    });
     drawFrameCaption(canvas, { lines: reference.headingRows?.map(row => row.text) ?? ['ref'], styled: reference.headingRows,
       left: x + 10, right: x + tabWidth - 8, y: y + lineGap, alignment: 'left' }, headerStyle?.background ?? body?.background);
     drawFrameCaption(canvas, { lines, styled: reference.captionRows, left: x + 18, right: x + width - 18,

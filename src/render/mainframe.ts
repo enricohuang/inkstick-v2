@@ -83,7 +83,6 @@ export function drawMainframe(canvas: DrawingSurface, frame: MainframeLayout, fa
       { color: 'gray', fill: style.background === undefined ? 'none' : 'solid', ...style }, undefined, corners);
     else canvas.line([{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }, { x, y }], 'document:mainframe:box');
 
-    const cut = Math.min(corners.cut || corners.radius, headerHeight / 2, tabWidth / 2);
     const tab: FrameStyle | undefined = headerStyle || style ? {
       color: 'gray', fill: 'solid',
       ...(headerStyle?.inherit !== false && { color: style?.color ?? 'gray', width: style?.width,
@@ -91,11 +90,10 @@ export function drawMainframe(canvas: DrawingSurface, frame: MainframeLayout, fa
       ...headerStyle,
     } : undefined;
     const points = [
-      { x: x + cut, y }, { x: labelRight, y }, { x: labelRight, y: labelBottom - 10 },
+      { x, y }, { x: labelRight, y }, { x: labelRight, y: labelBottom - 10 },
       { x: labelRight - 10, y: labelBottom }, { x, y: labelBottom },
-      ...(cut ? [{ x, y: y + cut }] : []),
     ];
-    canvas.outline(points, 'document:mainframe:tab', false, tab);
+    canvas.clipBox(frame, corners, () => canvas.outline(points, 'document:mainframe:tab', false, tab));
 
     let rowY = y + 5;
     frame.lines.forEach((line, index) => {

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Review parcel handoff options",
+  "participants": [
+    { "id": "Desk", "label": "Pickup desk" },
+    { "id": "Locker", "label": "Parcel locker" }
+  ],
+  "events": [
+    {
+      "type": "fragment",
+      "operator": "alt",
+      "label": "Parcel pickup routes",
+      "style": { "cornerRadius": 12, "shadow": 6, "background": "ivory", "fill": "solid", "color": "navy" },
+      "headerStyle": { "background": "lightblue", "fill": "solid", "inherit": false },
+      "operands": [
+        {
+          "guard": "locker available",
+          "style": { "background": "ivory", "fill": "solid" },
+          "events": [{ "type": "message", "from": "Desk", "to": "Locker", "label": "Open the compartment" }]
+        },
+        {
+          "guard": "manual release",
+          "style": { "background": "aliceblue", "fill": "solid" },
+          "events": [{ "type": "message", "from": "Locker", "to": "Desk", "label": "Confirm the handoff" }]
+        }
+      ]
+    },
+    {
+      "type": "reference",
+      "over": ["Desk", "Locker"],
+      "label": "Reconcile the signed receipt",
+      "style": { "cornerRadius": 10, "cornerCut": 7, "shadow": 5, "background": "lightblue", "fill": "solid" },
+      "headerStyle": { "background": "ivory", "fill": "solid" }
+    }
+  ]
+}

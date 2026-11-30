@@ -1,5 +1,5 @@
 import type { ShadowSilhouette } from './compact-shadow.js';
-import { cornerBoxPath, type BoxCorners } from './corners.js';
+import { cornerBoxPath, type BoxCorners, type CornerBox } from './corners.js';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
@@ -142,6 +142,20 @@ export class Canvas {
     this.parts.push(`<g ${attributes}>`);
     this.link(link, draw, area);
     this.parts.push('</g>');
+  }
+
+  /** CSS Masking Level 1 §§5 and 6.1 apply a local clip to its
+   * child's paint. Use the same measured outline as the visible box.
+   * https://www.w3.org/TR/css-masking-1/#elementdef-clippath */
+  clipBox(box: CornerBox, corners: BoxCorners, draw: () => void): void {
+    if (!corners.radius && !corners.cut) {
+      draw();
+      return;
+    }
+    const path = cornerBoxPath(box, corners);
+    const id = 'box-clip-' + createHash('sha256').update(path).digest('hex').slice(0, 20);
+    this.paintDefinitions.add(`<clipPath id="${id}"><path d="${path}"/></clipPath>`);
+    this.group(`clip-path="url(#${id})"`, draw);
   }
 
   translate(x: number, y: number, draw: () => void): void {

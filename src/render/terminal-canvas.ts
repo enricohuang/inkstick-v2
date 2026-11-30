@@ -1,3 +1,4 @@
+import type { BoxCorners, CornerBox } from './corners.js';
 import type { ArrowHeadColor, BackgroundPaint, FrameStyle, Hyperlink, PageBorder, TextFormat } from '../model.js';
 import { parseRichDocument } from '../rich-blocks.js';
 import type { RichRun } from '../rich-text.js';
@@ -236,6 +237,8 @@ export class TerminalCanvas implements DrawingSurface {
 
   // The terminal grid carries the owner glyph and connector cells.
   symbolShadow(): void {}
+
+  clipBox(_box: CornerBox, _corners: BoxCorners, draw: () => void): void { draw(); }
 
   inkRectangle(x: number, y: number, width: number, height: number): void {
     this.rectangle(x, y, width, height, '');

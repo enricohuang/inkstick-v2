@@ -15,7 +15,7 @@ import { hasDocumentAnnotations } from '../document-annotations.js';
 import { escapeXml, captionRowsHeight, FONT_SIZE, LINE_HEIGHT, measureCaptionRows, type CaptionRow, type TextMetrics } from './text.js';
 import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPalette } from './sequence-participant-head.js';
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
-import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, measureSequenceReference, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
+import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, measureSequenceReference, sequenceFramePaintExtent, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
 import { sequenceMutedInk } from './sequence-palette.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
@@ -1119,7 +1119,8 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
 export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceLayout, options: RenderOptions = {}) {
   const backend = getDiagramRenderingBackend(diagram, options);
   const boxSize = layout.boxes ? sequenceBoxPaintExtent(layout.boxes, layout, backend.strokeWidth) : layout;
-  const paintSize = layout.mainframe ? mainframePaintExtent(layout.mainframe, boxSize) : boxSize;
+  const frameSize = sequenceFramePaintExtent(layout.frames ?? [], layout.references ?? [], boxSize, backend.strokeWidth);
+  const paintSize = layout.mainframe ? mainframePaintExtent(layout.mainframe, frameSize) : frameSize;
   const document = documentLayout(diagram, paintSize, backend.text);
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background, diagram.linkOptions);
   paintSequence(diagram, layout, document, canvas, backend.text, backend.id);

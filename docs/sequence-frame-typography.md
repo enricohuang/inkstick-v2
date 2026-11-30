@@ -30,3 +30,17 @@ npm run examples -- sequence-reference-appearance
 ```
 
 [Styled and linked parcel reference](../examples/sequence-reference-appearance.json) · [OMG UML 2.5.1 §17.7.4, InteractionUse notation](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Shape the frame outline
+
+Use `style.cornerRadius` for rounded corners and `style.cornerCut`
+for beveled corners. A positive cut takes precedence. The group or
+fragment outline clips the tab and the operand fills. A reference
+uses its own outline for the tab. Set `style.shadow` to give the
+measured frame a passive silhouette with a capped offset.
+
+```sh
+npm run examples -- sequence-frame-corners-and-shadows
+```
+
+[Pickup alternatives with rounded and beveled frames](../examples/sequence-frame-corners-and-shadows.json)
