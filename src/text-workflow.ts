@@ -25,6 +25,10 @@ const workflowHeader = /^diagram\s+(flowchart|activity)$/id;
 const boundaryWord = /^(start|stop|end)$/i;
 const activityBoundaries = { start: 'initial', stop: 'final', end: 'flow-final' } as const;
 const backwardHead = /^backward\s*:/i;
+const forkHead = /^fork$/i;
+const forkAgain = /^fork again$/i;
+const forkClose = /^end\s*(fork|merge)$/i;
+const forkCloseHead = /^end\s*(?:fork|merge)(?=\s|;|$)/i;
 const directions = new Map<string, Direction>([
   ['left to right direction', 'right'], ['right to left direction', 'left'],
   ['top to bottom direction', 'down'], ['bottom to top direction', 'up'],
@@ -63,7 +67,14 @@ interface WorkflowSwitch {
   location: SourceLocation;
 }
 
-type WorkflowFrame = Conditional | WorkflowLoop | WorkflowScope | WorkflowSwitch;
+interface WorkflowFork {
+  kind: 'fork';
+  fork: string;
+  branches: WorkflowTail[];
+  location: SourceLocation;
+}
+
+type WorkflowFrame = Conditional | WorkflowLoop | WorkflowScope | WorkflowSwitch | WorkflowFork;
 
 function branchTail(id: string, fallback: 'true' | 'false', location: SourceLocation, label?: string): WorkflowTail {
   const text = label?.trim();
@@ -114,7 +125,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
       const statement = row.trim();
       return boundaryWord.test(statement) || workflowHeader.test(statement) || statement.startsWith(':') && statement.endsWith(';');
     })) return 'activity';
-    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || ifHead.test(value) || elseHead.test(value) || ifCloseHead.test(value) || workflowElseIf(value) || /^switch\s*\(/i.test(value) || /^break\b/i.test(value) ||
+    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || ifHead.test(value) || elseHead.test(value) || ifCloseHead.test(value) || workflowElseIf(value) || /^switch\s*\(/i.test(value) || forkHead.test(value) || /^break\b/i.test(value) ||
       annotation && lines.some(line => boundaryWord.test(line.trim())) || selectsWorkflowList(value, structuralRelationship)) return 'activity';
     return undefined;
   }
@@ -197,7 +208,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     hint: 'Put the annotation before a following continuing action to display its caption and paint.',
   }, lines));
 
-  const parkWorkflowArm = (frame: Conditional | WorkflowSwitch) => {
+  const parkWorkflowArm = (frame: { branches: WorkflowTail[] }) => {
     frame.branches.push(...tails.map(tail => pendingArrow ? { ...tail, arrow: pendingArrow } : tail));
     pendingArrow = undefined;
     positions.nextBranch();
@@ -230,6 +241,18 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   };
 
   const mergeKind = type === 'activity' ? 'merge' : 'decision';
+
+  const finishFork = (frame: WorkflowFork, closeAsMerge: boolean, location: SourceLocation) => {
+    // UML 2.5.1 §§15.3.3.3–15.3.3.5 distinguish the Fork, Join and
+    // Merge. PlantUML “Parallel processing” chooses the closing kind.
+    // Carry only live tails into the chosen control node.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    // https://plantuml.com/activity-diagram-beta#parallel-processing
+    parkWorkflowArm(frame);
+    tails = frame.branches;
+    if (tails.length) append(closeAsMerge ? mergeKind : 'join', '', location);
+  };
+
 
   const finishSwitch = (frame: WorkflowSwitch, location: SourceLocation): Diagnostic | undefined => {
     if (!frame.cases.size) return withSourceContext({
@@ -404,6 +427,28 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       sourceMap.direction = location;
       continue;
     }
+    if (forkHead.test(value)) {
+      const fork = append('fork', undefined, location);
+      frames.push({ kind: 'fork', fork, branches: [], location });
+      continue;
+    }
+    const closingFork = forkClose.exec(value);
+    const followingFork = forkAgain.test(value);
+    if (closingFork || followingFork) {
+      const frame = frames.at(-1);
+      if (frame?.kind !== 'fork')
+        return fail(`Unexpected ${value}; expected an open fork block.`, 'Open a fork and place each alternative on its own branch.');
+      if (followingFork) {
+        parkWorkflowArm(frame);
+        tails = [{ id: frame.fork }];
+      } else {
+        frames.pop();
+        finishFork(frame, closingFork![1]!.toLowerCase() === 'merge', location);
+      }
+      continue;
+    }
+    if (forkCloseHead.test(value)) return fail('This fork or merge closer is outside the supported compact syntax.',
+      'Write end fork or end merge on its own line.', { code: 'text-unsupported' });
     const choice = switchHead.exec(value);
     const arm = switchCase.exec(value);
     const activeSwitch = frames.at(-1);
@@ -754,6 +799,15 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         severity: 'warning', code: 'text-implicit-close', path: '$', location: frame.location,
         message: `The ${frame.shape} container closes at the diagram end, matching native source behavior.`,
         hint: 'Add } or end group to make the container boundary explicit.',
+      }, lines));
+      continue;
+    }
+    if (frame.kind === 'fork') {
+      finishFork(frame, false, frame.location);
+      diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-implicit-close', path: '$', location: frame.location,
+        message: 'The fork construct closes at the diagram end, matching native source behavior.',
+        hint: 'Add end fork or end merge to choose the continuation.',
       }, lines));
       continue;
     }

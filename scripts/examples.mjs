@@ -27,6 +27,7 @@ const exampleEntries = [
   ['source-workflow-conditional-chains', 'source-workflow-conditional-chains.ink'],
   ['source-workflow-vertical-chains', 'source-workflow-vertical-chains.ink'],
   ['source-workflow-switch', 'source-workflow-switch.ink'],
+  ['source-workflow-fork', 'source-workflow-fork.ink'],
   ['workflow-local-containers', 'workflow-local-containers.json'],
   ['source-local-workflow-containers', 'source-local-workflow-containers.ink'],
   ['source-workflow-jumps', 'source-workflow-jumps.ink'],
