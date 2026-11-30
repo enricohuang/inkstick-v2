@@ -1,0 +1,30 @@
+# Author source catalogs in memory
+
+Use `createMemorySourceCatalog` for reusable modules supplied by the
+caller. A standard library has a name, optional version and source
+description, and a dictionary of source modules. The resolver accepts
+`<library/member>` and checks `.puml` and `.iuml` when the member omits an
+extension. Library names are case-insensitive, while member names follow
+their authored case. Relative includes start beside the calling member.
+
+```sh
+node examples/memory-source-catalog.mjs > dispatch.json
+inkstick validate dispatch.json
+```
+
+Each module can be a string or a `{ id, source }` record. String modules
+receive portable `stdlib:///` or `theme:///` identities. Use an explicit
+ID to preserve a location from a caller-managed source. The catalog
+captures immutable text when created. Catalog lookups perform no file IO.
+
+Themes can use the same storage for named source and local modules.
+An optional `themeModules` dictionary supplies shared auxiliary source.
+Each theme's root has the member name `puml-theme-NAME.puml`. Use the
+catalog's `include` callback with the text compiler to resolve it.
+
+The catalog admits up to 256 themes, 256 standard libraries and 1,000
+modules. Module text is limited to 200,000 characters, with a total
+bundle limit of 4 million characters. The SDK exposes the bounds as
+`catalogLimits` and reports invalid catalog inputs with `CatalogError`.
+
+[Runnable library example](../examples/memory-source-catalog.mjs) · [PlantUML preprocessing](https://plantuml.com/preprocessing)
