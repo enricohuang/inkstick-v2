@@ -12,6 +12,7 @@ const directions = new Map<string, Direction>([
   ['left', 'left'], ['le', 'left'], ['l', 'left'], ['right', 'right'], ['ri', 'right'], ['r', 'right'],
   ['up', 'up'], ['u', 'up'], ['down', 'down'], ['do', 'down'], ['d', 'down'],
 ]);
+export const compactDirectionPrefix = [...directions.keys()].sort((left, right) => right.length - left.length).join('|');
 const opposite: Record<Direction, Direction> = { left: 'right', right: 'left', up: 'down', down: 'up' };
 
 /** PlantUML Class “Changing arrows orientation” and State “Arrow direction”
@@ -20,14 +21,16 @@ const opposite: Record<Direction, Direction> = { left: 'right', right: 'left', u
  * https://plantuml.com/class-diagram
  * https://plantuml.com/state-diagram
  * https://www.omg.org/spec/UML/2.5.1/PDF */
-export function structuralArrowWithDirection(arrow: string) {
-  const token = /(?<=[-.])([a-z]+)(?=[-.])/i.exec(arrow);
-  const direction = token ? directions.get(token[1]!.toLowerCase()) : undefined;
-  if (token && !direction) return { issue: { offset: token.index, token: token[1]! } };
-  const shape = token ? arrow.replace(token[0], '') : arrow;
+export function structuralArrowWithDirection(arrow: string, terminalDirection?: string) {
+  const embedded = terminalDirection ? undefined : /(?<=[-.])[a-z]+(?=[-.])/i.exec(arrow);
+  const word = terminalDirection ?? embedded?.[0];
+  const offset = terminalDirection ? arrow.length : embedded?.index;
+  const direction = word ? directions.get(word.toLowerCase()) : undefined;
+  if (word && offset !== undefined && !direction) return { issue: { offset, token: word } };
+  const shape = embedded ? arrow.slice(0, embedded.index) + arrow.slice(embedded.index + embedded[0].length) : arrow;
   const relation = classRelationship(shape);
   const placement = direction ? relation.reverse ? opposite[direction] : direction : undefined;
-  return { ...relation, placement, shape, directionOffset: token?.index };
+  return { ...relation, placement, shape, directionOffset: offset };
 }
 
 export function malformedQualifierOffset(value: string, start: number): number {

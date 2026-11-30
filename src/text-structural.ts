@@ -34,7 +34,7 @@ import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { readMapBody, readMapHeader } from './text-object-maps.js';
 import { mapInlineDisplay, readInlineDisplay } from './text-display.js';
 import { applyClassifierLabels, readClassifierLabels, type ClassifierLabels } from './text-classifier-labels.js';
-import { malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, structuralArrowWithDirection } from './text-qualified-association.js';
+import { compactDirectionPrefix, malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, structuralArrowWithDirection } from './text-qualified-association.js';
 import { sequenceGroupOpener } from './text-sequence-group-labels.js';
 import { isSequenceConversationLine } from './text-sequence.js';
 import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-ports.js';
@@ -101,6 +101,14 @@ const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${relationshi
 const extendedEndpoint = `(?:${rowEndpoint}|${qualifiedNamespaceEndpoint}|${portSourceName}|${endpoint})`;
 const extendedRelationship = new RegExp(
   `^(?<left>${extendedEndpoint})\\s+(?<arrow>${relationshipArrow})\\s+(?<right>${extendedEndpoint})${relationshipTail}`, 'du',
+);
+const bareQualifiedEndpoint = `(?:${qualifiedNamespaceEndpoint}|${identifier})`;
+// PlantUML Class “Changing arrows orientation” admits direction words
+// and abbreviations. The compact reader can consume a prefix where a
+// headless shaft touches a bare target. Keep the two physical spans.
+// https://plantuml.com/class-diagram
+const compactTerminalRelationship = new RegExp(
+  String.raw`^(?<left>${bareQualifiedEndpoint})\s+(?<arrow>${classArrowStart})(?<terminalDirection>${compactDirectionPrefix})(?<right>${bareQualifiedEndpoint})${relationshipTail}`, 'diu',
 );
 const leftEndpoint = `(?:${identifier}?(?:::[\\w-]+?)?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
 const captionedRelationshipPattern = (left: string, right: string) =>
@@ -1117,6 +1125,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
     const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') || namedPackageScope && (qualifiedNamespaceInStatement.test(value) || syntax.inStatement.test(value)) || classRows && value.includes('::');
     let connection = readStructuralConnection(value, extendedNames, configuredNamespace);
+    if (!connection && classRows && !descriptionDiagram) {
+      const tokens = compactTerminalRelationship.exec(value);
+      if (tokens) connection = { tokens };
+    }
     let relationshipUrl: { link: Hyperlink; at: SourceLocation } | undefined;
     if (!connection) {
       const decorated = relationshipLinkPrefix(value, extendedNames, configuredNamespace);
@@ -1910,7 +1922,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           location: { ...location, column: location.column + qualifierAt! },
         });
       }
-      const parsedRelation = structuralArrowWithDirection(arrow);
+      const terminalDirection = fields.terminalDirection;
+      const parsedRelation = structuralArrowWithDirection(arrow, terminalDirection);
       if (parsedRelation.issue) {
         const { token, offset } = parsedRelation.issue;
         const at = sourceInArrow(offset);
@@ -1923,6 +1936,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const arrowLocation = { ...location, column: firstArrowColumn };
       const layoutLocation = parsedRelation.directionOffset === undefined ? arrowLocation
         : sourceInArrow(parsedRelation.directionOffset);
+      if (terminalDirection) diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-compact-direction', path: '$', location: layoutLocation,
+        endLocation: { ...location, column: location.column + columns.right![1] },
+        message: 'The compact Class/Object shaft consumes a direction prefix from the target spelling.',
+        hint: 'Separate the shaft and complete target with whitespace, or quote the whole target to preserve its full alias.',
+      }, lines));
       // The opening << occupies classifier stereotype syntax in this reader.
       if (packageReader && arrow.startsWith('<<')) return fail(
         'Unknown classifier stereotype target ' + JSON.stringify(leftName) + '.',
@@ -1954,10 +1973,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // the semantic source and final at the semantic destination.
       const leftVertex = type === 'state' && leftName === '[*]' ? parsedRelation.reverse ? 'final' : 'initial' : undefined;
       const rightVertex = type === 'state' && rightName === '[*]' ? parsedRelation.reverse ? 'initial' : 'final' : undefined;
+      const start = { ...location, column: location.column + columns.left![0] };
+      const end = { ...location, column: location.column + columns.right![0] };
       const left = leftVertex ? stateVertex(leftVertex) : leftData ?? scopedStateEndpoint(leftName) ??
-        scopedReferenceId(elementName(leftName), leftName, { ...location, column: location.column + columns.left![0] });
+        scopedReferenceId(elementName(leftName), leftName, start);
+      if (terminalDirection && left && !ids.has(left) && !portNames.has(left)) {
+        const index = addNode(left, start);
+        if (nodes[index]!.qualifiedName) sourceMap[`nodes.${index}.qualifiedName`] = start;
+      }
       const right = rightVertex ? stateVertex(rightVertex) : rightData ?? scopedStateEndpoint(rightName) ??
-        scopedReferenceId(elementName(rightName), rightName, { ...location, column: location.column + columns.right![0] });
+        scopedReferenceId(elementName(rightName), rightName, end);
       if (left === undefined || right === undefined) {
         const end = left === undefined ? 'left' : 'right';
         return fail(`Unknown qualified endpoint "${fields[end]}".`,
@@ -1970,8 +1995,6 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const caption = fields.label !== undefined && labelAt && type !== 'state'
         ? readRelationshipCaption(fields.label, labelAt, !fields.leftCaption && !fields.rightCaption) : undefined;
       let label = caption?.label.text ?? fields.label?.replace(/^<<([^<>]+)>>$/, '«$1»');
-      const start = { ...location, column: location.column + columns.left![0] };
-      const end = { ...location, column: location.column + columns.right![0] };
       // PlantUML Object “Map table or associative array” selects a
       // written key using Alias::key. Keep the owner ID and row separate
       // so reversing the arrow carries the row to the semantic end.

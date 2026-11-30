@@ -547,6 +547,13 @@ inside a package looks for that path inside the package.
 Run `npm run examples -- source-qualified-whole-controls`.
 [Receiving hold visibility](../examples/source-qualified-whole-controls.ink) · [PlantUML Hide classes](https://plantuml.com/class-diagram)
 
+A Class or Object shaft that touches its bare target can consume a
+direction prefix. `Anchor .leftGate.Item` places `Gate.Item` to the
+left and reports the consumed span. Write `Anchor . LeftGate.Item`
+to keep the full target name and use the shaft's default placement.
+Run `npm run examples -- source-compact-terminal-directions`.
+[Gate placement](../examples/source-compact-terminal-directions.ink) · [PlantUML Changing arrows orientation](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.
