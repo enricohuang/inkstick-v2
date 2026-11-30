@@ -42,6 +42,8 @@ import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMembe
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const namespacePrefix = /^namespace(?:\s+|$)/i;
+const namespaceName = /^(?:"(?:[^"\\]|\\.)*"\s+as\s+)?(?<path>[.A-Za-z_][.A-Za-z0-9_-]*)(?=\s|\{|$)/id;
+const namespaceSegment = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const bracketName = '\\[([^\\[\\]]+)\\]';
 const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'id');
 const simpleEndpoint = `${identifier}(?:::[\\w-]+)?`;
@@ -646,7 +648,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const views: LocatedViewRule[] = [];
   const classifierLabels = new Map<DiagramNode, { labels: ClassifierLabels; location: SourceLocation }>();
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
-  const scope: { index: number; location: SourceLocation; brace?: SourceLocation; namespace?: true }[] = [];
+  type Scope = { index: number; location: SourceLocation; brace?: SourceLocation; restore?: Scope[] };
+  let scope: Scope[] = [];
+  const inferredNamespaceOwners = new Set<number>();
   const flatPackages: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
   const componentStyles: ComponentStyleRule[] = [];
@@ -826,7 +830,30 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // https://plantuml.com/class-diagram
     // https://www.omg.org/spec/UML/2.5.1/PDF
     const scopeKeyword = namespacePrefix.exec(value);
+    let explicitPath: { parts: string[]; offset: number; absolute: boolean; enclosing: Scope[] } | undefined;
     if (scopeKeyword) {
+      const prefix = scopeKeyword[0].length;
+      const name = namespaceName.exec(value.slice(prefix));
+      const path = name?.groups?.path;
+      if (path?.includes('.')) {
+        const offset = prefix + name!.indices!.groups!.path![0];
+        const absolute = path.startsWith('.');
+        const parts = (absolute ? path.slice(1) : path).split('.');
+        let position = offset + (absolute ? 1 : 0);
+        for (const part of parts) {
+          if (!namespaceSegment.test(part)) return fail('A namespace path needs a nonempty name at each separator.',
+            'Write a dot-separated path such as Warehouse.Intake with a name on each side.', {
+              location: { ...location, column: location.column + Math.max(offset, position - 1) },
+            });
+          position += part.length + 1;
+        }
+        const leaf = parts.at(-1)!;
+        // Reuse the ordinary Package declaration for the final segment.
+        // Padding keeps the original token width and brace placement.
+        const width = path.length - leaf.length;
+        value = value.slice(0, offset) + ' '.repeat(width) + leaf + value.slice(offset + path.length);
+        explicitPath = { parts, offset, absolute, enclosing: scope };
+      }
       value = 'package  ' + value.slice('namespace'.length);
       const declaration = structuralDeclaration(value);
       if (!declaration || declaration.issue) return fail('Expected a namespace name or a quoted display name followed by an alias.',
@@ -841,6 +868,28 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         'Put the closing brace on its own line.', {
           location: { ...location, column: location.column + value.lastIndexOf('{', value.length - declaration.tail.length - 1) },
         });
+      if (explicitPath) {
+        const origin = { ...location, column: location.column + explicitPath.offset };
+        // The synthetic owners establish containment only for this
+        // declaration and its members. Its closing brace restores
+        // the enclosing scope, including for a root-relative path.
+        scope = explicitPath.absolute ? [] : [...scope];
+        for (const segment of explicitPath.parts.slice(0, -1)) {
+          const parent = scope.at(-1);
+          const existing = ids.get(segment);
+          const owner = addNode(segment, origin, undefined, 'package');
+          const node = nodes[owner]!;
+          if (node.kind !== 'package' || node.parent !== (parent && nodes[parent.index]!.id))
+            return fail(`The namespace segment "${segment}" resolves to another element.`,
+              'Use an unambiguous namespace prefix for this scope.', { location: origin });
+          if (existing === undefined) {
+            inferredNamespaceOwners.add(owner);
+            if (node.qualifiedName) sourceMap[`nodes.${owner}.qualifiedName`] = origin;
+          }
+          declaredNodes.add(owner);
+          scope.push({ index: owner, location: origin });
+        }
+      }
     }
 
     const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') || classRows && value.includes('::');
@@ -987,6 +1036,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
     if (value === '}' && scope.length) {
       const parent = scope.pop()!;
+      if (parent.restore) scope = parent.restore;
       if (!expanded.has(parent.index)) markEmptyScope(parent.index, parent.brace);
       continue;
     }
@@ -1094,8 +1144,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       declaredNodes.add(index);
       const node = nodes[index]!;
       node.kind = kind;
-      if (node.qualifiedName && (scopeKeyword || scope.some(frame => frame.namespace)))
-        sourceMap[`nodes.${index}.qualifiedName`] = { ...location, column: location.column + nameColumn };
+      if (kind === 'package' && (scopeKeyword || inferredNamespaceOwners.delete(index))) {
+        sourceMap[`nodes.${index}.kind`] = location;
+      }
+      if (node.qualifiedName && (scopeKeyword || scope.some(frame => nodes[frame.index]?.kind === 'package'))) {
+        sourceMap[`nodes.${index}.qualifiedName`] ??= { ...location, column: location.column + (explicitPath?.offset ?? nameColumn) };
+      }
       bindElementLink(index);
       if (type === 'state' && (kind === 'state' || kind === 'group') && !stateDeclarations.has(index)) {
         stateDeclarations.add(index);
@@ -1112,7 +1166,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (kind !== 'class' && containerKinds.has(kind)) {
         const brace = braceLocation(tail);
         if (tail.trim() === '}') markEmptyScope(index, brace);
-        else scope.push({ index, location, brace, ...(scopeKeyword && { namespace: true }) });
+        else scope.push({ index, location, brace, ...(explicitPath && { restore: explicitPath.enclosing }) });
         return { index };
       }
       const sameLine = tail.endsWith('}');
@@ -1469,7 +1523,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           'Use a class interface view for contract members.', { code: 'text-unsupported' });
         kind = 'provided-interface';
       }
-      const display = type === 'package' && kind === 'package' && !descriptionPackage && label !== undefined && !declaration.quotedIdentity ? id : label;
+      const packageAlias = !scopeKeyword && type === 'package' && kind === 'package' && !descriptionPackage &&
+        label !== undefined && !declaration.quotedIdentity;
+      const display = packageAlias ? id : label ?? (explicitPath ? declaration.id : undefined);
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
@@ -1504,6 +1560,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
             (classifierNotation || declaration.kind === 'interface' || type === 'class' && declaration.kind === 'package' ? 1 : 0),
         };
       }
+      if (explicitPath && labelColumn === undefined)
+        sourceMap[`nodes.${index}.label`] ??= { ...location, column: location.column + explicitPath.offset };
       if (declaration.quotedIdentity && id !== declaration.id) {
         const node = nodes[index]!;
         node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], declaration.id];

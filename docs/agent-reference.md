@@ -468,6 +468,12 @@ caption. Descendant name paths use the alias.
 Run `npm run examples -- source-namespace-scopes`.
 [Freight intake source](../examples/source-namespace-scopes.ink) · [PlantUML Namespaces](https://plantuml.com/class-diagram)
 
+Use `namespace Fleet.Receiving {` to create a missing package along an
+explicit dot-separated path. Later scopes such as `Fleet.Dispatch`
+reuse the root package. Closing the brace restores the previous scope.
+Run `npm run examples -- source-qualified-namespace-scopes`.
+[Receiving and dispatch source](../examples/source-qualified-namespace-scopes.ink) · [PlantUML Automatic package creation](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.

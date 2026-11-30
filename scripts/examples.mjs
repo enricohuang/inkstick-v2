@@ -160,6 +160,7 @@ const exampleEntries = [
   ['package-description-stencils', 'package-description-stencils.json'],
   ['compact-namespace-views', 'compact-namespace-views.json'],
   ['source-namespace-scopes', 'source-namespace-scopes.ink'],
+  ['source-qualified-namespace-scopes', 'source-qualified-namespace-scopes.ink'],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],
