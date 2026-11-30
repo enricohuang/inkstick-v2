@@ -1,0 +1,19 @@
+{
+  "type": "use-case",
+  "title": "Manifest release request",
+  "styleRules": [
+    {
+      "selector": { "target": "node-header", "descriptionShape": "actor" },
+      "style": { "text": { "font": "mono", "size": 24, "color": "#28546d" } }
+    }
+  ],
+  "nodes": [
+    { "id": "Coordinator", "kind": "actor", "label": "Dispatch lead", "stereotypes": ["authorized"],
+      "stereotypeTextStyle": { "size": 17, "color": "#8e3a60", "italic": false } },
+    { "id": "Release", "kind": "usecase", "label": "Request release",
+      "headerTextStyle": { "size": 23, "color": "#2a5c42" } }
+  ],
+  "edges": [
+    { "kind": "association", "from": "Coordinator", "to": "Release", "label": "Submit manifest" }
+  ]
+}

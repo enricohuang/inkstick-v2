@@ -594,6 +594,11 @@ stencil. This lets two visual groups use different caption styles based
 on their silhouettes. Run `npm run examples -- description-shape-selectors`.
 [Export staging](../examples/description-shape-selectors.json) · [PlantUML Deployment](https://plantuml.com/deployment-diagram)
 
+Canonical Actor, UseCase, Component, Artifact, Device and
+ExecutionEnvironment headings use the same measured typography.
+Run `npm run examples -- implicit-graph-caption-typography`.
+[Manifest release request](../examples/implicit-graph-caption-typography.json)
+
 Place `left`, `right`, `up` or `down` in a structural arrow shaft to
 select its placement. The first letter and the short forms `le`, `ri`
 and `do` also work. A semantic arrow reads that placement along its

@@ -192,7 +192,8 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
     const classifier = classifierBlockKinds.has(node.kind);
     const useCase = node.kind === 'actor' || node.kind === 'usecase';
     const captionLimit = useCase || node.classifierNotation || node.objectNotation === 'map' ? 330 : 340;
-    const styles = classifier && !text.terminal ? classifierTextStyles(node, diagramRules) : undefined;
+    const styles = (classifier || useCase || isDescriptionNode(node)) && !text.terminal
+      ? classifierTextStyles(node, diagramRules) : undefined;
     const nameText = styles?.['node-header'];
     const stereotypeText = styles?.['node-stereotype'];
     // Angle display keeps the authored rows and spacing. Other captions
@@ -806,9 +807,17 @@ function drawDescriptionNode(canvas: DrawingSurface, node: PlacedNode): void {
     else drawDeploymentNode(canvas, node);
     const deployment = isDeploymentNode(node.node);
     const shift = style === 'uml1' ? componentGutter / 2 : style === 'uml2' || node.node.kind === 'artifact' ? -12 : deployment ? -deploymentBevel / 2 : 0;
-    const captionTop = node.y + 11 + (deployment ? deploymentBevel : 0);
-    node.header.forEach(({ text }, index) =>
-      canvas.text(text, node.x + node.width / 2 + shift, captionTop + index * LINE_HEIGHT));
+    const left = node.x + shift;
+    let captionTop = node.y + 11 + (deployment ? deploymentBevel : 0);
+    // UML 2.5.1 §§11.6.4, 19.3.4 and 19.4.4 describe these symbols.
+    // Keep the component gutter or deployment bevel while drawing
+    // the measured caption rows.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    for (const row of node.header) {
+      if (row.appearance) drawStyledCaption(canvas, row, left, left + node.width, captionTop, 'center', node.node.style?.background);
+      else canvas.text(row.text, left + node.width / 2, captionTop);
+      captionTop += row.appearance ? row.height ?? LINE_HEIGHT : LINE_HEIGHT;
+    }
   }, node.node.link, node);
 }
 
