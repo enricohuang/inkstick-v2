@@ -71,6 +71,7 @@ export function styleGraphElement(node: DiagramNode, rules: readonly StyleRule[]
     }
     if ('background' in style && style.background !== undefined) paint.background = style.background;
     if ('fill' in style && style.fill !== undefined) paint.fill = style.fill;
+    if ('shadow' in style && style.shadow !== undefined) paint.shadow = style.shadow;
     if (rule.selector.target === 'node') {
       if ('strokeGradient' in style && style.strokeGradient !== undefined) paint.strokeGradient = style.strokeGradient;
       if ('width' in style && style.width !== undefined) paint.width = style.width;

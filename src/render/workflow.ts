@@ -1,5 +1,6 @@
 import { activityViewShape } from '../activity-shapes.js';
 import { drawActivityGlyph, fitActivityGlyph } from './activity-glyphs.js';
+import { compactSymbolShadow } from './compact-shadow.js';
 import type { DiagramNode, Direction, FrameStyle, GraphDiagram, Style } from '../model.js';
 import { resolveStyle } from '../styles.js';
 import { withTextAppearance } from '../text-appearance.js';
@@ -163,6 +164,8 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJu
   const condition = conditionView(node.node);
   const view = condition ? ` data-condition-view="${condition}"` : '';
   canvas.group(`data-node="${escapeXml(id)}" data-kind="${kind}" data-workflow-shape="${kind}"${view}`, () => {
+    const shadow = compactSymbolShadow(node);
+    if (shadow) canvas.symbolShadow(shadow);
     if (smallStateSymbols.has(kind)) {
       drawSmallStateSymbol(canvas, node);
       return;

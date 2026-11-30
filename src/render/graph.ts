@@ -51,6 +51,7 @@ import { edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
 import { balanceInterfaceCaption, drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
+import { compactShadowExtent } from './compact-shadow.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import type { FrameSwatch } from './document-frame.js';
 import { baseAppearance, themedClassifierSwatch } from './base-appearance.js';
@@ -265,7 +266,8 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
         ? styleGraphElement(node, elementRules) : node),
     };
   }
-  const compactRules = diagramRules.filter(rule => rule.selector.target === 'node');
+  const compactRules = diagramRules.filter(rule => rule.selector.target === 'node' ||
+    (rule.selector.target === 'element' && 'shadow' in rule.style && rule.style.shadow !== undefined));
   if (diagramRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(node => {
     const painted = paintedCompactSymbols.has(node.kind) && compactRules.length ? styleGraphElement(node, compactRules) : node;
     if (!isStateHistory(painted)) return painted;
@@ -804,7 +806,7 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const backend = getDiagramRenderingBackend(diagram, options);
   const view = graphRenderingView(diagram);
   const layout = await placeProjectedGraph(view, backend.text, backend.id, options, diagnostics, diagram);
-  const document = documentLayout(diagram, layout, backend.text);
+  const document = documentLayout(diagram, compactShadowExtent(layout.nodes, layout), backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
   const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);
   paintGraph(diagram, layout, document, canvas, pageBackground, backend.id, view);

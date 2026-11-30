@@ -326,6 +326,10 @@
                       "wire"
                     ]
                   },
+                  "shadow": {
+                    "type": "number",
+                    "minimum": 0
+                  },
                   "color": {
                     "anyOf": [
                       {
@@ -5055,6 +5059,10 @@
             "none"
           ]
         },
+        "shadow": {
+          "type": "number",
+          "minimum": 0
+        },
         "minimumWidth": {
           "type": "number",
           "minimum": 0
@@ -7928,6 +7936,10 @@
                     "none"
                   ]
                 },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "minimumWidth": {
                   "type": "number",
                   "minimum": 0
@@ -8321,6 +8333,10 @@
                     "zigzag-line",
                     "none"
                   ]
+                },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
                 },
                 "minimumWidth": {
                   "type": "number",
@@ -8722,6 +8738,10 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 3
+                },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
                 }
               },
               "additionalProperties": false

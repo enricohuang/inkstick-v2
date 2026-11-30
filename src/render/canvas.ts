@@ -1,3 +1,4 @@
+import type { ShadowSilhouette } from './compact-shadow.js';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
@@ -246,6 +247,19 @@ export class Canvas {
     const paint = svgBackgroundPaint(value, bounds);
     if (paint.definition) this.paintDefinitions.add(paint.definition);
     return paint.fill;
+  }
+
+  symbolShadow({ box, distance, fill, strokeWidth, radius, innerDisc }: ShadowSilhouette): void {
+    const { x, y, width, height } = box;
+    const cx = x + width / 2, cy = y + height / 2;
+    const stroke = strokeWidth === 0 ? 'none' : '#000000';
+    const paint = ` fill="${fill ? '#000000' : 'none'}" stroke="${stroke}" stroke-width="${strokeWidth ?? this.backend.strokeWidth}"`;
+    const body = radius === undefined
+      ? `<ellipse cx="${cx}" cy="${cy}" rx="${width / 2}" ry="${height / 2}"${paint}/>`
+      : `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}"${paint}/>`;
+    const disc = innerDisc
+      ? `<ellipse cx="${cx}" cy="${cy}" rx="${(width - 11) / 2}" ry="${(height - 11) / 2}" fill="#000000"/>` : '';
+    this.parts.push(`<g data-shadow="true" data-shadow-distance="${distance}" transform="translate(${distance} ${distance})" opacity="0.18" pointer-events="none" aria-hidden="true">${body}${disc}</g>`);
   }
 
   inkRectangle(

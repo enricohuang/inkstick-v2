@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "activity",
+  "title": "Inspect the returned receipt",
+  "nodes": [
+    { "id": "start", "kind": "initial", "style": { "shadow": 6, "background": "#d0e8ff", "color": "#225e88" } },
+    { "id": "receipt", "kind": "action", "label": "Compare the receipt" },
+    { "id": "handoff", "kind": "flow-connector", "label": "A", "style": { "shadow": 4, "fill": "none" } },
+    { "id": "complete", "kind": "final", "style": { "shadow": 7, "color": "#245c4a" } }
+  ],
+  "edges": [
+    { "from": "start", "to": "receipt", "kind": "control-flow" },
+    { "from": "receipt", "to": "handoff", "kind": "control-flow" },
+    { "from": "handoff", "to": "complete", "kind": "control-flow" }
+  ]
+}

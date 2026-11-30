@@ -234,6 +234,9 @@ export class TerminalCanvas implements DrawingSurface {
       capWidth, capHeight, `${key}:cap`);
   }
 
+  // The terminal grid carries the owner glyph and connector cells.
+  symbolShadow(): void {}
+
   inkRectangle(x: number, y: number, width: number, height: number): void {
     this.rectangle(x, y, width, height, '');
   }

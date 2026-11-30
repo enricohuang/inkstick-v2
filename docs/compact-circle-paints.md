@@ -39,3 +39,15 @@ transitions still attach to the circle.
 
 Run `npm run examples -- source-history-glyph-paints`.
 [Receipt inspection History](../examples/source-history-glyph-paints.ink) · [PlantUML State diagrams](https://plantuml.com/state-diagram) · [OMG UML 2.5.1 §14.2.4.6, Pseudostates](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Compact symbol shadows
+
+Set `style.shadow` to a finite nonnegative distance on a compact
+symbol. Zero clears an inherited shadow. The offset is capped at
+half the measured owner's shorter side. A hollow shape casts its
+outline, and a filled shape casts its silhouette. The exported
+viewport accounts for the shadow while connector routes still
+meet the original symbol.
+
+Run `npm run examples -- compact-symbol-shadows`.
+[Receipt inspection shadows](../examples/compact-symbol-shadows.json) · [SVG 2 §13, Painting](https://www.w3.org/TR/SVG2/painting.html)
