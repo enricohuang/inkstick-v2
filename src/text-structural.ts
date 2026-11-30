@@ -18,7 +18,7 @@ import { matchesNodeViewRule } from './view-selectors.js';
 import { finishGraphViews, readWholeElementView, selectsWholeElementView, structuralNamePath } from './text-element-views.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import { lowerMemberCompartments, readMemberSeparator, type LocatedMemberSeparator } from './text-member-compartments.js';
-import { readTextTemplateLabels } from './text-template-labels.js';
+import { readQuotedTextTemplate, readTextTemplateLabels } from './text-template-labels.js';
 import { memberSelectorOwner, selectedMember } from './members.js';
 import {
   classArrowStart, classRelationship, descriptionRelationship, graphicalRelationship, isDescriptionArrow, lateTildeOffset, packageRelationship, plainClassArrow,
@@ -249,12 +249,25 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   const match = named ?? reverse ?? quoted ?? bareElement.exec(value);
   if (!match) return;
   const kind = match[2]!.toLowerCase();
-  const template = readTextTemplateLabels(value, match[0].length);
-  if (template && 'issue' in template) return template;
-  if (template && !['class', 'interface', 'enum', 'datatype'].includes(kind) && !sourceClassifierNotation(kind))
+  const nameSlot = named ? 4 : 3;
+  const labelSlot = reverse ? 4 : named || quoted ? 3 : undefined;
+  const rawDisplay = labelSlot === undefined ? undefined : match[labelSlot];
+  const labelColumn = labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0];
+  const classifier = ['class', 'interface', 'enum', 'datatype'].includes(kind) || sourceClassifierNotation(kind);
+  const quotedTemplate = classifier && (named || reverse) && rawDisplay !== undefined && labelColumn !== undefined
+    ? readQuotedTextTemplate(rawDisplay, labelColumn) : undefined;
+  if (quotedTemplate && 'issue' in quotedTemplate) return { issue: quotedTemplate.issue };
+  const suffixTemplate = readTextTemplateLabels(value, match[0].length);
+  if (suffixTemplate && 'issue' in suffixTemplate) return { issue: suffixTemplate.issue };
+  if (quotedTemplate && suffixTemplate) return { issue: {
+    offset: suffixTemplate.open, message: 'A declaration has two template parameter lists.',
+    hint: 'Keep the signature in the display name or after the alias.',
+  } };
+  const template = suffixTemplate ?? quotedTemplate?.template;
+  if (template && !classifier)
     return { issue: { offset: template.open, message: 'Template parameter boxes require a classifier.',
       hint: 'Use class or interface for the parameterized declaration.', unsupported: true } };
-  const annotationsEnd = template?.end ?? match[0].length;
+  const annotationsEnd = suffixTemplate?.end ?? match[0].length;
   const metadata = readDeclarationTags(value, annotationsEnd);
   if (metadata.issue) return { issue: metadata.issue };
   // Deployment and Sequence share these stencil words. Recognize a
@@ -278,10 +291,9 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
     if (labels?.groups.length || labels?.spot) return { issue: { offset: value.length - suffix.length, message: 'Unexpected text after the stereotype group.' } };
     return;
   }
-  const nameSlot = named ? 4 : 3;
-  const labelSlot = reverse ? 4 : named || quoted ? 3 : undefined;
-  const rawLabel = labelSlot === undefined ? undefined : match[labelSlot];
-  const label = rawLabel?.replace(/\\(["\\])/g, '$1');
+  const rawLabel = quotedTemplate?.heading ?? rawDisplay;
+  const decoded = rawLabel?.replace(/\\(["\\])/g, '$1');
+  const label = quotedTemplate ? decoded?.trim() : decoded;
   if (linked && label === '') return { issue: {
     offset: match.indices![labelSlot!]![0] - 1,
     message: 'Element names cannot be empty.',
@@ -290,7 +302,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label, rawLabel, labelColumn: labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0], labels, tags: metadata.tags, template,
+    label, rawLabel, labelColumn, labels, tags: metadata.tags, template,
   };
 }
 
@@ -2010,10 +2022,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         template.parameters.forEach(({ offset }, position) => {
           sourceMap[parameterPath + '.' + position] = { ...location, column: location.column + offset };
         });
-        const captionColumn = location.column + template.open + 1;
+        const captionColumn = location.column + (template.captionOffsets?.[0] ?? template.open + 1);
         sourceMap[captionPath] = { ...location, column: captionColumn };
         sourceMap[captionPath + '.$display.0'] = { ...sourceMap[captionPath],
-          displayColumns: Array.from({ length: template.caption.length }, (_, offset) => captionColumn + offset) };
+          displayColumns: Array.from({ length: template.caption.length }, (_, offset) =>
+            template.captionOffsets ? location.column + template.captionOffsets[offset]! : captionColumn + offset) };
       }
       const identityColumn = explicitPath?.offset ?? nameColumn - (declaration.quotedIdentity ? 1 : 0);
       if (id !== proposedId || literalName) retainScopedName(index, declaration.id, { ...location, column: location.column + identityColumn });

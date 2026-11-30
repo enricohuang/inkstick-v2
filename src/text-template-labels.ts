@@ -1,10 +1,52 @@
+import { readInlineDisplay } from './text-display.js';
+
 const pairs = new Map([['<', '>'], ['(', ')'], ['[', ']'], ['{', '}']]);
+// PlantUML Creole, “Emoji” and “Unicode Special characters”. These
+// tokens stay in the heading so the rich caption reader can validate
+// references and render placeholders for unknown resources.
+// https://plantuml.com/creole
+const displayObject = /^(?:[&$:#]|U\+[\da-f]{1,6}$|(?:img|diagram|qrcode|math|latex)(?:[:\s]|$))/i;
 
 export interface TextTemplateLabels {
   open: number;
   end: number;
   caption: string;
   parameters: { label: string; offset: number }[];
+  captionOffsets?: readonly number[];
+}
+
+/** A quoted heading can end in a signature after its ordinary display
+ * spans. Match the final balanced group and preserve the physical
+ * columns consumed by escapes inside the quoted token.
+ * PlantUML Class, “Use generics”. https://plantuml.com/class-diagram */
+export function readQuotedTextTemplate(raw: string, labelOffset: number):
+  { heading: string; template: TextTemplateLabels } | { issue: { offset: number; message: string; hint: string; expected?: string[] } } | undefined {
+  const { text, columns: [origins] } = readInlineDisplay('"' + raw + '"', { line: 1, column: labelOffset - 1 }, true, 'name');
+  if (!text.endsWith('>')) return;
+  for (let cursor = 0; cursor < text.length;) {
+    const open = text.indexOf('<', cursor);
+    if (open < 0) return;
+    if (text.startsWith('<<', open)) {
+      const close = text.indexOf('>>', open + 2);
+      if (close < 0) return;
+      cursor = close + 2;
+      continue;
+    }
+    const candidate = readTextTemplateLabels(text, open);
+    if (!candidate) return;
+    if ('issue' in candidate) return { issue: { ...candidate.issue, offset: origins![open]! } };
+    cursor = candidate.end;
+    if (cursor !== text.length || candidate.caption.includes('/') || displayObject.test(candidate.caption)) continue;
+    const writtenOpening = origins![open]!;
+    return {
+      heading: raw.slice(0, writtenOpening - labelOffset).trimEnd(),
+      template: {
+        ...candidate, open: writtenOpening, end: origins![cursor - 1]! + 1,
+        captionOffsets: origins!.slice(open + 1, cursor - 1),
+        parameters: candidate.parameters.map(({ label, offset }) => ({ label, offset: origins![offset]! })),
+      },
+    };
+  }
 }
 
 /** Interpret the angle list as written display labels. Nested groups may

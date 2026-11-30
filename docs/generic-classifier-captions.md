@@ -20,6 +20,15 @@ JSON and the builder use `templateParameters` and optional
 identity and its links. See [semantic resources](semantic-resources.md)
 for resolved template behavior.
 
+An aliased quoted heading can end in a signature. For example,
+`class "Shared ledger<Key,Value>" as Ledger` gives the box the heading
+`Shared ledger` and keeps `Ledger` as the source alias. Put the signature
+in the heading or after the alias. Rich markup in the heading keeps its
+own display behavior.
+
+Run `npm run examples -- source-quoted-classifier-templates` for the
+[aliased index and ledger](../examples/source-quoted-classifier-templates.ink).
+
 Run `npm run examples -- source-classifier-templates` for the
 [source example](../examples/source-classifier-templates.ink).
 [UML 2.5.1 §7.3.4](https://www.omg.org/spec/UML/2.5.1/PDF) ·
