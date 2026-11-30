@@ -1,6 +1,7 @@
 import type { SourceLocation } from './diagnostics.js';
 import type { BackgroundPaint, Hyperlink, NoteAttachment } from './model.js';
 import { backgroundValue } from './text-colors.js';
+import { bareWorkflowNoteBlock } from './text-workflow-notes.js';
 import { matchDisplaySyntax, readInlineDisplay } from './text-display.js';
 import { opensClassifierMembers } from './text-source.js';
 import { readSourceHyperlink } from './text-hyperlinks.js';
@@ -178,7 +179,7 @@ export function outsideGraphNoteBodies(lines: readonly string[]): string[] {
       note = false;
     } else if (members) {
       if (value === '}') members = false;
-    } else if (block.test(value) || (link.test(value) || positioned.test(value)) &&
+    } else if (bareWorkflowNoteBlock(value) || block.test(value) || (link.test(value) || positioned.test(value)) &&
       !value.replace(/"(?:[^"\\]|\\.)*"|\[\[[\s\S]*?\]\]|::|:[^:\s]+:(?=\s|$)/g, '').includes(':')) note = true;
     else members = opensClassifierMembers(value);
     return raw;

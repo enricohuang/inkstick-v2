@@ -79,10 +79,13 @@ const codeControl: Readonly<Record<string, string>> = {
   [sourceDisplayControls.tab]: '\\t',
 };
 
+type DisplayMode = 'caption' | 'literal' | 'code' | 'name' | 'note-inline' | 'note-body';
+
 export function readInlineDisplay(
-  token: string, at: SourceLocation, quoted = false, mode: 'caption' | 'literal' | 'code' | 'name' = 'caption',
+  token: string, at: SourceLocation, quoted = false, mode: DisplayMode = 'caption',
 ): InlineDisplay {
   const raw = quoted ? token.slice(1, -1) : token;
+  const decodeEscapes = mode === 'caption' || mode === 'note-inline';
   const location = { ...at, column: at.column + Number(quoted) };
   let text = '';
   const columns: number[][] = [[]];
@@ -112,19 +115,26 @@ export function readInlineDisplay(
         column++;
       }
     } else if (mode === 'code') value = codeControl[value] ?? value;
-    else if (mode === 'literal' && control) value = literalControl[value]!;
+    else if (mode === 'note-body' && (control || value === sourceDisplayControls.backslash)) {
+      // Native note bodies retain these controls as literal display data.
+      // Inline notes use the same escape syntax as action captions.
+      // https://plantuml.com/activity-diagram-beta#f4c6f851b00d5518
+    } else if (mode === 'note-body' && value === '\\' && raw[index + 1] === 't') {
+      value = '\t';
+      index++;
+    } else if (mode === 'literal' && control) value = literalControl[value]!;
     else if (control) {
       alignment = { value: control, location: { ...location, column } };
       value = control === 'left' ? '\n' : '\r';
     } else if (value === sourceDisplayControls.newline) value = '\n';
     else if (value === sourceDisplayControls.tab) value = '\t';
     else if (value === sourceDisplayControls.backslash) {
-      if (mode === 'caption' && raw[index + 1] === 't') {
+      if (decodeEscapes && raw[index + 1] === 't') {
         value = '\t';
         index++;
       } else value = '\\';
     }
-    else if (mode === 'caption' && value === '\\') {
+    else if (decodeEscapes && value === '\\') {
       const next = raw[index + 1];
       if (next === '"' && quoted) {
         value = next;
@@ -136,6 +146,10 @@ export function readInlineDisplay(
         }
         value = backslashEscapes[next]!;
         index++;
+        if (mode === 'note-inline' && next === '\\' && raw[index + 1] === 't') {
+          value = '\t';
+          index++;
+        }
       }
     }
     text += value;
@@ -157,7 +171,7 @@ export function readInlineDisplay(
  * https://plantuml.com/creole
  * https://plantuml.com/commons */
 export function readDisplayBody(
-  rows: readonly { raw: string; line: number }[], mode: 'caption' | 'literal' = 'caption',
+  rows: readonly { raw: string; line: number }[], mode: 'caption' | 'literal' | 'note-body' = 'caption',
 ): InlineDisplay[] {
   const common = rows.reduce((margin, { raw }) => raw.trim()
     ? Math.min(margin, raw.length - raw.trimStart().length) : margin, Infinity);

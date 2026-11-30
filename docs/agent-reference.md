@@ -1460,6 +1460,10 @@ For a comment outside arranged workflow lanes, omit `parent` and use
 Set `parent` to keep a note inside a lane or partition even when its
 attachment points to a different scope.
 [External workflow notes](workflow-nested-swimlanes.md#comments-outside-the-lanes) · [Owned workflow notes](workflow-nested-swimlanes.md#comments-owned-by-another-lane-or-partition)
+For compact Activity, place `note left: Caption` or `note right: Caption`
+after an instruction. Use `end note` to close a multiline body.
+[Compact workflow notes](workflow-nested-swimlanes.md#notes-in-compact-activity-and-flowchart)
+
 
 In compact Activity or Flowchart, select a lane with `|ops|` and add a caption with `|ops| Operations`.
 

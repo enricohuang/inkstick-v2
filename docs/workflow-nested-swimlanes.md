@@ -140,3 +140,18 @@ and receiver.
 Run `npm run examples -- workflow-owned-notes` for a note owned by
 the archive partition that describes work performed in intake.
 [Owned workflow notes](../examples/workflow-owned-notes.json)
+
+## Notes in compact Activity and Flowchart
+
+Put `note left: Caption` or `note right: Caption` after an instruction
+to annotate it. A multiline note starts with `note left` or `note right`
+and ends with `end note`. Use `floating note` for a body without a
+leader. Note lines can contain prose that looks like diagram commands.
+
+After a lane switch or a closing partition brace, a positioned note
+still follows the preceding instruction and its owning slice. Use a
+side-free note immediately inside a new container for a standalone
+comment there.
+
+Run `npm run examples -- source-workflow-notes`.
+[Compact notes in a shared partition](../examples/source-workflow-notes.ink) · [PlantUML Activity notes](https://plantuml.com/activity-diagram-beta#f4c6f851b00d5518)

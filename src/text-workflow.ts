@@ -19,6 +19,7 @@ import { elseHead, ifCloseHead, ifCloser, ifHead, readRepeatCondition, readWhile
   readSwitchCaption, readWorkflowElse, repeatClose, repeatHead, switchCase, switchCloseHead, switchHead, whileClose, whileHead, workflowElseIf, type RepeatClosure } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
 import { readWorkflowContainer, workflowContainerClose, workflowContainerHead } from './text-workflow-containers.js';
+import { readWorkflowNote, workflowNoteCloser, workflowNoteWord } from './text-workflow-notes.js';
 import { readWorkflowLane } from './text-workflow-lanes.js';
 
 type WorkflowFamily = 'flowchart' | 'activity';
@@ -113,7 +114,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     const value = raw.trim();
     if (!value || value.startsWith("'") || /^@(?:start|end)uml$/i.test(value) || isUmlEditionDeclaration(value) ||
         isExportSizingDirective(value) || isPageStyleDirective(value) || isMainframeDirective(value) ||
-        directions.has(value.toLowerCase()) || activityArrowGap.test(value)) continue;
+        directions.has(value.toLowerCase()) || activityArrowGap.test(value) || workflowNoteWord(value) || workflowNoteCloser.test(value)) continue;
     const explicit = workflowHeader.exec(value)?.[1]?.toLowerCase();
     if (explicit === 'flowchart' || explicit === 'activity') return explicit;
     // Parentheses alone also declare a Use Case. Color identifies the
@@ -240,9 +241,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     return parent;
   };
 
-  const createNode = (kind: NodeKind, label: string | undefined, location: SourceLocation, predicate = false, root = false) => {
-    finishTerminal();
-    const parent = root ? undefined : selectedOwner();
+  const createNode = (kind: NodeKind, label: string | undefined, location: SourceLocation, predicate = false, root = false,
+    placement?: { parent?: string }) => {
+    if (kind !== 'note') finishTerminal();
+    const parent = root ? undefined : placement ? placement.parent : selectedOwner();
     const id = `_text_${kind}_${nodes.length + 1}`;
     const path = `nodes.${nodes.length}`;
     sourceMap[path] = location;
@@ -600,6 +602,34 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         owner = record.id;
       }
       selectedLane = record.id;
+      continue;
+    }
+    const note = readWorkflowNote(lines, index, value, location);
+    if (note) {
+      if ('severity' in note) return { ok: false, diagnostics: [...diagnostics, note], sourceMap };
+      let target = nodes.find(node => node.id === lastVertex);
+      const scope = scopeFrames().at(-1);
+      if (!note.side && scope && target) {
+        // A side-free note in a newly opened container starts in that
+        // container. After closing one, a note follows its last real
+        // instruction, including its lane-local partition slice.
+        const slices = new Set([scope.owner, ...[...scope.slices.values()].map(slice => slice.id)]);
+        let ancestor: typeof target | undefined = target;
+        while (ancestor && !slices.has(ancestor.id)) ancestor = nodes.find(node => node.id === ancestor!.parent);
+        if (!ancestor) target = undefined;
+      }
+      createNode('note', note.caption, location, false, false, target && { parent: target.parent });
+      const node = nodes.at(-1)!;
+      const path = `nodes.${nodes.length - 1}`;
+      if (target) {
+        node.attachment = { of: target.id, position: note.side ?? 'left', floating: note.floating };
+        node.noteShape = note.floating ? 'folded' : 'callout';
+        sourceMap[path + '.attachment'] = location;
+      }
+      const rows = note.rows.flatMap(display => display.rows);
+      const columns = note.rows.flatMap(display => display.columns);
+      mapInlineDisplayOrigins(sourceMap, path + '.label', { text: note.caption, location: rows[0] ?? location, rows, columns });
+      index = note.end;
       continue;
     }
     const openingParallel = parallelHead.exec(value);
