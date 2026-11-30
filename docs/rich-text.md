@@ -143,6 +143,15 @@ embedded image. An unresolved local source displays `(Cannot decode)`.
 Run `npm run examples -- inline-image-captions`.
 [Dock checkpoint captions](../examples/inline-image-captions.json) · [SVG 2 §2.3](https://www.w3.org/TR/SVG2/conform.html#processing-modes-for-svg-sub-resource-documents)
 
+Use `diagramImageUses(input)` to list the captions that refer to images.
+Each result identifies the canonical field, source key, scale and span
+within the caption. Offsets count JavaScript string positions after
+normalizing line endings to LF. Set `richOnly: true` to inspect only fields
+with effective Creole formatting.
+
+Run `node examples/inline-image-uses.mjs`.
+[Discover image uses](../examples/inline-image-uses.mjs)
+
 ## Render marked captions
 
 ```sh

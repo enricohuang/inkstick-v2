@@ -4,13 +4,21 @@ import { parseRichDocument, hasRichBlock, type RichDocument } from './rich-block
 import { createRichTextContext, parseRichText, RichTextError, type RichRun, type RichText, type RichTextContext } from './rich-text.js';
 import { fontReferences } from './fonts.js';
 import { spriteFootprint } from './sprites.js';
-import { imageFootprint, InlineImageError } from './images.js';
+import { imageFootprint, InlineImageError, type ImageReference } from './images.js';
 import type { SourceMap } from './text-source.js';
 
 interface Caption { text: string; path: string; format?: TextFormat }
 
+export interface ImageUse {
+  path: string;
+  reference: ImageReference;
+  textLocation: { line: number; column: number };
+  offset: number;
+  length: number;
+}
+
 const scalarCaptions = new Set([
-  'label', 'title', 'text', 'templateCaption', 'name', 'key', 'value', 'display',
+  'label', 'outgoingLabel', 'header', 'title', 'text', 'templateCaption', 'name', 'key', 'value', 'display',
   'stereotype', 'guard', 'trigger', 'effect', 'sequence', 'sourceRole', 'targetRole',
   'sourceQualifierLabel', 'targetQualifierLabel', 'sourceMultiplicity', 'targetMultiplicity',
   'secondaryLabel', 'unit',
@@ -19,16 +27,16 @@ const captionLists = new Set(['attributes', 'operations', 'body', 'constraints',
 const semanticFields = new Set([
   'id', 'qualifiedName', 'parent', 'from', 'to', 'fromEntry', 'toEntry', 'of', 'edge', 'over', 'type',
   'theme', 'umlVersion', 'textFormat', 'layout', 'style', 'swimlane', 'partitionGroup', 'partitionGroups',
-  'description', 'implementationBinding', 'exportOptions', 'fonts', 'fontAliases', 'sprites', 'images',
+  'description', 'implementationBinding', 'exportOptions', 'fonts', 'fontAliases', 'sprites', 'images', 'subdiagrams', 'tags',
 ]);
 
 function* captions(value: unknown, path = '', key = '', format?: TextFormat): Generator<Caption> {
   if (typeof value === 'string') {
     const associationEnd = /\.(?:source|target)EndLabels\.(?:primary|secondary)$/.test(path);
-    const timingCaption = /(?:^|\.)tracks\.\d+\.stateLabels\./.test(path);
-    const participantHeader = key === 'header' && /(?:^|\.)participants\.\d+\.header$/.test(path);
+    const timingCaption = path.includes('.stateLabels.');
+    const sectionRow = key === 'rows' && path.includes('.descriptionSections.');
     const memberType = key === 'type' && /\.(?:attributes|operations|sourceQualifiers|targetQualifiers)\./.test(path);
-    if (associationEnd || timingCaption || participantHeader || memberType || scalarCaptions.has(key) || captionLists.has(key) ||
+    if (associationEnd || timingCaption || sectionRow || memberType || scalarCaptions.has(key) || captionLists.has(key) ||
         (key === 'format' && path.startsWith('events.'))) yield { text: value, path, format };
     return;
   }
@@ -87,6 +95,30 @@ function* captionRuns(caption: RichText | RichDocument): Generator<RichRun> {
       for (const cell of row.cells) yield* cell.runs;
     }
   }
+}
+
+/** Report offsets in the LF-normalized caption so users can address the
+ * same span through tables, links and block indentation. The parsed
+ * Creole document preserves escapes and treats fenced code as literal.
+ * PlantUML Creole, "Escape character" and "Code", https://plantuml.com/creole */
+export function diagramImageUses(input: unknown, options: { richOnly?: boolean } = {}): ImageUse[] {
+  const uses: ImageUse[] = [];
+  for (const { text, path, format } of captions(input)) {
+    if (options.richOnly && format !== 'creole') continue;
+    const normalized = text.replace(/\r\n?/g, '\n');
+    try {
+      for (const { image, offset } of captionRuns(parseRichDocument(normalized))) {
+        if (!image || offset === undefined) continue;
+        uses.push({
+          path, reference: image, textLocation: captionLocation(normalized, offset), offset,
+          length: normalized.indexOf('>', offset) - offset + 1,
+        });
+      }
+    } catch (error) {
+      if (!(error instanceof RichTextError)) throw error;
+    }
+  }
+  return uses;
 }
 
 function captionImageDiagnostic(diagram: Diagram, path: string, reference: NonNullable<RichRun['image']>,
