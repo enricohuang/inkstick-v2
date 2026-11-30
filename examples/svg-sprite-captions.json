@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Dock signals",
+  "textFormat": "creole",
+  "sprites": {
+    "inbound": {
+      "kind": "svg",
+      "width": 18,
+      "height": 12,
+      "svg": "<svg viewBox=\"-2 -1 18 12\"><defs><path id=\"signal\" d=\"M0 0h12v9H0z\"/><linearGradient id=\"tone\"><stop stop-color=\"#347569\"/><stop offset=\"1\" stop-color=\"#347569\"/></linearGradient></defs><use href=\"#signal\" fill=\"url(#tone)\"/></svg>"
+    },
+    "outbound": {
+      "kind": "svg",
+      "width": 18,
+      "height": 12,
+      "svg": "<svg viewBox=\"-2 -1 18 12\"><defs><path id=\"signal\" d=\"M0 0h12v9H0z\"/><linearGradient id=\"tone\"><stop stop-color=\"#bf733d\"/><stop offset=\"1\" stop-color=\"#bf733d\"/></linearGradient></defs><use href=\"#signal\" fill=\"url(#tone)\"/></svg>"
+    }
+  },
+  "nodes": [
+    { "id": "Receiving", "kind": "class", "label": "Receiving <$inbound*0.75>" },
+    { "id": "Dispatch", "kind": "class", "label": "Dispatch <$outbound> <#navy$inbound>" }
+  ],
+  "edges": [
+    { "from": "Receiving", "to": "Dispatch", "kind": "dependency" }
+  ]
+}

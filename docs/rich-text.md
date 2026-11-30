@@ -77,6 +77,16 @@ Repeated references reuse one drawing definition per resource and tint.
 Run `npm run examples -- bitmap-sprite-captions`.
 [Bitmap sprite captions](../examples/bitmap-sprite-captions.json) · [PlantUML Defining and using sprites](https://plantuml.com/sprite)
 
+## Draw a static SVG sprite
+
+Place an `svgSprite` snapshot in the same `sprites` record and use its
+name in a Creole caption. Its viewport can scale to fractional dimensions.
+Local gradients and reuse remain inside the embedded image. Authored
+SVG paints take effect by default. An explicit reference tint recolors
+concrete paints, including gradient stops.
+Run `npm run examples -- svg-sprite-captions`.
+[SVG sprite captions](../examples/svg-sprite-captions.json) · [PlantUML Inline SVG sprite](https://plantuml.com/sprite) · [SVG 2 §2.3](https://www.w3.org/TR/SVG2/conform.html#processing-modes-for-svg-sub-resource-documents)
+
 ## Render marked captions
 
 ```sh

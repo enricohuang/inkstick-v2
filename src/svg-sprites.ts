@@ -180,3 +180,41 @@ export function svgSprite(svg: string): SvgSprite {
   compactXml(root);
   return { kind: 'svg', ...size, svg: new XMLSerializer().serializeToString(root) };
 }
+
+/** SVG 2 §§8.6, 8.8 and 13.2. An embedded resource gets the captured
+ * viewport and its own paint context. Recolor concrete paints while
+ * local paint servers and transparent regions retain their meaning.
+ * https://www.w3.org/TR/SVG2/coords.html#EstablishingANewSVGViewport
+ * https://www.w3.org/TR/SVG2/painting.html */
+export function spriteDrawingXml(sprite: SvgSprite, ink: string, tint: string | undefined,
+  fonts: { proportional: string; monospaced: string }): string {
+  const { root } = inspectSpriteSvg(sprite.svg);
+  root.setAttribute('xmlns', svgNamespace);
+  root.setAttribute('width', String(sprite.width));
+  root.setAttribute('height', String(sprite.height));
+  root.setAttribute('color', tint ?? ink);
+  if (!root.hasAttribute('fill')) root.setAttribute('fill', tint ?? ink);
+  const fontFamily = (name: string) => /mono|courier/i.test(name) ? fonts.monospaced : fonts.proportional;
+  root.setAttribute('font-family', fontFamily(root.getAttribute('font-family') ?? ''));
+
+  const tintPaint = (value: string) => tint && !/^(?:none|transparent|url\()/i.test(value.trim()) ? tint : value;
+  const tintStyles = (value: string) => value
+    .replace(/(^|[;{])\s*(fill|stroke|stop-color)\s*:\s*([^;}]+)/gi,
+      (_, before: string, property: string, paint: string) => before + property + ':' + tintPaint(paint))
+    .replace(/(^|[;{])\s*font-family\s*:\s*([^;}]+)/gi,
+      (_, before: string, name: string) => before + 'font-family:' + fontFamily(name));
+
+  for (const element of [root, ...Array.from(root.getElementsByTagName('*'))]) {
+    for (const attribute of Array.from(element.attributes)) {
+      if (['fill', 'stroke', 'stop-color'].includes(attribute.localName ?? attribute.name)) {
+        element.setAttribute(attribute.name, tintPaint(attribute.value));
+      } else if (attribute.localName === 'style') {
+        element.setAttribute(attribute.name, tintStyles(attribute.value));
+      } else if (element !== root && attribute.localName === 'font-family') {
+        element.setAttribute(attribute.name, fontFamily(attribute.value));
+      }
+    }
+    if (element.localName === 'style') element.textContent = tintStyles(element.textContent ?? '');
+  }
+  return new XMLSerializer().serializeToString(root);
+}

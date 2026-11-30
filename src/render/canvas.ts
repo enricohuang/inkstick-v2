@@ -18,6 +18,7 @@ import { linkOwnedSvg } from './owned-svg-link.js';
 import { resolveHyperlinkTarget } from '../hyperlinks.js';
 import { colorHex } from '../colors.js';
 import { bitmapSpriteDefinition } from './bitmap-sprite.js';
+import { svgSpriteDefinition } from './svg-sprite.js';
 import { extendedArrowHead, isExtendedArrowMarker, type ExtendedArrowHead, type ExtendedArrowMarker } from './extended-arrow-heads.js';
 
 export interface Point { x: number; y: number; }
@@ -616,11 +617,12 @@ export class Canvas {
         halo: haloInk,
         linkOptions,
         linkDash: linkPaint?.dash,
-        bitmap: (name, resource, ink) => {
-          const key = JSON.stringify([name, ink]);
+        sprite: (name, resource, ink, tint) => {
+          const key = JSON.stringify(resource.kind === 'svg' ? [name, ink, tint] : [name, ink]);
           const saved = this.spriteDefinitions.get(key);
           if (saved) return saved;
-          const definition = bitmapSpriteDefinition(name, resource, ink);
+          const definition = resource.kind === 'svg'
+            ? svgSpriteDefinition(name, resource, ink, tint, this.backend.text) : bitmapSpriteDefinition(name, resource, ink);
           this.paintDefinitions.add(definition.svg);
           this.spriteDefinitions.set(key, definition.id);
           return definition.id;

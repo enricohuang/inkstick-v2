@@ -1,6 +1,6 @@
 import { resolveHyperlinkTarget } from '../hyperlinks.js';
 import type { HyperlinkOptions } from '../model.js';
-import type { BitmapSprite } from '../sprites.js';
+import type { Sprite } from '../sprites.js';
 import type { RichLayout } from './rich-layout.js';
 import { escapeXml, type TextMetrics } from './text.js';
 
@@ -13,7 +13,7 @@ interface CaptionPaint {
   linkDash?: readonly number[];
   linkDefaultWidth?: number;
   requiredUnderline?: boolean;
-  bitmap?(name: string, resource: BitmapSprite, color: string): string;
+  sprite?(name: string, resource: Sprite, color: string, tint?: string): string;
 }
 
 function inlineOwnership(content: string, href: string | undefined, title: string | undefined, target?: string): string {
@@ -74,11 +74,11 @@ export function richSvg(
       const { style, size, width } = run;
       const href = style.href && resolveHyperlinkTarget({ href: style.href }, paint.linkOptions?.topUrl);
       const color = href ? paint.link?.(run.contrastSurface) ?? '#0000ff' : style.color ?? paint.text?.(run.contrastSurface) ?? ink;
-      if (run.bitmap && run.sprite) {
-        const { asset, height } = run.bitmap;
-        if (width > 0 && height > 0 && paint.bitmap) {
+      if (run.graphic && run.sprite) {
+        const { asset, height } = run.graphic;
+        if (width > 0 && height > 0 && paint.sprite) {
           const name = escapeXml(run.sprite.name);
-          const id = paint.bitmap(run.sprite.name, asset, run.sprite.color ?? color);
+          const id = paint.sprite(run.sprite.name, asset, run.sprite.color ?? color, run.sprite.color);
           const transform = `translate(${px} ${py}) scale(${width / asset.width} ${height / asset.height})`;
           const fill = style.background
             ? `<rect x="${px}" y="${py}" width="${width}" height="${height}" fill="${style.background}"/>` : '';

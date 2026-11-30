@@ -610,6 +610,7 @@ to ASCII or Unicode cells using shared drawing geometry.
 
 Canonical diagrams can opt in to [Creole inline display](rich-text.md).
 [Bitmap sprite captions](../examples/bitmap-sprite-captions.json) use the shared font-relative measurement, bitmap shades and a dedicated vector definition in both renderers.
+[SVG sprite captions](../examples/svg-sprite-captions.json) retain fractional viewports, isolated local SVG references and backend-specific bundled font outlines.
 SVG and PNG use the shared measured runs for both rendering styles.
 
 Compact [Sequence branches](../examples/sequence-branches.ink) lower into

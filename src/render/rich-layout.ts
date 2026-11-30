@@ -7,7 +7,7 @@ import { cjkTextMetrics, FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, 
 import { positionTabRuns } from './text-tabs.js';
 import type { WidthCell } from '../text-widths.js';
 import { cjkFontForGrapheme } from './cjk-fonts.js';
-import { spriteFootprint, type BitmapSprite } from '../sprites.js';
+import { spriteFootprint, type Sprite } from '../sprites.js';
 
 interface PlacedRun extends RichRun {
   x: number;
@@ -18,7 +18,7 @@ interface PlacedRun extends RichRun {
   stroke: number;
   glyphScale?: number;
   contrastSurface?: string;
-  bitmap?: { asset: BitmapSprite; height: number };
+  graphic?: { asset: Sprite; height: number };
 }
 
 export type RichPrimitive =
@@ -97,14 +97,14 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     const shift = style.script === 'sup' ? -size * .4 : style.script === 'sub' ? size * .2 : 0;
     if (run.sprite) {
       const asset = base.sprites?.[run.sprite.name];
-      if (asset?.kind === 'bitmap') {
+      if (asset) {
         const box = spriteFootprint(asset, run.sprite, fontSize);
         // The graphic's bottom descends by a fifth of the row's size.
         // Resolve its top against the same baseline as the text runs.
         const top = shift - (box.height - size * .2);
         baseline = Math.max(baseline, -top);
         placed.push({ ...run, style, x, width: box.width, size: fontSize, baseline: top,
-          face: preferred, stroke: 0, bitmap: { asset, height: box.height } });
+          face: preferred, stroke: 0, graphic: { asset, height: box.height } });
         x += box.width;
       }
       continue;
@@ -153,8 +153,8 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
   let height = Math.max(LINE_HEIGHT, size * 1.45);
   for (const run of placed) {
     run.baseline += baseline;
-    if (run.bitmap) {
-      height = Math.max(height, run.baseline + run.bitmap.height);
+    if (run.graphic) {
+      height = Math.max(height, run.baseline + run.graphic.height);
       continue;
     }
     // The font baseline anchors ink within a row. Its offset does not
