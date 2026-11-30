@@ -68,6 +68,17 @@ Other values use the horizontal fallback with a source warning.
 Run `npm run examples -- source-workflow-vertical-chains` for the
 [vertical compact example](../examples/source-workflow-vertical-chains.ink).
 
+## Switch branches
+
+Use `switch (condition)`, one or more `case (guard)` arms, and
+`endswitch`. Each case is a guarded ControlFlow from the same decision.
+Continuing case arms meet at a single merge. A case ending in a final
+node retains its own termination.
+
+Run `npm run examples -- source-workflow-switch` for the
+[inspection switch example](../examples/source-workflow-switch.ink).
+[PlantUML Activity switch and case](https://plantuml.com/activity-diagram-beta#switch-and-case-switch-case-endswitch)
+
 Render the [JSON example](../examples/workflow-conditional-chain.json)
 with both backends using `npm run examples -- workflow-conditional-chain`.
 

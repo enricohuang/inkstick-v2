@@ -16,7 +16,7 @@ import { isCompactSequenceMessage } from './text-sequence.js';
 import { isCompleteDashDottedPath, isImplicitDashRelationship } from './text-structural.js';
 import { mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { elseHead, ifCloseHead, ifCloser, ifHead, readRepeatCondition, readWhileCondition, readWhileExit, readWorkflowConditional,
-  readWorkflowElse, repeatClose, repeatHead, whileClose, whileHead, workflowElseIf, type RepeatClosure } from './text-workflow-controls.js';
+  readSwitchCaption, readWorkflowElse, repeatClose, repeatHead, switchCase, switchCloseHead, switchHead, whileClose, whileHead, workflowElseIf, type RepeatClosure } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
 import { readWorkflowContainer, workflowContainerClose, workflowContainerHead } from './text-workflow-containers.js';
 
@@ -55,7 +55,15 @@ interface WorkflowScope {
   location: SourceLocation;
 }
 
-type WorkflowFrame = Conditional | WorkflowLoop | WorkflowScope;
+interface WorkflowSwitch {
+  kind: 'switch';
+  decision: string;
+  branches: WorkflowTail[];
+  cases: Set<string>;
+  location: SourceLocation;
+}
+
+type WorkflowFrame = Conditional | WorkflowLoop | WorkflowScope | WorkflowSwitch;
 
 function branchTail(id: string, fallback: 'true' | 'false', location: SourceLocation, label?: string): WorkflowTail {
   const text = label?.trim();
@@ -106,7 +114,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
       const statement = row.trim();
       return boundaryWord.test(statement) || workflowHeader.test(statement) || statement.startsWith(':') && statement.endsWith(';');
     })) return 'activity';
-    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || ifHead.test(value) || elseHead.test(value) || ifCloseHead.test(value) || workflowElseIf(value) || /^break\b/i.test(value) ||
+    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || ifHead.test(value) || elseHead.test(value) || ifCloseHead.test(value) || workflowElseIf(value) || /^switch\s*\(/i.test(value) || /^break\b/i.test(value) ||
       annotation && lines.some(line => boundaryWord.test(line.trim())) || selectsWorkflowList(value, structuralRelationship)) return 'activity';
     return undefined;
   }
@@ -189,7 +197,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     hint: 'Put the annotation before a following continuing action to display its caption and paint.',
   }, lines));
 
-  const parkConditionalArm = (frame: Conditional) => {
+  const parkWorkflowArm = (frame: Conditional | WorkflowSwitch) => {
     frame.branches.push(...tails.map(tail => pendingArrow ? { ...tail, arrow: pendingArrow } : tail));
     pendingArrow = undefined;
     positions.nextBranch();
@@ -222,6 +230,22 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   };
 
   const mergeKind = type === 'activity' ? 'merge' : 'decision';
+
+  const finishSwitch = (frame: WorkflowSwitch, location: SourceLocation): Diagnostic | undefined => {
+    if (!frame.cases.size) return withSourceContext({
+      severity: 'error', code: 'text-unsupported', path: '$', location: frame.location,
+      message: 'A switch without cases cannot render in the native dialect.',
+      hint: 'Add a case (value) and close the switch with endswitch.',
+    }, lines);
+    // PlantUML Activity, “Switch and case”. Both a case containing
+    // actions and a case containing only its guard can reach the merge.
+    // A final node empties that branch's continuing frontier.
+    // https://plantuml.com/activity-diagram-beta#switch-and-case-switch-case-endswitch
+    parkWorkflowArm(frame);
+    tails = frame.branches;
+    if (tails.length) append(mergeKind, '', location, false, true);
+  };
+
   const leaveLoop = (loop: WorkflowLoop, decision: string, location: SourceLocation, label?: string, labelLocation = location) => {
     // UML 2.5.1 §§15.3.3.5–15.3.3.6 distinguish merge and decision.
     // A break contributes an exit branch. It does not share the loop's
@@ -380,6 +404,46 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       sourceMap.direction = location;
       continue;
     }
+    const choice = switchHead.exec(value);
+    const arm = switchCase.exec(value);
+    const activeSwitch = frames.at(-1);
+    if (activeSwitch?.kind === 'switch' && !activeSwitch.cases.size && !arm && !switchCloseHead.test(value))
+      return fail('Put a case before the first switch flow node.', 'Write case (value) before the branch body.');
+    if (choice || arm) {
+      if (arm && activeSwitch?.kind !== 'switch')
+        return fail(`Unexpected ${value}; expected an open switch block.`, 'Open a switch before declaring a case.');
+      const data = readSwitchCaption(value, (choice ?? arm)![0].length);
+      if ('message' in data) return fail(data.message, data.hint, {
+        location: { ...location, column: location.column + data.offset }, expected: data.expected,
+      });
+      const caption = readInlineDisplay(data.value, { ...location, column: location.column + data.offset });
+      if (choice) {
+        const decision = append('decision', caption.text, location, false, true);
+        mapInlineDisplayOrigins(sourceMap, `nodes.${nodes.length - 1}.label`, caption);
+        frames.push({ kind: 'switch', decision, cases: new Set(), branches: [], location });
+        tails = [];
+      } else if (activeSwitch?.kind === 'switch') {
+        if (activeSwitch.cases.has(caption.text)) return fail(`Duplicate switch case "${caption.text}".`,
+          'Give each case a distinct written guard.');
+        if (activeSwitch.cases.size) parkWorkflowArm(activeSwitch);
+        activeSwitch.cases.add(caption.text);
+        tails = [{ id: activeSwitch.decision, guard: caption.text, guardDisplay: 'plain',
+          location: caption.location, guardSource: caption }];
+      }
+      continue;
+    }
+    if (switchCloseHead.test(value)) {
+      if (/^end\s+switch/i.test(value))
+        return fail('A switch closes with the single word endswitch.', 'Write endswitch without a space or semicolon.');
+      if (!/^endswitch$/i.test(value))
+        return fail('This activity notation or directive is not implemented.', 'Write endswitch without a semicolon.', { code: 'text-unsupported' });
+      if (activeSwitch?.kind !== 'switch')
+        return fail('endswitch requires an open switch block.', 'Open a switch before its closer.');
+      frames.pop();
+      const issue = finishSwitch(activeSwitch, location);
+      if (issue) return { ok: false, diagnostics: [...diagnostics, issue], sourceMap };
+      continue;
+    }
     const scope = readWorkflowContainer(value);
     if (scope) {
       const index = nodes.length;
@@ -456,7 +520,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         ? { kind: 'if', predicates: [], location: command, branches: [], hasElse: false }
         : active as Conditional;
       if (nextPredicate) {
-        parkConditionalArm(frame);
+        parkWorkflowArm(frame);
         tails = [displayTail(frame.predicates.at(-1)!.id, 'false', nextPredicate.fallback)];
       } else frames.push(frame);
       const predicate = readInlineDisplay(data.condition.value, at(data.condition.offset));
@@ -475,7 +539,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       if ('message' in data) return fail(data.message, data.hint, {
         ...(data.code && { code: data.code }), location: { ...location, column: location.column + data.offset }, expected: data.expected,
       });
-      parkConditionalArm(frame);
+      parkWorkflowArm(frame);
       frame.hasElse = true;
       const source = data.branch ? readInlineDisplay(data.branch.value, { ...location, column: location.column + data.branch.offset }) : undefined;
       tails = [{ ...branchTail(frame.predicates.at(-1)!.id, 'false', source?.location ?? location, source?.text),
@@ -690,6 +754,16 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         severity: 'warning', code: 'text-implicit-close', path: '$', location: frame.location,
         message: `The ${frame.shape} container closes at the diagram end, matching native source behavior.`,
         hint: 'Add } or end group to make the container boundary explicit.',
+      }, lines));
+      continue;
+    }
+    if (frame.kind === 'switch') {
+      const issue = finishSwitch(frame, frame.location);
+      if (issue) return { ok: false, diagnostics: [...diagnostics, issue], sourceMap };
+      diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-implicit-close', path: '$', location: frame.location,
+        message: 'The switch construct closes at the diagram end, matching native source behavior.',
+        hint: 'Add endswitch to make the case boundary explicit.',
       }, lines));
       continue;
     }

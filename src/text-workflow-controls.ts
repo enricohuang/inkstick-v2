@@ -212,3 +212,18 @@ export function readWorkflowElse(text: string, start: number): { branch?: Contro
   };
   return { branch };
 }
+
+export const switchHead = /^switch(?=\s|\(|$)/i;
+export const switchCase = /^case(?=\s|\(|$)/i;
+export const switchCloseHead = /^end\s*switch(?=\s|;|$)/i;
+
+export function readSwitchCaption(text: string, start: number): ControlCaption | ControlIssue {
+  const caption = workflowControlCaption(text, start);
+  if ('message' in caption) return caption;
+  const next = afterSpace(text, caption.end);
+  if (next !== text.length) return {
+    message: 'Unexpected text after the switch caption.',
+    hint: 'Put the case body on the following lines.', offset: next,
+  };
+  return caption;
+}
