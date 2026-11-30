@@ -9,6 +9,10 @@ export interface LayoutTracePass {
   provider: 'elk' | 'graphviz' | 'smetana';
   input: string;
   output: string;
+  dot?: string;
+  svg?: string;
+  plain?: string;
+  stderr?: string;
 }
 
 /** Versioned, passive layout observations. The provider's request and
@@ -20,6 +24,14 @@ export interface LayoutTrace {
   passes: LayoutTracePass[];
   artifacts: LayoutTraceArtifact[];
 }
+
+const providerFiles = {
+  dot: ['.dot','text/vnd.graphviz'],
+  svg: ['.svg','image/svg+xml'],
+  plain: ['.plain','text/plain'],
+  stderr: ['.stderr.txt','text/plain'],
+} as const;
+type ProviderFiles = Partial<Record<keyof typeof providerFiles,string>>;
 
 interface TraceSession { next: number; passes: LayoutTracePass[]; artifacts: LayoutTraceArtifact[] }
 interface Scene { renderer: RendererName; layout: unknown; svg: string }
@@ -46,9 +58,17 @@ export function beginLayoutPass(provider: LayoutTracePass['provider'], request: 
   // request before that mutation so inputs and outputs can be inspected.
   // https://eclipse.dev/elk/reference/algorithms/org-eclipse-elk-layered.html
   const input = json(request);
-  return (output: unknown) => {
+  return (output: unknown, extras: ProviderFiles = {}) => {
     session.passes.push(pass);
     session.artifacts.push(jsonFile(pass.input,input),jsonFile(pass.output,json(output)));
+    for (const kind of Object.keys(providerFiles) as (keyof ProviderFiles)[]) {
+      const text = extras[kind];
+      if (text === undefined) continue;
+      const [suffix,mimeType] = providerFiles[kind];
+      const fileName = stem+suffix;
+      pass[kind] = fileName;
+      session.artifacts.push({fileName,mimeType,text});
+    }
   };
 }
 
@@ -69,6 +89,10 @@ export function combineLayoutTraces(light: LayoutTrace | undefined, dark: Layout
     const prefix = (name: string) => scheme+'/'+name;
     session.passes.push(...trace.passes.map(pass=>({ ...pass,
       number: session.passes.length+pass.number, input: prefix(pass.input), output: prefix(pass.output),
+      ...Object.fromEntries((Object.keys(providerFiles) as (keyof ProviderFiles)[]).flatMap(kind=>{
+        const name = pass[kind];
+        return name ? [[kind,prefix(name)]] : [];
+      })),
     })));
     session.artifacts.push(...trace.artifacts.map(artifact=>({ ...artifact,fileName:prefix(artifact.fileName) })));
   }

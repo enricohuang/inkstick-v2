@@ -1,3 +1,4 @@
+import { beginLayoutPass } from './layout-trace.js';
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
 import type { Diagnostic } from '../diagnostics.js';
 import { layoutMeasuredGraphviz } from './graphviz-measured-layout.js';
@@ -44,9 +45,17 @@ export function createNativeGraphvizLayout(host: GraphvizProcessOptions, diagnos
     }
     if (identity.kind === 'wasm') return layoutMeasuredGraphviz(input);
     const boxes = measuredFootprints(children);
-    const { stdout } = await runGraphvizProcess(identity,['-Kdot','-Tplain'],dotRequest(input,boxes));
+    const dot = dotRequest(input,boxes);
+    const snapshot = beginLayoutPass('graphviz',{ request:dot,runtime:identity });
+    const { stdout,stderr } = await runGraphvizProcess(identity,['-Kdot','-Tplain'],dot);
     const output = readGraphvizPlain(stdout,invalidGraphvizOutput);
     if (output.positions.size !== boxes.length) return invalidGraphvizOutput('Graphviz returned an unexpected measured-box count.');
+    if (snapshot) {
+      const observed = await runGraphvizProcess(identity,['-Kdot','-Tsvg'],dot);
+      if (!/<svg\b/.test(observed.stdout)) return invalidGraphvizOutput('Graphviz omitted the requested provider SVG.');
+      const errors = stderr || observed.stderr ? JSON.stringify({plain:stderr,svg:observed.stderr},null,2)+'\n' : undefined;
+      snapshot({...output,positions:Object.fromEntries(output.positions)},{dot,plain:stdout,svg:observed.stdout,stderr:errors});
+    }
     const placed = children.map((node,index) => {
       const center = output.positions.get(`unit${index}`);
       if (!center) return invalidGraphvizOutput('Graphviz omitted a measured node.');

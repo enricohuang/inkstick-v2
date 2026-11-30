@@ -1,3 +1,5 @@
+import { measuredGraphvizDot } from './graphviz-dot.js';
+import { beginLayoutPass } from './layout-trace.js';
 import { measuredLayoutSettings, measuredFootprints } from './measured-layout-settings.js';
 import type { Graph } from '@viz-js/viz';
 import type { ElkNode, ElkPoint } from 'elkjs/lib/elk-api.js';
@@ -80,7 +82,16 @@ export async function layoutMeasuredGraphviz(input: ElkNode): Promise<ElkNode> {
     } })),
   };
   const graphviz = await bundledGraphviz();
-  const result = graphviz.renderJSON(graph, { engine: 'dot' }) as DotLayout;
+  const snapshot = beginLayoutPass('graphviz',{ graph, runtime:{ kind:'wasm',version:graphviz.graphvizVersion } });
+  const dot = measuredGraphvizDot(graph);
+  let result: DotLayout;
+  if (snapshot) {
+    const observed = graphviz.renderFormats(dot,['json','svg'],{engine:'dot'});
+    if (observed.status !== 'success' || !observed.output.json || !observed.output.svg)
+      throw new Error('Bundled Graphviz omitted the traced layout output.');
+    result = JSON.parse(observed.output.json) as DotLayout;
+    snapshot(result,{dot,svg:observed.output.svg});
+  } else result = graphviz.renderJSON(dot,{engine:'dot'}) as DotLayout;
   const bounds = result.bb?.split(',').map(Number) ?? [];
   if (bounds.length !== 4 || bounds.some(value => !Number.isFinite(value))) throw new Error('Bundled Graphviz returned invalid layout bounds.');
   const [left, bottom, right, top] = bounds as [number, number, number, number];

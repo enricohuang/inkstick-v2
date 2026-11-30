@@ -1,3 +1,4 @@
+import { beginLayoutPass } from './layout-trace.js';
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
 import { measuredLayoutSettings, measuredFootprints } from './measured-layout-settings.js';
 import { routeMeasuredEdges } from './measured-edge-routes.js';
@@ -27,9 +28,13 @@ export function createSmetanaLayout(host?: SmetanaOptions) {
         return `edge ${unitIds.get(edge.sources[0]!)} ${unitIds.get(edge.targets[0]!)}` +
           (label ? ` ${label.width ?? 0} ${label.height ?? 0}` : '');
       }), 'stop',''].join('\n');
-    const { stdout } = await runSmetana(runtime, request);
+    const reflection = direction === 'LEFT' ? 'x' : direction === 'UP' ? 'y' : undefined;
+    const snapshot = beginLayoutPass('smetana',{ protocol:request,runtime,
+      ...(reflection && {coordinateReflection:reflection}) });
+    const { stdout,stderr } = await runSmetana(runtime, request);
     const result = readSmetanaPositions(stdout);
     if (result.points.size !== boxes.length) throw new SmetanaError('output', 'Smetana returned an unexpected measured-box count.');
+    snapshot?.({...result,points:Object.fromEntries(result.points)},{plain:stdout,...(stderr && {stderr})});
     const placed = children.map((node,index) => {
       const point = result.points.get('unit'+index);
       if (!point) throw new SmetanaError('output', 'Smetana omitted a measured unit position.');

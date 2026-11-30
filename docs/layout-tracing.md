@@ -15,3 +15,11 @@ outputs keep their original units. The final layout is in logical SVG
 units and is available even for drawings that have no engine pass.
 
 [Runnable example](../examples/check-layout-trace.mjs) · [ELK Layered](https://eclipse.dev/elk/reference/algorithms/org-eclipse-elk-layered.html)
+
+Graphviz passes retain the exact measured DOT and provider SVG. A native
+Graphviz executable also returns its raw plain output. Smetana retains
+its numeric bridge protocol, raw positions, and coordinate reflection
+when a layout is reversed. These receipts let you inspect provider
+measurements separately from the rendered UML drawing.
+
+[Graphviz DOT](https://graphviz.org/doc/info/lang.html) · [Graphviz plain output](https://graphviz.org/docs/outputs/plain/) · [Smetana bridge](smetana.md)
