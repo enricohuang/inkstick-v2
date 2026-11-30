@@ -40,7 +40,7 @@ function graphStyles(diagram: GraphDiagram) {
     const style = resolveStyle(diagram, { target: 'edge', id: edge.id, kind: edge.kind, styleClasses: edge.styleClasses,
       stereotype: edge.styleClasses, stereotypeOrder: edge.styleClasses }, edge.style);
     if (!style) return edge;
-    const { background, fill, ...stroke } = style;
+    const { background, fill, minimumWidth, ...stroke } = style;
     return { ...edge, style: stroke };
   });
   return { nodes, edges };
@@ -57,7 +57,7 @@ function interactionStyles(diagram: SequenceDiagram, rules: ReturnType<typeof or
         const style = resolveStyle(diagram, { target: 'message', id: event.id, kind: event.kind,
           styleClasses: event.styleClasses, stereotype: event.styleClasses, stereotypeOrder: event.styleClasses }, event.style);
         if (!style) return event;
-        const { background, fill, ...stroke } = style;
+        const { background, fill, minimumWidth, ...stroke } = style;
         return { ...event, style: stroke };
       }
       if (event.type === 'duration') return { ...event, style: resolveStyle(diagram, { target: 'duration' }, event.style) };

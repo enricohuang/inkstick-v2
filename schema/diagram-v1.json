@@ -293,6 +293,10 @@
               "style": {
                 "type": "object",
                 "properties": {
+                  "minimumWidth": {
+                    "type": "number",
+                    "minimum": 0
+                  },
                   "componentStyle": {
                     "type": "string",
                     "enum": [
@@ -3180,6 +3184,10 @@
                   },
                   "text": {
                     "$ref": "#/$defs/TextStyle"
+                  },
+                  "minimumWidth": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": false
@@ -4786,6 +4794,10 @@
             "zigzag-line",
             "none"
           ]
+        },
+        "minimumWidth": {
+          "type": "number",
+          "minimum": 0
         },
         "text": {
           "$ref": "#/$defs/TextStyle"
@@ -7637,6 +7649,10 @@
                     "none"
                   ]
                 },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
                 }
@@ -8521,6 +8537,10 @@
                 },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
                 }
               },
               "additionalProperties": false
@@ -10336,6 +10356,10 @@
                     "zigzag-line",
                     "none"
                   ]
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
                 },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
@@ -13030,6 +13054,10 @@
                 "zigzag-line",
                 "none"
               ]
+            },
+            "minimumWidth": {
+              "type": "number",
+              "minimum": 0
             },
             "text": {
               "$ref": "#/$defs/TextStyle"

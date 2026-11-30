@@ -266,7 +266,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     const padding = 30 + head.widthPadding + spotWidth;
     const boxed = ['participant', 'collections', 'queue'].includes(participant.kind);
     const minimumWidth = blankHeader ? (boxed ? 32 : 64) + head.widthPadding + spotWidth : 130;
-    const width = Math.max(minimumWidth, ...captions.map(row => (row.width ?? text.measure(row.text)) + padding),
+    const width = Math.max(minimumWidth, participant.style?.minimumWidth ?? 0, ...captions.map(row => (row.width ?? text.measure(row.text)) + padding),
       ...stereotypes.map(row => (row.width ?? text.measure(row.text, stereotypeSize)) + padding));
     const headerY = firstHeaderY;
     const headerHeight = Math.max(captionRowsHeight(captions) + captionRowsHeight(stereotypes), spotMetrics?.height ?? 0) + head.heightPadding;

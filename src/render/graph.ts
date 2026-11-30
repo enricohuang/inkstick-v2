@@ -187,7 +187,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     else qualifiersByOwner.set(qualifier.owner, [qualifier]);
   }
   const stateParents = diagram.type === 'state' ? new Set(diagram.nodes.map(node => node.parent)) : undefined;
-  const measureNode = (node: DiagramNode): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
+  const measureIntrinsic = (node: DiagramNode): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
     if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters,
       text.terminal ? undefined : classifierTextStyles(node, diagramRules));
@@ -245,7 +245,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
         header.push(...measureCaptionRows(`{${constraint}}`, 330, text).map(row => ({ ...row, underline: false })));
       }
       const headerHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 22);
-      const headerWidth = Math.max(0, ...header.map(row => (row.width ?? text.measure(row.text)) + 40));
+      const headerWidth = Math.max(node.style?.minimumWidth ?? 0, ...header.map(row => (row.width ?? text.measure(row.text)) + 40));
       const mapTable = measureMapTable(node.mapEntries ?? [], text, headerWidth, styles?.['node-member']);
       return { node, header, headerHeight, width: mapTable.width, height: headerHeight + mapTable.height,
         compartments: [], mapTable };
@@ -256,7 +256,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
       }
       const headerHeight = header.reduce((height, row) => height + (row.height ?? LINE_HEIGHT), 22);
       const jsonTable = measureJsonData(node.jsonData, text,
-        Math.max(160, ...header.map(row => (row.width ?? text.measure(row.text)) + 40)));
+        Math.max(160, node.style?.minimumWidth ?? 0, ...header.map(row => (row.width ?? text.measure(row.text)) + 40)));
       return { node, header, headerHeight, width: jsonTable.width, height: headerHeight + jsonTable.height,
         compartments: [], jsonTable };
     }
@@ -312,6 +312,16 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     );
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }),
       ...(spotMetrics && { spot, spotMetrics }) };
+  };
+  const measureNode = (node: DiagramNode) => {
+    const box = measureIntrinsic(node);
+    // PlantUML “Layout Engines and Options”, minClassWidth. The minimum
+    // reserves the body before routing. A template signature retains its
+    // independent overhang and the measured caption keeps its font size.
+    // https://plantuml.com/layout-engines
+    const minimum = node.style?.minimumWidth;
+    if (minimum !== undefined) box.width = Math.max(box.width,minimum + (box.template ? templateOverhang : 0));
+    return box;
   };
   const measurements = diagram.nodes.map(measureNode);
   if (diagram.layoutOptions?.uniformClassifierWidth) reserveUniformWidths(measurements,authored.nodes,node=>

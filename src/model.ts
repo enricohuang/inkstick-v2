@@ -86,6 +86,7 @@ export type VisibilityIcons = z.infer<typeof VisibilityIconsSchema>;
 export const componentStyles = ['uml1', 'uml2', 'rectangle'] as const;
 export type ComponentStyle = typeof componentStyles[number];
 const nodeStyle = z.strictObject({
+  minimumWidth: z.number().nonnegative().optional(),
   componentStyle: z.enum(componentStyles).optional(), conditionStyle: z.literal('inside').optional(),
   color: z.lazy(() => ColorSchema).optional(),
   background: z.lazy(() => BackgroundPaintSchema).optional(),
@@ -395,6 +396,7 @@ export const SpotStyleSchema = FrameStyleSchema.extend({
 export type SpotStyle = z.infer<typeof SpotStyleSchema>;
 
 export const StyleSchema = FrameStyleSchema.extend({
+  minimumWidth: z.number().nonnegative().optional(),
   text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional(), margin: BoxSpacingSchema.optional(),
 }).meta({ id: 'Style' });
 export type Style = z.infer<typeof StyleSchema>;
@@ -433,7 +435,7 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
 const graphTextTargets = ['node', 'node-header', 'node-member', 'node-stereotype', 'qualifier'] as const;
-const participantStyle = FrameStyleSchema.extend({ text: TextStyleSchema.optional() });
+const participantStyle = FrameStyleSchema.extend({ text: TextStyleSchema.optional(), minimumWidth: StyleSchema.shape.minimumWidth });
 const sequenceStyleTargets = ['participant', 'participant-stereotype',
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
 export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', ...graphTextTargets, 'edge', ...sequenceStyleTargets] as const;

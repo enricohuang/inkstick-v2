@@ -144,3 +144,17 @@ node dist/cli.js render examples/source-uniform-classifier-width.ink -o uniform.
 ```
 
 [Runnable compact classifier widths](../examples/source-uniform-classifier-width.ink)
+
+## Reserve a minimum box width
+
+Set `style.minimumWidth` on a graph element or Sequence participant.
+The measured box grows when the requested width is larger than its
+natural size. Caption measurements and stroke widths are independent.
+Template signatures keep their separate overhang.
+
+```sh
+node examples/minimum-measured-width.mjs class > intake.svg
+node examples/minimum-measured-width.mjs sequence excalidraw > arrival.svg
+```
+
+[Runnable minimum width examples](../examples/minimum-measured-width.mjs)
