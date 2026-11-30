@@ -23,6 +23,7 @@ export { validateModel, parseModel, type ValidationResult } from './validate.js'
 export { validate, validateAsync, parseDiagram, parseDiagramAsync, parseText, parseTextAsync, parseSequenceText } from './compile.js';
 export { compileText, compileTextAsync, sourceLocation, maxTextLength, type SourceMap, type TextCompilation, type TextDiagramInput } from './text.js';
 export { diagram, GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
+export { resolveStyle, type StyleEnvironment, type StyleSubject } from './styles.js';
 export { planExportPages, renderExportPage, type PageGridLayout, type PageViewport, type PageRenderResult, type LogicalPageViewport } from './render/export-pages.js';
 export type { PageExportSummary } from './render/page-sources.js';
 export { resolveExportSize, type ExportLayout } from './render/export-size.js';

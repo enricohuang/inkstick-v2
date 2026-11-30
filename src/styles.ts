@@ -1,0 +1,53 @@
+import type { Diagram, Style, StyleSelector } from './model.js';
+import { orderedDiagramRules } from './render/page-style.js';
+import { matchingStyleRules } from './style-matching.js';
+import { mergeStyles } from './style-merge.js';
+
+export type StyleEnvironment = Pick<Diagram, 'type' | 'styleRules' | 'colorScheme'>;
+export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape'> & {
+  readonly stereotype?: string | readonly string[];
+  readonly stereotypeOrder?: readonly string[];
+  readonly stereotypeLabels?: readonly string[];
+  readonly styleClasses?: readonly string[];
+  readonly labelPlacement?: 'adjacent' | 'node';
+};
+
+const independentTargets = new Set<StyleSelector['target']>([
+  'page', 'page-border', 'title', 'header', 'footer', 'caption', 'legend', 'notice',
+  'title-frame', 'header-frame', 'footer-frame', 'caption-frame', 'legend-frame', 'notice-frame',
+  'node-header', 'node-member', 'node-stereotype', 'participant-stereotype', 'qualifier',
+]);
+const paddingTargets = new Set<StyleSelector['target']>(['node','node-header','participant','title','header','footer','caption','legend','notice']);
+const marginTargets = new Set<StyleSelector['target']>(['page','participant','title','header','footer','caption','legend','notice']);
+const strokeFields = new Set(['color', 'line', 'width', 'dash', 'roughness']);
+const fillFields = new Set(['background', 'fill', 'roughness']);
+
+/** PlantUML Style Evolution, “Current Working Model”, describes scoping
+ * and cascading rules. Select the color-scheme and diagram scope before
+ * matching element roles. A final inline value wins one property at a time.
+ * https://plantuml.com/style-evolution */
+export function resolveStyle(
+  diagram: StyleEnvironment, subject: StyleSubject, inline?: Style,
+  inheritedTargets: readonly StyleSelector['target'][] = [], inheritElement = true,
+): Style | undefined {
+  const targets = new Set([subject.target, ...inheritedTargets]);
+  if (inheritElement && !independentTargets.has(subject.target)) targets.add('element');
+  const eligible = orderedDiagramRules(diagram).filter(({ selector }) => targets.has(selector.target));
+  const stereotype = subject.stereotype;
+  const stereotypes = typeof stereotype === 'string' ? [stereotype] : stereotype;
+  const matched = matchingStyleRules(eligible, { ...subject, stereotypes });
+  const style = mergeStyles([...matched.map(rule => rule.style), inline]);
+  if (!style) return subject.target === 'divider-frame' && matched.some(rule => rule.selector.target === subject.target) ? {} : undefined;
+  if (!paddingTargets.has(subject.target)) delete style.padding;
+  if (!marginTargets.has(subject.target)) delete style.margin;
+  if (subject.target === 'duration') delete style.strokeGradient;
+  if (subject.target !== 'message') Reflect.deleteProperty(style, 'messageLabelAlignment');
+  if (subject.target === 'divider-frame') delete style.text;
+  const restricted = subject.target === 'lifeline' || subject.target === 'lifeline-delay' ? strokeFields :
+    subject.target === 'divider-fill' ? fillFields : undefined;
+  if (restricted) for (const key of Object.keys(style)) {
+    if (!restricted.has(key)) Reflect.deleteProperty(style, key);
+  }
+  return Object.keys(style).length || subject.target === 'divider-frame' && matched.some(rule => rule.selector.target === subject.target)
+    ? style : undefined;
+}

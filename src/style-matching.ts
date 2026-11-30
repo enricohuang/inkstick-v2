@@ -13,16 +13,19 @@ interface StyleSubject {
   descriptionShape?: StyleSelector['descriptionShape'];
   stereotypes?: readonly (string | undefined)[];
   styleClasses?: readonly string[];
+  labelPlacement?: 'adjacent' | 'node';
+  stereotypeOrder?: readonly string[];
+  stereotypeLabels?: readonly string[];
 }
 
 export function matchingStyleRules(rules: readonly StyleRule[], subject: StyleSubject): StyleRule[] {
-  const { id, kind, notation, descriptionShape, stereotypes = [], styleClasses = [] } = subject;
+  const { id, kind, notation, descriptionShape, stereotypes = [], styleClasses = [], labelPlacement = 'adjacent' } = subject;
   const ranks = new Map<StyleRule, number>();
   const matching = rules.filter(rule => {
     const selector: StyleSelector = rule.selector;
     // Graph captions currently use the adjacent relationship-label route.
     const placement = 'labelPlacement' in rule.selector ? rule.selector.labelPlacement : undefined;
-    if (placement !== undefined && placement !== 'adjacent') return false;
+    if (placement !== undefined && placement !== labelPlacement) return false;
     if (selector.id !== undefined && selector.id !== id
       || id !== undefined && selector.excludeIds?.includes(id)
       || selector.kind !== undefined && selector.kind !== kind
@@ -31,7 +34,9 @@ export function matchingStyleRules(rules: readonly StyleRule[], subject: StyleSu
       || selector.notation !== undefined && selector.notation !== notation) return false;
     const { stereotype, styleClass } = selector;
     if (stereotype === undefined && styleClass === undefined) return true;
-    const position = stereotype === undefined ? -1 : stereotypes.findIndex(name => selector.stereotypeCase === 'insensitive'
+    const names = (selector.styleClass !== undefined ? subject.stereotypeLabels : undefined)
+      ?? (selector.stereotypePriority ? subject.stereotypeOrder : undefined) ?? stereotypes;
+    const position = stereotype === undefined ? -1 : names.findIndex(name => selector.stereotypeCase === 'insensitive'
       ? name?.toLowerCase() === stereotype.toLowerCase() : name === stereotype);
     const matchesClass = styleClass !== undefined && styleClasses.includes(styleClass);
     if (position < 0 && !matchesClass) return false;
