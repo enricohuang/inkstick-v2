@@ -24,4 +24,13 @@ Run `npm run examples -- workflow-single-swimlane` for the
 [single-lane example](../examples/workflow-single-swimlane.json).
 [PlantUML Activity swimlanes](https://plantuml.com/activity-diagram-beta#dadd115c61036c7a)
 
+## Lane paint
+
+Set `style.background` on a lane to a color or a two-stop gradient.
+Use `style.fill` for solid or seeded pattern ink. Paint preserves its
+lane's measured dimensions and the existing ControlFlow directions.
+
+Run `npm run examples -- workflow-swimlane-paint` for the
+[painted lanes example](../examples/workflow-swimlane-paint.json).
+
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 ActivityPartition and nested lane notation](https://www.omg.org/spec/UML/2.5.1/PDF)

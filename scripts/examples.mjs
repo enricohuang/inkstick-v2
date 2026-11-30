@@ -14,6 +14,7 @@ const exampleEntries = [
   ['activity-swimlanes', 'activity-swimlanes.json'],
   ['workflow-nested-swimlanes', 'workflow-nested-swimlanes.json'],
   ['workflow-single-swimlane', 'workflow-single-swimlane.json'],
+  ['workflow-swimlane-paint', 'workflow-swimlane-paint.json'],
   ['workflow-flow-anchors', 'workflow-flow-anchors.json'],
   ['typed-workflow-anchor-shafts', 'typed-workflow-anchor-shafts.json'],
   ['workflow-jump-bindings', 'workflow-jump-bindings.json'],

@@ -1,0 +1,22 @@
+{
+  "type": "activity",
+  "title": "Shipment custody",
+  "theme": "clean",
+  "seed": 37,
+  "swimlanes": ["receiving", "security"],
+  "nodes": [
+    { "id": "receiving", "kind": "swimlane", "label": "Receiving",
+      "style": { "background": { "kind": "linear-gradient", "from": "#ffe194", "to": "#a6d5f3", "direction": "horizontal" }, "fill": "solid" } },
+    { "id": "security", "kind": "swimlane", "label": "Security",
+      "style": { "background": "#eaf3e6", "color": "#536c51", "fill": "cross-hatch" } },
+    { "id": "start", "kind": "initial", "parent": "receiving" },
+    { "id": "cargo", "kind": "action", "label": "Check the cargo manifest", "parent": "receiving" },
+    { "id": "handoff", "kind": "action", "label": "Confirm the seal", "parent": "security" },
+    { "id": "finish", "kind": "final", "parent": "security" }
+  ],
+  "edges": [
+    { "from": "start", "to": "cargo", "kind": "control-flow" },
+    { "from": "cargo", "to": "handoff", "kind": "control-flow", "label": "transfer custody" },
+    { "from": "handoff", "to": "finish", "kind": "control-flow" }
+  ]
+}

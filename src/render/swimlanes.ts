@@ -295,12 +295,17 @@ export function drawSwimlane(canvas: DrawingSurface, node: PlacedNode): void {
   const { x, y, width, height, lane } = node;
   const id = node.node.id;
   const { columns, headerSize } = lane!;
+  // PlantUML “Swimlanes” applies color to the lane surface. Both
+  // renderers use the shared frame paint and seed for gradients and
+  // hatch ink. The lane's measured layout is independent of paint.
+  // https://plantuml.com/activity-diagram-beta#dadd115c61036c7a
+  const paint = node.node.style;
   canvas.group(`data-node="${escapeXml(id)}" data-kind="swimlane" data-lane-axis="${columns ? 'column' : 'row'}"`, () => {
-    canvas.rectangle(x, y, width, height, id);
+    canvas.rectangle(x, y, width, height, id, false, paint);
     const rule = columns
       ? [{ x, y: y + headerSize }, { x: x + width, y: y + headerSize }]
       : [{ x: x + headerSize, y }, { x: x + headerSize, y: y + height }];
-    canvas.line(rule, `${id}:lane-header`);
+    canvas.line(rule, `${id}:lane-header`, false, paint);
     const center = x + (columns ? width : headerSize) / 2;
     const top = y + ((columns ? headerSize : height) - node.header.length * LINE_HEIGHT) / 2;
     node.header.forEach(({ text }, index) => canvas.text(text, center, top + index * LINE_HEIGHT));
