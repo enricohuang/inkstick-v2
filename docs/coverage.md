@@ -9,7 +9,7 @@
 | Package | Package scopes, dependencies, import and merge | Tabbed frames and compound routes |
 | Deployment | Devices, execution environments and artifacts | Three-faced node silhouettes and nested placement |
 | Use Case | Actors, use cases, system boundaries, Include and Extend | Actor glyphs, use case ellipses and attached relationship routes |
-| Activity | Actions, object nodes, control and object flows, [conditional chains](workflow-conditional-chains.md) and one-level lanes | Rounded actions, initial/final glyphs, oriented fork/join bars and measured predicate rows or columns |
+| Activity | Actions, object nodes, control and object flows, [conditional chains](workflow-conditional-chains.md) and [nested arranged lanes](workflow-nested-swimlanes.md) | Rounded actions, initial/final glyphs, oriented fork/join bars and measured predicate rows or columns |
 | State | States, compound scopes, [ordered Regions](state-regions.md), [history endpoints](state-history-endpoints.md), pseudostates and [transition adornments](state-transition-adornments.md) | Rounded state boxes, internal captions, directed pseudostates and [boundary display stencils](state-display-stencils.md) |
 | Profile | Stereotype definitions, metaclass references and Extension edges | Classifier compartments and filled Extension heads |
 | Communication | Collaborator objects, actor and component views, links and numbered messages | Sequence expression captions and directed message paths |

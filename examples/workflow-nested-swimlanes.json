@@ -1,0 +1,22 @@
+{
+  "type": "activity",
+  "title": "Inbound shipment review",
+  "swimlanes": ["intake", "records"],
+  "nodes": [
+    { "id": "intake", "kind": "swimlane", "label": "Intake" },
+    { "id": "records", "kind": "swimlane", "label": "Records" },
+    { "id": "arrive", "kind": "initial", "parent": "intake" },
+    { "id": "review", "kind": "swimlane", "label": "Inspection", "parent": "intake" },
+    { "id": "read", "kind": "action", "label": "Read the intake manifest", "parent": "review" },
+    { "id": "seal", "kind": "group", "label": "Seal review", "containerShape": "card", "parent": "review" },
+    { "id": "check", "kind": "action", "label": "Check the seal number", "parent": "seal" },
+    { "id": "file", "kind": "action", "label": "File the transfer receipt", "parent": "records" },
+    { "id": "complete", "kind": "final", "parent": "records" }
+  ],
+  "edges": [
+    { "from": "arrive", "to": "read", "kind": "control-flow" },
+    { "from": "read", "to": "check", "kind": "control-flow", "label": "identify the seal" },
+    { "from": "check", "to": "file", "kind": "control-flow", "label": "send the receipt" },
+    { "from": "file", "to": "complete", "kind": "control-flow" }
+  ]
+}

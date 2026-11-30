@@ -1,6 +1,8 @@
-import { routeMeasuredEdges } from './measured-edge-routes.js';
+import { routeIndependentEdge, routeMeasuredEdges } from './measured-edge-routes.js';
+import { segmentCrossesBox, type Rectangle } from './orthogonal-routing.js';
 import type { ConditionalLaneTracks } from './graph-conditional-chains.js';
 import { measureSwimlaneNoteUnits } from './swimlane-note-units.js';
+import type { MeasuredSwimlaneScope } from './swimlane-scopes.js';
 import type { Direction, GraphDiagram } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { RelationshipNameMetrics } from './relationship-labels.js';
@@ -56,15 +58,23 @@ function orderedLaneCells(cells: SwimlaneMeasurement[], order: ConditionalLaneTr
 export function placeSwimlanes(
   diagram: GraphDiagram, measurements: readonly SwimlaneMeasurement[],
   coordinates: ReadonlyMap<string, number>, direction: Direction, captions: readonly (RelationshipNameMetrics | undefined)[],
-  conditional: ConditionalLaneTracks,
+  conditional: ConditionalLaneTracks, cellOwners: ReadonlyMap<string, string>,
+  scopes: ReadonlyMap<string, MeasuredSwimlaneScope>,
 ): GraphLayout {
   const laneIds = new Set(diagram.swimlanes);
   const columns = direction === 'down' || direction === 'up';
   const byId = new Map(measurements.map(node => [node.node.id, node]));
-  const { roots, content, owningCell } = measureSwimlaneNoteUnits(diagram, measurements);
-  const cellId = (id: string) => owningCell.get(id) ?? id;
-  const active = measurements.filter(({ node }) => cellId(node.id) === node.id)
+  const rootOf = (id: string) => cellOwners.get(id) ?? id;
+  const laneOf = (id: string) => byId.get(rootOf(id))!.node.parent!;
+  const outerMeasurements = measurements.filter(({ node }) => rootOf(node.id) === node.id).map(measurement => {
+    const scope = scopes.get(measurement.node.id);
+    return scope ? { ...measurement, width: scope.width, height: scope.height } : measurement;
+  });
+  const { roots, content, owningCell } = measureSwimlaneNoteUnits(diagram, outerMeasurements);
+  const cellId = (id: string) => owningCell.get(rootOf(id)) ?? rootOf(id);
+  const active = outerMeasurements.filter(({ node }) => cellId(node.id) === node.id)
     .map(measurement => roots.get(measurement.node.id) ?? measurement);
+  const innerEdges = new Set([...scopes.values()].flatMap(scope => scope.edgeIndexes));
   const rankCoordinates = [...new Set(active.flatMap(({ node }) => {
     const rank = coordinates.get(node.id);
     return rank === undefined ? [] : [rank];
@@ -93,6 +103,7 @@ export function placeSwimlanes(
   let outer = 0;
   const localAnnotations = new Map<number, GraphDiagram['edges'][number]>();
   const routes = diagram.edges.flatMap((edge, index): Route[] => {
+    if (innerEdges.has(index)) return [];
     if (edge.kind === 'annotation' && !captions[index] &&
         owningCell.has(edge.from) && cellId(edge.from) === cellId(edge.to)) {
       localAnnotations.set(index, edge);
@@ -103,7 +114,7 @@ export function placeSwimlanes(
     const caption = captions[index];
     const lines = caption?.lines ?? [], labelWidth = caption?.width ?? 8, labelHeight = caption?.height ?? 0;
     if (lines.length) {
-      const lane = byId.get(edge.from)!.node.parent!;
+      const lane = laneOf(edge.from);
       const required = (columns ? labelWidth : labelHeight) + 16;
       captionExtents.set(lane, Math.max(captionExtents.get(lane) ?? 0, required));
     }
@@ -135,6 +146,31 @@ export function placeSwimlanes(
   const xy = (along: number, cross: number): Point =>
     columns ? { x: cross, y: along } : { x: along, y: cross };
   const placed = new Map<string, PlacedNode>();
+  const edges: PlacedEdge[] = new Array(diagram.edges.length);
+  const scopeCaptions: NonNullable<GraphLayout['annotations']> = [];
+  const scopeNoteLinks: NonNullable<GraphLayout['noteLinks']> = [];
+  const scopeNoteAnchors: NonNullable<GraphLayout['noteAnchors']> = [];
+  const placeCell = (cell: SwimlaneMeasurement, origin: Point) => {
+    const scope = scopes.get(cell.node.id);
+    if (!scope) {
+      placed.set(cell.node.id, { ...cell, ...origin, depth: 1, hasChildren: false, ports: [] });
+      return;
+    }
+    const { layout, edgeIndexes } = scope;
+    const shift = <T extends Point>(row: T): T => ({ ...row,
+      x: row.x + origin.x - scope.origin.x, y: row.y + origin.y - scope.origin.y });
+    for (const node of layout.nodes) {
+      const vertex = node.node.id === cell.node.id ? { ...node.node, parent: cell.node.parent } : node.node;
+      placed.set(vertex.id, { ...shift(node), node: vertex, depth: node.depth + 1, ports: node.ports.map(shift) });
+    }
+    for (const [index, route] of layout.edges.entries()) {
+      const outer = edgeIndexes[index]!;
+      edges[outer] = { ...route, edge: diagram.edges[outer]!, points: route.points.map(shift), labels: route.labels.map(shift) };
+    }
+    scopeCaptions.push(...(layout.annotations ?? []).map(shift));
+    for (const link of layout.noteLinks ?? []) scopeNoteLinks.push({ ...link, edgeIndex: edgeIndexes[link.edgeIndex]!, points: link.points.map(shift) });
+    for (const anchor of layout.noteAnchors ?? []) scopeNoteAnchors.push({ edgeIndex: edgeIndexes[anchor.edgeIndex]!, point: shift(anchor.point) });
+  };
   let crossCursor = columns ? 48 : 40;
   for (const lane of lanes) {
     const rows = area.get(lane.node.id)!;
@@ -169,20 +205,37 @@ export function placeSwimlanes(
         const origin = xy(along, offset);
         const members = content.get(cell.node.id);
         if (members) for (const { measurement, offset } of members) {
-          placed.set(measurement.node.id, { ...measurement, x: origin.x + offset.x, y: origin.y + offset.y,
-            depth: 1, hasChildren: false, ports: [] });
-        }
-        else placed.set(cell.node.id, { ...cell, ...origin, depth: 1, hasChildren: false, ports: [] });
+          placeCell(measurement, { x: origin.x + offset.x, y: origin.y + offset.y });
+        } else placeCell(cell, origin);
         offset += crossSize(cell) + diagram.spacing;
       }
     }
     crossCursor += extent;
   }
 
+  const obstructions = new Map<string, { id: string; box: Rectangle }[]>();
+  for (const node of placed.values()) {
+    const root = rootOf(node.node.id);
+    if (!scopes.has(root)) continue;
+    const obstacles = obstructions.get(root) ?? [];
+    obstacles.push({ id: node.node.id, box: node.hasChildren ? { ...node, height: node.headerHeight } : node });
+    obstructions.set(root, obstacles);
+  }
+  const laneLead = (node: PlacedNode, contact: Point, channel: Point): Point[] => {
+    const obstacles = obstructions.get(rootOf(node.node.id));
+    if (obstacles) {
+      // A child may exit ahead of another action occupying its lane cell.
+      // Keep the reserved channel and lead around siblings and frame titles.
+      const boxes = obstacles.filter(row => row.id !== node.node.id).map(row => row.box);
+      if (boxes.some(box => segmentCrossesBox(contact, channel, box)))
+        return routeIndependentEdge(node, { ...channel, width: 0, height: 0 }, boxes);
+    }
+    return [contact, channel];
+  };
+
   const center = (node: PlacedNode) => columns ? node.x + node.width / 2 : node.y + node.height / 2;
   const boundary = (node: PlacedNode, sign: number) =>
     (columns ? node.y : node.x) + (sign > 0 ? alongSize(node) : 0);
-  const edges: PlacedEdge[] = new Array(diagram.edges.length);
   for (const route of routes) {
     const { index, edge, from, to, sign, exit, entry, lines, styledRows, readingColor, labelWidth, labelHeight } = route;
     const source = placed.get(edge.from)!, target = placed.get(edge.to)!;
@@ -190,13 +243,13 @@ export function placeSwimlanes(
     const start = center(source) - (sameNode ? Math.min(crossSize(source) / 4, 16) : 0);
     const end = center(target) + (sameNode ? Math.min(crossSize(target) / 4, 16) : 0);
     const outside = route.outer === undefined ? end : crossCursor + (route.outer + 1) * 20;
-    const steps = [
-      xy(boundary(source, sign), start), xy(exit, start), xy(exit, outside),
-      ...(route.outer === undefined ? [] : [xy(entry, outside), xy(entry, end)]),
-      xy(boundary(target, sameRank ? sign : -sign), end),
-    ];
+    const sourceLead = laneLead(source, xy(boundary(source, sign), start), xy(exit, start));
+    const targetLead = laneLead(target, xy(boundary(target, sameRank ? sign : -sign), end),
+      xy(route.outer === undefined ? exit : entry, end));
+    const steps = [...sourceLead, xy(exit, outside), ...(route.outer === undefined ? [] : [xy(entry, outside)]),
+      ...targetLead.reverse()];
     const points = steps.filter((point, index) => index === 0 || point.x !== steps[index - 1]!.x || point.y !== steps[index - 1]!.y);
-    const frame = placed.get(source.node.parent!)!;
+    const frame = placed.get(laneOf(source.node.id))!;
     const crossStart = columns ? frame.x : frame.y;
     const halfLabel = (columns ? labelWidth : labelHeight) / 2;
     // Keep the label inside its source lane's clear channel. The cross-lane
@@ -225,14 +278,16 @@ export function placeSwimlanes(
     }
   }
   const nodes = measurements.map(cell => placed.get(cell.node.id)!);
-  const annotations = placeWorkflowCaptions(nodes, edges);
-  fitWorkflowEnds(nodes, edges);
+  const outerEdges = scopes.size ? edges.filter((_, index) => !innerEdges.has(index)) : edges;
+  const annotations = [...scopeCaptions, ...placeWorkflowCaptions(nodes, outerEdges)];
+  fitWorkflowEnds(nodes, outerEdges);
   const end = xy(origin + flowSpan + padding, crossCursor + outer * 20 + padding);
   for (const edge of edges) for (const label of edge.labels) {
     end.x = Math.max(end.x, label.x + label.width + 8);
     end.y = Math.max(end.y, label.y + label.height + 8);
   }
-  return { nodes, edges, width: Math.ceil(end.x), height: Math.ceil(end.y), ...(annotations.length && { annotations }) };
+  return { nodes, edges, width: Math.ceil(end.x), height: Math.ceil(end.y), ...(annotations.length && { annotations }),
+    ...(scopeNoteLinks.length && { noteLinks: scopeNoteLinks }), ...(scopeNoteAnchors.length && { noteAnchors: scopeNoteAnchors }) };
 }
 
 export function drawSwimlane(canvas: DrawingSurface, node: PlacedNode): void {

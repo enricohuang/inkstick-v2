@@ -21,6 +21,7 @@ import { visibleSequenceParticipants } from './sequence-participants.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type DiagramEdge, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { boxedClassifierKinds, containerKinds, umlPortOwners } from './registry.js';
+import { workflowLaneCells } from './workflow-swimlanes.js';
 import { memberSelectorOwner, selectedMember } from './members.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { analogRange, clockCycleBounds, timingValueStates, timingWindow } from './timing.js';
@@ -498,10 +499,11 @@ export function validateModel(input: unknown): ValidationResult {
     }
   });
   if (diagram.swimlanes) {
+    const cells = workflowLaneCells(diagram.nodes, lanes);
     for (const [index, node] of diagram.nodes.entries()) {
-      if (!lanes.has(node.id) && (node.kind === 'swimlane' || !node.parent || !lanes.has(node.parent))) {
-        add('swimlane-ownership', `nodes.${index}.parent`, 'A one-level swimlane view gives every other node a declared lane parent.');
-      }
+      if (!lanes.has(node.id) && !cells.has(node.id))
+        add('swimlane-ownership', `nodes.${index}.parent`, 'Each workflow node in an arranged view must belong to a declared lane.',
+          'Set its parent to a lane or to a local container inside that lane.');
     }
   }
 

@@ -1452,6 +1452,8 @@ List lane IDs in `swimlanes` in their intended order. Use a root node with
 In the builder, call `swimlane(id, label)` and use `within(id, callback)`
 to add the members. Down and up diagrams use columns. Right and left
 diagrams use rows. See the [parcel handoff example](../examples/activity-swimlanes.json).
+Give a local group or partition a lane parent and use `within` again to nest actions.
+See the [nested lane example](workflow-nested-swimlanes.md).
 
 ### Colored Activity arrows
 
