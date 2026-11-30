@@ -239,6 +239,12 @@ case-sensitive name leaves the position empty and reports
 Run `npm run examples -- open-iconic-captions`.
 [Dispatch readiness captions](../examples/open-iconic-captions.json)
 
+Use `listopeniconic` on its own in a compact document to draw the entire
+catalog and its attribution. Put a separate diagram in another
+`@startuml` block if you need both in the same file.
+Run `npm run examples -- source-open-iconic-catalog`.
+[Compact icon catalog](../examples/source-open-iconic-catalog.ink) · [PlantUML Creole, OpenIconic](https://plantuml.com/creole)
+
 ## Render marked captions
 
 ```sh

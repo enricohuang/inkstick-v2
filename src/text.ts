@@ -20,6 +20,7 @@ import { captureSourceFonts } from './text-fonts.js';
 import { captureSourceImages, resolveDiagramImages, type AsyncAuthoringOptions } from './image-resources.js';
 import { scopedReaderText, sourceLines, type TextCompilation } from './text-source.js';
 import { readSourceSprites } from './text-sprites.js';
+import { compileOpenIconicCatalog } from './text-open-iconic.js';
 import type { SequenceEventInput } from './model.js';
 
 export { sourceLines, sourceLocation, type SourceMap, type TextDiagramInput, type TextCompilation } from './text-source.js';
@@ -161,10 +162,10 @@ export function compileTextBody(
   const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
   const workflow = pageFamily || explicitTiming ? undefined : workflowFamily(detection);
   const family = pageFamily ?? (workflow || explicitTiming ? undefined : structuralFamily(detection));
-  const result = family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings)
+  const result = compileOpenIconicCatalog(lines) ?? (family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings)
     : workflow ? compileWorkflow(lines, workflow)
     : explicitTiming || timingFamily(detection) ? compileTiming(lines, runtime?.timeZone)
-    : compileSequence(lines);
+    : compileSequence(lines));
   if (result.ok && resources) {
     result.input.sprites = resources.sprites;
     Object.assign(result.sourceMap, resources.sourceMap);
