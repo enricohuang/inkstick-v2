@@ -63,12 +63,25 @@ export function partitionCaptionRules(rules: readonly StyleRule[]): StyleRule[] 
  * cascade, so role-specific text is still more precise than the box. */
 export function styleGraphElement(node: DiagramNode, rules: readonly StyleRule[]): DiagramNode {
   const paint: NonNullable<DiagramNode['style']> = {};
-  for (const { style } of matchingGraphTextRules(rules, node, node)) {
-    if ('color' in style && style.color !== undefined) paint.color = style.color;
+  for (const rule of matchingGraphTextRules(rules, node, node)) {
+    const { style } = rule;
+    if ('color' in style && style.color !== undefined) {
+      paint.color = style.color;
+      delete paint.strokeGradient;
+    }
     if ('background' in style && style.background !== undefined) paint.background = style.background;
     if ('fill' in style && style.fill !== undefined) paint.fill = style.fill;
+    if (rule.selector.target === 'node') {
+      if ('strokeGradient' in style && style.strokeGradient !== undefined) paint.strokeGradient = style.strokeGradient;
+      if ('width' in style && style.width !== undefined) paint.width = style.width;
+      if ('line' in style && style.line !== undefined) paint.line = style.line;
+      if ('dash' in style && style.dash !== undefined) paint.dash = style.dash;
+      if ('roughness' in style && style.roughness !== undefined) paint.roughness = style.roughness;
+    }
   }
-  return Object.keys(paint).length ? { ...node, style: { ...paint, ...node.style } } : node;
+  if (!Object.keys(paint).length) return node;
+  if (node.style?.color !== undefined && node.style.strokeGradient === undefined) delete paint.strokeGradient;
+  return { ...node, style: { ...paint, ...node.style } };
 }
 
 /** PlantUML “Style (or CSS like style)”, Arrow and user-defined

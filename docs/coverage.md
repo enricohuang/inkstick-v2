@@ -20,6 +20,7 @@
 
 [Condition views](workflow-condition-views.md) support external or inset Decision captions and oriented merge lines while preserving guards and flow ends.
 [Classic Activity source](legacy-activity-source.md) reads named transitions, continuation arrows, literal Unicode, numeric or dotted aliases, named synchronization bars, branch scopes, nested lexical partitions attached notes, physical quoted captions, styled arrows, action decorations and qualified action shapes into the same workflow model.
+[Activity terminal paints](legacy-activity-source.md#terminal-paints) apply to both Activity source dialects.
 
 [ZIP and JAR source libraries](archive-libraries.md) supply SDK module resolvers.
 Compact source can reuse [explicit modules](preprocessing.md) across diagram

@@ -20,6 +20,7 @@ const exampleEntries = [
   ['source-legacy-arrow-styles', 'source-legacy-arrow-styles.ink'],
   ['source-legacy-action-decorations', 'source-legacy-action-decorations.ink'],
   ['source-legacy-action-shapes', 'source-legacy-action-shapes.ink'],
+  ['source-workflow-terminal-paints', 'source-workflow-terminal-paints.ink'],
   ['activity-conditional', 'activity-conditional.ink'],
   ['activity-fork-join', 'activity-fork-join.json'],
   ['activity-swimlanes', 'activity-swimlanes.json'],

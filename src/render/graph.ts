@@ -263,6 +263,9 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
         ? styleGraphElement(node, elementRules) : node),
     };
   }
+  const terminalRules = diagramRules.filter(rule => rule.selector.target === 'node');
+  if (terminalRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(node =>
+    node.kind === 'initial' || node.kind === 'final' ? styleGraphElement(node, terminalRules) : node) };
   if (diagramRules.some(({ style }) => ('conditionStyle' in style && style.conditionStyle !== undefined) ||
     ('mergeStyle' in style && style.mergeStyle !== undefined))) {
     diagram = { ...diagram, nodes: diagram.nodes.map(node => {

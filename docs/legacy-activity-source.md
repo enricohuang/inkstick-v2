@@ -175,3 +175,18 @@ action. Compact colon actions use their own stencil syntax.
 
 Run `npm run examples -- source-legacy-action-shapes`.
 [Authorization action shapes](../examples/source-legacy-action-shapes.ink) · [PlantUML legacy Activity octagon](https://plantuml.com/activity-diagram-legacy#41b2bdc86f9ecccb) · [PlantUML skinparam blocks](https://plantuml.com/skinparam)
+
+## Terminal paints
+
+`skinparam ActivityStartColor LightBlue` sets the initial node's fill.
+`skinparam ActivityEndColor SeaGreen` sets the final node's outline.
+The same unqualified properties can appear as `StartColor` and
+`EndColor` inside a multiline `skinparam activity {` block.
+
+Classic and compact Activity source lower these properties into
+ordered node style rules. Colors affect the symbols independently
+of their control-flow endpoints. Flowchart terminators have their
+own canonical presentation.
+
+Run `npm run examples -- source-workflow-terminal-paints`.
+[Dispatch receipt terminal paints](../examples/source-workflow-terminal-paints.ink) · [PlantUML legacy Activity skinparam](https://plantuml.com/activity-diagram-legacy#7aa53dbdfc2137bf) · [PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)

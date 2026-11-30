@@ -10,6 +10,7 @@ import { TextLayoutEngine } from './text-layout-engine.js';
 import { flatSpacing, isGraphSpacing, TextGraphSpacing } from './text-graph-spacing.js';
 import { backgroundValue } from './text-colors.js';
 import { colorHex } from './colors.js';
+import { PaintError, parseBackgroundPaint } from './paint.js';
 import { maxStyleRules } from './style-limits.js';
 import { matchingStyleRules, styleSpecificity } from './style-matching.js';
 import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-paint.js';
@@ -76,6 +77,9 @@ const arrowWidthSkin = /^skinparam(?:locked)?\s+(maxmessagesize|wrapmessagewidth
 const arrowWidthKey = /^(maxmessagesize|wrapmessagewidth)$/;
 const legacyArrowColor = /^skinparam(?:locked)?\s+([a-z]*arrowcolor)(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
+const activityTerminalSkin = /^skinparam(?:locked)?\s+((?:activity|state)(?:start|end)color)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const terminalPaintKey = /^(?:activity|state)(?:start|end)color$/i;
+type PendingTerminalPaint = { rule: StyleRule; value: string; at: SourceLocation; origin: SourceLocation };
 const classicShapeSkin = /^skinparam(?:locked)?\s+activityshape(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 type ClassicShapeSetting = { shape: 'octagon' | 'round-box'; qualifier?: string; at: SourceLocation };
 const flatSwimlaneSizing = /^skinparam(?:locked)?\s+(swimlanewidth|swimlanewraptitlewidth)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
@@ -193,7 +197,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   conditionalLayoutPragma.test(statement) || conditionViewSkin.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
-  classicShapeSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
+  classicShapeSkin.test(statement) || activityTerminalSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -216,6 +220,7 @@ export class TextPageStyles {
   readonly diagnostics: Diagnostic[] = [];
   responseCaptionBelowAt?: SourceLocation;
   private messageLabelSpan?: 'participants' | 'diagram';
+  private readonly terminalPaint: PendingTerminalPaint[] = [];
   private readonly classicActivityShapes: ClassicShapeSetting[] = [];
   private usedClassicActivityShapes = false;
   private readonly conditionViewSettings: ConditionViewSetting[] = [];
@@ -416,6 +421,14 @@ export class TextPageStyles {
       return true;
     }
     if (this.readSequenceSpan(statement, location)) return true;
+    const terminal = activityTerminalSkin.exec(statement);
+    if (terminal) {
+      if (!terminal[3]) this.error = this.syntax('A terminal color property needs a value.', location,
+        'Write skinparam ActivityStartColor LightBlue or skinparam ActivityEndColor SeaGreen.');
+      else this.assignTerminalPaint(terminal[1]!.toLowerCase(), terminal[3], location,
+        { ...location, column: location.column + terminal.indices![3]![0] }, terminal[2]);
+      return true;
+    }
     const actionShape = classicShapeSkin.exec(statement);
     if (actionShape) {
       if (!actionShape[2]) this.error = this.syntax('A classic activityShape property needs a value.', location,
@@ -1196,6 +1209,8 @@ export class TextPageStyles {
         this.uniformWidth.add(value,at,Boolean(group.prefix || group.stereotype || property[2]));
       } else if (!role && isConditionViewParameter(key)) {
         this.conditionViewSettings.push({ key, value, location: at, qualified: (group.stereotype ?? property[2]) !== undefined });
+      } else if (!role && terminalPaintKey.test(key)) {
+        this.assignTerminalPaint(key, value, origin, at, group.stereotype ?? property[2]);
       } else if (!role && key === 'activityshape') {
         this.assignClassicActivityShape(value, at, group.stereotype ?? property[2]);
       } else if (!role && isSwimlaneSizing(key)) {
@@ -1240,6 +1255,73 @@ export class TextPageStyles {
     return this.lines.length - 1;
   }
 
+  private assignTerminalPaint(key: string, value: string, origin: SourceLocation, at: SourceLocation, qualifier?: string): void {
+    if (qualifier || key.startsWith('state')) {
+      this.warning('This terminal color property has no native symbol effect.', origin,
+        'Use unqualified ActivityStartColor or ActivityEndColor on Activity source.');
+      return;
+    }
+    const kind = key === 'activitystartcolor' ? 'initial' : 'final';
+    const rule: StyleRule = { selector: { target: 'node', cascade: 'source-order', kind }, style: {} };
+    this.recordRule(rule, at);
+    this.terminalPaint.push({ rule, value, origin, at });
+  }
+
+  /** PlantUML 1.2026.8 assigns ActivityStartColor to the initial
+   * fill and ActivityEndColor to the final outline. Keep authored
+   * rule order and validate paint after the source family settles.
+   * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
+   * https://plantuml.com/activity-diagram-legacy#7aa53dbdfc2137bf */
+  private finishTerminalPaint(type: DiagramType): void {
+    if (!this.terminalPaint.length) return;
+    if (type !== 'activity' && type !== 'flowchart') {
+      const inactive = new Set(this.terminalPaint.map(entry => entry.rule));
+      for (const entry of this.terminalPaint) this.warning(
+        'This Activity terminal color has no native symbol effect in this diagram family.', entry.origin,
+        'Use Activity source or a canonical node style.');
+      const retained: StyleRule[] = [];
+      const nextIndex = this.rules.map(rule => inactive.has(rule) ? -1 : retained.push(rule) - 1);
+      const locations: SourceMap = {};
+      for (const [field, origin] of Object.entries(this.map)) {
+        const rule = /^styleRules\.(\d+)(.*)$/.exec(field);
+        if (!rule) continue;
+        const index = nextIndex[Number(rule[1])];
+        if (index === undefined) continue;
+        delete this.map[field];
+        if (index >= 0) locations[`styleRules.${index}${rule[2]}`] = origin;
+      }
+      Object.assign(this.map, locations);
+      this.rules.splice(0, this.rules.length, ...retained);
+      return;
+    }
+    const hint = 'Use a CSS color, a full hexadecimal value or two gradient stops.';
+    for (const entry of this.terminalPaint) {
+      const { rule, value, at } = entry;
+      const index = this.rules.indexOf(rule);
+      if (index < 0 || rule.selector.target !== 'node') continue;
+      try {
+        const paint = parseBackgroundPaint(value, true);
+        if (!paint) {
+          this.error = this.syntax('Unknown Activity terminal color.', at, hint);
+          return;
+        }
+        if (rule.selector.kind === 'initial') {
+          rule.style = { background: paint };
+          this.map[`styleRules.${index}.style.background`] = at;
+        } else {
+          rule.style = typeof paint === 'string' ? { color: paint }
+            : { color: colorHex(paint.from)!, strokeGradient: paint };
+          this.map[`styleRules.${index}.style.color`] = at;
+          if (typeof paint !== 'string') this.map[`styleRules.${index}.style.strokeGradient`] = at;
+        }
+      } catch (error) {
+        if (!(error instanceof PaintError)) throw error;
+        this.error = this.syntax(error.message, { ...at, column: at.column + error.offset }, hint);
+        return;
+      }
+    }
+  }
+
   private assignClassicActivityShape(value: string, at: SourceLocation, stereotype?: string): void {
     const choice = value.trim().toLowerCase();
     if (choice !== 'octagon' && choice !== 'roundbox') this.warning(
@@ -1282,6 +1364,7 @@ export class TextPageStyles {
         'activityShape applies to classic Activity and Flowchart source.', rule.at,
         'Use classic quoted activity arrows, or set activityShape on a canonical node.');
     }
+    this.finishTerminalPaint(type);
     const spacing = this.graphSpacing.finish(structural, this.lines, this.map, this.diagnostics);
     const engine = this.layoutEngine.finish(structural, this.lines, this.map, this.diagnostics);
     const uniformClassifierWidth = this.uniformWidth.finish(this.graphNodes,this.lines,this.map,this.diagnostics);

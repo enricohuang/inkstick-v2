@@ -198,6 +198,24 @@ function drawActivityBoundary(canvas: DrawingSurface, { node, x, y, width, heigh
   const center = { x: x + width / 2, y: y + height / 2 };
   // OMG UML 2.5.1 §15.3.4 distinguishes terminating the Activity from
   // terminating one flow. Paint the final ring and flow-final cross separately.
+  const style = node.style;
+  const hasPaint = style && (style.background !== undefined || style.fill !== undefined || style.color !== undefined ||
+    style.strokeGradient !== undefined || style.line !== undefined || style.width !== undefined || style.dash !== undefined ||
+    style.roughness !== undefined);
+  if (hasPaint && node.kind === 'initial') {
+    canvas.ellipse(center, width, height, node.id, true,
+      { fill: style.background, fillStyle: style.fill, outline: style }, { x, y, width, height });
+    return;
+  }
+  if (hasPaint && node.kind === 'final') {
+    // The ring uses the outline channel. Keep the center's fill
+    // independent so an authored contour preserves the final symbol.
+    const bounds = { x, y, width, height };
+    canvas.ellipse(center, width, height, node.id, false, { fillStyle: 'none', outline: style }, bounds);
+    canvas.ellipse(center, width - 11, height - 11, `${node.id}:inner`, true,
+      { fill: style.background, fillStyle: style.fill, outline: { ...style, width: 1, line: 'solid', dash: [] } }, bounds);
+    return;
+  }
   canvas.ellipse(center, width, height, node.id, node.kind === 'initial');
   if (node.kind === 'final') canvas.ellipse(center, width - 11, height - 11, `${node.id}:inner`, true);
   if (node.kind === 'flow-final') {
