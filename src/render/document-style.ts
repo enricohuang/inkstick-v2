@@ -18,7 +18,8 @@ export function resolveDocumentText<T extends DocumentText>(rules: readonly Styl
   // Metadata has no UML stereotype identity. Keep qualified source
   // rules in the model so their scopes remain explicit and inactive.
   const matching = rules.filter(({ selector }) =>
-    !('stereotype' in selector && selector.stereotype !== undefined)
+    !('descriptionShape' in selector && selector.descriptionShape !== undefined)
+    && !('stereotype' in selector && selector.stereotype !== undefined)
     && (!('id' in selector) || selector.id === undefined || selector.id === id));
   const style = mergeStyles([...matching.filter(rule => rule.selector.target === target).map(rule => rule.style), block.style]);
   const frame = mergeStyles(matching.filter(rule => rule.selector.target === `${target}-frame`).map(rule => rule.style));

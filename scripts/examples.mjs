@@ -161,6 +161,7 @@ const exampleEntries = [
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],
+  ['description-shape-selectors', 'description-shape-selectors.json'],
   ['folded-description-stencils', 'folded-description-stencils.json'],
   ['folded-description-source', 'folded-description-source.ink'],
   ['polygonal-description-stencils', 'polygonal-description-stencils.json'],

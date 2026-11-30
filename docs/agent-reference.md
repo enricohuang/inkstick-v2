@@ -589,6 +589,11 @@ silhouette. Use `node-header` and `node-stereotype` rules for defaults.
 Run `npm run examples -- description-caption-typography`.
 [Records transfer](../examples/description-caption-typography.json) · [PlantUML Deployment](https://plantuml.com/deployment-diagram)
 
+Set `descriptionShape` in a graph text selector to select the drawn
+stencil. This lets two visual groups use different caption styles based
+on their silhouettes. Run `npm run examples -- description-shape-selectors`.
+[Export staging](../examples/description-shape-selectors.json) · [PlantUML Deployment](https://plantuml.com/deployment-diagram)
+
 Place `left`, `right`, `up` or `down` in a structural arrow shaft to
 select its placement. The first letter and the short forms `le`, `ri`
 and `do` also work. A semantic arrow reads that placement along its

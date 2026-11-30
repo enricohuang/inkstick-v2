@@ -1,0 +1,18 @@
+{
+  "type": "deployment",
+  "title": "Export staging",
+  "styleRules": [
+    {
+      "selector": { "target": "node-header", "descriptionShape": "queue" },
+      "style": { "text": { "font": "mono", "size": 25, "color": "#28546d" } }
+    },
+    { "selector": { "target": "node-header" }, "style": { "text": { "size": 18, "color": "#586676" } } }
+  ],
+  "nodes": [
+    { "id": "Release", "kind": "group", "descriptionShape": "queue", "label": "Release queue" },
+    { "id": "Shelves", "kind": "group", "descriptionShape": "storage", "label": "Packing bay" }
+  ],
+  "edges": [
+    { "kind": "view-connection", "from": "Release", "to": "Shelves", "label": "Confirm the pallet" }
+  ]
+}

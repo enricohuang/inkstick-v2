@@ -434,6 +434,7 @@ export const StyleSelectorSchema = z.strictObject({
   cascade: z.enum(['specificity', 'source-order']).optional(),
   diagram: z.enum(diagramTypes).optional(),
   kind: z.string().min(1).max(80).optional(),
+  descriptionShape: z.enum(descriptionShapes).optional(),
   excludeKinds: z.array(z.string().min(1).max(80)).min(1).max(64).optional(),
   id: id.optional(),
   excludeIds: z.array(id).min(1).max(8000).optional(),
@@ -451,10 +452,10 @@ const elementStyle = sequenceMessageStyle.omit({ hidden: true, headGradient: tru
   .extend(FrameStyleSchema.pick({ background: true, fill: true }).shape);
 const styleRuleBase = z.strictObject({ colorScheme: ColorSchemeSchema.optional() });
 export const StyleRuleSchema = z.union([
-  styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
+  styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true, descriptionShape: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.')
     .meta(noKindSelector),
-  styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
+  styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true, descriptionShape: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page-border rules support stroke paints and optional diagram scope.')
     .meta(noKindSelector),
   styleRuleBase.extend({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),

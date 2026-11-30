@@ -3,18 +3,20 @@ import type { StyleRule, StyleSelector } from './model.js';
 export const styleSpecificity = (selector: StyleSelector): number =>
   (selector.id === undefined ? 0 : 1_000) + (selector.stereotype === undefined && selector.styleClass === undefined ? 0 : 100)
   + (selector.cascade === 'source-order' ? 0 : (selector.kind === undefined ? 0 : 10)
-    + (selector.notation === undefined ? 0 : 10) + (selector.target === 'element' ? 0 : 1));
+    + (selector.notation === undefined ? 0 : 10) + (selector.descriptionShape === undefined ? 0 : 10)
+    + (selector.target === 'element' ? 0 : 1));
 
 interface StyleSubject {
   id?: string;
   kind?: string;
   notation?: StyleSelector['notation'];
+  descriptionShape?: StyleSelector['descriptionShape'];
   stereotypes?: readonly (string | undefined)[];
   styleClasses?: readonly string[];
 }
 
 export function matchingStyleRules(rules: readonly StyleRule[], subject: StyleSubject): StyleRule[] {
-  const { id, kind, notation, stereotypes = [], styleClasses = [] } = subject;
+  const { id, kind, notation, descriptionShape, stereotypes = [], styleClasses = [] } = subject;
   const ranks = new Map<StyleRule, number>();
   const matching = rules.filter(rule => {
     const selector: StyleSelector = rule.selector;
@@ -25,6 +27,7 @@ export function matchingStyleRules(rules: readonly StyleRule[], subject: StyleSu
       || id !== undefined && selector.excludeIds?.includes(id)
       || selector.kind !== undefined && selector.kind !== kind
       || kind !== undefined && selector.excludeKinds?.includes(kind)
+      || selector.descriptionShape !== undefined && selector.descriptionShape !== descriptionShape
       || selector.notation !== undefined && selector.notation !== notation) return false;
     const { stereotype, styleClass } = selector;
     if (stereotype === undefined && styleClass === undefined) return true;

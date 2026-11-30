@@ -1,4 +1,4 @@
-import type { DiagramEdge, DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
+import type { DescriptionShape, DiagramEdge, DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { boxedClassifierKinds } from '../registry.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { matchingStyleRules } from '../style-matching.js';
@@ -10,14 +10,24 @@ const classifierTextParts = {
 type ClassifierTextPart = keyof typeof classifierTextParts;
 const boxedKinds: ReadonlySet<string> = new Set(boxedClassifierKinds);
 type CaptionOwner = Pick<DiagramNode, 'stereotype' | 'stereotypes'> & { id?: string };
-type CaptionView = Pick<DiagramNode, 'objectNotation' | 'interfaceNotation'> & { kind: string };
+type CaptionView = Pick<DiagramNode, 'descriptionShape' | 'objectNotation' | 'interfaceNotation'> & { kind: string };
+const implicitShapes = new Map<string, DescriptionShape>([
+  ['actor', 'actor'], ['artifact', 'artifact'], ['component', 'component'], ['package', 'package'],
+  ['usecase', 'usecase'], ['group', 'rectangle'], ['system', 'rectangle'],
+]);
 
 export function matchingGraphTextRules(
   rules: readonly StyleRule[], node: CaptionOwner | undefined, view?: CaptionView,
 ): StyleRule[] {
   const stereotypes = node?.stereotypes?.map(value => typeof value === 'string' ? value : value.name) ?? [node?.stereotype];
   const boxed = view && boxedKinds.has(view.kind) && view.objectNotation === undefined && view.interfaceNotation === undefined;
-  return matchingStyleRules(rules, { id: node?.id, kind: view?.kind, notation: boxed ? 'classifier-box' : undefined, stereotypes });
+  // PlantUML Deployment supplies several silhouettes for a visual group.
+  // Match the drawn stencil without changing the node's UML kind.
+  // https://plantuml.com/deployment-diagram
+  const descriptionShape = view?.descriptionShape ?? (view && implicitShapes.get(view.kind));
+  return matchingStyleRules(rules, {
+    id: node?.id, kind: view?.kind, descriptionShape, notation: boxed ? 'classifier-box' : undefined, stereotypes,
+  });
 }
 
 export function textFromRules(rules: readonly StyleRule[], targets: readonly StyleSelector['target'][], initial?: TextStyle): TextStyle | undefined {
