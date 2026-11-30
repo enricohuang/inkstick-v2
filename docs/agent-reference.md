@@ -446,6 +446,13 @@ selects the Entity classifier in text. A reopened Entity adds members to
 its existing classifier identity. Use `npm run examples -- entity-classifier-source`.
 [Entity classifier source](../examples/entity-classifier-source.ink) · [PlantUML Declarative element](https://plantuml.com/class-diagram#declarative-element)
 
+Canonical nodes can carry a `qualifiedName` array of name segments.
+`nodeQualifiedName(node)` returns that path, with the node ID as a
+single-segment fallback. Use `NodeNameIndex.find(path)` for an exact
+path and `findShort(name)` for candidates in diagram order. Relationships
+continue to reference node IDs. Run `node examples/qualified-name-lookups.mjs`.
+[Qualified-name lookups](../examples/qualified-name-lookups.mjs) · [OMG UML 2.5.1 §§7.4.3.1–2](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 The Class reader accepts native `annotation`, `exception`, `protocol`,
 `record`, `dataclass`, `struct`, `metaclass` and `stereotype` boxes with the
 same names and member syntax as classes. Annotation, Record and

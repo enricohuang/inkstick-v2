@@ -122,6 +122,9 @@ export type DescriptionSection = z.infer<typeof DescriptionSectionSchema>;
 export const MapEntrySchema = z.strictObject({ key: text, value: text.optional() });
 export type MapEntry = z.infer<typeof MapEntrySchema>;
 
+export const QualifiedNameSchema = z.array(text.regex(/\S/, 'A name segment cannot be blank.')).min(1).max(20);
+export type QualifiedName = z.infer<typeof QualifiedNameSchema>;
+
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
@@ -130,7 +133,7 @@ export const NodeSchema = z.strictObject({
   headerTextStyle: z.lazy(() => TextStyleSchema).optional(),
   memberTextStyle: z.lazy(() => TextStyleSchema).optional(),
   stereotypeTextStyle: z.lazy(() => TextStyleSchema).optional(),
-  qualifiedName: z.array(text.regex(/\S/, 'A name segment cannot be blank.')).min(1).max(20).optional(),
+  qualifiedName: QualifiedNameSchema.optional(),
   container: z.literal(true).optional(),
   label: text.optional(),
   tags: z.array(tagName).min(1).optional(),

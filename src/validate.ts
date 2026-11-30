@@ -1,4 +1,5 @@
 import { classifierNotationDefinitions } from './classifier-notations.js';
+import { nodeQualifiedName, qualifiedNameKey } from './names.js';
 import type { SourceLog } from './diagnostics.js';
 import { calendarTimeZone } from './calendar.js';
 import { transferAuthoring } from './authoring-context.js';
@@ -313,6 +314,16 @@ export function validateModel(input: unknown): ValidationResult {
   const flowEndKinds = ['filled-arrow', 'notched-arrow', 'half-arrow-clockwise', 'half-arrow-counterclockwise'];
   const navigationKinds = [...associationKinds, 'link', 'view-connection', 'dependency'];
   const linkClass = (id: string) => associationClassLinks.set(id, (associationClassLinks.get(id) ?? 0) + 1);
+  const idsByName = new Map<string, string>();
+  for (const [index, node] of diagram.nodes.entries()) {
+    const key = qualifiedNameKey(nodeQualifiedName(node));
+    const prior = idsByName.get(key);
+    if (prior !== undefined && prior !== node.id) {
+      add('duplicate-qualified-name', `nodes.${index}.qualifiedName`, 'Two node IDs have the same qualified name.',
+        'Use distinct name segments or reuse one semantic identity in this diagram.');
+    }
+    idsByName.set(key, node.id);
+  }
   diagram.viewRules?.forEach((rule, index) => {
     const path = `viewRules.${index}`;
     if (rule.selector.kind === 'id' && !nodes.has(rule.selector.value)) {
