@@ -1,11 +1,9 @@
 import { deflateRawSync, deflateSync, inflateRawSync, inflateSync } from 'node:zlib';
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, maxMetadataBytes } from './image-errors.js';
+import { decodePlantUmlSixBit, encodePlantUmlSixBit } from './plantuml-six-bit.js';
 
 export const plantUmlSourceEncodings = ['deflate', 'zlib', 'hex'] as const;
 export type PlantUmlSourceEncoding = typeof plantUmlSourceEncodings[number];
-
-const base64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-const plantUml = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
 
 function codecError(code: 'metadata-malformed' | 'metadata-unsupported', message: string): never {
   throw new ImageMetadataError(code, message, 'Use a PlantUML Deflate, ~0 Deflate, ~1 zlib or ~h hex source token.');
@@ -24,8 +22,7 @@ export function encodePlantUmlSource(source: string, encoding: PlantUmlSourceEnc
   if (encoding !== 'zlib' && encoding !== 'deflate')
     return codecError('metadata-unsupported', `Unknown PlantUML source encoding "${encoding}".`);
   const compressed = encoding === 'zlib' ? deflateSync(bytes) : deflateRawSync(bytes);
-  const letters = compressed.toString('base64').replace(/./g, letter =>
-    plantUml[letter === '=' ? 0 : base64.indexOf(letter)]!);
+  const letters = encodePlantUmlSixBit(compressed);
   return encoding === 'zlib' ? '~1' + letters : letters;
 }
 
@@ -65,7 +62,7 @@ export function decodePlantUmlSource(token: string): string {
   const body = token.slice(prefix.length);
   if (!body || body.length % 4 === 1 || /[^0-9A-Za-z_-]/.test(body))
     return codecError('metadata-malformed', 'PlantUML source token contains invalid characters or length.');
-  const bytes = Buffer.from(body.replace(/./g, letter => base64[plantUml.indexOf(letter)]!), 'base64');
+  const bytes = decodePlantUmlSixBit(body);
   if (prefix === '~1') return decodeMetadataUtf8(inflateMetadata(bytes, true));
   try {
     // Raw Deflate follows RFC 1951 §3.2.

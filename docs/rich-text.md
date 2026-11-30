@@ -42,6 +42,15 @@ dimensions, validate the complete object using `SvgSpriteSchema`. Resource
 references in the SVG use local fragments such as `url(#paint)`.
 [SVG snapshot example](../examples/svg-sprite-snapshot.mjs) · [W3C SVG 2 §8.6](https://www.w3.org/TR/SVG2/coords.html#ViewBoxAttribute)
 
+## Encode bitmap sprites
+
+Run `node examples/bitmap-sprite-codecs.mjs` to encode and decode a small
+bitmap. Canonical `BitmapSprite` rows contain one uppercase hexadecimal
+digit per pixel. `encodeSpriteData` and `decodeSpriteData` also handle
+PlantUML's packed 4- and 8-level rows and raw Deflate tokens. Use
+`SpritesSchema` to check a named set of bitmap and SVG resources together.
+[Bitmap codec example](../examples/bitmap-sprite-codecs.mjs) · [PlantUML Sprites](https://plantuml.com/sprite) · [RFC 1951 §3](https://www.rfc-editor.org/rfc/rfc1951#section-3)
+
 ## Render marked captions
 
 ```sh

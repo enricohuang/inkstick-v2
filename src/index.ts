@@ -485,6 +485,10 @@ export {
   svgSprite, SvgSpriteSchema, SvgSpriteError, maxSvgSpriteCharacters, maxSvgSpriteElements,
   maxSvgSpriteDepth, maxSvgSpriteText, maxSvgSpriteTotalCharacters, type SvgSprite,
 } from './svg-sprites.js';
+export {
+  BitmapSpriteSchema, SpriteSchema, SpritesSchema, decodeSpriteData, encodeSpriteData,
+  maxSpriteDimension, maxSpritePixels, maxSprites, type BitmapSprite, type Sprite, type Sprites,
+} from './sprites.js';
 
 export { colorHex, normalizeColor, namedColorNames, paletteColorNames } from './colors.js';
 export { parseBackgroundPaint, PaintError, parseTextColor } from './paint.js';
