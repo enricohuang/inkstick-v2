@@ -25,6 +25,7 @@ type WorkflowPosition = { name: string; anchor: FlowAnchor; location: SourceLoca
 type PendingJump = {
   name: string;
   declaration?: WorkflowPosition;
+  parent?: string;
   tails: WorkflowTail[];
   arrow?: WorkflowArrow;
   location: SourceLocation;
@@ -63,29 +64,29 @@ export class WorkflowPositions {
     this.diagnostics.push(withSourceContext({ severity: 'warning', code, path: '$', message, hint, location }, this.lines));
   }
 
-  private position(name: string, after: readonly string[], location: SourceLocation): WorkflowPosition {
+  private position(name: string, after: readonly string[], location: SourceLocation, parent?: string): WorkflowPosition {
     const id = '_text_anchor_' + (this.positions.size + 1);
-    const anchor = { id, ...(after.length && { after: [...new Set(after)] }) };
+    const anchor = { id, ...(parent && { parent }), ...(after.length && { after: [...new Set(after)] }) };
     const position = { name, anchor, location };
     this.positions.set(id, position);
     return position;
   }
 
-  label(name: string, tails: WorkflowTail[], lastNode: string | undefined, location: SourceLocation): WorkflowTail[] {
+  label(name: string, tails: WorkflowTail[], lastNode: string | undefined, location: SourceLocation, parent?: string): WorkflowTail[] {
     if (this.latest.has(name)) this.warning('text-label-redefined',
       `Label "${name}" is redeclared; subsequent jumps use this position.`, location,
       'Use distinct, case-sensitive names when jumps should reach different positions.');
     const previous = this.pending.at(-1) ?? lastNode;
     const after = tails.length ? tails.map(tail => tail.positions?.at(-1) ?? tail.id) : previous ? [previous] : [];
-    const definition = this.position(name, after, location);
+    const definition = this.position(name, after, location, parent);
     if (!this.first.has(name)) this.first.set(name, definition);
     this.latest.set(name, definition);
     this.pending.push(definition.anchor.id);
     return tails.map(tail => ({ ...tail, positions: [...tail.positions ?? [], definition.anchor.id] }));
   }
 
-  jump(name: string, tails: WorkflowTail[], arrow: WorkflowArrow | undefined, location: SourceLocation): void {
-    this.transfers.push({ name, tails, arrow, location, declaration: this.latest.get(name) });
+  jump(name: string, tails: WorkflowTail[], arrow: WorkflowArrow | undefined, location: SourceLocation, parent?: string): void {
+    this.transfers.push({ name, tails, arrow, location, parent, declaration: this.latest.get(name) });
   }
 
   nextBranch(): void {
@@ -131,7 +132,7 @@ export class WorkflowPositions {
         this.warning('text-goto-unresolved', `Label "${name}" is undeclared; the jump ends at an empty view position.`, location,
           'Declare the case-sensitive label at the destination to connect real workflow vertices.');
         if (!transfer.tails.length) continue;
-        declared = this.position(name, transfer.tails.map(tail => tail.positions?.at(-1) ?? tail.id), location);
+        declared = this.position(name, transfer.tails.map(tail => tail.positions?.at(-1) ?? tail.id), location, transfer.parent);
       }
       const { anchor } = declared;
       used.add(anchor.id);
@@ -175,6 +176,7 @@ export class WorkflowPositions {
         const path = 'flowAnchors.' + anchors.length;
         this.sourceMap[path] = location;
         this.sourceMap[path + '.id'] = location;
+        if (anchor.parent) this.sourceMap[path + '.parent'] = location;
         if (anchor.before) this.sourceMap[path + '.before'] = location;
         anchor.after?.forEach((_, index) => { this.sourceMap[`${path}.after.${index}`] = location; });
         anchors.push(anchor);

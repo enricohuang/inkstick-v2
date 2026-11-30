@@ -26,5 +26,26 @@ full-width swimlanes, use the diagram's `swimlanes` array.
 Run `npm run examples -- workflow-local-containers` for the
 [complete JSON example](../examples/workflow-local-containers.json).
 
+## Compact source
+
+Write `group`, `partition`, `package`, `rectangle` or `card` before
+the title. Close the scope with a standalone `}` or `end group`.
+Use a complete quoted title to preserve spaces, and put an optional
+`#color` before or after it.
+
+```plantuml
+start
+group #lightblue "Intake review" {
+  :Register the record;
+  partition "Verification" {
+    :Compare the seal;
+  }
+}
+stop
+```
+
+Run `npm run examples -- source-local-workflow-containers` for
+[braced, nested and empty compact scopes](../examples/source-local-workflow-containers.ink).
+
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 Activity Partitions](https://www.omg.org/spec/UML/2.5.1/PDF)
 · [PlantUML Activity grouping](https://plantuml.com/activity-diagram-beta#grouping)

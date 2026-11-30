@@ -18,6 +18,7 @@ import { mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from '
 import { elseHead, ifCloseHead, ifCloser, ifHead, readRepeatCondition, readWhileCondition, readWhileExit, readWorkflowConditional,
   readWorkflowElse, repeatClose, repeatHead, whileClose, whileHead, workflowElseIf, type RepeatClosure } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
+import { readWorkflowContainer, workflowContainerClose, workflowContainerHead } from './text-workflow-containers.js';
 
 type WorkflowFamily = 'flowchart' | 'activity';
 const workflowHeader = /^diagram\s+(flowchart|activity)$/id;
@@ -45,7 +46,16 @@ interface WorkflowLoop {
   returnAction?: string;
 }
 
-type WorkflowFrame = Conditional | WorkflowLoop;
+interface WorkflowScope {
+  kind: 'scope';
+  owner: string;
+  index: number;
+  enclosing?: string;
+  shape: string;
+  location: SourceLocation;
+}
+
+type WorkflowFrame = Conditional | WorkflowLoop | WorkflowScope;
 
 function branchTail(id: string, fallback: 'true' | 'false', location: SourceLocation, label?: string): WorkflowTail {
   const text = label?.trim();
@@ -60,13 +70,21 @@ function selectsWorkflowList(value: string, structuralRelationship: boolean): bo
 }
 
 export function workflowFamily(lines: readonly string[]): WorkflowFamily | undefined {
+  let container = false, activityContainer = false;
   for (const raw of lines) {
     const value = raw.trim();
-    if (!value || value.startsWith("'") || /^@startuml$/i.test(value) || isUmlEditionDeclaration(value) ||
+    if (!value || value.startsWith("'") || /^@(?:start|end)uml$/i.test(value) || isUmlEditionDeclaration(value) ||
         isExportSizingDirective(value) || isPageStyleDirective(value) || isMainframeDirective(value) ||
         directions.has(value.toLowerCase()) || activityArrowGap.test(value)) continue;
     const explicit = workflowHeader.exec(value)?.[1]?.toLowerCase();
     if (explicit === 'flowchart' || explicit === 'activity') return explicit;
+    const scope = workflowContainerHead.exec(value)?.[1]?.toLowerCase();
+    if (scope) {
+      container = true;
+      activityContainer ||= scope === 'group' || scope === 'partition';
+      continue;
+    }
+    if (container && workflowContainerClose.test(value)) continue;
     // PlantUML Activity “Goto and Label Processing” and Deployment
     // “Declaring element” share label. Wait for an Activity statement
     // before giving a simple leading label to the workflow reader.
@@ -92,6 +110,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
       annotation && lines.some(line => boundaryWord.test(line.trim())) || selectsWorkflowList(value, structuralRelationship)) return 'activity';
     return undefined;
   }
+  if (activityContainer) return 'activity';
 }
 
 export function compileWorkflow(lines: readonly string[], type: WorkflowFamily): TextCompilation {
@@ -104,6 +123,9 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const mainframe = new TextMainframe(lines, sourceMap);
   let tails: WorkflowTail[] = [];
   const frames: WorkflowFrame[] = [];
+  const populated = new Set<string>();
+  let owner: string | undefined;
+  let lastVertex: string | undefined;
   const conditionalChains: NonNullable<GraphInput['conditionalChains']> = [];
   const diagnostics: Diagnostic[] = [];
   const stereotypeViews = new Map<string, ViewRule>();
@@ -141,8 +163,15 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
 
   const createNode = (kind: NodeKind, label: string | undefined, location: SourceLocation, predicate = false) => {
     const id = `_text_${kind}_${nodes.length + 1}`;
-    sourceMap[`nodes.${nodes.length}`] = location;
-    nodes.push({ id, kind, ...(label !== undefined && { label }), ...(predicate && { style: { conditionStyle: 'inside' } }) });
+    const path = `nodes.${nodes.length}`;
+    sourceMap[path] = location;
+    if (owner) {
+      populated.add(owner);
+      sourceMap[path + '.parent'] = location;
+    }
+    nodes.push({ id, kind, ...(label !== undefined && { label }), ...(owner && { parent: owner }),
+      ...(predicate && { style: { conditionStyle: 'inside' } }) });
+    if (kind !== 'group' && kind !== 'swimlane' && kind !== 'note') lastVertex = id;
     return id;
   };
 
@@ -182,6 +211,14 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     pendingArrow = undefined;
     tails = [...frame.branches, ...finishing, ...(!frame.hasElse ? [branchTail(last.id, 'false', last.location)] : [])];
     if (tails.length) append(type === 'activity' ? 'merge' : 'decision', '', location);
+  };
+
+  const closeScope = (frame: WorkflowScope) => {
+    if (!populated.has(frame.owner)) {
+      nodes[frame.index]!.container = true;
+      sourceMap[`nodes.${frame.index}.container`] = frame.location;
+    }
+    owner = frame.enclosing;
   };
 
   const mergeKind = type === 'activity' ? 'merge' : 'decision';
@@ -343,6 +380,61 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       sourceMap.direction = location;
       continue;
     }
+    const scope = readWorkflowContainer(value);
+    if (scope) {
+      const index = nodes.length;
+      const path = `nodes.${index}`;
+      const at = (offset: number) => ({ ...location, column: location.column + offset });
+      const title = readInlineDisplay(scope.title.value, at(scope.title.offset));
+      // A local boundary only supplies parentage. The same live
+      // actions and conditions connect across opening and closing it.
+      // UML 2.5.1 §15.6.3.1 describes ActivityPartition membership.
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      const id = createNode(scope.shape === 'partition' ? 'swimlane' : 'group', title.text, location);
+      const node = nodes[index]!;
+      if (scope.shape !== 'partition') {
+        node.containerShape = scope.shape;
+        sourceMap[path + '.containerShape'] = location;
+      }
+      mapInlineDisplayOrigins(sourceMap, path + '.label', title);
+      for (const [position, color] of scope.colors.entries()) {
+        const paintAt = at(color.offset);
+        try {
+          const background = parseBackgroundPaint(color.value, true);
+          if (!background) return fail(`Background color ${JSON.stringify(color.value)} is not implemented.`,
+            'Use one named, hexadecimal or two-stop gradient color.', { code: 'text-unsupported', location: paintAt });
+          if (position === 0) {
+            node.style = { background, fill: 'solid' };
+            sourceMap[path + '.style.background'] = paintAt;
+          } else if (position > 0) diagnostics.push(withSourceContext({
+            severity: 'warning', code: 'text-container-color-noop', path: path + '.style.background', location: paintAt,
+            message: 'The leading container color takes precedence over the trailing color.',
+            hint: 'Use one background color for the boundary.',
+          }, lines));
+        } catch (error) {
+          if (!(error instanceof PaintError)) throw error;
+          return fail(error.message, 'Use one named, hexadecimal or two-stop gradient color.', {
+            ...(error.unsupported && { code: 'text-unsupported' }), location: at(color.offset + error.offset),
+          });
+        }
+      }
+      if (scope.literalQuote !== undefined) diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-container-caption-literal', path: path + '.label', location: at(scope.literalQuote),
+        message: 'This container title uses the native literal-caption fallback; quote characters remain display text.',
+        hint: 'Use a complete quoted title with an optional color.',
+      }, lines));
+      frames.push({ kind: 'scope', owner: id, index, enclosing: owner, shape: scope.shape, location });
+      owner = id;
+      continue;
+    }
+    if (workflowContainerClose.test(value)) {
+      const active = frames.at(-1);
+      if (active?.kind !== 'scope') return fail('A container closer needs an open local workflow scope.',
+        'Close Activity conditions and loops with their own delimiters before ending the container.');
+      frames.pop();
+      closeScope(active);
+      continue;
+    }
     const opening = ifHead.exec(value);
     const nextPredicate = workflowElseIf(value);
     if (opening || nextPredicate) {
@@ -457,7 +549,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     const backward = backwardHead.exec(value);
     if (backward) {
       const frame = frames.at(-1);
-      if (!frame || frame.kind === 'if')
+      if (frame?.kind !== 'while' && frame?.kind !== 'repeat')
         return fail('backward must be directly inside a while or repeat loop.',
           'Put the return action inside its loop, outside a conditional arm.');
       const action = readWorkflowAction(value.slice(backward[0].length), index, { ...location, column: location.column + backward[0].length }, lines);
@@ -489,7 +581,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       continue;
     }
     if (/^break$/i.test(value)) {
-      const loop = frames.slice().reverse().find(frame => frame.kind !== 'if');
+      const loop = frames.slice().reverse().find((frame): frame is WorkflowLoop => frame.kind === 'while' || frame.kind === 'repeat');
       if (!loop) return fail('break requires an enclosing loop.', 'Use break inside a while or repeat loop.');
       loop.breaks.push(...tails.map(tail => ({ ...tail, arrow: pendingArrow ?? tail.arrow })));
       tails = [];
@@ -502,9 +594,9 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       if (!position.name) return fail('Expected one unquoted workflow label name.',
         'Use letters, digits, underscores, dots or hyphens; labels are case sensitive.',
         { expected: ['label NAME', 'goto NAME'], location: { ...location, column: location.column + position.length } });
-      if (position.command === 'label') tails = positions.label(position.name, tails, nodes.at(-1)?.id, location);
+      if (position.command === 'label') tails = positions.label(position.name, tails, lastVertex, location, owner);
       else {
-        positions.jump(position.name, tails, pendingArrow, location);
+        positions.jump(position.name, tails, pendingArrow, location, owner);
         // A transfer consumes the exit cue even when it lands at an
         // empty position. Its own guarded shaft already carries the cue.
         for (const tail of tails) exitCaptions.delete(tail.id);
@@ -580,7 +672,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }
     if (value.startsWith('<<') && value.endsWith('>>'))
       return fail('An activity modifier requires an action on the same line.', 'Put the modifier after the action semicolon.');
-    if (/^(?:if|else|endif|repeat|while|fork|split|partition)\b/i.test(value)) {
+    if (/^(?:if|else|endif|repeat|while|fork|split|partition|end\s+partition)\b/i.test(value)) {
       return fail('This workflow statement is outside the supported compact subset.', 'Use diagram JSON to author control-flow branches.', { code: 'text-unsupported' });
     }
     return fail('Expected a workflow action or boundary.', 'Use :Action;, start, stop or end.');
@@ -592,6 +684,15 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }, lines)] };
   }
   for (const frame of frames.reverse()) {
+    if (frame.kind === 'scope') {
+      closeScope(frame);
+      diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-implicit-close', path: '$', location: frame.location,
+        message: `The ${frame.shape} container closes at the diagram end, matching native source behavior.`,
+        hint: 'Add } or end group to make the container boundary explicit.',
+      }, lines));
+      continue;
+    }
     if (frame.kind === 'if') closeConditional(frame, frame.location);
     else if (frame.kind === 'while') closeWhile(frame, frame.location);
     else closeRepeat(frame, frame.location);
