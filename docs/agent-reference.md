@@ -1234,7 +1234,8 @@ Put `backward:Action;` directly in either loop for a return step.
 Group existing fallback decisions in `conditionalChains`. Each pair
 needs its own ControlFlow. [Conditional workflow chains](workflow-conditional-chains.md)
 Set a Decision's `style.conditionStyle` to `diamond` for a caption above
-and beside its small diamond. Guards stay on the corresponding edges.
+and beside its small diamond. Set `style.mergeStyle` to `hline` or `wire`
+for a convergence line. Guards stay on the corresponding edges.
 [Condition views](workflow-condition-views.md)
 
 

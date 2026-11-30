@@ -44,7 +44,10 @@ export function resolveStyle(
   if (!marginTargets.has(subject.target)) delete style.margin;
   if (subject.target === 'duration') delete style.strokeGradient;
   if (subject.target !== 'message') Reflect.deleteProperty(style, 'messageLabelAlignment');
-  if (subject.target !== 'node' || (subject.kind !== 'decision' && subject.kind !== 'merge')) delete style.conditionStyle;
+  if (subject.target !== 'node' || (subject.kind !== 'decision' && subject.kind !== 'merge')) {
+    delete style.conditionStyle;
+    delete style.mergeStyle;
+  }
   if (subject.target === 'divider-frame') delete style.text;
   const restricted = subject.target === 'lifeline' || subject.target === 'lifeline-delay' ? strokeFields :
     subject.target === 'divider-fill' ? fillFields : undefined;

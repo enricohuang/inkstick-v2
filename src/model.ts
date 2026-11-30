@@ -105,9 +105,10 @@ export type VisibilityIcons = z.infer<typeof VisibilityIconsSchema>;
 export const componentStyles = ['uml1', 'uml2', 'rectangle'] as const;
 export type ComponentStyle = typeof componentStyles[number];
 const conditionStyle = z.enum(['inside', 'diamond', 'inside-diamond']);
+const mergeStyle = z.enum(['diamond', 'hline', 'wire']);
 const nodeStyle = z.strictObject({
   minimumWidth: z.number().nonnegative().optional(),
-  componentStyle: z.enum(componentStyles).optional(), conditionStyle: conditionStyle.optional(),
+  componentStyle: z.enum(componentStyles).optional(), conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
   color: z.lazy(() => ColorSchema).optional(),
   strokeGradient: z.lazy(() => PageBorderSchema.shape.strokeGradient.unwrap()).optional(),
   width: z.lazy(() => PageBorderSchema.shape.width.unwrap()).optional(),
@@ -463,7 +464,7 @@ export const SpotStyleSchema = FrameStyleSchema.extend({
 export type SpotStyle = z.infer<typeof SpotStyleSchema>;
 
 export const StyleSchema = FrameStyleSchema.extend({
-  minimumWidth: z.number().nonnegative().optional(), conditionStyle: conditionStyle.optional(),
+  minimumWidth: z.number().nonnegative().optional(), conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
   text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional(), margin: BoxSpacingSchema.optional(),
 }).meta({ id: 'Style' });
 export type Style = z.infer<typeof StyleSchema>;
@@ -527,7 +528,7 @@ const noKindSelector = { not: { properties: { selector: { required: ['kind'] } }
 const documentSelector = StyleSelectorSchema.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
 const elementStyle = sequenceMessageStyle.omit({ hidden: true, headGradient: true })
   .extend(FrameStyleSchema.pick({ background: true, fill: true }).shape)
-  .extend({ minimumWidth: StyleSchema.shape.minimumWidth, conditionStyle: StyleSchema.shape.conditionStyle });
+  .extend({ minimumWidth: StyleSchema.shape.minimumWidth, conditionStyle: StyleSchema.shape.conditionStyle, mergeStyle: StyleSchema.shape.mergeStyle });
 const styleRuleBase = z.strictObject({ colorScheme: ColorSchemeSchema.optional() });
 export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true, descriptionShape: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
@@ -542,7 +543,7 @@ export const StyleRuleSchema = z.union([
     style: StyleSchema.omit({ padding: true, margin: true }) }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: elementStyle }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('node') }),
-    style: StyleSchema.pick({ text: true, minimumWidth: true, conditionStyle: true }) }),
+    style: StyleSchema.pick({ text: true, minimumWidth: true, conditionStyle: true, mergeStyle: true }) }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('note') }), style: StyleSchema }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),

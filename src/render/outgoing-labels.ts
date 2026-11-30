@@ -1,6 +1,6 @@
 import type { DiagramNode, Direction, GraphDiagram, TextStyle } from '../model.js';
 import { withTextAppearance } from '../text-appearance.js';
-import { externalConditionCaption } from './workflow.js';
+import { externalConditionCaption, workflowMergeLine } from './workflow.js';
 import { resolveStyle } from '../styles.js';
 import type { GraphLayout, PlacedNode } from './graph.js';
 import { rejoinNodeBody, type Rectangle } from './orthogonal-routing.js';
@@ -41,17 +41,22 @@ export function reserveWorkflowCaptions<T extends Pick<PlacedNode, 'node' | 'wid
   const gap = 14;
   let balancedLeft = 0;
   const caption = node.label ?? node.id;
-  if (externalConditionCaption(node) && caption) {
+  const external = externalConditionCaption(node);
+  if ((external || workflowMergeLine(node)) && caption) {
     // PlantUML Activity “Condition Style” places an external caption
     // above and to the right of the diamond. Reserve the same width to
     // its left so layout aligns the diamond with its adjacent ranks.
+    // The convergence line instead puts its caption below the stroke.
     // https://plantuml.com/activity-diagram-beta#d6bf58f32e2a3e02
+    // https://plantuml.com/activity-diagram-beta#27fee13230d4c6de
     const appearance = text.terminal ? {} : withTextAppearance(node.style?.text, node.headerTextStyle ?? {});
-    const styledRows = measureStyledCaption(caption, 330, text, { size: 15, ...appearance }, {});
+    const alignment = external ? 'left' : 'center';
+    const styledRows = measureStyledCaption(caption, 330, text, { size: 15, alignment, ...appearance }, {});
     const extent = styledCaptionExtent(styledRows);
     const captionWidth = extent.width + 12;
-    balancedLeft = -captionWidth - 18;
-    captions.push({ ...extent, width: captionWidth, x: width + 18, y: -extent.height - 12, role: 'condition-caption',
+    balancedLeft = external ? -captionWidth - 18 : 0;
+    captions.push({ ...extent, width: captionWidth, x: external ? width + 18 : (width - captionWidth) / 2,
+      y: external ? -extent.height - 12 : height + 12, role: 'condition-caption',
       lines: styledRows.map(row => row.text), styledRows });
   }
   if (node.outgoingLabel) {

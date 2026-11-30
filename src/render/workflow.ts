@@ -1,6 +1,9 @@
 import { activityViewShape } from '../activity-shapes.js';
 import { drawActivityGlyph, fitActivityGlyph } from './activity-glyphs.js';
-import type { DiagramNode, Direction } from '../model.js';
+import type { DiagramNode, Direction, FrameStyle, GraphDiagram } from '../model.js';
+import { resolveStyle } from '../styles.js';
+import { withTextAppearance } from '../text-appearance.js';
+import { measureStyledCaption, styledCaptionExtent } from './styled-caption.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { drawSmallStateSymbol, fitSmallStateSymbol, smallStateSymbols, stateConnectionPoint } from './state-pseudostates.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
@@ -17,9 +20,33 @@ export const workflowShapes = new Set<DiagramNode['kind']>([
 ]);
 const slope = 18;
 const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge' || node.kind === 'choice';
-const inside = (node: DiagramNode) => predicate(node) && node.style?.conditionStyle === 'inside';
-export const externalConditionCaption = (node: DiagramNode): boolean =>
-  (node.kind === 'decision' || node.kind === 'merge') && node.style?.conditionStyle === 'diamond';
+function conditionView(node: DiagramNode) {
+  if (node.kind !== 'decision' && node.kind !== 'merge') return;
+  if (node.style?.mergeStyle === 'diamond') return 'inside-diamond';
+  return node.style?.mergeStyle ?? node.style?.conditionStyle;
+}
+
+const inside = (node: DiagramNode) => conditionView(node) === 'inside';
+export const externalConditionCaption = (node: DiagramNode): boolean => conditionView(node) === 'diamond';
+
+export function workflowMergeLine(node: DiagramNode): 'hline' | 'wire' | undefined {
+  const view = conditionView(node);
+  return view === 'hline' || view === 'wire' ? view : undefined;
+}
+
+type WirePaint = Pick<FrameStyle, 'color' | 'width' | 'line' | 'dash' | 'roughness' | 'strokeGradient'>;
+/** PlantUML Activity “Condition End Style” draws a convergence line.
+ * An elseif wire uses the applicable flow pen. This preserves the
+ * layout junction and lets an inline stroke override the shared rule.
+ * https://plantuml.com/activity-diagram-beta#27fee13230d4c6de */
+export function workflowWirePaint(diagram: GraphDiagram, node: DiagramNode): WirePaint {
+  const kind = diagram.edges.find(edge => edge.to === node.id &&
+    (edge.kind === 'control-flow' || edge.kind === 'object-flow'))?.kind ?? 'control-flow';
+  const style = resolveStyle(diagram, { target: 'edge', kind }, node.style);
+  const { color, width, line, dash, roughness, strokeGradient } = style ?? {};
+  return { color, width, line, dash, roughness, strokeGradient };
+}
+
 const rounded = (node: DiagramNode) => node.kind === 'state' || node.kind === 'action' || node.kind === 'terminator' || boundaries.has(node.kind);
 
 export function measureWorkflow(
@@ -70,6 +97,15 @@ export function measureWorkflow(
     return { node, header, width: Math.max(35, ...header.map(row => text.measure(row.text) + 16)),
       height, headerHeight: height, compartments: [] };
   }
+  if (workflowMergeLine(node)) {
+    const caption = node.label ?? node.id;
+    const appearance = text.terminal ? {} : withTextAppearance(node.style?.text, node.headerTextStyle ?? {});
+    const labelWidth = caption ? styledCaptionExtent(measureStyledCaption(caption, 330, text, { size: 15, ...appearance }, {})).width : 0;
+    const vertical = direction === 'left' || direction === 'right';
+    const width = vertical ? 2 : Math.max(110, labelWidth + 24);
+    const height = vertical ? 110 : 2;
+    return { node, header, width, height, headerHeight: height, compartments: [] };
+  }
   if (externalConditionCaption(node)) return { node, header, width: 46, height: 46, headerHeight: 46, compartments: [] };
   const lines = header.map(row => row.text);
   const labelWidth = Math.max(...lines.map(line => text.measure(line, inside(node) ? 15 : undefined)), 0);
@@ -111,7 +147,7 @@ function cornerRadius(node: PlacedNode): number {
 export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJunction = true): void {
   const { id, kind } = node.node;
   const { x, y, width, height } = node;
-  const condition = predicate(node.node) && node.node.style?.conditionStyle;
+  const condition = conditionView(node.node);
   const view = condition ? ` data-condition-view="${condition}"` : '';
   canvas.group(`data-node="${escapeXml(id)}" data-kind="${kind}" data-workflow-shape="${kind}"${view}`, () => {
     if (smallStateSymbols.has(kind)) {
@@ -128,6 +164,14 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJu
           : [{ x: x + width / 2, y }, { x: x + width / 2, y: y + height }];
         canvas.line(points, id + ':junction', false, node.node.style);
       }
+      return;
+    }
+    if (condition === 'hline' || condition === 'wire') {
+      const points = width > height
+        ? [{ x, y: y + height / 2 }, { x: x + width, y: y + height / 2 }]
+        : [{ x: x + width / 2, y }, { x: x + width / 2, y: y + height }];
+      const paint = condition === 'wire' ? node.wirePaint : node.node.style;
+      canvas.line(points, id + ':merge', false, { ...paint, width: paint?.width ?? 2 });
       return;
     }
     if (boundaries.has(kind)) {
@@ -182,7 +226,7 @@ export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly Pl
     }
     const index = end === 'from' ? 0 : points.length - 1;
     const point = points[index]!;
-    if (isSplitJunction(node.node.kind)) {
+    if (isSplitJunction(node.node.kind) || workflowMergeLine(node.node)) {
       // The provider routes to a two-unit footprint. The visible line
       // lies through its center, including when a branch touches an end.
       points[index] = node.width > node.height

@@ -18,7 +18,7 @@
 | Sequence | Ordered participants and sync, async and reply messages | Measured lifelines, message rows, self-calls and numbering |
 | Timing | Categorical, binary, analog and periodic tracks, messages and duration constraints | Shared ruler and measured signals. Compact robust, concise, rectangle, binary, analog and clock modes |
 
-[Condition views](workflow-condition-views.md) support external or inset Decision captions without changing guards or flow ends.
+[Condition views](workflow-condition-views.md) support external or inset Decision captions and oriented merge lines while preserving guards and flow ends.
 
 [ZIP and JAR source libraries](archive-libraries.md) supply SDK module resolvers.
 Compact source can reuse [explicit modules](preprocessing.md) across diagram

@@ -85,7 +85,7 @@ import { restoreSingleSwimlane, singleSwimlaneView } from './single-swimlane.js'
 import { shareWorkflowNoteRanks, workflowLaneCells } from '../workflow-swimlanes.js';
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
 import { placeWorkflowCaptions, reserveWorkflowCaptions, type WorkflowCaptionFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
-import { drawWorkflow, fitWorkflowEnds, isSplitJunction, measureWorkflow, workflowShapes } from './workflow.js';
+import { drawWorkflow, fitWorkflowEnds, isSplitJunction, measureWorkflow, workflowMergeLine, workflowShapes, workflowWirePaint } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
 import { drawOwnershipDot, ownershipDotRoute, placeOwnershipDots, type PlacedOwnershipDot } from './ownership-dots.js';
@@ -130,6 +130,7 @@ export interface PlacedNode {
   laneHeader?: number;
   regionArea?: boolean;
   workflowCaptionFootprint?: WorkflowCaptionFootprint;
+  wirePaint?: ReturnType<typeof workflowWirePaint>;
   stateBoundary?: 'west' | 'east';
   compactSymbol?: { readonly shape: 'diamond'; readonly centerY: number; readonly radius: number; readonly labelY?: number };
 }
@@ -262,13 +263,14 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
         ? styleGraphElement(node, elementRules) : node),
     };
   }
-  if (diagramRules.some(rule => 'conditionStyle' in rule.style && rule.style.conditionStyle !== undefined)) {
+  if (diagramRules.some(({ style }) => ('conditionStyle' in style && style.conditionStyle !== undefined) ||
+    ('mergeStyle' in style && style.mergeStyle !== undefined))) {
     diagram = { ...diagram, nodes: diagram.nodes.map(node => {
       if (node.kind !== 'decision' && node.kind !== 'merge') return node;
       const style = resolveStyle(diagram, {
         target: 'node', id: node.id, kind: node.kind, stereotype: nodeStereotypes(node), styleClasses: node.styleClasses,
       }, node.style);
-      return style ? { ...node, style: { ...node.style, conditionStyle: style.conditionStyle } } : node;
+      return style ? { ...node, style: { ...node.style, conditionStyle: style.conditionStyle, mergeStyle: style.mergeStyle } } : node;
     }) };
   }
   const edgeRules = diagramRules.filter(({ selector }) => selector.target === 'element' || selector.target === 'edge');
@@ -366,7 +368,10 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     }
     if (useCase) return measureUseCase(node, header, text);
     if (node.stateNotation) return measureStateStencil(node, header, text);
-    if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text, direction);
+    if (workflowShapes.has(node.kind)) {
+      const measured = measureWorkflow(node, header, text, direction);
+      return workflowMergeLine(node) === 'wire' ? { ...measured, wirePaint: workflowWirePaint(diagram, node) } : measured;
+    }
     if (node.kind === 'group' || node.kind === 'region') {
       const width = Math.max(144, ...header.map(row => text.measure(row.text) + 40));
       const height = header.length * LINE_HEIGHT + 22;

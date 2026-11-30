@@ -318,6 +318,14 @@
                       "inside-diamond"
                     ]
                   },
+                  "mergeStyle": {
+                    "type": "string",
+                    "enum": [
+                      "diamond",
+                      "hline",
+                      "wire"
+                    ]
+                  },
                   "color": {
                     "anyOf": [
                       {
@@ -5059,6 +5067,14 @@
             "inside-diamond"
           ]
         },
+        "mergeStyle": {
+          "type": "string",
+          "enum": [
+            "diamond",
+            "hline",
+            "wire"
+          ]
+        },
         "text": {
           "$ref": "#/$defs/TextStyle"
         },
@@ -7924,6 +7940,14 @@
                     "inside-diamond"
                   ]
                 },
+                "mergeStyle": {
+                  "type": "string",
+                  "enum": [
+                    "diamond",
+                    "hline",
+                    "wire"
+                  ]
+                },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
                 }
@@ -8309,6 +8333,14 @@
                     "diamond",
                     "inside-diamond"
                   ]
+                },
+                "mergeStyle": {
+                  "type": "string",
+                  "enum": [
+                    "diamond",
+                    "hline",
+                    "wire"
+                  ]
                 }
               },
               "additionalProperties": false
@@ -8472,6 +8504,14 @@
                     "inside",
                     "diamond",
                     "inside-diamond"
+                  ]
+                },
+                "mergeStyle": {
+                  "type": "string",
+                  "enum": [
+                    "diamond",
+                    "hline",
+                    "wire"
                   ]
                 }
               },
@@ -10989,6 +11029,14 @@
                     "inside",
                     "diamond",
                     "inside-diamond"
+                  ]
+                },
+                "mergeStyle": {
+                  "type": "string",
+                  "enum": [
+                    "diamond",
+                    "hline",
+                    "wire"
                   ]
                 },
                 "text": {
@@ -14578,6 +14626,14 @@
                 "inside",
                 "diamond",
                 "inside-diamond"
+              ]
+            },
+            "mergeStyle": {
+              "type": "string",
+              "enum": [
+                "diamond",
+                "hline",
+                "wire"
               ]
             },
             "text": {

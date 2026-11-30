@@ -14,3 +14,15 @@ Run `npm run examples -- workflow-condition-view` to render both
 drawing styles. Change the canonical `direction` to see where the
 arrows receive the measured diamond.
 [Inspection condition example](../examples/workflow-condition-view.json) · [PlantUML Activity condition style](https://plantuml.com/activity-diagram-beta#d6bf58f32e2a3e02) · [OMG UML 2.5.1 §15.3.4.3](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Merge lines
+
+Use `style.mergeStyle: "hline"` on a convergence node to draw a thin
+line, or `"wire"` to use the flow stroke rules. An inline stroke can
+override a wire's rule. Use `"diamond"` to select the ordinary merge
+diamond. The line rotates with `direction`, and its optional caption
+sits just below it.
+
+Run `npm run examples -- workflow-merge-line` for a three-way reception
+with a separately measured caption.
+[Merge line example](../examples/workflow-merge-line.json) · [PlantUML Activity condition end style](https://plantuml.com/activity-diagram-beta#27fee13230d4c6de)
