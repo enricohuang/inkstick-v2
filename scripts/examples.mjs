@@ -15,6 +15,7 @@ const exampleEntries = [
   ['workflow-flow-anchors', 'workflow-flow-anchors.json'],
   ['typed-workflow-anchor-shafts', 'typed-workflow-anchor-shafts.json'],
   ['workflow-jump-bindings', 'workflow-jump-bindings.json'],
+  ['workflow-shaft-note', 'workflow-shaft-note.json'],
   ['source-workflow-jumps', 'source-workflow-jumps.ink'],
   ['source-while-review', 'source-while-review.ink'],
   ['source-while-exit-caption', 'source-while-exit-caption.ink'],

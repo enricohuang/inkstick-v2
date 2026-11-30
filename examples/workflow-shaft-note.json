@@ -1,0 +1,21 @@
+{
+  "type": "activity",
+  "title": "Retain the dispatch record",
+  "seed": 109,
+  "direction": "right",
+  "nodes": [
+    { "id": "take", "kind": "action", "label": "Collect signed form" },
+    { "id": "record", "kind": "object-node", "label": "Dispatch record" },
+    { "id": "sign", "kind": "action", "label": "Verify the entry" },
+    { "id": "hint", "kind": "note", "label": "Keep the signed form with the dispatch record", "attachment": { "edge": "archive", "position": "top" } }
+  ],
+  "edges": [
+    { "id": "archive", "from": "take", "to": "record", "kind": "object-flow", "label": "Register form" },
+    { "id": "review", "from": "record", "to": "sign", "kind": "object-flow" }
+  ],
+  "flowAnchors": [
+    { "id": "sourcePosition", "after": ["take"] },
+    { "id": "filePosition", "before": "record" }
+  ],
+  "flowJumps": [{ "from": "sourcePosition", "to": "filePosition", "edge": "archive" }]
+}

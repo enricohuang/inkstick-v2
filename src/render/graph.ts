@@ -944,7 +944,11 @@ export function paintGraph(
           canvas.line(link.points, `association-class-${link.edgeIndex}`, true)), true);
     }
     for (const link of layout.noteLinks ?? []) {
-      const edge = diagram.edges[link.edgeIndex]!;
+      // UML 2.5.1 §7.2.4 keeps the Comment on the annotated element.
+      // The tether index addresses the measured route. A flow anchor can
+      // split that route and move its slot away from the authored index.
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      const edge = layout.edges[link.edgeIndex]!.edge;
       if (hidden.has(link.note) || edgeHidden(edge) || !graphEdgeVisible(edge) || link.points.length < 2) continue;
       const note = nodesById.get(link.note)!;
       drawFocusContext(canvas, [note.id, ...edgeOwners(edge)], interactive, () =>

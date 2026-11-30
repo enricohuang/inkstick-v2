@@ -144,7 +144,11 @@ export function splitWorkflowShafts(
     }
 
     const derived = segment(jump.from, jump.to, flow, !led, !target.before, terminals);
-    transfers.push({ ...derived, flowView: 'flow-jump', semanticEdge: jump.edge, rankConstraint: existing?.rankConstraint });
+    // Keep the bound identity on the transfer even if its caption was
+    // placed earlier at a real source. Comments still address this flow.
+    transfers.push({
+      ...derived, id: existing?.id, flowView: 'flow-jump', semanticEdge: jump.edge, rankConstraint: existing?.rankConstraint,
+    });
     const pair = orderingKey(jump.from, jump.to);
     if (!painted.has(pair)) ordered.delete(pair);
     land(target, flow, terminals);

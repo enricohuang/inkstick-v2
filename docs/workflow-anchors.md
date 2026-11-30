@@ -57,6 +57,11 @@ preserving each authored relationship. The derived SVG group carries
 Run `npm run examples -- workflow-jump-bindings` for a
 [bound ObjectFlow return and an unbound escalation](../examples/workflow-jump-bindings.json).
 
+A relationship Comment can use the real flow ID as its attachment.
+The tether follows the measured shaft through an ordinary anchor or a
+jump. Run `npm run examples -- workflow-shaft-note` for a
+[Comment on an ObjectFlow routed through two empty positions](../examples/workflow-shaft-note.json).
+
 ## Compact Activity and Flowchart
 
 Write `label NAME` to record a position and `goto NAME` to draw a
