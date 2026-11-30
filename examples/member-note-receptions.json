@@ -1,0 +1,41 @@
+{
+  "type": "class",
+  "nodes": [
+    {
+      "id": "Dispatch",
+      "kind": "class",
+      "label": "Dispatch record",
+      "memberCompartments": [
+        {
+          "title": "Tracking",
+          "separator": "dotted",
+          "rows": [
+            { "kind": "attribute", "member": { "name": "reference", "type": "Reference" } }
+          ]
+        },
+        {
+          "title": "Audit",
+          "separator": "double",
+          "rows": [
+            { "kind": "operation", "member": { "name": "audit", "parameters": ["code: String"] } },
+            { "kind": "operation", "member": { "name": "audit", "parameters": ["receipt: SignedReceipt"] } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Reference",
+      "kind": "note",
+      "label": "This ID is printed on the receipt.",
+      "attachment": { "of": "Dispatch", "member": "reference", "position": "left" }
+    },
+    {
+      "id": "Audit",
+      "kind": "note",
+      "noteShape": "callout",
+      "label": "Keep the signed copy.",
+      "attachment": { "of": "Dispatch", "member": "audit(receipt: SignedReceipt)", "position": "right" }
+    }
+  ],
+  "edges": []
+}

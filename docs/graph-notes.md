@@ -143,6 +143,18 @@ last referenced element. Put longer content on following lines and end
 the note with `end note`. Run `npm run examples -- source-positioned-graph-notes`
 for the [parcel handoff source](../examples/source-positioned-graph-notes.ink).
 
+## Member notes
+
+Set `attachment.member` to a member name or signature fragment and
+choose `left` or `right`. For overloaded methods, include the parameters
+to select the intended row. Matching is case-sensitive and uses the first
+matching row as written. If that row is hidden, the note is omitted from
+the drawing. The original Comment attachment stays in the model.
+
+Run `npm run examples -- member-note-receptions` for
+[field and overload annotations](../examples/member-note-receptions.json).
+[PlantUML Class, “Note on field or method”](https://plantuml.com/class-diagram).
+
 ## Relationship notes
 
 Give the relationship a stable `id`, then reference it with

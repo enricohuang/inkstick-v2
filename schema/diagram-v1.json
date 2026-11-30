@@ -10815,6 +10815,11 @@
               "type": "string",
               "pattern": "^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*)?$"
             },
+            "member": {
+              "type": "string",
+              "maxLength": 8000,
+              "pattern": "\\S"
+            },
             "position": {
               "default": "right",
               "type": "string",

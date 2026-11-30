@@ -6,6 +6,7 @@ import { groupGraphNoteUnits, packGraphNoteScope } from './graph-note-units.js';
 import { relationshipNoteRequests, relationshipNoteWaypoints, unsplitNoteLeaders,
   type RelationshipNoteLeader } from './graph-note-relationships.js';
 import { graphNoteAttachmentView } from './graph-note-attachment-view.js';
+import { routeGraphMemberNotes } from './graph-member-note-routes.js';
 import { placeGraphNotePointers, type NotePointer } from './graph-note-pointers.js';
 import { drawGraphNote, measureGraphNote } from './graph-note-body.js';
 import { beginLayoutPass } from './layout-trace.js';
@@ -169,6 +170,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   for (const placed of layout.edges) if (placed.edge.id && view.noteAttachmentEdges?.has(placed.edge.id))
     placed.derived = 'note-attachment';
   fitDescriptionEnds(layout.nodes, layout.edges);
+  routeGraphMemberNotes(layout, view);
   if (!layout.noteLinks) {
     const leaders = unsplitNoteLeaders(view.diagram, layout);
     if (leaders.length) layout.noteLinks = leaders;

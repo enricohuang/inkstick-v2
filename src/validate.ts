@@ -16,6 +16,7 @@ import { visibleSequenceParticipants } from './sequence-participants.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type DiagramEdge, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { boxedClassifierKinds, containerKinds, umlPortOwners } from './registry.js';
+import { selectedMember } from './members.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { analogRange, clockCycleBounds, timingValueStates, timingWindow } from './timing.js';
 import { timingDatePattern } from './timing-time.js';
@@ -311,6 +312,17 @@ export function validateModel(input: unknown): ValidationResult {
         'Use a stable node ID or a declared owner.port identity.');
       else if (port && !target.ports.some(entry => entry.id === port)) add('note-port', attachmentPath + '.of',
         'A port note must identify a declared owner.port endpoint.');
+      if (attachment.member !== undefined) {
+        const path = attachmentPath + '.member';
+        if (port) add('note-target', path, 'A note selects a member or a port.');
+        if (target && !boxedClassifierKinds.some(kind => kind === target.kind))
+          add('note-member-owner', path, 'A member note requires a classifier or object instance.');
+        if (attachment.position === 'top' || attachment.position === 'bottom')
+          add('note-member-side', attachmentPath + '.position', 'Member notes use left or right placement.');
+        if (target && !selectedMember(target, attachment.member))
+          add('note-member-unresolved', path, 'No member matches this case-sensitive selector. The note is omitted from the rendered view.',
+            'Use an existing member name or a quoted full operation signature.', 'warning');
+      }
       const visited = new Set([node.id]);
       for (let current = target; current?.kind === 'note';) {
         if (visited.has(current.id)) {

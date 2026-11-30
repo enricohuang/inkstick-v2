@@ -1,5 +1,7 @@
 import type { DiagramEdge, DiagramNode } from '../model.js';
 import { graphViewEdgeHidden, type GraphView } from '../graph-view.js';
+import { selectedMember } from '../members.js';
+import { classifierView, memberEntryVisible } from './classifier-view.js';
 
 const ownerId = (endpoint: string) => endpoint.split('.', 1)[0]!;
 const pairKey = (from: string, to: string) => from < to ? from + '\0' + to : to + '\0' + from;
@@ -33,6 +35,14 @@ export function graphNoteAttachmentView(view: GraphView): GraphView {
         break;
       }
       if (hidden.has(endpoint) || hidden.has(owner) || maskedFrames.has(owner)) hidden.add(note.id);
+      if (attachment.member !== undefined && !hidden.has(note.id)) {
+        const entry = selectedMember(target, attachment.member);
+        const compartments = diagram.viewRules && classifierView(target, diagram.viewRules, view.unlinkedAtRule);
+        if (!entry || !memberEntryVisible(target, entry, compartments)) {
+          removed.add(note.id);
+          break;
+        }
+      }
       attachment = target.attachment;
     }
   }
@@ -55,16 +65,16 @@ export function graphNoteAttachmentView(view: GraphView): GraphView {
   for (const note of candidates) {
     const attachment = note.attachment!;
     if (!('of' in attachment)) continue;
-    const { of, floating } = attachment;
+    const { of, floating, member } = attachment;
     if (floating || !visibleNode(note)) continue;
     const owner = byId.get(of);
     // Keep the long wedge in the reserved side gap for an ordinary
     // body. Detailed receptions already have a measured route.
-    if (note.noteShape === 'callout' && owner && owner.parent === note.parent && !decorated.has(of)) {
+    if (member === undefined && note.noteShape === 'callout' && owner && owner.parent === note.parent && !decorated.has(of)) {
       localNoteCallouts.set(note.id, of);
       continue;
     }
-    if (diagram.swimlanes?.includes(of) || explicit.has(pairKey(note.id, of))) continue;
+    if (diagram.swimlanes?.includes(of) || member === undefined && explicit.has(pairKey(note.id, of))) continue;
     let id = '__attachment_' + note.id;
     for (let suffix = 1; usedIds.has(id); suffix++) id = '__attachment_' + note.id + '_' + suffix;
     usedIds.add(id);

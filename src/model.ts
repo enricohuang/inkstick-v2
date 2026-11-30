@@ -159,7 +159,7 @@ const notePlacement = {
   floating: z.boolean().default(false),
 };
 export const NoteAttachmentSchema = z.union([
-  z.strictObject({ of: endpoint, ...notePlacement }),
+  z.strictObject({ of: endpoint, member: text.regex(/\S/, 'A member selector cannot be blank.').optional(), ...notePlacement }),
   z.strictObject({ edge: id, ...notePlacement }),
 ]).meta({ id: 'NoteAttachment' });
 export type NoteAttachment = z.infer<typeof NoteAttachmentSchema>;

@@ -1,6 +1,6 @@
 import { classifierSpot } from '../classifier-notations.js';
 import { matchesNodeViewRule } from '../view-selectors.js';
-import { visibilitySymbols } from '../members.js';
+import { visibilitySymbols, type MemberEntry } from '../members.js';
 import type { DiagramNode, Member, NodeKind, Spot, ViewRule, Visibility } from '../model.js';
 
 interface CompartmentView {
@@ -72,4 +72,15 @@ export function visibleMember(member: Member, operation: boolean, node: DiagramN
     ? member.displayKind === 'method'
     : operation || node.kind === 'object' && (typeof member === 'string' ? member : member.display ?? member.name).includes('(');
   return !(method ? view.operations : view.attributes).hiddenVisibilities.has(visibility);
+}
+
+export function memberEntryVisible(node: DiagramNode, entry: MemberEntry, view?: ClassifierView): boolean {
+  if (node.objectNotation || node.interfaceNotation || node.classifierSymbol || node.descriptionShape) return false;
+  if (node.kind === 'object' && entry.key.startsWith('operations.')) return false;
+  if (!visibleMember(entry.member, entry.operation, node, view)) return false;
+  if (!view) return true;
+  if (entry.key.startsWith('memberCompartments.')) return view.attributes.visible || view.operations.visible;
+  if (entry.key.startsWith('operations.')) return view.operations.visible;
+  if (entry.key.startsWith('attributes.')) return view.attributes.visible;
+  return view.attributes.visible || node.kind !== 'object' && node.kind !== 'enumeration' && view.operations.visible;
 }

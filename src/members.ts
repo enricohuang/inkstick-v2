@@ -76,3 +76,11 @@ export function memberEntries(node: DiagramNode): MemberEntry[] {
     }),
   ];
 }
+
+/** PlantUML Class, “Note on field or method”, permits an authored name or
+ * quoted signature. Keep the first case-sensitive fragment of the displayed
+ * member list stable when a view hides that row.
+ * https://plantuml.com/class-diagram */
+export function selectedMember(node: DiagramNode, selector: string): MemberEntry | undefined {
+  return memberEntries(node).find(({ member, operation }) => memberLine(member, operation).text.includes(selector));
+}
