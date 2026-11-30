@@ -164,7 +164,8 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
   const stateParents = diagram.type === 'state' ? new Set(diagram.nodes.map(node => node.parent)) : undefined;
   const measurements = diagram.nodes.map((node): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
-    if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters);
+    if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters,
+      text.terminal ? undefined : classifierTextStyles(node, diagramRules));
     const view = diagram.viewRules && classifierView(node, diagram.viewRules, projection.unlinkedAtRule);
     const label = node.label ?? node.id;
     const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;

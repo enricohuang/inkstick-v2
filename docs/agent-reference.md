@@ -583,6 +583,12 @@ visual group preserves its written ends and displayed glyphs. Run
 `npm run examples -- description-rectangles-source`.
 [Rectangular source example](../examples/description-rectangles-source.ink) · [PlantUML Declaring element](https://plantuml.com/deployment-diagram)
 
+Description stencils accept `style.text`, `headerTextStyle`, and
+`stereotypeTextStyle`. The measured caption fits inside or beside its
+silhouette. Use `node-header` and `node-stereotype` rules for defaults.
+Run `npm run examples -- description-caption-typography`.
+[Records transfer](../examples/description-caption-typography.json) · [PlantUML Deployment](https://plantuml.com/deployment-diagram)
+
 Place `left`, `right`, `up` or `down` in a structural arrow shaft to
 select its placement. The first letter and the short forms `le`, `ri`
 and `do` also work. A semantic arrow reads that placement along its

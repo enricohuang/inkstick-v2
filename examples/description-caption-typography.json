@@ -1,0 +1,26 @@
+{
+  "type": "deployment",
+  "title": "Records transfer",
+  "nodes": [
+    {
+      "id": "Intake",
+      "kind": "group",
+      "descriptionShape": "boundary",
+      "label": "Transfer window",
+      "headerTextStyle": { "size": 25, "color": "#28546d" }
+    },
+    {
+      "id": "Archive",
+      "kind": "group",
+      "descriptionShape": "database",
+      "label": "Records locker",
+      "stereotypes": ["certified"],
+      "style": { "background": "#e6f0fa", "text": { "font": "mono", "size": 22 } },
+      "headerTextStyle": { "color": "#28546d" },
+      "stereotypeTextStyle": { "size": 17, "color": "#8e3a60", "italic": false }
+    }
+  ],
+  "edges": [
+    { "kind": "view-connection", "from": "Intake", "to": "Archive", "label": "Deposit signed forms", "navigation": "target" }
+  ]
+}

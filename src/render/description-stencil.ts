@@ -1,4 +1,4 @@
-import type { DescriptionShape, DiagramNode, FrameStyle, GraphDiagram } from '../model.js';
+import type { DescriptionShape, DiagramNode, FrameStyle, GraphDiagram, TextStyle } from '../model.js';
 import { descriptionShapeDefinitions } from '../description-shapes.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { drawCollectionsStencil } from './collections-stencil.js';
@@ -10,7 +10,7 @@ import { polygonReception, type Rectangle } from './orthogonal-routing.js';
 import { ovalPadding } from './oval-description-layout.js';
 import { drawPeopleStencil, peopleStencil } from './people-stencil.js';
 import { formatStereotypeLabel } from './stereotype-label.js';
-import { drawStyledCaption } from './styled-caption.js';
+import { drawStyledCaption, measureStyledCaption } from './styled-caption.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 
 const isOval = (shape: DescriptionShape) => shape === 'storage' || shape === 'usecase' || shape === 'usecase-business';
@@ -18,18 +18,27 @@ const proseInset = (shape: DescriptionShape) => isOval(shape) || ['action', 'clo
   ? 36 : descriptionInset;
 
 export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionShape, text: TextMetrics,
-  delimiters: GraphDiagram['stereotypeDelimiters']) {
+  delimiters: GraphDiagram['stereotypeDelimiters'],
+  typography?: Record<'node-header' | 'node-stereotype', TextStyle | undefined>) {
   const style = componentView(node);
   const external = descriptionShapeDefinitions[shape].externalLabel;
   const tallHeader = ['artifact', 'database', 'folder', 'node', 'package'].includes(shape)
     || shape === 'component' && (style === undefined || style === 'uml2');
   const top = external ? peopleStencil(shape)?.captionTop ?? 48 : tallHeader ? 42 : 20;
-  const lines = [
-    ...(node.stereotypes ?? (node.stereotype ? [node.stereotype] : [])).map(value => formatStereotypeLabel(value, delimiters)),
-    node.label ?? node.id,
-    ...node.constraints.map(value => `{${value}}`),
+  // PlantUML Deployment, “Declaring element”. The header and stereotype
+  // can sit inside or outside the stencil. Measure the selected typography
+  // with the same face used by drawing so either placement retains its fit.
+  // https://plantuml.com/deployment-diagram
+  const rows = (value: string, appearance?: TextStyle, italic?: boolean) => appearance
+    ? measureStyledCaption(value, 280, text, appearance, { underline: false, italic })
+    : measureCaptionRows(value, 280, text).map(row => ({ ...row, underline: false }));
+  const stereotypes = node.stereotypes ?? (node.stereotype ? [node.stereotype] : []);
+  const stereotypeText = typography?.['node-stereotype'];
+  const header = [
+    ...stereotypes.flatMap(value => rows(formatStereotypeLabel(value, delimiters), stereotypeText, stereotypeText?.italic ?? true)),
+    ...rows(node.label ?? node.id, typography?.['node-header']),
+    ...node.constraints.flatMap(value => rows(`{${value}}`)),
   ];
-  const header = lines.flatMap(value => measureCaptionRows(value, 280, text).map(row => ({ ...row, underline: false })));
   const headerWidth = Math.max(0, ...header.map(row => row.width ?? text.measure(row.text)));
   const headerHeight = header.reduce((height, row) => height + (row.height ?? LINE_HEIGHT), top + 12);
   const prose = node.descriptionSections && measureDescriptionProse(node.descriptionSections, text);
