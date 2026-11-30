@@ -39,6 +39,7 @@ import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, ty
 import { createSourceDecoder, SourceDecodingError, type SourceDecoder } from './source-decoding.js';
 import { createFileSourceCatalog } from './preprocess/catalog-files.js';
 import { extractLibrarySources } from './cli-source-library.js';
+import { obfuscate } from './obfuscation.js';
 import { sourceKeywords, sourceLanguage } from './source-language.js';
 
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
@@ -103,6 +104,7 @@ const usage = `Inkstick — declarative UML diagrams
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
+  inkstick obfuscate <file.json|file.ink|file.puml|-> [-o anonymous.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
     Use --json for structured source diagnostics from compile or render.
     Appearance for validate, compile and render: --theme NAME, --seed NUMBER, --dark-mode.
@@ -329,6 +331,10 @@ async function main(): Promise<void> {
     if (positionalOnly !== -1 && index >= positionalOnly) return [token];
     // PlantUML Standard Library documents both compatibility commands.
     // https://plantuml.com/stdlib
+    // PlantUML Command line, “Output format (choose one)” and “Available
+    // formats”. Both spellings select the canonical JSON conversion here.
+    // https://plantuml.com/command-line
+    if (token === '--obfuscate') return ['--format', 'obfuscate'];
     if (token === '-extractstdlib') return ['stdlib', '--extract-stdlib', 'stdlib'];
     return [token === '-stdlib' ? 'stdlib' : aliases.get(token) ?? token];
   });
@@ -460,7 +466,9 @@ async function main(): Promise<void> {
     },
   });
 
-  const [command, input] = positionals;
+  const [requestedCommand, input] = positionals;
+  const obfuscationAlias = requestedCommand === 'render' && values.format === 'obfuscate';
+  const command = obfuscationAlias ? 'obfuscate' : requestedCommand;
   if (values.help || command === undefined || command === 'help') {
     process.stdout.write(usage);
     return;
@@ -480,7 +488,7 @@ async function main(): Promise<void> {
     }
     return;
   }
-  if (values.charset !== undefined && !['preprocess', 'compile', 'validate', 'render', 'encode', 'stdlib'].includes(command))
+  if (values.charset !== undefined && !['preprocess', 'compile', 'validate', 'render', 'obfuscate', 'encode', 'stdlib'].includes(command))
     throw new DiagramError([{ severity: 'error', code: 'cli', path: '$',
       message: '--charset applies to source input: preprocess, compile, validate, render, encode and stdlib.' }]);
   const sourceDecoder = values.charset === undefined ? undefined : createSourceDecoder(values.charset);
@@ -553,7 +561,7 @@ async function main(): Promise<void> {
   }
   const runtimeFlags = ['time-zone', 'locale', 'now', 'random-seed', 'env', 'runtime-version'] as const;
   const runtimeFlag = runtimeFlags.find(flag => values[flag] !== undefined);
-  if (values.font && !['preprocess', 'compile', 'validate', 'render'].includes(command))
+  if (values.font && !['preprocess', 'compile', 'validate', 'render', 'obfuscate'].includes(command))
     throw new Error('--font applies to preprocess, compile, validate and render.');
   const catalogRoots = values['theme-path'] !== undefined || values['stdlib-path'] !== undefined;
   const sourceTheme = values['source-theme'];
@@ -562,7 +570,7 @@ async function main(): Promise<void> {
       message: '--source-theme needs one bounded theme name.' }]);
   const localPreprocess = catalogRoots || sourceTheme !== undefined || values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
     values.config !== undefined || values.font !== undefined || values.define !== undefined || runtimeFlag !== undefined;
-  if (localPreprocess && !['preprocess', 'compile', 'validate', 'render'].includes(command))
+  if (localPreprocess && !['preprocess', 'compile', 'validate', 'render', 'obfuscate'].includes(command))
     throw new Error(values.config ? '--config applies to preprocess, compile, validate and render.'
       : runtimeFlag ? '--' + runtimeFlag + ' applies to preprocess, compile, validate and render.'
         : sourceTheme !== undefined ? '--source-theme applies to text authoring commands.'
@@ -893,13 +901,13 @@ async function main(): Promise<void> {
     await writeOutput(JSON.stringify(schema, null, 2) + '\n', values.output, values.overwrite);
     return;
   }
-  if (!input || positionals.length !== 2 || !['compile', 'render', 'validate'].includes(command)) {
+  if (!input || positionals.length !== 2 || !['compile', 'render', 'validate', 'obfuscate'].includes(command)) {
     throw new Error('Use inkstick validate, compile or render with one input file. See --help.');
   }
   if (values.renderer !== undefined && values.renderer !== 'inkstick' && values.renderer !== 'excalidraw') {
     throw new Error(`Unknown renderer "${values.renderer}". Use inkstick or excalidraw.`);
   }
-  if (command !== 'render' && (values.format !== undefined || values.renderer !== undefined || values.scale !== undefined)) {
+  if (command !== 'render' && !obfuscationAlias && (values.format !== undefined || values.renderer !== undefined || values.scale !== undefined)) {
     throw new Error('The --format, --renderer and --scale flags apply to render.');
   }
 
@@ -940,10 +948,16 @@ async function main(): Promise<void> {
   // Plain compact input may refer to a local image without any
   // preprocessing directive. Use the same capture path as includes.
   const automatic = typeof source === 'string' &&
-    (overrideAppearance || localPreprocess || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
+    (command === 'obfuscate' || overrideAppearance || localPreprocess || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
     ? await validateAutomaticTextAsync(source, await authoringOptions(input), requestedPacket,
       overrideAppearance && (diagram => applyAppearance(diagram, overrideAppearance)))
     : undefined;
+  if (command === 'obfuscate') {
+    if (automatic && !automatic.ok) throw new DiagramError(automatic.diagnostics);
+    const model = automatic ? automatic.collection ? automatic.documentSet : automatic.diagram : source;
+    await writeOutput(JSON.stringify(obfuscate(model), null, 2) + '\n', values.output, values.overwrite);
+    return;
+  }
   writeSourceLogs(automatic?.logs, values.verbose ?? false);
   const authoredCollection = requestedCollection || automatic?.collection === true;
   const initial = automatic ?? (command === 'render' && (isSvgExportFormat(format) || terminal) && !authoredCollection

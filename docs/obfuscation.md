@@ -21,3 +21,16 @@ node examples/obfuscate-canonical.mjs --svg > anonymous.svg
 ```
 
 [Runnable SDK example](../examples/obfuscate-canonical.mjs)
+
+## Write an obfuscated model from the CLI
+
+```sh
+node dist/cli.js obfuscate examples/anonymous-dispatch.ink -o anonymous.json
+node dist/cli.js render anonymous.json --renderer excalidraw --metadata -o anonymous.svg
+```
+
+`render --obfuscate` and `render --format obfuscate` also write canonical
+JSON. Source options apply before conversion. When validation fails, the
+diagnostics keep the original file and line.
+
+[Runnable source example](../examples/anonymous-dispatch.ink) · [PlantUML Command line](https://plantuml.com/command-line)
