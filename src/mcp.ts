@@ -1,3 +1,4 @@
+import { mcpLayoutTraces } from './mcp-layout-traces.js';
 import { graphvizProcessOptions, type GraphvizProcessOptions } from './render/graphviz-process.js';
 import type { SmetanaOptions } from './render/smetana-runtime.js';
 import { getNativeProfileCapabilities } from './semantic/profile-capabilities.js';
@@ -560,6 +561,8 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       if (hasAutomaticVisualPages(result.diagram, format))
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, false, sourceDiagnostics, logs);
       const image = await render(result.diagram, { renderer, metadata, smetana, graphviz });
+      const traces = mcpLayoutTraces();
+      const layoutTrace = traces.reference(image.layoutTrace);
       const encoded = await encodeSvgExport(image.svg, format, scale);
       if ((format === 'map' || isPrintExportFormat(format)) && visualArtifactBytes(encoded) > maxMcpVisualBytes)
         throw new RangeError('MCP map and print resources are limited to 64 million bytes. Select a smaller page.');
@@ -570,6 +573,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         width: encoded.width, height: encoded.height, format, renderer,
         scale: format === 'png' || format === 'map' ? scale : 1, diagnostics: [...result.diagnostics, ...image.diagnostics],
         model: result.diagram, document: image.document, ...(image.export && { export: image.export }),
+        ...(layoutTrace && {layoutTrace}),
         ...(encoded.imageMap && { imageMap: encoded.imageMap }),
         ...(encoded.vdx && { vdx: encoded.vdx }),
         ...(encoded.latex && { latex: encoded.latex }),
@@ -584,8 +588,8 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       const artifact = format === 'png'
         ? { type: 'image' as const, mimeType: encoded.mimeType, data: blob }
         : { type: 'resource' as const, resource: { uri, mimeType: encoded.mimeType, blob } };
-      return { content: [...sourceLogContent(logs), summary, artifact, ...visualAssetResources(uri, encoded.assets)],
-        structuredContent: { ...data, ...receipts } };
+      return { content: [...sourceLogContent(logs), summary, artifact, ...visualAssetResources(uri, encoded.assets), ...traces.resources],
+        structuredContent: { ...data, ...receipts, ...traces.fields() } };
     } catch (error) {
       const diagnostics: Diagnostic[] = error instanceof DiagramError ? error.diagnostics :
         error instanceof ArchiveError ? [archiveBundleDiagnostic(error)] : [{

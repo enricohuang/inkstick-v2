@@ -45,3 +45,11 @@ With SVG sent to stdout, the trace goes in `inkstick.trace/` in the
 working directory. `-Psvek_trace=on` supplies the source pragma through
 the CLI. Tracing measures the scene even if `--skip-fresh` is supplied.
 Selected pages reuse the whole-scene layout trace.
+
+## Read artifacts from MCP
+
+Pass the same canonical option or compact pragma to `inkstick_render`.
+Read `layoutTraces` in the structured result, then resolve each manifest
+entry against its `baseUri` in the resource list. The `layoutTrace`
+field on an output identifies its manifest. Several pages of one view
+can reference the same trace.

@@ -1,3 +1,4 @@
+import { mcpLayoutTraces } from './mcp-layout-traces.js';
 import { visualArtifactBytes, visualAssetResources } from './mcp-visual-assets.js';
 import { sourceLogContent } from './mcp-source-logs.js';
 import type { Diagnostic, SourceLog } from './diagnostics.js';
@@ -144,6 +145,7 @@ export async function renderMcpDocumentSet(
   let rasterPixels = 0;
   let visualBytes = 0;
   const encoded = [];
+  const traces = mcpLayoutTraces();
   for (const row of selected) {
     const output = await encodeSvgExport(row.svg, format, scale);
     if (format === 'png') {
@@ -153,8 +155,9 @@ export async function renderMcpDocumentSet(
     if ((format === 'map' || format === 'excalidraw' || isPrintExportFormat(format)) &&
       (visualBytes += visualArtifactBytes(output)) > maxMcpVisualBytes)
       throw new RangeError(`MCP ${format === 'excalidraw' ? 'scene' : 'map and print'} batches are limited to 64 million bytes. Select fewer pages/documents.`);
+    const layoutTrace = traces.reference(row.layoutTrace);
     encoded.push({
-      ...output, artifact: row.artifact, sourceDocument: row.sourceDocument,
+      ...output, ...(layoutTrace && {layoutTrace}), artifact: row.artifact, sourceDocument: row.sourceDocument,
       renderer: row.renderer, document: row.document, diagnostics: row.diagnostics, ...('export' in row && row.export && { export: row.export }),
       ...('page' in row && { page: row.page, ...(row.sourceExport && { sourceExport: row.sourceExport }) }),
       ...(row.pageExports && { pageExports: row.pageExports }),
@@ -167,6 +170,7 @@ export async function renderMcpDocumentSet(
     model: authoredCollection ? model : model.documents[0]!.diagram, diagnostics,
     ...(!authoredCollection && {
       width: encoded[0]!.width, height: encoded[0]!.height, pageCount: encoded[0]!.artifact.count,
+      ...(encoded[0]!.layoutTrace && {layoutTrace:encoded[0]!.layoutTrace}),
       ...(encoded[0]!.pageExports && { pageExports: encoded[0]!.pageExports }),
       ...(format === 'map' || format === 'excalidraw' || isPrintExportFormat(format) ? {
         ...(encoded[0]!.imageMap && { imageMap: encoded[0]!.imageMap }),
@@ -184,7 +188,7 @@ export async function renderMcpDocumentSet(
       { documentCount: model.documents.length }),
   };
   return {
-    structuredContent: { ...result, ...receipts },
+    structuredContent: { ...result, ...receipts, ...traces.fields() },
     content: [
       ...sourceLogContent(logs),
       { type: 'text' as const, text: JSON.stringify({ format, outputCount: encoded.length, diagnostics }) },
@@ -196,6 +200,7 @@ export async function renderMcpDocumentSet(
         return [{ type: 'resource' as const, resource: { uri, mimeType: row.mimeType, blob: bytes.toString('base64') } },
           ...visualAssetResources(uri, row.assets)];
       }),
+      ...traces.resources,
     ],
   };
 }
