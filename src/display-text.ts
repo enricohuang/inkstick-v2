@@ -6,6 +6,7 @@ import { fontReferences } from './fonts.js';
 import { spriteFootprint } from './sprites.js';
 import { imageFootprint, InlineImageError, type ImageReference } from './images.js';
 import { getOpenIconic, iconFootprint } from './open-iconic.js';
+import { emojiCode, emojiFootprint } from './emoji.js';
 import type { SourceMap } from './text-source.js';
 
 interface Caption { text: string; path: string; keys: readonly string[]; format?: TextFormat }
@@ -125,6 +126,20 @@ export function diagramImageUses(input: unknown, options: { richOnly?: boolean }
   return uses;
 }
 
+/** Derived credit follows the visible artwork in parsed caption spans.
+ * Literal source fields and code fences carry their own characters. */
+export function diagramUsesEmoji(diagram: Diagram): boolean {
+  const names = fontReferences(diagram.fonts, diagram.fontAliases);
+  const knownFont = (name: string) => names.has(name.toLowerCase());
+  for (const { text, path, format } of diagramDisplayCaptions(diagram)) {
+    if (format !== 'creole' || !/<(?:#\w+)?:/.test(text)) continue;
+    for (const { emoji } of captionRuns(readCaption(text, path.endsWith('.format'), knownFont))) {
+      if (emoji && emojiCode(emoji.name)) return true;
+    }
+  }
+  return false;
+}
+
 function captionImageDiagnostic(diagram: Diagram, path: string, reference: NonNullable<RichRun['image']>,
   textLocation: ReturnType<typeof captionLocation>): Diagnostic | undefined {
   const image = diagram.images && Object.hasOwn(diagram.images, reference.source) ? diagram.images[reference.source] : undefined;
@@ -185,6 +200,25 @@ export function richDisplayDiagnostics(diagram: Diagram): Diagnostic[] {
       // empty ink. Report its display span while preserving the caption.
       // https://plantuml.com/sprite
       for (const run of captionRuns(caption)) {
+        if (run.emoji) {
+          const { name, invalidColor } = run.emoji;
+          const textLocation = at(run.offset!);
+          if (!emojiCode(name)) {
+            result.push({ severity: 'warning', code: 'rich-emoji-missing', path, textLocation,
+              message: `Emoji "${name}" is not in the pinned catalog; its ¿name? placeholder is displayed.`,
+              hint: 'Use a name or code from emojiNames, emojiCatalog or notation discovery.' });
+          } else try {
+            emojiFootprint(run.style.size ?? 17);
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+            result.push({ severity: 'error', code: 'rich-text-unsupported', path, textLocation, message: error.message,
+              hint: 'Reduce emoji text size; the measured footprint limit is 8192 logical pixels per side.' });
+          }
+          if (invalidColor) result.push({ severity: 'warning', code: 'rich-emoji-color-noop', path, textLocation,
+            message: `Emoji color "${invalidColor}" is unknown; the original artwork colors are retained.`,
+            hint: 'Use #0 for grayscale, a CSS color name, or RGB hex. Native emoji tints ignore alpha.' });
+          continue;
+        }
         if (run.icon) {
           const textLocation = at(run.offset!);
           if (!getOpenIconic(run.icon.name)) {

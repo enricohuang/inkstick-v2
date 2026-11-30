@@ -10,9 +10,12 @@ import { cjkFontForGrapheme } from './cjk-fonts.js';
 import { spriteFootprint, type Sprite } from '../sprites.js';
 import { imageFootprint, type InlineImage } from '../images.js';
 import { getOpenIconic, iconFootprint } from '../open-iconic.js';
+import type { SvgSprite } from '../svg-sprites.js';
+import { emojiCode, emojiFootprint, getEmoji } from '../emoji.js';
 
 type GraphicBox = { height: number } & (
   { kind: 'sprite' | 'icon'; asset: Sprite; name: string; tint?: string } |
+  { kind: 'emoji'; asset: Readonly<SvgSprite>; name: string; code: string } |
   { kind: 'image'; asset: InlineImage; source: string }
 );
 
@@ -97,8 +100,12 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
   for (const raw of runs) {
     const captured = raw.image && base.images && Object.hasOwn(base.images, raw.image.source)
       ? base.images[raw.image.source] : undefined;
+    const emoji = raw.emoji && getEmoji(raw.emoji.name);
     let run = raw;
-    if (raw.image && !captured) {
+    if (raw.emoji && !emoji) {
+      const { emoji: _missing, ...fallback } = raw;
+      run = fallback;
+    } else if (raw.image && !captured) {
       const { image, ...fallback } = raw;
       const label = /^https?:\/\//i.test(image.source) ? `(Cannot decode: ${image.source})` : '(Cannot decode)';
       const { href, tooltip } = raw.style;
@@ -114,7 +121,11 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     if (isGraphicRun(run)) {
       let graphic: GraphicBox | undefined;
       let width = 0;
-      if (run.icon) {
+      if (run.emoji && emoji) {
+        const box = emojiFootprint(style.size ?? size);
+        width = box.width;
+        graphic = { kind: 'emoji', asset: emoji, name: run.emoji.name, code: emojiCode(run.emoji.name)!, height: box.height };
+      } else if (run.icon) {
         const asset = getOpenIconic(run.icon.name);
         if (asset) {
           const box = iconFootprint(run.icon, style.size ?? size);

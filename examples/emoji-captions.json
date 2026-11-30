@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Dispatch confirmations",
+  "textFormat": "creole",
+  "footer": { "text": "Warehouse operations", "alignment": "left" },
+  "participants": [
+    { "id": "Dock", "label": "Loading dock" },
+    { "id": "Gate", "label": "Release desk" }
+  ],
+  "events": [
+    { "type": "message", "from": "Dock", "to": "Gate", "label": "Ready <:package:>" },
+    { "type": "message", "from": "Gate", "to": "Dock", "label": "[[https://example.org/dispatch{Dispatch checklist} Confirmed <:smile:>]]" },
+    { "type": "message", "from": "Dock", "to": "Gate", "label": "Acknowledged <:1f604:>" }
+  ]
+}

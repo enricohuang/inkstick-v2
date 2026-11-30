@@ -1,4 +1,6 @@
 import { parseRichText } from '../rich-text.js';
+import { diagramUsesEmoji } from '../display-text.js';
+import { emojiAttributionText } from '../emoji-license.js';
 import type { Diagram, DocumentText, FrameStyle, Insets, TextFormat } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import { boxInsets, orderedDiagramRules, resolvePageStyle } from './page-style.js';
@@ -137,6 +139,11 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
     parseRichText(title.text).runs.some(({ style }) => style.href !== undefined || style.tooltip !== undefined);
   const titleBox = linkedTitle ? measureDocumentBox('title', title, text) : intoBox('title', title);
   const footerBox = intoBox('footer', footer);
+  // Artwork credit sits after any authored footer and participates in
+  // the same measured viewport and link rendering as other document text.
+  const emojiCredit = diagramUsesEmoji(diagram) ? measureDocumentBox('footer', {
+    text: emojiAttributionText, textFormat: 'creole', alignment: 'center', style: { text: { size: 10, font: 'mono' } },
+  }, text) : undefined;
   const caption = measureDocumentBox('caption', resolveDocumentText(rules, 'caption', diagram.caption), text);
   const legend = measureDocumentBox('legend', resolveDocumentText(rules, 'legend', diagram.legend), text);
   // An index can select a notice's presentation. It is independent of
@@ -144,7 +151,7 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const notices = (diagram.notices ?? []).map((notice, index) => ({
     ...measureDocumentBox('notice', resolveDocumentText(rules, 'notice', notice, `notice-${index}`), text)!, index,
   }));
-  const measured = [headerBox, titleBox, footerBox, caption, legend, ...notices].filter(block => block !== undefined);
+  const measured = [headerBox, titleBox, footerBox, caption, legend, emojiCredit, ...notices].filter(block => block !== undefined);
   const outer = measured.length ? 32 : 0;
   const gap = measured.length ? 16 : 0;
   const headers: (Pick<DocumentText, 'text' | 'textFormat'> | undefined)[] = [
@@ -199,6 +206,7 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const below = [
     topLegend ? undefined : positionBox(legend), positionBox(caption),
     footerBox ? positionBox(footerBox) : margin('footer', footer),
+    positionBox(emojiCredit),
   ].filter(block => block !== undefined);
   const blocks: TextBlock[] = [];
   let y = outer;

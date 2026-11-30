@@ -2,6 +2,7 @@ import { resolveHyperlinkTarget } from '../hyperlinks.js';
 import type { HyperlinkOptions } from '../model.js';
 import type { Sprite } from '../sprites.js';
 import type { InlineImage } from '../images.js';
+import type { SvgSprite } from '../svg-sprites.js';
 import type { RichLayout } from './rich-layout.js';
 import { escapeXml, type TextMetrics } from './text.js';
 
@@ -16,6 +17,7 @@ interface CaptionPaint {
   requiredUnderline?: boolean;
   sprite?(name: string, resource: Sprite, color: string, tint?: string): string;
   image?(source: string, resource: InlineImage): string;
+  emoji?(code: string, resource: Readonly<SvgSprite>): string;
 }
 
 function inlineOwnership(content: string, href: string | undefined, title: string | undefined, target?: string): string {
@@ -84,10 +86,12 @@ export function richSvg(
         const clearance = graphic.kind === 'icon' ? 2 : 0;
         const id = width <= clearance || height <= clearance ? undefined : graphic.kind === 'image'
           ? paint.image?.(graphic.source, graphic.asset)
+          : graphic.kind === 'emoji' ? paint.emoji?.(graphic.code, graphic.asset)
           : paint.sprite?.(graphic.kind === 'icon' ? `openiconic:${graphic.name}` : graphic.name, graphic.asset,
             graphic.tint ?? color, graphic.tint);
         if (id) {
           const identity = graphic.kind === 'image' ? `data-image="${escapeXml(graphic.source)}"`
+            : graphic.kind === 'emoji' ? `data-emoji="${escapeXml(graphic.name)}" data-emoji-code="${graphic.code}"`
             : `data-${graphic.kind}="${escapeXml(graphic.name)}" x="0" y="0"`;
           const transform = `translate(${px} ${py}) scale(${(width - clearance) / asset.width} ${(height - clearance) / asset.height})`;
           const fill = style.background

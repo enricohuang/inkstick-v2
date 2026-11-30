@@ -259,6 +259,13 @@ a tint. Use `emojiFootprint(size)` to measure the requested caption slot.
 Run `node examples/emoji-reference.mjs`.
 [Emoji reference example](../examples/emoji-reference.mjs) · [PlantUML Creole, Emoji](https://plantuml.com/creole)
 
+In a Creole caption, `<:smile:>` and `<:1f604:>` use the same artwork.
+Emoji runs reserve a square inside the line and can carry caption links.
+SVG drawings with emoji add visible linked credit and include the artwork
+license even when editable source metadata is disabled.
+Run `npm run examples -- emoji-captions`.
+[Dispatch emoji captions](../examples/emoji-captions.json) · [Emoji notices](../THIRD_PARTY_NOTICES.md#twemoji-artwork-and-gemoji-metadata)
+
 ## Render marked captions
 
 ```sh

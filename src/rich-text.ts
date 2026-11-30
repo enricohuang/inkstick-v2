@@ -3,6 +3,7 @@ import { HyperlinkError, parseInlineLink } from './hyperlinks.js';
 import { spriteReference, type SpriteReference } from './sprites.js';
 import { imageReference, InlineImageError, type ImageReference } from './images.js';
 import { iconReference, type IconReference } from './open-iconic.js';
+import { emojiCode, emojiReference, type EmojiReference } from './emoji.js';
 
 export interface RichStyle {
   weight?: number;
@@ -29,10 +30,12 @@ export interface RichRun {
   sprite?: SpriteReference;
   image?: ImageReference;
   icon?: IconReference;
+  emoji?: EmojiReference;
   offset?: number;
 }
 export interface RichText { runs: RichRun[]; marked: boolean }
-export const isGraphicRun = (run: RichRun): boolean => run.sprite !== undefined || run.image !== undefined || run.icon !== undefined;
+export const isGraphicRun = (run: RichRun): boolean =>
+  run.sprite !== undefined || run.image !== undefined || run.icon !== undefined || run.emoji !== undefined;
 
 export class RichTextError extends Error {
   constructor(message: string, readonly offset: number, readonly hint: string, readonly unsupported = true) {
@@ -254,7 +257,7 @@ export function parseRichText(source: string, context: RichTextContext = createR
       else {
         const label = link.label || href || '';
         const linkedStyle = { ...style, ...(href && { href, underline: true }), ...(tooltip !== undefined && { tooltip }) };
-        if (/<(?:img[:\s]|(?:#[^$<>]+)?\$|(?:#[^&<>]+)?&)/.test(label)) {
+        if (/<(?:img[:\s]|(?:#[^$<>]+)?\$|(?:#[^&<>]+)?&|(?:#\w+)?:)/.test(label)) {
           // PlantUML Hyperlinks “Format definition” permits a text label.
           // Graphic runs inside it carry that link. Translate their local
           // offsets back to the full authored caption before replay.
@@ -348,6 +351,16 @@ export function parseRichText(source: string, context: RichTextContext = createR
           index = end + 1;
           continue;
         }
+        if (body.startsWith(':') || (body.startsWith('#') && body.endsWith(':'))) {
+          const emoji = emojiReference(body);
+          if (emoji) {
+            const text = emojiCode(emoji.name) ? '' : `¿${emoji.name}?`;
+            runs.push({ text, style: { ...style }, emoji, offset: index });
+            marked = true;
+          } else append(source.slice(index, end + 1));
+          index = end + 1;
+          continue;
+        }
         const tag = body.startsWith('/') ? undefined : legacyStyle(body, index, context.knownFont);
         if (tag) {
           if (tag.name === 'font' && tag.style.font) context.fontReference?.(tag.style.font, index);
@@ -414,7 +427,7 @@ export function escapeRichLiteral(value: string): string {
  * time. Escape literal markers so a cut or decoded entity cannot open a
  * fresh formatting span at the beginning of a continuation. */
 export function serializeRichRuns(runs: readonly RichRun[]): string {
-  return runs.map(({ text, style, sprite, image, icon }) => {
+  return runs.map(({ text, style, sprite, image, icon, emoji }) => {
     const tags: [string, string][] = [];
     const add = (tag: string, argument?: string) => tags.push([argument === undefined ? '<' + tag + '>' : '<' + tag + ':' + argument + '>',
       '</' + tag + '>']);
@@ -435,6 +448,10 @@ export function serializeRichRuns(runs: readonly RichRun[]): string {
     let glyph: string | undefined;
     if (sprite) glyph = `<$${sprite.name}{scale=${sprite.scale}${sprite.color ? ',color=' + sprite.color : ''}}>`;
     else if (icon) glyph = `<&${icon.name}{scale=${icon.scale}${icon.color ? ',color=' + icon.color : ''}}>`;
+    else if (emoji) {
+      const tint = emoji.grayscale ? '#0' : emoji.color ?? (emoji.invalidColor ? '#' + emoji.invalidColor : '');
+      glyph = `<${tint}:${emoji.name}:>`;
+    }
     else if (image) {
       const source = /\s/.test(image.source) ? `"${image.source}"` : image.source;
       glyph = `<img:${source}{scale=${image.scale}}>`;
