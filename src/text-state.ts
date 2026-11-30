@@ -105,6 +105,24 @@ export function anonymousStateVertex(token: string, end: 'from' | 'to'):
   }
 }
 
+/** PlantUML State, “Change head or tail of arrow line”, puts x and o
+ * outside the directed shaft. The State lexer retains o as an alias
+ * when it begins the target token.
+ * https://plantuml.com/state-diagram */
+export function stateTransitionAdornments(token: string): {
+  arrow: string; shaftOffset: number; decorations: Pick<DiagramEdge, 'sourceDecoration' | 'targetDecoration'>;
+} | undefined {
+  const shaftOffset = Number(token.startsWith('x-'));
+  const circle = token.endsWith('>o');
+  if ((!shaftOffset && !circle) || token[shaftOffset] !== '-') return;
+  const arrow = token.slice(shaftOffset, circle ? -1 : undefined);
+  if (!arrow.endsWith('>')) return;
+  return { arrow, shaftOffset, decorations: {
+    ...(shaftOffset > 0 && { sourceDecoration: 'circled-cross' }),
+    ...(circle && { targetDecoration: 'circle' }),
+  } };
+}
+
 export type QualifiedStateHistory = { owner: string; depth: 'shallow' | 'deep'; offset: number };
 
 export function qualifiedStateHistory(token: string): QualifiedStateHistory | undefined {

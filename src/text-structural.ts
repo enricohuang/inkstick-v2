@@ -38,7 +38,7 @@ import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from
 import { boxedClassifierKinds, containerKinds, isStateFrame, umlPortOwners } from './registry.js';
 import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
 import { anonymousStateVertex, applyStateDisplayDeclarations, namedStateMarker, orderStateNodes, qualifiedStateHistory, stateDisplayMarker, stateTransition,
-  useNamedStateHistory, type QualifiedStateHistory, type StateDisplayDeclaration } from './text-state.js';
+  stateTransitionAdornments, useNamedStateHistory, type QualifiedStateHistory, type StateDisplayDeclaration } from './text-state.js';
 import { applySourceStatePaint, statePaintTokens } from './text-state-paint.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
@@ -121,8 +121,12 @@ const extendedRelationship = new RegExp(
 // to a State name. Keep it inside the endpoint span for diagnostics.
 // https://plantuml.com/state-diagram
 const stateHistoryEnd = String.raw`(?:(?:${extendedEndpoint})\[H\*?\]|${extendedEndpoint})`;
-const stateHistoryRelationship = new RegExp(
-  `^(?<left>${stateHistoryEnd})\\s*(?<arrow>${relationshipArrow})\\s*(?<right>${stateHistoryEnd})${relationshipTail}`, 'diu',
+// A target decoration needs a following operand separated by whitespace.
+const stateArrowPaint = String.raw`\[[^\[\]]*\]`;
+const stateShaft = `-+(?:(?:[a-z]+(?:${stateArrowPaint})?|${stateArrowPaint}[a-z]+)-+|${stateArrowPaint}-*)?>`;
+const stateDecoratedShaft = `(?:x${stateShaft}(?:o(?=\\s))?|${stateShaft}o(?=\\s))`;
+const stateRelationship = new RegExp(
+  `^(?<left>${stateHistoryEnd})\\s*(?<arrow>${stateDecoratedShaft}|${relationshipArrow})\\s*(?<right>${stateHistoryEnd})${relationshipTail}`, 'diu',
 );
 const bareQualifiedEndpoint = `(?:${qualifiedNamespaceEndpoint}|${identifier})`;
 // PlantUML Class “Changing arrows orientation” admits direction words
@@ -180,9 +184,13 @@ function configuredNamespaceConnection(separator: string): ConfiguredNamespaceCo
 function structuralRelationship(
   value: string, extendedNames = false, configured?: ConfiguredNamespaceConnection, stateSource = false,
 ): RegExpExecArray | null {
-  if (stateSource && /\[h\*?\]/i.test(value)) {
-    const history = stateHistoryRelationship.exec(value);
-    if (history && (qualifiedStateHistory(history.groups!.left!) || qualifiedStateHistory(history.groups!.right!))) return history;
+  if (stateSource && /\[h\*?\]|x-|>o/i.test(value)) {
+    const state = stateRelationship.exec(value);
+    if (state) {
+      const { left, arrow, right } = state.groups!;
+      const adjacentTarget = arrow!.endsWith('>') && /^o/i.test(right!) && state.indices!.groups!.arrow![1] === state.indices!.groups!.right![0];
+      if (adjacentTarget || stateTransitionAdornments(arrow!) || qualifiedStateHistory(left!) || qualifiedStateHistory(right!)) return state;
+    }
   }
   const scoped = configured?.relationship.exec(value);
   if (scoped?.groups && [scoped.groups.left!, scoped.groups.right!].some(end => configured!.syntax.token.test(end))) return scoped;
@@ -2396,11 +2404,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const leftHistory = type === 'state' ? qualifiedStateHistory(fields.left!) : undefined;
       const rightHistory = type === 'state' ? qualifiedStateHistory(fields.right!) : undefined;
       const leftName = leftHistory?.owner ?? fields.left!;
-      const rawArrow = fields.arrow!;
+      const stateEnds = type === 'state' ? stateTransitionAdornments(fields.arrow!) : undefined;
+      const rawArrow = stateEnds?.arrow ?? fields.arrow!;
       const arrowOptions = readGraphArrowOptions(rawArrow, descriptionReader);
       const firstArrowColumn = location.column + columns.arrow![0];
+      const shaftColumn = firstArrowColumn + (stateEnds?.shaftOffset ?? 0);
       if (arrowOptions && 'code' in arrowOptions) return fail(arrowOptions.message, arrowOptions.hint, {
-        code: arrowOptions.code, location: { ...location, column: firstArrowColumn + arrowOptions.offset },
+        code: arrowOptions.code, location: { ...location, column: shaftColumn + arrowOptions.offset },
       });
       const arrow = arrowOptions?.shape ?? rawArrow;
       const paintOpening = rawArrow.indexOf('[');
@@ -2409,7 +2419,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // authored arrow after removing the paint for shape classification.
       // https://plantuml.com/state-diagram
       const sourceInArrow = (offset: number) => ({
-        ...location, column: firstArrowColumn + offset + (paintOpening >= 0 && paintOpening <= offset ? rawArrow.length - arrow.length : 0),
+        ...location, column: shaftColumn + offset + (paintOpening >= 0 && paintOpening <= offset ? rawArrow.length - arrow.length : 0),
       });
       const paintColumn = columns.paint?.[0];
       const paintAt = paintColumn === undefined ? undefined : { ...location, column: location.column + paintColumn };
@@ -2665,7 +2675,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const edge: DiagramEdge = {
         from: reverse ? right : left,
         to: reverse ? left : right,
-        kind, ...(label !== undefined && { label }),
+        kind, ...stateEnds?.decorations, ...(label !== undefined && { label }),
         ...((line || arrowOptions || (suffixPaint && Object.keys(suffixPaint.style).length)) &&
           { style: { ...(line && { line }), ...shaftPaint, ...suffixPaint?.style } }), ...transition,
         ...(labelDirection && { labelDirection }),
@@ -2702,6 +2712,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edges.push(edge);
       sourceMap[key] = location;
       sourceMap[key + '.kind'] = packageView ? arrowLocation : location;
+      if (edge.sourceDecoration) sourceMap[key + '.sourceDecoration'] = arrowLocation;
+      if (edge.targetDecoration) sourceMap[key + '.targetDecoration'] = arrowLocation;
       if (navigation) sourceMap[key + '.navigation'] = arrowLocation;
       if (relation.endNotation) sourceMap[key + '.endNotation'] = arrowLocation;
       if (relation.interfaces) sourceMap[key + '.interfaces'] = arrowLocation;
@@ -2717,7 +2729,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         sourceMap[key + '.style'] = arrowLocation;
         if (line) sourceMap[key + '.style.line'] = arrowLocation;
         for (const [field, offset] of Object.entries(arrowOptions.offsets))
-          sourceMap[key + '.style.' + field] = { ...location, column: firstArrowColumn + offset };
+          sourceMap[key + '.style.' + field] = { ...location, column: shaftColumn + offset };
       }
       if (suffixPaint && paintAt && Object.keys(suffixPaint.style).length) {
         sourceMap[key + '.style'] = paintAt;
