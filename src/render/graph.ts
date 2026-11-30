@@ -52,6 +52,8 @@ import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } f
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
 import { balanceInterfaceCaption, drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { compactShadowExtent } from './compact-shadow.js';
+import { boxCorners, hasBoxCorners } from './corners.js';
+import { applyClassifierCorners, classifierCornerInset, fitClassifierCornerReceptions } from './classifier-corners.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import type { FrameSwatch } from './document-frame.js';
 import { baseAppearance, themedClassifierSwatch } from './base-appearance.js';
@@ -109,6 +111,7 @@ export interface PlacedNode {
   height: number;
   header: (StyledCaptionRow & { underline: boolean })[];
   headerHeight: number;
+  cornerInset?: number;
   spot?: Spot;
   spotMetrics?: SpotMetrics;
   descriptionTop?: number;
@@ -438,6 +441,8 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const widthRules = diagramRules.filter(rule=>'minimumWidth' in rule.style && rule.style.minimumWidth!==undefined && ['node','element'].includes(rule.selector.target));
   const widthEnvironment = widthRules.length ? { ...diagram,styleRules:widthRules } : undefined;
   const inlineWidths = widthRules.length ? new Map(authored.nodes.map(node=>[node.id,node.style?.minimumWidth])) : undefined;
+  const cornerRules = diagramRules.filter(({ selector, style }) =>
+    (selector.target === 'node' || selector.target === 'element') && hasBoxCorners(style));
   const measureNode = (node: DiagramNode) => {
     if (flow.anchors.has(node.id)) return { node, width: 2, height: 2, headerHeight: 0, header: [], compartments: [] };
     if (widthEnvironment) {
@@ -448,8 +453,16 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
         inline === undefined ? undefined : {minimumWidth:inline});
       if (style?.minimumWidth !== undefined) node = {...node,style:{...node.style,minimumWidth:style.minimumWidth}};
     }
+    node = applyClassifierCorners(node, cornerRules);
     const measured = measureIntrinsic(node);
     const box = diagram.layoutOptions?.balanceInterfaceLabels ? balanceInterfaceCaption(measured) : measured;
+    const cornerInset = text.terminal ? 0 : classifierCornerInset(node, box);
+    if (cornerInset) {
+      box.width += 2 * cornerInset;
+      box.height += 2 * cornerInset;
+      box.headerHeight += cornerInset;
+      box.cornerInset = cornerInset;
+    }
     // PlantUML “Layout Engines and Options”, minClassWidth. The minimum
     // reserves the body before routing. A template signature retains its
     // independent overhang and the measured caption keeps its font size.
@@ -753,6 +766,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   fitWorkflowEnds(nodes, edges);
   fitAssociationHubs(nodes, edges);
   fitTemplateEnds(nodes, edges);
+  if (!text.terminal) fitClassifierCornerReceptions(nodes, edges);
   if (associationClassLinks.length) {
     const nodesById = new Map(nodes.map(node => [node.node.id, node]));
     for (const attachment of associationClassLinks) {
@@ -1120,26 +1134,30 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
     else {
       const body = classifierBody(node);
       const paint = node.node.style;
+      const corners = node.cornerInset ? boxCorners(body, paint) : undefined;
       // SVG 2 §§13.4–13.5 separate the node's background from the
       // outline and the dividers drawn at the measured table positions.
       // https://www.w3.org/TR/SVG2/painting.html
       canvas.rectangle(node.x, body.y, body.width, body.height, node.node.id, false,
-        colors || paint?.background !== undefined || paint?.fill !== undefined || paint?.color !== undefined ? paint : undefined, colors);
+        colors || paint?.background !== undefined || paint?.fill !== undefined || paint?.color !== undefined ? paint : undefined,
+        colors, corners);
     }
     const bodyWidth = classifierBody(node).width;
-    let headerTop = node.y + (node.template?.height ?? 0) + (database ? 32 : 11);
+    const inset = node.cornerInset ?? 0;
+    let headerTop = node.y + (node.template?.height ?? 0) + (database ? 32 : 11) + inset;
     const { spot, spotMetrics: metrics } = node;
     const headingLeft = node.x + (metrics?.reserve ?? 0);
     if (spot && metrics) {
       const captionHeight = node.header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
-      const x = node.x + 15 + metrics.width / 2;
+      const x = node.x + 15 + metrics.width / 2 + inset;
       const y = headerTop + Math.max(captionHeight, metrics.height) / 2;
       canvas.group(`data-classifier-spot="${escapeXml(node.node.id)}" data-spot-label="${escapeXml(spot.label)}"`, () =>
         drawSpot(canvas, spot, node.node.spotStyle, metrics, x, y, node.node.id + ':spot'));
     }
     for (const row of node.header) {
       const { text, underline, italic, structured } = row;
-      if (row.appearance) drawStyledCaption(canvas, row, headingLeft + 20, node.x + bodyWidth - 20, headerTop, 'center', node.node.style?.background);
+      if (row.appearance) drawStyledCaption(canvas, row, headingLeft + 20 + inset, node.x + bodyWidth - 20 - inset,
+        headerTop, 'center', node.node.style?.background);
       else canvas.text(text, (headingLeft + node.x + bodyWidth) / 2, headerTop, undefined, 'center', { italic, underline, structured });
       headerTop += row.height ?? LINE_HEIGHT;
     }
@@ -1175,7 +1193,7 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
             // scope and inline spans keep their independent anchors.
             // https://plantuml.com/link
             canvas.link(row.link, () => drawStyledCaption(canvas, row,
-              node.x + 20 + row.leadingWidth, node.x + bodyWidth - 20, top, 'left', node.node.style?.background));
+              node.x + 20 + row.leadingWidth + inset, node.x + bodyWidth - 20 - inset, top, 'left', node.node.style?.background));
           });
           top += row.height ?? LINE_HEIGHT;
         }
@@ -1198,7 +1216,8 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
           }
           let top = y + 6;
           for (const row of title) {
-            drawStyledCaption(canvas, row, node.x + 20, node.x + bodyWidth - 20, top, 'center', node.node.style?.background);
+            drawStyledCaption(canvas, row, node.x + 20 + inset, node.x + bodyWidth - 20 - inset,
+              top, 'center', node.node.style?.background);
             top += row.height ?? LINE_HEIGHT;
           }
           drawRows();

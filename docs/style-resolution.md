@@ -42,3 +42,6 @@ node examples/project-styles.mjs --svg > dispatch.svg
 ```
 
 [Runnable projection](../examples/project-styles.mjs)
+
+See [classifier corners](classifier-corners.md) for shape-only style
+rules and inline overrides.

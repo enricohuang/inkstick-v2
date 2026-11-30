@@ -330,6 +330,14 @@
                     "type": "number",
                     "minimum": 0
                   },
+                  "cornerRadius": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "cornerCut": {
+                    "type": "number",
+                    "minimum": 0
+                  },
                   "color": {
                     "anyOf": [
                       {
@@ -5063,6 +5071,14 @@
           "type": "number",
           "minimum": 0
         },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cornerCut": {
+          "type": "number",
+          "minimum": 0
+        },
         "minimumWidth": {
           "type": "number",
           "minimum": 0
@@ -7940,6 +7956,14 @@
                   "type": "number",
                   "minimum": 0
                 },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "minimumWidth": {
                   "type": "number",
                   "minimum": 0
@@ -8335,6 +8359,14 @@
                   ]
                 },
                 "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
                   "type": "number",
                   "minimum": 0
                 },
@@ -8740,6 +8772,14 @@
                   "maximum": 3
                 },
                 "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
                   "type": "number",
                   "minimum": 0
                 }

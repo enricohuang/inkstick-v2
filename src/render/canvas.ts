@@ -1,4 +1,5 @@
 import type { ShadowSilhouette } from './compact-shadow.js';
+import { cornerBoxPath, type BoxCorners } from './corners.js';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
@@ -168,8 +169,16 @@ export class Canvas {
   }
 
   rectangle(x: number, y: number, width: number, height: number, key: string, dashed = false,
-    paint?: FrameStyle, colors?: FrameSwatch): void {
+    paint?: FrameStyle, colors?: FrameSwatch, corners?: BoxCorners): void {
     const appearance = this.backend.appearance;
+    if (corners?.radius || corners?.cut) {
+      const style: FrameStyle = appearance && colors ? { fill: appearance.patterned ? 'hachure' : 'solid', ...paint }
+        : paint ? { color: this.backend.ink, ...paint }
+        : { color: this.backend.ink, background: this.fallbackNodePaint(), fill: 'solid' };
+      this.styledPath(cornerBoxPath({ x, y, width, height }, corners),
+        { type: 'rectangle', width, height, rounded: Boolean(corners.radius) }, `${key}:box`, style, { x, y }, colors);
+      return;
+    }
     if (appearance && colors) {
       const style: FrameStyle = { fill: appearance.patterned ? 'hachure' : 'solid', ...paint };
       this.frameAt(x, y, width, height, `${key}:box`, style, false, true, colors);
@@ -378,9 +387,10 @@ export class Canvas {
       { x: front.x - radiusX, y: front.y - radiusY });
   }
 
-  private styledPath(path: string, geometry: PrimitiveGeometry, key: string, style: FrameStyle, origin: Point): void {
+  private styledPath(path: string, geometry: PrimitiveGeometry, key: string, style: FrameStyle, origin: Point,
+    colors?: FrameSwatch): void {
     const paint = style.fill === 'dots' ? { color: this.backend.ink, ...style } : style;
-    const { stroke, fill, hatch } = documentFramePaint(paint, false, this.backend.id);
+    const { stroke, fill, hatch } = documentFramePaint(paint, false, this.backend.id, colors);
     if (fill !== undefined) {
       this.draw(this.generator.path(path, this.options(key + ':fill', geometry, {
         fill: this.paint(fill), fillStyle: 'solid', roughness: 0, stroke: 'none', strokeWidth: 0,

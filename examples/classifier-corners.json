@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "type": "class",
+  "seed": 19,
+  "title": "Route a receipt through inspection",
+  "direction": "right",
+  "styleRules": [
+    { "selector": { "target": "node", "kind": "class" }, "style": { "cornerRadius": 20 } }
+  ],
+  "nodes": [
+    { "id": "Receipt", "kind": "class", "label": "Receipt", "attributes": ["reference: Text"],
+      "style": { "background": "lightblue", "fill": "solid", "roughness": 0 } },
+    { "id": "Review", "kind": "class", "label": "Receipt review", "templateParameters": ["R"],
+      "ports": [{ "id": "submitted", "side": "west", "label": "submit" }],
+      "operations": ["inspect(receipt: R)"],
+      "style": { "cornerCut": 18, "background": "palegreen", "fill": "solid", "roughness": 0 } },
+    { "id": "Archive", "kind": "class", "label": "Receipt archive",
+      "style": { "cornerRadius": 0 } }
+  ],
+  "edges": [
+    { "from": "Receipt", "to": "Review.submitted", "kind": "dependency", "label": "send for review" },
+    { "from": "Review", "to": "Archive", "kind": "dependency", "label": "preserve the receipt" }
+  ]
+}

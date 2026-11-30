@@ -77,6 +77,7 @@ const exampleEntries = [
   ['activity-colored-arrows', 'activity-colored-arrows.ink'],
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],
+  ['classifier-corners', 'classifier-corners.json'],
   ['page-background', 'page-background.json'],
   ['page-background-text', 'page-background.ink'],
   ['page-background-style', 'page-background-style.ink'],

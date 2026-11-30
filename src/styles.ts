@@ -43,6 +43,13 @@ export function resolveStyle(
   if (!paddingTargets.has(subject.target)) delete style.padding;
   if (!marginTargets.has(subject.target)) delete style.margin;
   if (subject.target === 'duration') delete style.strokeGradient;
+  // A universal element rule can carry silhouette intent. Shared
+  // projection must keep the canonical stroke schemas valid.
+  if (subject.target === 'edge' || subject.target === 'message' || subject.target === 'duration') {
+    delete style.cornerRadius;
+    delete style.cornerCut;
+    delete style.shadow;
+  }
   if (subject.target !== 'message') Reflect.deleteProperty(style, 'messageLabelAlignment');
   if (subject.target !== 'node' || (subject.kind !== 'decision' && subject.kind !== 'merge')) {
     delete style.conditionStyle;
