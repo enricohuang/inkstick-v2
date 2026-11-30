@@ -1,5 +1,25 @@
 # Inline relationship captions
 
+In compact State source, `skinparam stateDiagramEdgeLabelStyle node`
+applies to the entire sheet. It can appear after the transitions. Use
+`none` for adjacent captions or write `-[node]->` to select an inline
+caption on one arrow. This option can share the brackets with shaft paint
+and `norank`. A transition without text draws an ordinary connector.
+
+```plantuml
+@startuml
+state Ready
+state Inspecting
+Ready -[dashed,node]-> Inspecting : submit [signed] / open record
+@enduml
+```
+
+Place `EdgeLabelStyle node` inside a multiline `skinparam stateDiagram`
+block for the grouped spelling. Run `npm run examples -- source-inline-state-captions`
+to render the [compact filing workflow](../examples/source-inline-state-captions.ink).
+
+## Canonical JSON and builders
+
 Set `labelPlacement: "node"` to place a measured caption on the
 relationship. The connector runs up to each side of the caption
 and keeps its ordinary heads. The default caption surface is

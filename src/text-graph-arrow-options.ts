@@ -15,7 +15,7 @@ const lineStyles: Readonly<Record<string, ArrowPaint['line']>> = {
  * https://plantuml.com/class-diagram
  * https://plantuml.com/deployment-diagram */
 export function readGraphArrowOptions(arrow: string, description: boolean):
-  { shape: string; paint: ArrowPaint; offsets: Partial<Record<keyof ArrowPaint, number>>; rankOffset?: number } | ArrowOptionIssue | undefined {
+  { shape: string; paint: ArrowPaint; offsets: Partial<Record<keyof ArrowPaint, number>>; rankOffset?: number; nodeOffset?: number } | ArrowOptionIssue | undefined {
   const opening = arrow.indexOf('[');
   if (opening < 0) return;
   const close = arrow.indexOf(']', opening + 1);
@@ -29,17 +29,18 @@ export function readGraphArrowOptions(arrow: string, description: boolean):
   const offsets: Partial<Record<keyof ArrowPaint, number>> = {};
   let cursor = opening + 1;
   let rankOffset: number | undefined;
+  let nodeOffset: number | undefined;
   if (!body.trim()) return { code: 'text-syntax', offset: cursor,
     message: 'Arrow style options cannot be empty.', hint: 'Use a color, line style, hidden or thickness=N.' };
   // The compact description reader selects the first color and the
   // final shared pen fields from bracket layers on one route.
   const parts = body.split(layered ? /[;,]/ : ',');
-  const ranking = parts.some(part => /^(?:norank\b|rank$)/i.test(part.trim()));
+  const positionalOptions = parts.some(part => /^(?:norank\b|rank$|node$|none$)/i.test(part.trim()));
   for (const raw of parts) {
     const token = raw.trim();
     const offset = cursor + raw.length - raw.trimStart().length;
     cursor += raw.length + 1;
-    if ((layered || ranking) && !token) return { code: 'text-syntax', offset,
+    if ((layered || positionalOptions) && !token) return { code: 'text-syntax', offset,
       message: 'Arrow style options cannot be empty.', hint: 'Use a color, line style, hidden or thickness=N.' };
     // PlantUML Layout Engines and Options, “norank”, controls placement.
     // Keep the final option's location and the independent shaft paint.
@@ -52,6 +53,14 @@ export function readGraphArrowOptions(arrow: string, description: boolean):
     } else if (/^(?:norank\b|rank$)/i.test(token)) {
       return { code: 'text-syntax', offset, message: 'Malformed ranking arrow option.',
         hint: 'Use the single option norank. Omit it to retain normal ranking.' };
+    } else if (/^node$/i.test(token)) {
+      // PlantUML State, “Edge Label Style”. Preserve placement and
+      // its written origin separately from the pen and rank options.
+      // https://plantuml.com/state-diagram
+      nodeOffset = offset;
+    } else if (/^none$/i.test(token)) {
+      return { code: 'text-syntax', offset, message: 'The inline caption option is node.',
+        hint: 'Omit it to use the sheet setting, or set stateDiagramEdgeLabelStyle none for adjacent captions.' };
     } else if (Object.hasOwn(lineStyles, token)) {
       paint.line = lineStyles[token]!;
       offsets.line = offset;
@@ -79,5 +88,5 @@ export function readGraphArrowOptions(arrow: string, description: boolean):
         hint: 'Use #color, dashed, dotted, bold, plain, hidden or thickness=N.' };
     }
   }
-  return { shape: arrow.slice(0, opening) + arrow.slice(close + 1), paint, offsets, rankOffset };
+  return { shape: arrow.slice(0, opening) + arrow.slice(close + 1), paint, offsets, rankOffset, nodeOffset };
 }

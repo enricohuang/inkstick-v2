@@ -45,7 +45,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -74,14 +74,14 @@ const legacyArrowColor = /^skinparam(?:locked)?\s+([a-z]*arrowcolor)(?:<<([^<>]*
 const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
 const legacyArrowHead = /^skinparam(?:locked)?\s+arrowheadcolor(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
-const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state|usecase|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
+const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state(?:diagram)?|usecase|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
 const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*)?\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const graphSkinSubgroup = new RegExp(String.raw`^(class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state|usecase|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const legacyNestedSkinScope = new RegExp(`^(?:class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state|usecase|sequence(?:divider|delay|lifeline)?)$`);
+const graphSkinSubgroup = new RegExp(String.raw`^(class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|usecase|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
+const legacyNestedSkinScope = new RegExp(`^(?:class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|usecase|sequence(?:divider|delay|lifeline)?)$`);
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 type ArrowWidthDeclaration = { width: number; origin: SourceLocation; families: readonly DiagramType[]; stereotypes?: string[] };
@@ -218,6 +218,7 @@ export class TextPageStyles {
   private theme?: string;
   private colorMode?: ColorMode;
   private genericDisplay?: { value: NonNullable<GraphDiagram['templateDisplay']>; at: SourceLocation };
+  private stateCaptionPlacement?: { inline: boolean; at: SourceLocation };
   private participantUnderline?: { enabled: boolean; location: SourceLocation };
   private stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
   private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
@@ -280,6 +281,19 @@ export class TextPageStyles {
       message: `Conditional arrow-head defaults exceed the ${maxStyleRules}-rule model limit.`,
       hint: 'Reduce the number of styled connectors or split the source into independent diagrams.',
     }, this.lines);
+  }
+
+  /** PlantUML State, “Edge Label Style”. The final unqualified setting
+   * covers earlier transitions. A per-arrow choice keeps its own origin.
+   * https://plantuml.com/state-diagram */
+  applyStateCaptionPlacement(edges: readonly DiagramEdge[]): void {
+    const setting = this.stateCaptionPlacement;
+    if (!setting?.inline) return;
+    edges.forEach((edge, index) => {
+      if (edge.kind !== 'transition' || edge.labelPlacement !== undefined) return;
+      edge.labelPlacement = 'node';
+      this.map[`edges.${index}.labelPlacement`] = setting.at;
+    });
   }
 
   noteSequenceCaption(role: SequenceCaptionRole): void {
@@ -487,7 +501,7 @@ export class TextPageStyles {
     if (!value) {
       const message = 'A skinparam property needs a value; blocks need separate closing lines.';
       if (key === 'defaultfontname') this.error = this.missingFont(location);
-      else if (key === 'guillemet' || key === 'sequenceparticipant' || key.endsWith('linetype') || key.endsWith('groupinheritance')) this.error = this.syntax(message, location,
+      else if (key === 'guillemet' || key === 'sequenceparticipant' || key === 'statediagramedgelabelstyle' || key.endsWith('linetype') || key.endsWith('groupinheritance')) this.error = this.syntax(message, location,
         'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
       else this.error = this.syntax(message, valueLocation);
       return true;
@@ -707,6 +721,10 @@ export class TextPageStyles {
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
+    if (key === 'statediagramedgelabelstyle') {
+      this.assignStateCaptionPlacement(value, valueLocation, qualified);
+      return true;
+    }
     if (key === 'sequenceparticipant') {
       this.assignParticipantUnderline(value, valueLocation, qualified);
       return true;
@@ -773,6 +791,18 @@ export class TextPageStyles {
       return this.border.readGlobalProperty(key, value, valueLocation, qualified);
     }
     return true;
+  }
+
+  private assignStateCaptionPlacement(value: string, at: SourceLocation, qualified: boolean): void {
+    if (qualified) {
+      this.warning('Qualified stateDiagramEdgeLabelStyle has no native effect.', at,
+        'Use the unqualified property or put -[node]-> on a State transition.');
+      return;
+    }
+    const setting = value.toLowerCase();
+    this.stateCaptionPlacement = { inline: setting === 'node', at };
+    if (setting !== 'node' && setting !== 'none') this.warning('This stateDiagramEdgeLabelStyle value selects adjacent captions.', at,
+      'Use node for inline captions or none for adjacent captions.');
   }
 
   /** PlantUML Class, “Use generics”. The final global skin parameter
@@ -1035,6 +1065,8 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (!role && property[1]!.toLowerCase() === 'minclasswidth') {
         this.assignMinimumWidth(value,at,group.stereotype ?? property[2],Boolean(group.prefix));
+      } else if (!role && key === 'statediagramedgelabelstyle') {
+        this.assignStateCaptionPlacement(value, at, Boolean(group.stereotype || property[2]));
       } else if (!role && property[1]!.toLowerCase() === 'linetype') {
         this.assignEdgeRouting(key, value, origin, at, Boolean(group.stereotype || property[2]));
       } else if (!role && property[1]!.toLowerCase() === 'groupinheritance') {
@@ -1115,6 +1147,11 @@ export class TextPageStyles {
     this.error ??= spacing.error;
     this.error ??= aspect.error;
     this.error ??= grouping.error;
+    if (type !== 'state' && this.stateCaptionPlacement) this.diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'text-label-placement-noop', path: '$', location: this.stateCaptionPlacement.at,
+      message: 'stateDiagramEdgeLabelStyle has no native effect outside State diagrams.',
+      hint: 'Use State source, or explicit canonical labelPlacement on another graph family.',
+    }, this.lines));
     if (type !== 'sequence' && this.participantUnderline) {
       this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
         'Use Sequence source, or canonical Participant.headerUnderline for individual captions.');

@@ -2413,6 +2413,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         code: arrowOptions.code, location: { ...location, column: shaftColumn + arrowOptions.offset },
       });
       const arrow = arrowOptions?.shape ?? rawArrow;
+      if (type === 'state' && arrowOptions?.nodeOffset !== undefined && arrow.includes('<') === arrow.includes('>'))
+        return fail('An inline State caption requires a single directed arrow.', 'Use -[node]-> or <-[node]- between the States.', {
+          location: { ...location, column: firstArrowColumn },
+        });
       const paintOpening = rawArrow.indexOf('[');
       // PlantUML State “Change line color and style” combines a direction
       // with bracket paint. Keep placement and paint origins in the same
@@ -2677,6 +2681,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         to: reverse ? left : right,
         kind, ...stateEnds?.decorations, ...(label !== undefined && { label }),
         ...(arrowOptions?.rankOffset !== undefined && { rankConstraint: false }),
+        ...(type === 'state' && arrowOptions?.nodeOffset !== undefined && { labelPlacement: 'node' }),
         ...((line || arrowOptions || (suffixPaint && Object.keys(suffixPaint.style).length)) &&
           { style: { ...(line && { line }), ...shaftPaint, ...suffixPaint?.style } }), ...transition,
         ...(labelDirection && { labelDirection }),
@@ -2716,6 +2721,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (arrowOptions?.rankOffset !== undefined) sourceMap[key + '.rankConstraint'] = {
         ...location, column: shaftColumn + arrowOptions.rankOffset,
       };
+      if (arrowOptions?.nodeOffset !== undefined) {
+        const origin = { ...location, column: shaftColumn + arrowOptions.nodeOffset };
+        if (type === 'state') sourceMap[key + '.labelPlacement'] = origin;
+        else diagnostics.push(withSourceContext({
+          severity: 'warning', code: 'text-label-placement-noop', path: '$', location: origin,
+          message: 'Inline node labels have no native effect outside State transitions.',
+          hint: 'Use State source or explicit canonical labelPlacement for another graph family.',
+        }, lines));
+      }
       if (edge.sourceDecoration) sourceMap[key + '.sourceDecoration'] = arrowLocation;
       if (edge.targetDecoration) sourceMap[key + '.targetDecoration'] = arrowLocation;
       if (navigation) sourceMap[key + '.navigation'] = arrowLocation;
@@ -3280,6 +3294,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     delete edge[field];
     delete sourceMap[path];
   }
+  if (type === 'state') pageStyles.applyStateCaptionPlacement(edges);
   const headLimit = pageStyles.finishGraphHeadPaint(type, edges);
   if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
   let orderedNodes = nodes;

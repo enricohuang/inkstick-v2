@@ -150,6 +150,7 @@ const exampleEntries = [
   ['source-state-transition-adornments', 'source-state-transition-adornments.ink'],
   ['canonical-inline-edge-captions', 'canonical-inline-edge-captions.json'],
   ['crowded-inline-edge-captions', 'crowded-inline-edge-captions.json'],
+  ['source-inline-state-captions', 'source-inline-state-captions.ink'],
   ['canonical-graph-rank-constraints', 'canonical-graph-rank-constraints.json'],
   ['source-graph-rank-constraints', 'source-graph-rank-constraints.ink'],
   ['unranked-relationship-attachments', 'unranked-relationship-attachments.json'],

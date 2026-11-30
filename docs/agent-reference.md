@@ -255,7 +255,9 @@ Run `npm run examples -- graph-inline-shafts`.
 
 Set `labelPlacement: "node"` on a graph relationship to place its center
 caption in the shaft. Use `labelFrameStyle` for an optional frame and
-`style.text` for the caption. [Inline relationship captions](inline-edge-captions.md)
+`style.text` for the caption. State source accepts `-[node]->` and
+`skinparam stateDiagramEdgeLabelStyle node` for the whole sheet.
+[Inline relationship captions](inline-edge-captions.md)
 
 Component, Deployment and Use Case support layered bracket options.
 Inkstick draws one pen using the first color and the final line and
