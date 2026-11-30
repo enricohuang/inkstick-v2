@@ -38,6 +38,7 @@ import { malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, stru
 import { sequenceGroupOpener } from './text-sequence-group-labels.js';
 import { isSequenceConversationLine } from './text-sequence.js';
 import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-ports.js';
+import { readNamespaceSeparator } from './text-namespace-separators.js';
 import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMemberHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
@@ -78,9 +79,15 @@ const sourceClassifierNotation = (name: string | undefined): ClassifierNotation 
 const flexibleNotations = new Set<ClassifierNotation>(['annotation', 'record', 'dataclass']);
 const lockedNotation = (name: ClassifierNotation | undefined) => name !== undefined && !flexibleNotations.has(name);
 const declarationHead = new RegExp(`^(?:abstract\\s+)?(${elementNames})\\b`, 'i');
-const bareElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})`, 'id');
-const aliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${identifier})`, 'id');
-const reverseAliasedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${identifier})\\s+as\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
+function structuralNamePatterns(name: string) {
+  return {
+    bareElement: new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${name})`, 'id'),
+    aliasedElement: new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${name})`, 'id'),
+    reverseAliasedElement: new RegExp(`^(abstract\\s+)?(${elementNames})\\s+(${name})\\s+as\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id'),
+  };
+}
+const ordinaryNames = structuralNamePatterns(identifier);
+const literalNames = structuralNamePatterns(String.raw`${identifier}(?:\.${identifier})*`);
 const quotedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
 const descriptionOpening = /^(?:node|usecase\/?|actor\/?|rectangle)\s|^(?:\[|\(|:[^:])/i;
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
@@ -195,7 +202,8 @@ function elementLinkOpening(value: string): number | undefined {
     return sourceHyperlinkOpening(value);
 }
 
-function structuralDeclaration(value: string, linked = false) {
+function structuralDeclaration(value: string, linked = false, literalDots = false) {
+  const { bareElement, aliasedElement, reverseAliasedElement } = literalDots ? literalNames : ordinaryNames;
   const named = aliasedElement.exec(value);
   const reverse = linked ? reverseAliasedElement.exec(value) : null;
   const quoted = linked && !named && !reverse ? quotedElement.exec(value) : null;
@@ -665,6 +673,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const inferredNamespaceOwners = new Set<number>();
   const referenceNamespaceOwners = new Set<number>();
   const implicitQualifiedEndpoints = new Set<number>();
+  let namespaceSeparator: '.' | false = '.';
   const flatPackages: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
   const componentStyles: ComponentStyleRule[] = [];
@@ -846,6 +855,17 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // name segments. A leading dot selects the root. Resolve the
     // segments before the shared arrow reader binds canonical IDs.
     // https://plantuml.com/class-diagram
+    if (!namespaceSeparator) {
+      const proposed = sourceNameId(name);
+      const id = scopedDeclarationId(proposed, name);
+      const existing = ids.get(id);
+      if (existing !== undefined) return id;
+      const index = addNode(id, origin, name);
+      retainScopedName(index, name, origin);
+      sourceMap[`nodes.${index}.label`] = origin;
+      implicitQualifiedEndpoints.add(index);
+      return id;
+    }
     const absolute = written.startsWith('.');
     const parts = (absolute ? written.slice(1) : written).split('.');
     const known = (!absolute && context !== undefined ? findScopedPath(parts, context) : undefined) ??
@@ -949,10 +969,20 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // authored name, caption, braces and diagnostics retain columns.
     // https://plantuml.com/class-diagram
     // https://www.omg.org/spec/UML/2.5.1/PDF
+    const separator = readNamespaceSeparator(value);
+    if (separator) {
+      const at = { ...location, column: location.column + separator.offset };
+      if ('issue' in separator) return fail(separator.issue, 'Write set separator . or set separator none.', { location: at });
+      if (separator.separator !== false && separator.separator !== '.') return fail(
+        'This namespace separator requires configured qualified-name parsing.',
+        'Use a dot separator for qualified names or none for literal dots.', { code: 'text-unsupported', location: at });
+      namespaceSeparator = separator.separator;
+      continue;
+    }
     const scopeKeyword = namespacePrefix.exec(value);
     const pathKeyword = scopeKeyword ?? (namedPackageScope ? classifierNamespacePrefix.exec(value) : null);
     let explicitPath: { parts: string[]; offset: number; absolute: boolean; enclosing: Scope[]; quoted: boolean } | undefined;
-    if (pathKeyword && value.includes('.')) {
+    if (namespaceSeparator && pathKeyword && value.includes('.')) {
       const prefix = pathKeyword[0].length;
       const rest = value.slice(prefix);
       const unquoted = namespaceName.exec(rest);
@@ -983,7 +1013,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     if (scopeKeyword) {
       value = 'package  ' + value.slice('namespace'.length);
-      const declaration = structuralDeclaration(value);
+      const declaration = structuralDeclaration(value, false, !namespaceSeparator);
       if (!declaration || declaration.issue) return fail('Expected a namespace name or a quoted display name followed by an alias.',
         'Write namespace Warehouse { or namespace "Warehouse services" as Warehouse {.', {
           location: { ...location, column: location.column + scopeKeyword[0].length },
@@ -1568,7 +1598,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const nativeObjectName = classRows && keyword === 'object';
     const declaration = box === 'entity' && !sharedPeopleDescription ? undefined
       : structuralDeclaration(value, nativeClassNames || nativeObjectName || elementUrl !== undefined || visualStencil || box !== undefined ||
-        classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration);
+        classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration,
+        !namespaceSeparator);
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue && issue.hint !== undefined ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -1578,7 +1609,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     if (declaration) {
       const { label, labelColumn, nameColumn, tail, labels } = declaration;
-      const proposedId = declaration.quotedIdentity ? sourceNameId(declaration.id) : declaration.id;
+      const literalDot = !namespaceSeparator && declaration.id.includes('.');
+      const proposedId = declaration.quotedIdentity || literalDot ? sourceNameId(declaration.id) : declaration.id;
       const id = scopedDeclarationId(proposedId, declaration.id);
       if (portNames.has(id)) return fail(`Element alias "${id}" conflicts with a port alias.`,
         'Use a distinct alias or an explicit qualified element name.', { location: { ...location, column: location.column + nameColumn } });
@@ -1646,13 +1678,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const packageAlias = !scopeKeyword && type === 'package' && kind === 'package' && !descriptionPackage &&
         label !== undefined && !declaration.quotedIdentity;
       const forward = prior !== undefined && implicitQualifiedEndpoints.has(prior);
-      const inferredCaption = explicitPath && !forward && (!scopeKeyword || prior === undefined) ? declaration.id : undefined;
+      const namedLeaf = literalDot || explicitPath && (!scopeKeyword || prior === undefined);
+      const inferredCaption = namedLeaf && !forward ? declaration.id : undefined;
       const display = packageAlias ? id : label ?? inferredCaption;
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
-      if (id !== proposedId) retainScopedName(index, declaration.id,
-        { ...location, column: location.column + (explicitPath?.offset ?? nameColumn) });
+      const identityColumn = explicitPath?.offset ?? nameColumn - (declaration.quotedIdentity ? 1 : 0);
+      if (id !== proposedId || literalDot) retainScopedName(index, declaration.id, { ...location, column: location.column + identityColumn });
       const notationKey = `nodes.${index}.classifierNotation`;
       if (classifierNotation) {
         nodes[index]!.classifierNotation = classifierNotation;
@@ -1681,7 +1714,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       } else if (labelColumn !== undefined) {
         sourceMap[`nodes.${index}.label`] = {
           ...location, column: location.column + labelColumn -
-            (explicitPath || classifierNotation || declaration.kind === 'interface' || type === 'class' && declaration.kind === 'package' ? 1 : 0),
+            (literalDot || explicitPath || classifierNotation || declaration.kind === 'interface' || type === 'class' && declaration.kind === 'package' ? 1 : 0),
         };
       }
       if (explicitPath && (labelColumn === undefined || explicitPath.quoted) && display !== undefined) {
@@ -1689,7 +1722,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (scopeKeyword) sourceMap[`nodes.${index}.label`] ??= at;
         else sourceMap[`nodes.${index}.label`] = at;
       }
-      if (declaration.quotedIdentity && id !== declaration.id && !explicitPath) {
+      if (literalDot && labelColumn === undefined)
+        sourceMap[`nodes.${index}.label`] ??= { ...location, column: location.column + identityColumn };
+      if (declaration.quotedIdentity && id !== declaration.id && !explicitPath && !literalDot) {
         const node = nodes[index]!;
         node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], declaration.id];
         sourceMap[`nodes.${index}.qualifiedName`] = { ...location, column: location.column + nameColumn };

@@ -1,3 +1,4 @@
+import { readNamespaceSeparator } from './text-namespace-separators.js';
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
 import { mapInlineDisplay, mapInlineDisplayOrigins, readDisplayBody, readInlineDisplay, type InlineDisplay } from './text-display.js';
@@ -479,6 +480,15 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     }
     if (closing) return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
     const at = (offset: number) => ({ ...location, column: location.column + offset });
+    const separator = readNamespaceSeparator(line);
+    if (separator) {
+      const position = at(separator.offset);
+      if ('issue' in separator) return fail(separator.issue, 'Write set separator . or set separator none.', { location: position });
+      sourceWarnings.push(withSourceContext({ severity: 'warning', code: 'sequence-namespace-separator-noop', path: '$',
+        message: 'Sequence participant names remain flat when a namespace separator is set.',
+        hint: 'Write dotted participant names directly.', location: position }, lines));
+      continue;
+    }
     const anchored = readSequenceAnchorLine(line);
     if (anchored && 'message' in anchored)
       return rejectAnchor(at(anchored.column), anchored.message, anchored.hint, anchored.length);

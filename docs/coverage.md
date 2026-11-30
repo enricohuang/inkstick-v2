@@ -234,6 +234,7 @@ shows a scoped Entity with class members and a derived spot.
 [Qualified endpoint source](../examples/source-qualified-namespace-references.ink) binds explicit relative and root paths to declared models before drawing the arrow.
 [Qualified classifier source](../examples/source-qualified-classifiers.ink) creates package ancestors and retains the leaf caption, members and dependency.
 [Implicit qualified endpoints](../examples/source-implicit-qualified-endpoints.ink) reuse the relationship identities when declarations later add members or choose Interface notation.
+[Namespace separator defaults](../examples/source-namespace-separator-defaults.ink) switch between literal dotted names and qualified paths in source order.
 [Stereotype lookups](../examples/stereotype-lookups.mjs) retain the authored selection names and printed delimiter choices.
 [Classifier notation source](../examples/classifier-notation-source.ink)
 shows the native boxes with members and retained Class and Interface roles.

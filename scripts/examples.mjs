@@ -165,6 +165,7 @@ const exampleEntries = [
   ['source-qualified-namespace-references', 'source-qualified-namespace-references.ink'],
   ['source-qualified-classifiers', 'source-qualified-classifiers.ink'],
   ['source-implicit-qualified-endpoints', 'source-implicit-qualified-endpoints.ink'],
+  ['source-namespace-separator-defaults', 'source-namespace-separator-defaults.ink'],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],

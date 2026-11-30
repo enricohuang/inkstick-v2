@@ -501,6 +501,13 @@ names remains a Sequence message with flat participant captions.
 Run `npm run examples -- source-implicit-qualified-endpoints`.
 [Registry handoff](../examples/source-implicit-qualified-endpoints.ink) · [PlantUML Automatic package creation](https://plantuml.com/class-diagram)
 
+Use `set separator none` to keep dots inside a single authored name.
+Use `set namespaceSeparator .` to restore dotted package paths for
+later statements. Sequence names stay flat and report a located warning
+when a separator command appears.
+Run `npm run examples -- source-namespace-separator-defaults`.
+[Parcel names](../examples/source-namespace-separator-defaults.ink) · [PlantUML Packages and Namespaces Enhancement](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.
