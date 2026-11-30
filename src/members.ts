@@ -1,4 +1,4 @@
-import type { DiagramNode, Member, Visibility } from './model.js';
+import type { DiagramNode, Member, MemberPresentation, Visibility } from './model.js';
 
 export const visibilitySymbols: Readonly<Record<Visibility, string>> = {
   public: '+', private: '-', protected: '#', package: '~',
@@ -29,5 +29,9 @@ export function memberLine(member: Member, operation = false): MemberText {
 export function displayedBodyMember(node: DiagramNode, index: number): Member {
   const name = node.body[index]!;
   const presentation = node.bodyPresentations?.[index];
-  return presentation ? { name, display: name, ...presentation } : name;
+  return presentedMember(name, presentation);
+}
+
+export function presentedMember(value: string, presentation?: MemberPresentation): Member {
+  return presentation ? { name: value, display: value, ...presentation } : value;
 }

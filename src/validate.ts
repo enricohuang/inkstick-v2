@@ -15,7 +15,7 @@ import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequ
 import { visibleSequenceParticipants } from './sequence-participants.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type DiagramEdge, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
-import { containerKinds, umlPortOwners } from './registry.js';
+import { boxedClassifierKinds, containerKinds, umlPortOwners } from './registry.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { analogRange, clockCycleBounds, timingValueStates, timingWindow } from './timing.js';
 import { timingDatePattern } from './timing-time.js';
@@ -157,6 +157,19 @@ export function validateModel(input: unknown): ValidationResult {
     }
     if (nodes.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
     const nodePath = `nodes.${index}`;
+    if (node.memberCompartments) {
+      const path = nodePath + '.memberCompartments';
+      if (!boxedClassifierKinds.some(kind => kind === node.kind) || node.descriptionShape || node.objectNotation || node.interfaceNotation)
+        add('member-compartment-owner', path, 'Ordered member compartments require a classifier box or object instance.',
+          'Use a classifier or object without a separate body stencil.');
+      if (node.attributes.length || node.operations.length || node.body.length)
+        add('member-compartment-conflict', path, 'Use ordered member compartments or the standard attributes, operations and body arrays.',
+          'Put the rows in one representation. Keep separate constraints in constraints.');
+      node.memberCompartments.forEach((group, groupIndex) => group.rows.forEach((row, rowIndex) => {
+        if (typeof row.member === 'object' && row.member.multiplicity !== undefined)
+          checkMultiplicity(row.member.multiplicity, path + '.' + groupIndex + '.rows.' + rowIndex + '.member.multiplicity');
+      }));
+    }
     if (node.noteShape && node.kind !== 'note')
       add('note-shape', nodePath + '.noteShape', 'Only a note can declare a note shape.');
     if (node.classifierNotation) {

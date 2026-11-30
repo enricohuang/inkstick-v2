@@ -46,7 +46,7 @@ import { drawMapTable, measureMapTable, type MapTableMetrics } from './object-ma
 import { mapEntryPortId, mapEntryPorts } from './map-entry-endpoints.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
-import { measureCompartments, memberCompartmentHeight, type MeasuredMember } from './members.js';
+import { measureCompartments, memberCompartmentHeight, type MeasuredMember, type MemberCompartmentView } from './members.js';
 import { classifierTextStyles, styleGraphElement, styleRelationship } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortView } from './ports.js';
@@ -93,6 +93,7 @@ export interface PlacedNode {
   depth: number;
   hasChildren: boolean;
   compartments: MeasuredMember[][];
+  compartmentViews?: MemberCompartmentView[];
   ports: PlacedPort[];
   template?: TemplateMetrics;
   jsonTable?: JsonTableMetrics;
@@ -292,9 +293,10 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     const deployment = isDeploymentNode(node);
     const database = node.kind === 'database';
     const measuredCompartments = plainPart || deployment || ['package', 'component', 'artifact', 'system', 'interaction'].includes(node.kind)
-      ? [] : measureCompartments(database ? { ...node, operations: [] } : node, diagram, text, styles?.['node-member'], view);
+      ? { rows: [] } : measureCompartments(database ? { ...node, operations: [] } : node, diagram, text, styles?.['node-member'], view);
+    const { views: compartmentViews, rows } = measuredCompartments;
     // Compact databases only reserve space for authored data rows.
-    const compartments = database ? measuredCompartments.filter(rows => rows.length) : measuredCompartments;
+    const compartments = database ? rows.filter(section => section.length) : rows;
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.4.1 distinguish a State's
     // internal behavior compartment from the region area. PlantUML
     // State “Change state rendering” can hide an empty leaf compartment.
@@ -328,10 +330,10 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     const bodyClearance = node.container && (node.kind === 'state' || database) ? 50 : database ? 24 : 0;
     const height = Math.max(
       component === 'uml1' ? 50 : 0,
-      headerHeight + compartments.reduce((sum, rows) => sum + memberCompartmentHeight(rows), 0) + bodyClearance,
+      headerHeight + compartments.reduce((sum, rows, index) => sum + (compartmentViews?.[index]?.height ?? memberCompartmentHeight(rows)), 0) + bodyClearance,
       reserve('east', 'height') + (template?.height ?? 0), reserve('west', 'height') + (template?.height ?? 0) / 2,
     );
-    return { node, header, headerHeight, width, height, compartments, ...(template && { template }),
+    return { node, header, headerHeight, width, height, compartments, ...(compartmentViews && { compartmentViews }), ...(template && { template }),
       ...(spotMetrics && { spot, spotMetrics }) };
   };
   const widthRules = diagramRules.filter(rule=>'minimumWidth' in rule.style && rule.style.minimumWidth!==undefined && ['node','element'].includes(rule.selector.target));
@@ -865,27 +867,58 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
     // A classifier's authored outline color also carries the thinner
     // compartment dividers. Theme color mapping keeps their ink consistent.
     const divider = node.node.style?.color === undefined ? undefined : { color: colors?.[0] ?? node.node.style.color };
+    if (node.compartmentViews?.length)
+      canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], node.node.id + ':header', false, divider);
     node.compartments.forEach((rows, index) => {
-      if (index === 0 || rows.length || node.compartments[index - 1]?.length) {
+      const view = node.compartmentViews?.[index];
+      if (!view && (index === 0 || rows.length || node.compartments[index - 1]?.length)) {
         const key = index === 0 ? `${node.node.id}:header` : `${node.node.id}:compartment-${index}`;
         if (state) drawStateDescriptionDivider(canvas, node, y, 'header');
         else canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], key, false, divider);
       }
-      let top = y + 7;
-      for (const row of rows) {
-        canvas.group(`data-member-key="${row.key}"`, () => {
-          if (row.icon) canvas.visibilityIcon(node.x + 20, top + 7, row.icon.size, row.icon.visibility);
-          // PlantUML "Using Hyperlinks", "Links in class diagram" gives
-          // fields and methods their own destination. Link each measured
-          // caption line so visibility glyphs retain the classifier's
-          // scope and inline spans keep their independent anchors.
-          // https://plantuml.com/link
-          canvas.link(row.link, () => drawStyledCaption(canvas, row,
-            node.x + 20 + row.leadingWidth, node.x + bodyWidth - 20, top, 'left', node.node.style?.background));
+      const title = view ? rows.slice(0, view.titleLines) : [];
+      const titleHeight = title.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
+      const drawRows = () => {
+        let top = y + (title.length ? titleHeight + 12 : 7);
+        for (const row of rows.slice(title.length)) {
+          canvas.group(`data-member-key="${row.key}"`, () => {
+            if (row.icon) canvas.visibilityIcon(node.x + 20, top + 7, row.icon.size, row.icon.visibility);
+            // PlantUML "Using Hyperlinks", "Links in class diagram" gives
+            // fields and methods their own destination. Link each measured
+            // caption line so visibility glyphs retain the classifier's
+            // scope and inline spans keep their independent anchors.
+            // https://plantuml.com/link
+            canvas.link(row.link, () => drawStyledCaption(canvas, row,
+              node.x + 20 + row.leadingWidth, node.x + bodyWidth - 20, top, 'left', node.node.style?.background));
+          });
+          top += row.height ?? LINE_HEIGHT;
+        }
+      };
+      if (view) {
+        // Leave the line physically open around the title. The box fill
+        // and its pattern can show through the missing stroke.
+        const center = node.x + bodyWidth / 2, half = Math.max(0, ...title.map(row => row.width ?? 0)) / 2 + 8;
+        const spans = title.length ? [[node.x, center - half], [center + half, node.x + bodyWidth]]
+          : [[node.x, node.x + bodyWidth]];
+        const separator = view.separator;
+        const key = node.node.id + ':member-group:' + index;
+        canvas.group(`data-member-owner="${escapeXml(node.node.id)}" data-member-compartment="${view.sourceIndex ?? 'header'}" data-member-separator="${separator}"`, () => {
+          if (separator !== 'none') for (const [span, [left, right]] of spans.entries()) {
+            for (const offset of separator === 'double' ? [-1.5, 1.5] : [0]) {
+              const at = y + titleHeight / 2 + offset;
+              canvas.line([{ x: left!, y: at }, { x: right!, y: at }], key + ':' + span + ':' + offset,
+                false, { ...divider, ...(separator === 'dotted' && { dash: [2, 6] }), ...(separator === 'thin' && { width: 1 }) });
+            }
+          }
+          let top = y + 6;
+          for (const row of title) {
+            drawStyledCaption(canvas, row, node.x + 20, node.x + bodyWidth - 20, top, 'center', node.node.style?.background);
+            top += row.height ?? LINE_HEIGHT;
+          }
+          drawRows();
         });
-        top += row.height ?? LINE_HEIGHT;
-      }
-      y += memberCompartmentHeight(rows);
+      } else drawRows();
+      y += view?.height ?? memberCompartmentHeight(rows);
     });
     if (node.node.regionLayout) {
       // UML 2.5.1 §14.2.4.3 separates the State text and Region areas

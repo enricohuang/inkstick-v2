@@ -1094,6 +1094,13 @@
                   "maxLength": 8000
                 }
               },
+              "memberCompartments": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/MemberCompartment"
+                }
+              },
               "bodyPresentations": {
                 "type": "object",
                 "propertyNames": {
@@ -11237,6 +11244,265 @@
           "additionalProperties": false
         }
       ]
+    },
+    "MemberCompartment": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "separator": {
+          "default": "solid",
+          "type": "string",
+          "enum": [
+            "none",
+            "solid",
+            "dotted",
+            "double",
+            "thin"
+          ]
+        },
+        "rows": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "attribute"
+                  },
+                  "member": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 8000
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "display": {
+                            "type": "string",
+                            "maxLength": 8000
+                          },
+                          "literalPrefix": {
+                            "type": "boolean"
+                          },
+                          "displayKind": {
+                            "type": "string",
+                            "enum": [
+                              "field",
+                              "method"
+                            ]
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": [
+                              "public",
+                              "private",
+                              "protected",
+                              "package"
+                            ]
+                          },
+                          "static": {
+                            "type": "boolean"
+                          },
+                          "abstract": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8000
+                          },
+                          "type": {
+                            "type": "string",
+                            "maxLength": 8000
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 8000
+                          },
+                          "parameters": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 8000
+                            }
+                          },
+                          "multiplicity": {
+                            "type": "string",
+                            "maxLength": 8000
+                          },
+                          "link": {
+                            "$ref": "#/$defs/Hyperlink"
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "member"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "operation"
+                  },
+                  "member": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 8000
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "display": {
+                            "type": "string",
+                            "maxLength": 8000
+                          },
+                          "literalPrefix": {
+                            "type": "boolean"
+                          },
+                          "displayKind": {
+                            "type": "string",
+                            "enum": [
+                              "field",
+                              "method"
+                            ]
+                          },
+                          "visibility": {
+                            "type": "string",
+                            "enum": [
+                              "public",
+                              "private",
+                              "protected",
+                              "package"
+                            ]
+                          },
+                          "static": {
+                            "type": "boolean"
+                          },
+                          "abstract": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8000
+                          },
+                          "type": {
+                            "type": "string",
+                            "maxLength": 8000
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 8000
+                          },
+                          "parameters": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 8000
+                            }
+                          },
+                          "multiplicity": {
+                            "type": "string",
+                            "maxLength": 8000
+                          },
+                          "link": {
+                            "$ref": "#/$defs/Hyperlink"
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "member"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "literal"
+                  },
+                  "member": {
+                    "type": "string",
+                    "maxLength": 8000
+                  },
+                  "textStyle": {
+                    "$ref": "#/$defs/TextStyle"
+                  },
+                  "presentation": {
+                    "type": "object",
+                    "properties": {
+                      "display": {
+                        "type": "string",
+                        "maxLength": 8000
+                      },
+                      "literalPrefix": {
+                        "type": "boolean"
+                      },
+                      "displayKind": {
+                        "type": "string",
+                        "enum": [
+                          "field",
+                          "method"
+                        ]
+                      },
+                      "visibility": {
+                        "type": "string",
+                        "enum": [
+                          "public",
+                          "private",
+                          "protected",
+                          "package"
+                        ]
+                      },
+                      "static": {
+                        "type": "boolean"
+                      },
+                      "abstract": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "member"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "ParallelArrow": {
       "type": "object",

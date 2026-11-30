@@ -1,0 +1,29 @@
+{
+  "type": "class",
+  "title": "Dispatch record",
+  "nodes": [
+    {
+      "kind": "class",
+      "id": "Record",
+      "label": "Dispatch record",
+      "memberCompartments": [
+        {
+          "separator": "none",
+          "rows": [{ "kind": "literal", "member": "Created at intake" }]
+        },
+        {
+          "title": "Tracking fields",
+          "separator": "dotted",
+          "rows": [{ "kind": "attribute", "member": { "name": "receipt", "type": "String", "visibility": "private" } }]
+        },
+        {
+          "title": "Audit operations",
+          "separator": "double",
+          "rows": [{ "kind": "operation", "member": { "name": "verify", "parameters": ["code: String"], "type": "Boolean",
+            "link": { "href": "https://example.org/dispatch/verify" } } }]
+        }
+      ],
+      "constraints": ["keep a signed copy"]
+    }
+  ]
+}

@@ -80,6 +80,23 @@ export const MemberSchema = z.union([text, z.strictObject({
   link: HyperlinkSchema.optional(),
 })]);
 export type Member = z.infer<typeof MemberSchema>;
+
+/** Ordered drawing compartments use the authored row sequence.
+ * UML 2.5.1 §9.2.4.1 defines classifier compartments. PlantUML Class,
+ * “Advanced class body”, supplies the available separator presentation.
+ * https://www.omg.org/spec/UML/2.5.1/PDF
+ * https://plantuml.com/class-diagram */
+export const MemberCompartmentSchema = z.strictObject({
+  title: text.optional(),
+  separator: z.enum(['none', 'solid', 'dotted', 'double', 'thin']).default('solid'),
+  rows: z.array(z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('attribute'), member: MemberSchema }),
+    z.strictObject({ kind: z.literal('operation'), member: MemberSchema }),
+    z.strictObject({ kind: z.literal('literal'), member: text,
+      textStyle: z.lazy(() => TextStyleSchema).optional(), presentation: MemberPresentationSchema.optional() }),
+  ])).default([]),
+}).meta({ id: 'MemberCompartment' });
+export type MemberCompartment = z.infer<typeof MemberCompartmentSchema>;
 export const VisibilityIconsSchema = z.strictObject({ size: z.number().nonnegative().max(256).optional() });
 export type VisibilityIcons = z.infer<typeof VisibilityIconsSchema>;
 
@@ -184,6 +201,7 @@ export const NodeSchema = z.strictObject({
   attributes: z.array(MemberSchema).default([]),
   operations: z.array(MemberSchema).default([]),
   body: z.array(text).default([]),
+  memberCompartments: z.array(MemberCompartmentSchema).min(1).optional(),
   bodyPresentations: z.record(z.string().regex(/^(0|[1-9]\d*)$/), MemberPresentationSchema).optional(),
   constraints: z.array(text).default([]),
   ports: z.array(PortSchema).default([]),
