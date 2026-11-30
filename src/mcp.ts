@@ -40,6 +40,7 @@ import { pngSignature } from './png-chunks.js';
 
 import { includeBehaviors, preprocessingCapabilities } from './preprocess/index.js';
 import { configurationLimits } from './preprocess/configurations.js';
+import { CatalogError, catalogLimits, createMemorySourceCatalog } from './preprocess/catalog.js';
 import { packageVersion } from './package-version.js';
 import { createMemoryIncludeResolver, maxMemoryModuleCharacters, maxMemoryModules } from './preprocess/memory.js';
 import { ArchiveError, archiveLimits } from './archive.js';
@@ -55,9 +56,25 @@ import { FontsSchema } from './fonts.js';
 
 const maxEncodedArchiveBytes = Math.ceil(archiveLimits.bytes / 3) * 4;
 const paddedBase64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const catalogName = z.string().min(1).max(catalogLimits.nameCharacters);
+const catalogModule = z.string().max(catalogLimits.moduleCharacters);
+const catalogModules = z.record(catalogName, catalogModule);
+const catalogInput = z.strictObject({
+  themes: z.record(catalogName, z.union([
+    catalogModule,
+    z.strictObject({ source: catalogModule, modules: catalogModules.optional() }),
+  ])).optional(),
+  themeModules: catalogModules.optional(),
+  standardLibraries: z.record(catalogName, z.strictObject({
+    modules: catalogModules,
+    version: z.string().max(catalogLimits.nameCharacters).optional(),
+    source: z.string().max(catalogLimits.nameCharacters).optional(),
+  })).optional(),
+});
 const preprocessingInput = z.strictObject({
   sourceName: z.string().min(1).max(8000).optional(),
   modules: z.record(z.string().min(1).max(8000), z.string().max(maxTextLength)).optional(),
+  catalog: catalogInput.optional(),
   archives: z.record(z.string().min(1).max(archiveLimits.nameCharacters), z.string().max(maxEncodedArchiveBytes)).optional(),
   fonts: FontsSchema.optional(),
   includeBehavior: z.enum(includeBehaviors).optional(),
@@ -110,6 +127,20 @@ function archiveBundleDiagnostic(error: ArchiveError, hint = error.hint): Diagno
   return { severity: 'error', code: 'schema', path: 'preprocess.archives', message: error.message, hint };
 }
 
+/** The transport assigns portable theme:/// and stdlib:/// origins. A
+ * request supplies text only, so it cannot bind its own host file identity. */
+function suppliedCatalog(catalog: z.infer<typeof catalogInput>) {
+  try {
+    return createMemorySourceCatalog(catalog);
+  } catch (error) {
+    if (!(error instanceof CatalogError)) throw error;
+    throw new DiagramError([{
+      severity: 'error', code: 'schema', path: 'preprocess.catalog',
+      message: error.message, hint: error.hint,
+    }]);
+  }
+}
+
 function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceCollection = false) {
   if (typeof input !== 'string') {
     if (preprocess?.configurations?.length) throw new DiagramError([{
@@ -134,6 +165,7 @@ function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceColl
     sourceName: preprocess?.sourceName, includeBehavior: preprocess?.includeBehavior, variables: preprocess?.variables, include,
     runtime: preprocess?.runtime, configurations: preprocess?.configurations, fonts: preprocess?.fonts,
     library: preprocess?.archives && suppliedArchives(preprocess.archives),
+    catalog: preprocess?.catalog && suppliedCatalog(preprocess.catalog),
   }, forceCollection);
 }
 
@@ -297,6 +329,7 @@ export function createDiagramServer(): McpServer {
       preprocessing: {
         ...preprocessingCapabilities, modules: { maximum: maxMemoryModules, characters: maxMemoryModuleCharacters },
         resolver: 'supplied modules', option: 'preprocess', variables: 'supplied JSON data',
+        catalogs: { ...preprocessingCapabilities.catalogs, mcp: 'preprocess.catalog: {themes?,themeModules?,standardLibraries?}' },
       },
       sourceMetadata: {
         default: false, sceneDefault: true, formats: ['svg', 'png', 'excalidraw'], renderOption: 'metadata: true', extractTool: 'inkstick_extract',
@@ -435,7 +468,7 @@ export function createDiagramServer(): McpServer {
   }, async ({ kind }) => jsonResult(diagramJsonSchema(kind)));
 
   server.registerTool('inkstick_validate', {
-    description: 'Validate diagram JSON or supported compact text. Supply configuration snapshots in preprocess.configurations, ZIP/JAR libraries in preprocess.archives, and captured fonts in preprocess.fonts. Returns diagnostics with source locations where available.',
+    description: 'Validate diagram JSON or supported compact text. Supply configuration snapshots in preprocess.configurations, ZIP/JAR libraries in preprocess.archives, captured fonts in preprocess.fonts, and source catalogs in preprocess.catalog. Returns diagnostics with source locations where available.',
     inputSchema: z.strictObject({ diagram: z.unknown(), preprocess: preprocessingInput.optional() }),
     annotations,
   }, async ({ diagram, preprocess }) => {
@@ -452,7 +485,7 @@ export function createDiagramServer(): McpServer {
   });
 
   server.registerTool('inkstick_render', {
-    description: 'Render diagrams to SVG, PNG, editable Excalidraw scenes, offline Class catalogs or terminal cells. Export a drawing carrier in XMI or SCXML. Supply configuration snapshots in preprocess.configurations, ZIP/JAR libraries in preprocess.archives, and captured fonts in preprocess.fonts.',
+    description: 'Render diagrams to SVG, PNG, editable Excalidraw scenes, offline Class catalogs or terminal cells. Export a drawing carrier in XMI or SCXML. Supply configuration snapshots in preprocess.configurations, ZIP/JAR libraries in preprocess.archives, captured fonts in preprocess.fonts, and source catalogs in preprocess.catalog.',
     inputSchema: z.strictObject({
       diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
       preprocess: preprocessingInput.optional(),

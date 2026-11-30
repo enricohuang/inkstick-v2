@@ -97,3 +97,17 @@ node dist/cli.js render examples/stock-theme.ink -o loading.svg
 ```
 
 [Runnable stock theme](../examples/stock-theme.ink) · [PlantUML theme list and message helpers](https://plantuml.com/theme)
+
+## Supply catalogs to MCP
+
+Send the catalog in `preprocess.catalog` to validation, rendering or
+freshness checks for text input. Theme members and standard-library
+members take plain strings and receive portable source identities.
+The example supplies a theme, a shared palette file and a library member
+in one request.
+
+```sh
+node examples/source-catalog-mcp.mjs > dispatch.svg
+```
+
+[Runnable stdio MCP example](../examples/source-catalog-mcp.mjs)
