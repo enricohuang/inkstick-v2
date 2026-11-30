@@ -352,6 +352,10 @@ encoding, and display reference formats.
 The source decoder uses explicit character-set labels and UTF-16 byte order.
 [WHATWG Encoding](https://encoding.spec.whatwg.org/) · [RFC 2781 §4.3](https://www.rfc-editor.org/rfc/rfc2781.html#section-4.3)
 
+Compact source discovery includes factual skin parameter names from the
+pinned PlantUML CLI vocabulary report.
+[Runnable discovery guide](docs/source-language.md) · [PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)
+
 The Open Iconic catalog preserves Waybury's MIT-licensed SVG artwork.
 [Open Iconic](https://github.com/iconic/open-iconic) · [Open Iconic notice](THIRD_PARTY_NOTICES.md#open-iconic)
 

@@ -37,6 +37,7 @@ import { iterateTextDocumentExports, renderText } from './render/text-export.js'
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
 import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding } from './source-codecs.js';
 import { createSourceDecoder, SourceDecodingError, type SourceDecoder } from './source-decoding.js';
+import { sourceKeywords, sourceLanguage } from './source-language.js';
 
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
 
@@ -72,6 +73,8 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
   inkstick decode <TOKEN|-> [-o source.ink] [--json]
   inkstick versions [--json]
+  inkstick keywords [--json]
+  inkstick language [--json]
   inkstick schema [--document-set] [-o schema.json]
   inkstick semantic-xmi-export <model-or-diagrams.json|-> --profile ID [-o bundle.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
   inkstick semantic-xmi-import <bundle.json|-> [-o import.json | --output-dir NEW_DIR] [--diagram-profiles] [--xmi-schemas]
@@ -313,7 +316,10 @@ async function main(): Promise<void> {
   const positionalOnly = argv.indexOf('--');
   // PlantUML Command line documents single-dash compatibility spellings.
   // https://plantuml.com/command-line
-  const aliases = new Map([['-checkmetadata', '--checkmetadata'], ['-config', '--config'], ['-charset', '--charset']]);
+  const aliases = new Map([
+    ['-checkmetadata', '--checkmetadata'], ['-config', '--config'], ['-charset', '--charset'],
+    ['--list-keywords', 'keywords'], ['--language', 'language'], ['-language', 'language'],
+  ]);
   const args = argv.map((token, index) => positionalOnly === -1 || index < positionalOnly ? aliases.get(token) ?? token : token);
   const { values, positionals } = parseArgs({
     args, allowPositionals: true,
@@ -442,6 +448,21 @@ async function main(): Promise<void> {
   const [command, input] = positionals;
   if (values.help || command === undefined || command === 'help') {
     process.stdout.write(usage);
+    return;
+  }
+  if (command === 'keywords' || command === 'language') {
+    if (positionals.length !== 1) throw new Error(`${command} takes no input files.`);
+    const { dialect, cssProperties, ignoredHistoricalCssProperties, skinParameters, applicability } = sourceLanguage;
+    if (values.json) {
+      const report = command === 'keywords' ? { dialect, keywords: sourceKeywords } : sourceLanguage;
+      process.stdout.write(JSON.stringify(report) + '\n');
+    } else {
+      const rows = command === 'keywords' ? sourceKeywords : [
+        'CSS properties', ...cssProperties, 'Historical CSS properties (ignored)', ...ignoredHistoricalCssProperties,
+        'Recognized skin parameters', ...skinParameters, applicability,
+      ];
+      process.stdout.write(rows.join('\n') + '\n');
+    }
     return;
   }
   if (values.charset !== undefined && !['preprocess', 'compile', 'validate', 'render', 'encode'].includes(command))
