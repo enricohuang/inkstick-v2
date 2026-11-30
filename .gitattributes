@@ -1,1 +1,4 @@
 assets/fonts/OFL.txt whitespace=-blank-at-eol
+
+# Preserve the upstream Creative Commons license byte for byte.
+third_party/twemoji/LICENSE-GRAPHICS whitespace=-blank-at-eol

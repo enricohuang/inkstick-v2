@@ -245,6 +245,14 @@ catalog and its attribution. Put a separate diagram in another
 Run `npm run examples -- source-open-iconic-catalog`.
 [Compact icon catalog](../examples/source-open-iconic-catalog.ink) · [PlantUML Creole, OpenIconic](https://plantuml.com/creole)
 
+## Inspect the emoji catalog
+
+`emojiCode(name)` resolves a case-insensitive alias to the artwork's
+Unicode filename. `emojiNames` lists accepted names and codes. Use
+`getEmoji(name)` to read the original SVG and `emojiAttribution` to
+credit the artwork. Run `node examples/emoji-catalog.mjs smile`.
+[Emoji lookup example](../examples/emoji-catalog.mjs) · [Emoji notices](../THIRD_PARTY_NOTICES.md#twemoji-artwork-and-gemoji-metadata)
+
 ## Render marked captions
 
 ```sh

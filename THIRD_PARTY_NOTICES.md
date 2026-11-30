@@ -134,6 +134,20 @@ name. The provenance records the upstream commit, original file hashes,
 and the catalog transform.
 [Open Iconic](https://github.com/iconic/open-iconic) · [Icon license](third_party/open-iconic/LICENSE) · [Pinned provenance](third_party/open-iconic/provenance.json)
 
+## Twemoji artwork and gemoji metadata
+
+Twemoji SVG artwork is by Twitter, Inc. and contributors, with the
+upstream project maintained by Jason Sofonia and Justine De Caires.
+The 1,174 original SVGs in the catalog are distributed under Creative
+Commons Attribution 4.0 International. Both original upstream notices
+are included alongside pinned artwork hashes.
+[Twemoji](https://github.com/jdecked/twemoji) · [Artwork license](third_party/twemoji/LICENSE-GRAPHICS) · [Upstream MIT notice](third_party/twemoji/LICENSE) · [Artwork provenance](third_party/twemoji/provenance.json)
+
+The public emoji names and Unicode associations from gemoji are copyright
+© 2019 GitHub, Inc. under the MIT License. Observed output from the
+PlantUML `emoji` catalog command determines the supported name set.
+[gemoji](https://github.com/github/gemoji) · [Metadata license](third_party/gemoji/LICENSE) · [Metadata provenance](third_party/gemoji/provenance.json) · [PlantUML Creole, Emoji](https://plantuml.com/creole)
+
 ## Native XML interchange
 
 The native XMI codec follows the OMG XMI 2.5 PTC mapping document

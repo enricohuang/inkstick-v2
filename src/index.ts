@@ -502,6 +502,7 @@ export {
 export { createFileImageResolver, createWebImageResolver } from './image-resolvers.js';
 export { imageToSprite, spriteSource } from './sprite-encoding.js';
 export { getOpenIconic, iconFootprint, iconReference, openIconicNames, type IconReference } from './open-iconic.js';
+export { emojiAttribution, emojiCatalog, emojiCode, emojiCodes, emojiNames, getEmoji } from './emoji.js';
 
 export { colorHex, normalizeColor, namedColorNames, paletteColorNames } from './colors.js';
 export { parseBackgroundPaint, PaintError, parseTextColor } from './paint.js';

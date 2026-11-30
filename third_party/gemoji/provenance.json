@@ -1,0 +1,9 @@
+{
+  "source": "https://github.com/github/gemoji",
+  "commit": "fadaeaf1f1a9be82b321316a6c5502e43138b2f6",
+  "license": "MIT",
+  "licenseSha256": "7ea1d1fd0602e6623b9a65e791499a0ea5a2f5f60f91bfad78cbaeee19da26e6",
+  "metadataFile": "db/emoji.json",
+  "metadataSha256": "b174ae2aeb321b52f64adb9ff412f966a7f338839d780784dd15dcad702c2dd6",
+  "usage": "The public alias metadata resolves observed emoji labels to Unicode artwork names."
+}
