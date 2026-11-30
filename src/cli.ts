@@ -41,6 +41,9 @@ import { createFileSourceCatalog } from './preprocess/catalog-files.js';
 import { extractLibrarySources } from './cli-source-library.js';
 import { obfuscate } from './obfuscation.js';
 import { checkSmetana } from './render/smetana-runtime.js';
+import { checkBundledGraphviz } from './render/bundled-graphviz.js';
+import { checkGraphviz } from './render/graphviz-process.js';
+import { graphvizHostOptions } from './graphviz-host-options.js';
 import { smetanaHostOptions } from './smetana-host-options.js';
 import { cliSourceDefaults } from './cli-source-defaults.js';
 import { sourceKeywords, sourceLanguage } from './source-language.js';
@@ -81,6 +84,10 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick extract <file.svg|file.png|file.excalidraw> [-o source.ink] [--expanded|--model|--json]
   inkstick encode <file|-> [--encoding deflate|zlib|hex] [-o token.txt] [--json]
   inkstick decode <TOKEN|-> [-o source.ink] [--json]
+  inkstick check-graphviz [--dot-path PATH|vizjs] [--json]
+    Select a local dot executable through --dot-path or GRAPHVIZ_DOT.
+    --strict-graphviz requires the selected executable to be available.
+    --graphviz-timeout SECONDS limits each process call.
   inkstick check-smetana --smetana-jar PATH [--json]
     Use --java-path PROGRAM or --smetana-timeout SECONDS for a supplied runtime.
     The INKSTICK_SMETANA_JAR environment setting supplies a caller default.
@@ -325,6 +332,20 @@ function applyInputAppearance(input: unknown, overrides: AppearanceOverrides): u
   return applyAppearance(input, overrides);
 }
 
+function applyDefaultGraphviz(input: unknown): unknown {
+  if (!input || typeof input !== 'object') return input;
+  if (isDocumentSetInput(input) && 'documents' in input && Array.isArray(input.documents)) {
+    return { ...input, documents: input.documents.map(entry => entry && typeof entry === 'object' && 'diagram' in entry
+      ? { ...entry, diagram: applyDefaultGraphviz(entry.diagram) } : entry) };
+  }
+  if (!('nodes' in input)) return input;
+  const options = 'layoutOptions' in input ? input.layoutOptions : undefined;
+  if (options !== undefined && (!options || typeof options !== 'object' || Array.isArray(options) || 'engine' in options)) return input;
+  const selected = { ...input, layoutOptions: { ...options, engine: 'graphviz' } };
+  transferAuthoring(input,selected);
+  return selected;
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const positionalOnly = argv.indexOf('--');
@@ -332,6 +353,8 @@ async function main(): Promise<void> {
   // https://plantuml.com/command-line
   const aliases = new Map([
     ['-checkmetadata', '--checkmetadata'], ['-config', '--config'], ['-charset', '--charset'],
+    ['-graphvizdot', '--dot-path'], ['--graphvizdot', '--dot-path'],
+    ['-testdot', 'check-graphviz'], ['--check-graphviz', 'check-graphviz'],
     ['--list-keywords', 'keywords'], ['--language', 'language'], ['-language', 'language'],
   ]);
   const args = argv.flatMap((token, index) => {
@@ -374,6 +397,7 @@ async function main(): Promise<void> {
       format: { type: 'string' },
       metadata: { type: 'boolean' },
       'skip-fresh': { type: 'boolean' },
+      'dot-path': { type: 'string' }, 'graphviz-timeout': { type: 'string' }, 'strict-graphviz': { type: 'boolean' },
       'smetana-jar': { type: 'string' }, 'java-path': { type: 'string' }, 'smetana-timeout': { type: 'string' },
       checkmetadata: { type: 'boolean' },
       'no-metadata': { type: 'boolean' },
@@ -481,6 +505,20 @@ async function main(): Promise<void> {
   const command = obfuscationAlias ? 'obfuscate' : requestedCommand;
   if (values.help || command === undefined || command === 'help') {
     process.stdout.write(usage);
+    return;
+  }
+  const graphvizCommands = ['render', 'validate', 'compile', 'preprocess', 'obfuscate', 'check-graphviz'];
+  if (values['dot-path'] !== undefined && !graphvizCommands.includes(command))
+    throw new Error('--dot-path/-graphvizdot applies to render, validate, compile or check-graphviz.');
+  if (values['graphviz-timeout'] !== undefined && command !== 'render' && command !== 'check-graphviz')
+    throw new Error('--graphviz-timeout applies to render or check-graphviz.');
+  const dotPath = graphvizCommands.includes(command) ? values['dot-path'] ?? process.env.GRAPHVIZ_DOT : undefined;
+  const { graphviz, selection: selectGraphviz, bundled, timeoutMs } =
+    graphvizHostOptions(dotPath,values['graphviz-timeout'],values['strict-graphviz']);
+  if (command === 'check-graphviz') {
+    if (positionals.length !== 1) throw new Error('check-graphviz takes options, not an input file.');
+    const result = bundled ? await checkBundledGraphviz() : await checkGraphviz(graphviz ?? {executable:'dot',timeoutMs});
+    process.stdout.write(values.json ? JSON.stringify({ok:true,...result}) + '\n' : result.version + '\nLayout output: OK\n');
     return;
   }
   const smetanaCommands = ['render', 'validate', 'compile', 'preprocess', 'obfuscate', 'check-smetana'];
@@ -611,6 +649,7 @@ async function main(): Promise<void> {
     const localLibrary = createFileLibraryResolver(localReaders);
     const webLibrary = createWebLibraryResolver();
     let configurations = await readCliConfigurations(values.config, sourceDecoder);
+    if (selectGraphviz) configurations = [{ id: '<layout-engine>', source: '!pragma layout vizjs' }, ...(configurations ?? [])];
     // Match other source defaults by inserting the selected theme into
     // the configuration stream before each independent root body.
     if (sourceTheme !== undefined) configurations = [...(configurations ?? []), {
@@ -654,7 +693,7 @@ async function main(): Promise<void> {
     return { ...await sourceOptions(file), image: request => local(request) ?? web(request) };
   };
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'pragma', 'skinparam', 'font', 'define', 'verbose', 'smetana-jar', 'java-path', 'smetana-timeout', ...runtimeFlags];
+    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'pragma', 'skinparam', 'dot-path', 'strict-graphviz', 'font', 'define', 'verbose', 'smetana-jar', 'java-path', 'smetana-timeout', ...runtimeFlags];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
@@ -965,8 +1004,8 @@ async function main(): Promise<void> {
       }
       : undefined;
   const rawSource = await readSource(input, sourceDecoder);
-  const source = overrideAppearance && typeof rawSource !== 'string'
-    ? applyInputAppearance(rawSource, overrideAppearance) : rawSource;
+  const appeared = overrideAppearance && typeof rawSource !== 'string' ? applyInputAppearance(rawSource, overrideAppearance) : rawSource;
+  const source = selectGraphviz && typeof appeared !== 'string' ? applyDefaultGraphviz(appeared) : appeared;
   if (localPreprocess && typeof source !== 'string')
     throw new Error(values.config ? '--config requires text input.'
       : cliDefaults ? (values.pragma ? '--pragma' : '--skinparam') + ' requires text input.'
@@ -979,7 +1018,7 @@ async function main(): Promise<void> {
   // Plain compact input may refer to a local image without any
   // preprocessing directive. Use the same capture path as includes.
   const automatic = typeof source === 'string' &&
-    (command === 'obfuscate' || overrideAppearance || localPreprocess || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
+    (command === 'obfuscate' || overrideAppearance || localPreprocess || selectGraphviz || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
     ? await validateAutomaticTextAsync(source, await authoringOptions(input), requestedPacket,
       overrideAppearance && (diagram => applyAppearance(diagram, overrideAppearance)))
     : undefined;
@@ -1016,7 +1055,7 @@ async function main(): Promise<void> {
     if (directory === undefined) throw new Error('Linked HTML catalogs need -o PATH or --output-dir PATH for their pages and assets.');
     const checked = automatic ?? validateDocumentSet(source, { sourceName: input === '-' ? '<stdin>' : input });
     if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics, checked.logs);
-    const results = await exportHtmlDocuments(checked.documentSet, { ...selection, pages, metadata, renderer: values.renderer, smetana,
+    const results = await exportHtmlDocuments(checked.documentSet, { ...selection, pages, metadata, renderer: values.renderer, smetana, graphviz,
       baseName: requestedPath ? basename(requestedPath, extname(requestedPath)) : 'diagram',
       overrideNames: values.output !== undefined, overview: !values['html-no-overview'] });
     const target = resolve(directory);
@@ -1048,7 +1087,7 @@ async function main(): Promise<void> {
     for (const row of single?.diagnostics ?? checked.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
     const path = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.' + format);
     await renderFreshFiles(checked.documentSet, {
-      ...exportSelection(), format, renderer: values.renderer, smetana, path,
+      ...exportSelection(), format, renderer: values.renderer, smetana, graphviz, path,
       scale: values.scale === undefined ? 1 : Number(values.scale),
       outputDirectory: values['output-dir'], collection: packet, explicitOutput: values.output !== undefined,
     }, (bytes, path) => writeOutput(bytes, path, values.overwrite),
@@ -1074,7 +1113,7 @@ async function main(): Promise<void> {
     const target = values['output-dir'] ?? (values.output ? dirname(values.output) : input === '-' ? undefined : dirname(input));
     const name = values.output ?? (input === '-' ? 'diagram' : input);
     const options: DocumentExportOptions = {
-      format: z.enum(exportFormats).parse(format), renderer: values.renderer, metadata, smetana,
+      format: z.enum(exportFormats).parse(format), renderer: values.renderer, metadata, smetana, graphviz,
       baseName: basename(name, extname(name)),
       overrideNames: values.output !== undefined,
       ...exportSelection(),
@@ -1105,7 +1144,7 @@ async function main(): Promise<void> {
       for await (const result of iterateTextDocumentExports(checked.documentSet, { ...options, format: options.format })) {
         const path = destinations.get(result.artifact.number);
         await writeOutput(result.text, path, values.overwrite);
-        for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow'))
+        for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow' || row.code === 'graphviz-fallback'))
           process.stderr.write(formatDiagnostic(row) + '\n');
         if (path) process.stderr.write(`Rendered ${result.columns} × ${result.rows} cells → ${path}\n`);
       }
@@ -1182,16 +1221,17 @@ async function main(): Promise<void> {
   const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + `.${exportExtension(format)}`;
   const output = values.output ?? defaultOutput;
   if (isTextExportFormat(format)) {
-    const result = await renderText(model, { format,smetana });
+    const result = await renderText(model, { format,smetana,graphviz });
     await writeOutput(result.text, output, values.overwrite);
-    for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow'))
+    for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow' || row.code === 'graphviz-fallback'))
       process.stderr.write(formatDiagnostic(row) + '\n');
     if (output) process.stderr.write(`Rendered ${result.columns} × ${result.rows} cells → ${output}\n`);
     return;
   }
   if (!isSvgExportFormat(format))
     throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
-  const image = await render(model, drawingExportOptions(format, { renderer: values.renderer, metadata,smetana }));
+  const image = await render(model, drawingExportOptions(format, { renderer: values.renderer, metadata,smetana,graphviz }));
+  for (const row of image.diagnostics.filter(row => row.code === 'graphviz-fallback')) process.stderr.write(formatDiagnostic(row) + '\n');
   const scale = values.scale === undefined ? 1 : Number(values.scale);
   const encoded = await encodeSvgExport(image.svg, format, scale);
   const { width, height, outputUnits } = encoded;

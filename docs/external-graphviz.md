@@ -29,3 +29,18 @@ node examples/native-graphviz-warehouse.mjs /usr/bin/dot excalidraw > loading-ba
 ```
 
 [Runnable example](../examples/native-graphviz-warehouse.mjs) · [Measured provider options](graph-layout-options.md)
+
+## Configure the CLI
+
+```sh
+node dist/cli.js check-graphviz --dot-path /usr/bin/dot --json
+node dist/cli.js render examples/class.ink --dot-path /usr/bin/dot -o class.svg
+```
+
+`--dot-path` or `GRAPHVIZ_DOT` sets a default provider for a structural
+source or canonical graph. An explicit structural ELK or Smetana choice
+has precedence. `vizjs` selects the bundled runtime. `-graphvizdot` and
+`--graphvizdot` are the native aliases. `--strict-graphviz` requires the
+requested executable. `--graphviz-timeout` limits one call in seconds.
+
+[PlantUML Graphviz command selection](https://plantuml.com/graphviz-dot)
