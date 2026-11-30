@@ -30,6 +30,14 @@ its relationship.
 
 Run `npm run examples -- canonical-inline-edge-captions` for the
 [review transition example](../examples/canonical-inline-edge-captions.json).
+
+If a caption cannot fit between existing bends, layout can give it a
+run outside the crowded area. Comment and AssociationClass leaders keep
+their contacts with the original relationship. Thick and parallel shafts
+break around the caption frame using the painted widths. Run
+`npm run examples -- crowded-inline-edge-captions` for an
+[Association with both leaders and parallel shafts](../examples/crowded-inline-edge-captions.json).
+
 [PlantUML State, Edge Label Style](https://plantuml.com/state-diagram) ·
 [ELK inline edge labels](https://eclipse.dev/elk/reference/options/org-eclipse-elk-edgeLabels-inline.html) ·
 [OMG UML 2.5.1 §14.2.4.8](https://www.omg.org/spec/UML/2.5.1/PDF)

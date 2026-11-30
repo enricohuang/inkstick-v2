@@ -1,4 +1,4 @@
-import { inlineLabelShafts, placeInlineLabelNodes } from './edge-label-nodes.js';
+import { inlineLabelShafts, inlineShaftClearance, placeInlineLabelNodes } from './edge-label-nodes.js';
 import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
 import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
@@ -193,13 +193,13 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   }
   placeStateBoundaries(view.diagram, layout);
   routeGraphMemberNotes(layout, view);
-  placeInlineLabelNodes(layout);
   const leaders = unsplitNoteLeaders(view.diagram, layout);
   if (leaders.length) layout.noteLinks = [...layout.noteLinks ?? [], ...leaders];
   placeGraphNotePointers(layout, view);
   const edgeRouting = view.diagram.layoutOptions?.edgeRouting;
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
   if (compact.length) layout.interfaceGlyphs = [...(layout.interfaceGlyphs ?? []), ...compact];
+  placeInlineLabelNodes(layout, renderer);
   const painted = text.terminal ? layout : placeParallelGraphInk(layout, renderer);
   placeInheritanceReceptions(view.diagram, painted);
   if (edgeRouting === 'polyline' || edgeRouting === 'spline') preparePolylineGraph(painted);
@@ -855,11 +855,12 @@ export function paintGraph(
             fromEnd && radii ? [...radii].reverse() : radii);
         };
         const inlineLabel = placed.labels.find(label => label.inlineNode);
+        const inlineClearance = inlineLabel ? inlineShaftClearance(placed, renderer) : 0;
         const draw = (shaft: Point[], style: ArrowShaft | undefined, mark: string, radii?: readonly number[]) => {
           if (assembly) return drawAssemblyStems(canvas, shaft, assembly, mark, dashed, style);
           if (!compact.length && !inlineLabel) return drawSegment(shaft, style, mark, true, true, radii);
           if (!compact.length && inlineLabel) {
-            for (const [partIndex, part] of inlineLabelShafts(shaft, inlineLabel).entries()) {
+            for (const [partIndex, part] of inlineLabelShafts(shaft, inlineLabel, inlineClearance).entries()) {
               const corners = radii?.length ? part.map(point => radii[shaft.indexOf(point)] ?? 0) : undefined;
               drawSegment(part, style, mark + ':caption:' + partIndex, part[0] === shaft[0],
                 part.at(-1) === shaft.at(-1), corners);

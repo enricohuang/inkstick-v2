@@ -50,7 +50,7 @@ export function placeParallelGraphInk(layout: GraphLayout, renderer: RendererNam
     const visible = placeParallelShafts(edge.edge, edge.points, renderer)!.filter(shaft => !shaft.style.hidden);
     const clear = visible.flatMap(shaft => penRects(shaft, 8));
     for (const label of edge.labels) {
-      if (label.position === 'center') moveCaption(label, clear, layout.nodes);
+      if (label.position === 'center' && !label.inlineNode) moveCaption(label, clear, layout.nodes);
       include(label);
     }
     for (const shaft of visible) {

@@ -1,0 +1,28 @@
+{
+  "type": "class",
+  "direction": "right",
+  "layoutOptions": { "rankSpacing": 30, "nodeSpacing": 24 },
+  "nodes": [
+    { "id": "Receive", "kind": "class" },
+    { "id": "Review", "kind": "class" },
+    { "id": "Archive", "kind": "class" },
+    { "id": "ReviewRecord", "kind": "association-class", "attributes": ["reviewedAt : Date"] },
+    { "id": "ReturnReason", "kind": "note", "label": "Check the owner", "attachment": { "edge": "Return", "position": "top" } }
+  ],
+  "edges": [
+    { "id": "ReviewGuide", "from": "Receive", "to": "Review", "kind": "directed-association" },
+    { "id": "ArchiveGuide", "from": "Review", "to": "Archive", "kind": "directed-association" },
+    {
+      "id": "Return",
+      "from": "Archive",
+      "to": "Receive",
+      "kind": "association",
+      "rankConstraint": false,
+      "associationClass": "ReviewRecord",
+      "label": "request a second review before moving this packet into the archive",
+      "labelPlacement": "node",
+      "labelFrameStyle": { "color": "navy", "background": "aliceblue", "fill": "solid", "width": 2 },
+      "style": { "parallel": { "gap": 30, "shafts": [{ "color": "navy", "width": 6 }, { "color": "teal", "width": 10 }] } }
+    }
+  ]
+}
