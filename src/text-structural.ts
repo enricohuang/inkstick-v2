@@ -37,7 +37,7 @@ import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, re
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { boxedClassifierKinds, containerKinds, isStateFrame, umlPortOwners } from './registry.js';
 import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
-import { orderStateNodes, stateTransition } from './text-state.js';
+import { namedStateMarker, orderStateNodes, stateTransition } from './text-state.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { readMapBody, readMapHeader } from './text-object-maps.js';
@@ -281,7 +281,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   // PlantUML Deployment “Appendix: Test of stereotype with style on all element”.
   // https://plantuml.com/deployment-diagram
   const stencil = isSequenceStencil(boxStencilName(kind));
-  const labels = stencil || sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype', 'diamond'].includes(kind)
+  const labels = stencil || sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype', 'diamond', 'state'].includes(kind)
     ? readClassifierLabels(metadata.text, annotationsEnd, kind === 'object' || stencil && kind !== 'entity') : undefined;
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? annotationsEnd;
@@ -856,6 +856,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
   const stateVertices = new Map<string, string>();
   const stateDeclarations = new Set<number>();
+  const stateLabelHides = new Map<string, SourceLocation>();
   const declaredNodes = new Set<number>();
   const implicitDescriptionRoles = new Map<number, 'classifier' | 'unspecified'>();
   const classRows = type === 'class' || type === 'object';
@@ -2037,9 +2038,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // https://plantuml.com/class-diagram
     const nativeClassNames = type === 'class' && ['class', 'interface', 'enum', 'datatype'].some(name => name === keyword);
     const nativeObjectName = classRows && keyword === 'object';
+    const nativeStateName = (type === 'state' || mixed) && keyword === 'state';
     const mixedStateRow = mixed ? /^(state\s+[A-Za-z_][\w-]*)\s*:\s*(.+)$/id.exec(value) : null;
     const declaration = box === 'entity' && !sharedPeopleDescription && !mixed ? undefined
-      : structuralDeclaration(mixedStateRow?.[1] ?? value, nativeClassNames || nativeObjectName || elementUrl !== undefined || visualStencil || box !== undefined ||
+      : structuralDeclaration(mixedStateRow?.[1] ?? value, nativeClassNames || nativeObjectName || nativeStateName || elementUrl !== undefined || visualStencil || box !== undefined ||
         classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || diamondDeclaration,
         namespaceSeparator !== '.', classRows && namespaceSeparator !== '::', namespaceSeparator);
     if (declaration?.issue) {
@@ -2137,9 +2139,28 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const namedLeaf = literalName || explicitPath && (!scopeKeyword || prior === undefined);
       const inferredCaption = namedLeaf && !forward ? declaration.id : undefined;
       const display = packageAlias ? id : label ?? inferredCaption;
+      const earlierChoiceCaption = earlier?.kind === 'choice' && earlier.label === '';
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
+      const marker = nativeStateName && kind === 'state' ? namedStateMarker(labels) : undefined;
+      if (nativeStateName) {
+        sourceMap[`nodes.${index}.kind`] = location;
+        if (earlierChoiceCaption && display === undefined && marker !== 'choice') {
+          delete nodes[index]!.label;
+          const path = `nodes.${index}.label`;
+          for (const key of Object.keys(sourceMap)) if (key === path || key.startsWith(path + '.')) delete sourceMap[key];
+        }
+      }
+      if (marker) {
+        const node = nodes[index]!;
+        node.kind = marker;
+        if (marker === 'choice') node.label = '';
+        if (node.container) {
+          delete node.container;
+          delete sourceMap[`nodes.${index}.container`];
+        }
+      }
       recordClauses(id, { ...location, column: location.column + nameColumn }, location, declaration.clauses);
       if (mixedStateRow) {
         const at = { ...location, column: location.column + mixedStateRow.indices![2]![0] };
@@ -2240,13 +2261,21 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           if (offset !== undefined) sourceMap[`nodes.${index}.tags.${indexInNode}`] = { ...location, column: location.column + offset };
         }
       }
-      if (!diamondDeclaration && labels && (labels.groups.length || labels.spot)) {
+      const stateOnlyMarker = marker && labels?.groupCount === 1;
+      if (stateOnlyMarker) {
+        delete nodes[index]!.stereotype;
+        delete nodes[index]!.stereotypes;
+        classifierLabels.delete(nodes[index]!);
+      }
+      if (!diamondDeclaration && !stateOnlyMarker && labels && (labels.groups.length || labels.spot)) {
         const node = nodes[index]!;
         classifierLabels.set(node, { labels, location });
         applyClassifierLabels(node, index, labels, location, sourceMap);
         if (stencil && isSequenceStencil(stencil) && node.stereotype !== undefined && labels.firstContent !== undefined)
           sourceMap[`nodes.${index}.stereotype`] = { ...location, column: location.column + labels.firstContent };
       }
+      if (nativeStateName && !mixedStateRow && (nodes[index]!.stereotype || nodes[index]!.stereotypes?.length))
+        stateLabelHides.set(id, location);
       if (explicitPath && !scopeKeyword) scope = explicitPath.enclosing;
       continue;
     }
@@ -3146,6 +3175,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     resolvePortView, namedPackageScope && !mixingDirective ? namespaceSeparator : undefined);
   diagnostics.push(...graphViews.diagnostics);
   if (graphViews.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
+  for (const [id, at] of stateLabelHides) {
+    sourceMap[`viewRules.${graphViews.rules.length}`] = at;
+    graphViews.rules.push({ action: 'hide', area: 'stereotype', selector: { kind: 'id', value: id } });
+  }
   // PlantUML Class “Hide classes” and Deployment “Packages and nested
   // elements” project native hidden scopes. UML 2.5.1 §14.2.4.4 keeps
   // a State's enclosing frame distinct from its authored substates.

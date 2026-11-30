@@ -42,3 +42,16 @@ identity remain available to readers.
 Run `npm run examples -- state-boundary-receptions` for the
 [dispatch Regions](../examples/state-boundary-receptions.json).
 [OMG UML 2.5.1 §14.2.4.6](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Name compact State vertices
+
+In compact State source, the first stereotype group can select
+`<<start>>`, `<<end>>`, `<<choice>>`, `<<fork>>`, `<<join>>`,
+`<<history>>` or `<<history*>>`. Continue to use the same name or alias on
+every transition. A later declaration can select a different kind.
+Additional groups remain available as canonical stereotype labels.
+
+Run `npm run examples -- source-named-state-markers` for the
+[pickup decision](../examples/source-named-state-markers.ink).
+[PlantUML State, stereotype examples](https://plantuml.com/state-diagram) ·
+[OMG UML 2.5.1 §§14.2.4.5–6](https://www.omg.org/spec/UML/2.5.1/PDF)

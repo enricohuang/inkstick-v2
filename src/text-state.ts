@@ -1,5 +1,23 @@
 import type { DiagramEdge, DiagramNode } from './model.js';
+import type { ClassifierLabels } from './text-classifier-labels.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
+
+const symbolKinds = new Map<string, DiagramNode['kind']>([
+  ['start', 'initial'], ['end', 'final'], ['choice', 'choice'], ['fork', 'fork'],
+  ['join', 'join'], ['history', 'history'], ['history*', 'deep-history'],
+]);
+
+/** PlantUML State, “Stereotypes full example”, selects the named
+ * symbol from the first group. Keep the semantic StateMachine
+ * kinds separate from the display labels under UML 2.5.1 §§14.2.4.5–6.
+ * https://plantuml.com/state-diagram
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function namedStateMarker(labels: ClassifierLabels | undefined): DiagramNode['kind'] | undefined {
+  const first = labels?.groups[0];
+  if (!first || labels?.spot && labels.spot.offset === first.contentOffset) return;
+  const name = typeof first.label === 'string' ? first.label : first.label.name;
+  return symbolKinds.get(name.toLowerCase());
+}
 
 const transition = /^([^[/]*?)(?:\s*\[([^\]]*)\])?(?:\s*\/\s*(.*))?$/;
 
