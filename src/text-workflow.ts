@@ -42,7 +42,16 @@ interface Conditional {
   predicates: { id: string; location: SourceLocation }[];
   location: SourceLocation;
   branches: WorkflowTail[];
+  terminations: WorkflowTermination[];
   hasElse: boolean;
+}
+
+interface WorkflowTermination {
+  target: string;
+  condition?: Conditional;
+  detached: boolean;
+  arrow?: WorkflowArrow;
+  paintLocation?: SourceLocation;
 }
 
 interface WorkflowLoop {
@@ -162,6 +171,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const positions = new WorkflowPositions(lines, sourceMap, diagnostics);
   const exitCaptions = new Map<string, InlineDisplay>();
   let pendingArrow: WorkflowArrow | undefined;
+  let terminal: WorkflowTermination | undefined;
   let arrowGap: { width: number; location: SourceLocation } | undefined;
   let umlVersion: string | undefined;
   let direction: Direction | undefined;
@@ -192,6 +202,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   };
 
   const createNode = (kind: NodeKind, label: string | undefined, location: SourceLocation, predicate = false) => {
+    finishTerminal();
     const id = `_text_${kind}_${nodes.length + 1}`;
     const path = `nodes.${nodes.length}`;
     sourceMap[path] = location;
@@ -219,13 +230,55 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     hint: 'Put the annotation before a following continuing action to display its caption and paint.',
   }, lines));
 
+  const controlFrame = () => frames.slice().reverse().find(candidate => candidate.kind !== 'scope');
+
+  const finishTerminal = (keepForCondition = false) => {
+    if (!terminal) return;
+    if (keepForCondition && terminal.condition) terminal.condition.terminations.push(terminal);
+    else if (terminal.arrow) warnArrow('Arrow annotation has no continuing edge and is omitted.', terminal.arrow.location);
+    terminal = undefined;
+  };
+
+  const applyTerminalPaint = (frame: Conditional, continuing: boolean) => {
+    // PlantUML “Conditional with stop on an action” and “Arrows”
+    // provide the source forms. A simple arm can finish its existing
+    // entry stroke with late paint. The branch guard and caption are
+    // still authored at entry and its termination has no outgoing flow.
+    // https://plantuml.com/activity-diagram-beta#d7b1027a512b4d7b
+    // https://plantuml.com/activity-diagram-beta#4e05974b02cc4aa9
+    const predicate = frame.predicates[0]!.id;
+    const owner = nodes.find(node => node.id === predicate)?.parent;
+    for (const { target, detached, arrow, paintLocation } of frame.terminations) {
+      const index = edges.findIndex(edge => edge.from === predicate && edge.to === target);
+      const wrapped = nodes.find(node => node.id === target)?.parent !== owner || nodes.some(node =>
+        node.attachment && 'of' in node.attachment && node.attachment.of === target);
+      if (!continuing || frame.predicates.length !== 1 || index < 0 || wrapped) {
+        if (arrow) warnArrow('Arrow annotation has no continuing edge and is omitted.', arrow.location);
+        continue;
+      }
+      if (arrow?.paint || detached) {
+        const edge = edges[index]!;
+        const path = `edges.${index}.style`;
+        for (const key of Object.keys(sourceMap)) if (key === path || key.startsWith(path + '.')) delete sourceMap[key];
+        if (arrow?.paint) {
+          edge.style = arrow.paint.style;
+          sourceMap[path] = paintLocation ?? arrow.location;
+          for (const [field, origin] of Object.entries(arrow.paint.origins)) sourceMap[path + '.' + field] = origin;
+        } else delete edge.style;
+      }
+      if (arrow?.label) warnArrow('The terminated branch caption has no outgoing edge and is omitted.', arrow.location);
+    }
+  };
+
   const parkWorkflowArm = (frame: { branches: WorkflowTail[] }) => {
+    finishTerminal(true);
     frame.branches.push(...tails.map(tail => pendingArrow ? { ...tail, arrow: pendingArrow } : tail));
     pendingArrow = undefined;
     positions.nextBranch();
   };
 
   const closeConditional = (frame: Conditional, location: SourceLocation) => {
+    finishTerminal(true);
     // One conditional owns all of its continuing branch ends. A
     // terminated branch contributes none; an omitted else contributes
     // the most recent predicate's false path. UML 2.5.1 §§15.3.3.5–6.
@@ -240,6 +293,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     const finishing = tails.map(tail => pendingArrow ? { ...tail, arrow: pendingArrow } : tail);
     pendingArrow = undefined;
     tails = [...frame.branches, ...finishing, ...(!frame.hasElse ? [branchTail(last.id, 'false', last.location)] : [])];
+    applyTerminalPaint(frame, tails.length > 0);
     if (tails.length) append(type === 'activity' ? 'merge' : 'decision', '', location);
   };
 
@@ -593,7 +647,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         return { ...branchTail(id, outcome, display?.location ?? command, display?.text), ...(display && { guardSource: display }) };
       };
       const frame: Conditional = opening
-        ? { kind: 'if', predicates: [], location: command, branches: [], hasElse: false }
+        ? { kind: 'if', predicates: [], location: command, branches: [], terminations: [], hasElse: false }
         : active as Conditional;
       if (nextPredicate) {
         parkWorkflowArm(frame);
@@ -747,7 +801,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }
     if (terminationWord.test(value)) {
       const last = nodes.find(node => node.id === lastVertex);
-      const frame = frames.slice().reverse().find(candidate => candidate.kind !== 'scope');
+      const frame = controlFrame();
       if (!last || ['initial', 'final', 'flow-final', 'terminator'].includes(last.kind) ||
         frame?.kind === 'if' && tails.length === 1 && tails[0]!.id === frame.predicates.at(-1)?.id)
         return fail(`The ${value.toLowerCase()} command needs a preceding activity instruction.`,
@@ -755,7 +809,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       // PlantUML Activity “Detach or kill” ends the current flow in
       // place. Retain its real last vertex and any parked sibling arms.
       // https://plantuml.com/activity-diagram-beta#d02f7ddcfafa91da
-      if (pendingArrow) warnArrow('Arrow annotation has no continuing edge and is omitted.', pendingArrow.location);
+      terminal = {
+        target: last.id, condition: frame?.kind === 'if' ? frame : undefined, detached: true,
+        arrow: pendingArrow, paintLocation: pendingArrow?.paint ? pendingArrow.location : undefined,
+      };
       tails = [];
       pendingArrow = undefined;
       continue;
@@ -853,7 +910,16 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         label = rows.join('\n').slice(0, -1).trim() || undefined;
       }
       if (!tails.length) {
-        warnArrow('Arrow annotation has no continuing edge and is omitted.', location);
+        const frame = controlFrame();
+        if (!lastVertex) {
+          warnArrow('Arrow annotation has no continuing edge and is omitted.', location);
+          continue;
+        }
+        terminal = {
+          target: lastVertex, condition: frame?.kind === 'if' ? frame : undefined, detached: terminal?.detached ?? false,
+          arrow: { label, paint: paint ?? terminal?.arrow?.paint, location },
+          paintLocation: paint ? location : terminal?.paintLocation,
+        };
         continue;
       }
       pendingArrow = { label, paint, location };
@@ -918,6 +984,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         : 'Add repeat while (condition) to make the loop boundary explicit.',
     }, lines));
   }
+  finishTerminal(true);
   const flowView = positions.finish((tail, target, location, arrow) => {
     const edge = appendEdge(tail, target, location, arrow);
     sourceMap[`edges.${edges.length - 1}.id`] = location;

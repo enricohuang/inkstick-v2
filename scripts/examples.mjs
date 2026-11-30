@@ -34,6 +34,7 @@ const exampleEntries = [
   ['workflow-connector-circles', 'workflow-connector-circles.json'],
   ['source-workflow-connector-circles', 'source-workflow-connector-circles.ink'],
   ['source-workflow-termination', 'source-workflow-termination.ink'],
+  ['source-terminal-branch-paint', 'source-terminal-branch-paint.ink'],
   ['workflow-local-containers', 'workflow-local-containers.json'],
   ['source-local-workflow-containers', 'source-local-workflow-containers.ink'],
   ['source-workflow-jumps', 'source-workflow-jumps.ink'],

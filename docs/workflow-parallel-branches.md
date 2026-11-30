@@ -85,3 +85,15 @@ continuing sibling branches can reach their own merge or join.
 Run `npm run examples -- source-workflow-termination` for the
 [branch termination example](../examples/source-workflow-termination.ink).
 [PlantUML Activity detach and kill](https://plantuml.com/activity-diagram-beta#d02f7ddcfafa91da)
+
+### Paint on a stopped conditional arm
+
+A simple stopped arm can apply a later arrow style to its existing
+entry. Its guard and entry caption stay in place. A caption written
+after termination reports an omitted arrow annotation. The unwrapped
+arm of a single condition needs a continuing path to the merge for the
+late style to take effect.
+
+Run `npm run examples -- source-terminal-branch-paint` for the
+[terminal paint example](../examples/source-terminal-branch-paint.ink).
+[PlantUML Activity conditional termination](https://plantuml.com/activity-diagram-beta#d7b1027a512b4d7b)
