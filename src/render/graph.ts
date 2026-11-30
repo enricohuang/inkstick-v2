@@ -1,3 +1,4 @@
+import { reserveUniformWidths } from './classifier-widths.js';
 import { beginLayoutPass } from './layout-trace.js';
 import { GraphvizProcessError } from './graphviz-process.js';
 import { SmetanaError } from './smetana-runtime.js';
@@ -137,7 +138,7 @@ export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: R
 
 async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName, options: RenderOptions, diagnostics: Diagnostic[], authored: GraphDiagram): Promise<GraphLayout> {
   const start = diagnostics.length;
-  const layout = await placeGraphGeometry(view, text, options, diagnostics).catch(error => {
+  const layout = await placeGraphGeometry(view, text, options, diagnostics, authored).catch(error => {
     if (error instanceof SmetanaError || error instanceof GraphvizProcessError) {
       error.diagnostics = locatedLayoutDiagnostics(authored,error.diagnostics);
       error.message = new DiagramError(error.diagnostics).message;
@@ -157,7 +158,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   return text.terminal ? layout : placeParallelGraphInk(layout, renderer);
 }
 
-async function placeGraphGeometry(projection: GraphView, text: TextMetrics, options: RenderOptions, diagnostics: Diagnostic[]): Promise<GraphLayout> {
+async function placeGraphGeometry(projection: GraphView, text: TextMetrics, options: RenderOptions, diagnostics: Diagnostic[], authored: GraphDiagram): Promise<GraphLayout> {
   let diagram = projection.diagram;
   if (!diagram.nodes.length) {
     const size = diagram.mainframe || hasDocumentAnnotations(diagram) ? 0 : 16;
@@ -186,7 +187,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     else qualifiersByOwner.set(qualifier.owner, [qualifier]);
   }
   const stateParents = diagram.type === 'state' ? new Set(diagram.nodes.map(node => node.parent)) : undefined;
-  const measurements = diagram.nodes.map((node): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
+  const measureNode = (node: DiagramNode): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
     if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters,
       text.terminal ? undefined : classifierTextStyles(node, diagramRules));
@@ -311,7 +312,10 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     );
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }),
       ...(spotMetrics && { spot, spotMetrics }) };
-  });
+  };
+  const measurements = diagram.nodes.map(measureNode);
+  if (diagram.layoutOptions?.uniformClassifierWidth) reserveUniformWidths(measurements,authored.nodes,node=>
+    measureNode(elementRules.length && classifierBlockKinds.has(node.kind) ? styleGraphElement(node,elementRules) : node));
   const stateRegions = diagram.type === 'state' && diagram.nodes.some(node => node.kind === 'region' ||
     node.kind === 'group' && node.descriptionShape === undefined);
   const edgeStyles = diagram.edges.map(edge => {

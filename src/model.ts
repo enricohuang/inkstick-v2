@@ -603,6 +603,7 @@ export const GraphLayoutOptionsSchema = z.strictObject({
   engine: z.enum(graphLayoutEngines).optional(),
   nodeSpacing: z.number().nonnegative().max(2147483647).optional(),
   rankSpacing: z.number().nonnegative().max(2147483647).optional(),
+  uniformClassifierWidth: z.boolean().optional(),
 }).meta({ id: 'GraphLayoutOptions' });
 export type GraphLayoutOptions = z.infer<typeof GraphLayoutOptionsSchema>;
 

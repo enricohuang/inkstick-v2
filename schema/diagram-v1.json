@@ -11395,6 +11395,9 @@
           "type": "number",
           "minimum": 0,
           "maximum": 2147483647
+        },
+        "uniformClassifierWidth": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

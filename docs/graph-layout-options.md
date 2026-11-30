@@ -121,3 +121,16 @@ node dist/cli.js render examples/class.ink -Playout=vizjs -Sranksep=76 -o class-
 ```
 
 [PlantUML command line](https://plantuml.com/command-line)
+
+## Share measured classifier body widths
+
+`layoutOptions.uniformClassifierWidth` gives boxed type classifiers the
+largest measured body width in the authored view. Removed classifiers can
+supply the width. Objects and compact symbols keep their own footprints,
+and templates keep their measured overhang.
+
+```sh
+node examples/uniform-classifier-widths.mjs > classifier-widths.svg
+```
+
+[Runnable classifier comparison](../examples/uniform-classifier-widths.mjs) · [PlantUML layout options](https://plantuml.com/layout-engines)
