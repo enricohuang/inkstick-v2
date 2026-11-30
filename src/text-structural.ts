@@ -37,8 +37,8 @@ import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, re
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { boxedClassifierKinds, containerKinds, isStateFrame, umlPortOwners } from './registry.js';
 import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
-import { applyStateDisplayDeclarations, namedStateMarker, orderStateNodes, stateDisplayMarker, stateTransition,
-  type StateDisplayDeclaration } from './text-state.js';
+import { anonymousStateVertex, applyStateDisplayDeclarations, namedStateMarker, orderStateNodes, stateDisplayMarker, stateTransition,
+  useNamedStateHistory, type StateDisplayDeclaration } from './text-state.js';
 import { applySourceStatePaint, statePaintTokens } from './text-state-paint.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
@@ -867,6 +867,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (node && sourcePath(node).join('.') === name) return node.id;
   };
   const stateVertices = new Map<string, string>();
+  const inferredHistoryNodes = new Set<number>();
   const stateDeclarations = new Set<number>();
   const stateLabelHides = new Map<string, SourceLocation>();
   const stateDisplays = new Map<DiagramNode, StateDisplayDeclaration>();
@@ -1115,7 +1116,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const name = keyword.toLowerCase();
     return name === 'enum' ? 'enumeration' : name === 'diamond' ? 'association' : name as NodeKind;
   };
-  const stateVertex = (kind: 'initial' | 'final'): string => {
+  const stateVertex = (kind: NonNullable<ReturnType<typeof anonymousStateVertex>>): string => {
     const key = `${scope.at(-1)?.index ?? 'root'}:${kind}`;
     const previous = stateVertices.get(key);
     if (previous) return previous;
@@ -2429,8 +2430,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         : isBusinessUseCaseEndpoint(name) ? useCaseCaption(name) : delimited(name) ? name.slice(1, -1) : name;
       // PlantUML State “Start/End state”. The same token is initial at
       // the semantic source and final at the semantic destination.
-      const leftVertex = type === 'state' && leftName === '[*]' ? parsedRelation.reverse ? 'final' : 'initial' : undefined;
-      const rightVertex = type === 'state' && rightName === '[*]' ? parsedRelation.reverse ? 'initial' : 'final' : undefined;
+      const leftVertex = type === 'state' ? anonymousStateVertex(leftName, parsedRelation.reverse ? 'to' : 'from') : undefined;
+      const rightVertex = type === 'state' ? anonymousStateVertex(rightName, parsedRelation.reverse ? 'from' : 'to') : undefined;
       const start = { ...location, column: location.column + columns.left![0] };
       const end = { ...location, column: location.column + columns.right![0] };
       const left = leftVertex ? stateVertex(leftVertex) : leftWhole ? leftWhole.target.name
@@ -2502,6 +2503,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         const implied = first && !vertex && (assumedActor || assumedInterface);
         const endpointKind = implied ? 'group' : vertex ?? (bracketed ? 'component' : caseKind ?? defaultKind);
         const index = addNode(id, point, undefined, endpointKind);
+        if (vertex === 'history' || vertex === 'deep-history') inferredHistoryNodes.add(index);
         const node = nodes[index]!;
         if (implied) {
           node.descriptionShape = assumedActor ? 'actor' : 'interface';
@@ -2802,6 +2804,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
   };
 
+  const discardedHistory = useNamedStateHistory(nodes, edges, inferredHistoryNodes);
   const stateDisplayDiagnostics = applyStateDisplayDeclarations(nodes, stateDisplays, sourceMap, lines);
   diagnostics.push(...stateDisplayDiagnostics);
   if (stateDisplayDiagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics, sourceMap };
@@ -3142,15 +3145,17 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   }
   const headLimit = pageStyles.finishGraphHeadPaint(type, edges);
   if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
-  let orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;
+  let orderedNodes = nodes;
   const declaredFirst = implicitDescriptionRoles.size || nodes.some(node => node.objectNotation === 'json');
   if (provisionalEndpoints.size || declaredFirst) {
-    const retained = nodes.flatMap((_, index) => provisionalEndpoints.has(index) ? [] : [index]);
+    const retained = nodes.flatMap((_, index) => provisionalEndpoints.has(index) || discardedHistory.has(index) ? [] : [index]);
     const order = declaredFirst
       ? [...declaredNodes, ...retained.filter(index => !declaredNodes.has(index))]
       : retained;
     reorderIndexedLocations(sourceMap, 'nodes', order);
     orderedNodes = order.map(index => nodes[index]!);
+  } else if (type === 'state') {
+    orderedNodes = orderStateNodes(nodes, stateDeclarations, sourceMap, discardedHistory);
   }
   if ((type === 'deployment' || type === 'state') && sourceMap['nodes.0']) sourceMap.type ??= sourceMap['nodes.0'];
   if (stateDescription) {

@@ -141,6 +141,7 @@ const exampleEntries = [
   ['source-named-state-markers', 'source-named-state-markers.ink'],
   ['source-state-display-stencils', 'source-state-display-stencils.ink'],
   ['source-state-stencil-paints', 'source-state-stencil-paints.ink'],
+  ['source-state-history-endpoints', 'source-state-history-endpoints.ink'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],

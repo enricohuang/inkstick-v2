@@ -1414,6 +1414,9 @@ Use `stateNotation` on a leaf State for pin, expansion or SDL receive
 display. Compact State source accepts a single marker such as `<<inputPin>>`
 or `<<sdlreceive>>` on the declaration. [State display stencils](state-display-stencils.md)
 
+Use `[H]` or `[H*]` to bind a [History endpoint](state-history-endpoints.md)
+to a shallow or deep pseudostate in its containing scope.
+
 Give a compound State or machine frame explicit `region` children. Set
 `regionLayout: "stacked"` or `regionLayout: "side-by-side"` on their parent.
 The order of Region nodes controls placement. Put each vertex under its

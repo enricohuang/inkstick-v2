@@ -96,6 +96,51 @@ export function applyStateDisplayDeclarations(
   return results;
 }
 
+export function anonymousStateVertex(token: string, end: 'from' | 'to'):
+  'initial' | 'final' | 'history' | 'deep-history' | undefined {
+  switch (token.toUpperCase()) {
+    case '[*]': return end === 'from' ? 'initial' : 'final';
+    case '[H]': return 'history';
+    case '[H*]': return 'deep-history';
+  }
+}
+
+const historyKind = (kind: DiagramNode['kind']): boolean => kind === 'history' || kind === 'deep-history';
+
+const historyScope = (node: DiagramNode): string => JSON.stringify([node.parent, node.kind]);
+
+/** PlantUML State, “History [[H], [H*]]” uses one anonymous symbol
+ * of each depth in a scope. Match a distinct explicitly named symbol in
+ * that scope after declarations finish. UML 2.5.1 §§14.2.3.5 and
+ * 14.2.4.6 describe shallow and deep History pseudostates.
+ * https://plantuml.com/state-diagram
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function useNamedStateHistory(
+  nodes: readonly DiagramNode[], edges: readonly DiagramEdge[], inferred: ReadonlySet<number>,
+): Set<number> {
+  const discarded = new Set<number>();
+  if (!inferred.size) return discarded;
+  const named = new Map<string, DiagramNode>();
+  for (const [index, node] of nodes.entries()) {
+    if (inferred.has(index) || !historyKind(node.kind)) continue;
+    const scope = historyScope(node);
+    if (!named.has(scope)) named.set(scope, node);
+  }
+  const replacements = new Map<string, string>();
+  for (const index of inferred) {
+    const vertex = nodes[index]!;
+    const replacement = named.get(historyScope(vertex));
+    if (!replacement) continue;
+    replacements.set(vertex.id, replacement.id);
+    discarded.add(index);
+  }
+  if (replacements.size) for (const edge of edges) {
+    edge.from = replacements.get(edge.from) ?? edge.from;
+    edge.to = replacements.get(edge.to) ?? edge.to;
+  }
+  return discarded;
+}
+
 const transition = /^([^[/]*?)(?:\s*\[([^\]]*)\])?(?:\s*\/\s*(.*))?$/;
 
 /** UML 2.5.1 §14.2.4.8 distinguishes the trigger, guard and effect. */
@@ -109,10 +154,12 @@ export function stateTransition(caption: string | undefined): Pick<DiagramEdge, 
   return { ...(trigger && { trigger }), ...(guard && { guard }), ...(effect && { effect }) };
 }
 
-export function orderStateNodes(nodes: readonly DiagramNode[], declarations: ReadonlySet<number>, sourceMap: SourceMap): DiagramNode[] {
+export function orderStateNodes(
+  nodes: readonly DiagramNode[], declarations: ReadonlySet<number>, sourceMap: SourceMap, discarded: ReadonlySet<number>,
+): DiagramNode[] {
   // Explicit States and visual frames precede inferred vertices. Keep the
   // inferred vertices and their generated IDs in source order.
-  const order = [...declarations, ...Array.from(nodes.keys()).filter(index => !declarations.has(index))];
+  const order = [...declarations, ...Array.from(nodes.keys()).filter(index => !declarations.has(index) && !discarded.has(index))];
   reorderIndexedLocations(sourceMap, 'nodes', order);
   return order.map(index => nodes[index]!);
 }
