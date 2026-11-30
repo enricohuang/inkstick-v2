@@ -76,7 +76,8 @@ export class GraphBuilder {
     return this;
   }
 
-  node(kind: NodeKind, id: string, label = id, options: NodeOptions = {}): this {
+  node(kind: NodeKind, id: string, label = ['synchronization', 'split', 'split-merge'].includes(kind) ? '' : id,
+    options: NodeOptions = {}): this {
     this.data.nodes.push({ id, kind, label, ...(this.parent && { parent: this.parent }), ...options });
     return this;
   }

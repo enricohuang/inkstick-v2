@@ -8,9 +8,12 @@ import { polygonReception } from './orthogonal-routing.js';
 import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 
 const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
-const syncBars = new Set<DiagramNode['kind']>(['fork', 'join']);
+const syncBars = new Set<DiagramNode['kind']>(['fork', 'join', 'synchronization']);
+export function isSplitJunction(kind: DiagramNode['kind']): kind is 'split' | 'split-merge' {
+  return kind === 'split' || kind === 'split-merge';
+}
 export const workflowShapes = new Set<DiagramNode['kind']>([
-  'process', 'terminator', 'decision', 'merge', 'input-output', 'action', 'object-node', 'choice', ...boundaries, ...syncBars, ...smallStateSymbols,
+  'process', 'terminator', 'decision', 'merge', 'input-output', 'action', 'object-node', 'choice', 'split', 'split-merge', ...boundaries, ...syncBars, ...smallStateSymbols,
 ]);
 const slope = 18;
 const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge' || node.kind === 'choice';
@@ -30,11 +33,14 @@ export function measureWorkflow(
   if (smallStateSymbols.has(node.kind)) {
     return { node, header: [], width: 34, height: 34, headerHeight: 34, compartments: [] };
   }
-  if (syncBars.has(node.kind)) {
-    // UML 2.5.1 §15.3.4.2 permits either orientation for the shared symbol.
-    // The long axis crosses the layout direction so the branches can spread.
+  if (syncBars.has(node.kind) || isSplitJunction(node.kind)) {
+    // UML 2.5.1 §15.3.4.2 permits either orientation for Fork and Join
+    // bars. PlantUML Activity “Split processing” draws a thin line.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    // https://plantuml.com/activity-diagram-beta#39d488a91ed5c8d2
     const vertical = direction === 'left' || direction === 'right';
-    const [width, height] = vertical ? [12, 110] : [110, 12];
+    const thickness = isSplitJunction(node.kind) ? 2 : 12;
+    const [width, height] = vertical ? [thickness, 110] : [110, thickness];
     return { node, header: [], width, height, headerHeight: height, compartments: [] };
   }
   if (boundaries.has(node.kind)) {
@@ -89,7 +95,7 @@ function cornerRadius(node: PlacedNode): number {
   return Math.min(node.node.kind === 'action' || node.node.kind === 'state' ? 14 : 30, node.width / 2, node.height / 2);
 }
 
-export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode): void {
+export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJunction = true): void {
   const { id, kind } = node.node;
   const { x, y, width, height } = node;
   canvas.group(`data-node="${escapeXml(id)}" data-kind="${kind}" data-workflow-shape="${kind}"`, () => {
@@ -99,6 +105,14 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode): void {
     }
     if (syncBars.has(kind)) {
       canvas.inkRectangle(x, y, width, height, 3);
+      return;
+    }
+    if (isSplitJunction(kind)) {
+      if (visibleJunction) {
+        const points = width > height ? [{ x, y: y + height / 2 }, { x: x + width, y: y + height / 2 }]
+          : [{ x: x + width / 2, y }, { x: x + width / 2, y: y + height }];
+        canvas.line(points, id + ':junction', false, node.node.style);
+      }
       return;
     }
     if (boundaries.has(kind)) {
@@ -130,7 +144,7 @@ function drawActivityBoundary(canvas: DrawingSurface, { node, x, y, width, heigh
 }
 
 export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const shapes = new Map(nodes.filter(({ node }) => activityViewShape(node) || rounded(node) || predicate(node) || node.kind === 'input-output' || smallStateSymbols.has(node.kind))
+  const shapes = new Map(nodes.filter(({ node }) => activityViewShape(node) || rounded(node) || predicate(node) || node.kind === 'input-output' || smallStateSymbols.has(node.kind) || isSplitJunction(node.kind))
     .map(node => [node.node.id, node]));
   if (!shapes.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {
@@ -148,6 +162,14 @@ export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly Pl
     }
     const index = end === 'from' ? 0 : points.length - 1;
     const point = points[index]!;
+    if (isSplitJunction(node.node.kind)) {
+      // The provider routes to a two-unit footprint. The visible line
+      // lies through its center, including when a branch touches an end.
+      points[index] = node.width > node.height
+        ? { x: Math.min(node.x + node.width, Math.max(node.x, point.x)), y: node.y + node.height / 2 }
+        : { x: node.x + node.width / 2, y: Math.min(node.y + node.height, Math.max(node.y, point.y)) };
+      continue;
+    }
     const next = points[index + (end === 'from' ? 1 : -1)]!;
     const horizontal = Math.abs(next.x - point.x) >= Math.abs(next.y - point.y);
     // Preserve the perpendicular coordinate on both sides of the edge.

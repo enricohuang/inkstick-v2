@@ -35,7 +35,7 @@ export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'association-class', 'component', 'artifact',
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
   'process', 'terminator', 'decision', 'input-output', 'database',
-  'action', 'object-node', 'initial', 'final', 'flow-final', 'fork', 'join', 'merge', 'swimlane', 'state',
+  'action', 'object-node', 'initial', 'final', 'flow-final', 'fork', 'join', 'synchronization', 'split', 'split-merge', 'merge', 'swimlane', 'state',
   'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate', 'group', 'region', 'interaction', 'stereotype', 'metaclass', 'note',
 ] as const;
 export const relationKinds = [

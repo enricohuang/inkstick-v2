@@ -196,6 +196,14 @@ export function validateModel(input: unknown): ValidationResult {
       !boxedClassifierKinds.some(kind => kind === node.kind)))
       add('classifier-visibility-owner', nodePath + '.visibility', 'Displayed classifier visibility requires a classifier box.',
         'Use a classifier box. Member visibility is recorded independently on each member.');
+    if (node.kind === 'synchronization' || node.kind === 'split' || node.kind === 'split-merge') {
+      if (node.body.length || node.attributes.length || node.operations.length)
+        add('flow-control-compartment', nodePath, 'A workflow synchronization or split has no internal member compartments.',
+          'Use constraints for external specifications or a separate action for content.');
+      if (node.label)
+        add('flow-control-label', nodePath + '.label', 'A workflow synchronization or split has no internal caption.',
+          'Use constraints for an external specification.');
+    }
     if (node.containerShape) {
       const path = nodePath + '.containerShape';
       if ((node.kind !== 'group' && node.kind !== 'swimlane') || diagram.swimlanes?.includes(node.id))

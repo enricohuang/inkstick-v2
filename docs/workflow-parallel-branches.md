@@ -29,6 +29,19 @@ beside the node and route the incident flows to the actual bar.
 Run `npm run examples -- source-workflow-join-specification` for the
 [join specification example](../examples/source-workflow-join-specification.ink).
 
+## Split junctions and synchronization
+
+Canonical workflow nodes support `split`, `split-merge` and
+`synchronization`. Split junctions use thin lines. The synchronization
+symbol uses a bar. Both styles turn the symbols across the flow axis.
+When every branch arm is hidden, the split line is hidden with them.
+The authored nodes and flows retain their canonical identities.
+
+Run `npm run examples -- workflow-split-junctions` for the
+[canonical split example](../examples/workflow-split-junctions.json).
+
+[PlantUML Activity split processing](https://plantuml.com/activity-diagram-beta#39d488a91ed5c8d2)
+
 [OMG UML 2.5.1 §§15.3.3.4 and 15.3.4.2 Join Nodes and their notation](https://www.omg.org/spec/UML/2.5.1/PDF)
 
 [PlantUML Activity parallel processing](https://plantuml.com/activity-diagram-beta#7452578bfebedd2d)

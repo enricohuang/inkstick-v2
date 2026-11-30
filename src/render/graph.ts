@@ -80,7 +80,7 @@ import { layoutOvalScopes, type OvalScope } from './oval-description-layout.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
 import { placeWorkflowCaptions, reserveWorkflowCaptions, type WorkflowCaptionFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
-import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
+import { drawWorkflow, fitWorkflowEnds, isSplitJunction, measureWorkflow, workflowShapes } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
 import { drawOwnershipDot, ownershipDotRoute, placeOwnershipDots, type PlacedOwnershipDot } from './ownership-dots.js';
@@ -839,6 +839,14 @@ export function paintGraph(
         }));
     }
     const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
+    const junctionArms = new Map<string, boolean>();
+    if (diagram.nodes.some(node => isSplitJunction(node.kind))) for (const { edge } of layout.edges) {
+      if (edge.kind === 'annotation') continue;
+      for (const [id, kind] of [[edge.from, 'split'], [edge.to, 'split-merge']] as const) {
+        if (nodesById.get(id)?.kind === kind)
+          junctionArms.set(id, junctionArms.get(id) === true || !edgeHidden(edge) && graphEdgeVisible(edge));
+      }
+    }
     const glyphByEdge = new Map<number, CompactInterfaceGlyph[]>();
     for (const glyph of layout.interfaceGlyphs ?? []) {
       const group = glyphByEdge.get(glyph.edgeIndex) ?? [];
@@ -981,7 +989,7 @@ export function paintGraph(
         if (node.node.descriptionShape) return drawDescriptionNode(canvas, node);
         if (node.node.kind === 'actor' || node.node.kind === 'usecase') return drawUseCase(canvas, node);
         if (node.node.stateNotation) return drawStateStencil(canvas, node);
-        if (workflowShapes.has(node.node.kind)) return drawWorkflow(canvas, node);
+        if (workflowShapes.has(node.node.kind)) return drawWorkflow(canvas, node, junctionArms.get(node.node.id));
         if (node.node.kind === 'interaction') return drawInteractionReference(canvas, node);
         const symbol = interfaceSymbol(node.node);
         if (symbol) return drawInterfaceSymbol(canvas, node, symbol);

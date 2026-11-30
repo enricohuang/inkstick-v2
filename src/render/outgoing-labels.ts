@@ -23,7 +23,7 @@ export function outgoingLabelStyle(diagram: GraphDiagram, node: DiagramNode): Te
     node.outgoingLabelStyle && { text: node.outgoingLabelStyle })?.text;
 }
 
-const controlKinds = new Set<DiagramNode['kind']>(['fork', 'join', 'merge', 'decision']);
+const controlKinds = new Set<DiagramNode['kind']>(['fork', 'join', 'synchronization', 'split', 'split-merge', 'merge', 'decision']);
 
 /** UML 2.5.1 §§15.3.3.4 and 15.3.4.2 describe join specifications
  * separately from the bar and its semantic incident flows. Caption

@@ -1,0 +1,21 @@
+{
+  "type": "activity",
+  "nodes": [
+    { "id": "start", "kind": "initial", "label": "" },
+    { "id": "divide", "kind": "split", "label": "" },
+    { "id": "seal", "kind": "action", "label": "Inspect the load seal" },
+    { "id": "records", "kind": "action", "label": "Check the signed manifest" },
+    { "id": "collect", "kind": "split-merge", "label": "" },
+    { "id": "sync", "kind": "synchronization", "label": "" },
+    { "id": "stop", "kind": "final", "label": "" }
+  ],
+  "edges": [
+    { "from": "start", "to": "divide", "kind": "control-flow" },
+    { "from": "divide", "to": "seal", "kind": "control-flow" },
+    { "from": "divide", "to": "records", "kind": "control-flow" },
+    { "from": "seal", "to": "collect", "kind": "control-flow" },
+    { "from": "records", "to": "collect", "kind": "control-flow" },
+    { "from": "collect", "to": "sync", "kind": "control-flow" },
+    { "from": "sync", "to": "stop", "kind": "control-flow" }
+  ]
+}
