@@ -1,5 +1,5 @@
 import type { Hyperlink, Member, Visibility } from './model.js';
-import { maskDisplayPunctuation } from './text-display.js';
+import { maskDisplayPunctuation, matchDisplaySyntax } from './text-display.js';
 
 const visibility: Record<string, Visibility> = {
   '+': 'public', '-': 'private', '#': 'protected', '~': 'package',
@@ -57,17 +57,12 @@ function modifierPresentation(modifiers: ReadonlySet<string>) {
   };
 }
 
-function authoredCaptures(pattern: RegExp, source: string): (string | undefined)[] | undefined {
-  const match = pattern.exec(maskDisplayPunctuation(source));
-  return match?.indices?.map(range => range && source.slice(range[0], range[1]));
-}
-
 function structuredMember(source: string, modifiers: ReadonlySet<string>, linked = false): StructuredMember | undefined {
-  const match = authoredCaptures(/^([+#~\-])?\s*([A-Za-z_][\w-]*)(?:\((.*)\))?(?:\s*:\s*([^=]+?))?(?:\s*=\s*(.+))?$/d, source);
+  const match = matchDisplaySyntax(/^([+#~\-])?\s*([A-Za-z_][\w-]*)(?:\((.*)\))?(?:\s*:\s*([^=]+?))?(?:\s*=\s*(.+))?$/d, source);
   if (!match) return;
   const [, prefix, name, argumentsText, typeText, value] = match;
   if (linked && (modifiers.has('field') && argumentsText !== undefined || typeText === undefined && value !== undefined)) return;
-  const signature = typeText && authoredCaptures(/^(.*?)(?:\s*\[([^\]]+)\])?$/d, typeText.trim());
+  const signature = typeText && matchDisplaySyntax(/^(.*?)(?:\s*\[([^\]]+)\])?$/d, typeText.trim());
   const type = signature?.[1]?.trim();
   const multiplicity = signature?.[2]?.trim();
   return {

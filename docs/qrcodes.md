@@ -58,3 +58,20 @@ inkstick render examples/qr-code-member.ink --format utxt -o dispatch.utxt
 ```
 
 [Runnable Class member example](../examples/qr-code-member.ink) · [Terminal formats](terminal-text.md)
+
+A Class or participant caption can enclose a QR payload that contains
+double quotes. The caption delimiter stays outside the tag. For example,
+`participant "Scan <qrcode:"parcel"=42>" as Portal` keeps `Portal` as
+the participant ID and encodes `"parcel"=42` as data.
+
+```sh
+npm run examples -- qr-code-quoted-caption
+inkstick render examples/qr-code-caption.ink -o dispatch.pdf
+inkstick render examples/qr-code-caption.ink -o dispatch.excalidraw
+```
+
+The measured symbol carries through PDF, EPS, LaTeX, Visio XML and
+Excalidraw scene exports. Use the default scale for a review image.
+Small fractional symbols can be harder for scanners to detect.
+
+[Runnable quoted caption](../examples/qr-code-quoted-caption.ink) · [Print exports](pdf-export.md) · [Excalidraw scenes](excalidraw-scenes.md)

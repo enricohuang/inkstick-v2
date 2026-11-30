@@ -32,7 +32,7 @@ import { orderStateNodes, stateTransition } from './text-state.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { readMapBody, readMapHeader } from './text-object-maps.js';
-import { mapInlineDisplay, mapInlineDisplayOrigins, readInlineDisplay } from './text-display.js';
+import { mapInlineDisplay, mapInlineDisplayOrigins, matchDisplaySyntax, readInlineDisplay } from './text-display.js';
 import { applyClassifierLabels, readClassifierLabels, type ClassifierLabels } from './text-classifier-labels.js';
 import { compactDirectionPrefix, malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, structuralArrowWithDirection } from './text-qualified-association.js';
 import { sequenceGroupOpener } from './text-sequence-group-labels.js';
@@ -226,9 +226,9 @@ function elementLinkOpening(value: string): number | undefined {
 
 function structuralDeclaration(value: string, linked = false, literalDots = false) {
   const { bareElement, aliasedElement, reverseAliasedElement } = literalDots ? literalNames : ordinaryNames;
-  const named = aliasedElement.exec(value);
-  const reverse = linked ? reverseAliasedElement.exec(value) : null;
-  const quoted = linked && !named && !reverse ? quotedElement.exec(value) : null;
+  const named = matchDisplaySyntax(aliasedElement, value);
+  const reverse = linked ? matchDisplaySyntax(reverseAliasedElement, value) : null;
+  const quoted = linked && !named && !reverse ? matchDisplaySyntax(quotedElement, value) : null;
   const match = named ?? reverse ?? quoted ?? bareElement.exec(value);
   if (!match) return;
   const kind = match[2]!.toLowerCase();

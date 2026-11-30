@@ -19,6 +19,25 @@ export function maskDisplayPunctuation(value: string): string {
   return value.replace(/<qrcode[:\s][^>]*>/g, span => 'X'.repeat(span.length));
 }
 
+/** Match a source shape with indices and restore its authored captures.
+ * The quote scanner sees only the enclosing delimiter while the model
+ * receives punctuation inside the encoded payload verbatim. */
+export function matchDisplaySyntax(pattern: RegExp, source: string): RegExpExecArray | null {
+  const syntax = maskDisplayPunctuation(source);
+  const match = pattern.exec(syntax);
+  if (!match || syntax === source) return match;
+  for (const [index, range] of match.indices!.entries()) {
+    if (range) match[index] = source.slice(range[0], range[1]);
+  }
+  if (match.groups && match.indices!.groups) {
+    for (const [name, range] of Object.entries(match.indices!.groups)) {
+      if (range) match.groups[name] = source.slice(range[0], range[1]);
+    }
+  }
+  match.input = source;
+  return match;
+}
+
 type DisplayAlignment = { value: Exclude<TextAlignment, 'center'>; location: SourceLocation };
 
 export interface InlineDisplay {

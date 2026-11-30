@@ -1,7 +1,7 @@
 import { readNamespaceSeparator } from './text-namespace-separators.js';
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
-import { mapInlineDisplay, mapInlineDisplayOrigins, readDisplayBody, readInlineDisplay, type InlineDisplay } from './text-display.js';
+import { mapInlineDisplay, mapInlineDisplayOrigins, matchDisplaySyntax, readDisplayBody, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { sequenceGroupCaption, sequenceGroupOpener } from './text-sequence-group-labels.js';
 import { selectsCreole } from './display-text.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
@@ -111,7 +111,7 @@ function participantDeclaration(line: string) {
   // Resolve the shape first so a malformed typed name still reports its
   // own token, even when the shape word is also a valid plain identity.
   const syntax = offset && !creationKind.test(header) ? creationHeader : declaration;
-  const match = syntax.exec(header);
+  const match = matchDisplaySyntax(syntax, header);
   return match ? { match, offset } : undefined;
 }
 

@@ -95,3 +95,33 @@ test('terminal outputs retain QR payloads as readable text alongside captions', 
     assert.equal(artifact.model.events[0].label, 'Scan <qrcode:PARCEL-42>');
   }
 });
+
+test('quoted Class and participant declarations recover QR payload quotes in both alias orders', async () => {
+  const label = 'Scan <qrcode:"parcel"=42>';
+  for (const keyword of ['class', 'participant']) {
+    for (const declaration of [`"${label}" as Dock`, `Dock as "${label}"`]) {
+      const source = keyword + ' ' + declaration;
+      const result = compileText(source);
+      assert.equal(result.ok, true);
+      const node = result.input.type === 'class' ? result.input.nodes[0] : result.input.participants[0];
+      assert.equal(node.id, 'Dock');
+      assert.equal(node.label, label);
+      const drawing = new DOMParser().parseFromString((await render(source)).svg, 'image/svg+xml');
+      const symbol = Array.from(drawing.getElementsByTagName('use')).find(element => element.hasAttribute('data-qrcode'));
+      assert.equal(symbol.getAttribute('aria-label'), '"parcel"=42');
+    }
+  }
+});
+
+test('quoted QR errors keep the physical opening token after the alias and inner quotes', () => {
+  const caption = 'Scan <qrcode:"parcel"=42{scale=0}>';
+  for (const keyword of ['class', 'participant']) {
+    for (const declaration of [`"${caption}" as Dock`, `Dock as "${caption}"`]) {
+      const source = keyword + ' ' + declaration;
+      const result = validate(source);
+      assert.equal(result.ok, false);
+      assert.equal(result.diagnostics[0].code, 'text-syntax');
+      assert.deepEqual(result.diagnostics[0].location, { line: 1, column: source.indexOf('<qrcode') + 1 });
+    }
+  }
+});

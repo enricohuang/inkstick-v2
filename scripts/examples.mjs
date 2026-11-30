@@ -183,6 +183,7 @@ const exampleEntries = [
   ['source-emoji-catalog', 'source-emoji-catalog.ink'],
   ['qr-code-caption', 'qr-code-caption.ink'],
   ['qr-code-member', 'qr-code-member.ink'],
+  ['qr-code-quoted-caption', 'qr-code-quoted-caption.ink'],
   ['source-open-iconic-catalog', 'source-open-iconic-catalog.ink'],
   ['inline-image-captions', 'inline-image-captions.json'],
   ['source-inline-images', async () => {
