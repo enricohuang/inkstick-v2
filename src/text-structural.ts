@@ -712,6 +712,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   let envelope: 'none' | 'open' | 'closed' = 'none';
   const sourceNames = new Map<string, string>();
   const scopedAliases = new Map<string, string>();
+  const repeatedShortNames = new Set<string>();
   const portNames = new Map<string, {
     owner: DiagramNode; declarationOwner: DiagramNode; index: number; keyword: string; identity: string; at: SourceLocation;
   }>();
@@ -833,6 +834,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (existing === undefined || nodes[existing]!.parent === owner) return proposedId;
     const id = freshSourceElementId();
     scopedAliases.set(key, id);
+    repeatedShortNames.add(sourceName);
     return id;
   };
   const localReference = (owner: string | undefined, name: string) =>
@@ -854,6 +856,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[`nodes.${index}.label`] = origin;
     }
     sourceMap[`nodes.${index}.qualifiedName`] ??= origin;
+  };
+  const addImplicitNamedEndpoint = (name: string, origin: SourceLocation): string => {
+    const id = scopedDeclarationId(sourceNameId(name), name);
+    const index = addNode(id, origin, name);
+    retainScopedName(index, name, origin);
+    sourceMap[`nodes.${index}.label`] = origin;
+    implicitQualifiedEndpoints.add(index);
+    return id;
   };
   const usesExistingRoot = (parts: readonly string[]): boolean => {
     const context = currentOwner();
@@ -892,22 +902,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const syntax = configuredNamespace?.syntax ?? defaultNamespace;
     const qualifiedPath = Boolean(namespaceSeparator) && syntax.token.test(written);
     const literalDot = namespaceSeparator !== '.' && qualifiedNamespaceToken.test(written);
-    if (!namedPackageScope || !qualifiedPath && !literalDot)
-      return scopedAliases.get(localNameKey(context, name)) ?? sourceNameId(name);
+    if (!namedPackageScope) return sourceNameId(name);
+    if (!qualifiedPath && !literalDot) {
+      const proposed = sourceNameId(name);
+      if (!repeatedShortNames.has(name) || portNames.has(proposed)) return proposed;
+      // PlantUML Class “Namespaces”: the written scope and the root
+      // may bind a repeated name. A short name with several remaining
+      // candidates creates a local identity, just like a forward path.
+      // https://plantuml.com/class-diagram
+      return (context === undefined ? undefined : findScopedPath([name], context)) ??
+        findScopedPath([name], undefined) ?? addImplicitNamedEndpoint(name, origin);
+    }
     // PlantUML Class, “Namespaces”, reads explicit dotted paths as
     // name segments. A leading dot selects the root. Resolve the
     // segments before the shared arrow reader binds canonical IDs.
     // https://plantuml.com/class-diagram
     if (!qualifiedPath) {
-      const proposed = sourceNameId(name);
-      const id = scopedDeclarationId(proposed, name);
-      const existing = ids.get(id);
-      if (existing !== undefined) return id;
-      const index = addNode(id, origin, name);
-      retainScopedName(index, name, origin);
-      sourceMap[`nodes.${index}.label`] = origin;
-      implicitQualifiedEndpoints.add(index);
-      return id;
+      return findScopedPath([name], context) ?? addImplicitNamedEndpoint(name, origin);
     }
     const separator = syntax.separator;
     const absolute = written.startsWith(separator);
@@ -922,11 +933,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       return undefined;
     }
     const leaf = parts.at(-1)!;
-    const id = scopedDeclarationId(sourceNameId(leaf), leaf);
-    const index = addNode(id, origin, leaf);
-    retainScopedName(index, leaf, origin);
-    sourceMap[`nodes.${index}.label`] = origin;
-    implicitQualifiedEndpoints.add(index);
+    const id = addImplicitNamedEndpoint(leaf, origin);
     scope = enclosing;
     return id;
   };

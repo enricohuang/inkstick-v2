@@ -525,6 +525,13 @@ the model. Set the pragma to `true` to draw nested frames.
 Run `npm run examples -- source-namespace-compaction-pragma`.
 [Harbor reading](../examples/source-namespace-compaction-pragma.ink) · [PlantUML Packages and Namespaces Enhancement](https://plantuml.com/class-diagram)
 
+A short relationship endpoint tries the current scope, the root and
+then a uniquely named element elsewhere. With multiple candidates and
+no local or root match, the endpoint introduces an element in the
+current scope. Write a qualified endpoint to choose a specific match.
+Run `npm run examples -- source-unqualified-name-resolution`.
+[Intake and dispatch queues](../examples/source-unqualified-name-resolution.ink) · [PlantUML Namespaces](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.
