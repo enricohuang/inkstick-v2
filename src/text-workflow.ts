@@ -25,10 +25,10 @@ const workflowHeader = /^diagram\s+(flowchart|activity)$/id;
 const boundaryWord = /^(start|stop|end)$/i;
 const activityBoundaries = { start: 'initial', stop: 'final', end: 'flow-final' } as const;
 const backwardHead = /^backward\s*:/i;
-const forkHead = /^fork$/i;
-const forkAgain = /^fork again$/i;
-const forkClose = /^end\s*(fork|merge)(?:\s+\{([^{}]+)\})?$/id;
-const forkCloseHead = /^end\s*(?:fork|merge)(?=\s|;|$)/i;
+const parallelHead = /^(fork|split)$/i;
+const parallelAgain = /^(fork|split) again$/i;
+const parallelClose = /^end\s*(fork|merge|split)(?:\s+\{([^{}]+)\})?$/id;
+const parallelCloseHead = /^end\s*(?:fork|merge|split)(?=\s|;|$)/i;
 const directions = new Map<string, Direction>([
   ['left to right direction', 'right'], ['right to left direction', 'left'],
   ['top to bottom direction', 'down'], ['bottom to top direction', 'up'],
@@ -67,14 +67,16 @@ interface WorkflowSwitch {
   location: SourceLocation;
 }
 
-interface WorkflowFork {
-  kind: 'fork';
-  fork: string;
+type ParallelKind = 'fork' | 'split';
+interface WorkflowParallel {
+  kind: 'parallel';
+  mode: ParallelKind;
+  entry: string;
   branches: WorkflowTail[];
   location: SourceLocation;
 }
 
-type WorkflowFrame = Conditional | WorkflowLoop | WorkflowScope | WorkflowSwitch | WorkflowFork;
+type WorkflowFrame = Conditional | WorkflowLoop | WorkflowScope | WorkflowSwitch | WorkflowParallel;
 
 function branchTail(id: string, fallback: 'true' | 'false', location: SourceLocation, label?: string): WorkflowTail {
   const text = label?.trim();
@@ -125,7 +127,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
       const statement = row.trim();
       return boundaryWord.test(statement) || workflowHeader.test(statement) || statement.startsWith(':') && statement.endsWith(';');
     })) return 'activity';
-    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || ifHead.test(value) || elseHead.test(value) || ifCloseHead.test(value) || workflowElseIf(value) || /^switch\s*\(/i.test(value) || forkHead.test(value) || /^break\b/i.test(value) ||
+    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || ifHead.test(value) || elseHead.test(value) || ifCloseHead.test(value) || workflowElseIf(value) || /^switch\s*\(/i.test(value) || parallelHead.test(value) || /^break\b/i.test(value) ||
       annotation && lines.some(line => boundaryWord.test(line.trim())) || selectsWorkflowList(value, structuralRelationship)) return 'activity';
     return undefined;
   }
@@ -242,16 +244,18 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
 
   const mergeKind = type === 'activity' ? 'merge' : 'decision';
 
-  const finishFork = (frame: WorkflowFork, closeAsMerge: boolean, location: SourceLocation, specification?: InlineDisplay) => {
+  const finishParallel = (frame: WorkflowParallel, closeAsMerge: boolean, location: SourceLocation, specification?: InlineDisplay) => {
     // UML 2.5.1 §§15.3.3.3–15.3.3.5 distinguish the Fork, Join and
     // Merge. PlantUML “Parallel processing” chooses the closing kind.
-    // Carry only live tails into the chosen control node.
+    // PlantUML “Split processing” has its own paired thin junctions.
+    // Carry only live tails into either construct’s closing node.
     // https://www.omg.org/spec/UML/2.5.1/PDF
     // https://plantuml.com/activity-diagram-beta#7452578bfebedd2d
+    // https://plantuml.com/activity-diagram-beta#39d488a91ed5c8d2
     parkWorkflowArm(frame);
     tails = frame.branches;
     if (tails.length) {
-      append(closeAsMerge ? mergeKind : 'join', '', location);
+      append(frame.mode === 'split' ? 'split-merge' : closeAsMerge ? mergeKind : 'join', '', location);
       if (specification) {
         nodes[nodes.length - 1]!.constraints = [specification.text];
         mapInlineDisplayOrigins(sourceMap, `nodes.${nodes.length - 1}.constraints.0`, specification);
@@ -433,33 +437,40 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       sourceMap.direction = location;
       continue;
     }
-    if (forkHead.test(value)) {
-      const fork = append('fork', undefined, location);
-      frames.push({ kind: 'fork', fork, branches: [], location });
+    const openingParallel = parallelHead.exec(value);
+    if (openingParallel) {
+      const kind = openingParallel[1]!.toLowerCase() as ParallelKind;
+      const entry = append(kind, undefined, location);
+      frames.push({ kind: 'parallel', mode: kind, entry, branches: [], location });
       continue;
     }
-    const closingFork = forkClose.exec(value);
-    const followingFork = forkAgain.test(value);
-    if (closingFork || followingFork) {
+    const closingParallel = parallelClose.exec(value);
+    const followingParallel = parallelAgain.exec(value);
+    if (closingParallel || followingParallel) {
+      const command = (closingParallel ?? followingParallel)![1]!.toLowerCase();
+      const kind = command === 'split' ? 'split' : 'fork';
       const frame = frames.at(-1);
-      if (frame?.kind !== 'fork')
-        return fail(`Unexpected ${value}; expected an open fork block.`, 'Open a fork and place each alternative on its own branch.');
-      if (followingFork) {
+      if (frame?.kind !== 'parallel' || frame.mode !== kind)
+        return fail(`Unexpected ${value}; expected an open ${kind} block.`, `Open a ${kind} and place each alternative on its own branch.`);
+      if (followingParallel) {
         parkWorkflowArm(frame);
-        tails = [{ id: frame.fork }];
+        tails = [{ id: frame.entry }];
       } else {
+        const raw = closingParallel![2];
+        if (kind === 'split' && raw !== undefined)
+          return fail('Split has no UML join specification.',
+            'Use end split without a specification or end fork {condition} for synchronization.', { code: 'text-unsupported' });
         frames.pop();
-        const raw = closingFork![2];
-        const offset = closingFork!.indices![2]?.[0] ?? 0;
+        const offset = closingParallel!.indices![2]?.[0] ?? 0;
         const specification = raw === undefined ? undefined : readInlineDisplay(raw.trim(), {
           ...location, column: location.column + offset + raw.length - raw.trimStart().length,
         });
-        finishFork(frame, closingFork![1]!.toLowerCase() === 'merge', location, specification);
+        finishParallel(frame, command === 'merge', location, specification);
       }
       continue;
     }
-    if (forkCloseHead.test(value)) return fail('This fork or merge closer is outside the supported compact syntax.',
-      'Write end fork or end merge on its own line.', { code: 'text-unsupported' });
+    if (parallelCloseHead.test(value)) return fail('This parallel closer is outside the supported compact syntax.',
+      'Write end fork, end merge or end split on its own line.', { code: 'text-unsupported' });
     const choice = switchHead.exec(value);
     const arm = switchCase.exec(value);
     const activeSwitch = frames.at(-1);
@@ -813,12 +824,12 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       }, lines));
       continue;
     }
-    if (frame.kind === 'fork') {
-      finishFork(frame, false, frame.location);
+    if (frame.kind === 'parallel') {
+      finishParallel(frame, false, frame.location);
       diagnostics.push(withSourceContext({
         severity: 'warning', code: 'text-implicit-close', path: '$', location: frame.location,
-        message: 'The fork construct closes at the diagram end, matching native source behavior.',
-        hint: 'Add end fork or end merge to choose the continuation.',
+        message: `The ${frame.mode} construct closes at the diagram end, matching native source behavior.`,
+        hint: frame.mode === 'split' ? 'Add end split to close the branches.' : 'Add end fork or end merge to choose the continuation.',
       }, lines));
       continue;
     }

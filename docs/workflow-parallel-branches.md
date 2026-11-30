@@ -31,6 +31,14 @@ Run `npm run examples -- source-workflow-join-specification` for the
 
 ## Split junctions and synchronization
 
+Write `split`, `split again` and `end split` for thin junctions in
+compact Activity source. A split arm can end independently or reach
+the closing junction. Use `-[hidden]->` before a branch action to hide
+that connector. A split closer has no join specification.
+
+Run `npm run examples -- source-workflow-split` for the
+[compact split example](../examples/source-workflow-split.ink).
+
 Canonical workflow nodes support `split`, `split-merge` and
 `synchronization`. Split junctions use thin lines. The synchronization
 symbol uses a bar. Both styles turn the symbols across the flow axis.
