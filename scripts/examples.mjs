@@ -15,6 +15,7 @@ const exampleEntries = [
   ['workflow-flow-anchors', 'workflow-flow-anchors.json'],
   ['typed-workflow-anchor-shafts', 'typed-workflow-anchor-shafts.json'],
   ['workflow-jump-bindings', 'workflow-jump-bindings.json'],
+  ['source-workflow-jumps', 'source-workflow-jumps.ink'],
   ['activity-colored-arrows', 'activity-colored-arrows.ink'],
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],

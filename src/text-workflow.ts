@@ -1,6 +1,6 @@
 import { colorHex } from './colors.js';
 import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
-import { activityArrowGap, activityLinkPaint, activityPaintedArrow, readActivityArrowPaint, type ActivityArrowPaint } from './text-activity-arrow-paint.js';
+import { activityArrowGap, activityLinkPaint, activityPaintedArrow, readActivityArrowPaint } from './text-activity-arrow-paint.js';
 import { TextPageStyles, isPageStyleDirective } from './text-page-style.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
@@ -9,6 +9,7 @@ import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-e
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { Direction, GraphInput, NodeKind } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
+import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
 
 type WorkflowFamily = 'flowchart' | 'activity';
 const workflowHeader = /^diagram\s+(flowchart|activity)$/id;
@@ -21,20 +22,13 @@ const directions = new Map<string, Direction>([
   ['top to bottom direction', 'down'], ['bottom to top direction', 'up'],
 ]);
 
-interface Tail {
-  id: string;
-  guard?: string;
-  guardDisplay?: 'plain' | 'hidden';
-  location?: SourceLocation;
-}
-
 interface Conditional {
   decision: string;
   location: SourceLocation;
-  thenTails?: Tail[];
+  thenTails?: WorkflowTail[];
 }
 
-function branchTail(id: string, fallback: 'true' | 'false', location: SourceLocation, label?: string): Tail {
+function branchTail(id: string, fallback: 'true' | 'false', location: SourceLocation, label?: string): WorkflowTail {
   const text = label?.trim();
   return { id, guard: text || fallback, guardDisplay: text ? 'plain' : 'hidden', location };
 }
@@ -47,6 +41,16 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
         directions.has(value.toLowerCase()) || activityArrowGap.test(value)) continue;
     const explicit = workflowHeader.exec(value)?.[1]?.toLowerCase();
     if (explicit === 'flowchart' || explicit === 'activity') return explicit;
+    // PlantUML Activity “Goto and Label Processing” and Deployment
+    // “Declaring element” share label. Wait for an Activity statement
+    // before giving a simple leading label to the workflow reader.
+    // https://plantuml.com/activity-diagram-beta#goto-and-label-processing-label-goto
+    // https://plantuml.com/deployment-diagram#declaring-element
+    const position = workflowPositionHead(value);
+    if (position) {
+      if (position.command === 'label' && position.name === undefined) return undefined;
+      continue;
+    }
     // A leading colon followed by an actor delimiter can start a Use Case
     // declaration or link. Only action text selects the Activity reader.
     const action = value.startsWith(':') && !/^:[^:]+:\/?(?:$|\s+(?:as\b|[-.<]))/i.test(value);
@@ -65,36 +69,42 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const pageStyles = new TextPageStyles(lines, sourceMap, { workflowMargin: true });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
-  let tails: Tail[] = [];
+  let tails: WorkflowTail[] = [];
   const conditionals: Conditional[] = [];
   const diagnostics: Diagnostic[] = [];
-  let pendingArrow: { label?: string; paint?: ActivityArrowPaint; location: SourceLocation } | undefined;
+  const positions = new WorkflowPositions(lines, sourceMap, diagnostics);
+  let pendingArrow: WorkflowArrow | undefined;
   let arrowGap: { width: number; location: SourceLocation } | undefined;
   let umlVersion: string | undefined;
   let direction: Direction | undefined;
   let envelope: 'none' | 'open' | 'closed' = 'none';
 
+  const appendEdge = (tail: WorkflowTail, target: string, location: SourceLocation, arrow?: WorkflowArrow) => {
+    const key = `edges.${edges.length}`;
+    const edge: typeof edges[number] = {
+      from: tail.id, to: target, kind: 'control-flow',
+      ...(tail.guard !== undefined && { guard: tail.guard, guardDisplay: tail.guardDisplay }),
+      ...(arrow?.label !== undefined && { label: arrow.label }),
+      ...(arrow?.paint && { style: arrow.paint.style }),
+    };
+    edges.push(edge);
+    sourceMap[key] = location;
+    if (tail.location) sourceMap[key + '.guard'] = tail.location;
+    if (arrow?.label !== undefined) sourceMap[key + '.label'] = arrow.location;
+    if (arrow?.paint) {
+      sourceMap[key + '.style'] = arrow.location;
+      for (const [field, origin] of Object.entries(arrow.paint.origins))
+        sourceMap[key + '.style.' + field] = origin;
+    }
+    return edge;
+  };
+
   const append = (kind: NodeKind, label: string | undefined, location: SourceLocation, terminal = false, predicate = false) => {
     const id = `_text_${kind}_${nodes.length + 1}`;
     sourceMap[`nodes.${nodes.length}`] = location;
     nodes.push({ id, kind, ...(label !== undefined && { label }), ...(predicate && { style: { conditionStyle: 'inside' } }) });
-    for (const tail of tails) {
-      const key = `edges.${edges.length}`;
-      edges.push({
-        from: tail.id, to: id, kind: 'control-flow',
-        ...(tail.guard !== undefined && { guard: tail.guard, guardDisplay: tail.guardDisplay }),
-        ...(pendingArrow?.label !== undefined && { label: pendingArrow.label }),
-        ...(pendingArrow?.paint && { style: pendingArrow.paint.style }),
-      });
-      sourceMap[key] = location;
-      if (tail.location) sourceMap[`${key}.guard`] = tail.location;
-      if (pendingArrow?.label !== undefined) sourceMap[key + '.label'] = pendingArrow.location;
-      if (pendingArrow?.paint) {
-        sourceMap[key + '.style'] = pendingArrow.location;
-        for (const [field, origin] of Object.entries(pendingArrow.paint.origins))
-          sourceMap[key + '.style.' + field] = origin;
-      }
-    }
+    positions.continueAt(id, tails);
+    for (const tail of tails) appendEdge(tail, id, location, pendingArrow);
     tails = terminal ? [] : [{ id }];
     pendingArrow = undefined;
     return id;
@@ -192,6 +202,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       const frame = conditionals.at(-1);
       if (!frame || frame.thenTails) return fail(`Unexpected ${value}; expected an open if block.`, 'Open a if block first.');
       frame.thenTails = tails;
+      positions.nextBranch();
       const column = otherwise.indices?.[1]?.[0] ?? 0;
       tails = [branchTail(frame.decision, 'false', { ...location, column: location.column + column }, otherwise[1])];
       pendingArrow = undefined;
@@ -207,6 +218,19 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     if (conditionHead && !value.slice(conditionHead[0].length).startsWith('(')) {
       return fail('Expected a parenthesized condition or branch label.', 'Put the condition or branch label in parentheses: (text).',
         { expected: ['('], location: { ...location, column: location.column + conditionHead[0].length } });
+    }
+    const position = workflowPositionHead(value);
+    if (position) {
+      if (!position.name) return fail('Expected one unquoted workflow label name.',
+        'Use letters, digits, underscores, dots or hyphens; labels are case sensitive.',
+        { expected: ['label NAME', 'goto NAME'], location: { ...location, column: location.column + position.length } });
+      if (position.command === 'label') tails = positions.label(position.name, tails, nodes.at(-1)?.id, location);
+      else {
+        positions.jump(position.name, tails, pendingArrow, location);
+        tails = [];
+        pendingArrow = undefined;
+      }
+      continue;
     }
     const boundary = boundaryWord.exec(value)?.[1]?.toLowerCase() as keyof typeof activityBoundaries | undefined;
     if (boundary) {
@@ -287,6 +311,11 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       hint: 'Add endif to make the branch boundary explicit.',
     }, lines));
   }
+  const flowView = positions.finish((tail, target, location, arrow) => {
+    const edge = appendEdge(tail, target, location, arrow);
+    sourceMap[`edges.${edges.length - 1}.id`] = location;
+    return edge;
+  });
   if (pendingArrow) warnArrow('Arrow annotation has no following control-flow edge and is omitted.', pendingArrow.location);
   if (arrowGap) for (const [index, edge] of edges.entries()) {
     if (!edge.style?.parallel) continue;
@@ -302,7 +331,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
+    ok: true, input: { version: 1, type, nodes, edges, ...flowView, ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }

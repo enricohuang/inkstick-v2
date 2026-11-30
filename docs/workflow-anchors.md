@@ -57,5 +57,21 @@ preserving each authored relationship. The derived SVG group carries
 Run `npm run examples -- workflow-jump-bindings` for a
 [bound ObjectFlow return and an unbound escalation](../examples/workflow-jump-bindings.json).
 
+## Compact Activity and Flowchart
+
+Write `label NAME` to record a position and `goto NAME` to draw a
+transfer. Names are unquoted and case sensitive. A backward jump uses
+the most recent previous declaration, and a forward jump uses the first
+following declaration. Repeated declarations have separate identities.
+An unknown name receives a warning and its own empty target. An unused
+label at the end receives a warning and is omitted.
+
+A label in an otherwise empty conditional arm binds to that arm's merge.
+A jump can use a caption from a preceding arrow annotation. The compiler
+retains source positions for both the commands and the caption.
+
+Run `npm run examples -- source-workflow-jumps` for a
+[shipment review loop and forward transfer](../examples/source-workflow-jumps.ink).
+
 [OMG UML 2.5.1 §§15.2.3.2–15.2.3.3](https://www.omg.org/spec/UML/2.5.1/PDF) ·
 [PlantUML Activity, Goto and Label Processing](https://plantuml.com/activity-diagram-beta#goto-and-label-processing-label-goto)

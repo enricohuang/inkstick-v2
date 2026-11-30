@@ -1207,6 +1207,8 @@ Use `trigger [guard] / effect` as the transition's caption. Try the
 express placement order. Workflow edges still connect the real vertices.
 Use `flowJumps` or `.flowJump(from, to, options)` to draw a transfer. Supply
 an existing flow ID as `edge` to bind it to the real continuation.
+In compact Activity or Flowchart, use `label NAME` and `goto NAME`.
+Names are unquoted and case sensitive.
 
 ## Interaction Overview
 
