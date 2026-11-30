@@ -21,6 +21,33 @@ export class QrCodeError extends Error {
   }
 }
 
+/** The inline form is observed in PlantUML 1.2026.8. The space
+ * separator and leading horizontal space are consumed before encoding;
+ * all-space payloads keep one byte. Trailing space remains payload.
+ * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
+export function qrCodeReference(body: string): QrCodeReference | undefined {
+  if (!/^qrcode[:\s]/.test(body)) return;
+  let start = 'qrcode:'.length;
+  while (start < body.length - 1 && (body[start] === ' ' || body[start] === '\t')) start++;
+  let source = body.slice(start);
+  let scale = 3;
+  const brace = source.indexOf('{');
+  if (brace !== -1) {
+    const option = /^\{scale=([\d.]+)\}$/.exec(source.slice(brace));
+    if (!option) return;
+    const decimal = option[1]!;
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(decimal))
+      throw new QrCodeError('Malformed QR module scale.', 'Use a positive decimal number with at most one decimal point.');
+    scale = Number(decimal);
+    source = source.slice(0, brace);
+  }
+  if (!source) return;
+  if (!Number.isFinite(scale) || scale <= 0)
+    throw new QrCodeError('QR module scale must be finite and greater than zero.',
+      'Use <qrcode:PAYLOAD{scale=3}> with a positive module scale.');
+  return { source, scale };
+}
+
 const quietZone = 4;
 const cache = new Map<string, Readonly<QrCodeVector>>();
 

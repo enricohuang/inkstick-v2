@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { resolveHyperlinkTarget } from '../hyperlinks.js';
 import type { HyperlinkOptions } from '../model.js';
 import type { Sprite } from '../sprites.js';
@@ -81,6 +82,21 @@ export function richSvg(
       const color = href ? paint.link?.(run.contrastSurface) ?? '#0000ff' : style.color ?? paint.text?.(run.contrastSurface) ?? ink;
       const graphic = run.graphic;
       if (graphic) {
+        if (graphic.kind === 'qrcode') {
+          const { asset, height, source } = graphic;
+          const key = createHash('sha256').update(source).digest('hex');
+          const id = paint.sprite?.('qrcode:' + key, asset, '#000000');
+          if (id) {
+            // SVG 2 §8.5 positions the measured symbol. Align the white
+            // margin and its modules to logical pixels before rasterization.
+            // https://www.w3.org/TR/SVG2/coords.html#TransformProperty
+            const transform = `translate(${Math.round(px)} ${Math.round(py)}) scale(${width / asset.width} ${height / asset.height})`;
+            const payload = escapeXml(source);
+            const symbol = `<use href="#${id}" data-qrcode="true" role="img" aria-label="${payload}" transform="${transform}"><title>${payload}</title></use>`;
+            output.push(inlineOwnership(symbol, href, style.tooltip ?? href, paint.linkOptions?.target));
+          }
+          continue;
+        }
         const { asset, height } = graphic;
         // The icon's clearance belongs to the caption footprint. Use
         // the remaining measured viewport to transform the source path.

@@ -621,6 +621,7 @@ Standalone PNG and PDF exports carry the complete Twemoji license in their own p
 EPS, LaTeX and Visio XML retain the same credit, and HTML carries it in the graphic overview.
 [Compact emoji discovery](../examples/source-emoji-catalog.ink) draws a standalone, attributed specimen table selected by catalog prefix.
 [QR SDK](qrcodes.md) emits Model 2 symbol geometry with the full four-module quiet zone and UTF-8 byte interpretation.
+[QR captions](../examples/qr-code-caption.ink) preserve the authored payload and draw one atomic symbol in either rendering style.
 [Inline image captions](../examples/inline-image-captions.json) embed captured raster and static SVG resources with measured size, shared definitions and optional links.
 [Compact inline images](../examples/source-inline-images.ink) resolve authored file and HTTP(S) references at CLI compilation and capture resources for offline playback.
 SVG and PNG use the shared measured runs for both rendering styles.

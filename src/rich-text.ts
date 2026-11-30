@@ -4,6 +4,7 @@ import { spriteReference, type SpriteReference } from './sprites.js';
 import { imageReference, InlineImageError, type ImageReference } from './images.js';
 import { iconReference, type IconReference } from './open-iconic.js';
 import { emojiCode, emojiReference, type EmojiReference } from './emoji.js';
+import { qrCodeFootprint, QrCodeError, qrCodeReference, type QrCodeReference } from './qrcode.js';
 
 export interface RichStyle {
   weight?: number;
@@ -31,11 +32,13 @@ export interface RichRun {
   image?: ImageReference;
   icon?: IconReference;
   emoji?: EmojiReference;
+  qrcode?: QrCodeReference;
   offset?: number;
 }
 export interface RichText { runs: RichRun[]; marked: boolean }
 export const isGraphicRun = (run: RichRun): boolean =>
-  run.sprite !== undefined || run.image !== undefined || run.icon !== undefined || run.emoji !== undefined;
+  run.sprite !== undefined || run.image !== undefined || run.icon !== undefined ||
+  run.emoji !== undefined || run.qrcode !== undefined;
 
 export class RichTextError extends Error {
   constructor(message: string, readonly offset: number, readonly hint: string, readonly unsupported = true) {
@@ -257,7 +260,7 @@ export function parseRichText(source: string, context: RichTextContext = createR
       else {
         const label = link.label || href || '';
         const linkedStyle = { ...style, ...(href && { href, underline: true }), ...(tooltip !== undefined && { tooltip }) };
-        if (/<(?:img[:\s]|(?:#[^$<>]+)?\$|(?:#[^&<>]+)?&|(?:#\w+)?:)/.test(label)) {
+        if (/<(?:qrcode[:\s]|img[:\s]|(?:#[^$<>]+)?\$|(?:#[^&<>]+)?&|(?:#\w+)?:)/.test(label)) {
           // PlantUML Hyperlinks “Format definition” permits a text label.
           // Graphic runs inside it carry that link. Translate their local
           // offsets back to the full authored caption before replay.
@@ -288,6 +291,22 @@ export function parseRichText(source: string, context: RichTextContext = createR
       const end = source.indexOf('>', index + 1);
       if (end >= 0) {
         const body = source.slice(index + 1, end);
+        if (/^qrcode(?=[:\s]|$)/i.test(body)) {
+          let qrcode: QrCodeReference | undefined;
+          try {
+            qrcode = qrCodeReference(body);
+            if (qrcode) qrCodeFootprint(qrcode);
+          } catch (error) {
+            if (!(error instanceof QrCodeError)) throw error;
+            throw new RichTextError(error.message, index, error.hint, error.unsupported);
+          }
+          if (qrcode) {
+            runs.push({ text: qrcode.source, style: { ...style }, qrcode, offset: index });
+            marked = true;
+          } else append(source.slice(index, end + 1));
+          index = end + 1;
+          continue;
+        }
         const reference = /^U\+([0-9a-fA-F]{1,6})$/.exec(body);
         if (reference) {
           const code = Number.parseInt(reference[1]!, 16);
@@ -427,7 +446,7 @@ export function escapeRichLiteral(value: string): string {
  * time. Escape literal markers so a cut or decoded entity cannot open a
  * fresh formatting span at the beginning of a continuation. */
 export function serializeRichRuns(runs: readonly RichRun[]): string {
-  return runs.map(({ text, style, sprite, image, icon, emoji }) => {
+  return runs.map(({ text, style, sprite, image, icon, emoji, qrcode }) => {
     const tags: [string, string][] = [];
     const add = (tag: string, argument?: string) => tags.push([argument === undefined ? '<' + tag + '>' : '<' + tag + ':' + argument + '>',
       '</' + tag + '>']);
@@ -446,7 +465,13 @@ export function serializeRichRuns(runs: readonly RichRun[]): string {
       tags.push([`<font name="${name}">`, '</font>']);
     }
     let glyph: string | undefined;
-    if (sprite) glyph = `<$${sprite.name}{scale=${sprite.scale}${sprite.color ? ',color=' + sprite.color : ''}}>`;
+    if (qrcode) {
+      // An all-space payload is valid in the default envelope. A
+      // modifier would move the last byte back into leading whitespace.
+      const scale = /^[ \t]+$/.test(qrcode.source) ? '' : `{scale=${qrcode.scale}}`;
+      glyph = `<qrcode:${qrcode.source}${scale}>`;
+    }
+    else if (sprite) glyph = `<$${sprite.name}{scale=${sprite.scale}${sprite.color ? ',color=' + sprite.color : ''}}>`;
     else if (icon) glyph = `<&${icon.name}{scale=${icon.scale}${icon.color ? ',color=' + icon.color : ''}}>`;
     else if (emoji) {
       const tint = emoji.grayscale ? '#0' : emoji.color ?? (emoji.invalidColor ? '#' + emoji.invalidColor : '');

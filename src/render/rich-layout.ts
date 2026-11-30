@@ -12,10 +12,12 @@ import { imageFootprint, type InlineImage } from '../images.js';
 import { getOpenIconic, iconFootprint } from '../open-iconic.js';
 import type { SvgSprite } from '../svg-sprites.js';
 import { emojiCode, emojiFootprint, getEmoji, type EmojiReference } from '../emoji.js';
+import { compileQrCode, qrCodeFootprint } from '../qrcode.js';
 
 type GraphicBox = { height: number } & (
   { kind: 'sprite' | 'icon'; asset: Sprite; name: string; tint?: string } |
   { kind: 'emoji'; asset: Readonly<SvgSprite>; reference: EmojiReference; code: string } |
+  { kind: 'qrcode'; asset: Readonly<SvgSprite>; source: string } |
   { kind: 'image'; asset: InlineImage; source: string }
 );
 
@@ -121,7 +123,11 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     if (isGraphicRun(run)) {
       let graphic: GraphicBox | undefined;
       let width = 0;
-      if (run.emoji && emoji) {
+      if (run.qrcode) {
+        const box = qrCodeFootprint(run.qrcode);
+        width = box.width;
+        graphic = { kind: 'qrcode', asset: compileQrCode(run.qrcode.source), source: run.qrcode.source, height: box.height };
+      } else if (run.emoji && emoji) {
         const box = emojiFootprint(style.size ?? size);
         width = box.width;
         graphic = { kind: 'emoji', asset: emoji, reference: run.emoji, code: emojiCode(run.emoji.name)!, height: box.height };

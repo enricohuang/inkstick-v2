@@ -2325,6 +2325,10 @@ Use `<:smile:>` for an attributed emoji in a Creole caption. Put
 table for that prefix. Use `emojiCatalog` to inspect choices in the SDK.
 [Emoji specimens and export notices](rich-text.md#inspect-the-emoji-catalog)
 
+Use `<qrcode:PAYLOAD>` to encode data in a compact display caption.
+The module scale defaults to 3. An explicit Creole caption in canonical
+JSON accepts the same spelling. [QR symbols](qrcodes.md)
+
 Group Sequence messages with `alt`, `opt`, `loop`, `par`, `break` or
 `critical`. Add the first guard after the opener, use `else` for the next
 operand and close each nested fragment with `end`. Extra regions in an
