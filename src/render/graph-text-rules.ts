@@ -48,6 +48,16 @@ export function classifierTextStyles(node: DiagramNode, diagramRules: readonly S
   return { 'node-header': part('node-header'), 'node-member': part('node-member'), 'node-stereotype': part('node-stereotype') };
 }
 
+/** Keep arranged lane title wrapping out of local partition captions. */
+export function partitionCaptionRules(rules: readonly StyleRule[]): StyleRule[] {
+  return rules.map((rule): StyleRule => {
+    if (rule.selector.target !== 'node-header' || rule.selector.kind !== 'swimlane' ||
+      !('text' in rule.style) || rule.style.text?.wrapWidth === undefined) return rule;
+    return { ...rule, selector: { ...rule.selector, target: 'node-header' },
+      style: { text: { ...rule.style.text, wrapWidth: undefined } } };
+  });
+}
+
 /** An element rule supplies the box paint. Explicit node paint applies
  * over that layer. The same rule's text is selected by the caption
  * cascade, so role-specific text is still more precise than the box. */

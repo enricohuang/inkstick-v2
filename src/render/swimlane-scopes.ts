@@ -20,8 +20,9 @@ export interface MeasuredSwimlaneScope {
  * captions and routes into the arranged lane together. */
 export async function measureSwimlaneScopes(
   diagram: GraphDiagram, cells: ReadonlyMap<string, string>, place: (diagram: GraphDiagram) => Promise<GraphLayout>,
+  shared: ReadonlyMap<string, MeasuredSwimlaneScope>,
 ): Promise<Map<string, MeasuredSwimlaneScope>> {
-  const roots = new Set([...cells].flatMap(([id, root]) => id === root ? [] : [root]));
+  const roots = new Set([...cells].flatMap(([id, root]) => id === root || shared.has(root) ? [] : [root]));
   const scopes = new Map<string, MeasuredSwimlaneScope>();
   if (!roots.size) return scopes;
   const members = new Map([...roots].map(id => [id, [] as DiagramNode[]]));

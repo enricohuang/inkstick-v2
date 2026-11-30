@@ -90,6 +90,12 @@ The builder uses `.partitionGroup(id, parent)` for the logical group.
 Use `.group(id, label, body, { partitionGroup: idOfGroup })` for each
 physical slice and `within` to select its real owner.
 
+Each shared band reserves a common flow span for its local frames.
+Its child flows share ranks inside that band. In a column layout, the
+slices share top and bottom boundaries. In a row layout they share
+left and right boundaries. Cross-lane flows still attach to their
+actual child nodes.
+
 Run `npm run examples -- workflow-partition-groups` for the
 [shared inspection example](../examples/workflow-partition-groups.json).
 

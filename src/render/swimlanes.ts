@@ -3,6 +3,7 @@ import { segmentCrossesBox, type Rectangle } from './orthogonal-routing.js';
 import type { ConditionalLaneTracks } from './graph-conditional-chains.js';
 import { measureSwimlaneNoteUnits } from './swimlane-note-units.js';
 import type { MeasuredSwimlaneScope } from './swimlane-scopes.js';
+import { placeBandRoutes, type SharedSwimlaneBand } from './swimlane-partition-bands.js';
 import type { Direction, GraphDiagram } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { RelationshipNameMetrics } from './relationship-labels.js';
@@ -60,7 +61,7 @@ export function placeSwimlanes(
   diagram: GraphDiagram, measurements: readonly SwimlaneMeasurement[],
   coordinates: ReadonlyMap<string, number>, direction: Direction, captions: readonly (RelationshipNameMetrics | undefined)[],
   conditional: ConditionalLaneTracks, cellOwners: ReadonlyMap<string, string>,
-  scopes: ReadonlyMap<string, MeasuredSwimlaneScope>,
+  scopes: ReadonlyMap<string, MeasuredSwimlaneScope>, bands: readonly SharedSwimlaneBand[],
 ): GraphLayout {
   const laneIds = new Set(diagram.swimlanes);
   const columns = direction === 'down' || direction === 'up';
@@ -76,6 +77,7 @@ export function placeSwimlanes(
   const active = outerMeasurements.filter(({ node }) => cellId(node.id) === node.id)
     .map(measurement => roots.get(measurement.node.id) ?? measurement);
   const innerEdges = new Set([...scopes.values()].flatMap(scope => scope.edgeIndexes));
+  for (const band of bands) for (const { index } of band.crossing) innerEdges.add(index);
   const rankCoordinates = [...new Set(active.flatMap(({ node }) => {
     const rank = coordinates.get(node.id);
     return rank === undefined ? [] : [rank];
@@ -151,6 +153,7 @@ export function placeSwimlanes(
   const scopeCaptions: NonNullable<GraphLayout['annotations']> = [];
   const scopeNoteLinks: NonNullable<GraphLayout['noteLinks']> = [];
   const scopeNoteAnchors: NonNullable<GraphLayout['noteAnchors']> = [];
+  const installedOffsets = new Map<string, Point>();
   const placeCell = (cell: SwimlaneMeasurement, origin: Point) => {
     const scope = scopes.get(cell.node.id);
     if (!scope) {
@@ -158,6 +161,7 @@ export function placeSwimlanes(
       return;
     }
     const { layout, edgeIndexes } = scope;
+    installedOffsets.set(cell.node.id, { x: origin.x - scope.origin.x, y: origin.y - scope.origin.y });
     const shift = <T extends Point>(row: T): T => ({ ...row,
       x: row.x + origin.x - scope.origin.x, y: row.y + origin.y - scope.origin.y });
     for (const node of layout.nodes) {
@@ -288,6 +292,8 @@ export function placeSwimlanes(
         points: [section!.startPoint, ...(section!.bendPoints ?? []), section!.endPoint] };
     }
   }
+  for (const band of bands) for (const { index, route } of placeBandRoutes(band, installedOffsets, columns))
+    edges[index] = { ...route, edge: diagram.edges[index]! };
   const nodes = measurements.map(cell => placed.get(cell.node.id)!);
   const outerEdges = scopes.size ? edges.filter((_, index) => !innerEdges.has(index)) : edges;
   const annotations = [...scopeCaptions, ...placeWorkflowCaptions(nodes, outerEdges)];

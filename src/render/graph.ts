@@ -36,7 +36,7 @@ import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
-import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, Direction, FlowAnchor, GraphDiagram, Spot, StyleRule, TextColor } from '../model.js';
+import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, Direction, FlowAnchor, GraphDiagram, Spot, TextColor } from '../model.js';
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { escapeRichLiteral } from '../rich-text.js';
@@ -59,7 +59,7 @@ import { mapEntryPortId, mapEntryPorts } from './map-entry-endpoints.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { measureCompartments, memberCompartmentHeight, type MeasuredMember, type MemberCompartmentView } from './members.js';
-import { classifierTextStyles, styleGraphElement, styleRelationship } from './graph-text-rules.js';
+import { classifierTextStyles, partitionCaptionRules, styleGraphElement, styleRelationship } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortView } from './ports.js';
 import { drawAssembly, drawAssemblyStems, drawAssemblySymbol, placeAssemblyGlyphs } from './assembly.js';
@@ -79,6 +79,7 @@ import { placeStateBoundaries, stateBoundaryDemand } from './state-boundaries.js
 import { layoutOvalScopes, type OvalScope } from './oval-description-layout.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
 import { measureSwimlaneScopes } from './swimlane-scopes.js';
+import { measureSwimlaneBands } from './swimlane-partition-bands.js';
 import { restoreSingleSwimlane, singleSwimlaneView } from './single-swimlane.js';
 import { workflowLaneCells } from '../workflow-swimlanes.js';
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
@@ -248,15 +249,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     return restoreSingleSwimlane(layout, diagram, singleLane.lane, direction);
   }
   const diagramRules = orderedDiagramRules(diagram);
-  // The legacy lane-title wrap alias belongs to arranged lane headers.
-  // Local partitions retain their ordinary heading measure and other
-  // explicitly authored text styles, even though both use kind swimlane.
-  const partitionRules = diagramRules.map((rule): StyleRule => {
-    if (rule.selector.target !== 'node-header' || rule.selector.kind !== 'swimlane' ||
-      !('text' in rule.style) || rule.style.text?.wrapWidth === undefined) return rule;
-    return { ...rule, selector: { ...rule.selector, target: 'node-header' },
-      style: { text: { ...rule.style.text, wrapWidth: undefined } } };
-  });
+  const partitionRules = partitionCaptionRules(diagramRules);
   const elementRules = diagramRules.filter(rule => rule.selector.target === 'element');
   if (elementRules.length) {
     diagram = {
@@ -466,13 +459,20 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const columns = direction === 'down' || direction === 'up';
     const cells = diagram.nodes.filter(node => !lanes.has(node.id));
     const cellOwners = workflowLaneCells(diagram.nodes, lanes);
-    const scoped = await measureSwimlaneScopes(diagram, cellOwners, cell =>
-      placeGraphGeometry({ ...projection, diagram: cell }, { diagram: cell, anchors: flow.anchors }, text,
-        options, diagnostics, authored, direction));
+    const placeCell = (cell: GraphDiagram) => placeGraphGeometry({ ...projection, diagram: cell },
+      { diagram: cell, anchors: flow.anchors }, text, options, diagnostics, authored, direction);
+    const measuredBoxes = new Map(measurements.map(row => [row.node.id, row]));
+    const shared = await measureSwimlaneBands(diagram, cellOwners, measuredBoxes, placeCell);
+    const local = await measureSwimlaneScopes(diagram, cellOwners, placeCell, shared.scopes);
+    const scoped = new Map([...local, ...shared.scopes]);
     const rankIds = new Map(cells.map((node, index) => [node.id, 'cell-' + index]));
     const laneChains = scoped.size ? diagram.conditionalChains?.filter(chain =>
       chain.decisions.every(id => cellOwners.get(id) === id)) : diagram.conditionalChains;
     const conditionalTracks = conditionalLaneRanks({ ...diagram, conditionalChains: laneChains }, rankIds, direction);
+    for (const band of shared.bands) {
+      const root = rankIds.get(band.slices[0]!.node.id)!;
+      for (const slice of band.slices) rankIds.set(slice.node.id, root);
+    }
     for (const [id, root] of cellOwners) if (id !== root) rankIds.set(id, rankIds.get(root)!);
     const ranked = await layoutUnits({
       id: 'ranks',
@@ -493,7 +493,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     });
     const positions = new Map((ranked.children ?? []).map(node => [node.id, columns ? node.y! : node.x!]));
     const coordinates = new Map(cells.map(node => [node.id, positions.get(rankIds.get(node.id)!)!]));
-    return placeSwimlanes(diagram, measurements, coordinates, direction, captions, conditionalTracks, cellOwners, scoped);
+    return placeSwimlanes(diagram, measurements, coordinates, direction, captions, conditionalTracks, cellOwners, scoped, shared.bands);
   }
   const boundaryColumns = stateBoundaryDemand(diagram, measurements);
   const childIndexes = new Map<string | undefined, number[]>();
