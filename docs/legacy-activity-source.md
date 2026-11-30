@@ -203,5 +203,11 @@ and State. Compact Activity uses a matching one-unit outline.
 Classic Activity and State bars use the selected fill. Their
 control-flow endpoints and bar identities stay the same.
 
+In a CSS block, use the `activityBar` role for the whole family.
+In State, use `fork` and `join` to give each kind its own
+`BackgroundColor`. PlantUML 1.2026.8 applies these State bar colors in bare CSS roles.
+Inkstick also accepts a `stateDiagram` scope. The
+[State bar example](../examples/source-compact-bar-css.ink) runs with `npm run examples -- source-compact-bar-css`.
+
 Run `npm run examples -- source-workflow-bar-paints`.
 [Painted delivery synchronization](../examples/source-workflow-bar-paints.ink) · [PlantUML classic synchronization](https://plantuml.com/activity-diagram-legacy#454c65346b592d2a) · [PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)

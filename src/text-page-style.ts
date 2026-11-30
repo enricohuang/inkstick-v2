@@ -80,6 +80,8 @@ const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
 const activityBarSkin = /^skinparam(?:locked)?\s+activitybarcolor(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const compactWorkflowFamilies = ['state', 'activity', 'interaction-overview', 'flowchart'] as const;
 const compactCircleRoles = new Set(['circle', 'start', 'end', 'stop']);
+const compactBarRoles = new Set(['fork', 'join', 'activitybar']);
+const compactPaintRoles = new Set([...compactCircleRoles, ...compactBarRoles]);
 const compactCircleProperties = new Set(['backgroundcolor', 'linecolor', 'linethickness', 'linestyle']);
 const activityTerminalSkin = /^skinparam(?:locked)?\s+((?:activity|state)(?:start|end)color)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const terminalPaintKey = /^(?:activity|state)(?:start|end)color$/i;
@@ -1285,21 +1287,28 @@ export class TextPageStyles {
         this.error = this.syntax('Unknown Activity bar color.', at, hint);
         return;
       }
-      const color = typeof background === 'string' ? background : colorHex(background.from)!;
       for (const diagram of compactWorkflowFamilies) {
-        const state = diagram === 'state';
-        const kinds = state ? ['fork', 'join'] : ['fork', 'join', 'synchronization'];
-        for (const kind of kinds) {
-          const style = { color, background, ...(typeof background !== 'string' && { strokeGradient: background }),
-            fill: 'solid' as const, width: state || this.options.classicActivity ? 0 : 1 };
-          const path = this.recordRule({ selector: { target: 'node', cascade: 'source-order', diagram, kind }, style }, at);
-          for (const field of Object.keys(style)) this.map[path + '.style.' + field] = at;
-        }
+        const kinds = diagram === 'state' ? ['fork', 'join'] : ['fork', 'join', 'synchronization'];
+        for (const kind of kinds) this.recordCompactPaint({ target: 'node', cascade: 'source-order', diagram, kind },
+          this.barPaint(background, diagram), at);
       }
     } catch (error) {
       if (!(error instanceof PaintError)) throw error;
       this.error = this.syntax(error.message, { ...at, column: at.column + error.offset }, hint);
     }
+  }
+
+  private barPaint(background: NonNullable<FrameStyle['background']>, diagram: DiagramType): FrameStyle {
+    const color = typeof background === 'string' ? background : colorHex(background.from)!;
+    return { color, background, ...(typeof background !== 'string' && { strokeGradient: background }),
+      fill: 'solid', width: diagram === 'state' || this.options.classicActivity ? 0 : 1 };
+  }
+
+  private recordCompactPaint(
+    selector: StyleSelector & { target: 'node' }, style: FrameStyle, at: SourceLocation,
+  ): void {
+    const path = this.recordRule({ selector, style }, at);
+    for (const key of Object.keys(style)) this.map[path + '.style.' + key] = at;
   }
 
   private assignTerminalPaint(key: string, value: string, origin: SourceLocation, at: SourceLocation, qualifier?: string): void {
@@ -1674,20 +1683,23 @@ export class TextPageStyles {
    * vocabulary. In v1.2026.8 the compact end role selects the
    * modern Activity flow final, or the classic/State final. Keep
    * this factory choice in source lowering so the renderer sees
-   * canonical kinds and paint fields.
+   * canonical kinds and paint fields. The State fork and join
+   * roles are local to State. activityBar selects all three
+   * workflow bar kinds where their factories support them.
    * https://plantuml.com/style-evolution#faebbd3c7bf835b5
    * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
-  private compactCircleCss(scopes: readonly string[], field: string, raw: string, at: SourceLocation): boolean {
-    const roles = scopes.filter(scope => compactCircleRoles.has(scope));
+  private compactSymbolCss(scopes: readonly string[], field: string, raw: string, at: SourceLocation): boolean {
+    const roles = scopes.filter(scope => compactPaintRoles.has(scope));
     const role = roles.at(-1);
     if (!role) return false;
     const diagramScopesSeen = scopes.filter(scope => Object.hasOwn(diagramScopes, scope));
-    const localScopes = scopes.filter(scope => !compactCircleRoles.has(scope) &&
+    const localScopes = scopes.filter(scope => !compactPaintRoles.has(scope) &&
       !Object.hasOwn(diagramScopes, scope) && scope !== 'root' && scope !== 'element');
-    const hint = 'Use circle, circle { start/end/stop }, or a direct start, end or stop role in a diagram scope.';
-    const validShape = roles.length === 1 || (roles.length === 2 && roles[0] === 'circle' && role !== 'circle');
+    const bar = compactBarRoles.has(role);
+    const hint = 'Use a supported circle or bar role directly inside root, element or a diagram scope.';
+    const validShape = roles.length === 1 || (roles.length === 2 && roles[0] === 'circle' && !bar && role !== 'circle');
     if (localScopes.length || diagramScopesSeen.length > 1 || !validShape) {
-      this.warning('This compact circle descendant has no native effect.', at, hint);
+      this.warning('This compact symbol descendant has no native effect.', at, hint);
       return true;
     }
 
@@ -1695,7 +1707,9 @@ export class TextPageStyles {
     const selectors = families.flatMap(diagram => {
       if (!(compactWorkflowFamilies as readonly DiagramType[]).includes(diagram)) return [];
       const state = diagram === 'state', classic = Boolean(this.options.classicActivity);
-      const kinds = role === 'circle' ? state ? ['initial', 'final'] : ['initial', 'final', 'flow-final', 'flow-connector']
+      const kinds = role === 'activitybar' ? state ? ['fork', 'join'] : ['fork', 'join', 'synchronization']
+        : bar ? state ? [role] : []
+        : role === 'circle' ? state ? ['initial', 'final'] : ['initial', 'final', 'flow-final', 'flow-connector']
         : role === 'start' ? ['initial'] : role === 'end' ? [state || classic ? 'final' : 'flow-final']
         : state || classic ? [] : ['final'];
       return kinds.map(kind => ({ target: 'node' as const, cascade: 'source-order' as const, diagram, kind }));
@@ -1706,9 +1720,10 @@ export class TextPageStyles {
         hint: 'Use the documented compact symbol paints or a canonical node style.' }, this.lines));
       return true;
     }
-    if (!selectors.length || !compactCircleProperties.has(field)) {
-      this.warning('This property has no native compact circle effect.', at,
-        'Use BackgroundColor, LineColor, LineThickness or numeric LineStyle on a circle role.');
+    if (!selectors.length || (bar ? field !== 'backgroundcolor' : !compactCircleProperties.has(field))) {
+      this.warning('This property has no native compact symbol effect.', at, bar
+        ? 'Use BackgroundColor on a compact bar.'
+        : 'Use BackgroundColor, LineColor, LineThickness or numeric LineStyle on a circle role.');
       return true;
     }
     let value = raw;
@@ -1724,10 +1739,8 @@ export class TextPageStyles {
       return true;
     }
     if (paint.warning) this.warning(paint.warning, at);
-    for (const selector of selectors) {
-      const path = this.recordRule({ selector, style: paint.style }, at);
-      for (const key of Object.keys(paint.style)) this.map[path + '.style.' + key] = at;
-    }
+    for (const selector of selectors)
+      this.recordCompactPaint(selector, bar ? this.barPaint(paint.style.background!, selector.diagram) : paint.style, at);
     return true;
   }
 
@@ -1748,7 +1761,7 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
-    if (this.compactCircleCss(names, field, value, { ...location, column: declarationColumn })) return;
+    if (this.compactSymbolCss(names, field, value, { ...location, column: declarationColumn })) return;
     if (field === 'monochrome') {
       this.warning('CSS Monochrome has no native paint effect.', { ...location, column: declarationColumn },
         'Use the global skinparam monochrome true, reverse or false.');

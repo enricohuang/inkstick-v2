@@ -19,3 +19,5 @@ A later rule can reset a dash pattern with `LineStyle solid`.
 
 Run `npm run examples -- source-compact-circle-paints`.
 [Return inspection State example](../examples/source-compact-circle-paints.ink) · [PlantUML style properties](https://plantuml.com/style-evolution#faebbd3c7bf835b5) · [PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8) · [OMG UML 2.5.1 §15.3.4.2, Control Nodes](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+See [bar paint](legacy-activity-source.md#bar-paint) for CSS roles on fork, join and synchronization bars.
