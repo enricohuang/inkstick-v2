@@ -19,8 +19,15 @@ test('global pragma selects an actual predicate column for compact source', asyn
   }
   const late = parseText('!pragma useVerticalIf off\n'+body+'\n!PRAGMA UseVerticalIf TRUE');
   assert.equal(late.layoutOptions.conditionalLayout,'vertical');
-  assert.deepEqual(late.nodes,parseText(body).nodes);
-  assert.deepEqual(late.edges,parseText(body).edges);
+  const horizontal = parseText(body);
+  const verticalNodes = horizontal.nodes.map(node => {
+    if (node.kind !== 'merge') return node;
+    const { style, ...diamond } = node;
+    assert.deepEqual(style, { mergeStyle: 'wire' });
+    return diamond;
+  });
+  assert.deepEqual(late.nodes, verticalNodes);
+  assert.deepEqual(late.edges, horizontal.edges);
 });
 
 test('unknown values and unrelated diagram families have located warnings', () => {

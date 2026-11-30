@@ -26,3 +26,18 @@ sits just below it.
 Run `npm run examples -- workflow-merge-line` for a three-way reception
 with a separately measured caption.
 [Merge line example](../examples/workflow-merge-line.json) · [PlantUML Activity condition end style](https://plantuml.com/activity-diagram-beta#27fee13230d4c6de)
+
+## Compact source settings
+
+In an Activity or Flowchart, set `skinparam conditionStyle diamond`
+and `skinparam ConditionEndStyle hline`. The last unqualified
+declaration applies across the source. `inside` selects the inset
+hexagon, and `InsideDiamond` or `foo1` selects the inset diamond.
+
+Simple conditionals and loop predicates use `conditionStyle`. Simple
+`if` closures use `ConditionEndStyle`. Switches and elseif predicates
+use their fixed inside view. A horizontal elseif closure uses a flow
+wire, and a vertical closure uses its default convergence symbol.
+
+Run `npm run examples -- source-workflow-condition-views`.
+[Compact condition example](../examples/source-workflow-condition-views.ink) · [PlantUML Activity condition style](https://plantuml.com/activity-diagram-beta#d6bf58f32e2a3e02) · [Condition end style](https://plantuml.com/activity-diagram-beta#27fee13230d4c6de)

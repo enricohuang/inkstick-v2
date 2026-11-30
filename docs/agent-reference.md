@@ -1235,7 +1235,8 @@ Group existing fallback decisions in `conditionalChains`. Each pair
 needs its own ControlFlow. [Conditional workflow chains](workflow-conditional-chains.md)
 Set a Decision's `style.conditionStyle` to `diamond` for a caption above
 and beside its small diamond. Set `style.mergeStyle` to `hline` or `wire`
-for a convergence line. Guards stay on the corresponding edges.
+for a convergence line. Guards stay on the corresponding edges. Compact
+Activity uses `skinparam conditionStyle` and `ConditionEndStyle`.
 [Condition views](workflow-condition-views.md)
 
 

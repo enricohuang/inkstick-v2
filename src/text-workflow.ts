@@ -176,6 +176,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const partitionGroups: NonNullable<GraphInput['partitionGroups']> = [];
   let lastVertex: string | undefined;
   const conditionalChains: NonNullable<GraphInput['conditionalChains']> = [];
+  const fixedConditionViews = new Set<string>();
+  const conditionalMerges = new Map<string, { chain: boolean; location: SourceLocation }>();
   const diagnostics: Diagnostic[] = [];
   const stereotypeViews = new Map<string, ViewRule>();
   const positions = new WorkflowPositions(lines, sourceMap, diagnostics);
@@ -336,7 +338,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     pendingArrow = undefined;
     tails = [...frame.branches, ...finishing, ...(!frame.hasElse ? [branchTail(last.id, 'false', last.location)] : [])];
     applyTerminalPaint(frame, tails.length > 0);
-    if (tails.length) append(type === 'activity' ? 'merge' : 'decision', '', location);
+    if (tails.length) {
+      const id = append(type === 'activity' ? 'merge' : 'decision', '', location);
+      conditionalMerges.set(id, { chain: frame.predicates.length > 1, location });
+    }
   };
 
   const closeScope = (frame: WorkflowScope) => {
@@ -382,7 +387,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     // https://plantuml.com/activity-diagram-beta#537b5a761669087b
     parkWorkflowArm(frame);
     tails = frame.branches;
-    if (tails.length) append(mergeKind, '', location, false, true);
+    if (tails.length) fixedConditionViews.add(append(mergeKind, '', location, false, true));
   };
 
   const leaveLoop = (loop: WorkflowLoop, decision: string, location: SourceLocation, label?: string, labelLocation = location) => {
@@ -694,6 +699,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       const caption = readInlineDisplay(data.value, { ...location, column: location.column + data.offset });
       if (choice) {
         const decision = append('decision', caption.text, location, false, true);
+        fixedConditionViews.add(decision);
         mapInlineDisplayOrigins(sourceMap, `nodes.${nodes.length - 1}.label`, caption);
         frames.push({ kind: 'switch', decision, cases: new Set(), branches: [], location });
         tails = [];
@@ -1169,6 +1175,27 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
   const exportOptions = sizing.finish();
   const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions, laneAliases.size > 0);
+  const conditionViews = pageStyles.workflowConditionViews;
+  const chained = new Set(conditionalChains.flatMap(chain => chain.decisions));
+  for (const [index, node] of nodes.entries()) {
+    const path = `nodes.${index}.style`;
+    const merge = conditionalMerges.get(node.id);
+    // Switches and elseif predicates use fixed condition factories.
+    // Only simple if closures consume ConditionEndStyle. A horizontal
+    // elseif closes over its measured flow wire.
+    // https://plantuml.com/activity-diagram-beta#27fee13230d4c6de
+    if (node.style?.conditionStyle && conditionViews.predicate && !fixedConditionViews.has(node.id) && !chained.has(node.id)) {
+      node.style = { ...node.style, conditionStyle: conditionViews.predicate.value };
+      sourceMap[path + '.conditionStyle'] = conditionViews.predicate.location;
+    }
+    if (merge?.chain && documentStyle.layoutOptions?.conditionalLayout !== 'vertical') {
+      node.style = { ...node.style, mergeStyle: 'wire' };
+      sourceMap[path + '.mergeStyle'] = merge.location;
+    } else if (merge && !merge.chain && conditionViews.merge) {
+      node.style = { ...node.style, mergeStyle: conditionViews.merge.value };
+      sourceMap[path + '.mergeStyle'] = conditionViews.merge.location;
+    }
+  }
   clearInlineGraphArrowGradients(edges, documentStyle.styleRules, sourceMap);
   const lanes = [...laneAliases.values()];
   if (lanes.length === 1) {

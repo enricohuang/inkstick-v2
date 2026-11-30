@@ -1,3 +1,5 @@
+import { conditionViewSkin, isConditionViewParameter, resolveWorkflowConditionViews,
+  type ConditionViewSetting, type WorkflowConditionViews } from './text-condition-views.js';
 import { flatMinimumWidth, readMinimumWidth, sourceMinimumWidthTargets } from './text-minimum-width.js';
 import { flatUniformWidth, TextUniformWidth } from './text-uniform-width.js';
 import { TextLayoutTrace } from './text-layout-trace.js';
@@ -80,14 +82,14 @@ type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boole
 const isSwimlaneSizing = (key: string): key is SwimlaneSizingKey => key === 'swimlanewidth' || key === 'swimlanewraptitlewidth';
 const legacyArrowHead = /^skinparam(?:locked)?\s+arrowheadcolor(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
-const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state(?:diagram)?|usecase|swimlane|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
+const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state(?:diagram)?|usecase|swimlane|activity|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
 const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*)?\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const graphSkinSubgroup = new RegExp(String.raw`^(class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|usecase|swimlane|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const legacyNestedSkinScope = new RegExp(`^(?:class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|usecase|swimlane|sequence(?:divider|delay|lifeline)?)$`);
+const graphSkinSubgroup = new RegExp(String.raw`^(class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|usecase|swimlane|activity|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
+const legacyNestedSkinScope = new RegExp(`^(?:class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|usecase|swimlane|activity|sequence(?:divider|delay|lifeline)?)$`);
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 type ArrowWidthDeclaration = { width: number; origin: SourceLocation; families: readonly DiagramType[]; stereotypes?: string[] };
@@ -186,7 +188,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 const conditionalLayoutPragma = /^!pragma\s+useVerticalIf(?=\s|$)\s*(.*)$/id;
 
 export const isPageStyleDirective = (statement: string): boolean =>
-  conditionalLayoutPragma.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
+  conditionalLayoutPragma.test(statement) || conditionViewSkin.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
   flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
@@ -212,6 +214,8 @@ export class TextPageStyles {
   readonly diagnostics: Diagnostic[] = [];
   responseCaptionBelowAt?: SourceLocation;
   private messageLabelSpan?: 'participants' | 'diagram';
+  private readonly conditionViewSettings: ConditionViewSetting[] = [];
+  workflowConditionViews: WorkflowConditionViews = {};
   private conditionalLayout?: { layout: 'horizontal' | 'vertical'; fallback: boolean; at: SourceLocation };
   error?: Diagnostic;
   private readonly border: TextPageBorder;
@@ -344,6 +348,15 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
+    const view = conditionViewSkin.exec(statement);
+    if (view) {
+      const key = view[1]!.toLowerCase();
+      const value = view[3]?.trim();
+      const at = { ...location, column: location.column + (view.indices![3]?.[0] ?? view.indices![1]![0]) };
+      if (!value) this.error = this.syntax('A condition view declaration needs a value.', location, 'Use inside, diamond or hline.');
+      else if (isConditionViewParameter(key)) this.conditionViewSettings.push({ key, value, location: at, qualified: view[2] !== undefined });
+      return true;
+    }
     const conditional = conditionalLayoutPragma.exec(statement);
     if (conditional) {
       const value = conditional[1]!.trim().toLowerCase();
@@ -1169,6 +1182,8 @@ export class TextPageStyles {
         this.assignGenericDisplay(value, at, Boolean(name || group.prefix || group.stereotype || property[2]));
       } else if (!role && property[1]!.toLowerCase() === 'sameclasswidth') {
         this.uniformWidth.add(value,at,Boolean(group.prefix || group.stereotype || property[2]));
+      } else if (!role && isConditionViewParameter(key)) {
+        this.conditionViewSettings.push({ key, value, location: at, qualified: (group.stereotype ?? property[2]) !== undefined });
       } else if (!role && isSwimlaneSizing(key)) {
         this.swimlaneSizing.push({ key, value, at, qualified: (group.stereotype ?? property[2]) !== undefined });
       } else if (!role && isGraphSpacing(key)) {
@@ -1230,6 +1245,8 @@ export class TextPageStyles {
     const grouping = this.inheritanceGrouping.finish(type === 'class' || type === 'object', this.lines, this.map, this.diagnostics);
     const balanceInterfaceLabels = this.finishInterfaceLabelBalance(structural);
     const conditionalLayout = this.finishConditionalLayout(type);
+    this.workflowConditionViews = resolveWorkflowConditionViews(this.conditionViewSettings, Boolean(this.options.workflowMargin),
+      this.lines, this.diagnostics);
     const laneSizing = this.finalSwimlaneSizing(arrangedLanes);
     const swimlaneWidth = this.finishSwimlaneWidth(laneSizing.get('swimlanewidth'));
     const laneWrap = laneSizing.get('swimlanewraptitlewidth');
