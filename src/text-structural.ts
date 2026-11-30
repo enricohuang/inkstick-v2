@@ -800,7 +800,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const mixed = (type === 'class' || type === 'object') && hasCompactMixing(lines);
   const portReader = (mixed || type === 'component' || type === 'deployment')
     && outsidePageStyleBlocks(lines).some(line => isPortDeclaration(line.trim()));
-  const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings, ownedPorts: portReader });
+  const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings, ownedPorts: portReader, state: type === 'state' });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
   let sheetDirection: 'right' | 'down' | undefined;

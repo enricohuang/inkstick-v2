@@ -18,6 +18,13 @@ Place `EdgeLabelStyle node` inside a multiline `skinparam stateDiagram`
 block for the grouped spelling. Run `npm run examples -- source-inline-state-captions`
 to render the [compact filing workflow](../examples/source-inline-state-captions.ink).
 
+Inline State captions use legacy `ArrowFontColor`, `ArrowFontName`,
+`ArrowFontSize` and `ArrowFontStyle`, including the `stateArrow` aliases
+and the multiline `skinparam arrow` form. An arrow font property takes
+precedence over its `DefaultFont` counterpart on an inline caption.
+Run `npm run examples -- source-inline-caption-fonts` to see the
+[inline and adjacent typography](../examples/source-inline-caption-fonts.ink).
+
 ## Canonical JSON and builders
 
 Set `labelPlacement: "node"` to place a measured caption on the

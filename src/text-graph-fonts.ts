@@ -31,6 +31,10 @@ export function isGraphFontProperty(key: string): boolean {
 
 export const isIgnoredArrowFont = (key: string): boolean => ignoredArrowNames.has(key);
 
+export function graphDefaultTextRules(text: TextStyle): StyleRule[] {
+  return textRules(text, defaultTargets, {});
+}
+
 /** PlantUML Skinparam “Nested” and “Font color, name and size”. The
  * legacy ClassAttribute face also supplies the name line and qualifiers.
  * Qualifiers resolve by owning element, including for Object views.

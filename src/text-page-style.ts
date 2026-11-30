@@ -25,7 +25,7 @@ import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
 import { FontNameSchema } from './fonts.js';
-import { graphCssTextRules, graphCssFontScope, graphSkinFontRules, isGraphFontProperty, isIgnoredArrowFont, legacyGraphFontKey } from './text-graph-fonts.js';
+import { graphCssTextRules, graphCssFontScope, graphDefaultTextRules, graphSkinFontRules, isGraphFontProperty, isIgnoredArrowFont, legacyGraphFontKey } from './text-graph-fonts.js';
 
 const baseThemeDirective = /^theme(?:\s+(.*))?$/d;
 const styleOpen = /^<style>/i;
@@ -55,6 +55,8 @@ const sequenceSpanPragma = /^!pragma\s+sequencemessagespan(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontname|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const flatGraphFont = new RegExp(`^skinparam(?:locked)?\\s+(${legacyGraphFontKey})(?:<<([^<>]+)>>)?(?:\\s+(.*))?$`, 'id');
+const stateCaptionFontKey = /^(default|(?:state)?arrow)(fontcolor|fontname|fontsize|fontstyle)$/;
+const stateCaptionFontDeclaration = /^skinparam(?:locked)?\s+((?:default|(?:state)?arrow)font(?:color|name|size|style))(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const participantFontBlock = '(?:' + participantKinds.join('|') + ')(?:stereotype)?';
 const participantFontRole = '(?:sequence)?(?:' + participantFontBlock + '|stereotype)';
 const participantFontField = 'font(?:color|name|size|style)';
@@ -219,6 +221,8 @@ export class TextPageStyles {
   private colorMode?: ColorMode;
   private genericDisplay?: { value: NonNullable<GraphDiagram['templateDisplay']>; at: SourceLocation };
   private stateCaptionPlacement?: { inline: boolean; at: SourceLocation };
+  private stateCaptionDefaultStyle?: { text: TextStyle; at: SourceLocation; origin: SourceLocation };
+  private stateTransitions?: readonly DiagramEdge[];
   private participantUnderline?: { enabled: boolean; location: SourceLocation };
   private stereotypeDelimiters?: Diagram['stereotypeDelimiters'];
   private readonly sourceHyperlinks = new Map<string, { link: Hyperlink; scope: 'diagram' | 'member' }>();
@@ -232,7 +236,7 @@ export class TextPageStyles {
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
-    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean } = {}) {
+    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean; state?: boolean } = {}) {
     this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
   }
 
@@ -287,13 +291,20 @@ export class TextPageStyles {
    * covers earlier transitions. A per-arrow choice keeps its own origin.
    * https://plantuml.com/state-diagram */
   applyStateCaptionPlacement(edges: readonly DiagramEdge[]): void {
+    this.stateTransitions = edges;
     const setting = this.stateCaptionPlacement;
-    if (!setting?.inline) return;
-    edges.forEach((edge, index) => {
+    if (setting?.inline) edges.forEach((edge, index) => {
       if (edge.kind !== 'transition' || edge.labelPlacement !== undefined) return;
       edge.labelPlacement = 'node';
       this.map[`edges.${index}.labelPlacement`] = setting.at;
     });
+    const emphasis = this.stateCaptionDefaultStyle;
+    if (!emphasis) return;
+    if (edges.some(edge => edge.labelPlacement === 'node' && (edge.trigger || edge.guard || edge.effect || edge.label))) {
+      this.recordRoleStyle({ selector: { target: 'edge', diagram: 'state', labelPlacement: 'node', cascade: 'source-order' },
+        style: { text: emphasis.text } }, emphasis.origin, emphasis.at);
+    } else this.warning('DefaultFontStyle has no effect on adjacent State captions.', emphasis.at,
+      'Use ArrowFontStyle or a stylesheet arrow selector for adjacent captions.');
   }
 
   noteSequenceCaption(role: SequenceCaptionRole): void {
@@ -456,6 +467,14 @@ export class TextPageStyles {
       if (this.assignLegacyParticipantTypography(participantFont[1]!.toLowerCase(), value, location, at, participantFont[2])) return true;
     }
     const graphFont = flatGraphFont.exec(statement);
+    const stateFont = this.options.state && stateCaptionFontDeclaration.exec(statement);
+    if (stateFont) {
+      const value = stateFont[3];
+      if (!value) this.error = this.syntax('A skinparam font property needs a value.', location, 'Write skinparam ArrowFontSize 20.');
+      else this.assignStateCaptionFont(stateFont[1]!.toLowerCase(), value, location,
+        { ...location, column: location.column + stateFont.indices![3]![0] }, stateFont[2]);
+      return true;
+    }
     if (graphFont) {
       const value = graphFont[3];
       const valueLocation = { ...location, column: location.column + (graphFont.indices![3]?.[0] ?? statement.length) };
@@ -880,6 +899,43 @@ export class TextPageStyles {
     return true;
   }
 
+  /** PlantUML State, “Edge Label Style”, and Skinparam, “Font color,
+   * name and size”. The node caption consumes the legacy arrow font
+   * even when a later DefaultFont declaration supplies adjacent text.
+   * Lower that precedence into the canonical placement selectors.
+   * https://plantuml.com/state-diagram
+   * https://plantuml.com/skinparam */
+  private assignStateCaptionFont(key: string, value: string, origin: SourceLocation, at: SourceLocation, qualifier?: string): boolean {
+    const match = this.options.state && stateCaptionFontKey.exec(key);
+    if (!match) return false;
+    const field = match[2] as FontProperty;
+    const isDefault = match[1] === 'default';
+    if (isDefault && field === 'fontstyle') {
+      const words = value.toLowerCase().split(/\s+/);
+      this.stateCaptionDefaultStyle = { text: { bold: words.includes('bold'), italic: words.includes('italic') }, at, origin };
+      return true;
+    }
+    const parsed = this.readTypography(field, value, origin, true);
+    if (!parsed) return true;
+    const { text, overflow } = parsed;
+    const rules: StyleRule[] = [];
+    if (isDefault) {
+      rules.push(...graphDefaultTextRules(text));
+      this.recordGraphText(rules, origin, at);
+      rules.push(...this.recordAnnotationText('root', text, origin, at));
+    } else {
+      const stereotype = qualifier?.trim();
+      const scope = { target: 'edge' as const, diagram: 'state' as const,
+        ...(stereotype && { stereotype, stereotypeCase: 'insensitive' as const }) };
+      rules.push(
+        this.recordRoleStyle({ selector: { ...scope, labelPlacement: 'adjacent', cascade: 'source-order' }, style: { text } }, origin, at),
+        this.recordRoleStyle({ selector: { ...scope, labelPlacement: 'node', cascade: 'specificity' }, style: { text } }, origin, at),
+      );
+    }
+    if (overflow) this.overflowingFontSizes.set(origin, rules);
+    return true;
+  }
+
   /** PlantUML Skinparam “Examples” shows ArrowFontName in the Component
    * block. The companion ComponentStyle reader retains its own ordering.
    * https://plantuml.com/skinparam */
@@ -1098,6 +1154,7 @@ export class TextPageStyles {
         const participantKey = sequenceScope ? property[1]!.toLowerCase() : key;
         if (!this.assignLegacyParticipantTypography(participantKey, value, origin, at, qualifier, sequenceScope) &&
             !this.assignLegacySequenceStyle(key, value, origin, at, qualifier) &&
+            !this.assignStateCaptionFont(key, value, origin, at, qualifier) &&
             !this.assignLegacyGraphFont(useCaseArrow ? 'arrowfontname' : key, value, origin, at, qualifier,
           useCaseArrow ? ['use-case'] : undefined) &&
             !this.assignSvgSkinProperty(key, value, at, qualifier !== undefined) &&
@@ -2190,6 +2247,14 @@ export class TextPageStyles {
       rule.selector.target === role && (!rule.selector.diagram || rule.selector.diagram === type)
       && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)
       && 'text' in rule.style && rule.style.text?.size !== undefined).at(-1)));
+    if (this.stateTransitions?.length) {
+      const candidates = this.fontSizeRules(type).filter(rule => rule.selector.target === 'edge');
+      for (const edge of this.stateTransitions) {
+        if (!(edge.trigger || edge.guard || edge.effect || edge.label) || edge.style?.hidden || edge.style?.text?.size !== undefined) continue;
+        selected.add(matchingStyleRules(candidates, { id: edge.id, kind: edge.kind,
+          labelPlacement: edge.labelPlacement, stereotypes: edge.styleClasses, styleClasses: edge.styleClasses }).at(-1));
+      }
+    }
     if (this.descriptionFontRules.size && this.graphNodes) {
       const candidates = this.fontSizeRules(type);
       for (const node of this.graphNodes) {
