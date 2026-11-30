@@ -60,6 +60,14 @@ reference body, such as `$mark{scale=0.25,color=navy}`, to
 The SVG footprint retains fractional dimensions.
 [Sprite metrics example](../examples/sprite-reference-metrics.mjs) · [PlantUML Sprites, Changing colors](https://plantuml.com/sprite)
 
+## Inspect sprite references in captions
+
+Run `node examples/rich-sprite-runs.mjs` to inspect a caption with a
+linked sprite. `parseRichText` returns `sprite` on the graphic run
+along with its inherited color, font size, link and zero-based source
+offset. `richPlainText` returns the caption's printable text.
+[Rich sprite example](../examples/rich-sprite-runs.mjs) · [PlantUML Sprites](https://plantuml.com/sprite) · [PlantUML hyperlink format](https://plantuml.com/link)
+
 ## Render marked captions
 
 ```sh

@@ -1,5 +1,6 @@
 import { colorHex } from './colors.js';
 import { HyperlinkError, parseInlineLink } from './hyperlinks.js';
+import { spriteReference, type SpriteReference } from './sprites.js';
 
 export interface RichStyle {
   weight?: number;
@@ -20,7 +21,7 @@ export interface RichStyle {
   tooltip?: string;
 }
 
-export interface RichRun { text: string; style: RichStyle }
+export interface RichRun { text: string; style: RichStyle; sprite?: SpriteReference; offset?: number }
 export interface RichText { runs: RichRun[]; marked: boolean }
 
 export class RichTextError extends Error {
@@ -190,7 +191,7 @@ export function parseRichText(source: string, context: RichTextContext = createR
   const append = (value: string, formatting = style) => {
     if (!value) return;
     const last = runs.at(-1);
-    if (last && (lastStyle === formatting || sameStyle(last.style, formatting))) last.text += value;
+    if (last && !last.sprite && (lastStyle === formatting || sameStyle(last.style, formatting))) last.text += value;
     else runs.push({ text: value, style: { ...formatting } });
     lastStyle = formatting;
   };
@@ -240,9 +241,31 @@ export function parseRichText(source: string, context: RichTextContext = createR
       }
       const { href, tooltip } = link.link;
       if (link.empty || link.literal) append(source.slice(index, link.end));
-      else append(link.label || href || '', {
-        ...style, ...(href && { href, underline: true }), ...(tooltip !== undefined && { tooltip }),
-      });
+      else {
+        const label = link.label || href || '';
+        const linkedStyle = { ...style, ...(href && { href, underline: true }), ...(tooltip !== undefined && { tooltip }) };
+        if (/<(?:#[^$<>]+)?\$/.test(label)) {
+          // PlantUML Hyperlinks “Format definition” permits a text label.
+          // Sprite runs inside it carry that link. Translate their local
+          // offsets back to the full authored caption before replay.
+          // https://plantuml.com/link
+          const labelAt = index + 2 + source.slice(index + 2, link.end - 2).lastIndexOf(label);
+          const visitor = context.fontReference;
+          const labelContext = createRichTextContext(context.knownFont, visitor && ((name, at) => visitor(name, labelAt + at)));
+          let parsed: RichText;
+          try {
+            parsed = parseRichText(label, labelContext);
+          } catch (error) {
+            if (!(error instanceof RichTextError)) throw error;
+            throw new RichTextError(error.message, labelAt + error.offset, error.hint, error.unsupported);
+          }
+          for (const run of parsed.runs) {
+            const runStyle = { ...linkedStyle, ...run.style };
+            if (run.sprite) runs.push({ ...run, style: runStyle, offset: labelAt + run.offset! });
+            else append(run.text, runStyle);
+          }
+        } else append(label, linkedStyle);
+      }
       marked ||= !link.empty;
       index = link.end;
       continue;
@@ -261,6 +284,26 @@ export function parseRichText(source: string, context: RichTextContext = createR
             index = end + 1;
             continue;
           }
+        }
+        if (body.startsWith('$') || /^#[^$]+\$/.test(body)) {
+          // PlantUML Sprites, “Defining and using sprites”. The resource
+          // name is a display object. Keep surrounding text in its own
+          // runs so the measured sprite can remain an atomic glyph.
+          // https://plantuml.com/sprite
+          let sprite: SpriteReference | undefined;
+          try {
+            sprite = spriteReference(body, true);
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+            throw new RichTextError(error.message, index,
+              'Use a finite nonnegative SVG scale, positive bitmap scale and a CSS/RGB sprite color.', false);
+          }
+          if (sprite) {
+            runs.push({ text: '', style: { ...style }, sprite, offset: index });
+            marked = true;
+          } else append(source.slice(index, end + 1));
+          index = end + 1;
+          continue;
         }
         const tag = body.startsWith('/') ? undefined : legacyStyle(body, index, context.knownFont);
         if (tag) {
@@ -328,7 +371,7 @@ export function escapeRichLiteral(value: string): string {
  * time. Escape literal markers so a cut or decoded entity cannot open a
  * fresh formatting span at the beginning of a continuation. */
 export function serializeRichRuns(runs: readonly RichRun[]): string {
-  return runs.map(({ text, style }) => {
+  return runs.map(({ text, style, sprite }) => {
     const tags: [string, string][] = [];
     const add = (tag: string, argument?: string) => tags.push([argument === undefined ? '<' + tag + '>' : '<' + tag + ':' + argument + '>',
       '</' + tag + '>']);
@@ -346,12 +389,13 @@ export function serializeRichRuns(runs: readonly RichRun[]): string {
       const name = style.font.replace(/[&"<>]/g, c => '&#' + c.charCodeAt(0) + ';');
       tags.push([`<font name="${name}">`, '</font>']);
     }
-    let body = escapeRichLiteral(text);
+    const glyph = sprite && `<$${sprite.name}{scale=${sprite.scale}${sprite.color ? ',color=' + sprite.color : ''}}>`;
+    let body = glyph ?? escapeRichLiteral(text);
     if (style.href || style.tooltip !== undefined) {
       const href = style.href ?? '';
       const target = /[\s{]/.test(href) ? '"' + href + '"' : href;
       const tooltip = style.tooltip === undefined ? '' : '{' + style.tooltip.replace(/\n/g, '\\n') + '}';
-      body = '[[' + target + tooltip + ' ' + text + ']]';
+      body = '[[' + target + tooltip + ' ' + (glyph ?? text) + ']]';
     }
     const opening = tags.map(([tag]) => tag).join('');
     const closing = tags.reverse().map(([, tag]) => tag).join('');
