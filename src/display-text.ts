@@ -1,8 +1,9 @@
 import type { Diagram, TextFormat } from './model.js';
 import { sourceSpanLocation, type Diagnostic } from './diagnostics.js';
-import { parseRichDocument, hasRichBlock } from './rich-blocks.js';
-import { createRichTextContext, parseRichText, RichTextError, type RichTextContext } from './rich-text.js';
+import { parseRichDocument, hasRichBlock, type RichDocument } from './rich-blocks.js';
+import { createRichTextContext, parseRichText, RichTextError, type RichRun, type RichText, type RichTextContext } from './rich-text.js';
 import { fontReferences } from './fonts.js';
+import { spriteFootprint } from './sprites.js';
 import type { SourceMap } from './text-source.js';
 
 interface Caption { text: string; path: string; format?: TextFormat }
@@ -17,7 +18,7 @@ const captionLists = new Set(['attributes', 'operations', 'body', 'constraints',
 const semanticFields = new Set([
   'id', 'qualifiedName', 'parent', 'from', 'to', 'fromEntry', 'toEntry', 'of', 'edge', 'over', 'type',
   'theme', 'umlVersion', 'textFormat', 'layout', 'style', 'swimlane', 'partitionGroup', 'partitionGroups',
-  'description', 'implementationBinding', 'exportOptions', 'fonts', 'fontAliases',
+  'description', 'implementationBinding', 'exportOptions', 'fonts', 'fontAliases', 'sprites',
 ]);
 
 function* captions(value: unknown, path = '', key = '', format?: TextFormat): Generator<Caption> {
@@ -72,11 +73,19 @@ const captionLocation = (text: string, offset: number) => {
 
 function readCaption(text: string, inline: boolean, knownFont?: RichTextContext['knownFont'],
   fontReference?: RichTextContext['fontReference']) {
-  if (inline) {
-    parseRichText(text, createRichTextContext(knownFont, fontReference));
-    return [];
+  return inline ? parseRichText(text, createRichTextContext(knownFont, fontReference))
+    : parseRichDocument(text, knownFont, fontReference);
+}
+
+function* captionRuns(caption: RichText | RichDocument): Generator<RichRun> {
+  if ('runs' in caption) yield* caption.runs;
+  else for (const block of caption.blocks) {
+    if ('runs' in block) yield* block.runs;
+    else if ('items' in block) for (const item of block.items) yield* item.runs;
+    else if ('rows' in block) for (const row of block.rows) {
+      for (const cell of row.cells) yield* cell.runs;
+    }
   }
-  return parseRichDocument(text, knownFont, fontReference).warnings ?? [];
 }
 
 export function displayFontOccurrences(input: unknown, knownFont?: RichTextContext['knownFont']) {
@@ -116,8 +125,34 @@ export function richDisplayDiagnostics(diagram: Diagram): Diagnostic[] {
     const payload = inline ? text : text.replace(/\r\n?/g, '\n');
     const at = (offset: number) => captionLocation(payload, offset);
     try {
-      for (const { offset, message, hint } of readCaption(payload, inline, knownFont, checkFont)) {
+      const caption = readCaption(payload, inline, knownFont, checkFont);
+      for (const { offset, message, hint } of ('warnings' in caption ? caption.warnings ?? [] : [])) {
         result.push({ severity: 'warning', code: 'rich-table-color-fallback', path, message, hint, textLocation: at(offset) });
+      }
+      // PlantUML Sprites “Defining and using sprites” resolves names
+      // against the complete diagram. An unresolved reference contributes
+      // empty ink. Report its display span while preserving the caption.
+      // https://plantuml.com/sprite
+      for (const run of captionRuns(caption)) {
+        const reference = run.sprite;
+        if (!reference) continue;
+        const textLocation = at(run.offset!);
+        const sprite = diagram.sprites && Object.hasOwn(diagram.sprites, reference.name) ? diagram.sprites[reference.name] : undefined;
+        if (!sprite) {
+          result.push({ severity: 'warning', code: 'rich-sprite-missing', path, textLocation,
+            message: `Sprite "${reference.name}" is not declared; the native-compatible display is empty.`,
+            hint: 'Declare sprite $NAME before or after its use, or add the resource to canonical sprites. Names are case sensitive.' });
+          continue;
+        }
+        try {
+          spriteFootprint(sprite, reference, (run.style.size ?? 17) * (run.style.script ? .8 : 1));
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error;
+          const bitmapZero = reference.scale === 0 && sprite.kind === 'bitmap';
+          result.push({ severity: 'error', code: bitmapZero ? 'rich-text-syntax' : 'rich-text-unsupported', path, textLocation,
+            message: error.message, hint: bitmapZero ? 'Use a positive scale for bitmap sprites.'
+              : 'Reduce sprite scale or text size; inline media is limited to 8192 logical pixels per side.' });
+        }
       }
     } catch (error) {
       if (!(error instanceof RichTextError)) throw error;

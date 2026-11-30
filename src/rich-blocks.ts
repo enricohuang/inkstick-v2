@@ -200,7 +200,7 @@ export function parseRichDocument(text: string, knownFont?: RichTextContext['kno
       if (fontReference) context.fontReference = (name, offset) => fontReference(name, origins[row]! + column + offset);
       const parsed = parseRichText(value, context);
       marked ||= parsed.marked;
-      return parsed.runs;
+      return parsed.runs.map(run => run.offset === undefined ? run : { ...run, offset: origins[row]! + column + run.offset });
     } catch (error) {
       if (!(error instanceof RichTextError)) throw error;
       throw new RichTextError(error.message, origins[row]! + column + error.offset, error.hint, error.unsupported);

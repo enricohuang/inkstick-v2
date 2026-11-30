@@ -104,6 +104,13 @@ references for its paint and geometry.
 Run `npm run examples -- source-svg-sprites`.
 [Dock signal status](../examples/source-svg-sprites.ink) · [PlantUML Inline SVG sprite](https://plantuml.com/sprite)
 
+Use `validate` to locate a missing sprite name, invalid bitmap scale, or
+oversized footprint. A missing name leaves its sprite position empty and
+reports `rich-sprite-missing`. The scale of a bitmap must be positive.
+An SVG sprite may use a zero scale to suppress its display.
+Run `node examples/sprite-source-diagnostics.mjs`.
+[Sprite diagnostics example](../examples/sprite-source-diagnostics.mjs)
+
 ## Render marked captions
 
 ```sh
