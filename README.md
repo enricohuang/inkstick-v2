@@ -349,6 +349,10 @@ The sprite SDK follows PlantUML's public monochrome bitmap, packed
 encoding, and display reference formats.
 [PlantUML Sprites](https://plantuml.com/sprite) · [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951)
 
+Image snapshots read intrinsic dimensions from PNG, JPEG, and GIF and
+preserve the original bytes. The SDK also admits byte arrays and data URLs.
+[PNG Third Edition §11.2.1](https://www.w3.org/TR/png-3/#11IHDR) · [JPEG T.81 Annex B](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) · [GIF89a §§17–18](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) · [RFC 2397](https://www.rfc-editor.org/rfc/rfc2397)
+
 EPS transport follows Adobe's single-page file format and PostScript path
 and graphics-state rules.
 [Adobe EPSF 3.0, Tech Note 5002](https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf) · [Adobe PostScript Language Reference, 3rd ed.](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf)

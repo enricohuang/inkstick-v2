@@ -111,6 +111,15 @@ An SVG sprite may use a zero scale to suppress its display.
 Run `node examples/sprite-source-diagnostics.mjs`.
 [Sprite diagnostics example](../examples/sprite-source-diagnostics.mjs)
 
+## Capture an inline image
+
+Run `node examples/inline-image-snapshot.mjs` to capture a PNG as an
+`InlineImage`. `inlineImage` accepts PNG, JPEG and GIF bytes, static SVG,
+and image data URLs. Its raster snapshot contains the original Base64
+bytes, media type, and intrinsic pixel dimensions. Use `ImagesSchema`
+to validate a group of snapshots keyed by source name.
+[Inline image snapshot](../examples/inline-image-snapshot.mjs) · [RFC 2397 §2](https://www.rfc-editor.org/rfc/rfc2397#section-2)
+
 ## Render marked captions
 
 ```sh

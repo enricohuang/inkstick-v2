@@ -490,6 +490,11 @@ export {
   maxSpriteDimension, maxSpritePixels, maxSprites, spriteReference, spriteFootprint, spritePixelPaint,
   type BitmapSprite, type Sprite, type SpriteReference, type Sprites,
 } from './sprites.js';
+export {
+  RasterImageSchema, InlineImageSchema, ImagesSchema, inlineImage, InlineImageError,
+  maxInlineImageBytes, maxInlineImagePixels, maxInlineImages, maxInlineImageTotalBytes,
+  type RasterImage, type RasterMediaType, type InlineImage, type Images,
+} from './images.js';
 
 export { colorHex, normalizeColor, namedColorNames, paletteColorNames } from './colors.js';
 export { parseBackgroundPaint, PaintError, parseTextColor } from './paint.js';
