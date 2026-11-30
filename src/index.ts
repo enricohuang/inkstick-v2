@@ -1,3 +1,4 @@
+export { describeLayoutTrace, type LayoutTrace, type LayoutTracePass, type LayoutTraceArtifact } from './render/layout-trace.js';
 export { checkGraphviz, graphvizProcessIdentity, GraphvizProcessError, type GraphvizProcessOptions } from './render/graphviz-process.js';
 export { checkSmetana, smetanaIdentity, SmetanaError, type SmetanaOptions } from './render/smetana-runtime.js';
 export { graphLayoutEngines, bundledGraphLayoutEngines, type GraphLayoutEngine } from './layout-engines.js';

@@ -504,6 +504,7 @@ export const SvgExportOptionsSchema = z.strictObject({
 }).meta({ id: 'SvgExportOptions' });
 export type SvgExportOptions = z.infer<typeof SvgExportOptionsSchema>;
 export const ExportOptionsSchema = z.strictObject({
+  layoutTrace: z.boolean().optional(),
   scale: ExportScaleSchema.optional(), dpi: z.number().positive().optional(), pages: ExportPagesSchema.optional(),
   svg: SvgExportOptionsSchema.optional(),
 }).meta({ id: 'ExportOptions' });

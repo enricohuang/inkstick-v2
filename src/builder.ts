@@ -23,6 +23,11 @@ export class GraphBuilder {
     this.data = { ...options, type, nodes: [], edges: [] };
   }
 
+  traceLayout(enabled = true): this {
+    this.data.exportOptions = { ...this.data.exportOptions,layoutTrace:enabled };
+    return this;
+  }
+
   layoutEngine(engine: GraphLayoutEngine): this {
     this.data.layoutOptions = { ...this.data.layoutOptions, engine };
     return this;

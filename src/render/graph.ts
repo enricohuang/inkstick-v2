@@ -1,3 +1,4 @@
+import { beginLayoutPass } from './layout-trace.js';
 import { GraphvizProcessError } from './graphviz-process.js';
 import { SmetanaError } from './smetana-runtime.js';
 import { createNativeGraphvizLayout } from './native-graphviz-layout.js';
@@ -323,7 +324,12 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
   const engine = diagram.layoutOptions?.engine;
   const measured = engine === 'smetana' ? createSmetanaLayout(options.smetana) : engine === 'graphviz'
     ? options.graphviz ? createNativeGraphvizLayout(options.graphviz, diagnostics) : layoutMeasuredGraphviz : undefined;
-  const layoutUnits = measured ?? ((input: ElkNode) => new Elk().layout(input));
+  const layoutUnits = measured ?? (async (input: ElkNode) => {
+    const snapshot = beginLayoutPass('elk',input);
+    const layout = await new Elk().layout(input);
+    snapshot?.(layout);
+    return layout;
+  });
   if (stateRegions) {
     return placeStateRegions(diagram, measurements, direction, captions, layoutUnits);
   }

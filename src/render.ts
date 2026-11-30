@@ -1,3 +1,4 @@
+import { collectLayoutTrace, combineLayoutTraces, type LayoutTrace } from './render/layout-trace.js';
 import { authoringMetadata, transferAuthoring } from './authoring-context.js';
 import { withSvgMetadata, type DiagramMetadata } from './image-metadata.js';
 import { GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
@@ -33,6 +34,7 @@ export interface RenderResult {
   pagination?: PageGridLayout;
   pageExports?: PageExportSummary;
   responsive?: ResponsiveAppearance;
+  layoutTrace?: LayoutTrace;
 }
 
 function validatedRenderInput(input: unknown, options: RenderOptions) {
@@ -65,11 +67,14 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
     const pages = diagram.exportOptions.pages;
     const combine = (light: RenderResult, dark: RenderResult): RenderResult => {
       const paired = responsiveSvg(light, dark, fallback);
-      return {
+      const composed = {
         ...(fallback === 'dark' ? dark : light), ...paired,
         svg: metadata ? withSvgMetadata(paired.svg, metadata) : paired.svg,
         ...(pages && { pagination: planExportPages(paired.width, paired.height, pages) }),
       };
+      const trace = combineLayoutTraces(light.layoutTrace,dark.layoutTrace,composed);
+      if (trace) composed.layoutTrace = trace;
+      return composed;
     };
     const result = combine(light, dark);
     const logicalCount = light.pageExports?.logicalCount;
@@ -87,6 +92,15 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
 }
 
 async function renderMeasuredScene(
+  model: Diagram, options: RenderOptions, renderer: RendererName, authoringDiagnostics: readonly Diagnostic[], metadata?: DiagramMetadata,
+): Promise<RenderResult> {
+  const { result,trace } = await collectLayoutTrace(model.exportOptions?.layoutTrace === true,model.type,
+    () => renderScene(model,options,renderer,authoringDiagnostics,metadata));
+  if (trace) result.layoutTrace = trace;
+  return result;
+}
+
+async function renderScene(
   model: Diagram, options: RenderOptions, renderer: RendererName, authoringDiagnostics: readonly Diagnostic[], metadata?: DiagramMetadata,
 ): Promise<RenderResult> {
   const diagnostics = [...authoringDiagnostics];

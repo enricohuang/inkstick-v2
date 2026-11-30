@@ -6001,6 +6001,9 @@
     "ExportOptions": {
       "type": "object",
       "properties": {
+        "layoutTrace": {
+          "type": "boolean"
+        },
         "scale": {
           "anyOf": [
             {
