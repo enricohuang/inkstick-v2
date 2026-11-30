@@ -12,9 +12,11 @@ import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-e
 
 type Family = 'activity' | 'flowchart';
 interface Slice { text: string; offset: number }
-interface Endpoint extends Slice { label: string; alias?: string; aliasOffset?: number; nameIssue?: number }
+interface Endpoint extends Slice { label: string; alias?: string; aliasOffset?: number; nameIssue?: number; bar?: string }
 const boundary = /^\(\*(?:top)?\)$/i;
 const boundaryEvidence = /\(\*(?:top)?\)/i;
+const barEvidence = /={2,}[\p{L}\p{N}_.]+={2,}/u;
+const synchronization = /^={2,}([\p{L}\p{N}_.]+)={2,}$/u;
 const explicitFamily = /^diagram\s+(activity|flowchart)$/i;
 const sheetDirection = /^(left to right|top to bottom) direction$/i;
 const header = /^@(?:start|end)uml$/i;
@@ -40,6 +42,8 @@ function slice(value: string, start: number, end = value.length): Slice {
 
 function endpoint(token: Slice, side: 'source' | 'target' = 'target'): Endpoint | undefined {
   if (boundary.test(token.text)) return { ...token, label: '' };
+  const bar = synchronization.exec(token.text)?.[1];
+  if (bar) return { ...token, label: '', bar };
   const quote = matchDisplaySyntax(quotedEndpoint, token.text);
   if (quote) {
     const alias = quote[2];
@@ -88,7 +92,7 @@ function arrowReceiver(value: string, start: number): { label?: Slice; target: S
  * A preceding plausible arrow can acquire its meaning from a later endpoint.
  * https://plantuml.com/activity-diagram-legacy#caf5d1bdc45131ae */
 export function legacyWorkflowFamily(lines: readonly string[]): Family | undefined {
-  if (!lines.some(row => boundaryEvidence.test(row))) return;
+  if (!lines.some(row => boundaryEvidence.test(row) || barEvidence.test(row))) return;
   let family: Family = 'activity';
   for (const raw of lines) {
     const value = raw.trim();
@@ -99,12 +103,13 @@ export function legacyWorkflowFamily(lines: readonly string[]): Family | undefin
       family = selection;
       continue;
     }
-    if (boundary.test(value)) return family;
+    if (boundary.test(value) || synchronization.test(value)) return family;
     const arrow = arrowAt(value);
     if (!arrow) return;
     const from = slice(value, 0, arrow.offset);
     const { target } = arrowReceiver(value, arrow.offset + arrow.text.length);
-    if (boundary.test(from.text) || boundary.test(target.text)) return family;
+    if (boundary.test(from.text) || boundary.test(target.text) ||
+        synchronization.test(from.text) || synchronization.test(target.text)) return family;
     if ((from.text && !endpoint(from)) || !endpoint(target)) return;
   }
 }
@@ -143,8 +148,11 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   function identify(token: Endpoint, end: 'source' | 'target', location: SourceLocation): string {
     const marker = boundary.test(token.text);
     const at = where(location, token.offset);
-    const display = marker ? undefined : readInlineDisplay(token.label, at, token.label.startsWith('"'));
-    const key = marker ? '\0' + end : token.alias ?? display!.text;
+    const display = marker || token.bar ? undefined : readInlineDisplay(token.label, at, token.label.startsWith('"'));
+    // PlantUML legacy Activity “Synchronization” addresses one bar by
+    // its code. A matching action caption has its own identity.
+    // https://plantuml.com/activity-diagram-legacy#454c65346b592d2a
+    const key = token.bar ? '\0synchronization:' + token.bar : marker ? '\0' + end : token.alias ?? display!.text;
     const aliasLocation = token.aliasOffset === undefined ? undefined : where(location, token.aliasOffset);
     if (token.alias?.startsWith('_')) diagnostics.push(withSourceContext({
       severity: 'warning', code: 'legacy-alias-extension', path: '$', location: aliasLocation!,
@@ -162,9 +170,9 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       do { id = '_legacy_' + ++serial; } while (aliases.has(id));
     }
     references.set(key, id);
-    const kind = marker ? type === 'flowchart' ? 'terminator' : end === 'source' ? 'initial' : 'final'
+    const kind = token.bar ? 'synchronization' : marker ? type === 'flowchart' ? 'terminator' : end === 'source' ? 'initial' : 'final'
       : type === 'flowchart' ? 'process' : 'action';
-    const label = marker ? type === 'flowchart' ? end === 'source' ? 'Start' : 'End' : '' : display!.text;
+    const label = token.bar ? '' : marker ? type === 'flowchart' ? end === 'source' ? 'Start' : 'End' : '' : display!.text;
     const path = `nodes.${nodes.length}`;
     sourceMap[path] = at;
     const qualifiedName = token.alias && token.alias !== id ? [token.alias] : undefined;
@@ -225,8 +233,8 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       continue;
     }
 
-    if (boundary.test(value)) {
-      current = identify({ text: value, label: '', offset: 0 }, 'source', at);
+    if (boundary.test(value) || synchronization.test(value)) {
+      current = identify(endpoint({ text: value, offset: 0 })!, 'source', at);
       continue;
     }
     // Native note and partition keywords retain command precedence
@@ -236,7 +244,7 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       return fail(where(at, arrow ? arrow.offset + 1 : 0), 'Expected a classic partition declaration.',
         'Quote the endpoint if partition is part of its literal name.');
     }
-    if (/^(?:[:|]|start$|stop$|end$|(?:fork|partition|if|else|endif|note)(?=\s|$)|note\.|===)/i.test(value))
+    if (/^(?:[:|]|start$|stop$|end$|(?:fork|partition|if|else|endif|note)(?=\s|$)|note\.)/i.test(value))
       return fail(at, 'This instruction is outside the supported classic Activity source.', 'Use a classic Activity arrow or the canonical workflow model.', 'text-unsupported');
 
     const arrow = arrowAt(value);
@@ -244,6 +252,9 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       'A classic Activity action needs a transition.', 'Write (*) --> "Action" or connect a named endpoint.');
     const left = slice(value, 0, arrow.offset);
     const receiver = arrowReceiver(value, arrow.offset + arrow.text.length);
+    const malformedBar = [left, receiver.target].find(token => token.text.startsWith('==') && !synchronization.test(token.text));
+    if (malformedBar) return fail(where(at, malformedBar.offset), 'Malformed synchronization bar.',
+      'Use at least two equals signs on each side of one code, for example ===release===.');
     if (receiver.unclosed !== undefined)
       return fail(where(at, receiver.unclosed), 'Unclosed transition caption.', 'Close the arrow caption with ].');
     const source = left.text ? endpoint(left, 'source') : undefined;

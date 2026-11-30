@@ -1241,6 +1241,7 @@ Activity uses `skinparam conditionStyle` and `ConditionEndStyle`.
 For classic Activity source, use `(*) --> "Action" as action` and
 `action --> (*)`. A leading arrow continues from the preceding receiver.
 Unicode, dotted and numeric aliases retain their literal names.
+Repeat a bar code such as `===ready===` to connect several classic transitions.
 [Classic Activity source](legacy-activity-source.md)
 
 

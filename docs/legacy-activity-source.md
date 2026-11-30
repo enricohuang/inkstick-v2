@@ -39,3 +39,17 @@ alias extension carries a source warning.
 
 Run `npm run examples -- source-legacy-endpoint-names`.
 [Bilingual endpoint example](../examples/source-legacy-endpoint-names.ink) · [PlantUML 1.2026.8 source dialect](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)
+
+## Named synchronization
+
+A code inside at least two equals signs on each side identifies a
+synchronization bar, for example `===ready===`. Write the same code
+on every arrow that meets the bar. Each bar has its own identity,
+even when an action uses the same caption. Only the bar appears in
+the diagram.
+
+The shipment example uses a launch bar to fan out to two actions
+and a ready bar to join those paths before the next action.
+
+Run `npm run examples -- source-legacy-synchronization`.
+[Parallel shipment checks](../examples/source-legacy-synchronization.ink) · [PlantUML legacy Activity synchronization](https://plantuml.com/activity-diagram-legacy#454c65346b592d2a) · [OMG UML 2.5.1 §15.3.4.2, Control Nodes](https://www.omg.org/spec/UML/2.5.1/PDF)
