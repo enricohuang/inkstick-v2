@@ -190,3 +190,18 @@ own canonical presentation.
 
 Run `npm run examples -- source-workflow-terminal-paints`.
 [Dispatch receipt terminal paints](../examples/source-workflow-terminal-paints.ink) · [PlantUML legacy Activity skinparam](https://plantuml.com/activity-diagram-legacy#7aa53dbdfc2137bf) · [PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)
+
+## Bar paint
+
+`skinparam ActivityBarColor LightBlue` sets the fill of synchronization
+bars. The property can also appear as `BarColor` inside a multiline
+`skinparam activity {` block. Named colors, hex values and two-stop
+gradients use the shared paint rules.
+
+The same setting paints fork and join bars in compact Activity
+and State. Compact Activity uses a matching one-unit outline.
+Classic Activity and State bars use the selected fill. Their
+control-flow endpoints and bar identities stay the same.
+
+Run `npm run examples -- source-workflow-bar-paints`.
+[Painted delivery synchronization](../examples/source-workflow-bar-paints.ink) · [PlantUML classic synchronization](https://plantuml.com/activity-diagram-legacy#454c65346b592d2a) · [PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)

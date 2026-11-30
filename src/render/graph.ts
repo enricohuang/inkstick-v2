@@ -85,7 +85,7 @@ import { restoreSingleSwimlane, singleSwimlaneView } from './single-swimlane.js'
 import { shareWorkflowNoteRanks, workflowLaneCells } from '../workflow-swimlanes.js';
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
 import { placeWorkflowCaptions, reserveWorkflowCaptions, type WorkflowCaptionFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
-import { drawWorkflow, fitWorkflowEnds, isSplitJunction, measureWorkflow, workflowMergeLine, workflowShapes, workflowWirePaint } from './workflow.js';
+import { drawWorkflow, fitWorkflowEnds, isSplitJunction, measureWorkflow, workflowMergeLine, paintedCompactSymbols, workflowShapes, workflowWirePaint } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
 import { drawOwnershipDot, ownershipDotRoute, placeOwnershipDots, type PlacedOwnershipDot } from './ownership-dots.js';
@@ -263,9 +263,9 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
         ? styleGraphElement(node, elementRules) : node),
     };
   }
-  const terminalRules = diagramRules.filter(rule => rule.selector.target === 'node');
-  if (terminalRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(node =>
-    node.kind === 'initial' || node.kind === 'final' ? styleGraphElement(node, terminalRules) : node) };
+  const compactRules = diagramRules.filter(rule => rule.selector.target === 'node');
+  if (compactRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(node =>
+    paintedCompactSymbols.has(node.kind) ? styleGraphElement(node, compactRules) : node) };
   if (diagramRules.some(({ style }) => ('conditionStyle' in style && style.conditionStyle !== undefined) ||
     ('mergeStyle' in style && style.mergeStyle !== undefined))) {
     diagram = { ...diagram, nodes: diagram.nodes.map(node => {

@@ -77,6 +77,8 @@ const arrowWidthSkin = /^skinparam(?:locked)?\s+(maxmessagesize|wrapmessagewidth
 const arrowWidthKey = /^(maxmessagesize|wrapmessagewidth)$/;
 const legacyArrowColor = /^skinparam(?:locked)?\s+([a-z]*arrowcolor)(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
+const activityBarSkin = /^skinparam(?:locked)?\s+activitybarcolor(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const compactWorkflowFamilies = ['state', 'activity', 'interaction-overview', 'flowchart'] as const;
 const activityTerminalSkin = /^skinparam(?:locked)?\s+((?:activity|state)(?:start|end)color)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const terminalPaintKey = /^(?:activity|state)(?:start|end)color$/i;
 type PendingTerminalPaint = { rule: StyleRule; value: string; at: SourceLocation; origin: SourceLocation };
@@ -197,7 +199,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   conditionalLayoutPragma.test(statement) || conditionViewSkin.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
-  classicShapeSkin.test(statement) || activityTerminalSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
+  classicShapeSkin.test(statement) || activityTerminalSkin.test(statement) || activityBarSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -220,9 +222,10 @@ export class TextPageStyles {
   readonly diagnostics: Diagnostic[] = [];
   responseCaptionBelowAt?: SourceLocation;
   private messageLabelSpan?: 'participants' | 'diagram';
+  private readonly workflowBarPaints: { width: number }[] = [];
   private readonly terminalPaint: PendingTerminalPaint[] = [];
   private readonly classicActivityShapes: ClassicShapeSetting[] = [];
-  private usedClassicActivityShapes = false;
+  private classicActivitySource = false;
   private readonly conditionViewSettings: ConditionViewSetting[] = [];
   workflowConditionViews: WorkflowConditionViews = {};
   private conditionalLayout?: { layout: 'horizontal' | 'vertical'; fallback: boolean; at: SourceLocation };
@@ -421,6 +424,13 @@ export class TextPageStyles {
       return true;
     }
     if (this.readSequenceSpan(statement, location)) return true;
+    const bar = activityBarSkin.exec(statement);
+    if (bar) {
+      if (!bar[2]) this.error = this.syntax('ActivityBarColor needs a value.', location,
+        'Write skinparam ActivityBarColor LightBlue.');
+      else this.assignActivityBarPaint(bar[2], location, bar[1]);
+      return true;
+    }
     const terminal = activityTerminalSkin.exec(statement);
     if (terminal) {
       if (!terminal[3]) this.error = this.syntax('A terminal color property needs a value.', location,
@@ -1209,6 +1219,8 @@ export class TextPageStyles {
         this.uniformWidth.add(value,at,Boolean(group.prefix || group.stereotype || property[2]));
       } else if (!role && isConditionViewParameter(key)) {
         this.conditionViewSettings.push({ key, value, location: at, qualified: (group.stereotype ?? property[2]) !== undefined });
+      } else if (!role && key === 'activitybarcolor') {
+        this.assignActivityBarPaint(value, origin, group.stereotype ?? property[2]);
       } else if (!role && terminalPaintKey.test(key)) {
         this.assignTerminalPaint(key, value, origin, at, group.stereotype ?? property[2]);
       } else if (!role && key === 'activityshape') {
@@ -1253,6 +1265,42 @@ export class TextPageStyles {
     }
     this.error = this.syntax('Unclosed skinparam block.', location, 'Close the skinparam block with } on its own line.');
     return this.lines.length - 1;
+  }
+
+  /** PlantUML 1.2026.8 applies ActivityBarColor to the fill
+   * of compact bars. State and classic bars have no source
+   * outline. Compact Activity uses its fill as a one-unit pen.
+   * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
+   * https://plantuml.com/activity-diagram-beta */
+  private assignActivityBarPaint(raw: string, at: SourceLocation, qualifier?: string): void {
+    if (qualifier) {
+      this.warning('Qualified ActivityBarColor has no native bar paint effect.', at,
+        'Use the unqualified property or an explicit canonical node style.');
+      return;
+    }
+    const hint = 'Use a CSS color, hexadecimal value or two gradient stops.';
+    try {
+      const background = parseBackgroundPaint(raw, false, { allowStopHash: true });
+      if (!background) {
+        this.error = this.syntax('Unknown Activity bar color.', at, hint);
+        return;
+      }
+      const color = typeof background === 'string' ? background : colorHex(background.from)!;
+      for (const diagram of compactWorkflowFamilies) {
+        const state = diagram === 'state';
+        const kinds = state ? ['fork', 'join'] : ['fork', 'join', 'synchronization'];
+        for (const kind of kinds) {
+          const style = { color, background, ...(typeof background !== 'string' && { strokeGradient: background }),
+            fill: 'solid' as const, width: state ? 0 : 1 };
+          const path = this.recordRule({ selector: { target: 'node', cascade: 'source-order', diagram, kind }, style }, at);
+          for (const field of Object.keys(style)) this.map[path + '.style.' + field] = at;
+          if (!state) this.workflowBarPaints.push(style);
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof PaintError)) throw error;
+      this.error = this.syntax(error.message, { ...at, column: at.column + error.offset }, hint);
+    }
   }
 
   private assignTerminalPaint(key: string, value: string, origin: SourceLocation, at: SourceLocation, qualifier?: string): void {
@@ -1337,7 +1385,7 @@ export class TextPageStyles {
    * the global declaration appears later on the same page.
    * https://plantuml.com/activity-diagram-legacy#41b2bdc86f9ecccb */
   applyClassicActivityShapes(nodes: Pick<DiagramNode, 'kind' | 'stereotype' | 'activityShape'>[]): void {
-    this.usedClassicActivityShapes = true;
+    this.classicActivitySource = true;
     const byQualifier = new Map(this.classicActivityShapes.map(rule => [rule.qualifier, rule]));
     for (const [index, node] of nodes.entries()) {
       if (node.kind !== 'action' && node.kind !== 'process') continue;
@@ -1359,12 +1407,13 @@ export class TextPageStyles {
     this.error = this.border.error;
     const structural = graphTypes.includes(type as typeof graphTypes[number]) &&
       !(type === 'activity' && this.options.workflowMargin);
-    if (!this.usedClassicActivityShapes) {
+    if (!this.classicActivitySource) {
       for (const rule of this.classicActivityShapes) this.warning(
         'activityShape applies to classic Activity and Flowchart source.', rule.at,
         'Use classic quoted activity arrows, or set activityShape on a canonical node.');
     }
     this.finishTerminalPaint(type);
+    if (this.classicActivitySource) for (const paint of this.workflowBarPaints) paint.width = 0;
     const spacing = this.graphSpacing.finish(structural, this.lines, this.map, this.diagnostics);
     const engine = this.layoutEngine.finish(structural, this.lines, this.map, this.diagnostics);
     const uniformClassifierWidth = this.uniformWidth.finish(this.graphNodes,this.lines,this.map,this.diagnostics);

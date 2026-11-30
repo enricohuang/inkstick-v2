@@ -1,6 +1,6 @@
 import { activityViewShape } from '../activity-shapes.js';
 import { drawActivityGlyph, fitActivityGlyph } from './activity-glyphs.js';
-import type { DiagramNode, Direction, FrameStyle, GraphDiagram } from '../model.js';
+import type { DiagramNode, Direction, FrameStyle, GraphDiagram, Style } from '../model.js';
 import { resolveStyle } from '../styles.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { measureStyledCaption, styledCaptionExtent } from './styled-caption.js';
@@ -12,6 +12,13 @@ import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './t
 
 const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
 const syncBars = new Set<DiagramNode['kind']>(['fork', 'join', 'synchronization']);
+export const paintedCompactSymbols = new Set<DiagramNode['kind']>(['initial', 'final', ...syncBars]);
+
+function hasCompactPaint(style: Style | undefined): style is Style {
+  return Boolean(style && (style.background !== undefined || style.fill !== undefined || style.color !== undefined ||
+    style.strokeGradient !== undefined || style.line !== undefined || style.width !== undefined || style.dash !== undefined ||
+    style.roughness !== undefined));
+}
 export function isSplitJunction(kind: DiagramNode['kind']): kind is 'split' | 'split-merge' {
   return kind === 'split' || kind === 'split-merge';
 }
@@ -155,7 +162,8 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJu
       return;
     }
     if (syncBars.has(kind)) {
-      canvas.inkRectangle(x, y, width, height, 3);
+      const style = node.node.style;
+      canvas.inkRectangle(x, y, width, height, 3, hasCompactPaint(style) ? { key: id, style } : undefined);
       return;
     }
     if (isSplitJunction(kind)) {
@@ -199,9 +207,7 @@ function drawActivityBoundary(canvas: DrawingSurface, { node, x, y, width, heigh
   // OMG UML 2.5.1 §15.3.4 distinguishes terminating the Activity from
   // terminating one flow. Paint the final ring and flow-final cross separately.
   const style = node.style;
-  const hasPaint = style && (style.background !== undefined || style.fill !== undefined || style.color !== undefined ||
-    style.strokeGradient !== undefined || style.line !== undefined || style.width !== undefined || style.dash !== undefined ||
-    style.roughness !== undefined);
+  const hasPaint = hasCompactPaint(style);
   if (hasPaint && node.kind === 'initial') {
     canvas.ellipse(center, width, height, node.id, true,
       { fill: style.background, fillStyle: style.fill, outline: style }, { x, y, width, height });

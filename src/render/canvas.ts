@@ -248,7 +248,16 @@ export class Canvas {
     return paint.fill;
   }
 
-  inkRectangle(x: number, y: number, width: number, height: number, radius: number): void {
+  inkRectangle(
+    x: number, y: number, width: number, height: number, radius: number,
+    appearance?: { key: string; style: FrameStyle },
+  ): void {
+    if (appearance) {
+      const { key, style } = appearance;
+      this.roundedRectangle(x, y, width, height, radius, key,
+        { ...style, background: style.background ?? style.color ?? this.backend.ink }, true);
+      return;
+    }
     this.parts.push(`<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" fill="${this.backend.ink}"/>`);
   }
 
