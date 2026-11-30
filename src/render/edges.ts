@@ -1,4 +1,4 @@
-import type { AssociationEndNotation, DiagramEdge, DiagramNode, RelationKind } from '../model.js';
+import { relationshipViewKind, type AssociationEndNotation, type DiagramEdge, type DiagramNode, type RelationKind } from '../model.js';
 import type { Marker } from './canvas.js';
 import type { RendererName } from './backend.js';
 
@@ -56,7 +56,7 @@ const endViewMarkers: Record<NonNullable<AssociationEndNotation['source']>, Mark
  * PlantUML Deployment, “Appendix: All type of arrow head or '0' arrow”.
  * https://plantuml.com/deployment-diagram */
 export function edgeNotation(edge: DiagramEdge): EdgeNotation {
-  const notation = classRelations[edge.kind === 'link' ? edge.linkNotation ?? 'link' : edge.kind];
+  const notation = classRelations[relationshipViewKind(edge)];
   const dashed = edge.style?.line ? edge.style.line === 'dashed' : notation.dashed;
   const ends = edge.endNotation;
   const ordinaryCrosses = (edge.kind === 'association' || edge.kind === 'view-connection') &&

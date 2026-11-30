@@ -2021,10 +2021,10 @@
               "navigation": {
                 "type": "string",
                 "enum": [
+                  "none",
                   "source",
                   "target",
-                  "both",
-                  "none"
+                  "both"
                 ]
               },
               "endAdornments": {

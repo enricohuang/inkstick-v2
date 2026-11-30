@@ -3,7 +3,7 @@
 | Family | Canonical JSON and builder | SVG |
 | --- | --- | --- |
 | Class | Named Classes, Association, Generalization and [ordered JSON data nodes](json-data.md) | Measured Class boxes and orthogonal connections |
-| Object | Named instances, slot rows, ordered JSON data nodes and links | Underlined instance captions, recursive data tables and measured link routes |
+| Object | Named instances, slot rows, ordered JSON data nodes and [link views](object-link-views.md) | Underlined instance captions, recursive data tables and measured link routes |
 | Component | Components, artifacts, named interfaces, [InterfaceRealization](interface-realization-builder.md) and connectors | Three component views and route-oriented assembly symbols |
 | Composite Structure | Structured classifiers, parts, ports and delegation | Nested parts and owned port attachments |
 | Package | Package scopes, dependencies, import and merge | Tabbed frames and compound routes |

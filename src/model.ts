@@ -244,6 +244,8 @@ export const linkNotations = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency',
 ] as const;
 export type LinkNotation = typeof linkNotations[number];
+export const navigationDirections = ['none', 'source', 'target', 'both'] as const;
+export type Navigation = typeof navigationDirections[number];
 
 /** A pair of displayed captions belongs to a stable relationship terminal. */
 export const RelationshipEndLabelsSchema = z.strictObject({ primary: text.min(1), secondary: text });
@@ -326,7 +328,7 @@ export const EdgeSchema = z.strictObject({
   realizationType: z.enum(['generic', 'interface']).optional(),
   inheritanceGrouping: z.literal('separate').optional(),
   endNotation: AssociationEndNotationSchema.optional(),
-  navigation: z.enum(['source', 'target', 'both', 'none']).optional(),
+  navigation: z.enum(navigationDirections).optional(),
   endAdornments: z.strictObject({ source: EndAdornmentSchema, target: EndAdornmentSchema }).optional(),
   associationClass: id.optional(),
   sourceQualifiers: z.array(QualifierSchema).min(1).optional(),
@@ -347,6 +349,13 @@ export const EdgeSchema = z.strictObject({
   layout: EdgeLayoutSchema.optional(),
 });
 export type DiagramEdge = z.infer<typeof EdgeSchema>;
+
+/** UML 2.5.1 §11.8.1.1 describes Links as Association instances.
+ * Select the drawing role while retaining the modeled instance ends.
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function relationshipViewKind(edge: Pick<DiagramEdge, 'kind' | 'linkNotation'>): DiagramEdge['kind'] {
+  return edge.kind === 'link' ? edge.linkNotation ?? 'association' : edge.kind;
+}
 export type EdgeOptions = Omit<z.input<typeof EdgeSchema>, 'from' | 'to' | 'kind'>;
 export type ViewConnectionOptions = Pick<EdgeOptions,
   'id' | 'label' | 'labelDirection' | 'labelPlacement' | 'labelFrameStyle' | 'fromMember' | 'toMember' | 'fromEntry' | 'toEntry' |
