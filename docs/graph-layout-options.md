@@ -134,3 +134,13 @@ node examples/uniform-classifier-widths.mjs > classifier-widths.svg
 ```
 
 [Runnable classifier comparison](../examples/uniform-classifier-widths.mjs) · [PlantUML layout options](https://plantuml.com/layout-engines)
+
+Compact source enables the same measurement with `skinparam sameClassWidth
+true`. A final global `false` restores natural body widths. The compiler
+preserves the originating value when an include supplies the setting.
+
+```sh
+node dist/cli.js render examples/source-uniform-classifier-width.ink -o uniform.svg
+```
+
+[Runnable compact classifier widths](../examples/source-uniform-classifier-width.ink)

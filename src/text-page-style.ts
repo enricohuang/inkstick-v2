@@ -1,3 +1,4 @@
+import { flatUniformWidth, TextUniformWidth } from './text-uniform-width.js';
 import { TextLayoutTrace } from './text-layout-trace.js';
 import { TextLayoutEngine } from './text-layout-engine.js';
 import { flatSpacing, isGraphSpacing, TextGraphSpacing } from './text-graph-spacing.js';
@@ -175,7 +176,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
-  flatSpacing.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
+  flatSpacing.test(statement) || flatUniformWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -203,6 +204,7 @@ export class TextPageStyles {
   private readonly graphSpacing = new TextGraphSpacing();
   private readonly layoutEngine = new TextLayoutEngine();
   private readonly layoutTrace = new TextLayoutTrace();
+  private readonly uniformWidth = new TextUniformWidth();
   private readonly graphHeadPaint = new TextGraphHeadPaint((message, origin, hint) => this.warning(message, origin, hint));
   private readonly svg: SvgExportOptions = {};
   private readonly linkOptions: HyperlinkOptions = {};
@@ -216,7 +218,7 @@ export class TextPageStyles {
   private readonly sequenceCaptions = new Set<SequenceCaptionRole>();
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private readonly descriptionFontRules = new Set<StyleRule>();
-  private descriptionFontNodes?: readonly DiagramNode[];
+  private graphNodes?: readonly DiagramNode[];
   private readonly arrowWidths: Record<'legacy' | 'css', ArrowWidthDeclaration[]> = { legacy: [], css: [] };
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
@@ -436,6 +438,14 @@ export class TextPageStyles {
       const valueLocation = { ...location, column: location.column + (graphFont.indices![3]?.[0] ?? statement.length) };
       if (!value) this.error = this.missingFont(location);
       else this.assignLegacyGraphFont(graphFont[1]!.toLowerCase(), value, location, valueLocation, graphFont[2]);
+      return true;
+    }
+    const uniform = flatUniformWidth.exec(statement);
+    if (uniform) {
+      const value = uniform[3];
+      const origin = { ...location, column: location.column + (uniform.indices![3]?.[0] ?? statement.length) };
+      if (value === undefined) this.error = this.syntax('sameClassWidth needs a value.',origin,'Use unquoted true or false.');
+      else this.uniformWidth.add(value,uniform[2] === undefined ? origin : location,Boolean(uniform[1] || uniform[2]));
       return true;
     }
     const gap = flatSpacing.exec(statement);
@@ -963,7 +973,9 @@ export class TextPageStyles {
       }
       const key = group.prefix + property[1]!.toLowerCase(), value = property[3]!;
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
-      if (!role && isGraphSpacing(key)) {
+      if (!role && property[1]!.toLowerCase() === 'sameclasswidth') {
+        this.uniformWidth.add(value,at,Boolean(group.prefix || group.stereotype || property[2]));
+      } else if (!role && isGraphSpacing(key)) {
         this.graphSpacing.add(key, value, at, (group.stereotype ?? property[2]) !== undefined);
       } else if (!role && key === 'sequenceparticipant') {
         this.assignParticipantUnderline(value, at, (group.stereotype ?? property[2]) !== undefined);
@@ -1013,7 +1025,10 @@ export class TextPageStyles {
       !(type === 'activity' && this.options.workflowMargin);
     const spacing = this.graphSpacing.finish(structural, this.lines, this.map, this.diagnostics);
     const engine = this.layoutEngine.finish(structural, this.lines, this.map, this.diagnostics);
-    const layoutOptions = engine ? { ...spacing.options, engine } : spacing.options;
+    const uniformClassifierWidth = this.uniformWidth.finish(this.graphNodes,this.lines,this.map,this.diagnostics);
+    const layoutOptions = engine || uniformClassifierWidth !== undefined ? { ...spacing.options,
+      ...(engine && {engine}), ...(uniformClassifierWidth !== undefined && {uniformClassifierWidth}),
+    } : spacing.options;
     const layoutTrace = this.layoutTrace.finish(structural,engine,this.lines,this.map,this.diagnostics);
     this.error ??= spacing.error;
     if (type !== 'sequence' && this.participantUnderline) {
@@ -1955,7 +1970,7 @@ export class TextPageStyles {
   }
 
   bindDescriptionTypography(nodes: readonly DiagramNode[]): void {
-    this.descriptionFontNodes = nodes;
+    this.graphNodes = nodes;
     const rules = this.rules.filter(rule => participantFontTarget(rule.selector.target) || this.descriptionFontRules.has(rule));
     if (rules.length) this.bindStereotypeCase(rules, nodes.flatMap(nodeStereotypes));
   }
@@ -2048,9 +2063,9 @@ export class TextPageStyles {
       rule.selector.target === role && (!rule.selector.diagram || rule.selector.diagram === type)
       && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)
       && 'text' in rule.style && rule.style.text?.size !== undefined).at(-1)));
-    if (this.descriptionFontRules.size && this.descriptionFontNodes) {
+    if (this.descriptionFontRules.size && this.graphNodes) {
       const candidates = this.fontSizeRules(type);
-      for (const node of this.descriptionFontNodes) {
+      for (const node of this.graphNodes) {
         const stereotypes = nodeStereotypes(node);
         const matching = matchingStyleRules(candidates, { id: node.id, kind: node.kind,
           descriptionShape: descriptionShapeOf(node), stereotypes });

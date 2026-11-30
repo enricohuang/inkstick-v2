@@ -25,3 +25,8 @@ export function nodeNotation(node: Pick<DiagramNode, 'kind' | 'interfaceNotation
       node.kind === 'provided-interface' || node.kind === 'required-interface') return 'interface-circle';
   if (boxed.has(node.kind)) return 'classifier-box';
 }
+
+/** Type-classifier bodies participate in uniform widths; instances and compact glyphs retain independent footprints. */
+export function takesUniformWidth(node: DiagramNode): boolean {
+  return node.kind !== 'object' && nodeNotation(node) === 'classifier-box';
+}

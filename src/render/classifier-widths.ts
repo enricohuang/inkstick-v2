@@ -1,11 +1,7 @@
-import { nodeNotation } from '../classifier-symbols.js';
+import { takesUniformWidth } from '../classifier-symbols.js';
 import type { DiagramNode } from '../model.js';
 import type { PlacedNode } from './graph.js';
 import { templateOverhang } from './templates.js';
-
-export function takesUniformWidth(node: DiagramNode): boolean {
-  return node.kind !== 'object' && nodeNotation(node) === 'classifier-box';
-}
 
 type Width = Pick<PlacedNode,'node'|'width'|'template'>;
 const overhang = (box: Width) => box.template ? templateOverhang : 0;
