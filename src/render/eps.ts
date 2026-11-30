@@ -1,5 +1,6 @@
 import type { Element } from '@xmldom/xmldom';
 import { emojiArtifactNotice, svgHasEmojiLicense } from '../emoji-license.js';
+import { mathArtifactNotice, svgHasMathLicense } from '../math-license.js';
 import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { svgBundledFont, svgBundledFontNotices, svgFontFamily } from './svg-fonts.js';
 import { cjkFontPaths } from './cjk-fonts.js';
@@ -419,6 +420,7 @@ export function svgToEps(svg: string, options: EpsOptions = {}): string {
   const metadata = /inkstick-source|<\?plantuml-src|<!--\s*SRC=\[/.test(svg) ? extractDiagramMetadata(svg) : undefined;
   const artifactNotices = [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...notices];
   if (svgHasEmojiLicense(svg)) artifactNotices.push(emojiArtifactNotice);
+  if (svgHasMathLicense(svg)) artifactNotices.push(mathArtifactNotice);
   const scale = 72 / dpi;
   const result = [
     '%!PS-Adobe-3.0 EPSF-3.0', `%%BoundingBox: 0 0 ${Math.ceil(width)} ${Math.ceil(height)}`,

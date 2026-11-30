@@ -8,3 +8,5 @@ export const mathArtifactNotice = [
   '',
   readFileSync(new URL('../third_party/mathjax-tex-font/OFL.txt', import.meta.url), 'utf8'),
 ].join('\n');
+
+export const svgHasMathLicense = (svg: string): boolean => svg.includes('data-inkstick-math-license="true"');

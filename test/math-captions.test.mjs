@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { DOMParser } from '@xmldom/xmldom';
 import {
-  compileText, getRenderingBackend, mathFootprint, mathSpan, parseRichText, render, rendererNames, validate,
+  compileText, getRenderingBackend, mathFootprint, mathSpan, parseRichText, render, rendererNames, renderText, validate,
 } from '@inkstick/core';
 import { serializeRichRuns } from '../dist/rich-text.js';
 
@@ -70,5 +70,14 @@ test('plain strings, fenced code and zero-size formulas display without a font n
   ]) {
     const result = await render(view, { metadata: false });
     assert.doesNotMatch(result.svg, /data-math=|data-inkstick-math-license/);
+  }
+});
+
+test('both terminal formats show the formula language and preserve the authored source', async () => {
+  for (const format of ['atxt', 'utxt']) {
+    const { text, model } = await renderText(example, { format });
+    assert.match(text, /\[asciimath: a < b\]/);
+    assert.ok(text.includes(String.raw`[latex: \left(\frac{a+b}{c}\right)]`));
+    assert.equal(model.events[0].label, 'Compare <math>a < b</math>');
   }
 });

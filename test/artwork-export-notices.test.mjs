@@ -9,12 +9,15 @@ import {
 import { readPngChunks } from '../dist/png-chunks.js';
 
 const license = readFileSync(new URL('../third_party/twemoji/LICENSE-GRAPHICS', import.meta.url), 'utf8');
+const mathLicense = readFileSync(new URL('../third_party/mathjax-tex-font/OFL.txt', import.meta.url), 'utf8');
 const source = 'title Dock scheduled <:smile:>\nclass Dispatch';
 const attachment = 'inkstick-emoji-license.txt';
+const mathAttachment = 'inkstick-math-font-license.txt';
 
-function pngCredits(bytes) {
+function pngCredits(bytes, keyword = 'Copyright') {
+  const prefix = Buffer.from(keyword + '\0', 'latin1');
   return [...readPngChunks(bytes)].filter(chunk =>
-    chunk.type === 'iTXt' && chunk.data.subarray(0, 10).toString('ascii') === 'Copyright\0');
+    chunk.type === 'iTXt' && chunk.data.subarray(0, prefix.length).equals(prefix));
 }
 
 function commentNotices(text) {
@@ -90,4 +93,37 @@ test('literal emoji spellings and unresolved emoji names produce no artwork lice
     assert.deepEqual(pngCredits(await renderPng(model)), []);
     assert.ok(!(await renderPdf(model)).includes(attachment));
   }
+});
+
+test('math and emoji licenses coexist in a PNG with editable source', async () => {
+  const diagram = 'title Ready <:smile:> <math>x^2</math>\nclass Dispatch';
+  const bytes = await renderPng(diagram, { metadata: true });
+  const pictureCredits = pngCredits(bytes);
+  const mathCredits = pngCredits(bytes, 'Math font notice');
+  assert.equal(pictureCredits.length, 1);
+  assert.equal(mathCredits.length, 1);
+  assert.deepEqual([...mathCredits[0].data.subarray(17, 21)], [0, 0, 0, 0]);
+  assert.ok(mathCredits[0].data.subarray(21).toString('utf8').endsWith(mathLicense));
+  assert.equal(extractDiagramMetadata(bytes).source, diagram);
+  assert.deepEqual(pngCredits(await renderPng('class Dispatch'), 'Math font notice'), []);
+});
+
+test('print, vector and HTML transports keep the formula font notice', async () => {
+  const program = 'title Ready <math>x^2</math>\nclass Dispatch';
+  const drawing = await render(program, { metadata: false });
+  const pdf = await svgsToPdf([drawing.svg, drawing.svg]);
+  assert.ok(pdf.includes(mathAttachment));
+  assert.ok(!pdf.includes('inkstick-source-'));
+  assert.ok(!(await renderPdf('class Dispatch')).includes(mathAttachment));
+  for (const notice of [
+    commentNotices(svgToEps(drawing.svg)), commentNotices(svgToLatex(drawing.svg).tex),
+    documentDescription(svgToVdx(drawing.svg).xml),
+  ]) {
+    assert.ok(notice.endsWith(mathLicense));
+    assert.equal(notice.split('Mathematical vector glyphs').length, 2);
+  }
+  const catalog = await exportHtml(program, { metadata: false });
+  const html = catalog.files.find(file => file.fileName === 'index.html').text;
+  assert.match(html, /data-inkstick-math-license="true"/);
+  assert.doesNotMatch(html, /<template id="inkstick-source"/);
 });

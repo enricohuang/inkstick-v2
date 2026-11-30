@@ -1,5 +1,6 @@
 import { deflateRawSync } from 'node:zlib';
 import { emojiArtifactNotice, svgHasEmojiLicense } from '../emoji-license.js';
+import { mathArtifactNotice, svgHasMathLicense } from '../math-license.js';
 import { extractDiagramMetadata, maxImageBytes } from '../image-metadata.js';
 import { render, type RenderResult } from '../render.js';
 import type { RenderOptions } from './backend.js';
@@ -200,6 +201,7 @@ export function svgToVdx(svg: string, options: VdxOptions = {}): VdxResult {
   const desc = scene.root.getElementsByTagName('desc')[0]?.textContent ?? '';
   const notices = [svgBundledFontNotices(cjkFontPaths(svg).length > 0), ...scene.fontNotices];
   if (svgHasEmojiLicense(svg)) notices.push(emojiArtifactNotice);
+  if (svgHasMathLicense(svg)) notices.push(mathArtifactNotice);
   const palette = Array.from(colors, ([hex, index]) => `<ColorEntry IX="${index}" RGB="${hex}"/>`).join('');
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + record +
     `<VisioDocument xmlns="${vdxNamespace}" xml:space="preserve"><DocumentProperties>` +

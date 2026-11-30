@@ -626,6 +626,7 @@ EPS, LaTeX and Visio XML retain the same credit, and HTML carries it in the grap
 [Quoted QR captions](../examples/qr-code-quoted-caption.ink) preserve embedded quotes and public display IDs. Print and scene exports retain decodable symbols.
 [Mathematics SDK](mathematics.md) makes deterministic glyph outlines and a MathML companion for TeX and AsciiMath expressions.
 [Mathematical captions](../examples/math-captions.ink) preserve formula punctuation and align passive vectors to the shared text baseline.
+[Math exports](mathematics.md) retain the formula font notice and use readable source labels in terminal output.
 [Inline image captions](../examples/inline-image-captions.json) embed captured raster and static SVG resources with measured size, shared definitions and optional links.
 [Compact inline images](../examples/source-inline-images.ink) resolve authored file and HTTP(S) references at CLI compilation and capture resources for offline playback.
 SVG and PNG use the shared measured runs for both rendering styles.

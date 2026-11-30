@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { emojiArtifactNotice, svgHasEmojiLicense } from '../emoji-license.js';
+import { mathArtifactNotice, svgHasMathLicense } from '../math-license.js';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import svgToPdfKit from 'svg-to-pdfkit';
@@ -81,6 +82,7 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
   const registered = new Map<string, EmbeddedFace>();
   const fontNotices = new Set<string>();
   let emojiUsed = false;
+  let mathUsed = false;
   let pages = 0;
   try {
     for await (const svg of svgs) {
@@ -89,6 +91,7 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
       const viewport = svgPdfViewport(svg);
       const scene = pdfScene(svg, viewport, textLayers);
       emojiUsed ||= svgHasEmojiLicense(svg);
+      mathUsed ||= svgHasMathLicense(svg);
       const added = [...scene.fonts].filter(([name]) => !registered.has(name));
       mergeRegisteredSvgFonts(registered, scene.fonts);
       // ISO 32000-1:2008 §§9.7.6 and 9.9. PDFKit creates composite
@@ -155,6 +158,11 @@ export async function svgsToPdf(svgs: Iterable<string> | AsyncIterable<string>, 
         creationDate: epoch, modifiedDate: epoch,
       });
     }
+    if (mathUsed) document.file(Buffer.from(mathArtifactNotice), {
+      name: 'inkstick-math-font-license.txt', type: 'text/plain',
+      description: 'Mathematical font copyright and SIL Open Font License',
+      creationDate: epoch, modifiedDate: epoch,
+    });
     document.end();
     return await finished;
   } catch (error) {

@@ -39,3 +39,17 @@ The drawing's passive SVG metadata includes the full font license.
 Fenced code displays the literal spelling.
 
 [Runnable math captions](../examples/math-captions.ink) · [PlantUML AsciiMath and LaTeX](https://plantuml.com/ascii-math)
+
+PNG stores the formula font license in the `Math font notice` field.
+PDF attaches `inkstick-math-font-license.txt` once per document.
+EPS and LaTeX record the license in passive comments, Visio XML keeps it
+in the document description, and HTML retains it in the graphic overview.
+Terminal output shows `[asciimath: …]` or `[latex: …]`.
+
+```sh
+inkstick render examples/math-captions.ink --no-metadata -o calculation.pdf
+inkstick render examples/math-captions.ink --no-metadata -o calculation.png
+inkstick render examples/math-captions.ink --format utxt -o calculation.utxt
+```
+
+[PDF output](pdf-export.md) · [Terminal output](terminal-text.md) · [Font license](../third_party/mathjax-tex-font/OFL.txt)

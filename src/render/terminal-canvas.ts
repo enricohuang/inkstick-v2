@@ -32,7 +32,11 @@ const terminalHeads: Readonly<Partial<Record<Marker, Readonly<Record<TextExportF
 const hasDashGap = (dash: readonly number[] | undefined) =>
   dash?.some((length, index) => length > 0 && (dash.length % 2 !== 0 || index % 2 !== 0));
 function structuredCaption(value: string): string {
-  const content = (runs: RichRun[]) => runs.map(run => run.qrcode ? `[QR: ${run.qrcode.source}]` : run.text).join('');
+  const content = (runs: RichRun[]) => runs.map(run => {
+    if (run.math) return `[${run.math.syntax}: ${run.math.source}]`;
+    if (run.qrcode) return `[QR: ${run.qrcode.source}]`;
+    return run.text;
+  }).join('');
   return parseRichDocument(value).blocks.flatMap(block => {
     switch (block.kind) {
       case 'code': return block.lines;

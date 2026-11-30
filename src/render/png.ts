@@ -7,7 +7,9 @@ import { materializeSvgDimensions, svgPhysicalViewport } from './svg-viewport.js
 import { cjkFontPaths } from './cjk-fonts.js';
 import { withRegisteredFontFiles } from './font-resources.js';
 import { staticSvgAppearance } from './svg-appearance.js';
-import { withEmojiPngNotice } from '../emoji-license.js';
+import { emojiArtifactNotice, svgHasEmojiLicense } from '../emoji-license.js';
+import { mathArtifactNotice, svgHasMathLicense } from '../math-license.js';
+import { withPngInternationalText } from '../png-chunks.js';
 
 export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer {
   const scale = options.scale ?? 1;
@@ -29,8 +31,12 @@ export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer 
     fitTo: { mode: 'zoom', value: scale },
   }).render().asPng()));
   const dpi = svg.match(/<svg\b[^>]*\sdata-export-dpi="([\d.eE+-]+)"/)?.[1];
-  const sized = withEmojiPngNotice(dpi === undefined ? bytes : withPngDensity(bytes, Number(dpi) * scale), svg);
+  const sized = dpi === undefined ? bytes : withPngDensity(bytes, Number(dpi) * scale);
+  const notices: [string, string][] = [];
+  if (svgHasEmojiLicense(svg)) notices.push(['Copyright', emojiArtifactNotice]);
+  if (svgHasMathLicense(svg)) notices.push(['Math font notice', mathArtifactNotice]);
+  const licensed = withPngInternationalText(sized, notices);
   const metadata = svg.includes('inkstick-source') || svg.includes('<?plantuml-src') || /<!--\s*SRC=\[/.test(svg)
     ? extractDiagramMetadata(svg) : undefined;
-  return metadata ? withPngMetadata(sized, metadata) : sized;
+  return metadata ? withPngMetadata(licensed, metadata) : licensed;
 }

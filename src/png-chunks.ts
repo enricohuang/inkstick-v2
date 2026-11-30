@@ -52,3 +52,24 @@ export function pngChunk(type: string, data: Uint8Array): Buffer {
   chunk.writeUInt32BE(crc32(chunk.subarray(4, data.byteLength + 8)), data.byteLength + 8);
   return chunk;
 }
+
+/** PNG Third Edition §11.3.3.4. Passive notices use uncompressed UTF-8
+ * with empty language and translated-keyword fields. Write all notices
+ * in one pass before the first IDAT and preserve the existing chunks.
+ * https://www.w3.org/TR/2025/REC-png-3-20250624/#11iTXt */
+export function withPngInternationalText(png: Buffer, fields: readonly [keyword: string, text: string][]): Buffer {
+  if (!fields.length) return png;
+  const notices = fields.map(([keyword, text]) => pngChunk('iTXt', Buffer.concat([
+    Buffer.from(keyword + '\0\0\0\0\0', 'latin1'), Buffer.from(text, 'utf8'),
+  ])));
+  const parts: Buffer[] = [pngSignature];
+  let inserted = false;
+  for (const chunk of readPngChunks(png)) {
+    if (!inserted && chunk.type === 'IDAT') {
+      parts.push(...notices);
+      inserted = true;
+    }
+    parts.push(chunk.bytes);
+  }
+  return Buffer.concat(parts);
+}
