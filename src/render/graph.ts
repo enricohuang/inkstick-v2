@@ -1,4 +1,4 @@
-import { routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
+import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
 import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
 import { resolveStyle } from '../styles.js';
@@ -191,10 +191,8 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   }
   placeStateBoundaries(view.diagram, layout);
   routeGraphMemberNotes(layout, view);
-  if (!layout.noteLinks) {
-    const leaders = unsplitNoteLeaders(view.diagram, layout);
-    if (leaders.length) layout.noteLinks = leaders;
-  }
+  const leaders = unsplitNoteLeaders(view.diagram, layout);
+  if (leaders.length) layout.noteLinks = [...layout.noteLinks ?? [], ...leaders];
   placeGraphNotePointers(layout, view);
   const edgeRouting = view.diagram.layoutOptions?.edgeRouting;
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
@@ -528,7 +526,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     // the remaining requests. Route this same relationship after the
     // provider returns measured nodes.
     // https://plantuml.com/layout-engines
-    if (edge.rankConstraint === false && !intermediate) {
+    if (edge.rankConstraint === false) {
       independent.add(index);
       return [];
     }
@@ -621,6 +619,29 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
   });
   const noteAnchors = [...relationNotes.waypoints].map(([edgeIndex, waypoint]) =>
     ({ edgeIndex, point: { ...positions.get(waypoint.junction)!.point } }));
+  const relationshipNotes = new Set(diagram.nodes.flatMap(node =>
+    node.attachment && 'edge' in node.attachment && !node.attachment.floating ? [node.attachment.edge] : []));
+  // UML 2.5.1 §§7.8.2.5 and 11.5.4. Preserve a Comment or
+  // AssociationClass tether at the unranked route itself. Its virtual
+  // contact does not enter the provider's ranked edge requests.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  for (const edgeIndex of independent) {
+    const placed = edges[edgeIndex]!;
+    const edge = placed.edge;
+    const classifier = edge.associationClass && nodeIndex.get(edge.associationClass);
+    const hasNote = edge.id !== undefined && relationshipNotes.has(edge.id);
+    if (!classifier && !hasNote) continue;
+    const point = relationshipRouteMiddle(placed.points);
+    if (hasNote) noteAnchors.push({ edgeIndex, point: { ...point } });
+    if (classifier) {
+      const ancestry = new Set<string>();
+      for (let owner: PlacedNode | undefined = classifier; owner && !ancestry.has(owner.node.id);
+        owner = owner.node.parent ? nodeIndex.get(owner.node.parent) : undefined) ancestry.add(owner.node.id);
+      const obstacles = nodes.filter(node => !ancestry.has(node.node.id));
+      const points = routeIndependentEdge({ ...point, width: 0, height: 0 }, classifier, obstacles);
+      associationClassLinks.push({ edgeIndex, classifier: classifier.node.id, points });
+    }
+  }
   const widening = [...associationClassLinks, ...noteLinks, ...noteAnchors.map(({ point }) => ({ points: [point] }))];
   const expansion = expandGraphEdgeLengths(diagram, direction, nodes, edges, widening);
   const qualifiers = nodes.flatMap(node => {

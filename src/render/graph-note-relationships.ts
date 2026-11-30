@@ -2,6 +2,7 @@ import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 import type { GraphDiagram } from '../model.js';
 import type { Point } from './canvas.js';
 import type { GraphLayout } from './graph.js';
+import { relationshipRouteMiddle } from './measured-edge-routes.js';
 
 interface NoteRoute { note: string; link: string; floating: boolean }
 export interface RelationshipWaypoint { junction: string; tail: string; notes: NoteRoute[] }
@@ -35,7 +36,7 @@ export function relationshipNoteWaypoints(
     const attachment = note.attachment!;
     if (!('edge' in attachment)) continue;
     const index = edges.get(attachment.edge);
-    if (index === undefined) continue;
+    if (index === undefined || diagram.edges[index]!.rankConstraint === false) continue;
     let waypoint = waypoints.get(index);
     if (!waypoint) {
       const edge = diagram.edges[index]!;
@@ -69,14 +70,15 @@ export function unsplitNoteLeaders(diagram: GraphDiagram, layout: GraphLayout): 
   if (!notes.length) return [];
   const edges = new Map(layout.edges.flatMap((edge, index) => edge.edge.id !== undefined ? [[edge.edge.id, { edge, index }] as const] : []));
   const boxes = new Map(layout.nodes.map(node => [node.node.id, node]));
+  const routed = new Set(layout.noteLinks?.map(link => link.note));
+  const anchors = new Map(layout.noteAnchors?.map(({ edgeIndex, point }) => [edgeIndex, point]));
   return notes.flatMap(node => {
+    if (routed.has(node.id)) return [];
     const attachment = node.attachment!;
     if (!('edge' in attachment) || attachment.floating) return [];
     const relation = edges.get(attachment.edge), note = boxes.get(node.id);
     if (!relation || !note || relation.edge.points.length < 2) return [];
-    const middle = Math.floor((relation.edge.points.length - 1) / 2);
-    const a = relation.edge.points[middle]!, b = relation.edge.points[middle + 1]!;
-    const tip = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const tip = anchors.get(relation.index) ?? relationshipRouteMiddle(relation.edge.points);
     const center = { x: note.x + note.width / 2, y: note.y + note.height / 2 };
     const dx = tip.x - center.x, dy = tip.y - center.y;
     const unit = Math.max(Math.abs(dx) / (note.width / 2), Math.abs(dy) / (note.height / 2));

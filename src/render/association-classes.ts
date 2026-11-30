@@ -25,7 +25,7 @@ export function associationClassRoutes(
   const owners = new Map(diagram.nodes.map(node => [node.id, node.parent]));
   const boxes = new Map(nodes.map(node => [node.id, node]));
   for (const [index, edge] of diagram.edges.entries()) {
-    if (!edge.associationClass) continue;
+    if (!edge.associationClass || edge.rankConstraint === false) continue;
     const box = edge.associationClass;
     const junction = `association-junction-${index}`;
     // UML 2.5.1 §11.5.4. The link must hit the Association path.

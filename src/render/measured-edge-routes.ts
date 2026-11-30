@@ -51,6 +51,12 @@ export function routeMeasuredEdges(edges: readonly ElkExtendedEdge[], children: 
 }
 
 
+export function relationshipRouteMiddle(points: readonly ElkPoint[]): ElkPoint {
+  const middle = Math.floor((points.length - 1) / 2);
+  const a = points[middle]!, b = points[middle + 1]!;
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
 /** The route is measured from positioned rectangles after the rank pass. */
 export function routeIndependentEdge(source: Rectangle, target: Rectangle, obstacles: readonly Rectangle[]): ElkPoint[] {
   const points = routeEdge(source, target, obstacles.map(box => expanded(box, 4)));

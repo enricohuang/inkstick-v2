@@ -28,3 +28,13 @@ Run `npm run examples -- canonical-graph-rank-constraints` for the
 [review return arrow](../examples/canonical-graph-rank-constraints.json).
 [PlantUML Layout Engines and Options](https://plantuml.com/layout-engines) ·
 [Graphviz edge constraint](https://graphviz.org/docs/attrs/constraint/)
+
+## Attach a note or AssociationClass
+
+An unranked relationship can carry a note or an AssociationClass.
+The renderer places their leaders at the measured relationship after
+ranking. A ranked relationship can carry attachments on the same sheet.
+
+Run `npm run examples -- unranked-relationship-attachments` for
+[the review record and return note](../examples/unranked-relationship-attachments.json).
+[OMG UML 2.5.1 §§7.8.2.5 and 11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)

@@ -149,6 +149,7 @@ const exampleEntries = [
   ['canonical-state-transition-adornments', 'canonical-state-transition-adornments.json'],
   ['source-state-transition-adornments', 'source-state-transition-adornments.ink'],
   ['canonical-graph-rank-constraints', 'canonical-graph-rank-constraints.json'],
+  ['unranked-relationship-attachments', 'unranked-relationship-attachments.json'],
   ['source-concurrent-state-regions', 'source-concurrent-state-regions.ink'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
