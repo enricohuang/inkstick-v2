@@ -6,8 +6,9 @@ import type { RelationshipNameMetrics } from './relationship-labels.js';
 import type { GraphLayout, PlacedEdge, PlacedNode } from './graph.js';
 import { escapeXml, LINE_HEIGHT } from './text.js';
 import { fitWorkflowEnds } from './workflow.js';
+import { placeOutgoingLabels } from './outgoing-labels.js';
 
-export type SwimlaneMeasurement = Pick<PlacedNode, 'node' | 'width' | 'height' | 'header' | 'headerHeight' | 'compartments'>;
+export type SwimlaneMeasurement = Pick<PlacedNode, 'node' | 'width' | 'height' | 'header' | 'headerHeight' | 'compartments' | 'outgoingFootprint'>;
 type Route = {
   index: number;
   edge: GraphDiagram['edges'][number];
@@ -186,13 +187,14 @@ export function placeSwimlanes(
     }
   }
   const nodes = measurements.map(cell => placed.get(cell.node.id)!);
+  const annotations = placeOutgoingLabels(nodes, edges);
   fitWorkflowEnds(nodes, edges);
   const end = xy(origin + flowSpan + padding, crossCursor + outer * 20 + padding);
   for (const edge of edges) for (const label of edge.labels) {
     end.x = Math.max(end.x, label.x + label.width + 8);
     end.y = Math.max(end.y, label.y + label.height + 8);
   }
-  return { nodes, edges, width: Math.ceil(end.x), height: Math.ceil(end.y) };
+  return { nodes, edges, width: Math.ceil(end.x), height: Math.ceil(end.y), ...(annotations.length && { annotations }) };
 }
 
 export function drawSwimlane(canvas: DrawingSurface, node: PlacedNode): void {

@@ -1,0 +1,21 @@
+{
+  "type": "activity",
+  "seed": 109,
+  "title": "Review a damaged shipment",
+  "direction": "right",
+  "nodes": [
+    { "id": "arrive", "kind": "initial" },
+    {
+      "id": "review",
+      "kind": "decision",
+      "label": "Seal review",
+      "outgoingLabel": "Await a supervisor",
+      "outgoingLabelStyle": { "font": "mono", "size": 20, "color": "#26518a" }
+    },
+    { "id": "seal", "kind": "action", "label": "Record the seal" }
+  ],
+  "edges": [
+    { "id": "inspect", "kind": "control-flow", "from": "arrive", "to": "review" },
+    { "id": "release", "kind": "control-flow", "from": "review", "to": "seal", "guard": "intact" }
+  ]
+}

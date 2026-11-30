@@ -3,6 +3,7 @@ import { descriptionShapeOf } from './description-shapes.js';
 import type { Diagram, DiagramNode, GraphDiagram, SequenceDiagram, SequenceEvent, Style, TextStyle } from './model.js';
 import { resolveDocumentText } from './render/document-style.js';
 import { orderedDiagramRules } from './render/page-style.js';
+import { outgoingLabelStyle } from './render/outgoing-labels.js';
 import { sequenceDividerDefaults, styleSequenceDivider } from './render/sequence-divider.js';
 import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './render/sequence-style-rules.js';
 import { nodeStereotypes } from './stereotypes.js';
@@ -31,6 +32,7 @@ function graphStyles(diagram: GraphDiagram) {
       return style ? { ...port, style } : port;
     });
     return { ...node, style, ports,
+      ...(node.outgoingLabel && { outgoingLabelStyle: outgoingLabelStyle(diagram, node) }),
       headerTextStyle: textPart(diagram, 'node-header', subject, style, node.style, node.headerTextStyle),
       memberTextStyle: textPart(diagram, 'node-member', subject, style, node.style, node.memberTextStyle),
       stereotypeTextStyle: textPart(diagram, 'node-stereotype', subject, style, node.style, node.stereotypeTextStyle),

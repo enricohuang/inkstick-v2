@@ -181,6 +181,8 @@ export const NodeSchema = z.strictObject({
   qualifiedName: QualifiedNameSchema.optional(),
   container: z.literal(true).optional(),
   label: text.optional(),
+  outgoingLabel: text.regex(/\S/, 'An outgoing label cannot be blank.').optional(),
+  outgoingLabelStyle: z.lazy(() => TextStyleSchema).optional(),
   noteShape: GraphNoteShapeSchema.optional(),
   attachment: NoteAttachmentSchema.optional(),
   tags: z.array(tagName).min(1).optional(),

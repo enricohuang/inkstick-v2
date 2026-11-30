@@ -119,6 +119,7 @@ export function placeInlineLabelNodes(layout: GraphLayout, renderer: RendererNam
     }
     const obstacles: Rectangle[] = [
       ...layout.nodes.map(node => ancestors.has(node.node.id) || node.regionArea ? { ...node, height: node.headerHeight } : node),
+      ...layout.annotations ?? [],
       ...occupied, ...attachments, ...layout.qualifiers ?? [], ...layout.interfaceGlyphs?.map(glyph => glyph.bounds) ?? [],
     ];
     const contacts = [

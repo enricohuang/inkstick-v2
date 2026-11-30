@@ -76,6 +76,7 @@ import { drawStateStencil, fitStateStencilEnds, measureStateStencil } from './st
 import { placeStateBoundaries, stateBoundaryDemand } from './state-boundaries.js';
 import { layoutOvalScopes, type OvalScope } from './oval-description-layout.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
+import { placeOutgoingLabels, reserveOutgoingLabel, type OutgoingFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
@@ -117,6 +118,7 @@ export interface PlacedNode {
   notePointer?: NotePointer;
   lane?: { readonly columns: boolean; readonly headerSize: number };
   regionArea?: boolean;
+  outgoingFootprint?: OutgoingFootprint;
   stateBoundary?: 'west' | 'east';
   compactSymbol?: { readonly shape: 'diamond'; readonly centerY: number; readonly radius: number; readonly labelY?: number };
 }
@@ -150,6 +152,7 @@ export interface GraphLayout {
   nodes: PlacedNode[];
   edges: PlacedEdge[];
   flowAnchors?: { anchor: FlowAnchor; x: number; y: number }[];
+  annotations?: WorkflowAnnotation[];
   interfaceGlyphs?: CompactInterfaceGlyph[];
   inheritanceGroups?: InheritanceGroup[];
   associationClassLinks?: AssociationClassLink[];
@@ -396,7 +399,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     // https://plantuml.com/layout-engines
     const minimum = node.style?.minimumWidth;
     if (minimum !== undefined) box.width = Math.max(box.width,minimum + (box.template ? templateOverhang : 0));
-    return box;
+    return reserveOutgoingLabel(box, diagram, direction, text);
   };
   const measurements = diagram.nodes.map(measureNode);
   if (diagram.layoutOptions?.uniformClassifierWidth) reserveUniformWidths(measurements,authored.nodes,node=>
@@ -671,6 +674,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   fitClassicComponentEnds(nodes, edges);
   fitInterfaceEnds(nodes, edges);
   fitUseCaseEnds(nodes, edges);
+  const annotations = placeOutgoingLabels(nodes, edges);
   fitWorkflowEnds(nodes, edges);
   fitAssociationHubs(nodes, edges);
   fitTemplateEnds(nodes, edges);
@@ -706,6 +710,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   placeAssociationLabels(nodes, edges, size, text, { edgeStyles, decorations: qualifiers, plain: diagram.textFormat === 'plain' });
   return {
     ...size, nodes, edges,
+    ...(annotations.length && { annotations }),
     ...(interfaceGlyphs.length && { interfaceGlyphs }),
     ...(associationClassLinks.length && { associationClassLinks }),
     ...(noteLinks.length && { noteLinks }),
@@ -804,6 +809,17 @@ export function paintGraph(
       drawFocusContext(canvas, [separator.state], interactive, () =>
         canvas.group(`data-state-region-separator="${escapeXml(separator.state)}" data-orientation="${separator.orientation}"`, () =>
           canvas.line([...separator.points], `${separator.state}:region:${separator.after}`, true)));
+    }
+    for (const annotation of layout.annotations ?? []) {
+      if (hiddenOwner(annotation.node)) continue;
+      drawFocusContext(canvas, [annotation.node], interactive, () =>
+        canvas.group(`data-node-annotation="${escapeXml(annotation.node)}" data-annotation-role="outgoing-label"`, () => {
+          let top = annotation.y;
+          for (const row of annotation.styledRows) {
+            drawStyledCaption(canvas, row, annotation.x + 6, annotation.x + annotation.width - 6, top, 'center', pageBackground);
+            top += row.height ?? LINE_HEIGHT;
+          }
+        }));
     }
     const nodesById = new Map(diagram.nodes.map(node => [node.id, node]));
     const glyphByEdge = new Map<number, CompactInterfaceGlyph[]>();

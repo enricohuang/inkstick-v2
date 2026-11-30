@@ -46,11 +46,12 @@ export function placeParallelGraphInk(layout: GraphLayout, renderer: RendererNam
     right = Math.max(right, x + width);
     bottom = Math.max(bottom, y + height);
   };
+  const obstacles = [...layout.nodes, ...layout.annotations ?? []];
   for (const edge of styledEdges) {
     const visible = placeParallelShafts(edge.edge, edge.points, renderer)!.filter(shaft => !shaft.style.hidden);
     const clear = visible.flatMap(shaft => penRects(shaft, 8));
     for (const label of edge.labels) {
-      if (label.position === 'center' && !label.inlineNode) moveCaption(label, clear, layout.nodes);
+      if (label.position === 'center' && !label.inlineNode) moveCaption(label, clear, obstacles);
       include(label);
     }
     for (const shaft of visible) {
@@ -75,6 +76,7 @@ export function placeParallelGraphInk(layout: GraphLayout, renderer: RendererNam
     edge.points = edge.points.map(move);
     edge.labels = edge.labels.map(move);
   }
+  layout.annotations = layout.annotations?.map(move);
   layout.interfaceGlyphs = layout.interfaceGlyphs?.map(glyph => ({ ...glyph, center: move(glyph.center), bounds: move(glyph.bounds) }));
   layout.associationClassLinks = layout.associationClassLinks?.map(link => ({ ...link, points: link.points.map(move) }));
   layout.noteLinks = layout.noteLinks?.map(link => ({ ...link, points: link.points.map(move) }));

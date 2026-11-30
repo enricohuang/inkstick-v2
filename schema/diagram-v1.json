@@ -552,6 +552,14 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "outgoingLabel": {
+                "type": "string",
+                "maxLength": 8000,
+                "pattern": "\\S"
+              },
+              "outgoingLabelStyle": {
+                "$ref": "#/$defs/TextStyle"
+              },
               "noteShape": {
                 "type": "string",
                 "enum": [

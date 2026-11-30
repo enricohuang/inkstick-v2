@@ -23,5 +23,15 @@ connects real vertices.
 Run `npm run examples -- source-while-review` for a
 [while loop with an early exit](../examples/source-while-review.ink).
 
+## Unconnected decision captions
+
+Use `outgoingLabel` on a decision to display a caption for a path with
+no target. Style it with `outgoingLabelStyle` or a control-flow text rule.
+The label occupies measured space outside the decision, follows the
+drawing direction, and uses the same text metrics as the diagram.
+
+Run `npm run examples -- workflow-outgoing-label` for a
+[decision with a connected route and an unconnected cue](../examples/workflow-outgoing-label.json).
+
 [PlantUML Activity, While loop](https://plantuml.com/activity-diagram-beta#while-loop) ·
 [OMG UML 2.5.1 §§15.3.3.5–15.3.3.6](https://www.omg.org/spec/UML/2.5.1/PDF)

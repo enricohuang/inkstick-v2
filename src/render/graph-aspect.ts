@@ -53,6 +53,7 @@ export function expandGraphAspect(layout: GraphLayout, ratio: number | undefined
     ...layout.nodes.flatMap(node => frame(node) ? [] : [node]),
     ...layout.nodes.flatMap(node => node.ports.flatMap(port => [port, ...(port.caption ? [port.caption] : [])])),
     ...layout.edges.flatMap(edge => edge.labels),
+    ...(layout.annotations ?? []),
     ...(layout.qualifiers ?? []),
   ];
   const frames = layout.nodes.filter(frame);
@@ -89,6 +90,7 @@ export function expandGraphAspect(layout: GraphLayout, ratio: number | undefined
     item.points.forEach(move);
   for (const { point } of layout.noteAnchors ?? []) move(point);
   for (const qualifier of layout.qualifiers ?? []) move(qualifier);
+  for (const annotation of layout.annotations ?? []) move(annotation);
   layout.width = width;
   layout.height = height;
   return true;

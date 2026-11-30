@@ -387,6 +387,11 @@ export function validateModel(input: unknown): ValidationResult {
         add('note-shape', 'nodes.' + index + '.noteShape', 'A callout requires a non-floating attachment or one annotation to a whole non-note element.',
           'Use folded notes for floating notes, multiple connections or note-to-note paths.');
     }
+    if (node.outgoingLabel && (node.kind !== 'decision' || !['activity', 'flowchart', 'interaction-overview'].includes(diagram.type)))
+      add('outgoing-label-owner', `nodes.${index}.outgoingLabel`, 'An outgoing branch label requires a workflow decision.',
+        'Use outgoingLabel for an unconnected branch and edge captions on connected branches.');
+    if (node.outgoingLabelStyle && !node.outgoingLabel)
+      add('outgoing-label-style', `nodes.${index}.outgoingLabelStyle`, 'Outgoing label typography requires an outgoingLabel.');
     if (node.parent === undefined) continue;
     const path = `nodes.${index}.parent`;
     const parent = nodes.get(node.parent);

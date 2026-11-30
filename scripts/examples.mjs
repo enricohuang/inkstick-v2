@@ -17,6 +17,7 @@ const exampleEntries = [
   ['workflow-jump-bindings', 'workflow-jump-bindings.json'],
   ['source-workflow-jumps', 'source-workflow-jumps.ink'],
   ['source-while-review', 'source-while-review.ink'],
+  ['workflow-outgoing-label', 'workflow-outgoing-label.json'],
   ['activity-colored-arrows', 'activity-colored-arrows.ink'],
   ['activity-text', 'activity.ink'],
   ['class', 'class.ink'],
