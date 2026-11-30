@@ -13,6 +13,7 @@ import { ImageMetadataError } from './image-errors.js';
 import { pngSignature } from './png-chunks.js';
 import { parseDiagram } from './compile.js';
 import { RenderFingerprintSchema, type RenderFingerprint } from './render-fingerprint.js';
+import { hasGraphvizDiagnosticView } from './render/graphviz-diagnostic-view.js';
 import type { PreprocessOptions } from './preprocess/types.js';
 import type { SourceDocumentIdentity } from './render/document-exports.js';
 import type { RendererName } from './render/backend.js';
@@ -87,12 +88,16 @@ export function createRenderFingerprint(input: unknown, options: FreshnessOption
   const identity = document && (document.sourceId !== undefined ? 'id:' + document.sourceId
     : document.outputName !== undefined ? 'name:' + document.outputName : 'document:' + document.id);
   const format = options.format ?? 'svg';
-  const identities = [
+  // A matching receipt records the request only. Computing it never
+  // probes the installation or fails because a configured tool is gone.
+  const live = hasGraphvizDiagnosticView(model);
+  const identities = live ? [] : [
     ...(options.smetana && usesEngine(model,'smetana') ? [smetanaIdentity(options.smetana)] : []),
     ...(options.graphviz && usesEngine(model,'graphviz') ? [graphvizProcessIdentity(options.graphviz)] : []),
   ];
   return RenderFingerprintSchema.parse({
     version: 1,
+    ...(live && { cachePolicy: 'live' as const }),
     // The receipt stores a hash; native paths and runtime details stay private.
     engine: identities.length ? hash(stable([engineIdentity(), ...identities])) : engineIdentity(),
     model: hash(stable(model)),

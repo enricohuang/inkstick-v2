@@ -1,4 +1,5 @@
 import { GraphBuilder, SequenceBuilder, TimingBuilder } from '../builder.js';
+import { locatedLayoutDiagnostics, transferAuthoring } from '../authoring-context.js';
 import { validate } from '../compile.js';
 import { DiagramError, type Diagnostic } from '../diagnostics.js';
 import type { Diagram, SequenceDiagram } from '../model.js';
@@ -8,6 +9,8 @@ import { planDocumentExports, type DocumentArtifact, type DocumentExportOptions,
 import { documentLayout } from './document.js';
 import { planExportPages } from './export-pages.js';
 import { paintGraph, placeGraph } from './graph.js';
+import { graphvizDiagnosticPresentation, graphvizDiagnosticReport, hasGraphvizDiagnosticView,
+  type GraphvizDiagnosticReport } from './graphviz-diagnostic-view.js';
 import { layoutSequencePage } from './sequence-pages.js';
 import { paintSequence, placeSequence, type SequenceLayout } from './sequence.js';
 import { TerminalCanvas, terminalTextMetrics, textExportFormats, type CellViewport, type TextExportFormat } from './terminal-canvas.js';
@@ -38,6 +41,7 @@ export interface TextRenderResult {
   rows: number;
   model: Diagram;
   diagnostics: Diagnostic[];
+  diagnosticReport?: GraphvizDiagnosticReport;
   page?: TextPage;
 }
 
@@ -103,7 +107,13 @@ async function prepareTextScene(input: unknown, options: TextRenderOptions) {
   const source = input instanceof GraphBuilder || input instanceof SequenceBuilder || input instanceof TimingBuilder ? input.build() : input;
   const { ok, diagram, diagnostics, logs } = validate(source, options.preprocess);
   if (!ok || !diagram) throw new DiagramError(diagnostics, logs);
-  const picture = await prepareDrawing(diagram, format, options, diagnostics);
+  const check = hasGraphvizDiagnosticView(diagram) ? await graphvizDiagnosticReport(options.graphviz) : undefined;
+  const report = check && { ...check, diagnostics: locatedLayoutDiagnostics(diagram, check.diagnostics) };
+  const display = report && hasGraphvizDiagnosticView(diagram) ? graphvizDiagnosticPresentation(diagram, report) : diagram;
+  if (display !== diagram) transferAuthoring(diagram, display);
+  // Every terminal page crops the same measured notice and runtime probe.
+  const picture = await prepareDrawing(display, format, options, diagnostics);
+  if (report) diagnostics.push(...report.diagnostics.map(row => ({ ...row, severity: 'warning' as const })));
   const optionsGrid = diagram.exportOptions?.pages;
   const columns = optionsGrid?.columns ?? 1, rows = optionsGrid?.rows ?? 1;
   const tiles = columns * rows, count = Math.max(1, picture.logicalCount) * tiles;
@@ -127,6 +137,7 @@ async function prepareTextScene(input: unknown, options: TextRenderOptions) {
     return {
       ...output, format, width: output.columns, height: output.rows, mimeType: 'text/plain; charset=utf-8',
       units: 'terminal cells', model: structuredClone(diagram), diagnostics: [...structuredClone(diagnostics), ...warnings],
+      ...(report && { diagnosticReport: structuredClone(report) }),
       ...(page && { page }),
     };
   };

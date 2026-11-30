@@ -39,5 +39,13 @@ Run `npm run examples -- canonical-graphviz-diagnostic-view` for the
 The XMI exporter rejects installation views because they contain no UML
 elements to serialize.
 
+Use `inkstick render examples/source-graphviz-check.ink --format utxt`
+to display the same installation check in the terminal. The structured
+SDK report remains available through `renderText()`.
+
+`render --skip-fresh` probes again on each invocation. A matching
+receipt returns `live-view` when compared with `checkImageFreshness()`.
+Receipt comparison reads metadata and does not start a new check.
+
 [PlantUML Graphviz installation, Testing](https://plantuml.com/graphviz-dot) ·
 [Graphviz Command Line](https://graphviz.org/doc/info/command.html)
