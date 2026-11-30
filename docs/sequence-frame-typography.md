@@ -71,6 +71,17 @@ npm run examples -- sequence-group-style-source
 
 [Compact group body and tab styles](../examples/sequence-group-style-source.ink) · [PlantUML Sequence, Color a group message](https://plantuml.com/sequence-diagram)
 
+A global `group` paint creates a structural node rule and a Sequence
+frame default. Use `sequenceDiagram` around a later rule to target the
+Sequence body. The Group rules for its tab and body do not select the
+full-width `partition` notation.
+
+```sh
+npm run examples -- sequence-group-family-scopes
+```
+
+[Scoped tool request Group and Inventory partition](../examples/sequence-group-family-scopes.ink) · [PlantUML Style, Current Working Model](https://plantuml.com/style-evolution)
+
 ## Compact references and the diagram mainframe
 
 Use `reference` for an InteractionUse enclosure and its caption.

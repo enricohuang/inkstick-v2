@@ -519,6 +519,7 @@ const exampleEntries = [
   ['sequence-frame-corners-and-shadows', 'sequence-frame-corners-and-shadows.json'],
   ['sequence-frame-style-roles', 'sequence-frame-style-roles.json'],
   ['sequence-group-style-source', 'sequence-group-style-source.ink'],
+  ['sequence-group-family-scopes', 'sequence-group-family-scopes.ink'],
   ['sequence-reference-mainframe-style-source', 'sequence-reference-mainframe-style-source.ink'],
   ['sequence-legacy-frame-style', 'sequence-legacy-frame-style.ink'],
   ['sequence-frame-paint-source', 'sequence-frame-paint-source.ink'],

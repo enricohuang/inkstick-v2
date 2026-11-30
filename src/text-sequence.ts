@@ -1740,7 +1740,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   const exportOptions = sizing.finish();
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics: sizing.diagnostics };
   const documentStyle = pageStyles.finish('sequence', annotations.fields, exportOptions);
-  pageStyles.finishSequenceFrameShadows(events);
+  pageStyles.finishFrameShadows(events);
   const angleLabels = documentStyle.stereotypeDelimiters === 'angle';
   // A later skinparam can change the display spelling of an earlier tag.
   // Settle the labels and their field origins before reordering the roster.

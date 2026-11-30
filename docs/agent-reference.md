@@ -1787,6 +1787,10 @@ frame heading and outline.
 
 [Compact Reference and Mainframe styles](sequence-frame-typography.md#compact-references-and-the-diagram-mainframe)
 
+[Global Group styles](../examples/sequence-group-family-scopes.ink) show
+body and tab defaults and a narrower `sequenceDiagram` body rule.
+Full-width partitions keep their own appearance.
+
 [Legacy Sequence frame skin parameters](sequence-frame-typography.md#legacy-sequence-frame-skin-parameters)
 use the flat `SequenceGroup…` and `SequenceReference…` aliases or
 a `skinparam sequence` block.

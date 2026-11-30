@@ -18,7 +18,7 @@ import { matchingGraphTextRules } from './render/graph-text-rules.js';
 import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-paint.js';
 import { graphTypes } from './diagram-families.js';
 import { boxedClassifierKinds } from './registry.js';
-import { descriptionShapeOf } from './description-shapes.js';
+import { descriptionShapeOf, descriptionShapes } from './description-shapes.js';
 import { nodeStereotypes } from './stereotypes.js';
 import { annotationFramePaint, annotationRole, annotationRoles, numericStrokePattern, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
@@ -309,7 +309,8 @@ export class TextPageStyles {
   /** PlantUML style scope follows the drawn interaction frames. A
    * later winning value can clear an earlier malformed shadow.
    * https://plantuml.com/style-evolution */
-  finishSequenceFrameShadows(events: readonly SequenceEventInput[], type: DiagramType = 'sequence'): void {
+  finishFrameShadows(events: readonly SequenceEventInput[], type: DiagramType = 'sequence',
+    graphNodes: readonly ShadowNode[] = []): void {
     if (!this.invalidFrameShadows.length || this.error) return;
     const kinds = new Set<string>();
     let reference = false;
@@ -331,6 +332,13 @@ export class TextPageStyles {
         && 'shadow' in rule.style && rule.style.shadow !== undefined).at(-1);
     const winners = new Set([...kinds].map(kind => winner('frame', { kind, notation: 'interaction-frame' })));
     if (reference) winners.add(winner('reference', {}));
+    if (graphNodes.length) {
+      const nodeRules = ordered.filter(rule => (rule.selector.target === 'node' || rule.selector.target === 'element')
+        && 'shadow' in rule.style && rule.style.shadow !== undefined);
+      for (const node of graphNodes) {
+        if (node.style?.shadow === undefined) winners.add(matchingGraphTextRules(nodeRules, node, node).at(-1));
+      }
+    }
     for (const { rules, at } of this.invalidFrameShadows) {
       if (rules.some(rule => winners.has(rule))) {
         this.error = this.syntax('Shadowing needs a finite decimal distance.', at, shadowHint);
@@ -1704,7 +1712,7 @@ export class TextPageStyles {
     }, this.lines));
     if (type !== 'sequence') {
       this.finishBoxBoundaryPadding(false);
-      this.finishSequenceFrameShadows([], type);
+      this.finishFrameShadows([], type, graphNodes);
     }
     if (type !== 'sequence' && this.participantUnderline) {
       this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
@@ -2008,48 +2016,65 @@ export class TextPageStyles {
   }
 
   /** PlantUML Sequence, “Grouping message” and “Color a group
-   * message”. Group body paint selects an independent tab default.
-   * GroupHeader controls that tab, and group fonts style details and
-   * guards. The interaction-frame scope excludes full-width partitions.
+   * message”. Global Group paint has a structural stencil scope and
+   * a Sequence frame scope. GroupHeader and guard typography have
+   * independent selectors. The frame qualifier excludes partitions.
    * https://plantuml.com/sequence-diagram
    * https://plantuml.com/style-evolution */
-  private assignSequenceGroupCss(header: boolean, field: string, raw: string, origin: SourceLocation,
-    valueAt: SourceLocation): void {
-    const emit = (target: 'frame' | 'frame-tab' | 'frame-header' | 'frame-label' | 'operand', style: Style) =>
-      this.recordRoleStyle({ selector: { target, diagram: 'sequence', cascade: 'source-order',
-        ...(target !== 'operand' && { notation: 'interaction-frame' }) }, style } as StyleRule, origin, valueAt);
+  private assignGroupCss(header: boolean, field: string, raw: string, family: readonly DiagramType[] | undefined,
+    origin: SourceLocation, valueAt: SourceLocation): void {
+    const emit = (target: 'frame' | 'frame-tab' | 'frame-header' | 'frame-label' | 'operand', style: Style,
+      diagram?: DiagramType) => this.recordRoleStyle({ selector: { target, cascade: 'source-order',
+        ...(diagram && { diagram }), ...(target !== 'operand' && { notation: 'interaction-frame' }) },
+      style } as StyleRule, origin, valueAt);
+    const scopes = family ?? [undefined];
+    const groupDiagrams = scopes.filter(diagram => diagram !== 'sequence');
+    const interaction = !family || family.includes('sequence');
+    const body = (style: NodePaint, tab: boolean) => [
+      ...groupDiagrams.map(diagram => this.recordNodePaint({ target: 'node', kind: 'group', cascade: 'source-order',
+        ...(diagram && { diagram }) }, style, origin)),
+      ...(interaction ? [emit('frame', style, 'sequence'), ...(tab ? [emit('frame-tab', {}, 'sequence')] : [])] : []),
+    ];
     if (fontProperty(field)) {
-      const typography = this.readFrameTypography(field, raw, origin);
-      if (typography) {
-        emit(header ? 'frame-header' : 'frame-label', { text: typography });
-        if (!header) emit('operand', { text: typography });
+      const text = this.readFrameTypography(field, raw, origin);
+      if (text) for (const diagram of scopes) {
+        emit(header ? 'frame-header' : 'frame-label', { text }, diagram);
+        if (!header) emit('operand', { text }, diagram);
       }
       return;
     }
-    if (header && field === 'horizontalalignment') {
-      const alignment = annotationAlignment(raw);
-      if (alignment.warning) this.warning(alignment.warning, origin);
-      emit('frame-header', { text: alignment.text });
+    if (field === 'horizontalalignment') {
+      if (!header && !groupDiagrams.length) {
+        this.warning('This alignment declaration has no native effect on the selected text parts.', origin);
+        return;
+      }
+      const { text, warning } = annotationAlignment(raw);
+      if (warning) this.warning(warning, origin);
+      if (header) for (const diagram of scopes) emit('frame-header', { text }, diagram);
+      else for (const diagram of groupDiagrams) for (const descriptionShape of descriptionShapes) {
+        if (descriptionShape === 'circle') continue;
+        for (const target of ['node-header', 'node-member', 'node-stereotype'] as const)
+          this.recordRoleStyle({ selector: { target, kind: 'group', descriptionShape, cascade: 'source-order',
+            ...(diagram && { diagram }) }, style: { text } }, origin, valueAt);
+      }
       return;
     }
     if (!header && field === 'roundcorner') {
       const cornerRadius = this.readRoundedCorner(raw, origin);
-      if (cornerRadius !== undefined) emit('frame', { cornerRadius });
+      if (cornerRadius !== undefined) body({ cornerRadius }, false);
       return;
     }
     if (!header && field === 'shadowing') {
       const distance = this.readShapeShadow(raw, origin);
-      const rule = emit('frame', { shadow: distance ?? 0 });
-      if (distance === undefined) this.invalidFrameShadows.push({ rules: [rule], at: origin });
+      const rules = body({ shadow: distance ?? 0 }, false);
+      if (distance === undefined) this.invalidFrameShadows.push({ rules, at: origin });
       return;
     }
-    const paint = this.parseFramePaint(field, raw, origin);
+    const value = this.namedSequenceStroke(header ? 'groupHeader' : 'group', field, raw, origin);
+    const paint = this.parseFramePaint(field, value, origin);
     if (paint) {
-      if (header) emit('frame-tab', paint.style);
-      else {
-        emit('frame', paint.style);
-        emit('frame-tab', {});
-      }
+      if (header) for (const diagram of scopes) emit('frame-tab', paint.style, diagram);
+      else body(paint.style, true);
     } else if (!this.error) this.warning(`This ${field} property has no native group effect in this scope.`, origin);
   }
 
@@ -2156,12 +2181,14 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
-    const sequenceGroup = parents[0] === 'sequencediagram' && (
-      parents.length === 1 && (role === 'group' || role === 'groupheader')
-      || parents.length === 2 && parents[1] === 'group' && role === 'header'
-    );
-    if (sequenceGroup) {
-      this.assignSequenceGroupCss(role !== 'group', field, value, { ...location, column: declarationColumn }, valueLocation);
+    const groupHeader = role === 'header' && parents.at(-1) === 'group';
+    if (role === 'group' || role === 'groupheader' || groupHeader) {
+      const groupParents = (groupHeader ? parents.slice(0, -1) : parents).filter(scope => scope !== 'element');
+      const at = { ...location, column: declarationColumn };
+      const scope = groupParents[0];
+      if (!scope || groupParents.length === 1 && Object.hasOwn(diagramScopes, scope))
+        this.assignGroupCss(role !== 'group', field, value, scope ? diagramScopes[scope] : undefined, at, valueLocation);
+      else this.warning(`Style selector ${scopes.join(' ')} has no implemented Group effect.`, at);
       return;
     }
     const referenceParent = role === 'header' && parents.at(-1) === 'reference';
@@ -2844,7 +2871,7 @@ export class TextPageStyles {
     if (parsed.overflow) this.overflowingFontSizes.set(origin, rules);
   }
 
-  private namedSequenceStroke(role: SequenceCssRole, field: string, value: string, location: SourceLocation): string {
+  private namedSequenceStroke(role: SequenceCssRole | 'group' | 'groupHeader', field: string, value: string, location: SourceLocation): string {
     if (field !== 'linestyle' || !/^(?:solid|dashed|dotted|bold)$/i.test(value)) return value;
     if (value.toLowerCase() !== 'solid') this.warning(
       `Style ${role} LineStyle ${value.slice(0, 80)} uses the native solid fallback. Use 0 or a numeric dash-gap pattern.`, location);

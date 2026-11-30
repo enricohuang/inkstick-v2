@@ -490,6 +490,8 @@ existing participant IDs and preserve the declaration order of nested scopes.
 [Parcel handoff Sequence](../examples/sequence-operands.json)
 [Sequence frame typography](sequence-frame-typography.md) measures the
 heading, detail, and guard captions with their assigned faces.
+[Global and scoped Group styles](../examples/sequence-group-family-scopes.ink)
+show a Sequence override while preserving partition appearance.
 [Compact Reference and Mainframe styles](../examples/sequence-reference-mainframe-style-source.ink)
 assign separate appearances to the outer heading, reference body, tab and caption.
 [Legacy Sequence frame paints](../examples/sequence-legacy-frame-style.ink)
