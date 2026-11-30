@@ -1,0 +1,22 @@
+{
+  "type": "class",
+  "direction": "right",
+  "nodes": [
+    { "id": "Receive", "kind": "class" },
+    { "id": "Review", "kind": "class" },
+    { "id": "Archive", "kind": "class" }
+  ],
+  "edges": [
+    { "id": "GuideOne", "from": "Receive", "to": "Review", "kind": "directed-association", "style": { "hidden": true } },
+    { "id": "GuideTwo", "from": "Review", "to": "Archive", "kind": "directed-association", "style": { "hidden": true } },
+    {
+      "id": "Return",
+      "from": "Archive",
+      "to": "Receive",
+      "kind": "directed-association",
+      "rankConstraint": false,
+      "label": "request revision",
+      "style": { "line": "dashed", "color": "darkgreen" }
+    }
+  ]
+}

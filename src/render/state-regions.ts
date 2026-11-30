@@ -109,7 +109,7 @@ export async function placeStateRegions(
       edges: diagram.edges.flatMap((edge, index) => {
         const source = lift(edge.from), target = lift(edge.to);
         const caption = edgeCaptions[index];
-        return source && target && source !== target ? [{
+        return edge.rankConstraint !== false && source && target && source !== target ? [{
           id: 'transition-' + index, sources: [source], targets: [target],
           ...(caption && { labels: [caption] }),
         }] : [];

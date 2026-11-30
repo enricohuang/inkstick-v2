@@ -25,7 +25,7 @@ function vacantLayerGaps(nodes: readonly PlacedNode[], axis: Axis, extent: 'widt
 export function expandGraphEdgeLengths(
   diagram: GraphDiagram, direction: Direction, nodes: PlacedNode[], edges: PlacedEdge[], attachments: readonly { points: Point[] }[],
 ): { width: number; height: number } | undefined {
-  const longer = edges.filter(({ edge }) => (edge.layout?.length ?? 2) > 2 && edge.from !== edge.to);
+  const longer = edges.filter(({ edge }) => edge.rankConstraint !== false && (edge.layout?.length ?? 2) > 2 && edge.from !== edge.to);
   if (!longer.length) return;
   const horizontal = direction === 'right' || direction === 'left';
   const axis = horizontal ? 'x' : 'y';

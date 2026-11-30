@@ -1,3 +1,4 @@
+import { routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
 import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
 import { resolveStyle } from '../styles.js';
@@ -212,8 +213,9 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     return { width: size, height: size, nodes: [], edges: [] };
   }
 
-  const edgeDirection = diagram.edges[0]?.layout?.direction;
-  const uniformDirection = diagram.edges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
+  const rankedEdges = diagram.edges.filter(edge => edge.rankConstraint !== false);
+  const edgeDirection = rankedEdges[0]?.layout?.direction;
+  const uniformDirection = rankedEdges.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
   const direction = uniformDirection ?? diagram.direction ?? notation[diagram.type].direction;
   const diagramRules = orderedDiagramRules(diagram);
   const elementRules = diagramRules.filter(rule => rule.selector.target === 'element');
@@ -420,7 +422,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
       children: cells.map(node => ({ id: rankIds.get(node.id)!, width: 1, height: 1 })),
       // Comment tethers run through the same channels but do not rank the
       // workflow. A Comment introduces no flow (UML 2.5.1 §7.2.3.2).
-      edges: diagram.edges.filter(edge => edge.kind !== 'annotation' && edge.from !== edge.to).map((edge, index) => ({
+      edges: rankedEdges.filter(edge => edge.kind !== 'annotation' && edge.from !== edge.to).map((edge, index) => ({
         id: 'rank-edge-' + index, sources: [rankIds.get(edge.from)!], targets: [rankIds.get(edge.to)!],
       })),
       layoutOptions: {
@@ -505,22 +507,31 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
   // never swap the model's specific and general endpoints.
   const associationClassRoutesByIndex = associationClassRoutes(diagram, ids, root, graphNodes);
   const relationNotes = relationshipNoteWaypoints(diagram, root, graphNodes, associationClassRoutesByIndex);
+  const graphEndpoint = (edge: DiagramEdge, index: number, end: 'from' | 'to') => {
+    const row = mapEntryPortId(index, end);
+    if (rowPorts.ids.has(row)) return row;
+    const qualifier = qualifierId(index, end);
+    return qualifierIds.has(qualifier) ? qualifier : ids.get(edge[end])!;
+  };
+  const independent = new Set<number>();
   root.edges = diagram.edges.flatMap((edge, index): ElkExtendedEdge[] => {
     const caption = captions[index];
     const labels = caption ? [{
       text: caption.lines.join('\n'), width: caption.width, height: caption.height,
       layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' },
     }] : undefined;
-    const endpoint = (end: 'from' | 'to') => {
-      const row = mapEntryPortId(index, end);
-      if (rowPorts.ids.has(row)) return row;
-      const qualifier = qualifierId(index, end);
-      return qualifierIds.has(qualifier) ? qualifier : ids.get(edge[end])!;
-    };
-    const sources = [endpoint('from')], targets = [endpoint('to')];
+    const sources = [graphEndpoint(edge, index, 'from')], targets = [graphEndpoint(edge, index, 'to')];
     const associationClass = associationClassRoutesByIndex.get(index);
     const noteWaypoint = relationNotes.waypoints.get(index);
     const intermediate = associationClass ?? noteWaypoint;
+    // PlantUML Layout Engines and Options, “norank”. Compute ranks from
+    // the remaining requests. Route this same relationship after the
+    // provider returns measured nodes.
+    // https://plantuml.com/layout-engines
+    if (edge.rankConstraint === false && !intermediate) {
+      independent.add(index);
+      return [];
+    }
     return intermediate
       ? [
         { id: `edge-${index}`, sources, targets: [intermediate.junction], labels },
@@ -563,7 +574,32 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     if (!route) throw new Error(`Layout omitted relationship "${id}".`);
     return edgePoints(route.edge, positions.get(route.edge.container ?? '')?.point ?? route.scope);
   };
+  const nodeIndex = new Map(nodes.map(node => [node.node.id, node]));
+  const placedEndpoint = (edge: DiagramEdge, index: number, end: 'from' | 'to') => {
+    const owner = nodeIndex.get(edge[end].split('.', 1)[0]!)!;
+    const ownerId = ids.get(owner.node.id)!;
+    const targetId = graphEndpoint(edge, index, end);
+    const port = positions.get(ownerId)?.box.ports?.find(item => item.id === targetId);
+    if (!port || port.x === undefined || port.y === undefined) return owner;
+    return { x: owner.x + port.x, y: owner.y + port.y, width: port.width ?? 0, height: port.height ?? 0 };
+  };
   const edges: PlacedEdge[] = diagram.edges.map((edge, index) => {
+    if (independent.has(index)) {
+      const owners = new Set([edge.from.split('.', 1)[0]!, edge.to.split('.', 1)[0]!]);
+      const excluded = new Set<string>();
+      for (const endpoint of owners) {
+        for (let owner = nodeIndex.get(endpoint); owner && !excluded.has(owner.node.id);
+          owner = owner.node.parent ? nodeIndex.get(owner.node.parent) : undefined) excluded.add(owner.node.id);
+      }
+      const obstacles = nodes.filter(node => !excluded.has(node.node.id));
+      const source = placedEndpoint(edge, index, 'from');
+      const target = graphEndpoint(edge, index, 'from') === graphEndpoint(edge, index, 'to')
+        ? source : placedEndpoint(edge, index, 'to');
+      const points = routeIndependentEdge(source, target, obstacles);
+      const captionBounds = nodes.map(node => owners.has(node.node.id) || !excluded.has(node.node.id)
+        ? node : { ...node, height: node.headerHeight });
+      return { edge, points, labels: routeIndependentLabel(points, captions[index], captionBounds) };
+    }
     const placed = routes.get(`edge-${index}`);
     if (!placed) throw new Error(`Layout omitted relationship ${index}.`);
     // ELK reports compound route coordinates relative to edge.container,
@@ -608,6 +644,17 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     width: Math.ceil((result.width ?? 0) + (expansion?.width ?? 0)),
     height: Math.ceil((result.height ?? 0) + (expansion?.height ?? 0)),
   };
+  for (const index of independent) {
+    const { points, labels } = edges[index]!;
+    for (const point of points) {
+      size.width = Math.max(size.width, Math.ceil(point.x + 16));
+      size.height = Math.max(size.height, Math.ceil(point.y + 16));
+    }
+    for (const label of labels) {
+      size.width = Math.max(size.width, Math.ceil(label.x + label.width + 16));
+      size.height = Math.max(size.height, Math.ceil(label.y + label.height + 16));
+    }
+  }
   const memberWaypoints = new Map([
     ...associationClassLinks.map(({ edgeIndex, points }) => [edgeIndex, points[0]!] as const),
     ...noteAnchors.map(({ edgeIndex, point }) => [edgeIndex, point] as const),

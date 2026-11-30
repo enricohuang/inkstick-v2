@@ -324,6 +324,8 @@ export const EdgeSchema = z.strictObject({
   sourceEndLabels: RelationshipEndLabelsSchema.optional(),
   targetEndLabels: RelationshipEndLabelsSchema.optional(),
   interfaces: InterfaceSymbolsSchema.optional(),
+  /** Both logical ends survive when the edge does not rank its vertices. */
+  rankConstraint: z.boolean().optional(),
   layout: EdgeLayoutSchema.optional(),
 });
 export type DiagramEdge = z.infer<typeof EdgeSchema>;

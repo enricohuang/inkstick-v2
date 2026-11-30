@@ -1,5 +1,7 @@
 import type { ElkExtendedEdge, ElkNode, ElkPoint } from 'elkjs/lib/elk-api.js';
-import { expanded, routeOrthogonal, simplifyRoute, type Rectangle } from './orthogonal-routing.js';
+import type { PlacedEdgeLabel } from './graph.js';
+import type { RelationshipNameMetrics } from './relationship-labels.js';
+import { expanded, overlaps, routeOrthogonal, simplifyRoute, type Rectangle } from './orthogonal-routing.js';
 
 const middle = (box: Rectangle) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
@@ -46,4 +48,31 @@ export function routeMeasuredEdges(edges: readonly ElkExtendedEdge[], children: 
         y: (a.y + b.y - (label.height ?? 0)) / 2,
       })) };
   });
+}
+
+
+/** The route is measured from positioned rectangles after the rank pass. */
+export function routeIndependentEdge(source: Rectangle, target: Rectangle, obstacles: readonly Rectangle[]): ElkPoint[] {
+  const points = routeEdge(source, target, obstacles.map(box => expanded(box, 4)));
+  const [a, b] = points;
+  if (points.length === 2 && a!.x !== b!.x && a!.y !== b!.y)
+    return [a!, { x: b!.x, y: a!.y }, b!];
+  return points;
+}
+
+export function routeIndependentLabel(
+  points: readonly ElkPoint[], label: RelationshipNameMetrics | undefined, obstacles: readonly Rectangle[],
+): PlacedEdgeLabel[] {
+  if (!label) return [];
+  const segments = points.slice(1).map((end, index) => ({ start: points[index]!, end }));
+  const length = ({ start, end }: typeof segments[number]) => Math.abs(start.x - end.x) + Math.abs(start.y - end.y);
+  segments.sort((a, b) => length(b) - length(a));
+  const a = segments[0]!.start, b = segments[0]!.end;
+  const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+  const candidates = a.y === b.y
+    ? [{ x: x - label.width / 2, y: y - label.height - 6 }, { x: x - label.width / 2, y: y + 6 }]
+    : [{ x: x + 6, y: y - label.height / 2 }, { x: x - label.width - 6, y: y - label.height / 2 }];
+  const position = candidates.find(point => point.x >= 0 && point.y >= 0 &&
+    !obstacles.some(box => overlaps({ ...label, ...point }, box))) ?? candidates[0]!;
+  return [{ ...label, x: Math.max(position.x, 0), y: Math.max(position.y, 0), position: 'center' }];
 }

@@ -2182,6 +2182,9 @@
                   }
                 ]
               },
+              "rankConstraint": {
+                "type": "boolean"
+              },
               "layout": {
                 "type": "object",
                 "properties": {
