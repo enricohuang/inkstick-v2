@@ -18,6 +18,10 @@ export type AsyncAuthoringOptions = Omit<AsyncPreprocessOptions, 'image'> & { im
 type ImageOriginOptions = Pick<PreprocessOptions, 'sourceName' | 'configurations'>;
 type ImageAnswer = { data: ImageData; id?: string };
 
+// Authoring sessions retain loader capabilities in memory. Canonical
+// snapshots carry only image bytes and the portable resource keys.
+const imageLibraries = new WeakMap<object, LibrarySession>();
+
 function imageRequest(use: ImageUse, map?: SourceMap, options?: ImageOriginOptions): ImageRequest {
   const { line, column } = use.textLocation;
   const row = map?.[`${use.path}.$display.${line - 1}`];
@@ -67,13 +71,15 @@ export function captureSourceImages(
   compilation: TextCompilation, sourceText: string,
   options?: Pick<PreprocessOptions, 'image' | 'images' | 'sourceName' | 'configurations'>,
   libraries?: LibrarySession,
+  deferArchiveImages = false,
 ): TextCompilation {
   if (!compilation.ok) return compilation;
   const { input, sourceMap, preprocessed } = compilation;
   const images: Images = Object.assign(Object.create(null), input.images ?? {});
   const provided = new Set(Object.keys(images));
   const seen = new Set<string>();
-  const library = libraries?.hasLibraries ? libraries : undefined;
+  const available = libraries?.hasLibraries ? libraries : undefined;
+  const library = deferArchiveImages ? undefined : available;
   const choices = new Map<string, ImageAnswer | undefined>();
   const external = new Map<string, ImageData | undefined>();
   const rewrites: CapturedImageUse[] = [];
@@ -123,6 +129,7 @@ export function captureSourceImages(
   };
   const rewritten = rewriteCapturedImageUses(input, rewrites, sourceMap);
   if (captured) rewritten.images = captured;
+  if (available) imageLibraries.set(rewritten, available);
   transferAuthoring(input, rewritten);
   compilation.input = rewritten;
   return compilation;
@@ -136,16 +143,41 @@ export async function resolveDiagramImages<T extends { textFormat?: string; imag
   options: ImageOriginOptions & { sourceMap?: SourceMap; sources?: Readonly<Record<string, string>> } = {},
 ): Promise<T> {
   const images: Images = Object.assign(Object.create(null), input.images ?? {});
-  const seen = new Set(Object.keys(images));
+  const provided = new Set(Object.keys(images));
+  const seen = new Set<string>();
+  const library = imageLibraries.get(input);
+  const choices = new Map<string, ImageAnswer | undefined>();
+  const external = new Map<string, ImageData | undefined>();
+  const rewrites: CapturedImageUse[] = [];
   let captured: Images | undefined;
   for (const use of diagramImageUses(input, { richOnly: true })) {
     const { source } = use.reference;
-    if (seen.has(source)) continue;
-    seen.add(source);
+    if (provided.has(source) || !library && seen.has(source)) continue;
+    if (!library) seen.add(source);
     const request = imageRequest(use, options.sourceMap, options);
     try {
-      const data = source.startsWith('data:') ? source : await resolver(request);
-      if (data !== undefined) captured = captureInto(images, request, data, options.sourceMap);
+      let key = source;
+      let data: ImageData | undefined = source.startsWith('data:') ? source : undefined;
+      if (data === undefined && library) {
+        const lookup = JSON.stringify([source, request.from]);
+        if (!choices.has(lookup)) {
+          let answer: ImageAnswer | undefined = library.ownedImage(request);
+          if (!answer) {
+            if (!external.has(source)) external.set(source, await resolver(request));
+            const supplied = external.get(source);
+            answer = supplied === undefined ? library.importedImage(request) : { data: supplied };
+          }
+          choices.set(lookup, answer);
+        }
+        const answer = choices.get(lookup);
+        data = answer?.data;
+        if (answer?.id !== undefined) {
+          key = archiveImageKey(answer.id);
+          rewrites.push({ ...use, key });
+        }
+      } else if (data === undefined) data = await resolver(request);
+      if (data !== undefined && !Object.hasOwn(images, key))
+        captured = captureInto(images, { ...request, source: key }, data, options.sourceMap);
     } catch (error) {
       const file = request.location?.file ?? options.sourceName ?? '<input>';
       const diagnostic = imageDiagnostic(error, use, request.location, options.sources?.[file]);
@@ -153,7 +185,9 @@ export async function resolveDiagramImages<T extends { textFormat?: string; imag
     }
   }
   if (!Object.keys(images).length) return input;
-  const resolved = { ...input, images: captured ?? ImagesSchema.parse(images) };
+  const resolved = rewriteCapturedImageUses({ ...input, images: captured ?? ImagesSchema.parse(images) },
+    rewrites, options.sourceMap ?? {});
+  if (library) imageLibraries.set(resolved, library);
   transferAuthoring(input, resolved);
   return resolved;
 }

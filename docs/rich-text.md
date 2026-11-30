@@ -216,6 +216,7 @@ that member. Compilation captures the image and gives it a portable key,
 so libraries can use the same filename for different graphics.
 
 Run `node examples/archive-image-captions.mjs > dispatch.svg`.
+Add `--async` to use the same pack through asynchronous authoring.
 [Draw an archive-owned image](../examples/archive-image-captions.mjs) · [PlantUML Preprocessing, Building custom library](https://plantuml.com/preprocessing)
 
 ## Render marked captions

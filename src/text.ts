@@ -125,11 +125,15 @@ export async function compileTextAsync(source: string, options?: AsyncAuthoringO
   if (!ready.ok) return ready;
   const { source: reader, lineOffset, definitionHeader, readerRows } = ready.transport.documents[0]!;
   const settings = { ...synchronous, configurations: ready.transport.configurations };
+  const libraries = new LibrarySession();
   const expanded = definitionHeader !== undefined || usesPreprocessor(reader, synchronous)
     ? await preprocessInSessionAsync(readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length),
-      settings, new LibrarySession(), readerRows)
+      settings, libraries, readerRows)
     : undefined;
-  const compiled = captureSourceImages(lowerText(source, ready, expanded, settings), source, settings);
+  // An explicit async loader takes part in the archive search after
+  // an owning member and before the imported fallback libraries.
+  const compiled = captureSourceImages(lowerText(source, ready, expanded, settings), source, settings,
+    libraries, options?.image !== undefined);
   if (!compiled.ok || !options?.image) return compiled;
   // The source has already been expanded, including any includes and log
   // statements. Resolve images directly against that retained source map.
