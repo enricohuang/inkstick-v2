@@ -155,3 +155,18 @@ node dist/cli.js render examples/source-theme-default.ink --source-theme bluegra
 ```
 
 [Runnable command-line default](../examples/source-theme-default.ink)
+
+## Draw a source catalog
+
+A standalone `help themes` document lists the current themes.
+A standalone `stdlib` document lists available library namespaces and
+their supplied metadata. Both produce ordinary canonical documents with
+measured caption blocks that can be exported like other diagrams.
+
+```sh
+node dist/cli.js render examples/source-catalog-displays.ink \
+  --theme-path examples/source-catalog-installation/palette \
+  --stdlib-path examples/source-catalog-installation/stdlib --output-dir ./catalog-pages
+```
+
+[Runnable two-document source](../examples/source-catalog-displays.ink)

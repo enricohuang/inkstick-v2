@@ -22,6 +22,8 @@ import { scopedReaderText, sourceLines, sourceLocation, type TextCompilation } f
 import { readSourceSprites } from './text-sprites.js';
 import { compileEmojiCatalog } from './text-emoji.js';
 import { compileOpenIconicCatalog } from './text-open-iconic.js';
+import { compileResourceCatalog } from './text-resource-catalog.js';
+import type { SourceCatalog } from './preprocess/catalog.js';
 import type { SequenceEventInput, Subdiagrams } from './model.js';
 import type { Fonts } from './fonts.js';
 import { validateModel } from './validate.js';
@@ -91,7 +93,7 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
       ...(expanded?.logs.length && { logs: expanded.logs }),
     };
   }
-  const compiled = captureSourceFonts(compileTextBody(reader, undefined, undefined, options?.runtime, options?.fonts), options?.fonts);
+  const compiled = captureSourceFonts(compileTextBody(reader, undefined, undefined, options?.runtime, options?.fonts, options?.catalog), options?.fonts);
   if (expanded) {
     const located = locatePreprocessed(compiled, expanded, source, options?.sourceName);
     const diagnostics = [...transport.diagnostics, ...expanded.diagnostics, ...located.diagnostics];
@@ -158,12 +160,12 @@ export async function compileTextAsync(source: string, options?: AsyncAuthoringO
 /** Read one body after envelope transport has been resolved. */
 export function compileTextBody(
   source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings,
-  runtime?: AsyncPreprocessOptions['runtime'], fonts?: Readonly<Fonts>,
+  runtime?: AsyncPreprocessOptions['runtime'], fonts?: Readonly<Fonts>, catalog?: SourceCatalog,
 ): TextCompilation {
-  return compileChildTree(source, { count: 1, runtime, fonts }, 0, pageFamily, borderSettings);
+  return compileChildTree(source, { count: 1, runtime, fonts, catalog }, 0, pageFamily, borderSettings);
 }
 
-interface ChildTreeContext { count: number; runtime?: AsyncPreprocessOptions['runtime']; fonts?: Readonly<Fonts> }
+interface ChildTreeContext { count: number; runtime?: AsyncPreprocessOptions['runtime']; fonts?: Readonly<Fonts>; catalog?: SourceCatalog }
 
 function compileChildTree(
   source: string, context: ChildTreeContext, depth: number,
@@ -171,7 +173,7 @@ function compileChildTree(
 ): TextCompilation {
   const extracted = extractSubdiagrams(source, depth);
   if ('error' in extracted) return { ok: false, diagnostics: [withSourceContext(extracted.error, sourceLines(source))] };
-  const parent = compileFamilyBody(extracted.source, pageFamily, borderSettings, context.runtime);
+  const parent = compileFamilyBody(extracted.source, pageFamily, borderSettings, context.runtime, context.catalog);
   if (!extracted.children.length) return parent;
   const lines = sourceLines(source);
   const located = mapSubdiagramCompilation(parent, extracted.map, lines);
@@ -213,7 +215,7 @@ function compileChildTree(
 
 function compileFamilyBody(
   source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings,
-  runtime?: AsyncPreprocessOptions['runtime'],
+  runtime?: AsyncPreprocessOptions['runtime'], catalog?: SourceCatalog,
 ): TextCompilation {
   const authored = sourceLines(source);
   const resources = readSourceSprites(authored);
@@ -223,7 +225,7 @@ function compileFamilyBody(
   const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
   const workflow = pageFamily || explicitTiming ? undefined : workflowFamily(detection);
   const family = pageFamily ?? (workflow || explicitTiming ? undefined : structuralFamily(detection));
-  const result = compileOpenIconicCatalog(lines) ?? compileEmojiCatalog(lines) ?? (family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings)
+  const result = compileResourceCatalog(lines, catalog) ?? compileOpenIconicCatalog(lines) ?? compileEmojiCatalog(lines) ?? (family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings)
     : workflow ? compileWorkflow(lines, workflow)
     : explicitTiming || timingFamily(detection) ? compileTiming(lines, runtime?.timeZone)
     : compileSequence(lines));

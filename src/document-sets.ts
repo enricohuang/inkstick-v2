@@ -138,7 +138,7 @@ function* compilePacket(
           : { line: page.start.line + document.lineOffset, column: page.start.column }),
       } }) };
       const compiled = captureSourceFonts(definition?.compilation ??
-        compileTextBody(page.source, page.family, borderSettings, options.runtime, options.fonts), options.fonts);
+        compileTextBody(page.source, page.family, borderSettings, options.runtime, options.fonts, options.catalog), options.fonts);
       const located = definition && compiled.ok ? compiled : expanded ? locatePreprocessed(compiled, expanded, source, options.sourceName)
         : locateSourceEnvelope(compiled, planned, lines);
       const path = (value: string) => prefix + '.diagram' + (value === '$' ? '' : '.' + value);
