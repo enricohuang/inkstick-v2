@@ -65,6 +65,8 @@ export function styleGraphElement(node: DiagramNode, rules: readonly StyleRule[]
   const paint: NonNullable<DiagramNode['style']> = {};
   for (const rule of matchingGraphTextRules(rules, node, node)) {
     const { style } = rule;
+    if ((node.kind === 'actor' || node.descriptionShape === 'actor') && 'actorStyle' in style && style.actorStyle !== undefined)
+      paint.actorStyle = style.actorStyle;
     if ('color' in style && style.color !== undefined) {
       paint.color = style.color;
       delete paint.strokeGradient;
@@ -105,8 +107,9 @@ export function styleRelationship(edge: DiagramEdge, rules: readonly StyleRule[]
   });
   if (!selected.length) return edge;
   const paints = selected.map(({ style }) => {
-    if (!('messageLabelAlignment' in style || 'background' in style || 'fill' in style)) return style;
+    if (!('actorStyle' in style || 'messageLabelAlignment' in style || 'background' in style || 'fill' in style)) return style;
     const paint = { ...style };
+    if ('actorStyle' in paint) delete paint.actorStyle;
     if ('messageLabelAlignment' in paint) delete paint.messageLabelAlignment;
     if ('background' in paint) delete paint.background;
     if ('fill' in paint) delete paint.fill;

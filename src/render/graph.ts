@@ -274,8 +274,15 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   if (elementRules.length || shapeRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(paintClassifier) };
   const compactRules = diagramRules.filter(rule => rule.selector.target === 'node' ||
     (rule.selector.target === 'element' && 'shadow' in rule.style && rule.style.shadow !== undefined));
+  const actorRules = diagramRules.filter(({ selector, style }) => (selector.target === 'element' || selector.target === 'node')
+    && 'actorStyle' in style && style.actorStyle !== undefined);
   if (diagramRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(node => {
-    const painted = paintedCompactSymbols.has(node.kind) && compactRules.length ? styleGraphElement(node, compactRules) : node;
+    // Resolve the selected Actor silhouette before layout. The Actor
+    // stencil still owns the same measured footprint and reception.
+    // OMG UML 2.5.1 §18.1.4 and PlantUML Use Case, “Change Actor style”.
+    const actor = node.kind === 'actor' || node.descriptionShape === 'actor';
+    const rules = actor ? actorRules : paintedCompactSymbols.has(node.kind) ? compactRules : [];
+    const painted = rules.length ? styleGraphElement(node, rules) : node;
     if (!isStateHistory(painted)) return painted;
     const { 'node-header': appearance } = classifierTextStyles(painted, diagramRules);
     return appearance ? { ...painted, headerTextStyle: appearance } : painted;

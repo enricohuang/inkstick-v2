@@ -27,4 +27,15 @@ footboxes on each logical page. Use `stickman` to restore the default.
 npm run examples -- source-actor-silhouette
 ```
 
+In Use Case and mixed graphs, the diagram-wide option styles the Actor
+symbol and leaves its relationship endpoints on the same measured
+receptions. A `node` style rule can narrow the selection to an Actor ID
+or depiction.
+
+```sh
+npm run examples -- source-use-case-actor-silhouette
+```
+
+[Borrower and library service](../examples/source-use-case-actor-silhouette.ink) · [PlantUML Use Case, Change Actor style](https://plantuml.com/use-case-diagram)
+
 [Tool check-in and return](../examples/source-actor-silhouette.ink) · [PlantUML Sequence, Change Actor style](https://plantuml.com/sequence-diagram)
