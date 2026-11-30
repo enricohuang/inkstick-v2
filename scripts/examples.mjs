@@ -187,6 +187,10 @@ const exampleEntries = [
   ['math-captions', 'math-captions.ink'],
   ['subdiagram-source', 'subdiagram-source.ink'],
   ['source-open-iconic-catalog', 'source-open-iconic-catalog.ink'],
+  ['stock-theme', 'stock-theme.ink'],
+  ['source-font-catalog', 'source-font-catalog.ink'],
+  ['source-sprite-list', 'source-sprite-list.ink'],
+  ['source-color-catalog', 'source-color-catalog.ink'],
   ['inline-image-captions', 'inline-image-captions.json'],
   ['source-inline-images', async () => {
     const file = new URL('../examples/source-inline-images.ink', import.meta.url);

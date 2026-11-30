@@ -170,3 +170,16 @@ node dist/cli.js render examples/source-catalog-displays.ink \
 ```
 
 [Runnable two-document source](../examples/source-catalog-displays.ink)
+
+## Inspect fonts, sprites and colors
+
+Use `listfonts [sample]` to compare the bundled and explicitly registered
+faces. `listsprites` lists sprites already declared in the source and its
+includes. `colors` lists names, while `colors steelblue` displays nearby
+swatches. Each command makes a standalone document.
+
+```sh
+npm run examples -- source-font-catalog source-sprite-list source-color-catalog
+```
+
+[PlantUML fonts](https://plantuml.com/font) · [PlantUML sprite listings](https://plantuml.com/sprite#listing-sprites) · [PlantUML color specimens](https://plantuml.com/color#view-colors-in-plantuml)

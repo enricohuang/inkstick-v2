@@ -173,7 +173,7 @@ function compileChildTree(
 ): TextCompilation {
   const extracted = extractSubdiagrams(source, depth);
   if ('error' in extracted) return { ok: false, diagnostics: [withSourceContext(extracted.error, sourceLines(source))] };
-  const parent = compileFamilyBody(extracted.source, pageFamily, borderSettings, context.runtime, context.catalog);
+  const parent = compileFamilyBody(extracted.source, pageFamily, borderSettings, context.runtime, context.catalog, context.fonts);
   if (!extracted.children.length) return parent;
   const lines = sourceLines(source);
   const located = mapSubdiagramCompilation(parent, extracted.map, lines);
@@ -215,7 +215,7 @@ function compileChildTree(
 
 function compileFamilyBody(
   source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings,
-  runtime?: AsyncPreprocessOptions['runtime'], catalog?: SourceCatalog,
+  runtime?: AsyncPreprocessOptions['runtime'], catalog?: SourceCatalog, fonts?: Readonly<Fonts>,
 ): TextCompilation {
   const authored = sourceLines(source);
   const resources = readSourceSprites(authored);
@@ -225,7 +225,7 @@ function compileFamilyBody(
   const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
   const workflow = pageFamily || explicitTiming ? undefined : workflowFamily(detection);
   const family = pageFamily ?? (workflow || explicitTiming ? undefined : structuralFamily(detection));
-  const result = compileResourceCatalog(lines, catalog) ?? compileOpenIconicCatalog(lines) ?? compileEmojiCatalog(lines) ?? (family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings)
+  const result = compileResourceCatalog(lines, { catalog, fonts, sprites: resources?.sprites }) ?? compileOpenIconicCatalog(lines) ?? compileEmojiCatalog(lines) ?? (family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings)
     : workflow ? compileWorkflow(lines, workflow)
     : explicitTiming || timingFamily(detection) ? compileTiming(lines, runtime?.timeZone)
     : compileSequence(lines));

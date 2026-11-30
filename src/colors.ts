@@ -158,7 +158,7 @@ export const paletteColorNames = ['blue', 'green', 'violet', 'orange', 'red', 'y
 /** PlantUML “Choosing colors”, Archimate colors. These source aliases
  * lower to the observed swatch values. The canonical CSS enum is separate.
  * https://plantuml.com/color */
-const sourceColorAliases: Readonly<Record<string, string>> = {
+export const sourceColorAliases: Readonly<Record<string, string>> = {
   application: '#c2f0ff', business: '#ffffcc', implementation: '#ffe0e0',
   motivation: '#ccccff', physical: '#97ff97', strategy: '#f8e7c0', technology: '#c9ffc9',
 };
