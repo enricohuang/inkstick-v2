@@ -44,6 +44,17 @@ on the next line applies to the exit. Run
 `npm run examples -- source-painted-repeat-return` for
 [a parallel repeat return and a separate exit annotation](../examples/source-painted-repeat-return.ink).
 
+## Backward actions
+
+Put `backward:Action;` directly inside a `while` or `repeat` loop to add
+a step on its return path. The step keeps its identity when a later
+backward declaration replaces it. Labels before either declaration
+resolve to that same step. A repeat return caption and its paint follow
+the condition-to-step segment.
+
+Run `npm run examples -- source-backward-action` for a
+[replaced return action](../examples/source-backward-action.ink).
+
 ## Unconnected decision captions
 
 An explicit `endwhile (exit)` caption stays visible when the diagram

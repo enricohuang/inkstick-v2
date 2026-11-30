@@ -1215,6 +1215,7 @@ Use `outgoingLabel` on a decision for a caption without a target.
 Use `repeat` and `repeat while (condition) is (return) not (exit)`
 for a loop tested after its body.
 Use `-[OPTIONS]-> caption` on the repeat closer to paint its return.
+Put `backward:Action;` directly in either loop for a return step.
 
 ## Interaction Overview
 

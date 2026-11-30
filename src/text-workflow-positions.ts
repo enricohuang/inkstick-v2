@@ -104,6 +104,20 @@ export class WorkflowPositions {
     if (bound.size) this.pending = this.pending.filter(position => !bound.has(position));
   }
 
+  /** An explicit return action owns its pending labels. The ordinary
+   * body tail stays separate and does not rebind them at loop closure. */
+  bindReturn(target: string, tails: WorkflowTail[]): WorkflowTail[] {
+    if (!this.pending.length) return tails;
+    const declarations = new Set(this.pending);
+    for (const id of declarations) {
+      const anchor = this.positions.get(id)!.anchor;
+      anchor.before = target;
+      delete anchor.after;
+    }
+    this.pending = [];
+    return tails.map(tail => ({ ...tail, positions: tail.positions?.filter(id => !declarations.has(id)) }));
+  }
+
   finish(emit: (tail: WorkflowTail, target: string, location: SourceLocation, arrow?: WorkflowArrow) => WorkflowEdge):
     Pick<GraphInput, 'flowAnchors' | 'flowJumps'> {
     const used = new Set<string>();

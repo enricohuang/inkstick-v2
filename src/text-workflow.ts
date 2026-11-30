@@ -17,6 +17,7 @@ type WorkflowFamily = 'flowchart' | 'activity';
 const workflowHeader = /^diagram\s+(flowchart|activity)$/id;
 const boundaryWord = /^(start|stop|end)$/i;
 const activityBoundaries = { start: 'initial', stop: 'final', end: 'flow-final' } as const;
+const backwardHead = /^backward\s*:/i;
 const ifLine = /^if\s*\((.*?)\)\s+then(?:\s*\((.*)\))?$/id;
 const elseLine = /^else(?:\s*\((.*)\))?$/id;
 const directions = new Map<string, Direction>([
@@ -36,6 +37,7 @@ interface WorkflowLoop {
   entry: string;
   location: SourceLocation;
   breaks: WorkflowTail[];
+  returnAction?: string;
 }
 
 type WorkflowFrame = Conditional | WorkflowLoop;
@@ -67,7 +69,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     // declaration or link. Only action text selects the Activity reader.
     const action = value.startsWith(':') && !/^:[^:]+:\/?(?:$|\s+(?:as\b|[-.<]))/i.test(value);
     const annotation = activityPaintedArrow.test(value) || activityLinkPaint.test(value) || /^->\s*.*;$/.test(value);
-    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || /^(?:if|else|endif|break)\b/i.test(value) ||
+    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || /^(?:if|else|endif|break)\b/i.test(value) ||
       annotation && lines.some(line => boundaryWord.test(line.trim()))) return 'activity';
     return undefined;
   }
@@ -115,10 +117,15 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     return edge;
   };
 
-  const append = (kind: NodeKind, label: string | undefined, location: SourceLocation, terminal = false, predicate = false) => {
+  const createNode = (kind: NodeKind, label: string | undefined, location: SourceLocation, predicate = false) => {
     const id = `_text_${kind}_${nodes.length + 1}`;
     sourceMap[`nodes.${nodes.length}`] = location;
     nodes.push({ id, kind, ...(label !== undefined && { label }), ...(predicate && { style: { conditionStyle: 'inside' } }) });
+    return id;
+  };
+
+  const append = (kind: NodeKind, label: string | undefined, location: SourceLocation, terminal = false, predicate = false) => {
+    const id = createNode(kind, label, location, predicate);
     positions.continueAt(id, tails);
     for (const tail of tails) appendEdge(tail, id, location, pendingArrow);
     tails = terminal ? [] : [{ id }];
@@ -152,8 +159,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   };
 
   const closeWhile = (loop: WorkflowLoop, location: SourceLocation, label?: string, labelLocation = location) => {
-    positions.bindTails(loop.entry, tails);
-    for (const tail of tails) appendEdge(tail, loop.entry, location, pendingArrow ?? tail.arrow);
+    const target = loop.returnAction ?? loop.entry;
+    positions.bindTails(target, tails);
+    for (const tail of tails) appendEdge(tail, target, location, pendingArrow ?? tail.arrow);
+    if (loop.returnAction) appendEdge({ id: loop.returnAction }, loop.entry, location);
     pendingArrow = undefined;
     leaveLoop(loop, loop.entry, location, label, labelLocation);
   };
@@ -168,10 +177,11 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     const returning = branchTail(decision, 'true', passing?.location ?? location, passing?.text);
     const edgeIndex = edges.length;
     const arrow = caption || paint ? { label: caption?.text, paint, location: caption?.location ?? location } : undefined;
-    appendEdge(returning, loop.entry, location, arrow);
+    appendEdge(returning, loop.returnAction ?? loop.entry, location, arrow);
     if (data?.paint) sourceMap[`edges.${edgeIndex}.style`] = at(data.paint.offset);
     if (caption) mapInlineDisplayOrigins(sourceMap, `edges.${edgeIndex}.label`, caption);
     if (passing) mapInlineDisplayOrigins(sourceMap, `edges.${edgeIndex}.guard`, passing);
+    if (loop.returnAction) appendEdge({ id: loop.returnAction }, loop.entry, location);
     leaveLoop(loop, decision, location, data?.exit?.value, data?.exit ? at(data.exit.offset) : location);
   };
 
@@ -331,6 +341,37 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         entry = append(type === 'activity' ? 'action' : 'process', action.text, location);
       } else entry = append(mergeKind, '', location);
       frames.push({ kind: 'repeat', entry, location, breaks: [] });
+      continue;
+    }
+    const backward = backwardHead.exec(value);
+    if (backward) {
+      const frame = frames.at(-1);
+      if (!frame || frame.kind === 'if')
+        return fail('backward must be directly inside a while or repeat loop.',
+          'Put the return action inside its loop, outside a conditional arm.');
+      const action = actionBody(value.slice(backward[0].length), index);
+      if (!action) return fail('Unclosed backward action.', 'End the action with a semicolon.', { expected: [';'] });
+      index = action.index;
+      // PlantUML Activity “Repeat loop with repeat action and backward
+      // action” and “While loop with backward action” place this action
+      // on the return. The native renderer replaces repeated declarations
+      // in one slot. Keep its identity for earlier label references.
+      // https://plantuml.com/activity-diagram-beta#repeat-loop-with-repeat-action-and-backward-action
+      if (frame.returnAction) {
+        const nodeIndex = nodes.findIndex(node => node.id === frame.returnAction);
+        const nodePath = `nodes.${nodeIndex}`;
+        nodes[nodeIndex]!.label = action.text;
+        for (const key of Object.keys(sourceMap)) {
+          if (key === nodePath || key.startsWith(nodePath + '.')) delete sourceMap[key];
+        }
+        sourceMap[nodePath] = location;
+        diagnostics.push(withSourceContext({
+          severity: 'warning', code: 'text-backward-replaced', path: nodePath, location,
+          message: 'The later backward declaration replaces the return action and retains its identity.',
+          hint: 'Use one backward action per loop and a multiline caption for several steps.',
+        }, lines));
+      } else frame.returnAction = createNode(type === 'activity' ? 'action' : 'process', action.text, location);
+      tails = positions.bindReturn(frame.returnAction, tails);
       continue;
     }
     if (/^break$/i.test(value)) {
