@@ -6,3 +6,6 @@ third_party/twemoji/LICENSE-GRAPHICS whitespace=-blank-at-eol
 # Preserve whitespace in the pinned Nayuki source and license.
 src/vendor/qrcodegen.ts whitespace=-blank-at-eol
 third_party/qrcodegen/LICENSE whitespace=-blank-at-eol
+
+# Preserve the original whitespace in the pinned upstream license.
+third_party/viz-js/Graphviz-COPYING -whitespace

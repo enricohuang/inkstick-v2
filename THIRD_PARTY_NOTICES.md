@@ -279,3 +279,16 @@ glyph data is separately licensed under the SIL Open Font License 1.1.
 [MathJax](https://www.mathjax.org/) · [Engine license](third_party/mathjax/LICENSE) · [ASCIIMathML.js notice](third_party/mathjax/ASCIIMath-LICENSE) · [Font package license](third_party/mathjax-tex-font/LICENSE) · [Open Font License](third_party/mathjax-tex-font/OFL.txt)
 
 [Engine provenance](third_party/mathjax/provenance.json) · [Font provenance](third_party/mathjax-tex-font/provenance.json)
+
+## Bundled Graphviz
+
+[Viz.js 3.31.0](https://github.com/mdaines/viz-js/tree/c8ce050d28eb0dc1ed1629ea32ab7f3dc117db0f)
+is an unmodified MIT-licensed dependency by Michael Daines. Its WebAssembly
+build contains [Graphviz 16.1.0](https://gitlab.com/graphviz/graphviz/-/tree/16.1.0)
+under EPL-2.0 and [Expat 2.8.5](https://github.com/libexpat/libexpat/tree/R_2_8_5)
+under MIT. The dependencies retain their respective terms.
+
+[Viz.js license](third_party/viz-js/LICENSE) ·
+[Graphviz license](third_party/viz-js/Graphviz-COPYING) ·
+[Expat license](third_party/viz-js/Expat-COPYING) ·
+[Pinned build and corresponding source](third_party/viz-js/provenance.json)

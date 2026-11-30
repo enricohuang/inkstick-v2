@@ -456,6 +456,9 @@ Frame outlines and Sequence divider rails in that style use selected Open Color 
 Editable scenes follow Excalidraw's public version 2 file format and the
 pinned editor element types. [Scene provenance](third_party/excalidraw/scene-provenance.json)
 
+The [bundled Graphviz runtime](docs/graph-layout-options.md#inspect-the-bundled-graphviz-runtime)
+uses the pinned Viz.js WebAssembly distribution. [Dependency licenses and source](THIRD_PARTY_NOTICES.md#bundled-graphviz)
+
 Native XML interchange follows the OMG XMI 2.5 PTC mapping, ptc/2014-09-21.
 The resource guide includes a two-document model you can export and import.
 [Native XMI example](docs/semantic-resources.md#native-xmi-interchange)

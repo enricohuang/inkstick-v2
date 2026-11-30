@@ -38,3 +38,14 @@ node dist/cli.js render examples/source-sheet-direction.ink -o loading.svg
 ```
 
 [Runnable sheet orientation](../examples/source-sheet-direction.ink) · [PlantUML Class orientation](https://plantuml.com/class-diagram#change-diagram-orientation)
+
+## Inspect the bundled Graphviz runtime
+
+Run the SDK check to verify Graphviz version and its JSON layout plugin
+without calling a system executable.
+
+```sh
+node examples/check-graphviz.mjs
+```
+
+[Runnable runtime check](../examples/check-graphviz.mjs) · [Graphviz JSON output](https://graphviz.org/docs/outputs/json/)
