@@ -1,0 +1,14 @@
+{
+  "type": "class",
+  "layoutOptions": { "aspectRatio": 2 },
+  "nodes": [
+    { "id": "Transport", "kind": "package", "label": "Transport" },
+    { "id": "Dispatch", "kind": "class", "parent": "Transport", "attributes": ["reference: Reference"] },
+    { "id": "Receipt", "kind": "class", "parent": "Transport", "attributes": ["tracking: Reference"] },
+    { "id": "Archive", "kind": "class", "operations": ["store(receipt: Receipt)"] }
+  ],
+  "edges": [
+    { "from": "Dispatch", "to": "Receipt", "kind": "association", "label": "delivers" },
+    { "from": "Receipt", "to": "Archive", "kind": "dependency", "label": "records" }
+  ]
+}

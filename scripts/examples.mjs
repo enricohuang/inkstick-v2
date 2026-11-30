@@ -121,6 +121,7 @@ const exampleEntries = [
   ['source-classifier-templates', 'source-classifier-templates.ink'],
   ['source-quoted-classifier-templates', 'source-quoted-classifier-templates.ink'],
   ['source-generic-display', 'source-generic-display.ink'],
+  ['wide-graph-layout', 'wide-graph-layout.json'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],

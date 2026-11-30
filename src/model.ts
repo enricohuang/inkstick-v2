@@ -645,6 +645,7 @@ export type ViewOptions = z.infer<typeof ViewOptionsSchema>;
  * presentation and leave UML endpoints and containment intact. */
 export const GraphLayoutOptionsSchema = z.strictObject({
   engine: z.enum(graphLayoutEngines).optional(),
+  aspectRatio: z.number().positive().optional(),
   nodeSpacing: z.number().nonnegative().max(2147483647).optional(),
   rankSpacing: z.number().nonnegative().max(2147483647).optional(),
   uniformClassifierWidth: z.boolean().optional(),

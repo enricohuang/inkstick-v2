@@ -33,6 +33,11 @@ export class GraphBuilder {
     return this;
   }
 
+  aspectRatio(width: number, height = 1): this {
+    this.data.layoutOptions = { ...this.data.layoutOptions, aspectRatio: width / height };
+    return this;
+  }
+
   view(rule: z.input<typeof ViewRuleSchema>): this {
     (this.data.viewRules ??= []).push(rule);
     return this;

@@ -13,6 +13,28 @@ node examples/graph-spacing.mjs excalidraw > dispatch-sketch.svg
 
 [Runnable spacing example](../examples/graph-spacing.mjs) · [ELK Layered spacing](https://eclipse.dev/elk/reference/options/org-eclipse-elk-layered-spacing-nodeNodeBetweenLayers.html)
 
+## Graph proportions
+
+Set `layoutOptions.aspectRatio` to a preferred width divided by height.
+The layout adds space around and between measured bodies and retains
+the fonts, text boxes, and ports. Containing frames expand with their
+contents. A single standalone body keeps its natural proportions.
+
+```js
+import { diagram, renderSvg } from '@inkstick/core';
+
+const dispatch = diagram('class').aspectRatio(16, 9)
+  .class('Request')
+  .class('Receipt')
+  .connect('Request', 'Receipt', 'dependency');
+
+await renderSvg(dispatch);
+```
+
+Run `npm run examples -- wide-graph-layout` for a
+[wide nested dispatch drawing](../examples/wide-graph-layout.json).
+[Graphviz ratio attribute](https://graphviz.org/docs/attrs/ratio/).
+
 ## Set gaps in source
 
 Global `skinparam nodesep N` and `skinparam ranksep N` set the same two

@@ -2,6 +2,7 @@ import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
 import { resolveStyle } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
+import { expandGraphAspect } from './graph-aspect.js';
 import { groupGraphNoteUnits, packGraphNoteScope } from './graph-note-units.js';
 import { relationshipNoteRequests, relationshipNoteWaypoints, unsplitNoteLeaders,
   type RelationshipNoteLeader } from './graph-note-relationships.js';
@@ -171,6 +172,10 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   for (const placed of layout.edges) if (placed.edge.id && view.noteAttachmentEdges?.has(placed.edge.id))
     placed.derived = 'note-attachment';
   fitDescriptionEnds(layout.nodes, layout.edges);
+  if (expandGraphAspect(layout, view.diagram.layoutOptions?.aspectRatio)) {
+    if (layout.interfaceGlyphs) layout.interfaceGlyphs = placeAssemblyGlyphs(layout.nodes, layout.edges);
+    if (layout.ownershipDots) layout.ownershipDots = placeOwnershipDots(layout.edges, layout.qualifiers ?? []);
+  }
   routeGraphMemberNotes(layout, view);
   if (!layout.noteLinks) {
     const leaders = unsplitNoteLeaders(view.diagram, layout);
