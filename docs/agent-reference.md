@@ -461,6 +461,13 @@ XMI drawing metadata retains the original package paths and ownership.
 Run `npm run examples -- compact-namespace-views`.
 [Compact namespace view](../examples/compact-namespace-views.json) · [PlantUML Packages and Namespaces Enhancement](https://plantuml.com/class-diagram) · [OMG UML 2.5.1 §§7.4.3.1 and 12.2.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
+In compact source, use `namespace Fleet {` to open a Package scope and
+put the closing brace on its own line. A declaration such as
+`namespace "Fleet services" as Fleet {` gives the frame a readable
+caption. Descendant name paths use the alias.
+Run `npm run examples -- source-namespace-scopes`.
+[Freight intake source](../examples/source-namespace-scopes.ink) · [PlantUML Namespaces](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.

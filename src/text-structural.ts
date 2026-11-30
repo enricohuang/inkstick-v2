@@ -41,6 +41,7 @@ import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-p
 import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMemberHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
+const namespacePrefix = /^namespace(?:\s+|$)/i;
 const bracketName = '\\[([^\\[\\]]+)\\]';
 const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'id');
 const simpleEndpoint = `${identifier}(?:::[\\w-]+)?`;
@@ -365,6 +366,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   const dataNames = new Set<string>();
   let packages = false;
   let packageScope = false;
+  let namespaceScope = false;
   let component = false;
   let deployment = false;
   let useCase = false;
@@ -402,6 +404,12 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       return name === 'object' || name === 'package' || name === 'component' || name === 'deployment' || name === 'use-case' || name === 'state' ? name : 'class';
     }
     if (/^allow_?mixing$/i.test(value)) mixing = true;
+    if (namespacePrefix.test(value)) {
+      namespaceScope = true;
+      packages = true;
+      packageScope = true;
+      continue;
+    }
     const viewFamily = memberViewFamilyHint(value);
     memberView ||= viewFamily === 'compartment';
     wholeView ||= viewFamily === undefined && selectsWholeElementView(value);
@@ -554,6 +562,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     return joinsImplicitClassifier || interfaceOnly || classArrow || hasJsonArray ? 'class' : 'object';
   }
   if (object && !mixing) return circleDeclared ? 'class' : 'object';
+  if (namespaceScope && (deployment || component || useCase || actor || participantStencil || entityParticipant)) return 'class';
   // PlantUML Deployment “Declaring element”. A flat Interface can
   // participate in a description view. An Interface member body and an
   // Interface nested in a plain Package keep the classifier reader.
@@ -637,7 +646,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const views: LocatedViewRule[] = [];
   const classifierLabels = new Map<DiagramNode, { labels: ClassifierLabels; location: SourceLocation }>();
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
-  const scope: { index: number; location: SourceLocation; brace?: SourceLocation }[] = [];
+  const scope: { index: number; location: SourceLocation; brace?: SourceLocation; namespace?: true }[] = [];
   const flatPackages: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
   const componentStyles: ComponentStyleRule[] = [];
@@ -808,6 +817,30 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (result) return failMember(result);
       }
       continue;
+    }
+
+    // PlantUML Class, “Namespaces” and “Packages and Namespaces
+    // Enhancement”. An explicit namespace opens a Package scope
+    // (UML 2.5.1 §12.2.4). Pad the shared declaration keyword so the
+    // authored name, caption, braces and diagnostics retain columns.
+    // https://plantuml.com/class-diagram
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const scopeKeyword = namespacePrefix.exec(value);
+    if (scopeKeyword) {
+      value = 'package  ' + value.slice('namespace'.length);
+      const declaration = structuralDeclaration(value);
+      if (!declaration || declaration.issue) return fail('Expected a namespace name or a quoted display name followed by an alias.',
+        'Write namespace Warehouse { or namespace "Warehouse services" as Warehouse {.', {
+          location: { ...location, column: location.column + scopeKeyword[0].length },
+        });
+      if (declaration.tail === undefined) return fail('A namespace declaration requires a brace body.',
+        'Put the opening brace after the namespace name, then close it on a separate line.', {
+          location: { ...location, column: location.column + value.length }, expected: ['{'],
+        });
+      if (declaration.tail.endsWith('}')) return fail('A native namespace scope requires separate brace lines.',
+        'Put the closing brace on its own line.', {
+          location: { ...location, column: location.column + value.lastIndexOf('{', value.length - declaration.tail.length - 1) },
+        });
     }
 
     const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') || classRows && value.includes('::');
@@ -1061,6 +1094,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       declaredNodes.add(index);
       const node = nodes[index]!;
       node.kind = kind;
+      if (node.qualifiedName && (scopeKeyword || scope.some(frame => frame.namespace)))
+        sourceMap[`nodes.${index}.qualifiedName`] = { ...location, column: location.column + nameColumn };
       bindElementLink(index);
       if (type === 'state' && (kind === 'state' || kind === 'group') && !stateDeclarations.has(index)) {
         stateDeclarations.add(index);
@@ -1077,7 +1112,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (kind !== 'class' && containerKinds.has(kind)) {
         const brace = braceLocation(tail);
         if (tail.trim() === '}') markEmptyScope(index, brace);
-        else scope.push({ index, location, brace });
+        else scope.push({ index, location, brace, ...(scopeKeyword && { namespace: true }) });
         return { index };
       }
       const sameLine = tail.endsWith('}');

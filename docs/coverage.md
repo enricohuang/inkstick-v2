@@ -228,6 +228,7 @@ show canonical Entity, Protocol and Record boxes with derived and authored spots
 shows a scoped Entity with class members and a derived spot.
 [Qualified-name lookups](../examples/qualified-name-lookups.mjs) resolve namespaced nodes through exact paths and return short-name candidates in diagram order.
 [Compact namespace view](../examples/compact-namespace-views.json) measures a joined caption while retaining original package IDs and XMI containment.
+[Namespace source](../examples/source-namespace-scopes.ink) gives nested Class declarations qualified paths through a named namespace scope.
 [Stereotype lookups](../examples/stereotype-lookups.mjs) retain the authored selection names and printed delimiter choices.
 [Classifier notation source](../examples/classifier-notation-source.ink)
 shows the native boxes with members and retained Class and Interface roles.
