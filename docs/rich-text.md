@@ -162,6 +162,15 @@ offline rendering.
 Run `node examples/compile-image-caption.mjs > dock.svg`.
 [Compile and draw an image caption](../examples/compile-image-caption.mjs) · [RFC 2397 §2](https://www.rfc-editor.org/rfc/rfc2397#section-2)
 
+Use `await resolveDiagramImages(model, resolver)` when capture requires an
+asynchronous service. Pass the compiler's `sourceMap` to the resolver call
+to retain the physical location in requests and errors. Existing captures
+take precedence, and an undefined result leaves the original image slot
+with its visible placeholder.
+
+Run `node examples/resolve-image-captions.mjs > schedule.svg`.
+[Resolve captions from an asynchronous source](../examples/resolve-image-captions.mjs)
+
 ## Render marked captions
 
 ```sh

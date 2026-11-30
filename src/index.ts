@@ -496,7 +496,9 @@ export {
   type RasterImage, type RasterMediaType, type InlineImage, type Images, type ImageReference,
 } from './images.js';
 export { diagramImageUses, type ImageUse } from './display-text.js';
-export type { ImageData, ImageRequest, ImageResolver } from './image-resources.js';
+export {
+  resolveDiagramImages, type AsyncImageResolver, type ImageData, type ImageRequest, type ImageResolver,
+} from './image-resources.js';
 
 export { colorHex, normalizeColor, namedColorNames, paletteColorNames } from './colors.js';
 export { parseBackgroundPaint, PaintError, parseTextColor } from './paint.js';
