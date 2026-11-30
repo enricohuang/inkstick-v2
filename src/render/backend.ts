@@ -1,3 +1,4 @@
+import type { GraphvizProcessOptions } from './graphviz-process.js';
 import type { SmetanaOptions } from './smetana-runtime.js';
 import type { Diagram, TextFormat, TextWidths } from '../model.js';
 import type { PreprocessOptions } from '../preprocess/types.js';
@@ -18,6 +19,7 @@ export type RendererName = typeof rendererNames[number];
 
 export interface RenderOptions {
   smetana?: SmetanaOptions;
+  graphviz?: GraphvizProcessOptions;
   renderer?: RendererName;
   metadata?: boolean;
   preprocess?: PreprocessOptions;

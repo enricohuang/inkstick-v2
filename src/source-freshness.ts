@@ -1,3 +1,5 @@
+import { graphvizProcessIdentity, type GraphvizProcessOptions } from './render/graphviz-process.js';
+import type { GraphLayoutEngine } from './layout-engines.js';
 import { smetanaIdentity, type SmetanaOptions } from './render/smetana-runtime.js';
 import type { Diagram } from './model.js';
 import { authoringMetadata, authoringScope } from './authoring-context.js';
@@ -61,6 +63,7 @@ function engineIdentity(): string {
 export interface FreshnessOptions {
   readonly renderer?: RendererName;
   readonly smetana?: SmetanaOptions;
+  readonly graphviz?: GraphvizProcessOptions;
   readonly format?: 'svg' | 'png';
   readonly scale?: number;
   readonly page?: number;
@@ -68,9 +71,9 @@ export interface FreshnessOptions {
   readonly preprocess?: PreprocessOptions;
 }
 
-function usesSmetana(model: Diagram): boolean {
-  return 'nodes' in model && model.layoutOptions?.engine === 'smetana' ||
-    Object.values(model.subdiagrams ?? {}).some(child => usesSmetana(child.diagram));
+function usesEngine(model: Diagram, engine: GraphLayoutEngine): boolean {
+  return 'nodes' in model && model.layoutOptions?.engine === engine ||
+    Object.values(model.subdiagrams ?? {}).some(child => usesEngine(child.diagram, engine));
 }
 
 export function createRenderFingerprint(input: unknown, options: FreshnessOptions = {}): RenderFingerprint {
@@ -84,10 +87,14 @@ export function createRenderFingerprint(input: unknown, options: FreshnessOption
   const identity = document && (document.sourceId !== undefined ? 'id:' + document.sourceId
     : document.outputName !== undefined ? 'name:' + document.outputName : 'document:' + document.id);
   const format = options.format ?? 'svg';
+  const identities = [
+    ...(options.smetana && usesEngine(model,'smetana') ? [smetanaIdentity(options.smetana)] : []),
+    ...(options.graphviz && usesEngine(model,'graphviz') ? [graphvizProcessIdentity(options.graphviz)] : []),
+  ];
   return RenderFingerprintSchema.parse({
     version: 1,
     // The receipt stores a hash; native paths and runtime details stay private.
-    engine: options.smetana && usesSmetana(model) ? hash(stable([engineIdentity(), smetanaIdentity(options.smetana)])) : engineIdentity(),
+    engine: identities.length ? hash(stable([engineIdentity(), ...identities])) : engineIdentity(),
     model: hash(stable(model)),
     renderer: options.renderer ?? 'inkstick',
     format,

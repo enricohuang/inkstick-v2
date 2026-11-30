@@ -15,3 +15,17 @@ for wrapper dependencies. `fallback: 'available'` tries the installed
 The runtime reports failures from an executable that it did start.
 
 [Runnable check](../examples/check-external-graphviz.mjs) · [Graphviz command line](https://graphviz.org/doc/info/command.html) · [Graphviz plain output](https://graphviz.org/docs/outputs/plain/)
+
+## Render with a local installation
+
+Select `layoutOptions.engine: "graphviz"` in the model. Supply the
+executable in the host's `RenderOptions.graphviz`. Only numeric box
+measurements and generated identities are passed to the process.
+Inkstick uses the returned positions with its own UML relationships,
+measured captions, ports, and drawing styles.
+
+```sh
+node examples/native-graphviz-warehouse.mjs /usr/bin/dot excalidraw > loading-bay.svg
+```
+
+[Runnable example](../examples/native-graphviz-warehouse.mjs) · [Measured provider options](graph-layout-options.md)

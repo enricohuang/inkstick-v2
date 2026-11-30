@@ -1,3 +1,5 @@
+import { createNativeGraphvizLayout } from './native-graphviz-layout.js';
+import type { Diagnostic } from '../diagnostics.js';
 import { createSmetanaLayout } from './smetana-layout.js';
 import { layoutMeasuredScopes } from './measured-scopes.js';
 import { layoutMeasuredGraphviz } from './graphviz-measured-layout.js';
@@ -125,12 +127,12 @@ export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}):
   return placeGraph(diagram, backend.text, backend.id, options);
 }
 
-export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick', options: RenderOptions = {}): Promise<GraphLayout> {
-  return placeProjectedGraph(graphRenderingView(diagram), text, renderer, options);
+export function placeGraph(diagram: GraphDiagram, text: TextMetrics, renderer: RendererName = 'inkstick', options: RenderOptions = {}, diagnostics: Diagnostic[] = []): Promise<GraphLayout> {
+  return placeProjectedGraph(graphRenderingView(diagram), text, renderer, options, diagnostics);
 }
 
-async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName, options: RenderOptions): Promise<GraphLayout> {
-  const layout = await placeGraphGeometry(view, text, options);
+async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer: RendererName, options: RenderOptions, diagnostics: Diagnostic[]): Promise<GraphLayout> {
+  const layout = await placeGraphGeometry(view, text, options, diagnostics);
   if (view.hidden.size) for (const node of layout.nodes) {
     for (const port of node.ports) {
       if (view.hidden.has(`${node.node.id}.${port.id}`)) port.hidden = true;
@@ -142,7 +144,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   return text.terminal ? layout : placeParallelGraphInk(layout, renderer);
 }
 
-async function placeGraphGeometry(projection: GraphView, text: TextMetrics, options: RenderOptions): Promise<GraphLayout> {
+async function placeGraphGeometry(projection: GraphView, text: TextMetrics, options: RenderOptions, diagnostics: Diagnostic[]): Promise<GraphLayout> {
   let diagram = projection.diagram;
   if (!diagram.nodes.length) {
     const size = diagram.mainframe || hasDocumentAnnotations(diagram) ? 0 : 16;
@@ -307,7 +309,8 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     omitEmptyRows: stateRegions || Boolean(diagram.swimlanes) };
   const captions = diagram.edges.map((edge, index) => measureRelationshipName(edge, text, edgeStyles[index], captionOptions));
   const engine = diagram.layoutOptions?.engine;
-  const measured = engine === 'smetana' ? createSmetanaLayout(options.smetana) : engine === 'graphviz' ? layoutMeasuredGraphviz : undefined;
+  const measured = engine === 'smetana' ? createSmetanaLayout(options.smetana) : engine === 'graphviz'
+    ? options.graphviz ? createNativeGraphvizLayout(options.graphviz, diagnostics) : layoutMeasuredGraphviz : undefined;
   const layoutUnits = measured ?? ((input: ElkNode) => new Elk().layout(input));
   if (stateRegions) {
     return placeStateRegions(diagram, measurements, direction, captions, layoutUnits);
@@ -511,10 +514,10 @@ function edgePoints(result: ElkExtendedEdge, offset: Point): Point[] {
     .map(point => ({ x: point.x + offset.x, y: point.y + offset.y }));
 }
 
-export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}) {
+export async function renderGraph(diagram: GraphDiagram, options: RenderOptions = {}, diagnostics: Diagnostic[] = []) {
   const backend = getDiagramRenderingBackend(diagram, options);
   const view = graphRenderingView(diagram);
-  const layout = await placeProjectedGraph(view, backend.text, backend.id, options);
+  const layout = await placeProjectedGraph(view, backend.text, backend.id, options, diagnostics);
   const document = documentLayout(diagram, layout, backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
   const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);

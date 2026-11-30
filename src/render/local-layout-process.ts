@@ -36,3 +36,15 @@ export function runLocalLayout(program: string, args: string[], input: string,
     child.stdin?.end(input);
   });
 }
+
+/** A configured graph may prepare independent scopes concurrently. Bound JVM
+ * or native processes per render and stop its queued jobs after a failure. */
+export function queueLocalLayouts<I, O>(run: (input: I) => Promise<O>) {
+  let pending = Promise.resolve();
+  return (input: I): Promise<O> => {
+    const result = pending.then(() => run(input));
+    pending = result.then(() => undefined);
+    void pending.catch(() => undefined);
+    return result;
+  };
+}

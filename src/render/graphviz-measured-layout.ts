@@ -1,7 +1,6 @@
-import { measuredLayoutSettings } from './measured-layout-settings.js';
+import { measuredLayoutSettings, measuredFootprints } from './measured-layout-settings.js';
 import type { Graph } from '@viz-js/viz';
 import type { ElkNode, ElkPoint } from 'elkjs/lib/elk-api.js';
-import { portOutsets } from './measured-ports.js';
 import { bundledGraphviz } from './bundled-graphviz.js';
 
 const rankDirectory: Record<string, string> = { DOWN: 'TB', UP: 'BT', RIGHT: 'LR', LEFT: 'RL' };
@@ -61,11 +60,8 @@ export async function layoutMeasuredGraphviz(input: ElkNode): Promise<ElkNode> {
   const edges = input.edges ?? [];
   const { padding, direction, nodeSpacing, rankSpacing } = measuredLayoutSettings(input);
   if (!children.length) return { ...input, width: padding.left + padding.right, height: padding.top + padding.bottom };
-  const footprints = new Map(children.map(node => {
-    const { left, right, top, bottom } = portOutsets(node);
-    return [node.id, { left, top, width: roundedExtent((node.width ?? 0) + left + right),
-      height: roundedExtent((node.height ?? 0) + top + bottom) }];
-  }));
+  const measured = measuredFootprints(children);
+  const footprints = new Map(children.map((node,index) => [node.id, measured[index]!]));
   const graph: Graph = {
     directed: true,
     graphAttributes: {

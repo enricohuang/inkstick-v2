@@ -85,11 +85,12 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
 }
 
 async function renderMeasuredScene(
-  model: Diagram, options: RenderOptions, renderer: RendererName, diagnostics: Diagnostic[], metadata?: DiagramMetadata,
+  model: Diagram, options: RenderOptions, renderer: RendererName, authoringDiagnostics: readonly Diagnostic[], metadata?: DiagramMetadata,
 ): Promise<RenderResult> {
+  const diagnostics = [...authoringDiagnostics];
   const diagram = await prepareSubdiagramResources(model, child => renderMeasuredScene(child, options, renderer, []));
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
-    : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options);
+    : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options, diagnostics);
   const sized = sizeExport(image, diagram.exportOptions);
   const hover = diagram.exportOptions?.svg?.hoverColor;
   const hoverColor = hover === undefined ? undefined : colorModePaint(hover, diagram.colorMode);
