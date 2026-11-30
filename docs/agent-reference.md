@@ -1223,6 +1223,7 @@ Put `backward:Action;` directly in either loop for a return step.
 `object-flow` edges.
 Use `activityShape` for generic workflow stencils. In compact source,
 put the stencil after the terminating semicolon, as in `:Check; <<procedure>>`.
+For one action per line, start each list row with `-` or `*`.
 
 ## Interaction Overview
 

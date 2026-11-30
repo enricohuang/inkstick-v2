@@ -100,6 +100,10 @@ const signal = new RegExp(String.raw`^(?<left>${leftMessageEndpoint})?\s*(?<left
   String.raw`(?<arrow>${messageArrowToken})(?<rightSlant>${slantToken})?\s*(?<right>${rightMessageEndpoint})?` +
   String.raw`(?:\s*(?<shortcut>${messageShortcut}+))?` +
   String.raw`(?:\s*(?<paint>#[^\s:]*)(?:\s+(?<paintTail>[^\s:].*?))?)?(?:\s*:\s*(?<label>.*))?$`, 'du');
+export function isCompactSequenceMessage(value: string): boolean {
+  return signal.test(value);
+}
+
 const strayRightSlant = new RegExp(String.raw`^${leftMessageEndpoint}?\s*(?:${messageArrowToken})(\s*)(\()`, 'du');
 const detachedLeftSlant = new RegExp(String.raw`^${leftMessageEndpoint}?\s*${slantToken}\s+([</\\-])`, 'du');
 

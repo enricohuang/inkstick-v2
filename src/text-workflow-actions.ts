@@ -1,5 +1,6 @@
 import { activityStereotypeShapes, type ActivityShape } from './activity-shapes.js';
 import type { SourceLocation } from './diagnostics.js';
+import { readInlineDisplay, type InlineDisplay } from './text-display.js';
 
 interface Modifier {
   value: string;
@@ -10,6 +11,7 @@ interface Modifier {
 export interface WorkflowActionSource {
   text: string;
   index: number;
+  display?: InlineDisplay;
   stereotype?: Modifier;
   colors?: Modifier[];
   shape?: Modifier & { value: ActivityShape };
@@ -27,7 +29,7 @@ const aliases = new Map<string, ActivityShape>([
  * angle brackets as modifiers. An incomplete run is caption data.
  * https://plantuml.com/activity-diagram-beta
  */
-function ending(row: string, location: SourceLocation): { caption: string; modifiers: Modifier[] } | undefined {
+function splitActionSuffix(row: string, location: SourceLocation): { caption: string; modifiers: Modifier[] } {
   const modifiers: Modifier[] = [];
   let caption = row.trimEnd();
   while (caption.endsWith('>>')) {
@@ -42,7 +44,30 @@ function ending(row: string, location: SourceLocation): { caption: string; modif
     });
     caption = caption.slice(0, open).trimEnd();
   }
-  return caption.endsWith(';') ? { caption: caption.slice(0, -1), modifiers: modifiers.reverse() } : undefined;
+  return { caption, modifiers: modifiers.reverse() };
+}
+
+function captureAction(raw: string, index: number, modifiers: Modifier[], mode: 'colon' | 'list'): WorkflowActionSource {
+  const text = raw.replace(/<<([^<>]+)>>/g, (_, value: string) => `«${value}»`);
+  const capture: WorkflowActionSource = { text, index };
+  for (const modifier of modifiers) {
+    if (modifier.value.startsWith('#')) {
+      (capture.colors ??= []).push(modifier);
+      continue;
+    }
+    capture.stereotype ??= modifier;
+    const word = modifier.value.toLowerCase();
+    const name = aliases.get(word) ?? word;
+    if (mode === 'colon' && !capture.shape && names.has(name)) capture.shape = { ...modifier, value: name as ActivityShape };
+  }
+  // PlantUML Activity, “Emoji as action (with icon stereotype)”,
+  // selects this view for the entire tight suffix. A spaced or
+  // mixed suffix retains ordinary stereotype and paint handling.
+  // https://plantuml.com/activity-diagram-beta
+  const [only] = modifiers;
+  if (modifiers.length === 1 && only?.tight && only.value.toLowerCase() === 'icon')
+    capture.shape = { ...only, value: 'icon' };
+  return capture;
 }
 
 export function readWorkflowAction(
@@ -52,29 +77,10 @@ export function readWorkflowAction(
   let row = first;
   let rowLocation = location;
   for (; index < lines.length; index++) {
-    const closed = ending(row, rowLocation);
-    if (closed) {
-      body.push(closed.caption);
-      const text = body.join('\n').trim().replace(/<<([^<>]+)>>/g, (_, value: string) => `«${value}»`);
-      const capture: WorkflowActionSource = { text, index };
-      for (const modifier of closed.modifiers) {
-        if (modifier.value.startsWith('#')) {
-          (capture.colors ??= []).push(modifier);
-          continue;
-        }
-        capture.stereotype ??= modifier;
-        const word = modifier.value.toLowerCase();
-        const name = aliases.get(word) ?? word;
-        if (!capture.shape && names.has(name)) capture.shape = { ...modifier, value: name as ActivityShape };
-      }
-      // PlantUML Activity, “Emoji as action (with icon stereotype)”,
-      // selects this view for the entire tight suffix. A spaced or
-      // mixed suffix retains ordinary stereotype and paint handling.
-      // https://plantuml.com/activity-diagram-beta
-      const [only] = closed.modifiers;
-      if (closed.modifiers.length === 1 && only?.tight && only.value.toLowerCase() === 'icon')
-        capture.shape = { ...only, value: 'icon' };
-      return capture;
+    const { caption, modifiers } = splitActionSuffix(row, rowLocation);
+    if (caption.endsWith(';')) {
+      body.push(caption.slice(0, -1));
+      return captureAction(body.join('\n').trim(), index, modifiers, 'colon');
     }
     body.push(row);
     const next = lines[index + 1];
@@ -82,6 +88,26 @@ export function readWorkflowAction(
     row = next.trim();
     rowLocation = { line: index + 2, column: next.length - next.trimStart().length + 1 };
   }
+}
+
+export function isWorkflowListMarker(value: string): boolean {
+  return value.startsWith('-') || value.startsWith('*');
+}
+
+/** PlantUML Activity, “Other simple action defined as a list”, consumes
+ * one marker. Additional stars are caption markers and semicolons are
+ * literal. A list row owns one vertex on its physical line.
+ * https://plantuml.com/activity-diagram-beta */
+export function readWorkflowListAction(
+  value: string, index: number, location: SourceLocation,
+): WorkflowActionSource | undefined {
+  if (!isWorkflowListMarker(value)) return;
+  const written = value.slice(1);
+  const label = written.trimStart();
+  const origin = { ...location, column: location.column + value.length - label.length };
+  const { caption, modifiers } = splitActionSuffix(label, origin);
+  const display = readInlineDisplay(caption, origin);
+  return { ...captureAction(display.text, index, modifiers, 'list'), display };
 }
 
 export function workflowActionKind(type: 'activity' | 'flowchart', source: WorkflowActionSource) {

@@ -10,7 +10,9 @@ import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-e
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import type { Direction, GraphInput, NodeKind, ViewRule } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
-import { readWorkflowAction, workflowActionKind, type WorkflowActionSource } from './text-workflow-actions.js';
+import { isWorkflowListMarker, readWorkflowAction, readWorkflowListAction, workflowActionKind,
+  type WorkflowActionSource } from './text-workflow-actions.js';
+import { isCompactSequenceMessage } from './text-sequence.js';
 import { mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { readRepeatCondition, readWhileCondition, readWhileExit, repeatClose, repeatHead, whileClose, whileHead, type RepeatClosure } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
@@ -49,6 +51,14 @@ function branchTail(id: string, fallback: 'true' | 'false', location: SourceLoca
   return { id, guard: text || fallback, guardDisplay: text ? 'plain' : 'hidden', location };
 }
 
+function selectsWorkflowList(value: string): boolean {
+  if (!isWorkflowListMarker(value) || isCompactSequenceMessage(value)) return false;
+  // A dash can also qualify classifier visibility or start a name.
+  // The enclosing Activity reader still owns list rows after selection.
+  return !/^-(?:(?:abstract\s+)?class|interface|enum|annotation|entity|struct|protocol|record|exception|metaclass|stereotype|datatype)\b/i.test(value) &&
+    !/^-\S+\.\S+$/.test(value) && !/^-[\p{L}\p{N}_.-]+\s+[.<>-]/u.test(value);
+}
+
 export function workflowFamily(lines: readonly string[]): WorkflowFamily | undefined {
   for (const raw of lines) {
     const value = raw.trim();
@@ -72,7 +82,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     const action = value.startsWith(':') && !/^:[^:]+:\/?(?:$|\s+(?:as\b|[-.<]))/i.test(value);
     const annotation = activityPaintedArrow.test(value) || activityLinkPaint.test(value) || /^->\s*.*;$/.test(value);
     if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || /^(?:if|else|endif|break)\b/i.test(value) ||
-      annotation && lines.some(line => boundaryWord.test(line.trim()))) return 'activity';
+      annotation && lines.some(line => boundaryWord.test(line.trim())) || selectsWorkflowList(value)) return 'activity';
     return undefined;
   }
 }
@@ -193,6 +203,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     const path = `nodes.${index}`;
     node.kind = workflowActionKind(type, action);
     node.label = action.text;
+    if (action.display) mapInlineDisplayOrigins(sourceMap, path + '.label', action.display);
     delete node.activityShape;
     delete node.actionType;
     delete node.objectNodeNotation;
@@ -481,7 +492,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         return fail(painted.message, painted.hint, { code: painted.code,
           location: { ...styleAt!, column: styleAt!.column + painted.offset } });
       if (colored && !painted) {
-        append(type === 'activity' ? 'action' : 'process', value.slice(1), location);
+        appendAction(readWorkflowListAction(value, index, location)!, location);
         continue;
       }
       let paint = painted;
@@ -510,6 +521,11 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         continue;
       }
       pendingArrow = { label, paint, location };
+      continue;
+    }
+    const item = readWorkflowListAction(value, index, location);
+    if (item) {
+      appendAction(item, location);
       continue;
     }
     if (value.startsWith('<<') && value.endsWith('>>'))

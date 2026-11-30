@@ -61,5 +61,16 @@ delimiters. A mixed suffix keeps the ordinary shape. Run
 `npm run examples -- source-icon-workflow-action` for
 [an icon-only action with two real flow connections](../examples/source-icon-workflow-action.ink).
 
+## Dash and star action lists
+
+Start each row with `-` or `*` to create a separate action. More
+stars are caption bullets. Semicolons and remaining dashes are
+caption text. Trailing stereotypes and colors can style a row.
+Named stencil suffixes on list actions remain metadata, and a lone
+tight `<<icon>>` still selects the icon-only view.
+
+Run `npm run examples -- source-workflow-list-actions` for
+[a list using a caption bullet, a fill and an icon](../examples/source-workflow-list-actions.ink).
+
 [PlantUML Activity, SDL and UML shapes](https://plantuml.com/activity-diagram-beta) ·
 [OMG UML 2.5.1 §§15.4.4.1, 16.3.4.3, and 16.10.4](https://www.omg.org/spec/UML/2.5.1/PDF)
