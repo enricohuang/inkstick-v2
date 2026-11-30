@@ -382,6 +382,8 @@ views with `mixedView: true`. [Mixed structural views](mixed-structural-views.md
 Package JSON and the builder support package scopes and nested Class
 children. The measured frame keeps its heading above its contents and routes
 dependencies both within scopes and across their borders.
+[Package stencil views](package-stencil-views.md) keep ownership and
+Dependency ends across eight visible presentations.
 
 Package text accepts named and aliased package scopes, nested declarations and
 dependencies between declared IDs. A nested class retains a logical

@@ -1,6 +1,6 @@
 import type { SequenceDiagram, SequenceEvent, SequenceFrameOptions, SequenceHeaderStyle, Style, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { matchingStyleRules } from '../style-matching.js';
-import { mergeStyles, withoutActorStyle } from '../style-merge.js';
+import { mergeStyles, withoutNodeStyles } from '../style-merge.js';
 import { withTextAppearance } from '../text-appearance.js';
 
 type FrameRole = 'frame' | 'reference';
@@ -25,12 +25,12 @@ export function resolveFrameRuleOptions(source: SequenceFrameOptions, rules: rea
   const matches = matchingStyleRules(rules, subject);
   const part = (target: StyleSelector['target'], inheritElement = true) => matches.filter(({ selector }) =>
     selector.target === target || inheritElement && selector.target === 'element');
-  const body = mergeStyles([...part(role).map(rule => withoutActorStyle(rule.style)), source.style && withoutActorStyle(source.style)]);
+  const body = mergeStyles([...part(role).map(rule => withoutNodeStyles(rule.style)), source.style && withoutNodeStyles(source.style)]);
   const tabRole = role === 'reference' ? 'reference-tab' : 'frame-tab';
   const headingRole = role === 'reference' ? 'reference-header' : 'frame-header';
   const labelRole = role === 'reference' ? 'reference-label' : 'frame-label';
   const selectedTabs = part(tabRole);
-  const { text: _text, ...paint } = mergeStyles(selectedTabs.map(rule => withoutActorStyle(rule.style))) ?? {};
+  const { text: _text, ...paint } = mergeStyles(selectedTabs.map(rule => withoutNodeStyles(rule.style))) ?? {};
   const inherits = selectedTabs.some(rule => rule.selector.target === tabRole) || Object.keys(paint).length
     ? source.headerStyle?.inherit ?? false : source.headerStyle?.inherit;
   const headerPaint: SequenceHeaderStyle | undefined = inherits === undefined
@@ -52,8 +52,8 @@ export function styleSequenceFrames(diagram: SequenceDiagram, rules: readonly St
 
   const operandStyle = (inline: Style | undefined, subject: FrameSubject = {}) =>
     mergeStyles([...matchingStyleRules(selected, subject).filter(({ selector }) =>
-      selector.target === 'operand' || selector.target === 'element').map(rule => withoutActorStyle(rule.style)),
-    inline && withoutActorStyle(inline)]);
+      selector.target === 'operand' || selector.target === 'element').map(rule => withoutNodeStyles(rule.style)),
+    inline && withoutNodeStyles(inline)]);
   function project(events: readonly SequenceEvent[]): SequenceEvent[] {
     return events.map(event => {
       if (event.type === 'reference') return { ...event, ...resolveFrameRuleOptions(event, selected, 'reference') };

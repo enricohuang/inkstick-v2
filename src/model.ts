@@ -107,6 +107,11 @@ export const actorStyles = ['stickman', 'awesome', 'hollow'] as const;
 export type ActorStyle = typeof actorStyles[number];
 const actorStyle = z.enum(actorStyles).optional();
 
+/** The selected Package stencil keeps the same namespace and members. */
+export const packageStyles = ['package', 'node', 'rectangle', 'folder', 'frame', 'cloud', 'database', 'card'] as const;
+export type PackageStyle = typeof packageStyles[number];
+const packageStyle = z.enum(packageStyles).optional();
+
 export const componentStyles = ['uml1', 'uml2', 'rectangle'] as const;
 export type ComponentStyle = typeof componentStyles[number];
 const conditionStyle = z.enum(['inside', 'diamond', 'inside-diamond']);
@@ -116,7 +121,7 @@ const boxCornerFields = {
 };
 const nodeStyle = z.strictObject({
   minimumWidth: z.number().nonnegative().optional(),
-  actorStyle, componentStyle: z.enum(componentStyles).optional(), conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
+  actorStyle, packageStyle, componentStyle: z.enum(componentStyles).optional(), conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
   shadow: z.number().nonnegative().optional(),
   ...boxCornerFields,
   color: z.lazy(() => ColorSchema).optional(),
@@ -477,7 +482,7 @@ export const SpotStyleSchema = FrameStyleSchema.extend({
 export type SpotStyle = z.infer<typeof SpotStyleSchema>;
 
 export const StyleSchema = FrameStyleSchema.extend({
-  actorStyle, shadow: z.number().nonnegative().optional(),
+  actorStyle, packageStyle, shadow: z.number().nonnegative().optional(),
   ...boxCornerFields,
   minimumWidth: z.number().nonnegative().optional(), conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
   text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional(), margin: BoxSpacingSchema.optional(),
@@ -498,7 +503,7 @@ export const SequenceFrameOptionsSchema = z.strictObject({
 export type SequenceFrameOptions = z.infer<typeof SequenceFrameOptionsSchema>;
 
 const sequenceDurationStyle = StyleSchema.omit({
-  actorStyle: true, strokeGradient: true, padding: true, margin: true, shadow: true, cornerRadius: true, cornerCut: true,
+  actorStyle: true, packageStyle: true, strokeGradient: true, padding: true, margin: true, shadow: true, cornerRadius: true, cornerCut: true,
 });
 export const ArrowShaftSchema = PageBorderSchema.extend({
   hidden: z.boolean().optional(),
@@ -568,7 +573,7 @@ const noKindSelector = { not: { properties: { selector: { required: ['kind'] } }
 const documentSelector = styleSelectorFields.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
 const elementStyle = sequenceMessageStyle.omit({ hidden: true, headGradient: true })
   .extend(StyleSchema.pick({ background: true, fill: true, shadow: true, cornerRadius: true, cornerCut: true }).shape)
-  .extend({ actorStyle, minimumWidth: StyleSchema.shape.minimumWidth, conditionStyle: StyleSchema.shape.conditionStyle, mergeStyle: StyleSchema.shape.mergeStyle });
+  .extend({ actorStyle, packageStyle, minimumWidth: StyleSchema.shape.minimumWidth, conditionStyle: StyleSchema.shape.conditionStyle, mergeStyle: StyleSchema.shape.mergeStyle });
 const styleRuleBase = z.strictObject({ colorScheme: ColorSchemeSchema.optional() });
 // Validate the relationship between the selector and its style at the
 // rule path. The JSON Schema also describes each part's allowed fields.
@@ -588,7 +593,7 @@ export const StyleRuleSchema = z.union([
     style: StyleSchema.omit({ padding: true, margin: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('element') }), style: elementStyle }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('node') }),
-    style: StyleSchema.pick({ actorStyle: true, text: true, minimumWidth: true, conditionStyle: true, mergeStyle: true,
+    style: StyleSchema.pick({ actorStyle: true, packageStyle: true, text: true, minimumWidth: true, conditionStyle: true, mergeStyle: true,
       background: true, fill: true, color: true, strokeGradient: true, width: true, line: true, dash: true,
       roughness: true, shadow: true, cornerRadius: true, cornerCut: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('note') }), style: StyleSchema }),

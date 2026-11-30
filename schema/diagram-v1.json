@@ -310,6 +310,19 @@
                       "hollow"
                     ]
                   },
+                  "packageStyle": {
+                    "type": "string",
+                    "enum": [
+                      "package",
+                      "node",
+                      "rectangle",
+                      "folder",
+                      "frame",
+                      "cloud",
+                      "database",
+                      "card"
+                    ]
+                  },
                   "componentStyle": {
                     "type": "string",
                     "enum": [
@@ -5123,6 +5136,19 @@
             "hollow"
           ]
         },
+        "packageStyle": {
+          "type": "string",
+          "enum": [
+            "package",
+            "node",
+            "rectangle",
+            "folder",
+            "frame",
+            "cloud",
+            "database",
+            "card"
+          ]
+        },
         "shadow": {
           "type": "number",
           "minimum": 0
@@ -6365,6 +6391,19 @@
             "stickman",
             "awesome",
             "hollow"
+          ]
+        },
+        "packageStyle": {
+          "type": "string",
+          "enum": [
+            "package",
+            "node",
+            "rectangle",
+            "folder",
+            "frame",
+            "cloud",
+            "database",
+            "card"
           ]
         },
         "shadow": {
@@ -8294,6 +8333,19 @@
                     "hollow"
                   ]
                 },
+                "packageStyle": {
+                  "type": "string",
+                  "enum": [
+                    "package",
+                    "node",
+                    "rectangle",
+                    "folder",
+                    "frame",
+                    "cloud",
+                    "database",
+                    "card"
+                  ]
+                },
                 "shadow": {
                   "type": "number",
                   "minimum": 0
@@ -8722,6 +8774,19 @@
                     "hollow"
                   ]
                 },
+                "packageStyle": {
+                  "type": "string",
+                  "enum": [
+                    "package",
+                    "node",
+                    "rectangle",
+                    "folder",
+                    "frame",
+                    "cloud",
+                    "database",
+                    "card"
+                  ]
+                },
                 "minimumWidth": {
                   "type": "number",
                   "minimum": 0
@@ -8899,6 +8964,19 @@
                     "stickman",
                     "awesome",
                     "hollow"
+                  ]
+                },
+                "packageStyle": {
+                  "type": "string",
+                  "enum": [
+                    "package",
+                    "node",
+                    "rectangle",
+                    "folder",
+                    "frame",
+                    "cloud",
+                    "database",
+                    "card"
                   ]
                 },
                 "text": {

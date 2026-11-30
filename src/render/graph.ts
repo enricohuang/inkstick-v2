@@ -47,6 +47,7 @@ import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from '
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import type { DescriptionProse } from './description-prose.js';
 import { drawDatabase, drawDescriptionStencil, fitDescriptionEnds, measureDescriptionStencil } from './description-stencil.js';
+import { packageStencil } from './package-stencil.js';
 import { edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
@@ -276,7 +277,11 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     (rule.selector.target === 'element' && 'shadow' in rule.style && rule.style.shadow !== undefined));
   const actorRules = diagramRules.filter(({ selector, style }) => (selector.target === 'element' || selector.target === 'node')
     && 'actorStyle' in style && style.actorStyle !== undefined);
-  if (diagramRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(node => {
+  const packageRules = diagramRules.filter(({ selector, style }) => (selector.target === 'element' || selector.target === 'node')
+    && 'packageStyle' in style && style.packageStyle !== undefined);
+  const inlinePackage = diagram.nodes.some(node => node.kind === 'package' && node.style?.packageStyle !== undefined);
+  if (diagramRules.length || inlinePackage) diagram = { ...diagram, nodes: diagram.nodes.map(node => {
+    if (node.kind === 'package') return packageStencil(packageRules.length ? styleGraphElement(node, packageRules) : node);
     // Resolve the selected Actor silhouette before layout. The Actor
     // stencil still owns the same measured footprint and reception.
     // OMG UML 2.5.1 §18.1.4 and PlantUML Use Case, “Change Actor style”.

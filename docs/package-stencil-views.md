@@ -1,0 +1,16 @@
+# Package stencil views
+
+A Package can use its usual tab or an alternate stencil. Set
+`style.packageStyle` to `package`, `node`, `rectangle`, `folder`,
+`frame`, `cloud`, `database`, or `card`. The selected drawing keeps
+its UML Package identity, children, and Dependency ends.
+
+```sh
+npm run examples -- package-stencil-views
+```
+
+Use an inline style for an individual Package. A `node` selector can
+share the same stencil across matching Packages. The SDK exports
+`packageStyles` and the corresponding `PackageStyle` TypeScript type.
+
+[Tool library Package views](../examples/package-stencil-views.json) · [OMG UML 2.5.1 §12.2.4 and Figure 12.5](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class, Packages style](https://plantuml.com/class-diagram)

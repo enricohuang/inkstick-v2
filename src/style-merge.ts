@@ -14,8 +14,8 @@ export function mergeStyles(styles: readonly (Style | undefined)[]): Style | und
   return Object.keys(result).length ? result : undefined;
 }
 
-/** A general style can carry an Actor silhouette choice. Draw-only
- * parts with no Actor role should consume the rest of the style. */
-export function withoutActorStyle({ actorStyle, ...style }: Style): Omit<Style, 'actorStyle'> {
-  return style;
+/** Strip silhouette choices from drawing parts with no Node role.
+ * An Actor head can retain its own choice on a Sequence lifeline. */
+export function withoutNodeStyles({ actorStyle, packageStyle, ...style }: Style, retainActor = false): Omit<Style, 'packageStyle'> {
+  return retainActor && actorStyle !== undefined ? { ...style, actorStyle } : style;
 }

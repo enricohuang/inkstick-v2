@@ -1,6 +1,6 @@
 import type { Participant, SequenceDiagram, SequenceDuration, SequenceEvent, StrokeStyle, Style, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { matchingStyleRules } from '../style-matching.js';
-import { mergeStyles, withoutActorStyle } from '../style-merge.js';
+import { mergeStyles, withoutNodeStyles } from '../style-merge.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { nodeStereotypes } from '../stereotypes.js';
 import { resolveSpotStyle, type StyleEnvironment } from '../styles.js';
@@ -19,7 +19,7 @@ export function styleSequenceParticipant(participant: Participant, rules: readon
   });
   const resolve = (targets: StyleSelector['target'][], inline?: Style, actor = false) => mergeStyles([
     ...selected.filter(rule => targets.includes(rule.selector.target)).map(rule => rule.style), inline,
-  ].map(candidate => candidate && !actor ? withoutActorStyle(candidate) : candidate));
+  ].map(candidate => candidate && withoutNodeStyles(candidate, actor)));
   const style = resolve(['element', 'participant'], participant.style, participant.kind === 'actor');
   const stereotypeRule = resolve(['participant-stereotype'])?.text;
   // The stereotype role inherits the heading face. Its rules apply
@@ -61,7 +61,7 @@ export function styleSequenceMessages(diagram: SequenceDiagram, rules: readonly 
         const source = matchingStyleRules(messageRules, {
           id: event.id, kind: event.kind, styleClasses: event.styleClasses, stereotypes: event.styleClasses,
         });
-        const style = mergeStyles([...source.map(rule => withoutActorStyle(rule.style)), event.style]);
+        const style = mergeStyles([...source.map(rule => withoutNodeStyles(rule.style)), event.style]);
         if (source.length && style) return { ...event, style };
       }
       if (event.type === 'group') return { ...event, events: project(event.events) };
@@ -78,7 +78,7 @@ export function styleSequenceMessages(diagram: SequenceDiagram, rules: readonly 
  * https://plantuml.com/style-evolution */
 export function sequenceBoxDefaults(rules: readonly StyleRule[]): Style | undefined {
   const selected = matchingStyleRules(rules, {}).filter(({ selector }) => selector.target === 'box' || selector.target === 'element');
-  return mergeStyles(selected.map(rule => withoutActorStyle(rule.style)));
+  return mergeStyles(selected.map(rule => withoutNodeStyles(rule.style)));
 }
 
 export function sequenceDelayCaptionStyle(rules: readonly StyleRule[]): TextStyle | undefined {
@@ -93,7 +93,7 @@ export function sequenceDelayCaptionStyle(rules: readonly StyleRule[]): TextStyl
 export function sequenceDurationDefaults(rules: readonly StyleRule[]): SequenceDuration['style'] {
   const selected = matchingStyleRules(rules, {}).filter(({ selector }) =>
     selector.target === 'element' || selector.target === 'duration');
-  const style = mergeStyles(selected.map(rule => withoutActorStyle(rule.style)));
+  const style = mergeStyles(selected.map(rule => withoutNodeStyles(rule.style)));
   if (!style) return;
   const { strokeGradient, padding, margin, ...appearance } = style;
   return appearance;

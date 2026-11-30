@@ -1,0 +1,14 @@
+{
+  "type": "class",
+  "title": "Tool library package views",
+  "nodes": [
+    { "id": "LoanDesk", "kind": "package", "label": "Loan desk", "style": { "packageStyle": "folder", "background": "ivory" } },
+    { "id": "Loan", "kind": "class", "parent": "LoanDesk", "label": "Tool loan", "attributes": ["dueOn: Date"] },
+    { "id": "Inventory", "kind": "package", "label": "Inventory", "style": { "packageStyle": "cloud", "background": "honeydew" } },
+    { "id": "Tools", "kind": "package", "parent": "Inventory", "label": "Tool records", "style": { "packageStyle": "database", "background": "aliceblue" } },
+    { "id": "Tool", "kind": "class", "parent": "Tools", "label": "Socket wrench" }
+  ],
+  "edges": [
+    { "from": "LoanDesk", "to": "Inventory", "kind": "dependency", "label": "checks availability" }
+  ]
+}

@@ -817,6 +817,10 @@ Artifact declarations in the corresponding description reader. Run
 `npm run examples -- mixed-package-scopes`.
 [Mixed Package scopes](../examples/mixed-package-scopes.ink) · [PlantUML Packages and nested elements](https://plantuml.com/deployment-diagram)
 
+Set `style.packageStyle` on Package nodes to choose alternate measured
+stencils with the same ownership and Dependency ends.
+[Package views](package-stencil-views.md)
+
 Component, Deployment and Use Case compact source also accept named
 outer heads. A bare `-->` in Component and Deployment source gives a
 Dependency with a solid shaft. A plain triangle in Use Case source
