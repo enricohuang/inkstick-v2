@@ -79,6 +79,8 @@ const legacyArrowColor = /^skinparam(?:locked)?\s+([a-z]*arrowcolor)(?:<<([^<>]*
 const legacyArrowColorKey = /^[a-z]*arrowcolor$/;
 const activityBarSkin = /^skinparam(?:locked)?\s+activitybarcolor(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const compactWorkflowFamilies = ['state', 'activity', 'interaction-overview', 'flowchart'] as const;
+const compactCircleRoles = new Set(['circle', 'start', 'end', 'stop']);
+const compactCircleProperties = new Set(['backgroundcolor', 'linecolor', 'linethickness', 'linestyle']);
 const activityTerminalSkin = /^skinparam(?:locked)?\s+((?:activity|state)(?:start|end)color)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const terminalPaintKey = /^(?:activity|state)(?:start|end)color$/i;
 type PendingTerminalPaint = { rule: StyleRule; value: string; at: SourceLocation; origin: SourceLocation };
@@ -222,10 +224,8 @@ export class TextPageStyles {
   readonly diagnostics: Diagnostic[] = [];
   responseCaptionBelowAt?: SourceLocation;
   private messageLabelSpan?: 'participants' | 'diagram';
-  private readonly workflowBarPaints: { width: number }[] = [];
   private readonly terminalPaint: PendingTerminalPaint[] = [];
   private readonly classicActivityShapes: ClassicShapeSetting[] = [];
-  private classicActivitySource = false;
   private readonly conditionViewSettings: ConditionViewSetting[] = [];
   workflowConditionViews: WorkflowConditionViews = {};
   private conditionalLayout?: { layout: 'horizontal' | 'vertical'; fallback: boolean; at: SourceLocation };
@@ -262,7 +262,7 @@ export class TextPageStyles {
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
-    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean; state?: boolean } = {}) {
+    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean; state?: boolean; classicActivity?: boolean } = {}) {
     this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
   }
 
@@ -1291,10 +1291,9 @@ export class TextPageStyles {
         const kinds = state ? ['fork', 'join'] : ['fork', 'join', 'synchronization'];
         for (const kind of kinds) {
           const style = { color, background, ...(typeof background !== 'string' && { strokeGradient: background }),
-            fill: 'solid' as const, width: state ? 0 : 1 };
+            fill: 'solid' as const, width: state || this.options.classicActivity ? 0 : 1 };
           const path = this.recordRule({ selector: { target: 'node', cascade: 'source-order', diagram, kind }, style }, at);
           for (const field of Object.keys(style)) this.map[path + '.style.' + field] = at;
-          if (!state) this.workflowBarPaints.push(style);
         }
       }
     } catch (error) {
@@ -1385,7 +1384,6 @@ export class TextPageStyles {
    * the global declaration appears later on the same page.
    * https://plantuml.com/activity-diagram-legacy#41b2bdc86f9ecccb */
   applyClassicActivityShapes(nodes: Pick<DiagramNode, 'kind' | 'stereotype' | 'activityShape'>[]): void {
-    this.classicActivitySource = true;
     const byQualifier = new Map(this.classicActivityShapes.map(rule => [rule.qualifier, rule]));
     for (const [index, node] of nodes.entries()) {
       if (node.kind !== 'action' && node.kind !== 'process') continue;
@@ -1407,13 +1405,12 @@ export class TextPageStyles {
     this.error = this.border.error;
     const structural = graphTypes.includes(type as typeof graphTypes[number]) &&
       !(type === 'activity' && this.options.workflowMargin);
-    if (!this.classicActivitySource) {
+    if (!this.options.classicActivity) {
       for (const rule of this.classicActivityShapes) this.warning(
         'activityShape applies to classic Activity and Flowchart source.', rule.at,
         'Use classic quoted activity arrows, or set activityShape on a canonical node.');
     }
     this.finishTerminalPaint(type);
-    if (this.classicActivitySource) for (const paint of this.workflowBarPaints) paint.width = 0;
     const spacing = this.graphSpacing.finish(structural, this.lines, this.map, this.diagnostics);
     const engine = this.layoutEngine.finish(structural, this.lines, this.map, this.diagnostics);
     const uniformClassifierWidth = this.uniformWidth.finish(this.graphNodes,this.lines,this.map,this.diagnostics);
@@ -1673,6 +1670,67 @@ export class TextPageStyles {
     }
   }
 
+  /** PlantUML “Style (or CSS like style)” defines the CSS paint
+   * vocabulary. In v1.2026.8 the compact end role selects the
+   * modern Activity flow final, or the classic/State final. Keep
+   * this factory choice in source lowering so the renderer sees
+   * canonical kinds and paint fields.
+   * https://plantuml.com/style-evolution#faebbd3c7bf835b5
+   * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
+  private compactCircleCss(scopes: readonly string[], field: string, raw: string, at: SourceLocation): boolean {
+    const roles = scopes.filter(scope => compactCircleRoles.has(scope));
+    const role = roles.at(-1);
+    if (!role) return false;
+    const diagramScopesSeen = scopes.filter(scope => Object.hasOwn(diagramScopes, scope));
+    const localScopes = scopes.filter(scope => !compactCircleRoles.has(scope) &&
+      !Object.hasOwn(diagramScopes, scope) && scope !== 'root' && scope !== 'element');
+    const hint = 'Use circle, circle { start/end/stop }, or a direct start, end or stop role in a diagram scope.';
+    const validShape = roles.length === 1 || (roles.length === 2 && roles[0] === 'circle' && role !== 'circle');
+    if (localScopes.length || diagramScopesSeen.length > 1 || !validShape) {
+      this.warning('This compact circle descendant has no native effect.', at, hint);
+      return true;
+    }
+
+    const families = diagramScopesSeen.length ? diagramScopes[diagramScopesSeen[0]!]! : compactWorkflowFamilies;
+    const selectors = families.flatMap(diagram => {
+      if (!(compactWorkflowFamilies as readonly DiagramType[]).includes(diagram)) return [];
+      const state = diagram === 'state', classic = Boolean(this.options.classicActivity);
+      const kinds = role === 'circle' ? state ? ['initial', 'final'] : ['initial', 'final', 'flow-final', 'flow-connector']
+        : role === 'start' ? ['initial'] : role === 'end' ? [state || classic ? 'final' : 'flow-final']
+        : state || classic ? [] : ['final'];
+      return kinds.map(kind => ({ target: 'node' as const, cascade: 'source-order' as const, diagram, kind }));
+    });
+    if (selectors.length && /^(?:padding|margin|minimumwidth|maximumwidth|horizontalalignment|roundcorner|diagonalcorner|hyperlink)/.test(field)) {
+      this.diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-style-unsupported',
+        path: '$', location: at, message: 'This compact circle property has no implemented effect.',
+        hint: 'Use the documented compact symbol paints or a canonical node style.' }, this.lines));
+      return true;
+    }
+    if (!selectors.length || !compactCircleProperties.has(field)) {
+      this.warning('This property has no native compact circle effect.', at,
+        'Use BackgroundColor, LineColor, LineThickness or numeric LineStyle on a circle role.');
+      return true;
+    }
+    let value = raw;
+    if (field === 'linestyle' && /^(?:solid|dashed|dotted|bold)$/i.test(value)) {
+      if (value.toLowerCase() !== 'solid') this.warning('This compact LineStyle word selects the native solid fallback.', at,
+        'Use a numeric dash-gap pattern such as 4-2.');
+      value = '0';
+    }
+    const paint = annotationFramePaint(field, value)!;
+    if ('error' in paint) {
+      this.error = this.syntax(paint.message, at, 'Use a named color, hexadecimal paint or a finite stroke value.');
+      if (paint.error === 'unsupported') this.error.code = 'text-unsupported';
+      return true;
+    }
+    if (paint.warning) this.warning(paint.warning, at);
+    for (const selector of selectors) {
+      const path = this.recordRule({ selector, style: paint.style }, at);
+      for (const key of Object.keys(paint.style)) this.map[path + '.style.' + key] = at;
+    }
+    return true;
+  }
+
   private property(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number,
     stylesheet: number, dark = false): void {
     const property = styleProperty.exec(token);
@@ -1690,6 +1748,7 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    if (this.compactCircleCss(names, field, value, { ...location, column: declarationColumn })) return;
     if (field === 'monochrome') {
       this.warning('CSS Monochrome has no native paint effect.', { ...location, column: declarationColumn },
         'Use the global skinparam monochrome true, reverse or false.');

@@ -12,7 +12,7 @@ import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './t
 
 const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
 const syncBars = new Set<DiagramNode['kind']>(['fork', 'join', 'synchronization']);
-export const paintedCompactSymbols = new Set<DiagramNode['kind']>(['initial', 'final', ...syncBars]);
+export const paintedCompactSymbols = new Set<DiagramNode['kind']>([...boundaries, ...syncBars, 'flow-connector']);
 
 function hasCompactPaint(style: Style | undefined): style is Style {
   return Boolean(style && (style.background !== undefined || style.fill !== undefined || style.color !== undefined ||
@@ -188,9 +188,9 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJu
     }
     const shape = activityViewShape(node.node);
     if (kind === 'flow-connector') {
-      const { background, fill } = node.node.style ?? {};
+      const style = node.node.style;
       canvas.ellipse({ x: x + width / 2, y: y + height / 2 }, width, height, id, false,
-        { fill: background, fillStyle: fill }, node);
+        { fill: style?.background, fillStyle: style?.fill, outline: style }, node);
     } else if (shape && (shape !== 'object' || node.node.activityShape)) drawActivityGlyph(canvas, node, shape);
     else if (kind === 'process' || kind === 'object-node') canvas.rectangle(x, y, width, height, id, false, node.node.style);
     else if (kind === 'terminator' || kind === 'action')
@@ -222,12 +222,14 @@ function drawActivityBoundary(canvas: DrawingSurface, { node, x, y, width, heigh
       { fill: style.background, fillStyle: style.fill, outline: { ...style, width: 1, line: 'solid', dash: [] } }, bounds);
     return;
   }
-  canvas.ellipse(center, width, height, node.id, node.kind === 'initial');
+  const flowRing = hasPaint && node.kind === 'flow-final' ? { fillStyle: 'none' as const, outline: style } : undefined;
+  canvas.ellipse(center, width, height, node.id, node.kind === 'initial', flowRing, { x, y, width, height });
   if (node.kind === 'final') canvas.ellipse(center, width - 11, height - 11, `${node.id}:inner`, true);
   if (node.kind === 'flow-final') {
     for (const side of [-1, 1]) canvas.line([
       { x: center.x - 8, y: center.y + side * 8 }, { x: center.x + 8, y: center.y - side * 8 },
-    ], `${node.id}:cross:${side}`);
+    ], `${node.id}:cross:${side}`, false, hasPaint ?
+      { color: style.color, strokeGradient: style.strokeGradient, width: 2.5, line: 'solid' } : undefined);
   }
 }
 

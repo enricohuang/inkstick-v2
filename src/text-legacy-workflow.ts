@@ -398,7 +398,7 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   const diagnostics: Diagnostic[] = [];
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
-  const styles = new TextPageStyles(lines, sourceMap);
+  const styles = new TextPageStyles(lines, sourceMap, { classicActivity: true });
   const sizing = new TextExportSizing(lines, sourceMap);
   const references = new Map<string, { node: WorkflowNode; index: number }>();
   const hiddenStereotypes = new Map<string, ViewRule>();

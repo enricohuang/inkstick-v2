@@ -74,14 +74,22 @@ export function styleGraphElement(node: DiagramNode, rules: readonly StyleRule[]
     if (rule.selector.target === 'node') {
       if ('strokeGradient' in style && style.strokeGradient !== undefined) paint.strokeGradient = style.strokeGradient;
       if ('width' in style && style.width !== undefined) paint.width = style.width;
-      if ('line' in style && style.line !== undefined) paint.line = style.line;
-      if ('dash' in style && style.dash !== undefined) paint.dash = style.dash;
+      const line = 'line' in style ? style.line : undefined;
+      const dash = 'dash' in style ? style.dash : undefined;
+      if (line !== undefined) {
+        paint.line = line;
+        if (dash === undefined) delete paint.dash;
+      }
+      if (dash !== undefined) {
+        paint.dash = dash;
+        if (line === undefined) delete paint.line;
+      }
       if ('roughness' in style && style.roughness !== undefined) paint.roughness = style.roughness;
     }
   }
   if (!Object.keys(paint).length) return node;
   if (node.style?.color !== undefined && node.style.strokeGradient === undefined) delete paint.strokeGradient;
-  return { ...node, style: { ...paint, ...node.style } };
+  return { ...node, style: mergeStyles([paint, node.style]) };
 }
 
 /** PlantUML “Style (or CSS like style)”, Arrow and user-defined
