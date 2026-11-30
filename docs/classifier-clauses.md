@@ -97,3 +97,13 @@ Run `npm run examples -- source-mixed-clause-suppliers` for the
 [gateway reception](../examples/source-mixed-clause-suppliers.ink).
 [PlantUML Class, Extends and implements](https://plantuml.com/class-diagram#extends-and-implements) ·
 [OMG UML 2.5.1 §11.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+Declare a mixed stencil before the clause when it supplies that shape.
+A later Component or State declaration may update the caption while
+retaining the Class identity introduced by the clause. A later
+compatible classifier such as an Interface can still select the
+supplier's semantic kind.
+
+Run `npm run examples -- source-mixed-forward-suppliers` for a
+[comparison of declaration order](../examples/source-mixed-forward-suppliers.ink).
+[PlantUML Class Diagram](https://plantuml.com/class-diagram)

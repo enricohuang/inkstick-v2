@@ -802,7 +802,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     mapRows: boolean;
   };
   const deferredClauses: DeferredClause[] = [];
-  const earlierWholeSuppliers = new Map<string, DeferredClause>();
+  const earlierClauseSuppliers = new Map<string, DeferredClause>();
   const deferredClauseEnds: { edge: DiagramEdge; end: 'from' | 'to'; supplier: DeferredClause }[] = [];
   const structuralViews = new Map<number, {
     arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean;
@@ -972,10 +972,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         sourceMap[edgePath + '.realizationType'] = { ...location, column: location.column + target.clauseAt };
       const clause = { edge, index: relationIndex, target, location, scope: [...scope], mapRows };
       deferredClauses.push(clause);
-      if (target.name.includes('::') && namespaceSeparator !== '::') {
-        const key = localNameKey(currentOwner(), target.name);
-        if (!earlierWholeSuppliers.has(key)) earlierWholeSuppliers.set(key, clause);
-      }
+      const key = localNameKey(currentOwner(), target.name);
+      if (!earlierClauseSuppliers.has(key)) earlierClauseSuppliers.set(key, clause);
       edges.push(edge);
     }
   };
@@ -1724,6 +1722,18 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       `This declaration cannot replace the earlier ${previous} identity of "${id}".`,
       'Declare the intended kind before its first use, or use a different alias; only compatible classifier kinds can replace one another.',
       { location: at });
+    /** PlantUML Class, “Declarative element” and “Extends and implements”.
+     * A mixed stencil that follows a provisional clause supplier updates
+     * display at the earlier Class identity. A compatible classifier
+     * declaration can still determine the supplier's semantic type.
+     * https://plantuml.com/class-diagram */
+    const forwardMixedClass = (id: string, written = id): boolean =>
+      mixed && !ids.has(id) && earlierClauseSuppliers.has(localNameKey(currentOwner(), written));
+    const retainEarlierFactory = () => diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'text-notation-noop', path: '$', location,
+      message: 'The later declaration updates presentation while retaining the first element kind and silhouette.',
+      hint: 'Declare the intended supplier before referencing it in an inheritance clause.',
+    }, lines));
     const dataHeader = !connection && !member && (readJsonHeader(value, location) ?? readMapHeader(value, location, namespaceSeparator));
     if (dataHeader) {
       if ('issue' in dataHeader) return fail(dataHeader.issue.message, dataHeader.issue.hint!, {
@@ -1746,6 +1756,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         declaredNodes.add(owner);
         scope.push({ index: owner, location: dataHeader.nameAt });
       }
+      if (forwardMixedClass(id, dataHeader.name)) return redeclaration(id, 'classifier', dataHeader.nameAt);
       const previous = ids.get(id);
       if (previous !== undefined && declaredNodes.has(previous)) {
         const node = nodes[previous]!;
@@ -1845,6 +1856,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const prior = ids.get(id);
       if (prior !== undefined && nodes[prior]!.classifierSymbol !== 'diamond')
         return redeclaration(id, nodes[prior]!.kind, at);
+      if (forwardMixedClass(id, rawName)) return redeclaration(id, 'classifier', at);
       const declared = declare('association', id, false, undefined, undefined, offset);
       if ('issue' in declared) return failMember(declared);
       nodes[declared.index]!.classifierSymbol = 'diamond';
@@ -1862,7 +1874,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (useCase && (mixed || type === 'use-case' || peopleContours || typedDescriptionActor) &&
         !(peopleContours && useCase.kind === 'system')) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
-      const stencil = (mixed || peopleContours) && useCase.kind !== 'system'
+      const retained = forwardMixedClass(id, useCase.alias ?? useCase.name);
+      const stencil = !retained && (mixed || peopleContours) && useCase.kind !== 'system'
         ? useCaseDescriptionShape(useCase.kind, useCase.businessOffset !== undefined) : undefined;
       const prior = ids.get(id);
       const earlier = prior === undefined ? undefined : nodes[prior]!;
@@ -1877,13 +1890,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       // A stable delimited code is already its own display text. A human
       // caption and an explicit alias keep separate display and identity.
-      const caption = stencil && (mixed || !useCase.keyword) && useCase.alias === undefined && id === useCase.name
+      const caption = (stencil || retained) && (mixed || !useCase.keyword) && useCase.alias === undefined && id === useCase.name
         ? undefined : useCase.label;
-      const declared = declare(useCase.kind, id, false, useCase.tail, caption, useCase.nameOffset);
+      const declared = declare(retained ? 'class' : useCase.kind, id, false, useCase.tail, caption, useCase.nameOffset);
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
       const key = `nodes.${index}`;
       const node = nodes[index]!;
+      if (retained) retainEarlierFactory();
       if (stencil || type === 'use-case' && earlier) sourceMap[key + '.kind'] = location;
       if (stencil) {
         node.descriptionShape = stencil;
@@ -1924,14 +1938,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // shape. UML 2.5.1 §19.4.4 distinguishes ExecutionEnvironment;
       // the exact executionEnvironment keyword lowers to that model kind.
       const environment = isNode && stereotype === 'executionEnvironment';
-      const kind = visualScopeReader ? 'group' : isNode ? environment ? 'execution-environment' : 'device' : 'artifact';
+      const retained = forwardMixedClass(id, alias ?? name ?? label);
+      const kind = retained ? 'class' : visualScopeReader ? 'group' : isNode ? environment ? 'execution-environment' : 'device' : 'artifact';
       const nameColumn = deployed.indices![alias ? 3 : name ? 4 : 2]![0] - (alias || name ? 0 : 1);
       const declared = declare(kind, id, false, tail, label, nameColumn);
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
       const node = nodes[index]!;
       const labelColumns = deployed.indices![2];
-      if (mixed || descriptionContours || visualScopeReader) {
+      if (retained) retainEarlierFactory();
+      if (!retained && (mixed || descriptionContours || visualScopeReader)) {
         // A description stencil selects the contour. Its kind already
         // carries the Device, ExecutionEnvironment, or Artifact identity.
         node.descriptionShape = isNode ? 'node' : 'artifact';
@@ -1979,6 +1995,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const prior = ids.get(id);
       if (prior !== undefined && nodes[prior]!.objectNotation === 'json')
         return redeclaration(id, 'json', { ...location, column: location.column + (circle.indices![2]?.[0] ?? circle.indices![3]?.[0] ?? 3) });
+      if (forwardMixedClass(id, alias ?? name ?? label)) return redeclaration(id, 'classifier',
+        { ...location, column: location.column + nameColumn });
       const kind = type === 'component' ? 'provided-interface' : 'interface';
       const index = addNode(id, location, label, kind);
       bindElementLink(index);
@@ -2111,6 +2129,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const packageAlias = !scopeKeyword && type === 'package' && kind === 'package' && !descriptionPackage &&
         label !== undefined && !declaration.quotedIdentity;
       const forward = prior !== undefined && implicitQualifiedEndpoints.has(prior);
+      const retained = forwardMixedClass(id, declaration.id);
+      if (retained && (kind === 'object' || diamondDeclaration || circleDeclaration))
+        return redeclaration(id, 'classifier', { ...location, column: location.column + nameColumn });
+      const keepClass = retained && (kind === 'state' || Boolean(stencil));
+      if (keepClass) kind = 'class';
       const namedLeaf = literalName || explicitPath && (!scopeKeyword || prior === undefined);
       const inferredCaption = namedLeaf && !forward ? declaration.id : undefined;
       const display = packageAlias ? id : label ?? inferredCaption;
@@ -2154,7 +2177,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         // Preserve the written notation's origin for source navigation.
         sourceMap[`nodes.${index}.kind`] = location;
       }
-      if (stencil) {
+      if (keepClass) retainEarlierFactory();
+      if (stencil && !keepClass) {
         nodes[index]!.descriptionShape = stencil;
         sourceMap[`nodes.${index}.descriptionShape`] = location;
       }
@@ -2275,8 +2299,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // still address an owner's displayed member with the same text.
       // https://plantuml.com/class-diagram
       const writtenLeftRow = rowReference(leftName), writtenRightRow = rowReference(rightName);
-      const leftWhole = writtenLeftRow && earlierWholeSuppliers.get(localNameKey(currentOwner(), sourceIdentity(leftName)));
-      const rightWhole = writtenRightRow && earlierWholeSuppliers.get(localNameKey(currentOwner(), sourceIdentity(rightName)));
+      const leftWhole = writtenLeftRow && namespaceSeparator !== '::' &&
+        earlierClauseSuppliers.get(localNameKey(currentOwner(), sourceIdentity(leftName)));
+      const rightWhole = writtenRightRow && namespaceSeparator !== '::' &&
+        earlierClauseSuppliers.get(localNameKey(currentOwner(), sourceIdentity(rightName)));
       const leftRow = leftWhole ? undefined : writtenLeftRow;
       const rightRow = rightWhole ? undefined : writtenRightRow;
       if (namespaceSeparator === '::' && (leftRow || rightRow)) {
