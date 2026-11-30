@@ -1,3 +1,4 @@
+import { mixedClassifierKinds, mixedStateKinds, mixedViewNotation } from './mixed-views.js';
 import { classifierNotationDefinitions } from './classifier-notations.js';
 import { nodeQualifiedName, qualifiedNameKey } from './names.js';
 import type { SourceLog } from './diagnostics.js';
@@ -134,7 +135,11 @@ export function validateModel(input: unknown): ValidationResult {
   }
   diagnostics.push(...stateMachineDiagnostics(diagram, backend.rules.stateMachine));
   diagnostics.push(...activityDiagnostics(diagram, backend.rules.activity));
-  const allowed = backend.notation[diagram.type];
+  if (diagram.mixedView && diagram.type !== 'class' && diagram.type !== 'object')
+    add('mixed-view-owner', 'mixedView', 'Mixed structural composition requires a Class or Object view.');
+  const allowed = diagram.mixedView ? mixedViewNotation : backend.notation[diagram.type];
+  const allowsNode = (kind: GraphDiagram['nodes'][number]['kind']) => backend.allowsNode(diagram.type, kind, diagram.mixedView);
+  const allowsEdge = (kind: GraphDiagram['edges'][number]['kind']) => backend.allowsEdge(diagram.type, kind, diagram.mixedView);
   const checkMultiplicity = (value: string, path: string) => {
     const result = parseMultiplicity(value, diagram.umlVersion);
     if (!result.ok) add(result.reason === 'syntax' ? 'multiplicity' : 'multiplicity-' + result.reason,
@@ -151,13 +156,16 @@ export function validateModel(input: unknown): ValidationResult {
   const nodes = new Map<string, GraphDiagram['nodes'][number]>();
   for (const [index, node] of diagram.nodes.entries()) {
     const description = node.descriptionShape && descriptionShapeDefinitions[node.descriptionShape];
-    const structuralGroup = node.kind === 'group' && (description || backend.allowsEdge(diagram.type, 'view-connection'));
-    if (!structuralGroup && !backend.allowsNode(diagram.type, node.kind)) {
+    const structuralGroup = node.kind === 'group' && (description || allowsEdge('view-connection'));
+    if (!structuralGroup && !allowsNode(node.kind)) {
       add('notation', `nodes.${index}.kind`, `${node.kind} is not supported in ${diagram.type} diagrams for UML ${diagram.umlVersion}.`,
         `Use one of: ${allowed.nodes.join(', ')}.`);
     }
     if (nodes.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
     const nodePath = `nodes.${index}`;
+    if (diagram.mixedView && mixedStateKinds.includes(node.kind) && regionChildren.has(node.id))
+      add('mixed-state-container', nodePath, 'Mixed views keep State vertices flat.',
+        'Place composite States with their Regions and transitions in a separate State diagram.');
     if (node.memberCompartments) {
       const path = nodePath + '.memberCompartments';
       if (!boxedClassifierKinds.some(kind => kind === node.kind) || node.descriptionShape || node.objectNotation || node.interfaceNotation)
@@ -189,7 +197,7 @@ export function validateModel(input: unknown): ValidationResult {
       // Node silhouette with distinct keywords and semantic identities.
       // https://www.omg.org/spec/UML/2.5.1/PDF
       const deploymentNode = node.descriptionShape === 'node' && node.kind === 'execution-environment';
-      if ((node.kind !== 'group' && node.kind !== description.kind && !deploymentNode) || !backend.allowsEdge(diagram.type, 'view-connection'))
+      if ((node.kind !== 'group' && node.kind !== description.kind && !deploymentNode) || !allowsEdge('view-connection'))
         add('description-shape-owner', path, 'Structural stencils require an explicit UML identity or an opaque group in a structural graph.',
           'Use description(shape,id,label,options), or group presentation without claiming a UML metaclass.');
       if (node.classifierSymbol || node.objectNotation || node.templateParameters)
@@ -248,7 +256,7 @@ export function validateModel(input: unknown): ValidationResult {
           'This presentation refers to a missing body row.', 'Use a zero-based index of an existing body row.');
       }
     }
-    if (node.interfaceNotation && (node.kind !== 'interface' || diagram.type !== 'class')) {
+    if (node.interfaceNotation && (node.kind !== 'interface' || (diagram.type !== 'class' && !diagram.mixedView))) {
       add('interface-circle-owner', `nodes.${index}.interfaceNotation`, 'Circle classifier notation requires an interface in a class or mixed object view.',
         'Use an interface node in a class diagram; component views have provided/required interface nodes.');
     }
@@ -486,7 +494,7 @@ export function validateModel(input: unknown): ValidationResult {
         'Navigation requires an association, whole-part link, dependency, view connection or note annotation.',
         'Note annotation heads are presentation. Omit navigation on inheritance, realization, transitions or annotations without note endpoints.');
     }
-    if (!backend.allowsEdge(diagram.type, edge.kind)) {
+    if (!allowsEdge(edge.kind)) {
       add('notation', `${path}.kind`, `${edge.kind} is not supported in ${diagram.type} diagrams.`,
         `Use one of: ${allowed.edges.join(', ')}.`);
     }
@@ -580,7 +588,7 @@ export function validateModel(input: unknown): ValidationResult {
         ['association', 'connector', 'assembly'].includes(edge.kind);
       const instance = (diagram.type === 'class' || diagram.type === 'object') &&
         (edge.kind === 'association' || edge.kind === 'link') && (source?.kind === 'object' || target?.kind === 'object');
-      const view = edge.kind === 'view-connection' && backend.allowsEdge(diagram.type, edge.kind);
+      const view = edge.kind === 'view-connection' && allowsEdge(edge.kind);
       if (!(structural || instance || view)) add('interface-notation', at,
         'Compact interface symbols require a structural relationship, instance link or view connection.',
         'Use a structural graph; instance and view decorations do not declare owned UML interfaces.');
@@ -674,6 +682,11 @@ export function validateModel(input: unknown): ValidationResult {
     if (edge.linkNotation && (edge.kind !== 'link' || !instanceLink)) {
       add('link-notation-owner', `${path}.linkNotation`, 'A link view requires a link with an object endpoint in an object or mixed class view.',
         'Use true classifier relationship kinds between classifiers; object links may explicitly choose their displayed notation.');
+    }
+    if (diagram.mixedView && (edge.kind === 'generalization' || edge.realizationType === 'interface') &&
+      [source, target].some(node => node && !mixedClassifierKinds.has(node.kind) && node.kind !== 'association')) {
+      add('classifier-endpoint', path, 'This mixed relationship requires classifier endpoints.',
+        'Use a view connection for a graphical link to a State vertex or description stencil.');
     }
     if (diagram.type === 'class' && instanceLink && edge.kind === 'generalization') {
       add('classifier-endpoint', path, 'This class relationship requires classifier endpoints, not packages, notes, states or groups.',

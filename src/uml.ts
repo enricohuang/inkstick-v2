@@ -1,3 +1,4 @@
+import { mixedStateKinds, mixedViewNotation } from './mixed-views.js';
 import { diagramTypes } from './diagram-families.js';
 import { notation, type Notation } from './registry.js';
 import { legacyStateMachinePolicy, modernStateMachinePolicy, type StateMachinePolicy } from './state-machine-policy.js';
@@ -44,8 +45,8 @@ export interface UmlBackend<V extends string = SupportedUmlVersion> {
   readonly profile: UmlProfile<V>;
   readonly notation: Readonly<Record<GraphType, Notation>>;
   readonly rules: UmlSemanticRules;
-  allowsNode(type: GraphType, kind: NodeKind): boolean;
-  allowsEdge(type: GraphType, kind: RelationKind): boolean;
+  allowsNode(type: GraphType, kind: NodeKind, mixedView?: boolean): boolean;
+  allowsEdge(type: GraphType, kind: RelationKind, mixedView?: boolean): boolean;
 }
 
 const legacyCapabilities = {
@@ -115,13 +116,24 @@ const legacyNotation: Record<GraphType, Notation> = {
 function backend<V extends SupportedUmlVersion>(
   selected: UmlProfile<V>, rules: UmlSemanticRules, registry = notation,
 ): UmlBackend<V> {
+  const available = selected.diagramTypes.filter((family): family is GraphType => Object.hasOwn(registry, family));
+  const mixed = (family: GraphType, enabled: boolean | undefined) => enabled && (family === 'class' || family === 'object');
   return {
     profile: selected, rules, notation: registry,
     // Comment is shared by graph families. UML 2.5.1 §§7.2.3.2 and 7.8.2
     // describe it at Element level, independent of classifier or behavior kinds.
     // https://www.omg.org/spec/UML/2.5.1/PDF
-    allowsNode: (type, kind) => kind === 'note' || registry[type].nodes.includes(kind),
-    allowsEdge: (type, kind) => kind === 'annotation' || registry[type].edges.includes(kind),
+    allowsNode(type, kind, mixedView) {
+      if (kind === 'note') return true;
+      if (!mixed(type, mixedView)) return registry[type].nodes.includes(kind);
+      return mixedViewNotation.nodes.includes(kind) && available.some(family =>
+        registry[family].nodes.includes(kind) && (!mixedStateKinds.includes(kind) || family === 'state'));
+    },
+    allowsEdge(type, kind, mixedView) {
+      if (kind === 'annotation') return true;
+      if (!mixed(type, mixedView)) return registry[type].edges.includes(kind);
+      return mixedViewNotation.edges.includes(kind) && available.some(family => registry[family].edges.includes(kind));
+    },
   };
 }
 

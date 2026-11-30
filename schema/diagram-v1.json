@@ -2152,6 +2152,10 @@
             "additionalProperties": false
           }
         },
+        "mixedView": {
+          "type": "boolean",
+          "const": true
+        },
         "emptyView": {
           "type": "boolean",
           "const": true

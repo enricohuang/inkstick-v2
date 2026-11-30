@@ -132,6 +132,7 @@ const exampleEntries = [
   ['source-whole-clause-suppliers', 'source-whole-clause-suppliers.ink'],
   ['source-map-inheritance-clauses', 'source-map-inheritance-clauses.ink'],
   ['source-association-diamond', 'source-association-diamond.ink'],
+  ['mixed-structural-view', 'mixed-structural-view.json'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],

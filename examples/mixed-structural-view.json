@@ -1,0 +1,15 @@
+{
+  "type": "class",
+  "mixedView": true,
+  "nodes": [
+    { "id": "Parcel", "kind": "class" },
+    { "id": "Dispatch", "kind": "component", "label": "Dispatch gateway" },
+    { "id": "Ready", "kind": "state", "label": "Ready for dispatch" },
+    { "id": "Courier", "kind": "actor" }
+  ],
+  "edges": [
+    { "id": "contract", "from": "Dispatch", "to": "Parcel", "kind": "realization", "realizationType": "generic" },
+    { "id": "preview", "from": "Ready", "to": "Dispatch", "kind": "view-connection", "navigation": "target" },
+    { "id": "operator", "from": "Courier", "to": "Ready", "kind": "view-connection", "label": "checks status" }
+  ]
+}

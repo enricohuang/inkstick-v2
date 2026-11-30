@@ -338,6 +338,9 @@ rows. An inheritance-style arrow on an instance is a link with display
 notation. Class and Object source can also declare ordered JSON data with
 multiline object entries and panel backgrounds. [Object source example](../examples/object.ink) · [Compact JSON source](json-data.md)
 
+Canonical Class and Object sheets can combine structural and flat State
+views with `mixedView: true`. [Mixed structural views](mixed-structural-views.md)
+
 Package JSON and the builder support package scopes and nested Class
 children. The measured frame keeps its heading above its contents and routes
 dependencies both within scopes and across their borders.

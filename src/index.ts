@@ -2,6 +2,7 @@ export { describeLayoutTrace, type LayoutTrace, type LayoutTracePass, type Layou
 export { checkGraphviz, graphvizProcessIdentity, GraphvizProcessError, type GraphvizProcessOptions } from './render/graphviz-process.js';
 export { checkSmetana, smetanaIdentity, SmetanaError, type SmetanaOptions } from './render/smetana-runtime.js';
 export { graphLayoutEngines, bundledGraphLayoutEngines, type GraphLayoutEngine } from './layout-engines.js';
+export { mixedClassifierKinds, mixedStateKinds, mixedViewNotation } from './mixed-views.js';
 export { classifierNotations, classifierNotationDefinitions, classifierViewNotation, type ClassifierNotation } from './classifier-notations.js';
 export { classifierSymbols, nodeNotations, nodeNotation, type ClassifierSymbol, type NodeNotation } from './classifier-symbols.js';
 export * from './model.js';

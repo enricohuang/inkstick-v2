@@ -144,6 +144,10 @@ Use `class Carrier extends Shipment implements Traceable` to author
 Generalization and Realization alongside Class members.
 [Classifier inheritance clauses](classifier-clauses.md)
 
+Canonical Class and Object sheets accept `mixedView: true` for shared
+structural contours and flat State symbols.
+[Mixed structural views](mixed-structural-views.md)
+
 Add `<<Tracked>><<Custody record>>` after a classifier name or alias to
 display two stereotype labels in that order. One ordinary label uses `stereotype`
 in the model, and multiple labels use `stereotypes`. The node keeps its ID
