@@ -115,11 +115,33 @@ const literalDotColonNames = structuralNamePatterns(String.raw`${declarationName
 const quotedElement = new RegExp(`^${declarationStart}(${declarationKeywords})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
 const descriptionOpening = /^(?:node|usecase\/?|actor\/?|rectangle)\s|^(?:\[|\(|:[^:])/i;
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
+const qualifiedMemberStatement = new RegExp(String.raw`^(${qualifiedNamespaceEndpoint})\s+:\s*(\S.*)$`, 'du');
 const stateDescriptionCommand = /^(hide|show)\s+empty\s+description\b/i;
 // A simple color can touch the caption colon. Fix the semicolon
 // token's end before reading the caption so its property colons
 // cannot turn into caption delimiters during regex backtracking.
-const relationshipTail = String.raw`(?:\s+(?=(?<paint>#(?:(?:line|text|back|header):\S*|[a-zA-Z0-9]+(?=[:\s]|$)|\S*)))\k<paint>)?(?:\s*:\s*(?<label>.*)|(?<=:)\s+.*)?$`;
+const relationshipPaintTail = String.raw`(?=(?<paint>#(?:(?:line|text|back|header):\S*|[a-zA-Z0-9]+(?=[:\s]|$)|\S*)))\k<paint>`;
+const relationshipCaptionTail = String.raw`(?:\s*:\s*(?<label>.*)|(?<=:)\s+.*)?$`;
+const relationshipTail = String.raw`(?:\s+${relationshipPaintTail})?${relationshipCaptionTail}`;
+
+const compactDottedSource = String.raw`${relationshipName}(?:\.${identifier})*`;
+const compactDottedTarget = String.raw`${identifier}(?:\.${identifier})*`;
+// PlantUML Class “Relations between classes”. Without another shaft,
+// a complete dotted row splits at the last dot its source can own.
+// Whitespace can instead mark a dotted shaft before a qualified target.
+// A spaced member colon preserves the complete qualified receiver.
+// https://plantuml.com/class-diagram#relations-between-classes
+const compactDottedRelationship = new RegExp(
+  String.raw`^(?<left>${compactDottedSource})\s*(?<arrow>\.+)\s*(?<right>${compactDottedTarget})(?:\s*${relationshipPaintTail})?${relationshipCaptionTail}`, 'du',
+);
+const dashDottedPath = new RegExp(String.raw`^-${identifier}(?:\.-?${identifier})+$`, 'u');
+export function isCompleteDashDottedPath(value: string): boolean {
+  return value.startsWith('-') && !value.includes('-.') && dashDottedPath.test(value);
+}
+function compactDottedConnection(value: string): RegExpExecArray | null {
+  if (!value.includes('.') || qualifiedMemberStatement.test(value)) return null;
+  return compactDottedRelationship.exec(value);
+}
 const relationshipArrow = `(?:${plainClassArrow}|${qualifiedArrow})`;
 const relationship = new RegExp(`^(?<left>${endpoint})\\s+(?<arrow>${relationshipArrow})\\s+(?<right>${endpoint})${relationshipTail}`, 'd');
 const extendedEndpoint = `(?:${rowEndpoint}|${qualifiedNamespaceEndpoint}|${portSourceName}|${endpoint})`;
@@ -175,7 +197,7 @@ const markedQuotedRelationship = new RegExp(captionedRelationshipPattern(
 ), 'du');
 const markedName = /(?:^|\.)-[A-Za-z_]/;
 function leadingDashRelationship(value: string): RegExpExecArray | null {
-  if (!/-[A-Za-z_]/.test(value)) return null;
+  if (!/-[A-Za-z_]/.test(value) || value.includes('.-') && isCompleteDashDottedPath(value)) return null;
   const tokens = (value.includes('"') ? markedQuotedRelationship.exec(value) : null) ?? markedRelationship.exec(value);
   if (!tokens?.groups || /^\.+$/.test(tokens.groups.arrow!)) return null;
   const names = [tokens.groups.left!, tokens.groups.right!];
@@ -256,7 +278,8 @@ function structuralRelationship(
   if (hasQualifiers(qualified?.groups)) return qualified;
   const captioned = value.includes('"') ? captionedRelationship.exec(value) : null;
   if (captioned?.groups?.leftCaption || captioned?.groups?.rightCaption) return captioned;
-  return (extendedNames ? extendedRelationship.exec(value) : null) ?? leadingDashRelationship(value);
+  return (extendedNames ? extendedRelationship.exec(value) : null) ?? leadingDashRelationship(value) ??
+    (!stateSource && !configured ? compactDottedConnection(value) : null);
 }
 
 interface StructuralConnection {
@@ -709,7 +732,8 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
-    if (!precedingParticipant && leadingDashRelationship(value)) classArrow = true;
+    if (!precedingParticipant && (leadingDashRelationship(value) || compactDottedConnection(value) ||
+      qualifiedMemberStatement.test(value) || isCompleteDashDottedPath(value))) classArrow = true;
     const configuredSyntax = configured?.syntax;
     const qualification = configuredSyntax?.inStatement.test(value) || qualifiedNamespaceInStatement.test(value);
     const dotted = qualification ? structuralRelationship(value, true, configured)?.groups : undefined;
@@ -1525,7 +1549,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
     const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') || namedPackageScope && (qualifiedNamespaceInStatement.test(value) || syntax.inStatement.test(value)) || classRows && value.includes('::');
     let connection = readStructuralConnection(value, extendedNames, configuredNamespace, type === 'state');
-    if (!connection && classRows && !descriptionDiagram) {
+    // PlantUML Class “Changing arrows orientation” allows a direction
+    // prefix to touch the target. Try its full span before accepting a
+    // dotted shaft whose unspaced target can also look like a namespace.
+    // https://plantuml.com/class-diagram#5a6e75f1261e3d91
+    if (classRows && !descriptionDiagram && (!connection || /^\.+$/.test(connection.tokens.groups!.arrow!))) {
       const tokens = compactTerminalRelationship.exec(value);
       if (tokens) connection = { tokens };
     }
@@ -1562,7 +1590,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         });
       }
     }
-    const member = !connection && memberStatement.exec(value);
+    const qualifiedMember = !connection && classRows && namespaceSeparator === '.' && qualifiedMemberStatement.exec(value);
+    const member = !connection && (qualifiedMember || memberStatement.exec(value));
     const descriptionCommand = !connection && !member ? stateDescriptionCommand.exec(value) : undefined;
     if (descriptionCommand) {
       if (descriptionCommand[0].length !== value.length) return fail('Unexpected text after a State description command.',
@@ -2507,12 +2536,21 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     if (member) {
-      const index = addNode(member[1]!, location);
+      const name = member[1]!;
+      const id = qualifiedMember ? scopedReferenceId(name, name, location) : name;
+      if (id === undefined) return fail(`Unknown qualified member owner "${name}".`,
+        'Declare the Classifier in its Package scope before adding members.');
+      const index = addNode(id, location);
       if (nodes[index]!.objectNotation === 'json') return fail('JSON panels do not accept source description or member rows.',
         'Put the data in the JSON declaration, or attach a note to the whole node.');
       const result = addMember(index, member[2]!, { ...location, column: location.column + member.indices![2]![0] });
       if (result) return failMember(result);
       continue;
+    }
+
+    if (!connection && classRows && namespaceSeparator === '.' && isCompleteDashDottedPath(value)) {
+      const id = scopedReferenceId(value, value, location);
+      if (id !== undefined) continue;
     }
 
     if (connection) {
@@ -2660,7 +2698,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const left = leftVertex ? stateVertex(leftVertex) : leftWhole ? leftWhole.target.name
         : (leftHistory && quotedOwners.get(leftHistory)) ?? leftData ?? scopedStateEndpoint(leftName) ??
           scopedReferenceId(elementName(leftName), leftName, start);
-      if (terminalDirection && left && !leftWhole && !ids.has(left) && !portNames.has(left)) {
+      // Resolve a dotted association's written source before an inferred
+      // qualified target can allocate its namespace and leaf together.
+      const dottedClassLink = classRows && !descriptionDiagram && /^\.+$/.test(fields.arrow!);
+      if ((terminalDirection || dottedClassLink) && left && !leftWhole && !ids.has(left) && !portNames.has(left)) {
         const index = addNode(left, start);
         if (nodes[index]!.qualifiedName) sourceMap[`nodes.${index}.qualifiedName`] = start;
       }

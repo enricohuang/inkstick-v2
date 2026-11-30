@@ -13,7 +13,7 @@ import { classifierVisibility, type SourceMap, type TextCompilation } from './te
 import { isWorkflowListMarker, readWorkflowAction, readWorkflowListAction, workflowActionKind,
   type WorkflowActionSource } from './text-workflow-actions.js';
 import { isCompactSequenceMessage } from './text-sequence.js';
-import { isImplicitDashRelationship } from './text-structural.js';
+import { isCompleteDashDottedPath, isImplicitDashRelationship } from './text-structural.js';
 import { mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { readRepeatCondition, readWhileCondition, readWhileExit, repeatClose, repeatHead, whileClose, whileHead, type RepeatClosure } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
@@ -56,8 +56,7 @@ function selectsWorkflowList(value: string, structuralRelationship: boolean): bo
   if (!isWorkflowListMarker(value) || isCompactSequenceMessage(value)) return false;
   // A dash can also qualify classifier visibility or start a name.
   // The enclosing Activity reader still owns list rows after selection.
-  return !classifierVisibility(value) &&
-    !/^-\S+\.\S+$/.test(value) && !structuralRelationship;
+  return !classifierVisibility(value) && !structuralRelationship;
 }
 
 export function workflowFamily(lines: readonly string[]): WorkflowFamily | undefined {
@@ -84,7 +83,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     const annotation = activityPaintedArrow.test(value) || activityLinkPaint.test(value) || /^->\s*.*;$/.test(value);
     // A list-looking relationship at the beginning can be followed by
     // an unambiguous modern Activity token. The Activity then owns it.
-    const structuralRelationship = isImplicitDashRelationship(value);
+    const structuralRelationship = isImplicitDashRelationship(value) || isCompleteDashDottedPath(value);
     if (structuralRelationship && lines.some(row => {
       const statement = row.trim();
       return boundaryWord.test(statement) || workflowHeader.test(statement) || statement.startsWith(':') && statement.endsWith(';');

@@ -147,6 +147,7 @@ const exampleEntries = [
   ['source-classifier-clauses', 'source-classifier-clauses.ink'],
   ['source-classifier-visibility', 'source-classifier-visibility.ink'],
   ['source-leading-dash-names', 'source-leading-dash-names.ink'],
+  ['source-compact-dotted-relationships', 'source-compact-dotted-relationships.ink'],
   ['source-whole-clause-suppliers', 'source-whole-clause-suppliers.ink'],
   ['source-map-inheritance-clauses', 'source-map-inheritance-clauses.ink'],
   ['source-association-diamond', 'source-association-diamond.ink'],

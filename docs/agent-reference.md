@@ -490,6 +490,10 @@ record its visibility. For JSON and builders, use `node.visibility`.
 Use a leading dash as part of a compact Class name or alias by writing
 `class -Desk`. [Class names with leading dashes](source-leading-dash-names.md)
 
+Write `Parcel.Manifest` for a dashed association or
+`class Parcel.Manifest` for a qualified declaration.
+[Compact dotted Class relationships](source-compact-dotted-relationships.md)
+
 
 An `entity` brace body, a Class companion, or explicit `diagram class`
 selects the Entity classifier in text. A reopened Entity adds members to
