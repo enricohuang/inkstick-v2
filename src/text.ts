@@ -1,3 +1,4 @@
+import { layoutDirectiveOnly } from './text-layout-engine.js';
 import { definitionReceipt } from './text-definition-receipt.js';
 import { applySourceSvgOptions, readSourceSvgOptions } from './text-svg-options.js';
 import { rememberAuthoring } from './authoring-context.js';
@@ -224,8 +225,9 @@ function compileFamilyBody(
   const detection = pageFamily ? lines : outsidePageStyleBlocks(outsideDocumentAnnotations(lines));
   const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
   const workflow = pageFamily || explicitTiming ? undefined : workflowFamily(detection);
-  const family = pageFamily ?? (workflow || explicitTiming ? undefined : structuralFamily(detection));
-  const result = compileResourceCatalog(lines, { catalog, fonts, sprites: resources?.sprites }) ?? compileOpenIconicCatalog(lines) ?? compileEmojiCatalog(lines) ?? (family ? compileStructural(lines, family, Boolean(pageFamily), borderSettings)
+  const engineOnly = !workflow && !explicitTiming && layoutDirectiveOnly(detection);
+  const family = pageFamily ?? (workflow || explicitTiming ? undefined : structuralFamily(detection) ?? (engineOnly ? 'class' : undefined));
+  const result = compileResourceCatalog(lines, { catalog, fonts, sprites: resources?.sprites }) ?? compileOpenIconicCatalog(lines) ?? compileEmojiCatalog(lines) ?? (family ? compileStructural(lines, family, Boolean(pageFamily) || engineOnly, borderSettings)
     : workflow ? compileWorkflow(lines, workflow)
     : explicitTiming || timingFamily(detection) ? compileTiming(lines, runtime?.timeZone)
     : compileSequence(lines));

@@ -1,3 +1,4 @@
+import { TextLayoutEngine } from './text-layout-engine.js';
 import { flatSpacing, isGraphSpacing, TextGraphSpacing } from './text-graph-spacing.js';
 import { backgroundValue } from './text-colors.js';
 import { colorHex } from './colors.js';
@@ -199,6 +200,7 @@ export class TextPageStyles {
   error?: Diagnostic;
   private readonly border: TextPageBorder;
   private readonly graphSpacing = new TextGraphSpacing();
+  private readonly layoutEngine = new TextLayoutEngine();
   private readonly graphHeadPaint = new TextGraphHeadPaint((message, origin, hint) => this.warning(message, origin, hint));
   private readonly svg: SvgExportOptions = {};
   private readonly linkOptions: HyperlinkOptions = {};
@@ -295,6 +297,11 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
+    const engine = this.layoutEngine.read(statement, location);
+    if (engine !== undefined) {
+      if (engine !== true) this.error = withSourceContext(engine, this.lines);
+      return true;
+    }
     if (mediaStart.test(statement)) {
       this.error = {
         ...this.syntax('Unsupported wrapper "@media".', location, 'Place color media queries inside <style> and </style>.'),
@@ -999,8 +1006,11 @@ export class TextPageStyles {
   } {
     const border = this.border.finish();
     this.error = this.border.error;
-    const spacing = this.graphSpacing.finish(graphTypes.includes(type as typeof graphTypes[number]) &&
-      !(type === 'activity' && this.options.workflowMargin), this.lines, this.map, this.diagnostics);
+    const structural = graphTypes.includes(type as typeof graphTypes[number]) &&
+      !(type === 'activity' && this.options.workflowMargin);
+    const spacing = this.graphSpacing.finish(structural, this.lines, this.map, this.diagnostics);
+    const engine = this.layoutEngine.finish(structural, this.lines, this.map, this.diagnostics);
+    const layoutOptions = engine ? { ...spacing.options, engine } : spacing.options;
     this.error ??= spacing.error;
     if (type !== 'sequence' && this.participantUnderline) {
       this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
@@ -1050,7 +1060,7 @@ export class TextPageStyles {
       ...(Object.keys(this.linkOptions).length && { linkOptions: this.linkOptions }),
       ...(this.stereotypeDelimiters && { stereotypeDelimiters: this.stereotypeDelimiters }),
       ...(this.messageLabelSpan && { messageLabelSpan: this.messageLabelSpan }),
-      ...(spacing.options && { layoutOptions: spacing.options }),
+      ...(layoutOptions && { layoutOptions }),
     };
   }
 

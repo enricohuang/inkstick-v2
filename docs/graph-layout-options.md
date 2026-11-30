@@ -92,3 +92,17 @@ node examples/graphviz-behavioral-sheets.mjs activity excalidraw > lanes.svg
 ```
 
 [Runnable behavioral sheets](../examples/graphviz-behavioral-sheets.mjs)
+
+## Select a provider in compact source
+
+`!pragma layout vizjs` chooses bundled Graphviz. `!pragma layout elk`
+chooses ELK and takes precedence when both names occur. Sequence, Timing,
+and modern Activity keep their native source layout. The compiler retains
+the physical source location of the active selection, including includes.
+
+```sh
+node dist/cli.js validate examples/source-layout-engine.ink
+node dist/cli.js render examples/source-layout-engine.ink -o dispatch.svg
+```
+
+[Runnable source selection](../examples/source-layout-engine.ink) · [PlantUML layout engines](https://plantuml.com/layout-engines)
