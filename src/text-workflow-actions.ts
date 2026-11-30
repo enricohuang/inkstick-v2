@@ -1,0 +1,79 @@
+import { activityStereotypeShapes, type ActivityShape } from './activity-shapes.js';
+import type { SourceLocation } from './diagnostics.js';
+
+interface Modifier {
+  value: string;
+  location: SourceLocation;
+}
+
+export interface WorkflowActionSource {
+  text: string;
+  index: number;
+  stereotype?: Modifier;
+  colors?: Modifier[];
+  shape?: Modifier & { value: ActivityShape };
+}
+
+const names = new Set<string>(activityStereotypeShapes);
+const aliases = new Map<string, ActivityShape>([
+  ['objectsignal', 'object-signal'], ['acceptevent', 'accept-event'],
+  ['timeevent', 'time-event'], ['sendsignal', 'send-signal'],
+]);
+
+/**
+ * PlantUML Activity “SDL” and “UML Shape” put stereotypes after the
+ * terminating semicolon. Scan a complete suffix run before treating
+ * angle brackets as modifiers. An incomplete run is caption data.
+ * https://plantuml.com/activity-diagram-beta
+ */
+function ending(row: string, location: SourceLocation): { caption: string; modifiers: Modifier[] } | undefined {
+  const modifiers: Modifier[] = [];
+  let caption = row.trimEnd();
+  while (caption.endsWith('>>')) {
+    const open = caption.lastIndexOf('<<');
+    if (open < 0) break;
+    const raw = caption.slice(open + 2, -2);
+    const value = raw.trim();
+    if (!value || /[<>]/.test(value)) break;
+    modifiers.push({ value, location: { ...location, column: location.column + open + 2 + raw.length - raw.trimStart().length } });
+    caption = caption.slice(0, open).trimEnd();
+  }
+  return caption.endsWith(';') ? { caption: caption.slice(0, -1), modifiers: modifiers.reverse() } : undefined;
+}
+
+export function readWorkflowAction(
+  first: string, index: number, location: SourceLocation, lines: readonly string[],
+): WorkflowActionSource | undefined {
+  const body: string[] = [];
+  let row = first;
+  let rowLocation = location;
+  for (; index < lines.length; index++) {
+    const closed = ending(row, rowLocation);
+    if (closed) {
+      body.push(closed.caption);
+      const text = body.join('\n').trim().replace(/<<([^<>]+)>>/g, (_, value: string) => `«${value}»`);
+      const capture: WorkflowActionSource = { text, index };
+      for (const modifier of closed.modifiers) {
+        if (modifier.value.startsWith('#')) {
+          (capture.colors ??= []).push(modifier);
+          continue;
+        }
+        capture.stereotype ??= modifier;
+        const word = modifier.value.toLowerCase();
+        const name = aliases.get(word) ?? word;
+        if (!capture.shape && names.has(name)) capture.shape = { ...modifier, value: name as ActivityShape };
+      }
+      return capture;
+    }
+    body.push(row);
+    const next = lines[index + 1];
+    if (next === undefined || /^@enduml$/i.test(next.trim())) return;
+    row = next.trim();
+    rowLocation = { line: index + 2, column: next.length - next.trimStart().length + 1 };
+  }
+}
+
+export function workflowActionKind(type: 'activity' | 'flowchart', source: WorkflowActionSource) {
+  if (type === 'flowchart') return 'process';
+  return source.shape?.value === 'object' || source.shape?.value === 'object-signal' ? 'object-node' : 'action';
+}

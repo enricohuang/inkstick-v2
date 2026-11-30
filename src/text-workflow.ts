@@ -1,4 +1,5 @@
 import { colorHex } from './colors.js';
+import { PaintError, parseBackgroundPaint } from './paint.js';
 import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
 import { activityArrowGap, activityLinkPaint, activityPaintedArrow, readActivityArrowPaint, type ActivityArrowPaint } from './text-activity-arrow-paint.js';
 import { TextPageStyles, isPageStyleDirective } from './text-page-style.js';
@@ -7,8 +8,9 @@ import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing, isExportSizingDirective } from './text-export-size.js';
 import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { Direction, GraphInput, NodeKind } from './model.js';
+import type { Direction, GraphInput, NodeKind, ViewRule } from './model.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
+import { readWorkflowAction, workflowActionKind, type WorkflowActionSource } from './text-workflow-actions.js';
 import { mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { readRepeatCondition, readWhileCondition, readWhileExit, repeatClose, repeatHead, whileClose, whileHead, type RepeatClosure } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
@@ -86,6 +88,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   let tails: WorkflowTail[] = [];
   const frames: WorkflowFrame[] = [];
   const diagnostics: Diagnostic[] = [];
+  const stereotypeViews = new Map<string, ViewRule>();
   const positions = new WorkflowPositions(lines, sourceMap, diagnostics);
   const exitCaptions = new Map<string, InlineDisplay>();
   let pendingArrow: WorkflowArrow | undefined;
@@ -185,10 +188,57 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     leaveLoop(loop, decision, location, data?.exit?.value, data?.exit ? at(data.exit.offset) : location);
   };
 
-  const actionBody = (first: string, index: number) => {
-    const body = [first];
-    while (!body.at(-1)!.endsWith(';') && index + 1 < lines.length) body.push(lines[++index]!.trim());
-    return body.at(-1)!.endsWith(';') ? { text: body.join('\n').slice(0, -1).trim(), index } : undefined;
+  const setAction = (index: number, action: WorkflowActionSource, location: SourceLocation) => {
+    const node = nodes[index]!;
+    const path = `nodes.${index}`;
+    node.kind = workflowActionKind(type, action);
+    node.label = action.text;
+    delete node.activityShape;
+    delete node.actionType;
+    delete node.objectNodeNotation;
+    delete node.stereotype;
+    delete node.style;
+    sourceMap[path + '.kind'] = action.shape?.location ?? location;
+    if (action.stereotype) {
+      node.stereotype = action.stereotype.value;
+      sourceMap[path + '.stereotype'] = action.stereotype.location;
+      stereotypeViews.set(node.id, { action: 'hide', area: 'stereotype', selector: { kind: 'id', value: node.id } });
+    }
+    for (const color of action.colors ?? []) {
+      try {
+        const background = parseBackgroundPaint(color.value);
+        if (!background) throw new PaintError(`Background color "${color.value.slice(0, 80)}" is not implemented.`, 0, true);
+        node.style = { background };
+        sourceMap[path + '.style'] = color.location;
+      } catch (error) {
+        if (!(error instanceof PaintError)) throw error;
+        diagnostics.push(withSourceContext({
+          severity: 'error', code: error.unsupported ? 'text-unsupported' : 'text-syntax', path: path + '.style',
+          message: error.message, location: { ...color.location, column: color.location.column + error.offset },
+          hint: 'Use a CSS color name, hex shorthand, or a two-stop gradient such as #red/blue.',
+        }, lines));
+      }
+    }
+    const shape = action.shape?.value;
+    if (!shape) return;
+    const at = action.shape!.location;
+    if (node.kind === 'object-node') {
+      if (shape === 'object-signal') {
+        node.objectNodeNotation = 'signal';
+        sourceMap[path + '.objectNodeNotation'] = at;
+      }
+    } else if (type === 'activity' && (shape === 'send-signal' || shape === 'accept-event' || shape === 'time-event')) {
+      node.actionType = shape === 'time-event' ? 'accept-time-event' : shape;
+      sourceMap[path + '.actionType'] = at;
+    } else {
+      node.activityShape = shape;
+      sourceMap[path + '.activityShape'] = at;
+    }
+  };
+  const appendAction = (action: WorkflowActionSource, location: SourceLocation) => {
+    const id = append(workflowActionKind(type, action), action.text, location);
+    setAction(nodes.length - 1, action, location);
+    return id;
   };
 
   for (let index = 0; index < lines.length; index++) {
@@ -335,10 +385,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     if (repeatStart) {
       let entry: string;
       if (repeatStart[0].endsWith(':')) {
-        const action = actionBody(value.slice(repeatStart[0].length), index);
+        const action = readWorkflowAction(value.slice(repeatStart[0].length), index, { ...location, column: location.column + repeatStart[0].length }, lines);
         if (!action) return fail('Unclosed repeat entry action.', 'End the action with a semicolon.', { expected: [';'] });
         index = action.index;
-        entry = append(type === 'activity' ? 'action' : 'process', action.text, location);
+        entry = appendAction(action, location);
       } else entry = append(mergeKind, '', location);
       frames.push({ kind: 'repeat', entry, location, breaks: [] });
       continue;
@@ -349,7 +399,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       if (!frame || frame.kind === 'if')
         return fail('backward must be directly inside a while or repeat loop.',
           'Put the return action inside its loop, outside a conditional arm.');
-      const action = actionBody(value.slice(backward[0].length), index);
+      const action = readWorkflowAction(value.slice(backward[0].length), index, { ...location, column: location.column + backward[0].length }, lines);
       if (!action) return fail('Unclosed backward action.', 'End the action with a semicolon.', { expected: [';'] });
       index = action.index;
       // PlantUML Activity “Repeat loop with repeat action and backward
@@ -360,17 +410,20 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       if (frame.returnAction) {
         const nodeIndex = nodes.findIndex(node => node.id === frame.returnAction);
         const nodePath = `nodes.${nodeIndex}`;
-        nodes[nodeIndex]!.label = action.text;
         for (const key of Object.keys(sourceMap)) {
           if (key === nodePath || key.startsWith(nodePath + '.')) delete sourceMap[key];
         }
         sourceMap[nodePath] = location;
+        setAction(nodeIndex, action, location);
         diagnostics.push(withSourceContext({
           severity: 'warning', code: 'text-backward-replaced', path: nodePath, location,
           message: 'The later backward declaration replaces the return action and retains its identity.',
           hint: 'Use one backward action per loop and a multiline caption for several steps.',
         }, lines));
-      } else frame.returnAction = createNode(type === 'activity' ? 'action' : 'process', action.text, location);
+      } else {
+        frame.returnAction = createNode(workflowActionKind(type, action), action.text, location);
+        setAction(nodes.length - 1, action, location);
+      }
       tails = positions.bindReturn(frame.returnAction, tails);
       continue;
     }
@@ -412,10 +465,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       // PlantUML Activity guide, “Simple action”. An action can continue
       // through physical lines until its semicolon. Join the display text
       // and connect it to the most recent live workflow node.
-      const action = actionBody(value.slice(1), index);
+      const action = readWorkflowAction(value.slice(1), index, { ...location, column: location.column + 1 }, lines);
       if (!action) return fail('Unclosed action.', 'End the action with a semicolon.', { expected: [';'] });
       index = action.index;
-      append(type === 'activity' ? 'action' : 'process', action.text, location);
+      appendAction(action, location);
       continue;
     }
     const colored = activityPaintedArrow.exec(value);
@@ -459,6 +512,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       pendingArrow = { label, paint, location };
       continue;
     }
+    if (value.startsWith('<<') && value.endsWith('>>'))
+      return fail('An activity modifier requires an action on the same line.', 'Put the modifier after the action semicolon.');
     if (/^(?:if|else|endif|repeat|while|fork|split|partition)\b/i.test(value)) {
       return fail('This workflow statement is outside the supported compact subset.', 'Use diagram JSON to author control-flow branches.', { code: 'text-unsupported' });
     }
@@ -488,6 +543,14 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     sourceMap[`edges.${edges.length - 1}.id`] = location;
     return edge;
   });
+  // A source suffix can create an ObjectNode, including in a replaced
+  // return slot. Classify incidence after all forward jumps and node
+  // identities are resolved. UML 2.5.1 §§15.2.3.3 and 15.4.4.1.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  if (type === 'activity') {
+    const objects = new Set(nodes.filter(node => node.kind === 'object-node').map(node => node.id));
+    for (const edge of edges) if (edge.kind === 'control-flow' && (objects.has(edge.from) || objects.has(edge.to))) edge.kind = 'object-flow';
+  }
   // A loop can end at the document boundary. Keep its explicit cue
   // as view data when no real edge or empty-position transfer consumed it.
   // PlantUML Activity, “While loop”, defines the closer's exit-caption form.
@@ -510,10 +573,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions);
   clearInlineGraphArrowGradients(edges, documentStyle.styleRules, sourceMap);
   diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);
-  if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
+  if (diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...flowView, ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
+    ok: true, input: { version: 1, type, nodes, edges, ...flowView, ...(stereotypeViews.size && { viewRules: [...stereotypeViews.values()] }), ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }

@@ -42,5 +42,18 @@ stencil displays its caption without a frame. Run
 `npm run examples -- workflow-stencil-palette` for a
 [workflow with several stencils and an icon](../examples/workflow-stencil-palette.json).
 
+## Compact action suffixes
+
+Put the stereotype after the terminating semicolon, including on a
+multiline action's final row. Activity uses `<<sendSignal>>`,
+`<<acceptEvent>>`, `<<timeEvent>>`, `<<object>>`, and
+`<<objectSignal>>` for typed shapes. Flowchart uses the same suffixes
+for presentation. The first recognized stencil wins, and a later
+literal color replaces an earlier background color. A two-stop background
+uses the shared gradient syntax, such as `<<#red/blue>>`.
+
+Run `npm run examples -- source-workflow-action-shapes` to render
+[a compact signal, ObjectNode, and time event](../examples/source-workflow-action-shapes.ink).
+
 [PlantUML Activity, SDL and UML shapes](https://plantuml.com/activity-diagram-beta) ·
 [OMG UML 2.5.1 §§15.4.4.1, 16.3.4.3, and 16.10.4](https://www.omg.org/spec/UML/2.5.1/PDF)

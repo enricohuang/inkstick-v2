@@ -107,9 +107,10 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode): void {
     }
     const shape = activityViewShape(node.node);
     if (shape && (shape !== 'object' || node.node.activityShape)) drawActivityGlyph(canvas, node, shape);
-    else if (kind === 'process' || kind === 'object-node') canvas.rectangle(x, y, width, height, id);
-    else if (kind === 'terminator' || kind === 'action') canvas.roundedRectangle(x, y, width, height, cornerRadius(node), id);
-    else canvas.outline(corners(node), id);
+    else if (kind === 'process' || kind === 'object-node') canvas.rectangle(x, y, width, height, id, false, node.node.style);
+    else if (kind === 'terminator' || kind === 'action')
+      canvas.roundedRectangle(x, y, width, height, cornerRadius(node), id, node.node.style, true);
+    else canvas.outline(corners(node), id, false, node.node.style);
     const top = shape === 'time-event' ? y + 5 : y + (height - node.header.length * LINE_HEIGHT) / 2;
     node.header.forEach(({ text }, index) => canvas.text(text, x + width / 2, top + index * LINE_HEIGHT, inside(node.node) ? 15 : undefined));
   }, node.node.link, node);
