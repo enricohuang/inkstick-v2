@@ -1,6 +1,6 @@
 import { colorHex } from './colors.js';
 import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
-import { activityArrowGap, activityLinkPaint, activityPaintedArrow, readActivityArrowPaint } from './text-activity-arrow-paint.js';
+import { activityArrowGap, activityLinkPaint, activityPaintedArrow, readActivityArrowPaint, type ActivityArrowPaint } from './text-activity-arrow-paint.js';
 import { TextPageStyles, isPageStyleDirective } from './text-page-style.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
@@ -158,7 +158,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     leaveLoop(loop, loop.entry, location, label, labelLocation);
   };
 
-  const closeRepeat = (loop: WorkflowLoop, location: SourceLocation, data?: RepeatClosure) => {
+  const closeRepeat = (loop: WorkflowLoop, location: SourceLocation, data?: RepeatClosure, paint?: ActivityArrowPaint) => {
     const at = (offset: number) => ({ ...location, column: location.column + offset });
     const condition = data ? readInlineDisplay(data.condition.value, at(data.condition.offset)) : undefined;
     const decision = append('decision', condition?.text ?? '', location, false, true);
@@ -167,7 +167,9 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     const caption = data?.caption ? readInlineDisplay(data.caption.value, at(data.caption.offset)) : undefined;
     const returning = branchTail(decision, 'true', passing?.location ?? location, passing?.text);
     const edgeIndex = edges.length;
-    appendEdge(returning, loop.entry, location, caption && { label: caption.text, location: caption.location });
+    const arrow = caption || paint ? { label: caption?.text, paint, location: caption?.location ?? location } : undefined;
+    appendEdge(returning, loop.entry, location, arrow);
+    if (data?.paint) sourceMap[`edges.${edgeIndex}.style`] = at(data.paint.offset);
     if (caption) mapInlineDisplayOrigins(sourceMap, `edges.${edgeIndex}.label`, caption);
     if (passing) mapInlineDisplayOrigins(sourceMap, `edges.${edgeIndex}.guard`, passing);
     leaveLoop(loop, decision, location, data?.exit?.value, data?.exit ? at(data.exit.offset) : location);
@@ -310,8 +312,13 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       const read = readRepeatCondition(value, repeatEnd[0].length);
       if ('message' in read) return fail(read.message, read.hint,
         { expected: read.expected, location: { ...location, column: location.column + read.offset } });
+      const paintAt = read.paint && { ...location, column: location.column + read.paint.offset };
+      const paint = read.paint && paintAt ? readActivityArrowPaint(read.paint.value, paintAt, true) : undefined;
+      if (paint && 'code' in paint)
+        return fail(paint.message, paint.hint, { code: paint.code,
+          location: { ...paintAt!, column: paintAt!.column + paint.offset } });
       frames.pop();
-      closeRepeat(frame, location, read);
+      closeRepeat(frame, location, read, paint);
       continue;
     }
     const repeatStart = repeatHead.exec(value);

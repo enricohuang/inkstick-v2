@@ -35,6 +35,15 @@ separate field from the return guard. `break` leaves the nearest loop.
 Run `npm run examples -- source-repeat-review` for a
 [repeat loop with a named entry action and separate return and exit captions](../examples/source-repeat-review.ink).
 
+Use `-[OPTIONS]-> caption` on the repeat closer to paint the return.
+Combine options with commas and separate parallel shafts with semicolons.
+Keep the options contiguous inside the brackets.
+Colors, `dashed`, `dotted`, `bold`, and `hidden` use the shared
+[parallel arrow](parallel-arrows.md) model. A separate arrow annotation
+on the next line applies to the exit. Run
+`npm run examples -- source-painted-repeat-return` for
+[a parallel repeat return and a separate exit annotation](../examples/source-painted-repeat-return.ink).
+
 ## Unconnected decision captions
 
 An explicit `endwhile (exit)` caption stays visible when the diagram

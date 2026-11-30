@@ -95,6 +95,7 @@ export interface RepeatClosure {
   passing?: ControlCaption;
   exit?: ControlCaption;
   caption?: { value: string; offset: number };
+  paint?: { value: string; offset: number };
 }
 
 /** PlantUML Activity, “Repeat loop”, owns the inline caption on the
@@ -113,6 +114,19 @@ export function readRepeatCondition(text: string, prefix: number): RepeatClosure
     if ('message' in caption) return caption;
     read[field] = caption;
     next = afterSpace(text, caption.end);
+  }
+  // A repeat suffix owns its complete arrow. Standalone Activity arrows
+  // also have a literal list interpretation and use a separate fallback.
+  if (text.startsWith('-[', next)) {
+    const end = text.indexOf(']', next + 2);
+    if (end < 0 || !text.startsWith(']->', end)) return {
+      message: 'Expected a complete repeat arrow head.',
+      hint: 'Write -[OPTIONS]-> with no space at either bracket.', offset: next,
+    };
+    read.paint = { value: text.slice(next + 2, end), offset: next + 2 };
+    next = afterSpace(text, end + 3);
+    read.caption = { value: text.slice(next), offset: next };
+    return read;
   }
   if (text.startsWith('->', next)) {
     const offset = afterSpace(text, next + 2);

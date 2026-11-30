@@ -1214,6 +1214,7 @@ Names are unquoted and case sensitive.
 Use `outgoingLabel` on a decision for a caption without a target.
 Use `repeat` and `repeat while (condition) is (return) not (exit)`
 for a loop tested after its body.
+Use `-[OPTIONS]-> caption` on the repeat closer to paint its return.
 
 ## Interaction Overview
 

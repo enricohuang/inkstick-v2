@@ -19,6 +19,7 @@ const exampleEntries = [
   ['source-while-review', 'source-while-review.ink'],
   ['source-while-exit-caption', 'source-while-exit-caption.ink'],
   ['source-repeat-review', 'source-repeat-review.ink'],
+  ['source-painted-repeat-return', 'source-painted-repeat-return.ink'],
   ['workflow-outgoing-label', 'workflow-outgoing-label.json'],
   ['activity-colored-arrows', 'activity-colored-arrows.ink'],
   ['activity-text', 'activity.ink'],

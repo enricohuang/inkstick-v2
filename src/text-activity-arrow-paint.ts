@@ -19,9 +19,13 @@ const optionName = /^(?:#[a-z0-9]+|dashed|dotted|bold|hidden|plain|thickness=-?\
  * tokens leave the complete bracketed expression as literal action
  * text. Recognized color and width tokens retain their diagnostics.
  * https://plantuml.com/activity-diagram-beta */
-export function readActivityArrowPaint(body: string, start: SourceLocation): ActivityArrowPaint | ReadIssue | undefined {
+export function readActivityArrowPaint(body: string, start: SourceLocation, strict = false): ActivityArrowPaint | ReadIssue | undefined {
+  const space = strict ? body.search(/\s/) : -1;
+  if (space >= 0) return { code: 'text-syntax', offset: space,
+    message: 'Spaces select a literal activity action instead of styled arrow options.',
+    hint: 'Omit spaces inside the repeat arrow brackets.' };
   const shafts = body.split(';').map(layer => layer.split(','));
-  if (shafts.some(layer => layer.some(token => !optionName.test(token)))) return;
+  if (!strict && shafts.some(layer => layer.some(token => !optionName.test(token)))) return;
   if (shafts.length > 32) return { code: 'text-syntax', offset: 0,
     message: 'Parallel arrows exceed the 32-shaft limit.', hint: 'Use at most 32 shafts for one relationship.' };
   const origins: ActivityArrowPaint['origins'] = {};
@@ -33,6 +37,9 @@ export function readActivityArrowPaint(body: string, start: SourceLocation): Act
     for (const raw of layer) {
       const token = raw.toLowerCase();
       const at = { ...start, column: start.column + offset };
+      if (!optionName.test(raw)) return { code: 'text-syntax', offset,
+        message: raw ? `Unknown repeat arrow option "${raw}".` : 'An arrow style option cannot be empty.',
+        hint: 'Use a color, dashed, dotted, bold, or hidden. Separate shafts with semicolons.' };
       if (token === 'plain') return { code: 'text-syntax', offset,
         message: 'Modern activity arrows do not accept plain.',
         hint: 'Use an undecorated -> arrow, or canonical style.line="solid".' };
