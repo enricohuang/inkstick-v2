@@ -873,7 +873,7 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
   const add = (code: string, path: string, message: string, hint?: string, severity: Diagnostic['severity'] = 'error') => {
     diagnostics.push({ severity, code, path, message, ...(hint && { hint }) });
   };
-  if (diagram.emptyView && (diagram.participants.length || diagram.events.length || diagram.numbering))
+  if (diagram.emptyView && (diagram.participants.length || diagram.events.length || diagram.numbering || diagram.boxes?.length))
     add('empty-view-content', 'emptyView', 'An empty sequence view cannot contain participants, events, boxes or numbering.',
       'Remove emptyView when adding interaction content.');
   if (!diagram.participants.length && !diagram.emptyView && !diagram.mainframe &&
@@ -892,6 +892,23 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
   const check = (id: string, path: string) => {
     if (!ids.has(id)) add('unknown-participant', path, `Unknown participant "${id}".`);
   };
+  const boxes = diagram.boxes ?? [];
+  const memberships: Set<string>[] = [];
+  for (const [index, box] of boxes.entries()) {
+    const path = `boxes.${index}`;
+    for (const [member, id] of box.participants.entries()) check(id, `${path}.participants.${member}`);
+    const members = new Set(box.participants);
+    if (members.size !== box.participants.length)
+      add('sequence-box-participants', path + '.participants', 'A participant box cannot repeat participants.');
+    // Two occupied scopes may be disjoint or nested. Treat equal
+    // membership as valid so authored array order can break a tie.
+    for (const [prior, other] of memberships.entries()) {
+      const common = box.participants.filter(id => other.has(id)).length;
+      if (common && common < Math.min(box.participants.length, boxes[prior]!.participants.length))
+        add('sequence-box-overlap', path, `Participant boxes ${prior} and ${index} overlap without containment.`);
+    }
+    memberships.push(members);
+  }
   const messages = new Set<string>();
   const active = new Map<string, number>();
   const lifetimes = resolveSequenceLifetimes(diagram);

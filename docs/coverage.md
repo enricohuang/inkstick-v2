@@ -29,6 +29,7 @@
 [Classifier shadows](classifier-corners.md#classifier-shadows) accept canonical and scoped Class/Object stylesheet distances, preserving the silhouettes and connector routes.
 [Caption inspection](caption-inspection.md) reads plain text from SDK layout rows and derived rich text content.
 [Spot style rules](spot-style-rules.md) select Class and Sequence marks by owner or displayed label.
+[Sequence box membership](sequence-boxes.md) adds validated visual scopes over existing participant IDs.
 
 [ZIP and JAR source libraries](archive-libraries.md) supply SDK module resolvers.
 Compact source can reuse [explicit modules](preprocessing.md) across diagram

@@ -3480,6 +3480,33 @@
             "additionalProperties": false
           }
         },
+        "boxes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "participants": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                }
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "style": {
+                "$ref": "#/$defs/Style"
+              }
+            },
+            "required": [
+              "participants"
+            ],
+            "additionalProperties": false
+          }
+        },
         "events": {
           "type": "array",
           "items": {

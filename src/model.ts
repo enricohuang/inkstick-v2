@@ -1000,10 +1000,22 @@ export const SequenceNumberFormatOptionsSchema = z.strictObject({
 });
 export type SequenceNumberFormatOptions = z.infer<typeof SequenceNumberFormatOptionsSchema>;
 
+/** PlantUML Sequence “Participants encompass” groups displayed
+ * lifelines. The member references stay the lifeline IDs in the
+ * canonical Sequence model. See UML 2.5.1 §17.3.4.1, Lifeline.
+ * https://plantuml.com/sequence-diagram
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+const sequenceParticipantBox = z.strictObject({
+  participants: z.array(id).min(1),
+  label: text.optional(),
+  style: StyleSchema.optional(),
+});
+
 export const SequenceSchema = z.strictObject({
   ...common,
   type: z.literal('sequence'),
   participants: z.array(ParticipantSchema),
+  boxes: z.array(sequenceParticipantBox).optional(),
   events: z.array(SequenceEventSchema),
   messageLabelAlignment: MessageLabelAlignmentSchema.optional(),
   messageLabelSpan: z.enum(['participants', 'diagram']).optional(),
