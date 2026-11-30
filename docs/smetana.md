@@ -47,3 +47,16 @@ one measured packing call in seconds. Freshness receipts include the
 selected runtime, bridge and Java identities in their engine hash.
 
 [Runnable compact input](../examples/smetana-source.ink)
+
+## Configure the stdio server
+
+```sh
+node dist/mcp-cli.js --smetana-jar /tools/plantuml-mit.jar
+```
+
+Send the [compact source example](../examples/smetana-source.ink) as the
+`diagram` argument to `inkstick_render`. An application hosting the
+server can pass `{ smetana: { jar } }` to `createDiagramServer`. Startup
+uses the same environment fallback, Java path, and timeout as the CLI.
+The tool schema carries only the diagram, provider selection and
+ordinary presentation arguments.

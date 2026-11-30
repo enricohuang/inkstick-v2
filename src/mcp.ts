@@ -1,3 +1,4 @@
+import type { SmetanaOptions } from './render/smetana-runtime.js';
 import { getNativeProfileCapabilities } from './semantic/profile-capabilities.js';
 import { getNativeUmlAuthoringCapabilities } from './semantic/native-authoring.js';
 import { registerNativeAuthoringTool } from './semantic/native-authoring-tool.js';
@@ -253,7 +254,12 @@ function xmiToolError(error: unknown) {
   };
 }
 
-export function createDiagramServer(): McpServer {
+export interface DiagramServerOptions {
+  /** Runtime capability supplied once by the server host. */
+  smetana?: SmetanaOptions;
+}
+
+export function createDiagramServer({ smetana }: DiagramServerOptions = {}): McpServer {
   const server = new McpServer({ name: 'inkstick', version: packageVersion });
   server.registerTool('inkstick_notations', {
     description: 'List diagram types, notation, renderers and export formats.',
@@ -514,7 +520,7 @@ export function createDiagramServer(): McpServer {
       const source = prepared?.diagram ?? diagram;
       const sourceDiagnostics = prepared?.diagnostics ?? [];
       const authoredCollection = prepared?.collection === true || isDocumentSetInput(diagram) || document !== undefined;
-      const collectionOptions = { format, renderer, scale, metadata, htmlOverview, scxmlProfile, xmiDialect, document, page, pages, collisions };
+      const collectionOptions = { format, renderer, smetana, scale, metadata, htmlOverview, scxmlProfile, xmiDialect, document, page, pages, collisions };
       if (format === 'html' || isTextExportFormat(format) || authoredCollection || page !== undefined || pages !== 'auto')
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, authoredCollection, sourceDiagnostics, logs);
       if (format === 'scxml' || format === 'xmi') {
@@ -545,7 +551,7 @@ export function createDiagramServer(): McpServer {
       if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics);
       if (hasAutomaticVisualPages(result.diagram, format))
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, false, sourceDiagnostics, logs);
-      const image = await render(result.diagram, { renderer, metadata });
+      const image = await render(result.diagram, { renderer, metadata, smetana });
       const encoded = await encodeSvgExport(image.svg, format, scale);
       if ((format === 'map' || isPrintExportFormat(format)) && visualArtifactBytes(encoded) > maxMcpVisualBytes)
         throw new RangeError('MCP map and print resources are limited to 64 million bytes. Select a smaller page.');
@@ -621,7 +627,7 @@ export function createDiagramServer(): McpServer {
       const selected = plan.descriptors().next().value!;
       const model = plan.entry(selected.sourceDocument.id).diagram;
       const freshness = checkImageFreshness(carried, model, {
-        format, renderer, scale, page: selected.page, ...(collection && { document: selected.sourceDocument }),
+        format, renderer, smetana, scale, page: selected.page, ...(collection && { document: selected.sourceDocument }),
       });
       return jsonResult({ ok: true, ...freshness });
     } catch (error) {
