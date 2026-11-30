@@ -18,6 +18,7 @@ import { matchesNodeViewRule } from './view-selectors.js';
 import { finishGraphViews, readWholeElementView, selectsWholeElementView, structuralNamePath } from './text-element-views.js';
 import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
 import { lowerMemberCompartments, readMemberSeparator, type LocatedMemberSeparator } from './text-member-compartments.js';
+import { memberSelectorOwner, selectedMember } from './members.js';
 import {
   classArrowStart, classRelationship, descriptionRelationship, graphicalRelationship, isDescriptionArrow, lateTildeOffset, packageRelationship, plainClassArrow,
 } from './text-class-edges.js';
@@ -60,6 +61,8 @@ const rowOwner = String.raw`${identifier}(?:\.${identifier})*`;
 const rowKey = String.raw`[\p{L}\p{M}\p{N}_.-]+`;
 const rowEndpoint = `${rowOwner}::${rowKey}`;
 const dataEndpoint = new RegExp(`^(${rowOwner})::(${rowKey})$`, 'u');
+const quotedEndpoint = String.raw`"(?:[^"\\]|\\.)*"`;
+const quotedRowOwner = new RegExp(`^${rowOwner}$`, 'u');
 const rowLinkStart = new RegExp(String.raw`^(${rowOwner}|"(?:[^"\\]|\\.)*")::(${rowKey})?`, 'u');
 const rowLinkArrow = new RegExp(String.raw`\s(${plainClassArrow})\s`, 'u');
 const endpoint = `(?:${simpleEndpoint}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
@@ -91,6 +94,8 @@ function structuralNamePatterns(name: string) {
 }
 const ordinaryNames = structuralNamePatterns(identifier);
 const literalNames = structuralNamePatterns(String.raw`${identifier}(?:\.${identifier})*`);
+const literalColonNames = structuralNamePatterns(`${identifier}(?:::${identifier})*`);
+const literalDotColonNames = structuralNamePatterns(String.raw`${identifier}(?:(?:\.|::)${identifier})*`);
 const quotedElement = new RegExp(`^(abstract\\s+)?(${elementNames})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
 const descriptionOpening = /^(?:node|usecase\/?|actor\/?|rectangle)\s|^(?:\[|\(|:[^:])/i;
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
@@ -120,14 +125,17 @@ const captionedRelationshipPattern = (left: string, right: string) =>
   `(?<right>${right})${relationshipTail}`;
 const captionedRelationship = new RegExp(captionedRelationshipPattern(leftEndpoint, endpoint), 'd');
 const rowCaptionedRelationship = new RegExp(
-  captionedRelationshipPattern(`(?:${rowEndpoint}|${leftEndpoint})`, `(?:${rowEndpoint}|${endpoint})`), 'du',
+  captionedRelationshipPattern(`(?:${rowEndpoint}|${quotedEndpoint}|${leftEndpoint})`,
+    `(?:${rowEndpoint}|${quotedEndpoint}|${endpoint})`), 'du',
 );
-const qualifiedRelationship = new RegExp(
-  `^(?<left>${simpleEndpoint})\\s+(?:(?<leftQualifier>${qualifierCaptionPattern})\\s+)?` +
+const qualifiedRelationshipPattern = (end: string) =>
+  `^(?<left>${end})\\s+(?:(?<leftQualifier>${qualifierCaptionPattern})\\s+)?` +
   `(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${qualifiedArrow})\\s+` +
   `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?(?:(?<rightQualifier>${qualifierCaptionPattern})\\s+)?` +
-  `(?<right>${simpleEndpoint})${relationshipTail}`, 'id',
-);
+  `(?<right>${end})${relationshipTail}`;
+const qualifiedRelationship = new RegExp(qualifiedRelationshipPattern(simpleEndpoint), 'id');
+const qualifiedRowRelationship = new RegExp(
+  qualifiedRelationshipPattern(`(?:${rowEndpoint}|${quotedEndpoint}|${simpleEndpoint})`), 'idu');
 const possibleArrowOptions = new RegExp('^' + endpoint + '\\s+' + classArrowStart + '(\\[)', 'd');
 const malformedClassArrow = new RegExp('^' + endpoint + String.raw`\s+([-.*o#x+{}^<>|]+)(?=\s)`, 'd');
 const malformedInterfaceArrow = new RegExp('^' + endpoint + String.raw`\s+([-.~=0()<>|*o#x+{}^@]+)(?=\s)`, 'd');
@@ -160,11 +168,14 @@ function structuralRelationship(value: string, extendedNames = false, configured
   if (scoped?.groups && [scoped.groups.left!, scoped.groups.right!].some(end => configured!.syntax.token.test(end))) return scoped;
   const hasRowToken = extendedNames && value.includes('::');
   if (hasRowToken) {
+    const qualified = value.includes('[') ? qualifiedRowRelationship.exec(value) : null;
+    if (hasQualifiers(qualified?.groups)) return qualified;
     const rowLink = extendedRelationship.exec(value);
     if (rowLink?.groups && [rowLink.groups.left, rowLink.groups.right].some(name => dataEndpoint.test(name!))) return rowLink;
     if (value.includes('"')) {
       const captionedRow = rowCaptionedRelationship.exec(value);
-      if (captionedRow?.groups?.leftCaption || captionedRow?.groups?.rightCaption) return captionedRow;
+      if (captionedRow?.groups && (captionedRow.groups.leftCaption || captionedRow.groups.rightCaption ||
+        [captionedRow.groups.left, captionedRow.groups.right].some(name => name?.startsWith('"') && name.includes('::')))) return captionedRow;
     }
   }
   const plain = relationship.exec(value);
@@ -227,8 +238,10 @@ function elementLinkOpening(value: string): number | undefined {
     return sourceHyperlinkOpening(value);
 }
 
-function structuralDeclaration(value: string, linked = false, literalDots = false) {
-  const { bareElement, aliasedElement, reverseAliasedElement } = literalDots ? literalNames : ordinaryNames;
+function structuralDeclaration(value: string, linked = false, literalDots = false, literalColons = false) {
+  const { bareElement, aliasedElement, reverseAliasedElement } = literalColons
+    ? literalDots ? literalDotColonNames : literalColonNames
+    : literalDots ? literalNames : ordinaryNames;
   const named = matchDisplaySyntax(aliasedElement, value);
   const reverse = linked ? matchDisplaySyntax(reverseAliasedElement, value) : null;
   const quoted = linked && !named && !reverse ? matchDisplaySyntax(quotedElement, value) : null;
@@ -336,15 +349,17 @@ const oppositeDirection = { left: 'right', right: 'left', up: 'down', down: 'up'
 function restoreWrittenViewEnds(edge: DiagramEdge, key: string, map: SourceMap): void {
   [edge.from, edge.to] = [edge.to, edge.from];
   [map[key + '.from'], map[key + '.to']] = [map[key + '.to']!, map[key + '.from']!];
-  const rows = [edge.fromEntry, edge.toEntry];
-  const origins = [map[key + '.fromEntry'], map[key + '.toEntry']];
-  for (const [index, field] of (['toEntry', 'fromEntry'] as const).entries()) {
-    const originKey = key + '.' + field;
-    const row = rows[index], origin = origins[index];
-    if (row === undefined) delete edge[field];
-    else edge[field] = row;
-    if (origin === undefined) delete map[originKey];
-    else map[originKey] = origin;
+  for (const [from, to] of [['fromEntry', 'toEntry'], ['fromMember', 'toMember']] as const) {
+    const rows = [edge[from], edge[to]];
+    const origins = [map[key + '.' + from], map[key + '.' + to]];
+    for (const [index, field] of [to, from].entries()) {
+      const originKey = key + '.' + field;
+      const row = rows[index], origin = origins[index];
+      if (row === undefined) delete edge[field];
+      else edge[field] = row;
+      if (origin === undefined) delete map[originKey];
+      else map[originKey] = origin;
+    }
   }
   if (edge.labelDirection) edge.labelDirection = edge.labelDirection === 'source' ? 'target' : 'source';
   const { sourceQualifierLabel, targetQualifierLabel } = edge;
@@ -773,19 +788,28 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const declaredNodes = new Set<number>();
   const implicitDescriptionRoles = new Map<number, 'classifier' | 'unspecified'>();
   const classRows = type === 'class' || type === 'object';
-  const dataAttachments: { id: string; ownerAt: SourceLocation; at: SourceLocation; fragment: string }[] = [];
+  const dataAttachments: { id: string; ownerAt: SourceLocation }[] = [];
   const rowOwnerId = (name: string) => {
-    if (!name.includes('.')) return name;
+    if (!name.includes('.')) return localReference(currentOwner(), name);
     const node = nodes.find(candidate => sourcePath(candidate).join('.') === name);
     return node?.id ?? sourceNameId(name);
   };
-  const dataReference = (end: string) => {
-    const row = dataEndpoint.exec(end);
-    if (!row || namespaceSeparator !== '::') return row;
-    const owner = nodes[ids.get(rowOwnerId(row[1]!))!];
+  const rowReference = (end: string) => {
+    const quoted = end.startsWith('"');
+    const name = sourceIdentity(end);
+    const literal = namesAtScope(name);
+    if (literal !== undefined && declaredNodes.has(literal)) return;
+    const split = name.lastIndexOf('::');
+    const bare = !quoted && dataEndpoint.exec(name);
+    const ownerName = quoted ? name.slice(0, split) : bare ? bare[1] : undefined;
+    const fragment = quoted ? name.slice(split + 2) : bare ? bare[2] : undefined;
+    if (split < 1 || !ownerName || !fragment || !quotedRowOwner.test(ownerName)) return;
+    const row = { ownerName, fragment, offset: end.lastIndexOf('::') + 2 };
+    if (namespaceSeparator !== '::') return row;
+    const owner = nodes[ids.get(rowOwnerId(ownerName))!];
     // A known non-Package owner can use a row fragment. In the
     // doubled-colon dialect the reader reports that syntax collision.
-    return owner && owner.kind !== 'package' ? row : null;
+    return owner && owner.kind !== 'package' ? row : undefined;
   };
   const warnMissingMember = (fragment: string, at: SourceLocation) => {
     diagnostics.push(withSourceContext({
@@ -877,6 +901,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
   const localReference = (owner: string | undefined, name: string) =>
     scopedAliases.get(localNameKey(owner, name)) ?? sourceNames.get(name) ?? name;
+  const namesAtScope = (name: string) => ids.get(localReference(currentOwner(), name));
   const findScopedPath = (parts: readonly string[], owner: string | undefined): string | undefined => {
     for (const name of parts) {
       const id = localReference(owner, name);
@@ -1862,7 +1887,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const declaration = box === 'entity' && !sharedPeopleDescription ? undefined
       : structuralDeclaration(value, nativeClassNames || nativeObjectName || elementUrl !== undefined || visualStencil || box !== undefined ||
         classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration,
-        namespaceSeparator !== '.');
+        namespaceSeparator !== '.', classRows && namespaceSeparator !== '::');
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue && issue.hint !== undefined ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -1872,8 +1897,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     if (declaration) {
       const { label, labelColumn, nameColumn, tail, labels } = declaration;
-      const literalDot = namespaceSeparator !== '.' && declaration.id.includes('.');
-      const proposedId = declaration.quotedIdentity || literalDot ? sourceNameId(declaration.id) : declaration.id;
+      const literalName = namespaceSeparator !== '.' && declaration.id.includes('.') ||
+        classRows && namespaceSeparator !== '::' && declaration.id.includes('::');
+      const proposedId = declaration.quotedIdentity || literalName ? sourceNameId(declaration.id) : declaration.id;
       const id = scopedDeclarationId(proposedId, declaration.id);
       if (portNames.has(id)) return fail(`Element alias "${id}" conflicts with a port alias.`,
         'Use a distinct alias or an explicit qualified element name.', { location: { ...location, column: location.column + nameColumn } });
@@ -1941,14 +1967,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const packageAlias = !scopeKeyword && type === 'package' && kind === 'package' && !descriptionPackage &&
         label !== undefined && !declaration.quotedIdentity;
       const forward = prior !== undefined && implicitQualifiedEndpoints.has(prior);
-      const namedLeaf = literalDot || explicitPath && (!scopeKeyword || prior === undefined);
+      const namedLeaf = literalName || explicitPath && (!scopeKeyword || prior === undefined);
       const inferredCaption = namedLeaf && !forward ? declaration.id : undefined;
       const display = packageAlias ? id : label ?? inferredCaption;
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
       const identityColumn = explicitPath?.offset ?? nameColumn - (declaration.quotedIdentity ? 1 : 0);
-      if (id !== proposedId || literalDot) retainScopedName(index, declaration.id, { ...location, column: location.column + identityColumn });
+      if (id !== proposedId || literalName) retainScopedName(index, declaration.id, { ...location, column: location.column + identityColumn });
       const notationKey = `nodes.${index}.classifierNotation`;
       if (classifierNotation) {
         nodes[index]!.classifierNotation = classifierNotation;
@@ -1977,7 +2003,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       } else if (labelColumn !== undefined) {
         sourceMap[`nodes.${index}.label`] = {
           ...location, column: location.column + labelColumn -
-            (literalDot || explicitPath || classifierNotation || declaration.kind === 'interface' || type === 'class' && declaration.kind === 'package' ? 1 : 0),
+            (literalName || explicitPath || classifierNotation || declaration.kind === 'interface' || type === 'class' && declaration.kind === 'package' ? 1 : 0),
         };
       }
       if (explicitPath && (labelColumn === undefined || explicitPath.quoted) && display !== undefined) {
@@ -1985,7 +2011,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (scopeKeyword) sourceMap[`nodes.${index}.label`] ??= at;
         else sourceMap[`nodes.${index}.label`] = at;
       }
-      if (literalDot && labelColumn === undefined)
+      if (literalName && labelColumn === undefined)
         sourceMap[`nodes.${index}.label`] ??= { ...location, column: location.column + identityColumn };
       if (labelColumn !== undefined && declaration.rawLabel !== undefined && display === label) {
         // The token anchor can be on a quote or a namespace. Caption
@@ -1996,7 +2022,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         mapInlineDisplayOrigins(sourceMap, path, readInlineDisplay(`"${declaration.rawLabel}"`, at, true, 'name'));
         if (anchor) sourceMap[path] = anchor;
       }
-      if (declaration.quotedIdentity && id !== declaration.id && !explicitPath && !literalDot) {
+      if (declaration.quotedIdentity && id !== declaration.id && !explicitPath && !literalName) {
         const node = nodes[index]!;
         node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], declaration.id];
         sourceMap[`nodes.${index}.qualifiedName`] = { ...location, column: location.column + nameColumn };
@@ -2062,7 +2088,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (suffixPaint) for (const warning of suffixPaint.warnings)
         diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-relationship-paint-noop', path: '$', ...warning }, lines));
       const rightName = fields.right!;
-      const leftRow = dataReference(leftName), rightRow = dataReference(rightName);
+      const leftRow = rowReference(leftName), rightRow = rowReference(rightName);
       if (namespaceSeparator === '::' && (leftRow || rightRow)) {
         const offset = leftRow ? columns.left![0] : columns.right![0];
         return fail('Member and map row endpoints conflict with the doubled-colon namespace dialect.',
@@ -2070,8 +2096,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
             location: { ...location, column: location.column + offset },
           });
       }
-      const leftData = leftRow && rowOwnerId(leftRow[1]!);
-      const rightData = rightRow && rowOwnerId(rightRow[1]!);
+      const leftData = leftRow && rowOwnerId(leftRow.ownerName);
+      const rightData = rightRow && rowOwnerId(rightRow.ownerName);
       const qualified = hasQualifiers(fields);
       const qualifierAt = columns.leftQualifier?.[0] ?? columns.rightQualifier?.[0];
       if (qualified && type !== 'class' && type !== 'object') {
@@ -2156,25 +2182,29 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // written key using Alias::key. Keep the owner ID and row separate
       // so reversing the arrow carries the row to the semantic end.
       // https://plantuml.com/object-diagram#map-table-or-associative-array
-      const entryOrigins: { writtenLeft: boolean; key: string; at: SourceLocation }[] = [];
+      const receptionOrigins: { writtenLeft: boolean; kind: 'Entry' | 'Member'; key: string; at: SourceLocation }[] = [];
       for (const [row, id, point, writtenLeft] of [
         [leftRow, left, start, true], [rightRow, right, end, false],
       ] as const) {
         if (!row) continue;
         const owner = nodes[ids.get(id)!];
-        const fragment = row[2]!;
-        const at = { ...point, column: point.column + row[1]!.length + 2 };
+        const { fragment } = row;
+        const at = { ...point, column: point.column + row.offset };
         if (owner?.objectNotation === 'map') {
-          if (owner.mapEntries?.some(entry => entry.key === fragment)) entryOrigins.push({ writtenLeft, key: fragment, at });
+          if (owner.mapEntries?.some(entry => entry.key === fragment)) receptionOrigins.push({ writtenLeft, kind: 'Entry', key: fragment, at });
           else diagnostics.push(withSourceContext({
             severity: 'warning', code: 'text-notation-noop', path: '$', location: at,
             message: `Map key ${JSON.stringify(fragment)} is absent; this relationship attaches to the whole map.`,
           }, lines));
-        } else if (owner?.objectNotation !== 'json') {
-          dataAttachments.push({ id, ownerAt: point, at, fragment });
+        } else {
+          if (classRows) receptionOrigins.push({ writtenLeft, kind: 'Member', key: fragment, at });
+          if (owner?.objectNotation !== 'json') dataAttachments.push({ id, ownerAt: point });
         }
       }
-      for (const [id, name, point, vertex] of [[left, leftName, start, leftVertex], [right, rightName, end, rightVertex]] as const) {
+      for (const [id, name, point, vertex] of [
+        [left, leftRow?.ownerName ?? leftName, start, leftVertex],
+        [right, rightRow?.ownerName ?? rightName, end, rightVertex],
+      ] as const) {
         const bracketed = name.startsWith('[');
         if (portNames.has(id)) {
           if (bracketed) return fail('A port is an endpoint, not a classifier.',
@@ -2286,9 +2316,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         layout: explicitDirection ? { direction: explicitDirection }
           : { direction: qualified && left === right ? 'right' : direction, priority: 'normal', ...(length && { length }) },
       };
-      for (const { writtenLeft, key: entry, at } of entryOrigins) {
-        const field = writtenLeft === reverse ? 'toEntry' : 'fromEntry';
-        edge[field] = entry;
+      for (const { writtenLeft, kind, key: selector, at } of receptionOrigins) {
+        const field = `${writtenLeft === reverse ? 'to' : 'from'}${kind}` as const;
+        edge[field] = selector;
         sourceMap[`${key}.${field}`] = at;
       }
       for (const [field, end] of [['leftQualifier', reverse ? 'target' : 'source'], ['rightQualifier', reverse ? 'source' : 'target']] as const) {
@@ -2430,10 +2460,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       location: parent.location,
     }, lines));
   }
-  for (const { id, ownerAt, at, fragment } of dataAttachments) {
+  for (const { id, ownerAt } of dataAttachments) {
     if (nodes[ids.get(id)!]?.objectNotation === 'json') continue;
-    if (classRows) warnMissingMember(fragment, at);
-    else return { ok: false, diagnostics: [withSourceContext({
+    if (!classRows) return { ok: false, diagnostics: [withSourceContext({
       severity: 'error', code: 'text-syntax', path: '$', location: ownerAt,
       message: 'Data endpoint selection requires a JSON panel.',
       hint: 'Declare the panel with json or connect to the whole node ID.',
@@ -2705,6 +2734,21 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   pageStyles.finishSourceLinks();
   lowerMemberCompartments(nodes, memberSeparators, sourceMap);
+  // PlantUML Class, “Arrows from/to class members”. The relationship
+  // binds its owner and direction first. Check row selectors only after
+  // bodies and outside member statements have all arrived.
+  // https://plantuml.com/class-diagram
+  for (const [index, edge] of edges.entries()) for (const [end, field] of
+    [['from', 'fromMember'], ['to', 'toMember']] as const) {
+    const fragment = edge[field];
+    if (fragment === undefined) continue;
+    const owner = nodes[ids.get(edge[end])!];
+    if (owner && memberSelectorOwner(owner) && selectedMember(owner, fragment)) continue;
+    const path = `edges.${index}.${field}`;
+    warnMissingMember(fragment, sourceMap[path]!);
+    delete edge[field];
+    delete sourceMap[path];
+  }
   const headLimit = pageStyles.finishGraphHeadPaint(type, edges);
   if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
   let orderedNodes = type === 'state' ? orderStateNodes(nodes, stateDeclarations, sourceMap) : nodes;

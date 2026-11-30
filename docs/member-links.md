@@ -29,3 +29,17 @@ or `toEntry`.
 Run `npm run examples -- member-relationship-receptions` for the
 [JSON example](../examples/member-relationship-receptions.json).
 [PlantUML Class, “Arrows from/to class members”](https://plantuml.com/class-diagram).
+
+In compact source, use `Order::id --> Invoice::orderId`. Quote the
+complete endpoint when it contains a signature, as in
+`"Order::submit()" ..> "Invoice::record()"`. Use the source alias when
+a declaration has one. A declared name that literally contains
+`::` takes precedence over a row selection.
+
+Selectors resolve after classifier bodies and outside member statements.
+If none of the display rows match, compact source issues a warning at
+the selector and attaches to the whole owner. Use dot-qualified owner
+names for namespaces containing member relationships.
+
+Run `npm run examples -- source-member-links` for the
+[compact order and invoice example](../examples/source-member-links.ink).
