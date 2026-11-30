@@ -518,6 +518,13 @@ Unicode separators. Use `.` or `none` for `Owner::member` or
 Run `npm run examples -- source-configured-namespace-separators`.
 [Harbor dispatch](../examples/source-configured-namespace-separators.ink) · [PlantUML Namespaces](https://plantuml.com/class-diagram)
 
+Use `!pragma useIntermediatePackages false` to draw eligible
+package chains in a single frame. The final separator setting joins
+those captions. The namespaces and their qualified paths remain in
+the model. Set the pragma to `true` to draw nested frames.
+Run `npm run examples -- source-namespace-compaction-pragma`.
+[Harbor reading](../examples/source-namespace-compaction-pragma.ink) · [PlantUML Packages and Namespaces Enhancement](https://plantuml.com/class-diagram)
+
 Use `nodeStereotypes(node)` for selector names and
 `nodeStereotypeLabels(node, 'angle')` for printable captions.
 The latter honors each label's explicit delimiter choice.

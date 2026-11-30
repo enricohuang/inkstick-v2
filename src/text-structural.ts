@@ -43,6 +43,8 @@ import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMembe
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
 const namespacePrefix = /^namespace(?:\s+|$)/i;
+const namespaceLayoutPragma = /^!pragma\s+useIntermediatePackages(?:\s+(.*))?$/;
+const namespaceLayoutCommand = new RegExp(namespaceLayoutPragma.source, 'i');
 const classifierNamespacePrefix = /^(?:abstract\s+)?(?:class|interface|enum)\s+/i;
 const bracketName = '\\[([^\\[\\]]+)\\]';
 const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'id');
@@ -394,6 +396,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let packages = false;
   let packageScope = false;
   let namespaceScope = false;
+  let namespaceLayoutDirective = false;
   let component = false;
   let deployment = false;
   let useCase = false;
@@ -423,6 +426,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let sequenceContext: boolean | undefined;
   for (const raw of lines) {
     const value = raw.trim();
+    if (namespaceLayoutCommand.test(value)) {
+      namespaceLayoutDirective = true;
+      continue;
+    }
     if (body) {
       if (value === '}') body = false;
       continue;
@@ -636,7 +643,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     return flatBoxStencil ? 'deployment' : 'class';
   }
   if (packages) return 'package';
-  if (classArrow || interfaceOnly || circleDeclared) return 'class';
+  if (classArrow || interfaceOnly || circleDeclared || namespaceLayoutDirective) return 'class';
   if (!precedingParticipant && wholeView) return 'class';
   if (memberView && !precedingParticipant && !keywordActor && !participantStencil &&
       !entityParticipant && !lines.some(line => isSequenceConversationLine(line.trim()))) return 'class';
@@ -694,6 +701,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const referenceNamespaceOwners = new Set<number>();
   const implicitQualifiedEndpoints = new Set<number>();
   let namespaceSeparator: string | false = '.';
+  let namespaceLayout: GraphDiagram['namespaceLayout'];
+  let namespaceSeparatorAt: SourceLocation | undefined;
   let configuredNamespace: ConfiguredNamespaceConnection | undefined;
   const flatPackages: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
@@ -987,6 +996,26 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
+    // PlantUML Class, “Packages and Namespaces Enhancement”. The
+    // last valid pragma sets a drawing option for the whole document.
+    // This command can also appear between Class members.
+    // https://plantuml.com/class-diagram
+    const namespacePragma = namespaceLayoutPragma.exec(value);
+    if (!namespacePragma && namespaceLayoutCommand.test(value))
+      return fail('This preprocessing directive is not implemented.',
+        'Write !pragma useIntermediatePackages with this spelling.', { code: 'text-unsupported' });
+    if (namespacePragma) {
+      const selected = namespacePragma[1];
+      if (selected !== 'true' && selected !== 'false')
+        return fail('Expected true or false for useIntermediatePackages.',
+          'Write !pragma useIntermediatePackages false to join eligible package captions.', {
+            location: { ...location, column: location.column + value.length },
+          });
+      namespaceLayout = selected === 'true' ? 'nested' : 'compact';
+      sourceMap.namespaceLayout = location;
+      continue;
+    }
+
     if (body) {
       // Only a standalone closing brace ends a multiline member body. A
       // declaration-shaped row within it remains literal member data.
@@ -1009,6 +1038,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const at = { ...location, column: location.column + separator.offset };
       if ('issue' in separator) return fail(separator.issue, 'Write set separator . or set separator none.', { location: at });
       namespaceSeparator = separator.separator;
+      namespaceSeparatorAt = at;
       configuredNamespace = namespaceSeparator && namespaceSeparator !== '.' ? configuredNamespaceConnection(namespaceSeparator) : undefined;
       continue;
     }
@@ -2438,9 +2468,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
     }
   }
+  // The last separator captions the complete compact view. Earlier
+  // declarations keep the paths selected when their names were read.
+  const namespaceJoin = namespaceLayout === 'compact' && namespaceSeparator && namespaceSeparator !== '.'
+    ? namespaceSeparator : undefined;
+  if (namespaceJoin && namespaceSeparatorAt) sourceMap.namespaceDisplaySeparator = namespaceSeparatorAt;
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(umlVersion !== undefined && { umlVersion }),
+    ...(namespaceLayout && { namespaceLayout }),
+    ...(namespaceJoin && { namespaceDisplaySeparator: namespaceJoin }),
     ...(graphViews.rules.length && { viewRules: graphViews.rules }),
     ...(viewOptions && { viewOptions }),
     ...(type === 'state' && stateDescription && { stateDescription: stateDescription.mode }),
