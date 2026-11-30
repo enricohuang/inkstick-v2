@@ -472,6 +472,37 @@
                       }
                     ]
                   },
+                  "strokeGradient": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/LinearGradient"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "width": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "line": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "dashed",
+                      "dotted",
+                      "bold"
+                    ]
+                  },
+                  "dash": {
+                    "$ref": "#/$defs/DashPattern"
+                  },
+                  "roughness": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
                   "background": {
                     "$ref": "#/$defs/BackgroundPaint"
                   },

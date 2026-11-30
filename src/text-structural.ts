@@ -39,6 +39,7 @@ import { boxedClassifierKinds, containerKinds, isStateFrame, umlPortOwners } fro
 import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
 import { applyStateDisplayDeclarations, namedStateMarker, orderStateNodes, stateDisplayMarker, stateTransition,
   type StateDisplayDeclaration } from './text-state.js';
+import { applySourceStatePaint, statePaintTokens } from './text-state-paint.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { readMapBody, readMapHeader } from './text-object-maps.js';
@@ -293,7 +294,15 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
     offset: clauses.targets[0]!.clauseAt, message: 'This declaration cannot author an extends or implements clause.',
     hint: 'Use a classifier declaration or connect the intended elements with their explicit relationship.',
   } };
-  const suffix = metadata.text.slice(clauses.end);
+  const statePaint = kind === 'state' ? statePaintTokens(metadata.text, clauses.end) : undefined;
+  const suffixOffset = statePaint?.end ?? clauses.end;
+  let suffix = metadata.text.slice(suffixOffset);
+  let stateRow: { text: string; offset: number; colon: number } | undefined;
+  if (kind === 'state' && suffix.startsWith(':')) {
+    const text = value.slice(suffixOffset + 1).trimStart();
+    stateRow = { text, offset: value.length - text.length, colon: suffixOffset };
+    suffix = '';
+  }
   const unquotedAlias = linked && !named && !reverse && !quoted ? /^as\s+\S/.exec(suffix) : null;
   if (unquotedAlias) return { issue: {
     offset: value.length - suffix.length + unquotedAlias[0].length - 1,
@@ -301,6 +310,8 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
     hint: 'Quote either the display name or the name in the reverse alias form.',
   } };
   if (suffix && suffix[0] !== '{') {
+    if (statePaint) return { issue: { offset: suffixOffset, message: `Unexpected text "${suffix}".`,
+      hint: 'Keep one background and optional compact border before the State body.' } };
     if (labels?.groups.length || labels?.spot) return { issue: { offset: value.length - suffix.length, message: 'Unexpected text after the stereotype group.' } };
     return;
   }
@@ -315,7 +326,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label, rawLabel, labelColumn, labels, tags: metadata.tags, template, clauses: clauses.targets, ignoredDiamondPaint,
+    label, rawLabel, labelColumn, labels, tags: metadata.tags, template, clauses: clauses.targets, ignoredDiamondPaint, statePaint, stateRow,
   };
 }
 
@@ -2041,25 +2052,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const nativeClassNames = type === 'class' && ['class', 'interface', 'enum', 'datatype'].some(name => name === keyword);
     const nativeObjectName = classRows && keyword === 'object';
     const nativeStateName = (type === 'state' || mixed) && keyword === 'state';
-    const readDeclaration = (statement: string) => structuralDeclaration(statement,
-      nativeClassNames || nativeObjectName || nativeStateName || elementUrl !== undefined || visualStencil || box !== undefined ||
-      classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || diamondDeclaration,
-      namespaceSeparator !== '.', classRows && namespaceSeparator !== '::', namespaceSeparator);
-    let declaration = box === 'entity' && !sharedPeopleDescription && !mixed ? undefined : readDeclaration(value);
-    let stateRow: { text: string; column: number; colon: number } | undefined;
-    if (nativeStateName && (!declaration || declaration.issue)) {
-      // Reuse the declaration scanner so colons in a quoted alias or
-      // stereotype stay within that token. A valid prefix ends at the
-      // first single delimiter outside those tokens.
-      for (const { index: colon } of value.matchAll(/(?<!:):(?!:)/g)) {
-        const prefix = readDeclaration(value.slice(0, colon).trimEnd());
-        if (!prefix || prefix.issue || prefix.tail !== undefined) continue;
-        const text = value.slice(colon + 1).trimStart();
-        declaration = prefix;
-        stateRow = { text, column: location.column + value.length - text.length, colon };
-        break;
-      }
-    }
+    const declaration = box === 'entity' && !sharedPeopleDescription && !mixed ? undefined
+      : structuralDeclaration(value, nativeClassNames || nativeObjectName || nativeStateName ||
+        elementUrl !== undefined || visualStencil || box !== undefined || classifierNotation !== undefined ||
+        descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || diamondDeclaration,
+        namespaceSeparator !== '.', classRows && namespaceSeparator !== '::', namespaceSeparator);
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue && issue.hint !== undefined ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -2069,7 +2066,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       });
     }
     if (declaration) {
-      const { label, labelColumn, nameColumn, tail, labels, template } = declaration;
+      const { label, labelColumn, nameColumn, tail, labels, template, statePaint, stateRow } = declaration;
       const literalName = namespaceSeparator !== '.' && declaration.id.includes('.') ||
         classRows && namespaceSeparator !== '::' && declaration.id.includes('::');
       const proposedId = declaration.quotedIdentity || literalName ? sourceNameId(declaration.id) : declaration.id;
@@ -2188,7 +2185,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (stateRow) {
         if (marker) return fail('Unexpected description on a named State symbol.',
           'Put descriptions on ordinary State boxes.', { location: { ...location, column: location.column + stateRow.colon } });
-        if (stateRow.text) addMember(index, stateRow.text, { ...location, column: stateRow.column });
+        if (stateRow.text) addMember(index, stateRow.text, { ...location, column: location.column + stateRow.offset });
+      }
+      if (nativeStateName && !keepClass) {
+        const paintDiagnostics = applySourceStatePaint(nodes[index]!, index, statePaint, location, sourceMap, lines);
+        diagnostics.push(...paintDiagnostics);
+        if (paintDiagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics, sourceMap };
       }
       if (template) {
         const node = nodes[index]!;

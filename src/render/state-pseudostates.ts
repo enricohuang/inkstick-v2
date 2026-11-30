@@ -3,6 +3,7 @@ import type { DrawingSurface, Point } from './canvas.js';
 import type { PlacedNode } from './graph.js';
 import { moveOrthogonalEnd } from './orthogonal-ends.js';
 import { LINE_HEIGHT } from './text.js';
+import { drawStyledCaption } from './styled-caption.js';
 
 export const smallStateSymbols = new Set<DiagramNode['kind']>([
   'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate',
@@ -22,10 +23,17 @@ export function drawSmallStateSymbol(canvas: DrawingSurface, placed: PlacedNode)
   const center = centerOf(placed);
   if (node.kind !== 'terminate') {
     const diameter = 2 * radiusOf(node);
-    canvas.ellipse(center, diameter, diameter, node.id, node.kind === 'junction');
+    const paint = node.style && { fill: node.style.background, fillStyle: node.style.fill, outline: node.style };
+    canvas.ellipse(center, diameter, diameter, node.id, node.kind === 'junction', paint,
+      { x: center.x - diameter / 2, y: center.y - diameter / 2, width: diameter, height: diameter });
   }
   if (stateConnectionPoint(node)) {
-    placed.header.forEach(({ text }, index) => canvas.text(text, placed.x + placed.width / 2, placed.y + 38 + LINE_HEIGHT * index));
+    let rowY = placed.y + 38;
+    for (const row of placed.header) {
+      if (row.appearance) drawStyledCaption(canvas, row, placed.x, placed.x + placed.width, rowY, 'center', node.style?.background);
+      else canvas.text(row.text, placed.x + placed.width / 2, rowY);
+      rowY += row.height ?? LINE_HEIGHT;
+    }
   }
   if (node.kind === 'history' || node.kind === 'deep-history') {
     canvas.text(node.kind === 'history' ? 'H' : 'H*', center.x, center.y - LINE_HEIGHT / 2 + 3, 15);

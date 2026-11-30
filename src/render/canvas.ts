@@ -317,6 +317,7 @@ export class Canvas {
 
   roundedRectangle(
     x: number, y: number, width: number, height: number, radius: number, key: string, style?: FrameStyle,
+    nodeSurface = false,
   ): void {
     const right = x + width, bottom = y + height;
     const corner = `A ${radius} ${radius} 0 0 1`;
@@ -325,7 +326,9 @@ export class Canvas {
       `${corner} ${x} ${bottom - radius} V ${y + radius} ${corner} ${x + radius} ${y} Z`;
     const geometry = { type: 'rectangle', width, height, rounded: true } as const;
     if (style) {
-      this.styledPath(path, geometry, key, style, { x, y });
+      const paint = nodeSurface ? { background: this.fallbackNodePaint(), color: this.backend.ink, ...style,
+        width: style.width ?? (style.line === 'bold' ? 4 : undefined) } : style;
+      this.styledPath(path, geometry, key, paint, { x, y });
       return;
     }
     const paint = this.options(key, geometry, { fill: this.paint(this.fallbackNodePaint()), fillStyle: 'solid' });

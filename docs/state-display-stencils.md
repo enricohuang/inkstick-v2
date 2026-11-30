@@ -72,4 +72,21 @@ located warning if a marker requests a leaf outline.
 Run `npm run examples -- source-state-display-stencils` for the
 [compact dispatch example](../examples/source-state-display-stencils.ink).
 [PlantUML State, Point, Pin, Expansion and Conditional](https://plantuml.com/state-diagram) ·
-[OMG UML 2.5.1 §§14.2.4.2 and 14.2.4.6](https://www.omg.org/spec/UML/2.5.1/PDF)
+[OMG UML 2.5.1 §§14.2.3.4.1 and 14.2.4.6](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Color compact State symbols
+
+Write `#aliceblue` for a solid fill or `#pink-blue` for a
+two-stop gradient. An ordinary State also accepts a compact border,
+such as `##[dashed]navy`. With named properties, use
+`#back:aliceblue;line:navy;text:purple`.
+
+Boundary stencils use their standard outlines and accept the inline
+background. The compiler gives a located warning for an ignored
+boundary border or for inline paint on an SDL receive stencil.
+Set an explicit canonical `style` when a custom outline is needed.
+
+Run `npm run examples -- source-state-stencil-paints` for
+[painted intake and review](../examples/source-state-stencil-paints.ink).
+[PlantUML State, inline color and style](https://plantuml.com/state-diagram) ·
+[PlantUML Colors, gradients](https://plantuml.com/color)

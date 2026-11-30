@@ -43,8 +43,8 @@ function stencilOutline(placed: PlacedNode): Point[] {
   return outline;
 }
 
-/** PlantUML State “Conditional [choice]” and “Expansion input and
- * output”. Draw the outline and captions with the same text metrics
+/** PlantUML State “Conditional [choice]” and “Expansion”.
+ * Draw the outline and captions with the same text metrics
  * and seeded drawing surface used for the surrounding State view.
  * https://plantuml.com/state-diagram */
 export function drawStateStencil(canvas: DrawingSurface, placed: PlacedNode): void {
@@ -56,7 +56,7 @@ export function drawStateStencil(canvas: DrawingSurface, placed: PlacedNode): vo
   const key = node.id + ':stencil';
   const attrs = `data-node="${escapeXml(node.id)}" data-kind="state" data-state-symbol="${notation}"`;
   canvas.group(attrs, () => {
-    canvas.outline(stencilOutline(placed), key, false, style);
+    canvas.outline(stencilOutline(placed), key, false, style, { x, y, width, height });
     if (isExpansion(notation)) {
       for (let cell = 1; cell < 4; cell++) {
         const divider = x + width * cell / 4;

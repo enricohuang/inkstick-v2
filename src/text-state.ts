@@ -2,6 +2,7 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import type { DiagramEdge, DiagramNode } from './model.js';
 import { stateBoundaryOwner, stateSymbolDefinitions, stateSymbols, type StateSymbol } from './state-symbols.js';
 import type { ClassifierLabels } from './text-classifier-labels.js';
+import { clearStatePaint } from './text-state-paint.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 
 const symbolKinds = new Map<string, DiagramNode['kind']>([
@@ -49,7 +50,7 @@ export function applyStateDisplayDeclarations(
     const definition = stateSymbolDefinitions[symbol];
     // Ownership is settled after the last declaration. A later substate
     // makes this a composite regardless of the earlier display marker
-    // (UML 2.5.1 §14.2.4.2, State).
+    // (UML 2.5.1 §14.2.3.4.1, Kinds of States).
     // https://www.omg.org/spec/UML/2.5.1/PDF
     if (parents.has(node.id)) {
       results.push(withSourceContext({ severity: 'warning', code: 'text-state-symbol-noop', path: '$', location,
@@ -73,6 +74,24 @@ export function applyStateDisplayDeclarations(
     }
     delete node.container;
     delete map[path + '.container'];
+    // Native PlantUML 1.2026.8 applies the source background to pins,
+    // points and expansion strips. Their border and the SDL outline use
+    // stencil paint. Explicit canonical JSON styles remain available.
+    const noop = (message: string, hint: string) => results.push(withSourceContext({
+      severity: 'warning', code: 'text-state-symbol-noop', path: '$', location: map[path + '.style'] ?? location, message, hint,
+    }, lines));
+    if (symbol === 'sdl-receive' && (node.style || node.headerTextStyle)) {
+      noop('Inline paint has no native effect on the receive stencil.', 'Use canonical JSON paint for a custom receive view.');
+      clearStatePaint(node, path, map);
+    } else if (definition.boundary && node.style) {
+      const borderFields = ['color', 'strokeGradient', 'line'] as const;
+      if (borderFields.some(field => node.style![field] !== undefined)) noop(
+        'Inline border settings have no native effect on this boundary symbol.', 'Use canonical JSON to give the boundary symbol a custom border.');
+      for (const field of borderFields) {
+        delete node.style[field];
+        delete map[path + '.style.' + field];
+      }
+    }
   }
   return results;
 }

@@ -887,8 +887,13 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
   canvas.group(`data-node="${escapeXml(node.node.id)}" data-kind="${node.node.kind}"`, () => {
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.5 use rounded State outlines.
     const database = node.node.kind === 'database';
-    if (node.node.kind === 'state') canvas.roundedRectangle(node.x, node.y, node.width, node.height, 14, node.node.id);
-    else if (database) {
+    if (node.node.kind === 'state') {
+      const style = node.node.style;
+      const paint = style && (style.background !== undefined || style.color !== undefined || style.strokeGradient !== undefined ||
+        style.line !== undefined || style.fill !== undefined || style.width !== undefined || style.dash !== undefined || style.roughness !== undefined)
+        ? style : undefined;
+      canvas.roundedRectangle(node.x, node.y, node.width, node.height, 14, node.node.id, paint, true);
+    } else if (database) {
       const style = node.node.style;
       drawDatabase(canvas, node, style && { background: style.background, fill: style.fill });
     }
