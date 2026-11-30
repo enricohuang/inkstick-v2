@@ -7429,7 +7429,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 }
               },
               "required": [
@@ -7791,7 +7794,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 }
               },
               "required": [
@@ -8023,6 +8029,166 @@
                     "zigzag-line",
                     "none"
                   ]
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "selector",
+            "style"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "colorScheme": {
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ]
+            },
+            "selector": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "const": "node"
+                },
+                "cascade": {
+                  "type": "string",
+                  "enum": [
+                    "specificity",
+                    "source-order"
+                  ]
+                },
+                "diagram": {
+                  "type": "string",
+                  "enum": [
+                    "class",
+                    "object",
+                    "component",
+                    "composite-structure",
+                    "package",
+                    "deployment",
+                    "use-case",
+                    "profile",
+                    "activity",
+                    "state",
+                    "communication",
+                    "interaction-overview",
+                    "flowchart",
+                    "sequence",
+                    "timing"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "descriptionShape": {
+                  "type": "string",
+                  "enum": [
+                    "action",
+                    "actor",
+                    "actor-business",
+                    "agent",
+                    "artifact",
+                    "boundary",
+                    "card",
+                    "circle",
+                    "cloud",
+                    "collections",
+                    "component",
+                    "control",
+                    "database",
+                    "entity",
+                    "file",
+                    "folder",
+                    "frame",
+                    "hexagon",
+                    "interface",
+                    "label",
+                    "node",
+                    "package",
+                    "person",
+                    "process",
+                    "queue",
+                    "rectangle",
+                    "stack",
+                    "storage",
+                    "usecase",
+                    "usecase-business"
+                  ]
+                },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                },
+                "excludeIds": {
+                  "minItems": 1,
+                  "maxItems": 8000,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  }
+                },
+                "stereotype": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "styleClass": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "stereotypeCase": {
+                  "type": "string",
+                  "const": "insensitive"
+                },
+                "stereotypePriority": {
+                  "type": "string",
+                  "const": "first"
+                },
+                "notation": {
+                  "type": "string",
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "style": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "$ref": "#/$defs/TextStyle"
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
                 }
               },
               "additionalProperties": false
@@ -8050,7 +8216,6 @@
                 "target": {
                   "type": "string",
                   "enum": [
-                    "node",
                     "node-header",
                     "node-member",
                     "node-stereotype",
@@ -8166,7 +8331,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 }
               },
               "required": [
@@ -8315,7 +8483,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 }
               },
               "required": [
@@ -8677,7 +8848,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 },
                 "labelPlacement": {
                   "type": "string",
@@ -9206,7 +9380,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 }
               },
               "required": [
@@ -9568,7 +9745,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 }
               },
               "required": [
@@ -9711,7 +9891,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 }
               },
               "required": [
@@ -9857,7 +10040,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 }
               },
               "required": [
@@ -10004,7 +10190,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 }
               },
               "required": [
@@ -10147,7 +10336,10 @@
                 },
                 "notation": {
                   "type": "string",
-                  "const": "classifier-box"
+                  "enum": [
+                    "classifier-box",
+                    "object-map"
+                  ]
                 }
               },
               "required": [

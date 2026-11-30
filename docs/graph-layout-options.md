@@ -158,3 +158,14 @@ node examples/minimum-measured-width.mjs sequence excalidraw > arrival.svg
 ```
 
 [Runnable minimum width examples](../examples/minimum-measured-width.mjs)
+
+`skinparam minClassWidth 285` supplies a measured width to the supported
+source box and participant roles. A stereotype qualifier narrows its
+scope. The compiler reports normalized spellings and keeps the original
+source value location.
+
+```sh
+node dist/cli.js render examples/source-minimum-measured-width.ink -o depot.svg
+```
+
+[Runnable compact minimum width](../examples/source-minimum-measured-width.ink)

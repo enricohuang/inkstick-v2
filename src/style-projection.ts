@@ -12,7 +12,7 @@ import { resolveStyle, type StyleSubject } from './styles.js';
 function subjectFor(node: DiagramNode): Omit<StyleSubject, 'target'> {
   const notation = nodeNotation(node);
   const labels = nodeStereotypes(node);
-  return { id: node.id, kind: node.kind, notation: notation === 'classifier-box' ? notation : undefined,
+  return { id: node.id, kind: node.kind, notation: notation === 'classifier-box' || notation === 'object-map' ? notation : undefined,
     descriptionShape: descriptionShapeOf(node), stereotype: labels, stereotypeOrder: labels };
 }
 

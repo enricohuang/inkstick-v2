@@ -1,3 +1,4 @@
+import { flatMinimumWidth, readMinimumWidth, sourceMinimumWidthTargets } from './text-minimum-width.js';
 import { flatUniformWidth, TextUniformWidth } from './text-uniform-width.js';
 import { TextLayoutTrace } from './text-layout-trace.js';
 import { TextLayoutEngine } from './text-layout-engine.js';
@@ -176,7 +177,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
-  flatSpacing.test(statement) || flatUniformWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
+  flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -438,6 +439,14 @@ export class TextPageStyles {
       const valueLocation = { ...location, column: location.column + (graphFont.indices![3]?.[0] ?? statement.length) };
       if (!value) this.error = this.missingFont(location);
       else this.assignLegacyGraphFont(graphFont[1]!.toLowerCase(), value, location, valueLocation, graphFont[2]);
+      return true;
+    }
+    const minimum = flatMinimumWidth.exec(statement);
+    if (minimum) {
+      const value = minimum[3];
+      const at = { ...location,column:location.column+(minimum.indices![3]?.[0] ?? statement.length) };
+      if (value === undefined) this.error = this.syntax('minClassWidth needs a value.',at,'Use a finite nonnegative width.');
+      else this.assignMinimumWidth(value,at,minimum[2],Boolean(minimum[1]));
       return true;
     }
     const uniform = flatUniformWidth.exec(statement);
@@ -973,7 +982,9 @@ export class TextPageStyles {
       }
       const key = group.prefix + property[1]!.toLowerCase(), value = property[3]!;
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
-      if (!role && property[1]!.toLowerCase() === 'sameclasswidth') {
+      if (!role && property[1]!.toLowerCase() === 'minclasswidth') {
+        this.assignMinimumWidth(value,at,group.stereotype ?? property[2],Boolean(group.prefix));
+      } else if (!role && property[1]!.toLowerCase() === 'sameclasswidth') {
         this.uniformWidth.add(value,at,Boolean(group.prefix || group.stereotype || property[2]));
       } else if (!role && isGraphSpacing(key)) {
         this.graphSpacing.add(key, value, at, (group.stereotype ?? property[2]) !== undefined);
@@ -2087,6 +2098,27 @@ export class TextPageStyles {
       const sink = participant ? 'text surface' :
         rules.some(rule => rule.selector.target === 'divider' || rule.selector.target === 'delay') ? 'caption' : 'annotation';
       this.warning(`This overflowing FontSize is unused or replaced before a matching ${sink} consumes it.`, location);
+    }
+  }
+
+  private assignMinimumWidth(raw: string, location: SourceLocation, stereotype?: string, nested = false): void {
+    if (nested) {
+      this.warning('Nested or prefixed classifier-width skin parameters have no native effect.',location,
+        'Use global minClassWidth or sameClassWidth; CSS box roles use MinimumWidth.');
+      return;
+    }
+    const { width,fallback,normalized } = readMinimumWidth(raw);
+    if (fallback) this.warning('minClassWidth selects zero because this value has no finite numeric width.',location,
+      'Use a finite nonnegative width; source values retain ASCII digits and decimal points.');
+    else if (normalized) this.warning('minClassWidth normalizes signs, quotes and nonnumeric characters.',location,
+      'Use the resulting nonnegative numeric width directly.');
+    for (const selector of sourceMinimumWidthTargets(stereotype)) {
+      const style = {minimumWidth:width};
+      const rule: StyleRule = selector.target === 'node'
+        ? {selector:{...selector,target:'node'},style}
+        : {selector:{...selector,target:'participant'},style};
+      const path = this.recordRule(rule,location);
+      this.map[path+'.style.minimumWidth'] = location;
     }
   }
 

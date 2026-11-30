@@ -1,3 +1,6 @@
+import { nodeNotation } from '../classifier-symbols.js';
+import { descriptionShapeOf } from '../description-shapes.js';
+import { resolveStyle } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
 import { beginLayoutPass } from './layout-trace.js';
 import { GraphvizProcessError } from './graphviz-process.js';
@@ -20,7 +23,7 @@ import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, GraphDiagra
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
-import { formatStereotypeLabel } from '../stereotypes.js';
+import { formatStereotypeLabel, nodeStereotypes } from '../stereotypes.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
 import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
@@ -313,7 +316,18 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     return { node, header, headerHeight, width, height, compartments, ...(template && { template }),
       ...(spotMetrics && { spot, spotMetrics }) };
   };
+  const widthRules = diagramRules.filter(rule=>'minimumWidth' in rule.style && rule.style.minimumWidth!==undefined && ['node','element'].includes(rule.selector.target));
+  const widthEnvironment = widthRules.length ? { ...diagram,styleRules:widthRules } : undefined;
+  const inlineWidths = widthRules.length ? new Map(authored.nodes.map(node=>[node.id,node.style?.minimumWidth])) : undefined;
   const measureNode = (node: DiagramNode) => {
+    if (widthEnvironment) {
+      const inline = inlineWidths?.get(node.id);
+      const notation = nodeNotation(node);
+      const style = resolveStyle(widthEnvironment,{target:'node',id:node.id,kind:node.kind,
+        notation:notation === 'classifier-box' || notation === 'object-map' ? notation : undefined,descriptionShape:descriptionShapeOf(node),stereotype:nodeStereotypes(node)},
+        inline === undefined ? undefined : {minimumWidth:inline});
+      if (style?.minimumWidth !== undefined) node = {...node,style:{...node.style,minimumWidth:style.minimumWidth}};
+    }
     const box = measureIntrinsic(node);
     // PlantUML “Layout Engines and Options”, minClassWidth. The minimum
     // reserves the body before routing. A template signature retains its

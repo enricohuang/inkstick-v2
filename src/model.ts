@@ -434,11 +434,11 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
-const graphTextTargets = ['node', 'node-header', 'node-member', 'node-stereotype', 'qualifier'] as const;
+const graphTextTargets = ['node-header', 'node-member', 'node-stereotype', 'qualifier'] as const;
 const participantStyle = FrameStyleSchema.extend({ text: TextStyleSchema.optional(), minimumWidth: StyleSchema.shape.minimumWidth });
 const sequenceStyleTargets = ['participant', 'participant-stereotype',
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', ...graphTextTargets, 'edge', ...sequenceStyleTargets] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'edge', ...sequenceStyleTargets] as const;
 export const StyleSelectorSchema = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -453,13 +453,14 @@ export const StyleSelectorSchema = z.strictObject({
   styleClass: text.optional(),
   stereotypeCase: z.literal('insensitive').optional(),
   stereotypePriority: z.literal('first').optional(),
-  notation: z.literal('classifier-box').optional(),
+  notation: z.enum(['classifier-box','object-map']).optional(),
 });
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
 const noKindSelector = { not: { properties: { selector: { required: ['kind'] } } } };
 const documentSelector = StyleSelectorSchema.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
 const elementStyle = sequenceMessageStyle.omit({ hidden: true, headGradient: true })
-  .extend(FrameStyleSchema.pick({ background: true, fill: true }).shape);
+  .extend(FrameStyleSchema.pick({ background: true, fill: true }).shape)
+  .extend({ minimumWidth: StyleSchema.shape.minimumWidth });
 const styleRuleBase = z.strictObject({ colorScheme: ColorSchemeSchema.optional() });
 export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true, descriptionShape: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
@@ -473,6 +474,8 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('port') }),
     style: StyleSchema.omit({ padding: true, margin: true }) }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('element') }), style: elementStyle }),
+  styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('node') }),
+    style: StyleSchema.pick({ text: true, minimumWidth: true }) }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
   styleRuleBase.extend({ selector: StyleSelectorSchema.extend({ target: z.literal('participant') }), style: participantStyle }),
