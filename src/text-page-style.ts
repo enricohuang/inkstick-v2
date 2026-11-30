@@ -1,3 +1,4 @@
+import { flatSpacing, isGraphSpacing, TextGraphSpacing } from './text-graph-spacing.js';
 import { backgroundValue } from './text-colors.js';
 import { colorHex } from './colors.js';
 import { maxStyleRules } from './style-limits.js';
@@ -12,7 +13,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type HyperlinkOptions, type PageStyle, type Participant, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, participantKinds, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -172,7 +173,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
-  legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
+  flatSpacing.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -197,6 +198,7 @@ export class TextPageStyles {
   private messageLabelSpan?: 'participants' | 'diagram';
   error?: Diagnostic;
   private readonly border: TextPageBorder;
+  private readonly graphSpacing = new TextGraphSpacing();
   private readonly graphHeadPaint = new TextGraphHeadPaint((message, origin, hint) => this.warning(message, origin, hint));
   private readonly svg: SvgExportOptions = {};
   private readonly linkOptions: HyperlinkOptions = {};
@@ -424,6 +426,15 @@ export class TextPageStyles {
       const valueLocation = { ...location, column: location.column + (graphFont.indices![3]?.[0] ?? statement.length) };
       if (!value) this.error = this.missingFont(location);
       else this.assignLegacyGraphFont(graphFont[1]!.toLowerCase(), value, location, valueLocation, graphFont[2]);
+      return true;
+    }
+    const gap = flatSpacing.exec(statement);
+    if (gap) {
+      const name = gap[1]!.toLowerCase();
+      const value = gap[3];
+      const origin = { ...location, column: location.column + (gap.indices![3]?.[0] ?? statement.length) };
+      if (!value) this.error = this.syntax('A graph spacing declaration needs a value.', origin, 'Use skinparam nodesep 30 or skinparam ranksep 90.');
+      else if (isGraphSpacing(name)) this.graphSpacing.add(name, value, origin, gap[2] !== undefined);
       return true;
     }
     const match = declaration.exec(statement);
@@ -942,7 +953,9 @@ export class TextPageStyles {
       }
       const key = group.prefix + property[1]!.toLowerCase(), value = property[3]!;
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
-      if (!role && key === 'sequenceparticipant') {
+      if (!role && isGraphSpacing(key)) {
+        this.graphSpacing.add(key, value, at, (group.stereotype ?? property[2]) !== undefined);
+      } else if (!role && key === 'sequenceparticipant') {
         this.assignParticipantUnderline(value, at, (group.stereotype ?? property[2]) !== undefined);
       } else if (responseCaptionKey.test(key)) {
         this.assignResponseCaption(value, origin, true);
@@ -982,9 +995,13 @@ export class TextPageStyles {
   finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions): {
     theme?: string; colorMode?: ColorMode; styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
     stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
+    layoutOptions?: GraphLayoutOptions;
   } {
     const border = this.border.finish();
     this.error = this.border.error;
+    const spacing = this.graphSpacing.finish(graphTypes.includes(type as typeof graphTypes[number]) &&
+      !(type === 'activity' && this.options.workflowMargin), this.lines, this.map, this.diagnostics);
+    this.error ??= spacing.error;
     if (type !== 'sequence' && this.participantUnderline) {
       this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
         'Use Sequence source, or canonical Participant.headerUnderline for individual captions.');
@@ -1033,6 +1050,7 @@ export class TextPageStyles {
       ...(Object.keys(this.linkOptions).length && { linkOptions: this.linkOptions }),
       ...(this.stereotypeDelimiters && { stereotypeDelimiters: this.stereotypeDelimiters }),
       ...(this.messageLabelSpan && { messageLabelSpan: this.messageLabelSpan }),
+      ...(spacing.options && { layoutOptions: spacing.options }),
     };
   }
 
