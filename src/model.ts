@@ -530,7 +530,11 @@ const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
 const graphTextTargets = ['node-header', 'node-member', 'node-stereotype', 'qualifier'] as const;
 const participantStyle = FrameStyleSchema.extend({ text: TextStyleSchema.optional(), minimumWidth: StyleSchema.shape.minimumWidth });
+const sequenceFrameTextTargets = ['frame-header', 'frame-label', 'reference-header', 'reference-label'] as const;
+const sequenceFramePaintTargets = ['frame-tab', 'reference-tab'] as const;
+const sequenceFrameBodyTargets = ['frame', 'reference', 'operand'] as const;
 const sequenceStyleTargets = ['participant', 'participant-stereotype', 'box',
+  ...sequenceFrameTextTargets, ...sequenceFramePaintTargets, ...sequenceFrameBodyTargets,
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
 export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'edge', ...sequenceStyleTargets] as const;
 const styleSelectorFields = z.strictObject({
@@ -547,7 +551,7 @@ const styleSelectorFields = z.strictObject({
   styleClass: text.optional(),
   stereotypeCase: z.literal('insensitive').optional(),
   stereotypePriority: z.literal('first').optional(),
-  notation: z.enum(['classifier-box','object-map']).optional(),
+  notation: z.enum(['classifier-box','object-map','interaction-frame','partition']).optional(),
 });
 const spotLabel = z.lazy(() => SpotSchema.shape.label).optional();
 export const StyleSelectorSchema = styleSelectorFields.extend({ spotLabel })
@@ -561,6 +565,11 @@ const elementStyle = sequenceMessageStyle.omit({ hidden: true, headGradient: tru
   .extend(StyleSchema.pick({ background: true, fill: true, shadow: true, cornerRadius: true, cornerCut: true }).shape)
   .extend({ minimumWidth: StyleSchema.shape.minimumWidth, conditionStyle: StyleSchema.shape.conditionStyle, mergeStyle: StyleSchema.shape.mergeStyle });
 const styleRuleBase = z.strictObject({ colorScheme: ColorSchemeSchema.optional() });
+// Validate the relationship between the selector and its style at the
+// rule path. The JSON Schema also describes each part's allowed fields.
+const excludedFrameProperties = (...keys: string[]) => ({
+  not: { properties: { style: { anyOf: keys.map(key => ({ required: [key] })) } } },
+});
 export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true, descriptionShape: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.')
@@ -582,6 +591,18 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('participant') }), style: participantStyle }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFrameBodyTargets) }), style: StyleSchema })
+    .refine(rule => rule.style.padding === undefined && rule.style.margin === undefined,
+      'Frame and operand rules support shape paint and caption typography.')
+    .meta(excludedFrameProperties('padding', 'margin')),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFramePaintTargets) }), style: StyleSchema })
+    .refine(rule => rule.style.text === undefined && rule.style.padding === undefined && rule.style.margin === undefined,
+      'Use the matching header or label role for typography and the tab role for paint.')
+    .meta(excludedFrameProperties('text', 'padding', 'margin')),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFrameTextTargets) }), style: StyleSchema })
+    .refine(rule => Object.keys(rule.style).every(field => field === 'text'),
+      'Frame caption rules use style.text. Use the body or tab role for paints.')
+    .meta({ allOf: [{ properties: { style: { properties: { text: {} }, additionalProperties: false } } }] }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({
     target: z.literal('edge'), labelPlacement: z.enum(['adjacent', 'node']).optional(),
   }), style: relationshipStroke.omit({ hidden: true, parallel: true }) })
@@ -803,10 +824,6 @@ export type Spot = z.infer<typeof SpotSchema>;
 
 // PlantUML Sequence, “Declaring participant”, chooses the header symbol.
 export const participantKinds = ['participant', 'actor', 'boundary', 'control', 'entity', 'database', 'collections', 'queue'] as const;
-const sequenceCaptionStyle = z.strictObject({
-  text: TextStyleSchema.pick({ alignment: true }).optional(),
-});
-type SequenceCaptionStyle = z.infer<typeof sequenceCaptionStyle>;
 export const ParticipantSchema = z.strictObject({
   id,
   label: text.optional(),
@@ -935,7 +952,7 @@ export const SequenceDividerOptionsSchema = z.strictObject({
 });
 export type SequenceDividerOptions = z.infer<typeof SequenceDividerOptionsSchema>;
 const sequenceDivider = SequenceDividerOptionsSchema.extend({ type: z.literal('divider'), label: text });
-const sequenceBandStyle = FrameStyleSchema.extend(sequenceCaptionStyle.shape);
+const sequenceBandStyle = StyleSchema;
 type SequenceBandStyle = z.infer<typeof sequenceBandStyle>;
 const sequenceSection = z.strictObject({
   type: z.literal('section'), label: text, style: sequenceBandStyle.optional(),

@@ -8031,7 +8031,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -8424,7 +8426,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -8827,7 +8831,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -9220,7 +9226,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -9366,7 +9374,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 },
                 "spotLabel": {
@@ -9523,7 +9533,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -9675,7 +9687,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -9928,6 +9942,515 @@
               "properties": {
                 "target": {
                   "type": "string",
+                  "enum": [
+                    "frame",
+                    "reference",
+                    "operand"
+                  ]
+                },
+                "cascade": {
+                  "type": "string",
+                  "enum": [
+                    "specificity",
+                    "source-order"
+                  ]
+                },
+                "diagram": {
+                  "type": "string",
+                  "enum": [
+                    "class",
+                    "object",
+                    "component",
+                    "composite-structure",
+                    "package",
+                    "deployment",
+                    "use-case",
+                    "profile",
+                    "activity",
+                    "state",
+                    "communication",
+                    "interaction-overview",
+                    "flowchart",
+                    "sequence",
+                    "timing"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "descriptionShape": {
+                  "type": "string",
+                  "enum": [
+                    "action",
+                    "actor",
+                    "actor-business",
+                    "agent",
+                    "artifact",
+                    "boundary",
+                    "card",
+                    "circle",
+                    "cloud",
+                    "collections",
+                    "component",
+                    "control",
+                    "database",
+                    "entity",
+                    "file",
+                    "folder",
+                    "frame",
+                    "hexagon",
+                    "interface",
+                    "label",
+                    "node",
+                    "package",
+                    "person",
+                    "process",
+                    "queue",
+                    "rectangle",
+                    "stack",
+                    "storage",
+                    "usecase",
+                    "usecase-business"
+                  ]
+                },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                },
+                "excludeIds": {
+                  "minItems": 1,
+                  "maxItems": 8000,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  }
+                },
+                "stereotype": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "styleClass": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "stereotypeCase": {
+                  "type": "string",
+                  "const": "insensitive"
+                },
+                "stereotypePriority": {
+                  "type": "string",
+                  "const": "first"
+                },
+                "notation": {
+                  "type": "string",
+                  "enum": [
+                    "classifier-box",
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
+                  ]
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "style": {
+              "$ref": "#/$defs/Style"
+            }
+          },
+          "required": [
+            "selector",
+            "style"
+          ],
+          "additionalProperties": false,
+          "not": {
+            "properties": {
+              "style": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "padding"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "margin"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "colorScheme": {
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ]
+            },
+            "selector": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "enum": [
+                    "frame-tab",
+                    "reference-tab"
+                  ]
+                },
+                "cascade": {
+                  "type": "string",
+                  "enum": [
+                    "specificity",
+                    "source-order"
+                  ]
+                },
+                "diagram": {
+                  "type": "string",
+                  "enum": [
+                    "class",
+                    "object",
+                    "component",
+                    "composite-structure",
+                    "package",
+                    "deployment",
+                    "use-case",
+                    "profile",
+                    "activity",
+                    "state",
+                    "communication",
+                    "interaction-overview",
+                    "flowchart",
+                    "sequence",
+                    "timing"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "descriptionShape": {
+                  "type": "string",
+                  "enum": [
+                    "action",
+                    "actor",
+                    "actor-business",
+                    "agent",
+                    "artifact",
+                    "boundary",
+                    "card",
+                    "circle",
+                    "cloud",
+                    "collections",
+                    "component",
+                    "control",
+                    "database",
+                    "entity",
+                    "file",
+                    "folder",
+                    "frame",
+                    "hexagon",
+                    "interface",
+                    "label",
+                    "node",
+                    "package",
+                    "person",
+                    "process",
+                    "queue",
+                    "rectangle",
+                    "stack",
+                    "storage",
+                    "usecase",
+                    "usecase-business"
+                  ]
+                },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                },
+                "excludeIds": {
+                  "minItems": 1,
+                  "maxItems": 8000,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  }
+                },
+                "stereotype": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "styleClass": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "stereotypeCase": {
+                  "type": "string",
+                  "const": "insensitive"
+                },
+                "stereotypePriority": {
+                  "type": "string",
+                  "const": "first"
+                },
+                "notation": {
+                  "type": "string",
+                  "enum": [
+                    "classifier-box",
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
+                  ]
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "style": {
+              "$ref": "#/$defs/Style"
+            }
+          },
+          "required": [
+            "selector",
+            "style"
+          ],
+          "additionalProperties": false,
+          "not": {
+            "properties": {
+              "style": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "padding"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "margin"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "colorScheme": {
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ]
+            },
+            "selector": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "enum": [
+                    "frame-header",
+                    "frame-label",
+                    "reference-header",
+                    "reference-label"
+                  ]
+                },
+                "cascade": {
+                  "type": "string",
+                  "enum": [
+                    "specificity",
+                    "source-order"
+                  ]
+                },
+                "diagram": {
+                  "type": "string",
+                  "enum": [
+                    "class",
+                    "object",
+                    "component",
+                    "composite-structure",
+                    "package",
+                    "deployment",
+                    "use-case",
+                    "profile",
+                    "activity",
+                    "state",
+                    "communication",
+                    "interaction-overview",
+                    "flowchart",
+                    "sequence",
+                    "timing"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "descriptionShape": {
+                  "type": "string",
+                  "enum": [
+                    "action",
+                    "actor",
+                    "actor-business",
+                    "agent",
+                    "artifact",
+                    "boundary",
+                    "card",
+                    "circle",
+                    "cloud",
+                    "collections",
+                    "component",
+                    "control",
+                    "database",
+                    "entity",
+                    "file",
+                    "folder",
+                    "frame",
+                    "hexagon",
+                    "interface",
+                    "label",
+                    "node",
+                    "package",
+                    "person",
+                    "process",
+                    "queue",
+                    "rectangle",
+                    "stack",
+                    "storage",
+                    "usecase",
+                    "usecase-business"
+                  ]
+                },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                },
+                "excludeIds": {
+                  "minItems": 1,
+                  "maxItems": 8000,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  }
+                },
+                "stereotype": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "styleClass": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "stereotypeCase": {
+                  "type": "string",
+                  "const": "insensitive"
+                },
+                "stereotypePriority": {
+                  "type": "string",
+                  "const": "first"
+                },
+                "notation": {
+                  "type": "string",
+                  "enum": [
+                    "classifier-box",
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
+                  ]
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "style": {
+              "$ref": "#/$defs/Style"
+            }
+          },
+          "required": [
+            "selector",
+            "style"
+          ],
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "properties": {
+                "style": {
+                  "properties": {
+                    "text": {}
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "colorScheme": {
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ]
+            },
+            "selector": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string",
                   "const": "edge"
                 },
                 "cascade": {
@@ -10040,7 +10563,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 },
                 "labelPlacement": {
@@ -10572,7 +11097,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -10937,7 +11464,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -11083,7 +11612,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -11232,7 +11763,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -11383,7 +11916,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -11529,7 +12064,9 @@
                   "type": "string",
                   "enum": [
                     "classifier-box",
-                    "object-map"
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
                   ]
                 }
               },
@@ -14512,233 +15049,7 @@
               "maxLength": 8000
             },
             "style": {
-              "type": "object",
-              "properties": {
-                "color": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "enum": [
-                        "aliceblue",
-                        "antiquewhite",
-                        "aqua",
-                        "aquamarine",
-                        "azure",
-                        "beige",
-                        "bisque",
-                        "black",
-                        "blanchedalmond",
-                        "blue",
-                        "blueviolet",
-                        "brown",
-                        "burlywood",
-                        "cadetblue",
-                        "chartreuse",
-                        "chocolate",
-                        "coral",
-                        "cornflowerblue",
-                        "cornsilk",
-                        "crimson",
-                        "cyan",
-                        "darkblue",
-                        "darkcyan",
-                        "darkgoldenrod",
-                        "darkgray",
-                        "darkgreen",
-                        "darkgrey",
-                        "darkkhaki",
-                        "darkmagenta",
-                        "darkolivegreen",
-                        "darkorange",
-                        "darkorchid",
-                        "darkred",
-                        "darksalmon",
-                        "darkseagreen",
-                        "darkslateblue",
-                        "darkslategray",
-                        "darkslategrey",
-                        "darkturquoise",
-                        "darkviolet",
-                        "deeppink",
-                        "deepskyblue",
-                        "dimgray",
-                        "dimgrey",
-                        "dodgerblue",
-                        "firebrick",
-                        "floralwhite",
-                        "forestgreen",
-                        "fuchsia",
-                        "gainsboro",
-                        "ghostwhite",
-                        "gold",
-                        "goldenrod",
-                        "gray",
-                        "green",
-                        "greenyellow",
-                        "grey",
-                        "honeydew",
-                        "hotpink",
-                        "indianred",
-                        "indigo",
-                        "ivory",
-                        "khaki",
-                        "lavender",
-                        "lavenderblush",
-                        "lawngreen",
-                        "lemonchiffon",
-                        "lightblue",
-                        "lightcoral",
-                        "lightcyan",
-                        "lightgoldenrodyellow",
-                        "lightgray",
-                        "lightgreen",
-                        "lightgrey",
-                        "lightpink",
-                        "lightsalmon",
-                        "lightseagreen",
-                        "lightskyblue",
-                        "lightslategray",
-                        "lightslategrey",
-                        "lightsteelblue",
-                        "lightyellow",
-                        "lime",
-                        "limegreen",
-                        "linen",
-                        "magenta",
-                        "maroon",
-                        "mediumaquamarine",
-                        "mediumblue",
-                        "mediumorchid",
-                        "mediumpurple",
-                        "mediumseagreen",
-                        "mediumslateblue",
-                        "mediumspringgreen",
-                        "mediumturquoise",
-                        "mediumvioletred",
-                        "midnightblue",
-                        "mintcream",
-                        "mistyrose",
-                        "moccasin",
-                        "navajowhite",
-                        "navy",
-                        "oldlace",
-                        "olive",
-                        "olivedrab",
-                        "orange",
-                        "orangered",
-                        "orchid",
-                        "palegoldenrod",
-                        "palegreen",
-                        "paleturquoise",
-                        "palevioletred",
-                        "papayawhip",
-                        "peachpuff",
-                        "peru",
-                        "pink",
-                        "plum",
-                        "powderblue",
-                        "purple",
-                        "rebeccapurple",
-                        "red",
-                        "rosybrown",
-                        "royalblue",
-                        "saddlebrown",
-                        "salmon",
-                        "sandybrown",
-                        "seagreen",
-                        "seashell",
-                        "sienna",
-                        "silver",
-                        "skyblue",
-                        "slateblue",
-                        "slategray",
-                        "slategrey",
-                        "snow",
-                        "springgreen",
-                        "steelblue",
-                        "tan",
-                        "teal",
-                        "thistle",
-                        "tomato",
-                        "transparent",
-                        "turquoise",
-                        "violet",
-                        "wheat",
-                        "white",
-                        "whitesmoke",
-                        "yellow",
-                        "yellowgreen"
-                      ]
-                    },
-                    {
-                      "type": "string",
-                      "pattern": "^#(?:[0-9a-fA-F]|[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                    }
-                  ]
-                },
-                "strokeGradient": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/LinearGradient"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "width": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "line": {
-                  "type": "string",
-                  "enum": [
-                    "solid",
-                    "dashed",
-                    "dotted",
-                    "bold"
-                  ]
-                },
-                "dash": {
-                  "$ref": "#/$defs/DashPattern"
-                },
-                "roughness": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 3
-                },
-                "background": {
-                  "$ref": "#/$defs/BackgroundPaint"
-                },
-                "fill": {
-                  "type": "string",
-                  "enum": [
-                    "solid",
-                    "hachure",
-                    "cross-hatch",
-                    "dots",
-                    "zigzag",
-                    "dashed",
-                    "zigzag-line",
-                    "none"
-                  ]
-                },
-                "text": {
-                  "type": "object",
-                  "properties": {
-                    "alignment": {
-                      "type": "string",
-                      "enum": [
-                        "left",
-                        "center",
-                        "right"
-                      ]
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              },
-              "additionalProperties": false
+              "$ref": "#/$defs/Style"
             }
           },
           "required": [
@@ -14881,233 +15192,7 @@
                     }
                   },
                   "style": {
-                    "type": "object",
-                    "properties": {
-                      "color": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "enum": [
-                              "aliceblue",
-                              "antiquewhite",
-                              "aqua",
-                              "aquamarine",
-                              "azure",
-                              "beige",
-                              "bisque",
-                              "black",
-                              "blanchedalmond",
-                              "blue",
-                              "blueviolet",
-                              "brown",
-                              "burlywood",
-                              "cadetblue",
-                              "chartreuse",
-                              "chocolate",
-                              "coral",
-                              "cornflowerblue",
-                              "cornsilk",
-                              "crimson",
-                              "cyan",
-                              "darkblue",
-                              "darkcyan",
-                              "darkgoldenrod",
-                              "darkgray",
-                              "darkgreen",
-                              "darkgrey",
-                              "darkkhaki",
-                              "darkmagenta",
-                              "darkolivegreen",
-                              "darkorange",
-                              "darkorchid",
-                              "darkred",
-                              "darksalmon",
-                              "darkseagreen",
-                              "darkslateblue",
-                              "darkslategray",
-                              "darkslategrey",
-                              "darkturquoise",
-                              "darkviolet",
-                              "deeppink",
-                              "deepskyblue",
-                              "dimgray",
-                              "dimgrey",
-                              "dodgerblue",
-                              "firebrick",
-                              "floralwhite",
-                              "forestgreen",
-                              "fuchsia",
-                              "gainsboro",
-                              "ghostwhite",
-                              "gold",
-                              "goldenrod",
-                              "gray",
-                              "green",
-                              "greenyellow",
-                              "grey",
-                              "honeydew",
-                              "hotpink",
-                              "indianred",
-                              "indigo",
-                              "ivory",
-                              "khaki",
-                              "lavender",
-                              "lavenderblush",
-                              "lawngreen",
-                              "lemonchiffon",
-                              "lightblue",
-                              "lightcoral",
-                              "lightcyan",
-                              "lightgoldenrodyellow",
-                              "lightgray",
-                              "lightgreen",
-                              "lightgrey",
-                              "lightpink",
-                              "lightsalmon",
-                              "lightseagreen",
-                              "lightskyblue",
-                              "lightslategray",
-                              "lightslategrey",
-                              "lightsteelblue",
-                              "lightyellow",
-                              "lime",
-                              "limegreen",
-                              "linen",
-                              "magenta",
-                              "maroon",
-                              "mediumaquamarine",
-                              "mediumblue",
-                              "mediumorchid",
-                              "mediumpurple",
-                              "mediumseagreen",
-                              "mediumslateblue",
-                              "mediumspringgreen",
-                              "mediumturquoise",
-                              "mediumvioletred",
-                              "midnightblue",
-                              "mintcream",
-                              "mistyrose",
-                              "moccasin",
-                              "navajowhite",
-                              "navy",
-                              "oldlace",
-                              "olive",
-                              "olivedrab",
-                              "orange",
-                              "orangered",
-                              "orchid",
-                              "palegoldenrod",
-                              "palegreen",
-                              "paleturquoise",
-                              "palevioletred",
-                              "papayawhip",
-                              "peachpuff",
-                              "peru",
-                              "pink",
-                              "plum",
-                              "powderblue",
-                              "purple",
-                              "rebeccapurple",
-                              "red",
-                              "rosybrown",
-                              "royalblue",
-                              "saddlebrown",
-                              "salmon",
-                              "sandybrown",
-                              "seagreen",
-                              "seashell",
-                              "sienna",
-                              "silver",
-                              "skyblue",
-                              "slateblue",
-                              "slategray",
-                              "slategrey",
-                              "snow",
-                              "springgreen",
-                              "steelblue",
-                              "tan",
-                              "teal",
-                              "thistle",
-                              "tomato",
-                              "transparent",
-                              "turquoise",
-                              "violet",
-                              "wheat",
-                              "white",
-                              "whitesmoke",
-                              "yellow",
-                              "yellowgreen"
-                            ]
-                          },
-                          {
-                            "type": "string",
-                            "pattern": "^#(?:[0-9a-fA-F]|[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                          }
-                        ]
-                      },
-                      "strokeGradient": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/$defs/LinearGradient"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "width": {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      "line": {
-                        "type": "string",
-                        "enum": [
-                          "solid",
-                          "dashed",
-                          "dotted",
-                          "bold"
-                        ]
-                      },
-                      "dash": {
-                        "$ref": "#/$defs/DashPattern"
-                      },
-                      "roughness": {
-                        "type": "number",
-                        "minimum": 0,
-                        "maximum": 3
-                      },
-                      "background": {
-                        "$ref": "#/$defs/BackgroundPaint"
-                      },
-                      "fill": {
-                        "type": "string",
-                        "enum": [
-                          "solid",
-                          "hachure",
-                          "cross-hatch",
-                          "dots",
-                          "zigzag",
-                          "dashed",
-                          "zigzag-line",
-                          "none"
-                        ]
-                      },
-                      "text": {
-                        "type": "object",
-                        "properties": {
-                          "alignment": {
-                            "type": "string",
-                            "enum": [
-                              "left",
-                              "center",
-                              "right"
-                            ]
-                          }
-                        },
-                        "additionalProperties": false
-                      }
-                    },
-                    "additionalProperties": false
+                    "$ref": "#/$defs/Style"
                   }
                 },
                 "required": [

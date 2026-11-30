@@ -26,6 +26,7 @@ import { drawSequenceArrow, sequenceArrowEnds } from './sequence-arrows.js';
 import { drawMainframe, mainframePaintExtent, measureMainframeHeading, type MainframeLayout } from './mainframe.js';
 import { sequenceBoxDefaults, sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceMessages, styleSequenceParticipant } from './sequence-style-rules.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
+import { styleSequenceFrames } from './sequence-frame-style.js';
 import { mergeStyles } from '../style-merge.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
@@ -196,7 +197,7 @@ function* rowsIn(events: readonly SequenceEvent[]): Generator<Message | Sequence
 
 export function placeSequence(source: SequenceDiagram, text: TextMetrics): SequenceLayout {
   const rules = orderedDiagramRules(source);
-  const diagram = styleSequenceMessages(source, rules);
+  const diagram = styleSequenceFrames(styleSequenceMessages(source, rules), rules);
   const visible = visibleSequenceParticipants(diagram);
   if (visible.length === 0) {
     if (diagram.mainframe) {

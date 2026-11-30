@@ -44,3 +44,17 @@ npm run examples -- sequence-frame-corners-and-shadows
 ```
 
 [Pickup alternatives with rounded and beveled frames](../examples/sequence-frame-corners-and-shadows.json)
+
+## Share appearance by role
+
+Use `frame` and `reference` rules for bodies, and `frame-tab` or
+`reference-tab` for tab paint. Use the matching `-header` and
+`-label` targets to choose caption typography. An `operand` rule
+supplies the band background and guard face. The JSON example
+uses both a shared band background and an inline override.
+
+```sh
+npm run examples -- sequence-frame-style-roles
+```
+
+[Shared body, tab, caption and operand roles](../examples/sequence-frame-style-roles.json)

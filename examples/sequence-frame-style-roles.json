@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Route a signed parcel",
+  "participants": [
+    { "id": "Desk", "label": "Pickup desk" },
+    { "id": "Audit", "label": "Receipt archive" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "frame", "notation": "interaction-frame" },
+      "style": { "color": "navy", "cornerRadius": 9 } },
+    { "selector": { "target": "frame-tab" }, "style": { "background": "lightblue", "fill": "solid" } },
+    { "selector": { "target": "frame-header" }, "style": { "text": { "color": "purple", "size": 20 } } },
+    { "selector": { "target": "frame-label" }, "style": { "text": { "color": "darkgreen", "size": 19 } } },
+    { "selector": { "target": "operand" }, "style": { "background": "ivory", "fill": "solid" } },
+    { "selector": { "target": "reference-label" }, "style": { "text": { "color": "maroon", "size": 21 } } }
+  ],
+  "events": [
+    { "type": "fragment", "operator": "alt", "label": "Receipt routes", "operands": [
+      { "guard": "signed receipt available",
+        "events": [{ "type": "message", "from": "Desk", "to": "Audit", "label": "Record receipt" }] },
+      { "guard": "needs manual review",
+        "style": { "background": "aliceblue", "fill": "solid" },
+        "events": [{ "type": "reference", "over": ["Desk", "Audit"], "label": "Reconcile the receipt" }] }
+    ] }
+  ]
+}
