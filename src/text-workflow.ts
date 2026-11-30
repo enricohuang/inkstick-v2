@@ -1,4 +1,4 @@
-import { colorHex } from './colors.js';
+import { colorHex, normalizeColor } from './colors.js';
 import { PaintError, parseBackgroundPaint } from './paint.js';
 import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
 import { activityArrowGap, activityLinkPaint, activityPaintedArrow, readActivityArrowPaint, type ActivityArrowPaint } from './text-activity-arrow-paint.js';
@@ -25,6 +25,8 @@ const workflowHeader = /^diagram\s+(flowchart|activity)$/id;
 const boundaryWord = /^(start|stop|end)$/i;
 const activityBoundaries = { start: 'initial', stop: 'final', end: 'flow-final' } as const;
 const backwardHead = /^backward\s*:/i;
+const connectorMarker = /^(?:#([A-Za-z0-9]+)\s*:\s*)?\((.*)\)$/du;
+const connectorPaintHead = /^#[^\s:]+\s*:\s*\(/u;
 const parallelHead = /^(fork|split)$/i;
 const parallelAgain = /^(fork|split) again$/i;
 const parallelClose = /^end\s*(fork|merge|split)(?:\s+\{([^{}]+)\})?$/id;
@@ -99,6 +101,12 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
         directions.has(value.toLowerCase()) || activityArrowGap.test(value)) continue;
     const explicit = workflowHeader.exec(value)?.[1]?.toLowerCase();
     if (explicit === 'flowchart' || explicit === 'activity') return explicit;
+    // Parentheses alone also declare a Use Case. Color identifies the
+    // modern Activity marker directly. A plain marker waits for the
+    // surrounding source to choose its reader.
+    const marker = connectorMarker.exec(value);
+    if (connectorPaintHead.test(value)) return 'activity';
+    if (marker) continue;
     const scope = workflowContainerHead.exec(value)?.[1]?.toLowerCase();
     if (scope) {
       container = true;
@@ -736,12 +744,48 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       }
       continue;
     }
+    const connector = connectorMarker.exec(value);
+    if (connector) {
+      // PlantUML Activity “Connector (or Circle)” and “Color on
+      // connector” put one character in each marker. A Unicode code
+      // point can take two UTF-16 units, which source columns still use.
+      // Keeping distinct IDs preserves each occurrence and its flows.
+      // https://plantuml.com/activity-diagram-beta#f058a88644c5632e
+      // https://plantuml.com/activity-diagram-beta#2f8c97b04c4fc1f5
+      const [, color, label] = connector;
+      const labelLocation = { ...location, column: location.column + connector.indices![2]![0] };
+      if ([...label!].length !== 1 || /\s/u.test(label!))
+        return fail('A source connector marker requires one non-whitespace Unicode character.',
+          'Write (A) or (1). Use JSON or a builder for a longer caption.', { location: labelLocation });
+      const background = color && normalizeColor('#' + color);
+      if (color && !background) return fail(`Color "#${color}" is not implemented.`,
+        'Use a CSS color name or #RGB, #RRGGBB, #RRGGBBAA, or a one-digit gray shorthand.', { code: 'text-unsupported' });
+      const path = `nodes.${nodes.length}`;
+      append('flow-connector', label, location);
+      sourceMap[path + '.label'] = labelLocation;
+      if (background) {
+        nodes[nodes.length - 1]!.style = { background };
+        sourceMap[path + '.style'] = location;
+        sourceMap[path + '.style.background'] = location;
+      }
+      continue;
+    }
+    if (connectorPaintHead.test(value))
+      return fail('This connector color notation is outside the supported compact syntax.',
+        'Use a named or hexadecimal color before the one-character marker.', { code: 'text-unsupported' });
     const boundary = boundaryWord.exec(value)?.[1]?.toLowerCase() as keyof typeof activityBoundaries | undefined;
     if (boundary) {
       // In UML 2.5.1 §15.3.4, ActivityFinal stops the Activity and
       // FlowFinal only ends the incoming flow. Flowcharts use terminators.
       const kind = type === 'activity' ? activityBoundaries[boundary] : 'terminator';
       const label = type === 'activity' ? undefined : boundary[0]!.toUpperCase() + boundary.slice(1);
+      if (boundary === 'start') {
+        // UML 2.5.1 §§15.3.3.1 and 15.3.4.1 place InitialNode at
+        // the head of a flow. A new source start discards earlier tails.
+        // https://www.omg.org/spec/UML/2.5.1/PDF
+        if (pendingArrow) warnArrow('Arrow annotation has no following control-flow edge and is omitted.', pendingArrow.location);
+        tails = [];
+      }
       append(kind, label, location, boundary !== 'start');
       continue;
     }

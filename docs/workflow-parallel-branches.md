@@ -61,6 +61,14 @@ A workflow `flow-connector` displays a label in a measured circle.
 Use its ID as the endpoint of the preceding and following flows. A
 longer label grows the circle. Constraint annotations remain outside.
 
+Within compact Activity or Flowchart source, write `(A)` for a
+one-character marker and `#SteelBlue:(B)` for a colored marker.
+Use unique source occurrences where a flow changes route. Repeated
+captions retain each occurrence and its authored connections.
+
+Run `npm run examples -- source-workflow-connector-circles` for the
+[compact connector example](../examples/source-workflow-connector-circles.ink).
+
 Run `npm run examples -- workflow-connector-circles` for the
 [connector example](../examples/workflow-connector-circles.json).
 
