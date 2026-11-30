@@ -16,7 +16,7 @@ function sourceFormulaEnd(value: string, start: number): number | undefined {
   catch (error) { if (!(error instanceof MathError)) throw error; }
 }
 
-/** QR and formula content is data, even when it looks like a type delimiter,
+/** Inline graphics are data, even when their tags contain a type delimiter,
  * assignment or modifier. Keep one placeholder per UTF-16 code unit
  * so member captures can recover the exact authored text.
  * QR envelope observed in PlantUML 1.2026.8.
@@ -24,10 +24,11 @@ function sourceFormulaEnd(value: string, start: number): number | undefined {
 export function maskDisplayPunctuation(value: string): string {
   let retained = 0;
   const parts: string[] = [];
-  for (const opening of value.matchAll(/<(?:qrcode(?=[:\s])|(?:math|latex)>)/g)) {
+  for (const opening of value.matchAll(/<(?:qrcode(?=[:\s])|diagram:|(?:math|latex)>)/g)) {
     const start = opening.index;
     if (start < retained) continue;
-    const end = opening[0] === '<qrcode' ? value.indexOf('>', start + opening[0].length) + 1 : sourceFormulaEnd(value, start);
+    const tag = opening[0];
+    const end = tag === '<qrcode' || tag === '<diagram:' ? value.indexOf('>', start + tag.length) + 1 : sourceFormulaEnd(value, start);
     if (!end) continue;
     parts.push(value.slice(retained, start), 'X'.repeat(end - start));
     retained = end;

@@ -7,6 +7,7 @@ import { structuralFamily, type StructuralTextFamily } from './text-structural.j
 import { opensClassifierMembers, sourceLines } from './text-source.js';
 import { timingFamily, timingHeader } from './text-timing.js';
 import { workflowFamily } from './text-workflow.js';
+import { extractSubdiagrams } from './text-subdiagrams.js';
 
 interface SourcePage {
   source: string;
@@ -33,7 +34,18 @@ const description = (family: StructuralTextFamily) =>
 export function splitStructuralPages(source: string): SplitPages | undefined {
   if (!/newpage/i.test(source)) return undefined;
   const rows = sourceLines(source);
-  const detection = outsidePageStyleBlocks(outsideDocumentAnnotations(rows));
+  const extracted = extractSubdiagrams(source);
+  if ('error' in extracted) return undefined;
+  const outerRows = [...rows];
+  // Page boundaries belong to the enclosing source. Mask child rows for
+  // detection, then slice pages from their unchanged physical source.
+  for (const child of [...extracted.children].reverse()) {
+    const first = child.opening.line - 1, last = child.closing.line - 1;
+    outerRows[first] = outerRows[first]!.slice(0, child.opening.column - 1) + `<diagram:${child.id}>` +
+      outerRows[last]!.slice(child.closing.column + 1);
+    for (let index = first + 1; index <= last; index++) outerRows[index] = '';
+  }
+  const detection = outsidePageStyleBlocks(outsideDocumentAnnotations(outerRows));
   if (workflowFamily(detection) || timingFamily(detection, timingHeader) ||
       (!structuralFamily(detection) && timingFamily(detection))) return undefined;
   const boundaries: number[] = [];

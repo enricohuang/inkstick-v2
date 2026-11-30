@@ -1,9 +1,21 @@
-# Named child models
+# Embedded diagrams
 
 Use a `subdiagrams` catalog to store other version-1 diagram models under
 a host diagram. Each entry has a `diagram` and an optional positive
 `scale` through 64. A child keeps its own identifiers, UML edition,
 styles and resources.
+
+Compact source follows the [PlantUML sub-diagram notation](https://plantuml.com/sub-diagram).
+Write `{{` followed by a line break, then the child's own source. Close
+with `}}` at the start of a logical line. In an inline message you can use
+escaped line breaks, as in `Courier --> Dispatch: Accepted\n{{\nclass Receipt\n}}`.
+The compiler records each child under `subdiagrams` and places the matching
+Creole reference in the caption. The source preprocessor runs once before
+the compiler gives each child its own reader scope.
+
+```sh
+npm run examples -- subdiagram-source
+```
 
 ```sh
 node examples/subdiagram-model.mjs > dispatch-model.json
@@ -36,4 +48,4 @@ and pass the returned diagram into `layoutGraph`, `layoutSequence` or
 of JSON. A child may occupy up to 8,192 logical pixels per side. Prepared
 child vectors can total up to 16 million bytes per parent.
 
-[Runnable child model example](../examples/subdiagram-model.mjs) · [Version-1 JSON schema](../schema/diagram-v1.json)
+[Compact source example](../examples/subdiagram-source.ink) · [Runnable SDK example](../examples/subdiagram-model.mjs) · [Version-1 JSON schema](../schema/diagram-v1.json)

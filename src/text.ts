@@ -1,7 +1,7 @@
 import { definitionReceipt } from './text-definition-receipt.js';
 import { applySourceSvgOptions, readSourceSvgOptions } from './text-svg-options.js';
 import { rememberAuthoring } from './authoring-context.js';
-import { selectsCreole } from './display-text.js';
+import { locateDisplayDiagnostic, selectsCreole } from './display-text.js';
 import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
 import { splitStructuralPages } from './text-source-pages.js';
@@ -18,13 +18,18 @@ import { LibrarySession } from './preprocess/library-session.js';
 import { DiagramError, withSourceContext } from './diagnostics.js';
 import { captureSourceFonts } from './text-fonts.js';
 import { captureSourceImages, resolveDiagramImages, type AsyncAuthoringOptions } from './image-resources.js';
-import { scopedReaderText, sourceLines, type TextCompilation } from './text-source.js';
+import { scopedReaderText, sourceLines, sourceLocation, type TextCompilation } from './text-source.js';
 import { readSourceSprites } from './text-sprites.js';
 import { compileEmojiCatalog } from './text-emoji.js';
 import { compileOpenIconicCatalog } from './text-open-iconic.js';
-import type { SequenceEventInput } from './model.js';
+import type { SequenceEventInput, Subdiagrams } from './model.js';
+import type { Fonts } from './fonts.js';
+import { validateModel } from './validate.js';
+import { extractSubdiagrams, mapSubdiagramCompilation } from './text-subdiagrams.js';
+import { subdiagramLimits } from './subdiagrams.js';
 
-export { sourceLines, sourceLocation, type SourceMap, type TextDiagramInput, type TextCompilation } from './text-source.js';
+export { sourceLines, sourceLocation };
+export type { SourceMap, TextDiagramInput, TextCompilation } from './text-source.js';
 export const maxTextLength = 200_000;
 
 type TextTransport = ReturnType<typeof configuredSourceEnvelopes>;
@@ -86,7 +91,7 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
       ...(expanded?.logs.length && { logs: expanded.logs }),
     };
   }
-  const compiled = captureSourceFonts(compileTextBody(reader, undefined, undefined, options?.runtime), options?.fonts);
+  const compiled = captureSourceFonts(compileTextBody(reader, undefined, undefined, options?.runtime, options?.fonts), options?.fonts);
   if (expanded) {
     const located = locatePreprocessed(compiled, expanded, source, options?.sourceName);
     const diagnostics = [...transport.diagnostics, ...expanded.diagnostics, ...located.diagnostics];
@@ -152,6 +157,58 @@ export async function compileTextAsync(source: string, options?: AsyncAuthoringO
 
 /** Read one body after envelope transport has been resolved. */
 export function compileTextBody(
+  source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings,
+  runtime?: AsyncPreprocessOptions['runtime'], fonts?: Readonly<Fonts>,
+): TextCompilation {
+  return compileChildTree(source, { count: 1, runtime, fonts }, 0, pageFamily, borderSettings);
+}
+
+interface ChildTreeContext { count: number; runtime?: AsyncPreprocessOptions['runtime']; fonts?: Readonly<Fonts> }
+
+function compileChildTree(
+  source: string, context: ChildTreeContext, depth: number,
+  pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings,
+): TextCompilation {
+  const extracted = extractSubdiagrams(source, depth);
+  if ('error' in extracted) return { ok: false, diagnostics: [withSourceContext(extracted.error, sourceLines(source))] };
+  const parent = compileFamilyBody(extracted.source, pageFamily, borderSettings, context.runtime);
+  if (!extracted.children.length) return parent;
+  const lines = sourceLines(source);
+  const located = mapSubdiagramCompilation(parent, extracted.map, lines);
+  if (!located.ok) return located;
+  const children: Subdiagrams = Object.create(null);
+  for (const child of extracted.children) {
+    if (++context.count > subdiagramLimits.diagrams) return { ok: false, sourceMap: located.sourceMap,
+      diagnostics: [...located.diagnostics, withSourceContext({ severity: 'error', code: 'text-unsupported', path: '$',
+        location: child.opening, message: 'A diagram tree is limited to 64 diagrams, including its root.',
+        hint: 'Split the source into multiple documents or remove some embedded children.' }, lines)] };
+    // This reader sees the once-expanded child source. It has its own
+    // family, styles and model scope, with the caller's font snapshots.
+    const parsed = captureSourceFonts(compileChildTree(child.source, context, depth + 1), context.fonts);
+    let model;
+    if (parsed.ok) {
+      const validated = validateModel(parsed.input);
+      for (const issue of validated.diagnostics) {
+        const at = locateDisplayDiagnostic(issue, parsed.sourceMap);
+        parsed.diagnostics.push({ ...at, location: at.location ?? sourceLocation(parsed.sourceMap, at.path) });
+      }
+      model = validated.diagram;
+    }
+    const mapped = mapSubdiagramCompilation(parsed, child.map, lines, child);
+    const prefix = `subdiagrams.${child.id}.diagram`;
+    located.sourceMap[prefix] = child.opening;
+    for (const [path, location] of Object.entries(mapped.sourceMap ?? {}))
+      located.sourceMap[path === '$' ? prefix : `${prefix}.${path}`] = location;
+    located.diagnostics.push(...mapped.diagnostics);
+    if (model) children[child.id] = { diagram: model };
+  }
+  if (located.diagnostics.some(issue => issue.severity === 'error'))
+    return { ok: false, sourceMap: located.sourceMap, diagnostics: located.diagnostics };
+  located.input.subdiagrams = children;
+  return located;
+}
+
+function compileFamilyBody(
   source: string, pageFamily?: StructuralTextFamily, borderSettings?: TextPageBorderSettings,
   runtime?: AsyncPreprocessOptions['runtime'],
 ): TextCompilation {
