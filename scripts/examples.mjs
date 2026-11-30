@@ -20,6 +20,7 @@ const exampleEntries = [
   ['source-swimlane-width', 'source-swimlane-width.ink'],
   ['source-swimlane-heading-wrap', 'source-swimlane-heading-wrap.ink'],
   ['workflow-partition-groups', 'workflow-partition-groups.json'],
+  ['source-spanning-workflow-partitions', 'source-spanning-workflow-partitions.ink'],
   ['workflow-flow-anchors', 'workflow-flow-anchors.json'],
   ['typed-workflow-anchor-shafts', 'typed-workflow-anchor-shafts.json'],
   ['workflow-jump-bindings', 'workflow-jump-bindings.json'],

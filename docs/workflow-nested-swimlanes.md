@@ -99,4 +99,14 @@ actual child nodes.
 Run `npm run examples -- workflow-partition-groups` for the
 [shared inspection example](../examples/workflow-partition-groups.json).
 
+### Select another lane inside a partition
+
+Switch lanes with `|alias|` inside an open `partition` or `group` to
+create a shared band. Each lane that contains an instruction gets its
+own slice. Selecting an earlier lane reuses its slice. Nested groups
+keep both their logical parents and their local containment.
+
+Run `npm run examples -- source-spanning-workflow-partitions` for the
+[compact shared inspection](../examples/source-spanning-workflow-partitions.ink).
+
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 ActivityPartition and nested lane notation](https://www.omg.org/spec/UML/2.5.1/PDF)

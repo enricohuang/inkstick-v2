@@ -63,11 +63,15 @@ interface WorkflowLoop {
   returnAction?: string;
 }
 
+interface WorkflowSlice { id: string; index: number; }
+
 interface WorkflowScope {
   kind: 'scope';
   owner: string;
   index: number;
   enclosing?: string;
+  slices: Map<string, WorkflowSlice>;
+  group?: string;
   shape: string;
   location: SourceLocation;
 }
@@ -168,6 +172,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   let owner: string | undefined;
   let selectedLane: string | undefined;
   const laneAliases = new Map<string, { id: string; index: number; location: SourceLocation }>();
+  const partitionGroups: NonNullable<GraphInput['partitionGroups']> = [];
   let lastVertex: string | undefined;
   const conditionalChains: NonNullable<GraphInput['conditionalChains']> = [];
   const diagnostics: Diagnostic[] = [];
@@ -205,12 +210,42 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     return edge;
   };
 
+  const scopeFrames = () => frames.filter((frame): frame is WorkflowScope => frame.kind === 'scope');
+
+  const selectedOwner = () => {
+    if (!selectedLane) return owner;
+    let parent = selectedLane;
+    for (const frame of scopeFrames()) {
+      let slice = frame.slices.get(selectedLane);
+      if (!slice) {
+        // A lane selection can leave this scope empty. Real vertices and
+        // label positions bring a slice into the selected lane on demand.
+        // UML 2.5.1 §§15.6.3.1 and 15.6.4.1 describe nested partitions.
+        // https://www.omg.org/spec/UML/2.5.1/PDF
+        const authored = nodes[frame.index]!;
+        const id = `_text_${authored.kind}_${nodes.length + 1}`;
+        const index = nodes.length;
+        nodes.push({ ...authored, id, parent, partitionGroup: frame.group });
+        slice = { id, index };
+        populated.add(parent);
+        frame.slices.set(selectedLane, slice);
+        const template = `nodes.${frame.index}`;
+        const path = `nodes.${index}`;
+        for (const [key, origin] of Object.entries(sourceMap)) {
+          if (key === template || key.startsWith(template + '.')) sourceMap[path + key.slice(template.length)] = origin;
+        }
+      }
+      parent = slice.id;
+    }
+    return parent;
+  };
+
   const createNode = (kind: NodeKind, label: string | undefined, location: SourceLocation, predicate = false, root = false) => {
     finishTerminal();
+    const parent = root ? undefined : selectedOwner();
     const id = `_text_${kind}_${nodes.length + 1}`;
     const path = `nodes.${nodes.length}`;
     sourceMap[path] = location;
-    const parent = root ? undefined : owner;
     if (parent) {
       populated.add(parent);
       sourceMap[path + '.parent'] = location;
@@ -303,9 +338,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   };
 
   const closeScope = (frame: WorkflowScope) => {
-    if (!populated.has(frame.owner)) {
-      nodes[frame.index]!.container = true;
-      sourceMap[`nodes.${frame.index}.container`] = frame.location;
+    const slices = frame.slices.size ? frame.slices.values() : [{ id: frame.owner, index: frame.index }];
+    for (const slice of slices) if (!populated.has(slice.id)) {
+      nodes[slice.index]!.container = true;
+      sourceMap[`nodes.${slice.index}.container`] = frame.location;
     }
     owner = frame.enclosing;
   };
@@ -513,9 +549,6 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         'Move the first |Lane| declaration before start or the first action.');
       const at = (offset: number) => ({ ...location, column: location.column + offset });
       let record = laneAliases.get(lane.name.text);
-      if (record?.id !== selectedLane && frames.some(frame => frame.kind === 'scope'))
-        return fail('Switching lanes inside an open local container requires a shared partition.',
-          'Close the local container before selecting another lane.', { code: 'text-unsupported' });
       const caption = lane.caption.text ? readInlineDisplay(lane.caption.text, at(lane.caption.offset)) : undefined;
       if (!record) {
         const index = nodes.length;
@@ -547,7 +580,25 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
             { ...(error.unsupported && { code: 'text-unsupported' }), location: at(offset + error.offset) });
         }
       }
-      if (selectedLane !== record.id) owner = record.id;
+      if (selectedLane !== record.id) {
+        // The scope's first slice supplies its group identity. A nested
+        // group records the logical parent separately from its lane-local
+        // owner. PlantUML Activity “Grouping or partition” and “Swimlanes”.
+        // https://plantuml.com/activity-diagram-beta#772273da3919bcd1
+        // https://plantuml.com/activity-diagram-beta#dadd115c61036c7a
+        let parent: string | undefined;
+        for (const frame of scopeFrames()) {
+          if (!frame.group) {
+            frame.group = frame.owner;
+            sourceMap[`partitionGroups.${partitionGroups.length}`] = frame.location;
+            sourceMap[`nodes.${frame.index}.partitionGroup`] = frame.location;
+            partitionGroups.push({ id: frame.group, ...(parent && { parent }) });
+            nodes[frame.index]!.partitionGroup = frame.group;
+          }
+          parent = frame.group;
+        }
+        owner = record.id;
+      }
       selectedLane = record.id;
       continue;
     }
@@ -627,8 +678,6 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }
     const scope = readWorkflowContainer(value);
     if (scope) {
-      const index = nodes.length;
-      const path = `nodes.${index}`;
       const at = (offset: number) => ({ ...location, column: location.column + offset });
       const title = readInlineDisplay(scope.title.value, at(scope.title.offset));
       // A local boundary only supplies parentage. The same live
@@ -636,6 +685,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       // UML 2.5.1 §15.6.3.1 describes ActivityPartition membership.
       // https://www.omg.org/spec/UML/2.5.1/PDF
       const id = createNode(scope.shape === 'partition' ? 'swimlane' : 'group', title.text, location);
+      const index = nodes.length - 1;
+      const path = `nodes.${index}`;
       const node = nodes[index]!;
       if (scope.shape !== 'partition') {
         node.containerShape = scope.shape;
@@ -668,7 +719,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         message: 'This container title uses the native literal-caption fallback; quote characters remain display text.',
         hint: 'Use a complete quoted title with an optional color.',
       }, lines));
-      frames.push({ kind: 'scope', owner: id, index, enclosing: owner, shape: scope.shape, location });
+      const slices = new Map<string, WorkflowSlice>(selectedLane ? [[selectedLane, { id, index }]] : []);
+      frames.push({ kind: 'scope', owner: id, index, enclosing: owner, slices, shape: scope.shape, location });
       owner = id;
       continue;
     }
@@ -839,9 +891,9 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       if (!position.name) return fail('Expected one unquoted workflow label name.',
         'Use letters, digits, underscores, dots or hyphens; labels are case sensitive.',
         { expected: ['label NAME', 'goto NAME'], location: { ...location, column: location.column + position.length } });
-      if (position.command === 'label') tails = positions.label(position.name, tails, lastVertex, location, owner);
+      if (position.command === 'label') tails = positions.label(position.name, tails, lastVertex, location, selectedOwner());
       else {
-        positions.jump(position.name, tails, pendingArrow, location, owner);
+        positions.jump(position.name, tails, pendingArrow, location, selectedOwner());
         // A transfer consumes the exit cue even when it lands at an
         // empty position. Its own guarded shaft already carries the cue.
         for (const tail of tails) exitCaptions.delete(tail.id);
@@ -887,8 +939,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       const background = color && normalizeColor('#' + color);
       if (color && !background) return fail(`Color "#${color}" is not implemented.`,
         'Use a CSS color name or #RGB, #RRGGBB, #RRGGBBAA, or a one-digit gray shorthand.', { code: 'text-unsupported' });
-      const path = `nodes.${nodes.length}`;
       append('flow-connector', label, location);
+      const path = `nodes.${nodes.length - 1}`;
       sourceMap[path + '.label'] = labelLocation;
       if (background) {
         nodes[nodes.length - 1]!.style = { background };
@@ -994,7 +1046,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       location: { line: lines.length, column: (lines.at(-1)?.length ?? 0) + 1 },
     }, lines)] };
   }
-  for (const frame of frames.reverse()) {
+  while (frames.length) {
+    const frame = frames.pop()!;
     if (frame.kind === 'scope') {
       closeScope(frame);
       diagnostics.push(withSourceContext({
@@ -1083,7 +1136,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   if (diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...(lanes.length && { swimlanes: lanes.map(lane => lane.id) }), ...flowView, ...(conditionalChains.length && { conditionalChains }), ...(stereotypeViews.size && { viewRules: [...stereotypeViews.values()] }), ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
+    ok: true, input: { version: 1, type, nodes, edges, ...(lanes.length && { swimlanes: lanes.map(lane => lane.id) }),
+      ...(partitionGroups.length && { partitionGroups }), ...flowView, ...(conditionalChains.length && { conditionalChains }), ...(stereotypeViews.size && { viewRules: [...stereotypeViews.values()] }), ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }
