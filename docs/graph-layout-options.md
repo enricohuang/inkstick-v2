@@ -13,6 +13,8 @@ node examples/graph-spacing.mjs excalidraw > dispatch-sketch.svg
 
 [Runnable spacing example](../examples/graph-spacing.mjs) · [ELK Layered spacing](https://eclipse.dev/elk/reference/options/org-eclipse-elk-layered-spacing-nodeNodeBetweenLayers.html)
 
+Choose the shape of a connector with [graph edge routing](edge-routing.md).
+
 ## Graph proportions
 
 Set `layoutOptions.aspectRatio` to a preferred width divided by height.

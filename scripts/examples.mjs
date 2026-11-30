@@ -123,6 +123,7 @@ const exampleEntries = [
   ['source-generic-display', 'source-generic-display.ink'],
   ['wide-graph-layout', 'wide-graph-layout.json'],
   ['source-graph-aspect', 'source-graph-aspect.ink'],
+  ['polyline-graph-routes', 'polyline-graph-routes.json'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],

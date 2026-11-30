@@ -3,6 +3,7 @@ import { descriptionShapeOf } from '../description-shapes.js';
 import { resolveStyle } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
 import { expandGraphAspect } from './graph-aspect.js';
+import { preparePolylineGraph } from './graph-edge-routing.js';
 import { groupGraphNoteUnits, packGraphNoteScope } from './graph-note-units.js';
 import { relationshipNoteRequests, relationshipNoteWaypoints, unsplitNoteLeaders,
   type RelationshipNoteLeader } from './graph-note-relationships.js';
@@ -182,6 +183,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
     if (leaders.length) layout.noteLinks = leaders;
   }
   placeGraphNotePointers(layout, view);
+  if (view.diagram.layoutOptions?.edgeRouting === 'polyline') preparePolylineGraph(layout);
   const compact = placeCompactInterfaceGlyphs(layout.nodes, layout.edges);
   if (compact.length) layout.interfaceGlyphs = [...(layout.interfaceGlyphs ?? []), ...compact];
   return text.terminal ? layout : placeParallelGraphInk(layout, renderer);

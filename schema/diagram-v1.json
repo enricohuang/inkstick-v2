@@ -11960,6 +11960,13 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "edgeRouting": {
+          "type": "string",
+          "enum": [
+            "orthogonal",
+            "polyline"
+          ]
+        },
         "nodeSpacing": {
           "type": "number",
           "minimum": 0,

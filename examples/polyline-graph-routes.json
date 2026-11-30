@@ -1,0 +1,15 @@
+{
+  "type": "class",
+  "layoutOptions": { "edgeRouting": "polyline" },
+  "nodes": [
+    { "id": "Conveyor", "kind": "class" },
+    { "id": "Intake", "kind": "class" },
+    { "id": "Packing", "kind": "class" },
+    { "id": "Dispatch", "kind": "class" }
+  ],
+  "edges": [
+    { "from": "Conveyor", "to": "Intake", "kind": "dependency" },
+    { "from": "Conveyor", "to": "Packing", "kind": "dependency" },
+    { "from": "Conveyor", "to": "Dispatch", "kind": "dependency" }
+  ]
+}

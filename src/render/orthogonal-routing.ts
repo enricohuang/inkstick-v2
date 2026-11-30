@@ -29,6 +29,24 @@ export function segmentClear(a: Point, b: Point, obstacles: Rectangle[]): boolea
     ? a.x > r.x && a.x < r.x + r.width && Math.max(a.y, b.y) > r.y && Math.min(a.y, b.y) < r.y + r.height
     : a.y === b.y && a.y > r.y && a.y < r.y + r.height && Math.max(a.x, b.x) > r.x && Math.min(a.x, b.x) < r.x + r.width);
 }
+
+/** Clip a general line segment against a rectangle's open interior.
+ * A route may run along the clearance boundary. */
+export function segmentCrossesBox(a: Point, b: Point, box: Rectangle): boolean {
+  let enter = 0, leave = 1;
+  for (const [axis, extent] of [['x', 'width'], ['y', 'height']] as const) {
+    const low = box[axis], high = low + box[extent], delta = b[axis] - a[axis];
+    if (delta === 0) {
+      if (a[axis] <= low || a[axis] >= high) return false;
+    } else {
+      const t0 = (low - a[axis]) / delta, t1 = (high - a[axis]) / delta;
+      enter = Math.max(enter, Math.min(t0, t1));
+      leave = Math.min(leave, Math.max(t0, t1));
+      if (enter >= leave) return false;
+    }
+  }
+  return enter < leave;
+}
 export function simplifyRoute(points: Point[]): Point[] {
   const result: Point[] = [];
   for (const point of points) {
