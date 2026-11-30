@@ -617,6 +617,7 @@ Canonical diagrams can opt in to [Creole inline display](rich-text.md).
 The [compact Open Iconic catalog](../examples/source-open-iconic-catalog.ink) renders all names with the upstream copyright and license.
 [Emoji captions](../examples/emoji-captions.json) draw original Twemoji paths inline, with artwork credit and license metadata in SVG.
 [Emoji palette variants](../examples/emoji-palette.json) include grayscale and HSLuv tinting while preserving visible tones and source opacity.
+Standalone PNG and PDF exports carry the complete Twemoji license in their own passive metadata.
 [Inline image captions](../examples/inline-image-captions.json) embed captured raster and static SVG resources with measured size, shared definitions and optional links.
 [Compact inline images](../examples/source-inline-images.ink) resolve authored file and HTTP(S) references at CLI compilation and capture resources for offline playback.
 SVG and PNG use the shared measured runs for both rendering styles.

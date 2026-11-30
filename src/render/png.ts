@@ -7,6 +7,7 @@ import { materializeSvgDimensions, svgPhysicalViewport } from './svg-viewport.js
 import { cjkFontPaths } from './cjk-fonts.js';
 import { withRegisteredFontFiles } from './font-resources.js';
 import { staticSvgAppearance } from './svg-appearance.js';
+import { withEmojiPngNotice } from '../emoji-license.js';
 
 export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer {
   const scale = options.scale ?? 1;
@@ -28,7 +29,7 @@ export function svgToPng(svg: string, options: { scale?: number } = {}): Buffer 
     fitTo: { mode: 'zoom', value: scale },
   }).render().asPng()));
   const dpi = svg.match(/<svg\b[^>]*\sdata-export-dpi="([\d.eE+-]+)"/)?.[1];
-  const sized = dpi === undefined ? bytes : withPngDensity(bytes, Number(dpi) * scale);
+  const sized = withEmojiPngNotice(dpi === undefined ? bytes : withPngDensity(bytes, Number(dpi) * scale), svg);
   const metadata = svg.includes('inkstick-source') || svg.includes('<?plantuml-src') || /<!--\s*SRC=\[/.test(svg)
     ? extractDiagramMetadata(svg) : undefined;
   return metadata ? withPngMetadata(sized, metadata) : sized;

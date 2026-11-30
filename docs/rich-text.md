@@ -273,6 +273,17 @@ caption dimensions.
 Run `npm run examples -- emoji-palette`.
 [Emoji palette example](../examples/emoji-palette.json) · [HSLuv](https://www.hsluv.org/)
 
+PNG stores the full artwork notice in its `Copyright` text field.
+PDF includes the full notice as `inkstick-emoji-license.txt`, once per
+document. Both are available independently of editable source metadata.
+
+```sh
+inkstick render examples/emoji-palette.json --no-metadata -o indicators.png
+inkstick render examples/emoji-palette.json --no-metadata -o indicators.pdf
+```
+
+[PNG Third Edition §11.3.3.4](https://www.w3.org/TR/2025/REC-png-3-20250624/#11iTXt) · [PDFKit embedded files](https://pdfkit.org/docs/attachments.html)
+
 ## Render marked captions
 
 ```sh

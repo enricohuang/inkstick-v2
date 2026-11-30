@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { pngChunk, pngSignature, readPngChunks } from './png-chunks.js';
 
 export const emojiAttributionText =
   '[[https://github.com/jdecked/twemoji Twemoji]] · Twitter, Inc. and contributors · ' +
@@ -18,3 +19,26 @@ export const emojiArtifactNotice = [
   '',
   readFileSync(new URL('../third_party/twemoji/LICENSE-GRAPHICS', import.meta.url), 'utf8'),
 ].join('\n');
+
+export const svgHasEmojiLicense = (svg: string): boolean => svg.includes('data-inkstick-emoji-license="true"');
+
+/** PNG Third Edition §11.3.3.4. Use an uncompressed international-text
+ * chunk with empty language and translated-keyword fields. Bitmap
+ * viewers can recover the UTF-8 notice independently of source data.
+ * https://www.w3.org/TR/2025/REC-png-3-20250624/#11iTXt */
+export function withEmojiPngNotice(png: Buffer, svg: string): Buffer {
+  if (!svgHasEmojiLicense(svg)) return png;
+  const notice = pngChunk('iTXt', Buffer.concat([
+    Buffer.from('Copyright\0\0\0\0\0', 'latin1'), Buffer.from(emojiArtifactNotice, 'utf8'),
+  ]));
+  const parts: Buffer[] = [pngSignature];
+  let inserted = false;
+  for (const chunk of readPngChunks(png)) {
+    if (!inserted && chunk.type === 'IDAT') {
+      parts.push(notice);
+      inserted = true;
+    }
+    parts.push(chunk.bytes);
+  }
+  return Buffer.concat(parts);
+}
