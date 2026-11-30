@@ -142,3 +142,19 @@ the semantic sender and receiver. Use one style block per arrow.
 
 Run `npm run examples -- source-legacy-arrow-styles`.
 [Styled dispatch transitions](../examples/source-legacy-arrow-styles.ink) · [PlantUML arrow labels](https://plantuml.com/activity-diagram-legacy#f04310689c151364) · [Bracketed arrow styles](https://plantuml.com/deployment-diagram) · [Layout options](https://plantuml.com/layout-engines)
+
+## Action decorations
+
+After a quoted action caption, put its alias first, then a stereotype
+or background color. For example, write
+`"Check the seal" as seal <<inspection>> #LightBlue`. The stereotype
+is available to view selectors and hidden from the action caption.
+
+A repeated endpoint keeps its original caption and partition
+owner. An explicitly written background or stereotype updates
+the action's appearance on that shared endpoint. In bare receiver
+text, a final background or angle group can carry metadata.
+Use quotes when the caption should include those characters literally.
+
+Run `npm run examples -- source-legacy-action-decorations`.
+[Receipt inspection colors](../examples/source-legacy-action-decorations.ink) · [PlantUML 1.2026.8 source dialect](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8) · [PlantUML color notation](https://plantuml.com/color)

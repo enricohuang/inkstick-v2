@@ -1,5 +1,5 @@
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import type { BackgroundPaint, Direction, GraphInput } from './model.js';
+import type { BackgroundPaint, Direction, GraphInput, ViewRule } from './model.js';
 import { PaintError, parseBackgroundPaint } from './paint.js';
 import { mapInlineDisplayOrigins, maskDisplayPunctuation, matchDisplaySyntax, readInlineDisplay } from './text-display.js';
 import { TextDocumentAnnotations } from './text-document-annotations.js';
@@ -23,7 +23,12 @@ interface Endpoint extends Slice {
   alias?: string;
   aliasOffset?: number;
   nameIssue?: number;
+  suffixIssue?: number;
   bar?: string;
+  bare?: true;
+  paint?: Slice;
+  background?: BackgroundPaint;
+  stereotype?: Slice;
   branch?: { captionOffset: number; quoted: boolean; issue?: number };
 }
 const branchStart = /^if(?:\s+|$)/i;
@@ -42,7 +47,7 @@ const header = /^@(?:start|end)uml$/i;
 const shaftLetters = /^[a-z.-]*/i;
 const completeShaft = /^([-.]+)([a-z]+)?[-.]*>$/i;
 const quotedEndpoint = /^("(?:[^"\\]|\\.)*")(?:\s+as\s+(.+))?$/diu;
-const bareEndpoint = /^[\p{L}\p{N}_][\p{L}\p{N}_ .,'\t-]*$/u;
+const bareName = /^[\p{L}\p{N}_][\p{L}\p{N}_.]*/u;
 const classicName = /^[\p{L}\p{N}][\p{L}\p{N}_.]*$/u;
 const underscoreName = /^_[a-z0-9_]*$/i;
 const backendId = /^[a-z_][a-z0-9_]*$/i;
@@ -116,6 +121,58 @@ function branchEndpoint(token: Slice): Endpoint | undefined {
   return { ...token, label, branch: { captionOffset, quoted: false, issue } };
 }
 
+function actionSuffix(token: Endpoint, start: number, quoted: boolean): Endpoint {
+  let rest = slice(token.text, start);
+  while (rest.text) {
+    const begin = rest.offset;
+    if (/^as(?=\s|$)/i.test(rest.text)) {
+      if (!quoted) return { ...token, suffixIssue: token.offset + begin };
+      if (token.paint || token.stereotype) return { ...token, suffixIssue: token.offset + begin + 2 };
+      const name = slice(token.text, begin + 2);
+      const alias = namePrefix.exec(name.text)?.[0];
+      if (!alias || token.alias) return { ...token, suffixIssue: token.offset + name.offset };
+      token.alias = alias;
+      token.aliasOffset = token.offset + name.offset;
+      rest = slice(token.text, name.offset + alias.length);
+    } else if (rest.text.startsWith('<<')) {
+      const close = rest.text.indexOf('>>', 2);
+      if (close === -1) return { ...token, suffixIssue: token.offset + begin };
+      const group = slice(rest.text, 2, close);
+      token.stereotype = { text: group.text, offset: token.offset + begin + group.offset };
+      rest = slice(token.text, begin + close + 2);
+    } else if (rest.text.startsWith('#')) {
+      const color = /^#[^\s<>]+/.exec(rest.text)?.[0];
+      if (!color) return { ...token, suffixIssue: token.offset + begin };
+      token.paint = { text: color, offset: token.offset + begin };
+      rest = slice(token.text, begin + color.length);
+    } else {
+      return { ...token, suffixIssue: token.offset + begin };
+    }
+  }
+  return token;
+}
+
+function bareReceiver(token: Slice): Endpoint {
+  let label = token.text;
+  const color = /\s+(#[^\s<>]+)$/.exec(label);
+  const paint = color && { text: color[1]!, offset: token.offset + label.length - color[1]!.length };
+  if (color) label = label.slice(0, color.index);
+  let stereotype: Slice | undefined;
+  // In a bare receiver only a terminal angle group selects a stereotype.
+  // Earlier angle groups remain display prose and keep their own identity.
+  if (label.endsWith('>>')) {
+    const begin = label.indexOf('<<'), end = label.indexOf('>>', begin + 2);
+    if (begin >= 0) {
+      const group = slice(label, begin + 2, end);
+      if (group.text) {
+        stereotype = { text: group.text, offset: token.offset + group.offset };
+        label = label.slice(0, begin).trimEnd();
+      }
+    }
+  }
+  return { ...token, label, bare: true, paint: paint ?? undefined, stereotype };
+}
+
 function endpoint(token: Slice, side: 'source' | 'target' = 'target'): Endpoint | undefined {
   if (boundary.test(token.text)) return { ...token, label: '' };
   if (side === 'target') {
@@ -124,15 +181,10 @@ function endpoint(token: Slice, side: 'source' | 'target' = 'target'): Endpoint 
   }
   const bar = synchronization.exec(token.text)?.[1];
   if (bar) return { ...token, label: '', bar };
-  const quote = matchDisplaySyntax(quotedEndpoint, token.text);
-  if (quote) {
-    const alias = quote[2];
-    const aliasOffset = quote.indices![2] && token.offset + quote.indices![2]![0];
-    return { ...token, label: quote[1]!, alias, aliasOffset,
-      nameIssue: alias === undefined ? undefined : nameIssue(alias, aliasOffset!) };
-  }
-  if (bareEndpoint.test(token.text)) return { ...token, label: token.text,
-    nameIssue: side === 'source' ? nameIssue(token.text, token.offset) : undefined };
+  const quote = matchDisplaySyntax(quotedCaption, token.text)?.[1];
+  if (quote !== undefined) return actionSuffix({ ...token, label: quote }, quote.length, true);
+  const name = bareName.exec(token.text)?.[0];
+  if (name) return side === 'target' ? bareReceiver(token) : actionSuffix({ ...token, label: name }, name.length, false);
 }
 
 /** PlantUML 1.2026.8 also accepts a named sender followed directly by
@@ -145,7 +197,7 @@ function namedBranch(value: string, arrow?: Slice) {
     const offset = separator + match[0].length - 2;
     if (arrow && arrow.offset < offset) return;
     const source = endpoint(slice(value, 0, separator), 'source');
-    if (!source || source.nameIssue !== undefined || source.bar || boundary.test(source.text) ||
+    if (!source || source.nameIssue !== undefined || source.suffixIssue !== undefined || source.paint || source.stereotype || source.bar || boundary.test(source.text) ||
       /^(?:note|partition)(?=[.\s]|$)|^if(?=\s|$)/i.test(source.text)) continue;
     const condition = branchEndpoint(slice(value, offset))!;
     const spaced = /^ +if +/i.test(value.slice(separator));
@@ -270,6 +322,20 @@ function readClassicStatement(lines: readonly string[], first: number, physical 
 const logicalDisplay = (text: string, offset: number, quoted = false) =>
   readInlineDisplay(text, { line: 1, column: offset }, quoted);
 
+function showAngleProse(display: ReturnType<typeof logicalDisplay>) {
+  const columns = display.columns.map(row => [...row]);
+  const text = display.text.split('\n').map((line, row) => {
+    const groups = [...line.matchAll(/<<([^<>]+)>>/g)];
+    // Each glyph keeps one of the original angle delimiters' positions.
+    for (const group of groups.reverse()) {
+      columns[row]!.splice(group.index + group[0].length - 1, 1);
+      columns[row]!.splice(group.index + 1, 1);
+    }
+    return line.replace(/<<([^<>]+)>>/g, '«$1»');
+  }).join('\n');
+  return { ...display, text, columns };
+}
+
 /** Isolate the source dialect from ordinary sequence messages and Use Case
  * parentheses. A bare or connected classic endpoint supplies the signal.
  * A preceding plausible arrow can acquire its meaning from a later endpoint.
@@ -334,7 +400,8 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   const mainframe = new TextMainframe(lines, sourceMap);
   const styles = new TextPageStyles(lines, sourceMap);
   const sizing = new TextExportSizing(lines, sourceMap);
-  const references = new Map<string, string>();
+  const references = new Map<string, { node: WorkflowNode; index: number }>();
+  const hiddenStereotypes = new Map<string, ViewRule>();
   const requestedDirections = new Map<number, { direction: Direction; at: SourceLocation }>();
   // Keep generated IDs disjoint from every authored identifier,
   // including future aliases and identifier-like text in literal bodies.
@@ -387,32 +454,70 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       message: 'A leading underscore uses the classic source alias extension.',
       hint: 'Use a letter or number first for portable source.',
     }, lines));
-    const existing = key === undefined ? undefined : references.get(key);
-    if (existing) return existing;
-    // Pinned PlantUML 1.2026.8 accepts literal dotted, numeric and Unicode
-    // source identities. Preserve their single segment while assigning a
-    // safe endpoint ID. A dot here has no port or namespace meaning.
+    let record = key === undefined ? undefined : references.get(key);
+    if (!record) {
+      // PlantUML 1.2026.8 treats dotted, numeric and Unicode source
+      // names as one identity segment. Allocate a safe endpoint ID
+      // while preserving that single authored name.
+      // https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
+      const id = token.alias && backendId.test(token.alias) ? token.alias : allocateId();
+      const kind = token.branch ? 'decision' : token.bar ? 'synchronization' : marker
+        ? type === 'flowchart' ? 'terminator' : end === 'source' ? 'initial' : 'final'
+        : type === 'flowchart' ? 'process' : 'action';
+      const caption = display && (token.bare ? showAngleProse(display) : display);
+      const label = caption?.text ?? (marker && type === 'flowchart' ? end === 'source' ? 'Start' : 'End' : '');
+      const qualifiedName = token.alias && token.alias !== id ? [token.alias] : undefined;
+      const owner = scopes.at(-1);
+      const node: WorkflowNode =
+        { id, kind, label, ...(qualifiedName && { qualifiedName }), ...(owner && { parent: owner.id }) };
+      const index = nodes.length, path = `nodes.${index}`;
+      sourceMap[path] = at;
+      if (aliasLocation) sourceMap[path + (qualifiedName ? '.qualifiedName.0' : '.id')] = aliasLocation;
+      if (caption) mapInlineDisplayOrigins(sourceMap, path + '.label', caption, row => locate(row.column));
+      record = { node, index };
+      nodes.push(node);
+      if (key !== undefined) references.set(key, record);
+    }
+    const { node, index } = record;
+    const path = `nodes.${index}`;
+    if (display?.alignment) {
+      node.headerTextStyle = { alignment: display.alignment.value };
+      sourceMap[path + '.headerTextStyle.alignment'] = locate(display.alignment.location.column);
+    }
+    // The first declaration owns the endpoint and caption. Later
+    // decorations may update its paint and its hidden stereotype.
+    // The PlantUML 1.2026.8 presentation convention leaves this
+    // selector hidden. UML 2.5.1 §12.3.3.3 defines Profile application.
     // https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
-    const id = token.alias && backendId.test(token.alias) ? token.alias : allocateId();
-    if (key !== undefined) references.set(key, id);
-    const kind = token.branch ? 'decision' : token.bar ? 'synchronization' : marker ? type === 'flowchart' ? 'terminator' : end === 'source' ? 'initial' : 'final'
-      : type === 'flowchart' ? 'process' : 'action';
-    const label = token.bar ? '' : marker ? type === 'flowchart' ? end === 'source' ? 'Start' : 'End' : '' : display!.text;
-    const path = `nodes.${nodes.length}`;
-    sourceMap[path] = at;
-    const qualifiedName = token.alias && token.alias !== id ? [token.alias] : undefined;
-    if (aliasLocation) sourceMap[path + (qualifiedName ? '.qualifiedName.0' : '.id')] = aliasLocation;
-    if (display) mapInlineDisplayOrigins(sourceMap, path + '.label', display, row => locate(row.column));
-    const owner = scopes.at(-1);
-    nodes.push({ id, kind, label, ...(qualifiedName && { qualifiedName }), ...(owner && { parent: owner.id }) });
-    return id;
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    if (token.stereotype?.text) {
+      node.stereotype = logicalDisplay(token.stereotype.text, token.stereotype.offset).text;
+      sourceMap[path + '.stereotype'] = locate(token.stereotype.offset);
+      if (!hiddenStereotypes.has(node.id)) {
+        sourceMap[`viewRules.${hiddenStereotypes.size}`] = at;
+        hiddenStereotypes.set(node.id, { action: 'hide', area: 'stereotype', selector: { kind: 'id', value: node.id } });
+      }
+    }
+    if (token.background && token.paint) {
+      node.style = { background: token.background, fill: 'solid' };
+      sourceMap[path + '.style.background'] = locate(token.paint.offset);
+    }
+    return node.id;
   }
 
-  function checkBranch(token: Endpoint, locate: Locate): TextCompilation | undefined {
+  function checkEndpoint(token: Endpoint, locate: Locate): TextCompilation | undefined {
     if (token.branch?.issue !== undefined) return fail(locate(token.branch.issue),
       'Malformed classic branch condition.', 'Write if "Condition" then and put each transition on its own line.');
     if (token.branch && branches.length >= 20) return fail(locate(token.offset),
       'Use at most 20 nested activity branches.', 'Finish a branch with endif before opening another.');
+    const issue = token.suffixIssue ?? token.nameIssue;
+    if (issue !== undefined) return fail(locate(issue), 'Malformed classic endpoint or decoration.',
+      'Quote descriptive captions. Put the alias before a stereotype and background color.');
+    if (token.paint) {
+      const background = literalBackground(token.paint.text, locate(token.paint.offset));
+      if (typeof background !== 'string' && 'ok' in background) return background;
+      token.background = background;
+    }
   }
 
   function link(from: string, to: string, offset: number, locate: Locate, caption?: Slice) {
@@ -574,12 +679,10 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     const opener = standalone ?? named?.condition;
     if (opener) {
       const conditionAt = locate(opener.offset);
-      const problem = checkBranch(opener, locate);
+      const problem = checkEndpoint(opener, locate);
       if (problem) return problem;
       if (named && !named.spaced && !named.detached) return fail(conditionAt,
         'A named classic condition requires spaces around if.', 'Use ASCII spaces or connect to if with an explicit arrow.');
-      if (opener.nameIssue !== undefined) return fail(locate(opener.nameIssue),
-        'Malformed classic branch alias.', 'Use letters, numbers, underscores and dots in an alias.');
       const from = named ? identify(named.source, 'source', locate) : current;
       const to = identify(opener, 'target', locate);
       if (from) link(from, to, opener.offset, locate);
@@ -641,11 +744,8 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     const target = endpoint(receiver.target);
     if (left.text && !source) return fail(locate(left.offset), 'Malformed source endpoint.', 'Use a quoted action, a name or (*).');
     if (!target) return fail(locate(receiver.target.offset), 'Malformed target endpoint.', 'Use a quoted action, a name or (*).');
-    const problem = checkBranch(target, locate);
+    const problem = (source && checkEndpoint(source, locate)) ?? checkEndpoint(target, locate);
     if (problem) return problem;
-    const incompleteName = source?.nameIssue ?? target.nameIssue;
-    if (incompleteName !== undefined) return fail(locate(incompleteName), 'Malformed classic endpoint name.',
-      'Use letters, numbers, underscores and dots in a name. Put descriptive captions in quotes.');
     if (!source && !current) return fail(locate(receiver.target.offset), 'A leading arrow has no previous endpoint.', 'Start the workflow with (*) --> "Action".');
     const from = source ? identify(source, 'source', locate) : current!;
     const to = identify(target, 'target', locate);
@@ -700,6 +800,7 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   diagnostics.push(...sizing.diagnostics, ...styles.diagnostics);
   if (styles.error) return { ok: false, diagnostics: [...diagnostics, styles.error], sourceMap };
   return { ok: true, input: { version: 1, type, nodes, edges, ...annotations.fields, ...mainframe.fields, ...document,
-    ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
+    ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }),
+    ...(hiddenStereotypes.size && { viewRules: [...hiddenStereotypes.values()] }) },
     diagnostics, sourceMap, sourceStyleFamily: type, sourceActivityDialect: 'legacy' };
 }
