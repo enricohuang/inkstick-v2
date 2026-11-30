@@ -54,8 +54,8 @@ node examples/check-graphviz.mjs
 
 Use `layoutOptions.engine` in a graph model or `.layoutEngine('graphviz')`
 on a graph builder. The default is `elk`. Graphviz uses the bundled Viz.js
-runtime for flat sheets with unadorned endpoints. The existing ELK pass
-handles contained views and fixed ports. Both drawing styles measure the
+runtime for ordinary and contained sheets with unadorned endpoints.
+The ELK pass handles fixed ports. Both drawing styles measure the
 same authored fields and retain the same semantic relationships.
 
 ```sh
@@ -64,3 +64,13 @@ node examples/graphviz-warehouse.mjs excalidraw > warehouse-sketch.svg
 ```
 
 [Runnable warehouse graph](../examples/graphviz-warehouse.mjs) · [Graphviz dot](https://graphviz.org/docs/layouts/dot/)
+
+A contained sheet measures the child scope before laying out its parent.
+A relationship that crosses the scope boundary still starts and ends at
+its authored classifiers.
+
+```sh
+node examples/graphviz-compound-warehouse.mjs > warehouse-scopes.svg
+```
+
+[Runnable compound warehouse graph](../examples/graphviz-compound-warehouse.mjs)

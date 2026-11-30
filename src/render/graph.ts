@@ -1,3 +1,4 @@
+import { layoutGraphvizScopes } from './graphviz-scopes.js';
 import { layoutMeasuredGraphviz } from './graphviz-measured-layout.js';
 import { graphMinimumSpacing } from './graph-spacing.js';
 import { graphViewEdgeHidden, projectGraphView, type GraphView } from '../graph-view.js';
@@ -420,8 +421,9 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
       : [{ id: `edge-${index}`, sources, targets, labels }];
   });
   const elk = new Elk();
-  const useGraphviz = diagram.layoutOptions?.engine === 'graphviz' && !hierarchy && !graphNodes.some(node => node.ports?.length);
-  const result = await layoutOvalScopes(root, ovalScopes, useGraphviz ? layoutMeasuredGraphviz : node => elk.layout(node));
+  const useGraphviz = diagram.layoutOptions?.engine === 'graphviz' && !graphNodes.some(node => node.ports?.length);
+  const graphviz = hierarchy ? layoutGraphvizScopes : layoutMeasuredGraphviz;
+  const result = await layoutOvalScopes(root, ovalScopes, useGraphviz ? graphviz : node => elk.layout(node));
   const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();
   const routes = new Map<string, { edge: ElkExtendedEdge; scope: Point }>();
   const pending = [{ box: result, point: { x: 0, y: 0 }, depth: -1 }];
