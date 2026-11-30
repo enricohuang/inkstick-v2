@@ -53,3 +53,19 @@ and a ready bar to join those paths before the next action.
 
 Run `npm run examples -- source-legacy-synchronization`.
 [Parallel shipment checks](../examples/source-legacy-synchronization.ink) · [PlantUML legacy Activity synchronization](https://plantuml.com/activity-diagram-legacy#454c65346b592d2a) · [OMG UML 2.5.1 §15.3.4.2, Control Nodes](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Decision branches
+
+Write `if "Condition" then` as an arrow receiver or on its own line.
+Every `else` starts a path at that decision. An `endif` or `end if`
+closes the innermost branch and retains the last receiver. To share a
+continuation, give the next action a name and connect to it from each arm.
+
+An anonymous decision has its own ID even when its caption repeats.
+Use `if "Condition" as check then` for a reusable decision name.
+A bare condition is display text, including punctuation and words such
+as `as`. The `then` delimiter can be omitted when the caption ends
+the line. Bracketed captions appear on the authored transitions.
+
+Run `npm run examples -- source-legacy-branches`.
+[Shipment review branches](../examples/source-legacy-branches.ink) · [PlantUML legacy Activity branches](https://plantuml.com/activity-diagram-legacy#dfc7e74a2707af63) · [More on branches](https://plantuml.com/activity-diagram-legacy#1f752f140f1c0406)

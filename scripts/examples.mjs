@@ -12,6 +12,7 @@ const exampleEntries = [
   ['source-legacy-workflow', 'source-legacy-workflow.ink'],
   ['source-legacy-endpoint-names', 'source-legacy-endpoint-names.ink'],
   ['source-legacy-synchronization', 'source-legacy-synchronization.ink'],
+  ['source-legacy-branches', 'source-legacy-branches.ink'],
   ['activity-conditional', 'activity-conditional.ink'],
   ['activity-fork-join', 'activity-fork-join.json'],
   ['activity-swimlanes', 'activity-swimlanes.json'],

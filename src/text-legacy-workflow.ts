@@ -12,7 +12,19 @@ import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-e
 
 type Family = 'activity' | 'flowchart';
 interface Slice { text: string; offset: number }
-interface Endpoint extends Slice { label: string; alias?: string; aliasOffset?: number; nameIssue?: number; bar?: string }
+interface Endpoint extends Slice {
+  label: string;
+  alias?: string;
+  aliasOffset?: number;
+  nameIssue?: number;
+  bar?: string;
+  branch?: { captionOffset: number; quoted: boolean; issue?: number };
+}
+const branchStart = /^if(?:\s+|$)/i;
+const branchEvidence = /\bif(?:\s|$)/i;
+const branchEnd = /\s+then(?=\s|$)/i;
+const quotedCondition = /^("(?:[^"\\]|\\.)*")(?=\s|$)/d;
+const thenHead = /^then(?=\s|$)/i;
 const boundary = /^\(\*(?:top)?\)$/i;
 const boundaryEvidence = /\(\*(?:top)?\)/i;
 const barEvidence = /={2,}[\p{L}\p{N}_.]+={2,}/u;
@@ -40,8 +52,53 @@ function slice(value: string, start: number, end = value.length): Slice {
   return { text: raw.trim(), offset: start + raw.length - raw.trimStart().length };
 }
 
+/** PlantUML legacy Activity “Branches”. A bare test is display prose.
+ * Quoted tests may declare an alias before the then delimiter.
+ * https://plantuml.com/activity-diagram-legacy#dfc7e74a2707af63 */
+function branchEndpoint(token: Slice): Endpoint | undefined {
+  const prefix = branchStart.exec(token.text);
+  if (!prefix) return;
+  const head = prefix[0].length;
+  const body = slice(token.text, head);
+  const captionOffset = token.offset + body.offset;
+  const quoted = matchDisplaySyntax(quotedCondition, body.text)?.[1];
+  if (quoted !== undefined) {
+    const afterQuote = slice(body.text, quoted.length);
+    const then = thenHead.exec(afterQuote.text);
+    if (!afterQuote.text || then) {
+      const extra = then && slice(body.text, afterQuote.offset + then[0].length);
+      return { ...token, label: quoted, branch: { captionOffset, quoted: true,
+        issue: extra && extra.text ? captionOffset + extra.offset : undefined } };
+    }
+    const delimiter = branchEnd.exec(afterQuote.text);
+    const declaration = delimiter && matchDisplaySyntax(quotedEndpoint,
+      body.text.slice(0, afterQuote.offset + delimiter.index));
+    const alias = declaration?.[2];
+    if (alias !== undefined) {
+      const aliasOffset = captionOffset + declaration!.indices![2]![0];
+      const invalidName = nameIssue(alias, aliasOffset);
+      if (invalidName === undefined || !/\s/.test(alias)) {
+        const extra = slice(body.text, afterQuote.offset + delimiter!.index + delimiter![0].length);
+        return { ...token, label: quoted, alias, aliasOffset, nameIssue: invalidName,
+          branch: { captionOffset, quoted: true, issue: extra.text ? captionOffset + extra.offset : undefined } };
+      }
+    }
+  }
+
+  const terminator = branchEnd.exec(body.text);
+  const label = body.text.slice(0, terminator?.index ?? body.text.length);
+  const extra = terminator && slice(body.text, terminator.index + terminator[0].length);
+  const issue = !label || (body.text.startsWith('"') && !terminator) ? captionOffset
+    : extra && extra.text ? captionOffset + extra.offset : undefined;
+  return { ...token, label, branch: { captionOffset, quoted: false, issue } };
+}
+
 function endpoint(token: Slice, side: 'source' | 'target' = 'target'): Endpoint | undefined {
   if (boundary.test(token.text)) return { ...token, label: '' };
+  if (side === 'target') {
+    const branch = branchEndpoint(token);
+    if (branch) return branch;
+  }
   const bar = synchronization.exec(token.text)?.[1];
   if (bar) return { ...token, label: '', bar };
   const quote = matchDisplaySyntax(quotedEndpoint, token.text);
@@ -92,8 +149,12 @@ function arrowReceiver(value: string, start: number): { label?: Slice; target: S
  * A preceding plausible arrow can acquire its meaning from a later endpoint.
  * https://plantuml.com/activity-diagram-legacy#caf5d1bdc45131ae */
 export function legacyWorkflowFamily(lines: readonly string[]): Family | undefined {
-  if (!lines.some(row => boundaryEvidence.test(row) || barEvidence.test(row))) return;
+  const hasMarkers = lines.some(row => boundaryEvidence.test(row) || barEvidence.test(row));
+  if (!hasMarkers && !lines.some(row => branchEvidence.test(row))) return;
+  const compactControl = /^\s*(?:[:|]|(?:start|stop|end|fork|split|repeat|kill|detach)\s*$|(?:if|while|switch)\s*\(|(?:repeat|backward)\s*:)/i;
+  const hasCompactControls = lines.some(row => compactControl.test(row));
   let family: Family = 'activity';
+  let declared = false;
   for (const raw of lines) {
     const value = raw.trim();
     if (!value || value.startsWith("'") || header.test(value) || sheetDirection.test(value) ||
@@ -101,16 +162,29 @@ export function legacyWorkflowFamily(lines: readonly string[]): Family | undefin
     const selection = explicitFamily.exec(value)?.[1]?.toLowerCase();
     if (selection === 'activity' || selection === 'flowchart') {
       family = selection;
+      declared = true;
       continue;
     }
     if (boundary.test(value) || synchronization.test(value)) return family;
+    if (branchStart.test(value)) {
+      const caption = value.slice(2).trimStart();
+      // PlantUML compact Activity uses parentheses for its predicates.
+      // A bare classic condition can establish the arrow reader when the
+      // source has no compact action or flow controls.
+      // https://plantuml.com/activity-diagram-beta
+      const quoted = caption.startsWith('"');
+      if (hasMarkers || (!caption.startsWith('(') && (quoted || (!declared && !hasCompactControls)))) return family;
+      return;
+    }
     const arrow = arrowAt(value);
     if (!arrow) return;
     const from = slice(value, 0, arrow.offset);
     const { target } = arrowReceiver(value, arrow.offset + arrow.text.length);
     if (boundary.test(from.text) || boundary.test(target.text) ||
         synchronization.test(from.text) || synchronization.test(target.text)) return family;
-    if ((from.text && !endpoint(from)) || !endpoint(target)) return;
+    const receiver = endpoint(target);
+    if ((from.text && !endpoint(from, 'source')) || !receiver) return;
+    if (receiver.branch && (!declared || hasMarkers)) return family;
   }
 }
 
@@ -128,13 +202,13 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   const aliases = new Set<string>();
   for (const raw of lines) {
     const value = raw.trim(), arrow = arrowAt(value);
-    if (!arrow) continue;
-    for (const candidate of [slice(value, 0, arrow.offset), arrowReceiver(value, arrow.offset + arrow.text.length).target]) {
-      const alias = endpoint(candidate)?.alias;
-      if (alias) aliases.add(alias);
-    }
+    const tokens = arrow
+      ? [endpoint(slice(value, 0, arrow.offset), 'source'), endpoint(arrowReceiver(value, arrow.offset + arrow.text.length).target)]
+      : [branchEndpoint({ text: value, offset: 0 })];
+    for (const token of tokens) if (token?.alias) aliases.add(token.alias);
   }
 
+  const branches: { id: string; at: SourceLocation }[] = [];
   let current: string | undefined;
   let direction: Direction | undefined;
   let umlVersion: string | undefined;
@@ -148,18 +222,21 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
   function identify(token: Endpoint, end: 'source' | 'target', location: SourceLocation): string {
     const marker = boundary.test(token.text);
     const at = where(location, token.offset);
-    const display = marker || token.bar ? undefined : readInlineDisplay(token.label, at, token.label.startsWith('"'));
+    const captionAt = token.branch ? where(location, token.branch.captionOffset) : at;
+    const display = marker || token.bar ? undefined
+      : readInlineDisplay(token.label, captionAt, token.branch?.quoted ?? token.label.startsWith('"'));
     // PlantUML legacy Activity “Synchronization” addresses one bar by
     // its code. A matching action caption has its own identity.
     // https://plantuml.com/activity-diagram-legacy#454c65346b592d2a
-    const key = token.bar ? '\0synchronization:' + token.bar : marker ? '\0' + end : token.alias ?? display!.text;
+    const key = token.bar ? '\0synchronization:' + token.bar : marker ? '\0' + end
+      : token.alias ?? (token.branch ? undefined : display!.text);
     const aliasLocation = token.aliasOffset === undefined ? undefined : where(location, token.aliasOffset);
     if (token.alias?.startsWith('_')) diagnostics.push(withSourceContext({
       severity: 'warning', code: 'legacy-alias-extension', path: '$', location: aliasLocation!,
       message: 'A leading underscore uses the classic source alias extension.',
       hint: 'Use a letter or number first for portable source.',
     }, lines));
-    const existing = references.get(key);
+    const existing = key === undefined ? undefined : references.get(key);
     if (existing) return existing;
     // Pinned PlantUML 1.2026.8 accepts literal dotted, numeric and Unicode
     // source identities. Preserve their single segment while assigning a
@@ -169,8 +246,8 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     if (!id) {
       do { id = '_legacy_' + ++serial; } while (aliases.has(id));
     }
-    references.set(key, id);
-    const kind = token.bar ? 'synchronization' : marker ? type === 'flowchart' ? 'terminator' : end === 'source' ? 'initial' : 'final'
+    if (key !== undefined) references.set(key, id);
+    const kind = token.branch ? 'decision' : token.bar ? 'synchronization' : marker ? type === 'flowchart' ? 'terminator' : end === 'source' ? 'initial' : 'final'
       : type === 'flowchart' ? 'process' : 'action';
     const label = token.bar ? '' : marker ? type === 'flowchart' ? end === 'source' ? 'Start' : 'End' : '' : display!.text;
     const path = `nodes.${nodes.length}`;
@@ -180,6 +257,21 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     if (display) mapInlineDisplayOrigins(sourceMap, path + '.label', display);
     nodes.push({ id, kind, label, ...(qualifiedName && { qualifiedName }) });
     return id;
+  }
+
+  function checkBranch(token: Endpoint, location: SourceLocation): TextCompilation | undefined {
+    if (token.branch?.issue !== undefined) return fail(where(location, token.branch.issue),
+      'Malformed classic branch condition.', 'Write if "Condition" then and put each transition on its own line.');
+    if (token.branch && branches.length >= 20) return fail(where(location, token.offset),
+      'Use at most 20 nested activity branches.', 'Finish a branch with endif before opening another.');
+  }
+
+  function link(from: string, to: string, at: SourceLocation, caption?: Slice, captionLine = at) {
+    const display = caption && readInlineDisplay(caption.text, where(captionLine, caption.offset));
+    const path = `edges.${edges.length}`;
+    sourceMap[path] = at;
+    if (display) mapInlineDisplayOrigins(sourceMap, path + '.label', display);
+    edges.push({ from, to, kind: 'control-flow', ...(display && { label: display.text }) });
   }
 
   for (let index = 0; index < lines.length; index++) {
@@ -233,6 +325,32 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       continue;
     }
 
+    if (/^else$/i.test(value)) {
+      const branch = branches.at(-1);
+      if (!branch) return fail(at, 'else has no open classic branch.', 'Open a branch with if "Condition" then.');
+      current = branch.id;
+      continue;
+    }
+    if (/^end\s*if$/i.test(value)) {
+      // PlantUML legacy Activity “More on Branches”. The decision is the
+      // origin of each alternative. Closing the scope preserves the last
+      // endpoint, so a shared continuation needs authored transitions.
+      // https://plantuml.com/activity-diagram-legacy#1f752f140f1c0406
+      if (!branches.pop()) return fail(at, 'endif has no open classic branch.', 'Open a branch with if "Condition" then.');
+      continue;
+    }
+    const standalone = branchEndpoint({ text: value, offset: 0 });
+    if (standalone) {
+      const problem = checkBranch(standalone, at);
+      if (problem) return problem;
+      if (standalone.nameIssue !== undefined) return fail(where(at, standalone.nameIssue),
+        'Malformed classic branch alias.', 'Use letters, numbers, underscores and dots in an alias.');
+      const to = identify(standalone, 'target', at);
+      if (current) link(current, to, at);
+      current = to;
+      branches.push({ id: to, at });
+      continue;
+    }
     if (boundary.test(value) || synchronization.test(value)) {
       current = identify(endpoint({ text: value, offset: 0 })!, 'source', at);
       continue;
@@ -261,6 +379,8 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     const target = endpoint(receiver.target);
     if (left.text && !source) return fail(where(at, left.offset), 'Malformed source endpoint.', 'Use a quoted action, a name or (*).');
     if (!target) return fail(where(at, receiver.target.offset), 'Malformed target endpoint.', 'Use a quoted action, a name or (*).');
+    const problem = checkBranch(target, at);
+    if (problem) return problem;
     const incompleteName = source?.nameIssue ?? target.nameIssue;
     if (incompleteName !== undefined) return fail(where(at, incompleteName), 'Malformed classic endpoint name.',
       'Use letters, numbers, underscores and dots in a name. Put descriptive captions in quotes.');
@@ -270,10 +390,6 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
       'Unknown Activity arrow direction.', 'Use left, right, up or down in the shaft.');
     const from = source ? identify(source, 'source', at) : current!;
     const to = identify(target, 'target', at);
-    const display = receiver.label && readInlineDisplay(receiver.label.text, where(at, receiver.label.offset));
-    const path = `edges.${edges.length}`;
-    sourceMap[path] = where(at, arrow.offset);
-    if (display) mapInlineDisplayOrigins(sourceMap, path + '.label', display);
     // PlantUML legacy Activity “Changing arrow direction”. Relative
     // placement is resolved after the sheet direction. The transition
     // continues to connect the written sender and receiver.
@@ -281,8 +397,9 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     const requested = parsedArrow.placement ?? (arrow.text === '->' ? 'right' : undefined);
     if (requested) requestedDirections.set(edges.length,
       { direction: requested, at: where(at, arrow.offset + (parsedArrow.directionOffset ?? 0)) });
-    edges.push({ from, to, kind: 'control-flow', ...(display && { label: display.text }) });
+    link(from, to, where(at, arrow.offset), receiver.label, at);
     current = to;
+    if (target.branch) branches.push({ id: to, at: where(at, target.offset) });
   }
   if (opened && !closed) return fail({ line: lines.length, column: (lines.at(-1)?.length ?? 0) + 1 },
     'Expected @enduml.', 'Close the @startuml envelope.');
@@ -290,6 +407,10 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     edges[index]!.layout = { direction: direction === 'right' ? lateralHint[request.direction] : request.direction };
     sourceMap[`edges.${index}.layout.direction`] = request.at;
   }
+  for (const branch of branches) diagnostics.push(withSourceContext({
+    severity: 'warning', code: 'legacy-open-branch', path: '$', location: branch.at,
+    message: 'The classic Activity branch is still open.', hint: 'Add endif to make the scope explicit.',
+  }, lines));
   const document = styles.finish(type, annotations.fields, sizing.finish());
   diagnostics.push(...sizing.diagnostics, ...styles.diagnostics);
   if (styles.error) return { ok: false, diagnostics: [...diagnostics, styles.error], sourceMap };
