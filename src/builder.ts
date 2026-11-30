@@ -202,6 +202,10 @@ export class GraphBuilder {
     return this;
   }
 
+  group(id: string, label: string, body: (builder: this) => void, options: NodeOptions = {}): this {
+    return this.node('group', id, label, options).within(id, body);
+  }
+
   within(parent: string, body: (builder: this) => void): this {
     const previous = this.parent;
     this.parent = parent;

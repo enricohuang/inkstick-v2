@@ -42,6 +42,7 @@ structural sheet orientation, bundled Graphviz, and the [host-supplied Smetana](
 [Compact while and repeat loops](workflow-loops.md) preserve body guards, returns and exits in Activity and Flowchart.
 Canonical unconnected decision captions share measured rendering in the three workflow families.
 [Compact conditional chains](workflow-conditional-chains.md) preserve authored fallback flows and support the global `useVerticalIf` preference.
+[Local workflow containers](workflow-local-containers.md) group actions in measured frames without changing their flows.
 [Typed workflow action and object glyphs](workflow-actions.md) preserve signal sending, event acceptance and ObjectFlow endpoints.
 [Balanced compact-interface captions](interface-caption-space.md) reserve upper clearance around measured glyphs.
 [Graphviz installation views](diagnostic-views.md) render a live check of the bundled or configured provider.

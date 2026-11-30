@@ -548,6 +548,16 @@
                 "type": "boolean",
                 "const": true
               },
+              "containerShape": {
+                "type": "string",
+                "enum": [
+                  "group",
+                  "partition",
+                  "package",
+                  "rectangle",
+                  "card"
+                ]
+              },
               "label": {
                 "type": "string",
                 "maxLength": 8000

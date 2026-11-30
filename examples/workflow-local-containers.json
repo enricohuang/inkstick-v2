@@ -1,0 +1,19 @@
+{
+  "type": "activity",
+  "nodes": [
+    { "id": "start", "kind": "initial", "label": "" },
+    { "id": "intake", "kind": "group", "label": "Intake review", "containerShape": "group", "style": { "background": "#e0f2fe" } },
+    { "id": "register", "kind": "action", "label": "Register the record", "parent": "intake" },
+    { "id": "verification", "kind": "swimlane", "label": "Verification", "containerShape": "partition", "parent": "intake" },
+    { "id": "verify", "kind": "action", "label": "Compare the signature", "parent": "verification" },
+    { "id": "review", "kind": "group", "label": "Reserved review", "container": true, "containerShape": "card" },
+    { "id": "records", "kind": "group", "label": "Records packet", "container": true, "containerShape": "package" },
+    { "id": "archive", "kind": "group", "label": "Archive shelf", "container": true, "containerShape": "rectangle" },
+    { "id": "stop", "kind": "final", "label": "" }
+  ],
+  "edges": [
+    { "from": "start", "to": "register", "kind": "control-flow" },
+    { "from": "register", "to": "verify", "kind": "control-flow" },
+    { "from": "verify", "to": "stop", "kind": "control-flow" }
+  ]
+}

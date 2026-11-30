@@ -196,6 +196,15 @@ export function validateModel(input: unknown): ValidationResult {
       !boxedClassifierKinds.some(kind => kind === node.kind)))
       add('classifier-visibility-owner', nodePath + '.visibility', 'Displayed classifier visibility requires a classifier box.',
         'Use a classifier box. Member visibility is recorded independently on each member.');
+    if (node.containerShape) {
+      const path = nodePath + '.containerShape';
+      if ((node.kind !== 'group' && node.kind !== 'swimlane') || diagram.swimlanes?.includes(node.id))
+        add('container-shape', path, 'A container shape belongs to a local group or partition.',
+          'Use a group or local swimlane node for the visual boundary.');
+      if (node.descriptionShape)
+        add('description-shape-conflict', nodePath + '.descriptionShape', 'A description stencil supplies its own boundary.',
+          'Choose one shape field for the container.');
+    }
     if (node.memberCompartments) {
       const path = nodePath + '.memberCompartments';
       if (!boxedClassifierKinds.some(kind => kind === node.kind) || node.descriptionShape || node.objectNotation || node.interfaceNotation)

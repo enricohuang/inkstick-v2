@@ -124,7 +124,9 @@ function backend<V extends SupportedUmlVersion>(
     // describe it at Element level, independent of classifier or behavior kinds.
     // https://www.omg.org/spec/UML/2.5.1/PDF
     allowsNode(type, kind, mixedView) {
-      if (kind === 'note') return true;
+      // A graphical group can organize any graph family's elements.
+      // The profile still decides which semantic nodes it can contain.
+      if (kind === 'note' || kind === 'group') return true;
       if (!mixed(type, mixedView)) return registry[type].nodes.includes(kind);
       return mixedViewNotation.nodes.includes(kind) && available.some(family =>
         registry[family].nodes.includes(kind) && (!mixedStateKinds.includes(kind) || family === 'state'));

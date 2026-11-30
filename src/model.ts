@@ -181,6 +181,7 @@ export const NodeSchema = z.strictObject({
   stereotypeTextStyle: z.lazy(() => TextStyleSchema).optional(),
   qualifiedName: QualifiedNameSchema.optional(),
   container: z.literal(true).optional(),
+  containerShape: z.enum(['group', 'partition', 'package', 'rectangle', 'card']).optional(),
   label: text.optional(),
   outgoingLabel: text.regex(/\S/, 'An outgoing label cannot be blank.').optional(),
   outgoingLabelStyle: z.lazy(() => TextStyleSchema).optional(),

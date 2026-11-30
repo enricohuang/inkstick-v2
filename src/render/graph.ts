@@ -78,6 +78,7 @@ import { drawStateStencil, fitStateStencilEnds, measureStateStencil } from './st
 import { placeStateBoundaries, stateBoundaryDemand } from './state-boundaries.js';
 import { layoutOvalScopes, type OvalScope } from './oval-description-layout.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
+import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
 import { placeOutgoingLabels, reserveOutgoingLabel, type OutgoingFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
@@ -106,6 +107,7 @@ export interface PlacedNode {
   descriptionTop?: number;
   descriptionInset?: number;
   descriptionTab?: number;
+  containerTab?: number;
   descriptionProse?: DescriptionProse;
   depth: number;
   hasChildren: boolean;
@@ -286,7 +288,8 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const classifier = classifierBlockKinds.has(node.kind);
     const useCase = node.kind === 'actor' || node.kind === 'usecase';
     const captionLimit = useCase || node.classifierNotation || node.objectNotation === 'map' ? 330 : 340;
-    const styles = (classifier || useCase || node.kind === 'state' || isDescriptionNode(node)) && !text.terminal
+    const containerShape = diagram.swimlanes?.includes(node.id) ? undefined : localContainerShape(node);
+    const styles = (classifier || useCase || node.kind === 'state' || isDescriptionNode(node) || containerShape) && !text.terminal
       ? classifierTextStyles(node, diagramRules) : undefined;
     const nameText = styles?.['node-header'];
     const stereotypeText = styles?.['node-stereotype'];
@@ -309,6 +312,8 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
         ? measureCaptionRows(caption, captionLimit, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
         : wrapMeasured(caption, node.kind === 'state' ? 330 : 340, text).map(heading)),
     ];
+    if (containerShape) return measureLocalContainer(node, header, text, containerShape,
+      measureCompartments(node, diagram, text, styles?.['node-member'], view).rows);
     if (node.objectNotation === 'map') {
       for (const constraint of node.constraints) {
         header.push(...measureCaptionRows(`{${constraint}}`, 330, text).map(row => ({ ...row, underline: false })));
@@ -788,8 +793,10 @@ export function paintGraph(
     if (edge.associationClass) endpoints.push(edge.associationClass);
     return endpoints;
   };
+  const isFrame = (node: PlacedNode) => node.node.kind === 'package' || node.node.kind === 'system' ||
+    node.lane || node.regionArea || node.hasChildren || node.containerTab !== undefined;
   canvas.translate(document.body.x, document.body.y, () => {
-    const frames = layout.nodes.filter(node => node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren).sort((a, b) => a.depth - b.depth);
+    const frames = layout.nodes.filter(isFrame).sort((a, b) => a.depth - b.depth);
     for (const node of frames) {
       if (hidden.has(node.node.id)) continue;
       if (node.regionArea) {
@@ -800,6 +807,7 @@ export function paintGraph(
       }
       paintNode(node.node, () => {
         if (node.lane) return drawSwimlane(canvas, node);
+        if (node.containerTab !== undefined) return drawLocalContainer(canvas, node);
         if (node.node.kind === 'system') return drawUseCase(canvas, node);
         if (isDescriptionNode(node.node)) return drawDescriptionNode(canvas, node);
         if (node.node.kind !== 'package') return drawClassifierNode(canvas, node, swatches.get(node.node.id));
@@ -966,7 +974,7 @@ export function paintGraph(
     }
     for (const node of layout.nodes) {
       if (hidden.has(node.node.id)) continue;
-      if (node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren) continue;
+      if (isFrame(node)) continue;
       paintNode(node.node, () => {
         if (node.node.kind === 'association') return drawAssociationHub(canvas, node);
         if (node.node.kind === 'note') return drawGraphNote(canvas, node, renderer);
