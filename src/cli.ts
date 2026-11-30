@@ -32,6 +32,7 @@ import { exportScxml, scxmlProfiles } from './export/scxml.js';
 import { exportHtmlDocuments } from './export/html-documents.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
 import { drawingExportOptions, encodeSvgExport, exportExtension, exportFormats, isSvgExportFormat, isTextExportFormat } from './render/export-format.js';
+import { describeLayoutTrace, type LayoutTrace } from './render/layout-trace.js';
 import { writeRenderArtifact } from './cli-render-output.js';
 import { iterateTextDocumentExports, renderText } from './render/text-export.js';
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
@@ -984,6 +985,13 @@ async function main(): Promise<void> {
   const format = values.format ?? (extension === 'tex' ? 'latex' : extension);
   const writeEncoded = (artifact: Parameters<typeof writeRenderArtifact>[0], target?: string) =>
     writeRenderArtifact(artifact, target, (data, path) => writeOutput(data, path, values.overwrite));
+  const writeTrace = async (trace: LayoutTrace | undefined, output?: string) => {
+    if (!trace) return;
+    const directory = resolve(output === undefined ? 'inkstick.trace' : output + '.trace');
+    for (const artifact of trace.artifacts) await writeOutput(artifact.text,resolve(directory,artifact.fileName),values.overwrite);
+    await writeOutput(JSON.stringify(describeLayoutTrace(trace),null,2)+'\n',resolve(directory,'trace.json'),values.overwrite);
+    process.stderr.write(`Layout trace → ${directory}\n`);
+  };
   const scxml = command === 'render' && format === 'scxml';
   const xmi = command === 'render' && format === 'xmi';
   const html = command === 'render' && format === 'html';
@@ -1085,14 +1093,18 @@ async function main(): Promise<void> {
       : validateDocumentSet(single!.diagram);
     if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics, checked.logs);
     for (const row of single?.diagnostics ?? checked.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
-    const path = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.' + format);
-    await renderFreshFiles(checked.documentSet, {
-      ...exportSelection(), format, renderer: values.renderer, smetana, graphviz, path,
-      scale: values.scale === undefined ? 1 : Number(values.scale),
-      outputDirectory: values['output-dir'], collection: packet, explicitOutput: values.output !== undefined,
-    }, (bytes, path) => writeOutput(bytes, path, values.overwrite),
-    row => process.stderr.write(formatDiagnostic(row) + '\n'), message => process.stderr.write(message + '\n'));
-    return;
+    // Trace sidecars are observations of this run, so a debug render
+    // executes its measurement pass even when the SVG cache could hit.
+    if (!checked.documentSet.documents.some(entry => entry.diagram.exportOptions?.layoutTrace)) {
+      const path = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.' + format);
+      await renderFreshFiles(checked.documentSet, {
+        ...exportSelection(), format, renderer: values.renderer, smetana, graphviz, path,
+        scale: values.scale === undefined ? 1 : Number(values.scale),
+        outputDirectory: values['output-dir'], collection: packet, explicitOutput: values.output !== undefined,
+      }, (bytes, path) => writeOutput(bytes, path, values.overwrite),
+      row => process.stderr.write(formatDiagnostic(row) + '\n'), message => process.stderr.write(message + '\n'));
+      return;
+    }
   }
 
   if (collection) {
@@ -1167,6 +1179,7 @@ async function main(): Promise<void> {
         const data = await encodeSvgExport(result.svg, drawing, scale);
         const path = destinations.get(result.artifact.number);
         await writeEncoded(data, path);
+        await writeTrace(result.layoutTrace,path);
         const units = data.outputUnits === 'Visio inches' ? ' in' : data.outputUnits === 'TeX big points (1/72 inch)' ? ' pt' : '';
         if (path && units) process.stderr.write(`Rendered ${data.width} × ${data.height}${units} → ${path}\n`);
         for (const row of result.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
@@ -1237,6 +1250,7 @@ async function main(): Promise<void> {
   const { width, height, outputUnits } = encoded;
   const units = outputUnits === 'Visio inches' ? ' in' : outputUnits ? ' pt' : '';
   await writeEncoded(encoded, output);
+  await writeTrace(image.layoutTrace,output);
   if (output) process.stderr.write(`Rendered ${width} × ${height}${units} → ${output}\n`);
 }
 

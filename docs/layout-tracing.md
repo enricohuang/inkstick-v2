@@ -33,3 +33,15 @@ or Smetana sources keep this switch inactive. Canonical tracing remains
 available when using those providers directly.
 
 [Runnable compact example](../examples/source-layout-trace.ink) · [PlantUML layout switches](https://plantuml.com/layout-engines)
+
+## Save the artifacts from the CLI
+
+```sh
+node dist/cli.js render examples/source-layout-trace.ink -o dispatch.svg
+```
+
+The artifacts and `trace.json` are written in `dispatch.svg.trace/`.
+With SVG sent to stdout, the trace goes in `inkstick.trace/` in the
+working directory. `-Psvek_trace=on` supplies the source pragma through
+the CLI. Tracing measures the scene even if `--skip-fresh` is supplied.
+Selected pages reuse the whole-scene layout trace.

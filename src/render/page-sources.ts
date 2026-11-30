@@ -65,6 +65,7 @@ export function renderPageFromResult(image: RenderResult, number: number): PageR
   const tile = renderExportPage(source.image, grid, tileNumber);
   return {
     ...tile, pageExports: image.pageExports, ...(provider.pages && { pagination: grid }),
+    ...(image.layoutTrace && { layoutTrace: image.layoutTrace }),
     page: { ...tile.page, number, count, logical: source.logical },
   };
 }
