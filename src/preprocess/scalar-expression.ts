@@ -2,7 +2,7 @@ import { basename, dirname } from 'node:path';
 import { JsonReadError } from '../json-reader.js';
 import { ExpressionFailure } from './expression-failure.js';
 import { sourceInteger as integer } from './integers.js';
-import { boundedSourceJson, displayValue, JsonInteger, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
+import { boundedSourceJson, displayValue, jsonObject, JsonInteger, JsonNumber, JsonString, parseSourceJson, readSourceJson, type SourceValue } from './json-values.js';
 import { isRuntimeFunction, type PreprocessRuntime } from './runtime.js';
 import { scalarBuiltins } from './scalar-builtins.js';
 import { scanCallArguments, type AuthoredArgument } from './call-arguments.js';
@@ -37,6 +37,7 @@ export function truth(value: SourceValue): boolean {
 const sourceFunctions: Readonly<Record<string, number>> = {
   '%true': 0, '%false': 0, '%not': 1, '%variable_exists': 1, '%function_exists': 1, '%str2json': 1, '%boolval': 1, '%get_variable_value': 1,
   '%file_exists': 1, '%load_json': 1, '%filename': 0, '%dirpath': 0,
+  '%get_all_theme': 0, '%get_all_stdlib': 1,
 };
 
 const reflectedFunctions = new Set(['%call_user_func', '%invoke_procedure', '%set_variable_value']);
@@ -327,9 +328,20 @@ function* evaluateSourceExpression(
             read: () => evaluate(argument.value),
           })), at);
         }
-        if (args.length !== sourceFunctions[name])
+        if (args.length !== sourceFunctions[name] && !(name === '%get_all_stdlib' && args.length === 0))
           throw new ExpressionFailure(`Invalid argument count for ${name}.`, at);
         const value = args[0] && (yield* evaluate(args[0].value));
+        // PlantUML Preprocessing, “Builtin functions”. Library details
+        // are selected by argument presence. Return ordinary JSON values
+        // so callers can iterate names or access metadata as data.
+        // https://plantuml.com/preprocessing
+        if (name === '%get_all_theme') return [...(context.catalog?.themeNames ?? [])];
+        if (name === '%get_all_stdlib') {
+          const libraries = Object.entries(context.catalog?.standardLibraries ?? {});
+          return args.length ? jsonObject(libraries.map(([key, { name, version, source }]) =>
+            [key, jsonObject([['name', name], ['version', version], ['source', source]])]))
+            : libraries.map(([key]) => key);
+        }
         // PlantUML Preprocessing, “Builtin functions”, %filename and
         // %dirpath. The physical module ID survives wrapper selection and
         // redirects. Split that identity without consulting the process.

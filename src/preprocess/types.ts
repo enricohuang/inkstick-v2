@@ -34,6 +34,7 @@ export interface SourceEmission {
 }
 export interface SourceResourceContext {
   file?: string;
+  catalog?: Pick<SourceCatalog, 'themeNames' | 'standardLibraries'>;
   read: ReadSourceResource;
   hasFunction: (name: string) => boolean;
   setGlobal: (name: string, value: SourceValue) => void;

@@ -57,3 +57,15 @@ remain available to source diagnostics. UTF-8 is the default. Supply
 ```sh
 node examples/file-source-catalog.mjs
 ```
+
+## Discover available source from a diagram
+
+Use `%get_all_stdlib()` for the library names and
+`%get_all_stdlib(detailed)` for their metadata. An argument selects the
+detailed form. `%get_all_theme()` returns the available theme names.
+These functions report the source catalog for the current compilation
+as JSON values that the preprocessor can index and iterate.
+
+```sh
+node examples/source-catalog-discovery.mjs
+```

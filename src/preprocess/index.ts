@@ -36,7 +36,7 @@ const maximum: PreprocessLimits = { steps: 1_000_000, outputCharacters: 200_000,
 
 export const preprocessingCapabilities = {
   includeBehaviors,
-  catalogs: { option: 'catalog', limits: catalogLimits, reference: 'docs/source-catalogs.md' },
+  catalogs: { option: 'catalog', builtins: ['%get_all_theme', '%get_all_stdlib'], limits: catalogLimits, reference: 'docs/source-catalogs.md' },
   includes: ['include', 'includeurl', 'include_once', 'include_many', 'includesub'],
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
   control: ['if', 'elseif', 'else', 'ifdef', 'ifndef', 'while', 'foreach'],
@@ -362,6 +362,7 @@ function* expand(
 
   const resourceContext = (row: ReaderLine, trace: SourceLocation[], start = 0): SourceResourceContext => ({
     file: resourceBase(row.location.file),
+    catalog,
     read: (target, required) => readResource(target, row, trace, required),
     hasFunction: name => functions.has(name),
     setGlobal: (name, value) => variables.set(name, value, 'global'),
