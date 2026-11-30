@@ -52,7 +52,7 @@ export function graphNoteAttachmentView(view: GraphView): GraphView {
     const owner = byId.get(of);
     // Keep the long wedge in the reserved side gap for an ordinary
     // body. Detailed receptions already have a measured route.
-    if (note.noteShape === 'callout' && !diagram.swimlanes && owner && owner.parent === note.parent && !decorated.has(of)) {
+    if (note.noteShape === 'callout' && owner && owner.parent === note.parent && !decorated.has(of)) {
       localNoteCallouts.set(note.id, of);
       continue;
     }

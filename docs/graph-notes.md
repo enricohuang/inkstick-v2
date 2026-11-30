@@ -130,3 +130,9 @@ a routed leader to the exact target.
 
 Run `npm run examples -- local-note-callouts` to see
 [one direct callout and one port callout](../examples/local-note-callouts.json).
+
+A note can share an Activity or Flowchart lane with its target. Set its
+`parent` to that lane and its `attachment.of` to the target node. The
+note uses the same rank and keeps the authored placement side.
+Run `npm run examples -- swimlane-attached-notes` for the
+[parcel intake example](../examples/swimlane-attached-notes.json).

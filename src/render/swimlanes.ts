@@ -1,3 +1,5 @@
+import { routeMeasuredEdges } from './measured-edge-routes.js';
+import { measureSwimlaneNoteUnits } from './swimlane-note-units.js';
 import type { Direction, GraphDiagram } from '../model.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import type { RelationshipNameMetrics } from './relationship-labels.js';
@@ -7,6 +9,7 @@ import { fitWorkflowEnds } from './workflow.js';
 
 export type SwimlaneMeasurement = Pick<PlacedNode, 'node' | 'width' | 'height' | 'header' | 'headerHeight' | 'compartments'>;
 type Route = {
+  index: number;
   edge: GraphDiagram['edges'][number];
   from: number;
   to: number;
@@ -36,7 +39,14 @@ export function placeSwimlanes(
   const laneIds = new Set(diagram.swimlanes);
   const columns = direction === 'down' || direction === 'up';
   const byId = new Map(measurements.map(node => [node.node.id, node]));
-  const rankCoordinates = [...new Set(coordinates.values())].sort((a, b) => a - b);
+  const { roots, content, owningCell } = measureSwimlaneNoteUnits(diagram, measurements);
+  const cellId = (id: string) => owningCell.get(id) ?? id;
+  const active = measurements.filter(({ node }) => cellId(node.id) === node.id)
+    .map(measurement => roots.get(measurement.node.id) ?? measurement);
+  const rankCoordinates = [...new Set(active.flatMap(({ node }) => {
+    const rank = coordinates.get(node.id);
+    return rank === undefined ? [] : [rank];
+  }))].sort((a, b) => a - b);
   const rankIndex = new Map(rankCoordinates.map((coordinate, index) => [coordinate, index]));
   const lanes = diagram.swimlanes!.map(id => byId.get(id)!);
   const area = new Map(lanes.map(lane => [lane.node.id, new Map<number, SwimlaneMeasurement[]>()]));
@@ -46,7 +56,7 @@ export function placeSwimlanes(
     cells.reduce((total, cell) => total + crossSize(cell), 0) + Math.max(0, cells.length - 1) * diagram.spacing;
   const headerSize = Math.max(...lanes.map(lane => columns ? lane.headerHeight : lane.width));
   const sizes = rankCoordinates.map(() => 0);
-  for (const cell of measurements) {
+  for (const cell of active) {
     if (laneIds.has(cell.node.id)) continue;
     const rank = rankIndex.get(coordinates.get(cell.node.id)!)!;
     sizes[rank] = Math.max(sizes[rank]!, alongSize(cell));
@@ -56,10 +66,16 @@ export function placeSwimlanes(
     cells.set(rank, row);
   }
   const channels: Channel[][] = Array.from({ length: sizes.length + 1 }, () => []);
-  const ranksOf = (id: string) => rankIndex.get(coordinates.get(id)!)!;
+  const ranksOf = (id: string) => rankIndex.get(coordinates.get(cellId(id))!)!;
   const captionExtents = new Map<string, number>();
   let outer = 0;
-  const routes = diagram.edges.map((edge, index): Route => {
+  const localAnnotations = new Map<number, GraphDiagram['edges'][number]>();
+  const routes = diagram.edges.flatMap((edge, index): Route[] => {
+    if (edge.kind === 'annotation' && !captions[index] &&
+        owningCell.has(edge.from) && cellId(edge.from) === cellId(edge.to)) {
+      localAnnotations.set(index, edge);
+      return [];
+    }
     const from = ranksOf(edge.from), to = ranksOf(edge.to);
     const sign = Math.sign(to - from) || (direction === 'up' || direction === 'left' ? -1 : 1);
     const caption = captions[index];
@@ -69,14 +85,14 @@ export function placeSwimlanes(
       const required = (columns ? labelWidth : labelHeight) + 16;
       captionExtents.set(lane, Math.max(captionExtents.get(lane) ?? 0, required));
     }
-    const route: Route = { edge, from, to, sign, exit: 0, entry: 0, lines, labelWidth, labelHeight,
+    const route: Route = { index, edge, from, to, sign, exit: 0, entry: 0, lines, labelWidth, labelHeight,
       styledRows: caption?.styledRows, readingColor: caption?.readingColor };
     channels[from + Number(sign > 0)]!.push({ route, end: 'exit' });
     if (Math.abs(to - from) > 1) {
       route.outer = outer++;
       channels[to + Number(sign < 0)]!.push({ route, end: 'entry' });
     }
-    return route;
+    return [route];
   });
   const rankStarts: number[] = [];
   const origin = columns ? 40 : 48;
@@ -111,7 +127,13 @@ export function placeSwimlanes(
       let offset = crossCursor + (extent - span(cells)) / 2;
       for (const cell of cells) {
         const along = rankStarts[rank]! + (sizes[rank]! - alongSize(cell)) / 2;
-        placed.set(cell.node.id, { ...cell, ...xy(along, offset), depth: 1, hasChildren: false, ports: [] });
+        const origin = xy(along, offset);
+        const members = content.get(cell.node.id);
+        if (members) for (const { measurement, offset } of members) {
+          placed.set(measurement.node.id, { ...measurement, x: origin.x + offset.x, y: origin.y + offset.y,
+            depth: 1, hasChildren: false, ports: [] });
+        }
+        else placed.set(cell.node.id, { ...cell, ...origin, depth: 1, hasChildren: false, ports: [] });
         offset += crossSize(cell) + diagram.spacing;
       }
     }
@@ -121,8 +143,9 @@ export function placeSwimlanes(
   const center = (node: PlacedNode) => columns ? node.x + node.width / 2 : node.y + node.height / 2;
   const boundary = (node: PlacedNode, sign: number) =>
     (columns ? node.y : node.x) + (sign > 0 ? alongSize(node) : 0);
-  const edges: PlacedEdge[] = routes.map(route => {
-    const { edge, from, to, sign, exit, entry, lines, styledRows, readingColor, labelWidth, labelHeight } = route;
+  const edges: PlacedEdge[] = new Array(diagram.edges.length);
+  for (const route of routes) {
+    const { index, edge, from, to, sign, exit, entry, lines, styledRows, readingColor, labelWidth, labelHeight } = route;
     const source = placed.get(edge.from)!, target = placed.get(edge.to)!;
     const sameNode = edge.from === edge.to, sameRank = from === to;
     const start = center(source) - (sameNode ? Math.min(crossSize(source) / 4, 16) : 0);
@@ -149,8 +172,19 @@ export function placeSwimlanes(
       y: Math.max(4, caption.y - (columns ? labelHeight : labelHeight / 2)),
       width: labelWidth, height: labelHeight, position: 'center',
     }] : [];
-    return { edge, points, labels };
-  });
+    edges[index] = { edge, points, labels };
+  }
+  if (localAnnotations.size) {
+    const bodies = [...placed.values()].filter(node => !node.lane).map(({ node, x, y, width, height }) =>
+      ({ id: node.id, x, y, width, height }));
+    const requests = [...localAnnotations].map(([index, edge]) =>
+      ({ id: String(index), sources: [edge.from], targets: [edge.to] }));
+    for (const request of routeMeasuredEdges(requests, bodies)) {
+      const index = Number(request.id), [section] = request.sections!;
+      edges[index] = { edge: localAnnotations.get(index)!, labels: [],
+        points: [section!.startPoint, ...(section!.bendPoints ?? []), section!.endPoint] };
+    }
+  }
   const nodes = measurements.map(cell => placed.get(cell.node.id)!);
   fitWorkflowEnds(nodes, edges);
   const end = xy(origin + flowSpan + padding, crossCursor + outer * 20 + padding);

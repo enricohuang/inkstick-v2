@@ -1,0 +1,16 @@
+{
+  "type": "activity",
+  "title": "Parcel intake",
+  "swimlanes": ["Intake", "Dispatch"],
+  "nodes": [
+    { "id": "Intake", "kind": "swimlane", "label": "Intake" },
+    { "id": "Dispatch", "kind": "swimlane", "label": "Dispatch" },
+    { "id": "Inspect", "kind": "action", "label": "Inspect the manifest", "parent": "Intake" },
+    { "id": "Queue", "kind": "action", "label": "Queue for dispatch", "parent": "Dispatch" },
+    { "id": "Policy", "kind": "note", "label": "Escalate discrepancies to the lead.", "parent": "Intake",
+      "attachment": { "of": "Inspect", "position": "left" } },
+    { "id": "Check", "kind": "note", "label": "Confirm the final destination.", "parent": "Dispatch",
+      "noteShape": "callout", "attachment": { "of": "Queue", "position": "bottom" } }
+  ],
+  "edges": [{ "from": "Inspect", "to": "Queue", "kind": "control-flow" }]
+}
