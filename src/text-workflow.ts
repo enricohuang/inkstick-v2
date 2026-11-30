@@ -19,6 +19,7 @@ import { elseHead, ifCloseHead, ifCloser, ifHead, readRepeatCondition, readWhile
   readSwitchCaption, readWorkflowElse, repeatClose, repeatHead, switchCase, switchCloseHead, switchHead, whileClose, whileHead, workflowElseIf, type RepeatClosure } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
 import { readWorkflowContainer, workflowContainerClose, workflowContainerHead } from './text-workflow-containers.js';
+import { readWorkflowLane } from './text-workflow-lanes.js';
 
 type WorkflowFamily = 'flowchart' | 'activity';
 const workflowHeader = /^diagram\s+(flowchart|activity)$/id;
@@ -114,6 +115,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     // Parentheses alone also declare a Use Case. Color identifies the
     // modern Activity marker directly. A plain marker waits for the
     // surrounding source to choose its reader.
+    if (value.startsWith('|')) return 'activity';
     const marker = connectorMarker.exec(value);
     if (connectorPaintHead.test(value)) return 'activity';
     if (marker) continue;
@@ -164,6 +166,8 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const frames: WorkflowFrame[] = [];
   const populated = new Set<string>();
   let owner: string | undefined;
+  let selectedLane: string | undefined;
+  const laneAliases = new Map<string, { id: string; index: number; location: SourceLocation }>();
   let lastVertex: string | undefined;
   const conditionalChains: NonNullable<GraphInput['conditionalChains']> = [];
   const diagnostics: Diagnostic[] = [];
@@ -201,16 +205,17 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     return edge;
   };
 
-  const createNode = (kind: NodeKind, label: string | undefined, location: SourceLocation, predicate = false) => {
+  const createNode = (kind: NodeKind, label: string | undefined, location: SourceLocation, predicate = false, root = false) => {
     finishTerminal();
     const id = `_text_${kind}_${nodes.length + 1}`;
     const path = `nodes.${nodes.length}`;
     sourceMap[path] = location;
-    if (owner) {
-      populated.add(owner);
+    const parent = root ? undefined : owner;
+    if (parent) {
+      populated.add(parent);
       sourceMap[path + '.parent'] = location;
     }
-    nodes.push({ id, kind, ...(label !== undefined && { label }), ...(owner && { parent: owner }),
+    nodes.push({ id, kind, ...(label !== undefined && { label }), ...(parent && { parent }),
       ...(predicate && { style: { conditionStyle: 'inside' } }) });
     if (kind !== 'group' && kind !== 'swimlane' && kind !== 'note') lastVertex = id;
     return id;
@@ -498,6 +503,52 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     if (requested) {
       direction = requested;
       sourceMap.direction = location;
+      continue;
+    }
+    if (value.startsWith('|')) {
+      const lane = readWorkflowLane(value);
+      if (!lane) return fail('Malformed swimlane declaration.',
+        'Write |Lane|, |#blue|alias| Display title, or |#red|blue|alias| for a horizontal gradient.');
+      if (!selectedLane && nodes.length) return fail('The first swimlane must be declared before any workflow elements.',
+        'Move the first |Lane| declaration before start or the first action.');
+      const at = (offset: number) => ({ ...location, column: location.column + offset });
+      let record = laneAliases.get(lane.name.text);
+      if (record?.id !== selectedLane && frames.some(frame => frame.kind === 'scope'))
+        return fail('Switching lanes inside an open local container requires a shared partition.',
+          'Close the local container before selecting another lane.', { code: 'text-unsupported' });
+      const caption = lane.caption.text ? readInlineDisplay(lane.caption.text, at(lane.caption.offset)) : undefined;
+      if (!record) {
+        const index = nodes.length;
+        const id = createNode('swimlane', caption?.text ?? lane.name.text, location, false, true);
+        record = { id, index, location };
+        sourceMap[`swimlanes.${laneAliases.size}`] = location;
+        laneAliases.set(lane.name.text, record);
+        sourceMap[`nodes.${index}.label`] = at(lane.name.offset);
+      }
+      const node = nodes[record.index]!;
+      const path = `nodes.${record.index}`;
+      if (caption) {
+        node.label = caption.text;
+        mapInlineDisplayOrigins(sourceMap, path + '.label', caption);
+      }
+      if (lane.paint) {
+        const { offset, text } = lane.paint;
+        if (text === '#') return fail('Swimlane color is empty.', 'Write a CSS color or a two-stop gradient after #.',
+          { location: at(offset), expected: ['color'] });
+        try {
+          const background = parseBackgroundPaint(text);
+          if (!background) return fail(`Color ${JSON.stringify(text)} is not implemented.`,
+            'Use a CSS color or a two-stop gradient.', { code: 'text-unsupported', location: at(offset) });
+          node.style = { background, fill: 'solid' };
+          sourceMap[path + '.style.background'] = at(offset);
+        } catch (error) {
+          if (!(error instanceof PaintError)) throw error;
+          return fail(error.message, 'Use two color stops with one leading # and no spaces.',
+            { ...(error.unsupported && { code: 'text-unsupported' }), location: at(offset + error.offset) });
+        }
+      }
+      if (selectedLane !== record.id) owner = record.id;
+      selectedLane = record.id;
       continue;
     }
     const openingParallel = parallelHead.exec(value);
@@ -1014,16 +1065,25 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     edge.style.parallel = { ...edge.style.parallel, gap: arrowGap.width };
     sourceMap['edges.' + index + '.style.parallel.gap'] = arrowGap.location;
   }
+  if (laneAliases.size && nodes.every(node => node.kind === 'swimlane' && !node.parent))
+    return { ok: false, diagnostics: [withSourceContext({ severity: 'error', code: 'text-syntax', path: '$',
+      location: { line: 1, column: 1 }, message: 'Activity source needs an action, control node or declared container.',
+      hint: 'Put a workflow instruction inside a declared lane.' }, lines)] };
   const headLimit = pageStyles.finishGraphHeadPaint(type, edges);
   if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
   const exportOptions = sizing.finish();
   const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions);
   clearInlineGraphArrowGradients(edges, documentStyle.styleRules, sourceMap);
+  const lanes = [...laneAliases.values()];
+  if (lanes.length === 1) {
+    documentStyle.layoutOptions = { ...documentStyle.layoutOptions, swimlaneFrames: 'multiple' };
+    sourceMap['layoutOptions.swimlaneFrames'] = lanes[0]!.location;
+  }
   diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);
   if (diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...flowView, ...(conditionalChains.length && { conditionalChains }), ...(stereotypeViews.size && { viewRules: [...stereotypeViews.values()] }), ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
+    ok: true, input: { version: 1, type, nodes, edges, ...(lanes.length && { swimlanes: lanes.map(lane => lane.id) }), ...flowView, ...(conditionalChains.length && { conditionalChains }), ...(stereotypeViews.size && { viewRules: [...stereotypeViews.values()] }), ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }

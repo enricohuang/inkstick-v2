@@ -13,6 +13,20 @@ Run `npm run examples -- workflow-nested-swimlanes` for the
 [complete arranged example](../examples/workflow-nested-swimlanes.json).
 Set `direction` to `right` for horizontal lanes.
 
+## Compact Activity and Flowchart lanes
+
+Write `|receiving| Receiving desk` to declare and select a lane. Select
+`|receiving|` again to reuse the same lane and its caption. Put the first
+lane before workflow instructions. Each action belongs to its selected
+lane, and ControlFlows can pass between lanes.
+
+Use `|#LightBlue|security| Security desk` for a solid background or
+`|#red|blue|security| Security desk` for a horizontal gradient. One
+compact lane uses the virtual frame policy described below.
+
+Run `npm run examples -- source-arranged-workflow-lanes` for the
+[compact lane handoff](../examples/source-arranged-workflow-lanes.ink).
+
 ## Frame a lane only alongside another lane
 
 Set `layoutOptions.swimlaneFrames` to `multiple` to show frames when
