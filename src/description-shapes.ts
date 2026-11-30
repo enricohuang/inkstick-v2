@@ -8,6 +8,15 @@ export const descriptionShapes = [
 ] as const;
 export type DescriptionShape = typeof descriptionShapes[number];
 
+const implicitShapes = new Map<string, DescriptionShape>([
+  ['actor', 'actor'], ['artifact', 'artifact'], ['component', 'component'], ['database', 'database'],
+  ['package', 'package'], ['usecase', 'usecase'], ['group', 'rectangle'], ['system', 'rectangle'],
+]);
+
+export function descriptionShapeOf(view: { kind: string; descriptionShape?: DescriptionShape }): DescriptionShape | undefined {
+  return view.descriptionShape ?? implicitShapes.get(view.kind);
+}
+
 export interface DescriptionShapeDefinition {
   keyword: string;
   kind: NodeKind;

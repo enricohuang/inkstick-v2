@@ -605,6 +605,12 @@ ExecutionEnvironment headings use the same measured typography.
 Run `npm run examples -- implicit-graph-caption-typography`.
 [Manifest release request](../examples/implicit-graph-caption-typography.json)
 
+Legacy font settings such as `ActorFontColor` and `QueueFontSize`
+also select their Deployment and Component stencils. Use a
+`skinparam queue` block to group that stencil's font settings.
+Run `npm run examples -- source-description-shape-fonts`.
+[Receiving bay plan](../examples/source-description-shape-fonts.ink) · [PlantUML Skinparam](https://plantuml.com/skinparam)
+
 Place `left`, `right`, `up` or `down` in a structural arrow shaft to
 select its placement. The first letter and the short forms `le`, `ri`
 and `do` also work. A semantic arrow reads that placement along its

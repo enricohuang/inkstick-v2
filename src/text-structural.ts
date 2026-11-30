@@ -2075,6 +2075,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   }
   const exportOptions = sizing.finish();
   pageStyles.bindPortStereotypeCase(orderedNodes);
+  pageStyles.bindDescriptionTypography(orderedNodes);
   const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions);
   diagnostics.push(...sizing.diagnostics, ...pageStyles.diagnostics);
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };

@@ -18,7 +18,8 @@ test('shape font aliases select authored Sequence participant kinds and stereoty
   assert.ok(result.ok, JSON.stringify(result.diagnostics));
   assert.deepEqual(result.diagnostics, []);
   for (const kind of captionKinds) {
-    const rules = result.input.styleRules.filter(rule => rule.selector.kind === kind);
+    const rules = result.input.styleRules.filter(({ selector }) => selector.kind === kind &&
+      (selector.target === 'participant' || selector.target === 'participant-stereotype'));
     assert.deepEqual(rules.map(({ selector, style }) => [selector.target, style.text]),
       [['participant', { size: 23 }], ['participant-stereotype', { size: 23 }],
         ['participant-stereotype', { color: '#28546d' }]]);

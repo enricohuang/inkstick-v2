@@ -135,6 +135,8 @@ fits measured caption styles inside or beside their stencils.
 scope caption styles to the named silhouettes.
 [Typed graph caption typography](../examples/implicit-graph-caption-typography.json)
 uses the same styled measurements for implicit UML symbols.
+[Compact description fonts](../examples/source-description-shape-fonts.ink)
+apply legacy typography aliases on diagram stencils.
 [Rectangular description stencils](../examples/description-rectangles.json)
 show frame tabs, rounded cards, transparent labels and nested groups.
 [File, Folder and Package stencils](../examples/folded-description-stencils.json)

@@ -4,6 +4,7 @@ import { maxStyleRules } from './style-limits.js';
 import { matchingStyleRules, styleSpecificity } from './style-matching.js';
 import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-paint.js';
 import { graphTypes } from './diagram-families.js';
+import { descriptionShapeOf } from './description-shapes.js';
 import { annotationFramePaint, annotationRole, annotationRoles, numericStrokePattern, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
 import { annotationAlignment, annotationFontSize, annotationFontStyle, annotationWidth } from './text-annotation-typography.js';
@@ -199,6 +200,8 @@ export class TextPageStyles {
   private topUrlOrigin?: SourceLocation;
   private readonly sequenceCaptions = new Set<SequenceCaptionRole>();
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
+  private readonly descriptionFontRules = new Set<StyleRule>();
+  private descriptionFontNodes?: readonly DiagramNode[];
   private readonly arrowWidths: Record<'legacy' | 'css', ArrowWidthDeclaration[]> = { legacy: [], css: [] };
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
 
@@ -1422,17 +1425,30 @@ export class TextPageStyles {
       this.warning('Unregistered skinparam ' + key + ' is accepted without an implemented effect.', location);
       return true;
     }
-    if (kind && kind !== 'participant' && !this.options.sequence && !sequenceScope) return false;
     const parsed = this.readTypography(field, value, location, true);
     if (!parsed) return true;
-    const scope = {
+    const common = {
       cascade: 'source-order' as const,
-      ...(kind && { kind }),
-      ...((sequenceScope || role === 'sequencestereotype') && { diagram: 'sequence' as const }),
       ...(qualifier !== undefined && { stereotype: qualifier.trim() || qualifier }),
     };
+    const scope = { ...common, ...(kind && { kind }),
+      ...((sequenceScope || role === 'sequencestereotype') && { diagram: 'sequence' as const }) };
     const style = { text: parsed.text };
-    const rules = [];
+    const rules: StyleRule[] = [];
+    // Legacy stencil parameters also style description captions. Actor
+    // and Database have typed graph forms alongside explicit stencils.
+    // PlantUML Deployment, “Declaring element”.
+    // https://plantuml.com/deployment-diagram
+    if (kind && kind !== 'participant' && !sequenceScope) {
+      const target = role === kind ? 'node-header' : 'node-stereotype';
+      if (kind === 'actor' || kind === 'database') {
+        rules.push(this.recordRoleStyle({ selector: { target, kind, ...common }, style }, location, valueLocation));
+        if (target === 'node-header' && field === 'fontsize')
+          rules.push(this.recordRoleStyle({ selector: { target: 'node-stereotype', kind, ...common }, style }, location, valueLocation));
+      }
+      rules.push(this.recordRoleStyle({ selector: { target, descriptionShape: kind, ...common }, style }, location, valueLocation));
+      for (const rule of rules) this.descriptionFontRules.add(rule);
+    }
     if (role === kind) rules.push(this.recordRoleStyle({ selector: { target: 'participant', ...scope }, style }, location, valueLocation));
     rules.push(this.recordRoleStyle({ selector: { target: 'participant-stereotype', ...scope }, style }, location, valueLocation));
     if (parsed.overflow) this.overflowingFontSizes.set(location, rules);
@@ -1831,6 +1847,13 @@ export class TextPageStyles {
     this.bindStereotypeCase(this.rules.filter(rule => rule.selector.target === 'port'), names);
   }
 
+  bindDescriptionTypography(nodes: readonly DiagramNode[]): void {
+    this.descriptionFontNodes = nodes;
+    const rules = this.rules.filter(rule => participantFontTarget(rule.selector.target) || this.descriptionFontRules.has(rule));
+    if (rules.length) this.bindStereotypeCase(rules, nodes.flatMap(node => node.stereotypes?.map(
+      label => typeof label === 'string' ? label : label.name) ?? [node.stereotype]));
+  }
+
   private bindStereotypeCase(rules: readonly StyleRule[], names: readonly (string | undefined)[]): void {
     const variants = new Map<string, Set<string>>();
     for (const name of names) if (name !== undefined) {
@@ -1839,8 +1862,8 @@ export class TextPageStyles {
       spellings.add(name);
       variants.set(folded, spellings);
     }
-    for (const { selector } of rules) {
-      if (selector.target !== 'port' && selector.target !== 'participant' && selector.target !== 'participant-stereotype') continue;
+    for (const rule of rules) {
+      const selector: StyleSelector = rule.selector;
       const name = selector.stereotype;
       if (name === undefined) continue;
       const spellings = variants.get(name.toLowerCase());
@@ -1854,13 +1877,11 @@ export class TextPageStyles {
     const subjects = participants.map(participant => ({ participant,
       names: participant.stereotypes?.map(label => typeof label === 'string' ? label : label.name) ?? [],
     }));
-    this.bindStereotypeCase(participantRules, subjects.flatMap(({ names }) => names));
+    this.bindStereotypeCase([...participantRules, ...this.descriptionFontRules], subjects.flatMap(({ names }) => names));
     const overflow = [...this.overflowingFontSizes].filter(([, rules]) =>
       rules.some(rule => participantFontTarget(rule.selector.target)));
     if (!overflow.length) return;
-    const candidates = this.rules.filter(rule => (!rule.selector.diagram || rule.selector.diagram === 'sequence') &&
-      !rule.colorScheme && 'text' in rule.style && rule.style.text?.size !== undefined)
-      .sort((first, second) => styleSpecificity(first.selector) - styleSpecificity(second.selector));
+    const candidates = this.fontSizeRules('sequence');
     const active = new Set<StyleRule>();
     // A size overflow reaches the renderer only through the winning
     // size on a visible caption. Reuse the same specificity and order.
@@ -1881,6 +1902,12 @@ export class TextPageStyles {
       }
       this.warning('This overflowing FontSize is unused or replaced before a matching text surface consumes it.', location);
     }
+  }
+
+  private fontSizeRules(type: DiagramType): StyleRule[] {
+    return this.rules.filter(rule => (!rule.selector.diagram || rule.selector.diagram === type)
+      && rule.colorScheme !== 'dark' && 'text' in rule.style && rule.style.text?.size !== undefined)
+      .sort((first, second) => styleSpecificity(first.selector) - styleSpecificity(second.selector));
   }
 
   private textRuleScopes(role: AnnotationRole | 'root', family: readonly DiagramType[] | undefined): readonly DiagramType[] | undefined {
@@ -1915,18 +1942,29 @@ export class TextPageStyles {
       rule.selector.target === role && (!rule.selector.diagram || rule.selector.diagram === type)
       && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)
       && 'text' in rule.style && rule.style.text?.size !== undefined).at(-1)));
-    for (const [location, rules] of this.overflowingFontSizes) {
-      if (rules.some(rule => participantFontTarget(rule.selector.target))) {
-        if (type !== 'sequence')
-          this.warning('This overflowing FontSize is unused or replaced before a matching text surface consumes it.', location);
-        continue;
+    if (this.descriptionFontRules.size && this.descriptionFontNodes) {
+      const candidates = this.fontSizeRules(type);
+      for (const node of this.descriptionFontNodes) {
+        const stereotypes = node.stereotypes?.map(label => typeof label === 'string' ? label : label.name) ?? [node.stereotype];
+        const matching = matchingStyleRules(candidates, { id: node.id, kind: node.kind,
+          descriptionShape: descriptionShapeOf(node), stereotypes });
+        const general = matching.filter(rule => rule.selector.target === 'element' || rule.selector.target === 'node').at(-1);
+        if (node.style?.text?.size === undefined && node.headerTextStyle?.size === undefined)
+          selected.add(matching.filter(rule => rule.selector.target === 'node-header').at(-1) ?? general);
+        if (stereotypes.some(Boolean) && node.style?.text?.size === undefined && node.stereotypeTextStyle?.size === undefined)
+          selected.add(matching.filter(rule => rule.selector.target === 'node-stereotype').at(-1) ?? general);
       }
+    }
+    for (const [location, rules] of this.overflowingFontSizes) {
+      const participant = rules.some(rule => participantFontTarget(rule.selector.target));
+      if (participant && type === 'sequence') continue;
       if (rules.some(rule => selected.has(rule))) {
         this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', location,
           'Use digits whose concatenated value is at most 2147483647.');
         return;
       }
-      const sink = rules.some(rule => rule.selector.target === 'divider' || rule.selector.target === 'delay') ? 'caption' : 'annotation';
+      const sink = participant ? 'text surface' :
+        rules.some(rule => rule.selector.target === 'divider' || rule.selector.target === 'delay') ? 'caption' : 'annotation';
       this.warning(`This overflowing FontSize is unused or replaced before a matching ${sink} consumes it.`, location);
     }
   }

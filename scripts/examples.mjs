@@ -163,6 +163,7 @@ const exampleEntries = [
   ['description-caption-typography', 'description-caption-typography.json'],
   ['description-shape-selectors', 'description-shape-selectors.json'],
   ['implicit-graph-caption-typography', 'implicit-graph-caption-typography.json'],
+  ['source-description-shape-fonts', 'source-description-shape-fonts.ink'],
   ['folded-description-stencils', 'folded-description-stencils.json'],
   ['folded-description-source', 'folded-description-source.ink'],
   ['polygonal-description-stencils', 'polygonal-description-stencils.json'],
