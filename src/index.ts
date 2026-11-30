@@ -41,6 +41,7 @@ export {
 } from './render.js';
 export { layoutGraph, type GraphLayout } from './render/graph.js';
 export { checkBundledGraphviz } from './render/bundled-graphviz.js';
+export { graphvizDiagnosticReport, type GraphvizDiagnosticReport } from './render/graphviz-diagnostic-view.js';
 export { getRenderingBackend, rendererNames, type RendererName, type RenderOptions, type RenderingBackend } from './render/backend.js';
 export { layoutDocument, type DocumentBlock, type DocumentBlockKind, type DocumentLayout } from './render/document.js';
 export { layoutSequence, type SequenceLayout, type SequencePageBoundary, type SequencePageWindow } from './render/sequence.js';

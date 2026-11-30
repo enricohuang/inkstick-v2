@@ -684,6 +684,7 @@ export const GraphSchema = z.strictObject({
   edges: z.array(EdgeSchema).default([]),
   mixedView: z.literal(true).optional(),
   emptyView: z.literal(true).optional(),
+  diagnosticView: z.strictObject({ kind: z.literal('graphviz') }).optional(),
   direction: DirectionSchema.optional(),
   spacing: z.number().min(24).max(300).default(64),
   layoutOptions: GraphLayoutOptionsSchema.optional(),

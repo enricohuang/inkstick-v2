@@ -39,6 +39,7 @@ structural sheet orientation, bundled Graphviz, and the [host-supplied Smetana](
 [Relationship rank controls](edge-ranking.md) keep visible return arrows independent of node ranking.
 [Invisible layout groups](layout-groups.md) keep existing graph nodes close while preserving their owners.
 [Balanced compact-interface captions](interface-caption-space.md) reserve upper clearance around measured glyphs.
+[Graphviz installation views](diagnostic-views.md) render a live check of the bundled or configured provider.
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout
 preferences describe placement. The renderer uses bundled Kalam for both label

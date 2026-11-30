@@ -137,6 +137,12 @@ export function validateModel(input: unknown): ValidationResult {
   }
   diagnostics.push(...stateMachineDiagnostics(diagram, backend.rules.stateMachine));
   diagnostics.push(...activityDiagnostics(diagram, backend.rules.activity));
+  if (diagram.diagnosticView && (diagram.type !== 'class' || !diagram.emptyView))
+    add('diagnostic-view-content', 'diagnosticView', 'A diagnostic view requires an empty Class presentation.',
+      'Use type: class, emptyView: true, nodes: [] and edges: [].');
+  if (diagram.emptyView && (diagram.nodes.length || diagram.edges.length || diagram.layoutGroups))
+    add('empty-view-content', 'emptyView', 'An empty graph view cannot contain nodes, relationships or layout groups.',
+      'Remove emptyView when authoring graph content.');
   if (diagram.mixedView && diagram.type !== 'class' && diagram.type !== 'object')
     add('mixed-view-owner', 'mixedView', 'Mixed structural composition requires a Class or Object view.');
   const allowed = diagram.mixedView ? mixedViewNotation : backend.notation[diagram.type];

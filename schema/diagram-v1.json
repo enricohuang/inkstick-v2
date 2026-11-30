@@ -2242,6 +2242,19 @@
           "type": "boolean",
           "const": true
         },
+        "diagnosticView": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "graphviz"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
         "direction": {
           "type": "string",
           "enum": [

@@ -159,6 +159,7 @@ const exampleEntries = [
   ['layout-group-clause-suppliers', 'layout-group-clause-suppliers.ink'],
   ['balanced-interface-captions', 'balanced-interface-captions.json'],
   ['source-balanced-interface-captions', 'source-balanced-interface-captions.ink'],
+  ['canonical-graphviz-diagnostic-view', 'canonical-graphviz-diagnostic-view.json'],
   ['canonical-graph-rank-constraints', 'canonical-graph-rank-constraints.json'],
   ['source-graph-rank-constraints', 'source-graph-rank-constraints.ink'],
   ['unranked-relationship-attachments', 'unranked-relationship-attachments.json'],

@@ -44,6 +44,8 @@ export function exportXmi(input: unknown, options: XmiOptions = {}): XmiResult {
     warnings.push(diagnostic);
   };
   const structural = (structuralXmiFamilies as readonly string[]).includes(model.type);
+  if ('nodes' in model && model.diagnosticView) diagnose('xmi-diagnostic-view', 'diagnosticView',
+    'A live installation report has no UML elements for semantic XMI export.', 'Use a visual export for the report.', 'error');
   if (model.type !== 'class' && model.type !== 'object' && model.type !== 'sequence' && model.type !== 'state' && !structural)
     diagnose('xmi-family', 'type', 'XMI exports require class, object, sequence, state, component, package, deployment or use-case diagrams.',
       'Select a supported document; other families and full typed repositories remain export work.', 'error');

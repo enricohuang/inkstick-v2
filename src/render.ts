@@ -21,6 +21,8 @@ import { applySvgHoverPaint } from './render/svg-hover.js';
 import { colorModePaint, projectSvgPaint } from './render/color-mode.js';
 import { responsiveSvg, type ResponsiveAppearance } from './render/svg-appearance.js';
 import { prepareSubdiagramResources } from './render/subdiagrams.js';
+import { graphvizDiagnosticPresentation, graphvizDiagnosticReport, hasGraphvizDiagnosticView,
+  type GraphvizDiagnosticReport } from './render/graphviz-diagnostic-view.js';
 
 export interface RenderResult {
   svg: string;
@@ -35,6 +37,7 @@ export interface RenderResult {
   pageExports?: PageExportSummary;
   responsive?: ResponsiveAppearance;
   layoutTrace?: LayoutTrace;
+  diagnosticReport?: GraphvizDiagnosticReport;
 }
 
 function validatedRenderInput(input: unknown, options: RenderOptions) {
@@ -57,11 +60,13 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
     version: 1, producer: 'inkstick', model: structuredClone(diagram), renderer, ...authoringMetadata(diagram),
   } : undefined;
   if (diagram.exportOptions?.svg?.responsiveColorScheme) {
+    // Both appearances and any later page crops share the one probe.
+    const report = hasGraphvizDiagnosticView(diagram) ? await graphvizDiagnosticReport(options.graphviz) : undefined;
     const fallback = diagram.colorScheme ?? 'light';
     const drawAppearance = (colorScheme: 'light' | 'dark') => {
       const appearance = { ...diagram, colorScheme };
       transferAuthoring(diagram,appearance);
-      return renderMeasuredScene(appearance,options,renderer,diagnostics);
+      return renderMeasuredScene(appearance,options,renderer,diagnostics,undefined,report);
     };
     const [light, dark] = await Promise.all([drawAppearance('light'),drawAppearance('dark')]);
     const pages = diagram.exportOptions.pages;
@@ -93,9 +98,17 @@ export async function render(input: unknown, options: RenderOptions = {}): Promi
 
 async function renderMeasuredScene(
   model: Diagram, options: RenderOptions, renderer: RendererName, authoringDiagnostics: readonly Diagnostic[], metadata?: DiagramMetadata,
+  snapshot?: GraphvizDiagnosticReport,
 ): Promise<RenderResult> {
+  const report = hasGraphvizDiagnosticView(model) ? snapshot ?? await graphvizDiagnosticReport(options.graphviz) : undefined;
+  const display = report && hasGraphvizDiagnosticView(model) ? graphvizDiagnosticPresentation(model, report) : model;
+  if (display !== model) transferAuthoring(model, display);
   const { result,trace } = await collectLayoutTrace(model.exportOptions?.layoutTrace === true,model.type,
-    () => renderScene(model,options,renderer,authoringDiagnostics,metadata));
+    () => renderScene(display,options,renderer,authoringDiagnostics,metadata));
+  if (report) {
+    result.diagnosticReport = report;
+    result.diagnostics.push(...report.diagnostics.map(row => ({ ...row, severity: 'warning' as const })));
+  }
   if (trace) result.layoutTrace = trace;
   return result;
 }
