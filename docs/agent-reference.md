@@ -2014,6 +2014,12 @@ provides the same property, the first stereotype in the declaration wins.
 Run `npm run examples -- source-participant-css-fonts`.
 [Manifest approval](../examples/source-participant-css-fonts.ink) · [PlantUML Style](https://plantuml.com/style-evolution)
 
+Use the shape name as the CSS role for Actor, Boundary, Control, Entity,
+Database, Collections and Queue. An unqualified shape role reaches both
+Description and Sequence surfaces. Nest the role in `sequenceDiagram`
+to limit its effect to Sequence. Run `npm run examples -- source-shape-css-fonts`.
+[Dispatch gate](../examples/source-shape-css-fonts.ink) · [PlantUML Style](https://plantuml.com/style-evolution) · [PlantUML Deployment](https://plantuml.com/deployment-diagram)
+
 In compact source, put the participant color after the alias, any order
 and any owner link. For example, `participant Desk order 2 #lightblue`
 selects a solid fill, and `actor Gate #palegreen|darkseagreen` selects a

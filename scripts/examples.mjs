@@ -246,6 +246,7 @@ const exampleEntries = [
   ['source-participant-fonts', 'source-participant-fonts.ink'],
   ['source-participant-shape-fonts', 'source-participant-shape-fonts.ink'],
   ['source-participant-css-fonts', 'source-participant-css-fonts.ink'],
+  ['source-shape-css-fonts', 'source-shape-css-fonts.ink'],
   ['source-participant-background', 'source-participant-background.ink'],
   ['canonical-participant-header', 'canonical-participant-header.json'],
   ['source-participant-header', 'source-participant-header.ink'],

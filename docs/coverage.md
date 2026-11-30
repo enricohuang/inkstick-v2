@@ -483,6 +483,7 @@ read the marker and its color from a stereotype group's opening prefix.
 [Compact participant fonts](../examples/source-participant-fonts.ink) lower legacy caption and stereotype typography to canonical selectors.
 [Compact shape fonts](../examples/source-participant-shape-fonts.ink) select individual Sequence silhouettes and their stereotype captions.
 [Participant CSS fonts](../examples/source-participant-css-fonts.ink) set both caption rows and preserve the order of stereotype qualifiers.
+[Shape CSS fonts](../examples/source-shape-css-fonts.ink) style shared participant and Description silhouette roles.
 [Compact participant backgrounds](../examples/source-participant-background.ink) retain authored colors alongside order and owner links.
 [Canonical participant headers](../examples/canonical-participant-header.json) support multiline captions, compact empty displays and solid underlines.
 [Compact participant headers](../examples/source-participant-header.ink) lower bracketed caption rows and empty displays to the canonical header field.

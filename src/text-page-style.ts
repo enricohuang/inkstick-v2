@@ -980,6 +980,17 @@ export class TextPageStyles {
       this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
         'Use Sequence source, or canonical Participant.headerUnderline for individual captions.');
     }
+    // A matching Class/Component namespace styles its description
+    // shapes without claiming object-box captions. Apply the exclusion
+    // only for the active family; the other emitted scopes stay portable.
+    // https://plantuml.com/style-evolution
+    // https://plantuml.com/object-diagram
+    if (diagramScopes.classdiagram!.includes(type) || diagramScopes.componentdiagram!.includes(type)) {
+      for (const { selector } of this.descriptionFontRules) {
+        if (selector.diagram === type && 'descriptionShape' in selector && selector.descriptionShape !== undefined)
+          selector.excludeKinds = [...new Set([...(selector.excludeKinds ?? []), 'object'])];
+      }
+    }
     if (!this.error) this.checkFontSizes(type, annotations);
     // Compact wrap defaults are collected in their own source order
     // and lower after the ordinary text and frame declarations.
@@ -1134,10 +1145,11 @@ export class TextPageStyles {
         this.assignArrowCss(field, key, value, { ...location, column: declarationColumn }, valueLocation, arrow, stylesheet, dark);
       return;
     }
-    if (fontProperty(field) && names.includes('participant')) {
+    const participantRole = participantKinds.find(kind => names.includes(kind));
+    if (participantRole && fontProperty(field)) {
       const origin = { ...location, column: declarationColumn };
-      const scope = cssPartScope(scopes, 'participant');
-      if (scope && !scope.mixed) this.assignParticipantCssTypography(field, value, origin, valueLocation, scope);
+      const scope = cssPartScope(scopes, participantRole);
+      if (scope && !scope.mixed) this.assignParticipantCssTypography(participantRole, field, value, origin, valueLocation, scope);
       else if (names.includes('stereotype'))
         this.warning(`Style selector ${scopes.join(' ')} has no native typography effect in the pinned version.`, origin);
       else this.warning(scope?.mixed ? 'Distinct nested stereotype scopes do not select a joint UML signature.'
@@ -1664,21 +1676,40 @@ export class TextPageStyles {
    * The participant role paints both caption rows. A nested dot selector
    * ranks by the declaration order of the participant's stereotype labels.
    * https://plantuml.com/style-evolution */
-  private assignParticipantCssTypography(field: FontProperty, value: string, origin: SourceLocation,
+  private assignParticipantCssTypography(kind: Participant['kind'], field: FontProperty, value: string, origin: SourceLocation,
     valueLocation: SourceLocation, scope: PartCssScope): void {
     const parsed = this.readTypography(field, value, origin, false);
     if (!parsed) return;
     const rules: StyleRule[] = [];
     const style = { text: parsed.text };
+    const add = (rule: StyleRule) => {
+      this.recordRoleStyle(rule, origin, valueLocation);
+      rules.push(rule);
+      if (!participantFontTarget(rule.selector.target)) this.descriptionFontRules.add(rule);
+    };
     for (const diagram of scope.families ?? [undefined]) {
       for (const stereotype of scope.stereotypes ?? [undefined]) {
         const selector = {
-          kind: 'participant', cascade: 'source-order' as const, ...(diagram && { diagram }),
+          cascade: 'source-order' as const, ...(diagram && { diagram }),
           ...(stereotype !== undefined && { stereotype, stereotypePriority: 'first' as const,
             ...((!diagram || diagram === 'state') && { excludeKinds: ['initial', 'final', 'choice'] }) }),
         };
-        rules.push(this.recordRoleStyle({ selector: { target: 'participant', ...selector }, style }, origin, valueLocation));
-        rules.push(this.recordRoleStyle({ selector: { target: 'participant-stereotype', ...selector }, style }, origin, valueLocation));
+        // PlantUML Deployment, “Declaring element”, shares shape role
+        // names with Sequence. A family wrapper can restrict the
+        // signature to Sequence. Elsewhere the same rule supports
+        // typed actors/databases and the independent stencil shapes.
+        // https://plantuml.com/deployment-diagram
+        if (kind !== 'participant' && diagram !== 'sequence') {
+          if (kind === 'actor' || kind === 'database') {
+            add({ selector: { target: 'node-header', kind, ...selector }, style });
+            if (field === 'fontsize') add({ selector: { target: 'node-stereotype', kind, ...selector }, style });
+            add({ selector: { target: 'node-member', kind, ...selector }, style });
+          }
+          add({ selector: { target: 'node-header', descriptionShape: kind, ...selector }, style });
+          add({ selector: { target: 'node-member', descriptionShape: kind, ...selector }, style });
+        }
+        add({ selector: { target: 'participant', kind, ...selector }, style });
+        add({ selector: { target: 'participant-stereotype', kind, ...selector }, style });
       }
     }
     if (parsed.overflow) this.overflowingFontSizes.set(origin, rules);
