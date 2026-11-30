@@ -1,3 +1,4 @@
+import { closesGraphNote, graphNoteOpening, readStandaloneGraphNote } from './text-graph-notes.js';
 import { lateralHint, structuralSheetDirection } from './text-sheet-direction.js';
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
@@ -423,6 +424,8 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let entityParticipant = false;
   let personDeclaration = false;
   let precedingParticipant = false;
+  let standaloneNote = false;
+  let noteBody = false;
   let interfaceOnly = false;
   let flatInterface = false;
   let interfaceBody = false;
@@ -443,6 +446,16 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     }
     if (body) {
       if (value === '}') body = false;
+      continue;
+    }
+    if (noteBody) {
+      if (closesGraphNote(value)) noteBody = false;
+      continue;
+    }
+    const note = graphNoteOpening(value);
+    if (note) {
+      standaloneNote = true;
+      noteBody = note === 'block';
       continue;
     }
     if (structuralSheetDirection(value)) {
@@ -659,7 +672,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   }
   if (packages) return 'package';
   if (classArrow || interfaceOnly || circleDeclared || namespaceLayoutDirective || sheetOrientation) return 'class';
-  if (!precedingParticipant && wholeView) return 'class';
+  if (!precedingParticipant && (wholeView || standaloneNote)) return 'class';
   if (memberView && !precedingParticipant && !keywordActor && !participantStencil &&
       !entityParticipant && !lines.some(line => isSequenceConversationLine(line.trim()))) return 'class';
 }
@@ -1021,6 +1034,45 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (!body && value.toLowerCase() === `diagram ${type}` && !hasHeader && nodes.length === 0) {
       hasHeader = true;
       sourceMap.type = { ...location, column: location.column + 8 };
+      continue;
+    }
+
+    const standalone = !body && readStandaloneGraphNote(lines, index, value, location);
+    if (standalone) {
+      if ('issue' in standalone) {
+        const { message, hint, at, code } = standalone.issue;
+        return fail(message, hint, { location: at, ...(code && { code }) });
+      }
+      const { alias, caption, captionAt, rows, stereotype, link, background, end } = standalone;
+      const id = scopedDeclarationId(alias.value, alias.value);
+      const prior = ids.get(id);
+      if (prior !== undefined && declaredNodes.has(prior) && nodes[prior]!.kind !== 'note')
+        return fail('This declaration cannot replace the earlier classifier identity of "' + alias.value + '".',
+          'Use a distinct note alias.', { location: alias.at });
+      const repeated = prior !== undefined && declaredNodes.has(prior);
+      const slot = addNode(id, location, repeated ? undefined : caption, 'note');
+      const node = nodes[slot]!, path = 'nodes.' + slot;
+      declaredNodes.add(slot);
+      node.kind = 'note';
+      sourceMap[path + '.kind'] = location;
+      sourceMap[path + '.id'] = alias.at;
+      if (id !== alias.value) retainScopedName(slot, alias.value, alias.at);
+      if (!repeated) mapInlineDisplayOrigins(sourceMap, path + '.label', {
+        text: caption, location: captionAt, rows: rows.flatMap(row => row.rows), columns: rows.flatMap(row => row.columns),
+      });
+      if (background) {
+        node.style = { ...node.style, background: background.value };
+        sourceMap[path + '.style.background'] = background.at;
+      }
+      if (stereotype) {
+        node.stereotype = stereotype.value;
+        sourceMap[path + '.stereotype'] = stereotype.at;
+      }
+      if (link) {
+        node.link = link.value;
+        pageStyles.bindHyperlink(path + '.link', link.value, link.at);
+      }
+      index = end;
       continue;
     }
 
@@ -1419,6 +1471,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const declare = (kind: NodeKind, id: string, isAbstract: boolean, tail: string | undefined, label?: string, nameColumn = 0) => {
       const incompatible = implicitRoleIssue(id, nameColumn);
       if (incompatible) return incompatible;
+      const prior = ids.get(id);
+      if (prior !== undefined && nodes[prior]?.kind === 'note') return hyperlinkIssue(
+        offset => ({ ...location, column: location.column + offset }), nameColumn,
+        'This declaration cannot replace the earlier classifier identity of "' + id + '".',
+        'Use a different alias for the classifier or the note.');
       const index = addNode(id, location, label, kind);
       declaredNodes.add(index);
       const node = nodes[index]!;

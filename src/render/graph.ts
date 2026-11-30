@@ -193,7 +193,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
   const stateParents = diagram.type === 'state' ? new Set(diagram.nodes.map(node => node.parent)) : undefined;
   const measureIntrinsic = (node: DiagramNode): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
-    if (node.kind === 'note') return measureGraphNote(node, text);
+    if (node.kind === 'note') return measureGraphNote(node, text, diagram.stereotypeDelimiters);
     if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters,
       text.terminal ? undefined : classifierTextStyles(node, diagramRules));
     const view = diagram.viewRules && classifierView(node, diagram.viewRules, projection.unlinkedAtRule);

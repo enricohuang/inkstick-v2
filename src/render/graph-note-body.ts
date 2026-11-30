@@ -1,4 +1,5 @@
 import type { DiagramNode, FrameStyle } from '../model.js';
+import { nodeStereotypeLabels } from '../stereotypes.js';
 import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
@@ -10,8 +11,8 @@ const fold = 18;
 const horizontalInset = 20;
 const topInset = 12;
 
-export function measureGraphNote(node: DiagramNode, text: TextMetrics) {
-  const caption = [node.label ?? node.id, ...node.body].join('\n');
+export function measureGraphNote(node: DiagramNode, text: TextMetrics, delimiters?: 'guillemet' | 'angle') {
+  const caption = [...nodeStereotypeLabels(node, delimiters), node.label ?? node.id, ...node.body].join('\n');
   const header = measureStyledCaption(caption, 300, text,
     text.terminal ? {} : (node.headerTextStyle ?? node.style?.text ?? {}), {});
   const { width, height } = styledCaptionExtent(header);

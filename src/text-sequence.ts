@@ -1,3 +1,4 @@
+import { graphNoteOpening } from './text-graph-notes.js';
 import { readNamespaceSeparator } from './text-namespace-separators.js';
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { hasDocumentAnnotations } from './document-annotations.js';
@@ -1626,6 +1627,9 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           expected: ['participant ID', 'quoted name'],
         });
     }
+    if (graphNoteOpening(line)) return fail('Expected over, left, right or across after a note; ref uses over.',
+      'Write note over A: text, note left of A: text, or ref over A, B: interaction.',
+      { expected: ['over', 'left', 'right', 'across'] });
     if (/^(?:alt|opt|loop|note|title)\b/i.test(line)) {
       return fail('This statement is outside the supported Sequence text subset.',
         'Use participant declarations and message arrows.', { code: 'text-unsupported' });

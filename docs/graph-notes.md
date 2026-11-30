@@ -66,3 +66,22 @@ Render both carriers directly from the [dispatch state example](../examples/stat
 inkstick render examples/state-note-interchange.json --format xmi -o dispatch.xmi
 inkstick render examples/state-note-interchange.json --format scxml -o dispatch.scxml
 ```
+
+## Compact source
+
+Use `note "Prose" as Alias` for a standalone note with a stable alias.
+For multiple lines, write `note as Alias` followed by the caption and
+`end note`. A background color or a whole-note hyperlink can follow
+the alias. A multiline caption can include words that also serve as
+diagram commands.
+
+```plantuml
+class Request
+note "Retain the printed receipt." as Audit #PaleGreen
+note as Window
+  Reconcile the queue each morning.
+end note
+```
+
+Run `npm run examples -- standalone-graph-notes` for the
+[complete text example](../examples/standalone-graph-notes.ink).

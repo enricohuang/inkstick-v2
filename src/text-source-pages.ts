@@ -1,3 +1,4 @@
+import { outsideGraphNoteBodies } from './text-graph-notes.js';
 import { outsideDocumentAnnotations } from './text-document-annotations.js';
 import { isPageStyleDirective, outsidePageStyleBlocks } from './text-page-style.js';
 import { isExportSizingDirective } from './text-export-size.js';
@@ -45,7 +46,7 @@ export function splitStructuralPages(source: string): SplitPages | undefined {
       outerRows[last]!.slice(child.closing.column + 1);
     for (let index = first + 1; index <= last; index++) outerRows[index] = '';
   }
-  const detection = outsidePageStyleBlocks(outsideDocumentAnnotations(outerRows));
+  const detection = outsidePageStyleBlocks(outsideDocumentAnnotations(outsideGraphNoteBodies(outerRows)));
   if (workflowFamily(detection) || timingFamily(detection, timingHeader) ||
       (!structuralFamily(detection) && timingFamily(detection))) return undefined;
   const boundaries: number[] = [];

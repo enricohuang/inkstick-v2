@@ -1,3 +1,4 @@
+import { outsideGraphNoteBodies } from './text-graph-notes.js';
 import { layoutDirectiveOnly } from './text-layout-engine.js';
 import { definitionReceipt } from './text-definition-receipt.js';
 import { applySourceSvgOptions, readSourceSvgOptions } from './text-svg-options.js';
@@ -224,7 +225,7 @@ function compileFamilyBody(
   const resources = readSourceSprites(authored);
   if (resources && 'diagnostic' in resources) return { ok: false, diagnostics: [withSourceContext(resources.diagnostic, authored)] };
   const lines = resources?.lines ?? authored;
-  const detection = pageFamily ? lines : outsidePageStyleBlocks(outsideDocumentAnnotations(lines));
+  const detection = pageFamily ? lines : outsidePageStyleBlocks(outsideDocumentAnnotations(outsideGraphNoteBodies(lines)));
   const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
   const workflow = pageFamily || explicitTiming ? undefined : workflowFamily(detection);
   const engineOnly = !workflow && !explicitTiming && layoutDirectiveOnly(detection);
