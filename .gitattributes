@@ -2,3 +2,7 @@ assets/fonts/OFL.txt whitespace=-blank-at-eol
 
 # Preserve the upstream Creative Commons license byte for byte.
 third_party/twemoji/LICENSE-GRAPHICS whitespace=-blank-at-eol
+
+# Preserve whitespace in the pinned Nayuki source and license.
+src/vendor/qrcodegen.ts whitespace=-blank-at-eol
+third_party/qrcodegen/LICENSE whitespace=-blank-at-eol

@@ -501,6 +501,8 @@ export {
 } from './image-resources.js';
 export { createFileImageResolver, createWebImageResolver } from './image-resolvers.js';
 export { imageToSprite, spriteSource } from './sprite-encoding.js';
+export { compileQrCode, qrCodeFootprint, QrCodeError, maxQrCodeCharacters, maxQrCodeDimension,
+  type QrCodeReference, type QrCodeVector } from './qrcode.js';
 export { getOpenIconic, iconFootprint, iconReference, openIconicNames, type IconReference } from './open-iconic.js';
 export {
   emojiAttribution, emojiCatalog, emojiCode, emojiCodes, emojiFootprint, emojiNames, emojiReference, getEmoji,

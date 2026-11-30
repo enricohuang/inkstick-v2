@@ -253,3 +253,18 @@ To reproduce the table, pass the pinned `currencyData.json` to
 `python3 scripts/vendor-counter-currencies.py CURRENCY_DATA_JSON`.
 The generator verifies the input and license checksums. Add `--check`
 to compare the table and receipt without writing them.
+
+## Project Nayuki QR Code generator
+
+The TypeScript encoder comes from Project Nayuki's QR Code generator
+library at commit `3c6d0b3cefb4e049dc337e82237c9644399716a8`. The
+original source bytes and header are preserved between a TypeScript
+index-check policy comment and the ES module export. The complete
+MIT license travels with the encoder.
+
+To reproduce it in a source checkout, download `qrcodegen.ts` and
+`Readme.markdown` from the pinned links. Run
+`python3 scripts/vendor-qrcodegen.py /path/to/pinned/files`, with
+`--check` to compare the existing copies.
+
+[Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library) · [MIT license](third_party/qrcodegen/LICENSE) · [Pinned source and checksums](third_party/qrcodegen/provenance.json)

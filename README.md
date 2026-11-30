@@ -355,6 +355,9 @@ The Open Iconic catalog preserves Waybury's MIT-licensed SVG artwork.
 The emoji catalog uses Twemoji artwork and public gemoji name associations.
 [Twemoji](https://github.com/jdecked/twemoji) · [gemoji](https://github.com/github/gemoji) · [Emoji notices](THIRD_PARTY_NOTICES.md#twemoji-artwork-and-gemoji-metadata)
 
+QR symbols use Project Nayuki's MIT-licensed Model 2 encoder.
+[Nayuki QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) · [QR notice](THIRD_PARTY_NOTICES.md#project-nayuki-qr-code-generator)
+
 Image snapshots read intrinsic dimensions from PNG, JPEG, and GIF and
 preserve the original bytes. The SDK also admits byte arrays and data URLs.
 [PNG Third Edition §11.2.1](https://www.w3.org/TR/png-3/#11IHDR) · [JPEG T.81 Annex B](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) · [GIF89a §§17–18](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) · [RFC 2397](https://www.rfc-editor.org/rfc/rfc2397)

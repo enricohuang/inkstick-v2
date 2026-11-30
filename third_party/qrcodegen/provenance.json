@@ -1,0 +1,13 @@
+{
+  "project": "Project Nayuki QR Code generator library",
+  "license": "MIT",
+  "commit": "3c6d0b3cefb4e049dc337e82237c9644399716a8",
+  "source": "https://raw.githubusercontent.com/nayuki/QR-Code-generator/3c6d0b3cefb4e049dc337e82237c9644399716a8/typescript-javascript/qrcodegen.ts",
+  "licenseSource": "https://raw.githubusercontent.com/nayuki/QR-Code-generator/3c6d0b3cefb4e049dc337e82237c9644399716a8/Readme.markdown",
+  "originalSha256": "1dc03fb5a10e0e2318ea162755bbdb9977ca6ce52cff959e9c9b6deafdccda9c",
+  "readmeSha256": "eea862d8e975c6df197b050e5bd6c93b70c046952ac704b4ee1d213f2393f52a",
+  "adaptedSha256": "f1e3d2b5c99034e83e42b8f8ae6f440c5b326594b40b16079324edee3244a4c1",
+  "licenseSha256": "2761eae3431111299113bb64baa7e2d70f57bbd7858bdcaa4e0966a16b634873",
+  "adaptation": "Add a TypeScript index-check policy comment and an ES module export around the original source bytes.",
+  "reproduction": "python3 scripts/vendor-qrcodegen.py /path/to/pinned/files"
+}
