@@ -160,3 +160,10 @@ intake.note('LogReview', 'Review the original entry.', {
 Run `npm run examples -- relationship-notes` for the
 [JSON example](../examples/relationship-notes.json).
 [PlantUML Class diagrams, “Note on links”](https://plantuml.com/class-diagram).
+
+In compact source, place `note on link: Verify the signature.` after a
+relationship. Use `note top on link` or another side to choose placement.
+Several notes after the same relationship share its identity.
+
+Run `npm run examples -- source-relationship-notes` for the
+[complete compact example](../examples/source-relationship-notes.ink).

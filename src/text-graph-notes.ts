@@ -8,6 +8,7 @@ import { readSourceHyperlink } from './text-hyperlinks.js';
 const quoted = /^note\s+("(?:[^"\\]|\\.)*")\s+as\s+([A-Za-z_][\w-]*)(?=\s|$)(.*)$/di;
 const block = /^note\s+as\s+([A-Za-z_][\w-]*)(?=\s|$)(.*)$/di;
 const positioned = /^(?:(floating)\s+)?note\s+(left|right|top|bottom)(?=\s|:|$)/di;
+const link = /^(?:(floating)\s+)?note\s+(?:(left|right|top|bottom)\s+)?on\s+link(?=\s|:|$)/;
 const targetAtom = /^(?:"(?:[^"\\]|\\.)*"|\[[^\]\r\n]+\]|\([^()\r\n]+\)|:[^:\r\n]+:|[\p{L}_][\p{L}\p{N}_.-]*(?:::[\p{L}\p{N}_.-]+)*)/u;
 const targetPrefix = /^of(?=\s|$)/;
 const closing = /^end\s*note$/i;
@@ -22,7 +23,8 @@ export const closesGraphNote = (value: string): boolean => closing.test(value);
 type Caption = ReturnType<typeof readInlineDisplay>;
 type Located<T> = { value: T; at: SourceLocation };
 
-type NoteIdentity = { alias: Located<string> } | { position: NoteAttachment['position']; target?: Located<string> };
+type NoteIdentity = { alias: Located<string> }
+  | { position: NoteAttachment['position']; target?: Located<string>; relationship?: true };
 
 interface NoteCaption {
   background?: Located<BackgroundPaint>;
@@ -44,11 +46,12 @@ export function readGraphNote(lines: readonly string[], index: number, value: st
   (NoteCaption & NoteIdentity) | { issue: NoteFailure } | undefined {
   const inline = matchDisplaySyntax(quoted, value);
   const named = inline ?? block.exec(value);
-  const side = named ? null : positioned.exec(value);
-  if (!named && !side) return;
+  const relation = named ? null : link.exec(value);
+  const side = named || relation ? null : positioned.exec(value);
+  if (!named && !side && !relation) return;
   const column = (offset: number): SourceLocation => ({ ...at, column: at.column + offset });
   const refuse = (message: string, hint: string, offset = 0) => ({ issue: { message, hint, at: column(offset) } });
-  if (side?.[1]) return refuse('The floating keyword is invalid for structural note declarations.',
+  if (side?.[1] || relation?.[1]) return refuse('The floating keyword is invalid for structural note declarations.',
     'Use an ordinary positioned note in compact graph source. Canonical attachment.floating omits the leader.');
   let cursor: number;
   let identity: NoteIdentity;
@@ -56,6 +59,9 @@ export function readGraphNote(lines: readonly string[], index: number, value: st
     const nameAt = inline ? 2 : 1;
     identity = { alias: { value: named[nameAt]!, at: column(named.indices![nameAt]![0]) } };
     cursor = named.indices![nameAt + 1]![0];
+  } else if (relation) {
+    cursor = relation[0].length;
+    identity = { position: (relation[2] ?? 'right') as NoteAttachment['position'], relationship: true };
   } else {
     cursor = side![0].length;
     const tail = value.slice(cursor).trimStart();
@@ -136,7 +142,7 @@ export function outsideGraphNoteBodies(lines: readonly string[]): string[] {
       note = false;
     } else if (members) {
       if (value === '}') members = false;
-    } else if (block.test(value) || positioned.test(value) &&
+    } else if (block.test(value) || (link.test(value) || positioned.test(value)) &&
       !value.replace(/"(?:[^"\\]|\\.)*"|\[\[[\s\S]*?\]\]|::|:[^:\s]+:(?=\s|$)/g, '').includes(':')) note = true;
     else members = opensClassifierMembers(value);
     return raw;

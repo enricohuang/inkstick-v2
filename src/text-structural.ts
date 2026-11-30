@@ -715,6 +715,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const structuralClassScope = type === 'class' && usesDescriptionDeclaration(stencilSource, structuralStencilNames);
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
+  const relationshipNotes: { note: DiagramNode; index: number; relationship: number;
+    position: NonNullable<DiagramNode['attachment']>['position']; at: SourceLocation }[] = [];
   const structuralViews = new Map<number, {
     arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean;
     arrowLocation: SourceLocation;
@@ -1060,7 +1062,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           'Use a distinct note alias.', { location: alias.at });
       let endpoint: string | undefined;
       const target = 'position' in graphNote ? graphNote.target : undefined;
-      if ('position' in graphNote) {
+      const onLink = 'position' in graphNote && graphNote.relationship;
+      if (onLink && !edges.length) return fail('A relationship note needs an earlier relationship.',
+        'Write a relationship before note on link.');
+      if ('position' in graphNote && !onLink) {
         const written = target?.value;
         if (written) {
           const port = portNames.get(written) ?? portNames.get(sourceNames.get(written) ?? '');
@@ -1083,6 +1088,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         sourceMap[path + '.id'] = alias.at;
         if (id !== alias.value) retainScopedName(slot, alias.value, alias.at);
       }
+      if (onLink) relationshipNotes.push({ note: node, index: slot, relationship: edges.length - 1,
+        position: graphNote.position, at: location });
       if ('position' in graphNote && endpoint !== undefined) {
         node.attachment = { of: endpoint, position: graphNote.position, floating: false };
         sourceMap[path + '.attachment.of'] = target?.at ?? location;
@@ -2591,6 +2598,30 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const edgeField = /^edges\.(\d+)\.([^.]*)/.exec(field);
     if (edgeField && calloutRelations.has(Number(edgeField[1])) && !['from', 'to', 'kind', 'layout'].includes(edgeField[2]!))
       delete sourceMap[field];
+  }
+  // PlantUML Class, “Note on links”. Bind after note annotations have
+  // taken their final relationship kind. Every note on the same preceding
+  // relationship shares the same canonical ID, including after declarations.
+  // https://plantuml.com/class-diagram
+  if (relationshipNotes.length) {
+    const ids = new Set(edges.flatMap(edge => edge.id ? [edge.id] : []));
+    for (const { note, index, relationship, position, at } of relationshipNotes) {
+      const edge = edges[relationship]!;
+      if (edge.kind === 'annotation') return { ok: false, diagnostics: [withSourceContext({
+        severity: 'error', code: 'text-syntax', path: '$', location: at,
+        message: 'A link note requires a relationship or view connection.',
+        hint: 'Write note on link after the intended relationship.',
+      }, lines)] };
+      if (edge.id === undefined) {
+        do edge.id = '_text_edge_' + nextNoteId++;
+        while (ids.has(edge.id));
+        ids.add(edge.id);
+        sourceMap['edges.' + relationship + '.id'] = sourceMap['edges.' + relationship] ?? at;
+      }
+      note.attachment = { edge: edge.id, position, floating: false };
+      sourceMap['nodes.' + index + '.attachment.edge'] = at;
+      sourceMap['nodes.' + index + '.attachment.position'] = at;
+    }
   }
   if (flatPackages.length) {
     const { index, location } = flatPackages[0]!;
