@@ -1,3 +1,4 @@
+import { legacyWorkflowFamily } from './text-legacy-workflow.js';
 import { outsideGraphNoteBodies } from './text-graph-notes.js';
 import { outsideDocumentAnnotations } from './text-document-annotations.js';
 import { isPageStyleDirective, outsidePageStyleBlocks } from './text-page-style.js';
@@ -47,7 +48,7 @@ export function splitStructuralPages(source: string): SplitPages | undefined {
     for (let index = first + 1; index <= last; index++) outerRows[index] = '';
   }
   const detection = outsidePageStyleBlocks(outsideDocumentAnnotations(outsideGraphNoteBodies(outerRows)));
-  if (workflowFamily(detection) || timingFamily(detection, timingHeader) ||
+  if (legacyWorkflowFamily(detection) || workflowFamily(detection) || timingFamily(detection, timingHeader) ||
       (!structuralFamily(detection) && timingFamily(detection))) return undefined;
   const boundaries: number[] = [];
   let members = false;

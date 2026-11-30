@@ -1238,6 +1238,10 @@ and beside its small diamond. Set `style.mergeStyle` to `hline` or `wire`
 for a convergence line. Guards stay on the corresponding edges. Compact
 Activity uses `skinparam conditionStyle` and `ConditionEndStyle`.
 [Condition views](workflow-condition-views.md)
+For classic Activity source, use `(*) --> "Action" as action` and
+`action --> (*)`. A leading arrow continues from the preceding receiver.
+[Classic Activity source](legacy-activity-source.md)
+
 
 
 Set `parent` on actions in [local workflow containers](workflow-local-containers.md).

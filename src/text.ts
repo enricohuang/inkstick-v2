@@ -1,3 +1,4 @@
+import { compileLegacyWorkflow, legacyWorkflowFamily } from './text-legacy-workflow.js';
 import { outsideGraphNoteBodies } from './text-graph-notes.js';
 import { layoutDirectiveOnly } from './text-layout-engine.js';
 import { definitionReceipt } from './text-definition-receipt.js';
@@ -236,10 +237,12 @@ function compileFamilyBody(
   const lines = resources?.lines ?? authored;
   const detection = pageFamily ? lines : outsidePageStyleBlocks(outsideDocumentAnnotations(outsideGraphNoteBodies(lines)));
   const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
-  const workflow = pageFamily || explicitTiming ? undefined : workflowFamily(detection);
-  const engineOnly = !workflow && !explicitTiming && layoutDirectiveOnly(detection);
-  const family = pageFamily ?? (workflow || explicitTiming ? undefined : structuralFamily(detection) ?? (engineOnly ? 'class' : undefined));
+  const legacy = pageFamily || explicitTiming ? undefined : legacyWorkflowFamily(detection);
+  const workflow = pageFamily || explicitTiming || legacy ? undefined : workflowFamily(detection);
+  const engineOnly = !workflow && !legacy && !explicitTiming && layoutDirectiveOnly(detection);
+  const family = pageFamily ?? (workflow || legacy || explicitTiming ? undefined : structuralFamily(detection) ?? (engineOnly ? 'class' : undefined));
   const result = compileResourceCatalog(lines, { catalog, fonts, sprites: resources?.sprites }) ?? compileOpenIconicCatalog(lines) ?? compileEmojiCatalog(lines) ?? (family ? compileStructural(lines, family, Boolean(pageFamily) || engineOnly, borderSettings)
+    : legacy ? compileLegacyWorkflow(lines, legacy)
     : workflow ? compileWorkflow(lines, workflow)
     : explicitTiming || timingFamily(detection) ? compileTiming(lines, runtime?.timeZone)
     : compileSequence(lines));
