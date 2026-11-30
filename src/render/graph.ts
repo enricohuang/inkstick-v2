@@ -46,7 +46,7 @@ import { drawDatabase, drawDescriptionStencil, fitDescriptionEnds, measureDescri
 import { edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
-import { drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
+import { balanceInterfaceCaption, drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import type { FrameSwatch } from './document-frame.js';
 import { baseAppearance, themedClassifierSwatch } from './base-appearance.js';
@@ -111,6 +111,7 @@ export interface PlacedNode {
   jsonTable?: JsonTableMetrics;
   mapTable?: MapTableMetrics;
   interfaceOpening?: Point;
+  interfaceLabelTop?: number;
   notePointer?: NotePointer;
   lane?: { readonly columns: boolean; readonly headerSize: number };
   regionArea?: boolean;
@@ -379,7 +380,8 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
         inline === undefined ? undefined : {minimumWidth:inline});
       if (style?.minimumWidth !== undefined) node = {...node,style:{...node.style,minimumWidth:style.minimumWidth}};
     }
-    const box = measureIntrinsic(node);
+    const measured = measureIntrinsic(node);
+    const box = diagram.layoutOptions?.balanceInterfaceLabels ? balanceInterfaceCaption(measured) : measured;
     // PlantUML “Layout Engines and Options”, minClassWidth. The minimum
     // reserves the body before routing. A template signature retains its
     // independent overhang and the measured caption keeps its font size.

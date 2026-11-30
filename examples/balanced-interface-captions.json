@@ -1,0 +1,16 @@
+{
+  "type": "component",
+  "direction": "right",
+  "layoutOptions": { "balanceInterfaceLabels": true },
+  "nodes": [
+    { "id": "Catalog", "kind": "component" },
+    { "id": "Update", "kind": "provided-interface", "label": "Inventory updates\nCurrent version" },
+    { "id": "Lookup", "kind": "required-interface", "label": "Warehouse lookup\nAvailable locations" },
+    { "id": "Warehouse", "kind": "component" }
+  ],
+  "edges": [
+    { "id": "Publish", "from": "Catalog", "to": "Update", "kind": "connector" },
+    { "id": "Accept", "from": "Update", "to": "Lookup", "kind": "assembly" },
+    { "id": "LookupRequest", "from": "Lookup", "to": "Warehouse", "kind": "connector" }
+  ]
+}

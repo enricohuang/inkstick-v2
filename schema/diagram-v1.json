@@ -12086,6 +12086,9 @@
         },
         "uniformClassifierWidth": {
           "type": "boolean"
+        },
+        "balanceInterfaceLabels": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

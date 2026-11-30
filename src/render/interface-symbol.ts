@@ -31,16 +31,36 @@ export function measureInterfaceSymbol(node: DiagramNode, caption: string, text:
   };
 }
 
+/** The measured lower caption footprint sets the clearance above the
+ * glyph. Move its painted center, caption and connector contacts together.
+ * UML 2.5.1 §10.4.4 defines the ball/socket roles. PlantUML issue 1460
+ * documents the presentation switch around circle captions.
+ * https://www.omg.org/spec/UML/2.5.1/PDF
+ * https://github.com/plantuml/plantuml/issues/1460 */
+export function balanceInterfaceCaption<T extends {
+  node: DiagramNode; header: readonly unknown[]; height: number; headerHeight: number; descriptionTop?: number;
+}>(metrics: T): T & { interfaceLabelTop?: number } {
+  const { node, header, descriptionTop } = metrics;
+  if (node.container || !header.length) return metrics;
+  const description = node.descriptionShape === 'interface' || node.descriptionShape === 'circle';
+  if (!description && !interfaceSymbol(node)) return metrics;
+  const center = description ? descriptionCircleRadius : centerOffset;
+  const inset = Math.max(0, metrics.height - 2 * center);
+  if (!inset) return metrics;
+  return { ...metrics, height: metrics.height + inset, headerHeight: metrics.headerHeight + inset, interfaceLabelTop: inset,
+    ...(descriptionTop !== undefined && { descriptionTop: descriptionTop + inset }) };
+}
+
 export function descriptionCircleCenter(node: PlacedNode): Point {
   // Boundary reserves space for its left stem. The route and the
   // visible ball share the same center, offset from the caption.
   const shift = node.node.descriptionShape === 'boundary' ? 10 : 0;
-  return { x: node.x + node.width / 2 + shift, y: node.y + descriptionCircleRadius };
+  return { x: node.x + node.width / 2 + shift, y: node.y + descriptionCircleRadius + (node.interfaceLabelTop ?? 0) };
 }
 
 function centerOf(node: PlacedNode): Point {
   return isDescriptionCircle(node.node) ? descriptionCircleCenter(node)
-    : { x: node.x + node.width / 2, y: node.y + centerOffset };
+    : { x: node.x + node.width / 2, y: node.y + centerOffset + (node.interfaceLabelTop ?? 0) };
 }
 
 function fromCenter(center: Point, axis: Point, distance: number): Point {
@@ -64,7 +84,7 @@ export function drawInterfaceSymbol(canvas: DrawingSurface, node: PlacedNode, sy
   canvas.group(`data-node="${escapeXml(key)}" data-kind="${node.node.kind}" data-interface-symbol="${symbol}"`, () => {
     if (symbol === 'provided') canvas.ellipse(center, radius * 2, radius * 2, `${key}:ball`);
     else drawSocket(canvas, center, opening, radius, `${key}:socket`);
-    node.header.forEach(({ text }, index) => canvas.text(text, center.x, node.y + labelOffset + index * LINE_HEIGHT));
+    node.header.forEach(({ text }, index) => canvas.text(text, center.x, center.y + (labelOffset - centerOffset) + index * LINE_HEIGHT));
   }, node.node.link, node);
 }
 

@@ -669,6 +669,7 @@ export const GraphLayoutOptionsSchema = z.strictObject({
   nodeSpacing: z.number().nonnegative().max(2147483647).optional(),
   rankSpacing: z.number().nonnegative().max(2147483647).optional(),
   uniformClassifierWidth: z.boolean().optional(),
+  balanceInterfaceLabels: z.boolean().optional(),
 }).meta({ id: 'GraphLayoutOptions' });
 export type GraphLayoutOptions = z.infer<typeof GraphLayoutOptionsSchema>;
 

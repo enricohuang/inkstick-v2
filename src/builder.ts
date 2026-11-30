@@ -45,6 +45,11 @@ export class GraphBuilder {
     return this;
   }
 
+  balanceInterfaceLabels(enabled = true): this {
+    this.data.layoutOptions = { ...this.data.layoutOptions, balanceInterfaceLabels: enabled };
+    return this;
+  }
+
   aspectRatio(width: number, height = 1): this {
     this.data.layoutOptions = { ...this.data.layoutOptions, aspectRatio: width / height };
     return this;

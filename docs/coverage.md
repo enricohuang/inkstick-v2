@@ -38,6 +38,7 @@ structural sheet orientation, bundled Graphviz, and the [host-supplied Smetana](
 [Inline relationship captions](inline-edge-captions.md) place measured text in a connector.
 [Relationship rank controls](edge-ranking.md) keep visible return arrows independent of node ranking.
 [Invisible layout groups](layout-groups.md) keep existing graph nodes close while preserving their owners.
+[Balanced compact-interface captions](interface-caption-space.md) reserve upper clearance around measured glyphs.
 
 Class relationship endpoints are model IDs. Diagram direction and edge layout
 preferences describe placement. The renderer uses bundled Kalam for both label
