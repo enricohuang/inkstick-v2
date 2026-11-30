@@ -79,3 +79,21 @@ Run `npm run examples -- source-association-diamond` for the
 [dispatch junction](../examples/source-association-diamond.ink).
 [PlantUML Class Diagram](https://plantuml.com/class-diagram) ·
 [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Refer to mixed shapes and qualified ports
+
+In an `allowmixing` document, a qualifier such as `Gateway.Intake`
+can select the declared boundary port of a Component. The active
+namespace separator also works in a quoted whole name. With
+`set separator ::`, write `"Gateway::Intake"`. A bare `Intake` can
+supply a separate classifier.
+
+A clause aimed at a qualified port, a flat State or a drawing stencil
+keeps the selected drawing endpoint. `implements` uses a dashed drawing
+connection for those targets. An existing Component can supply a
+generic Realization through `implements`.
+
+Run `npm run examples -- source-mixed-clause-suppliers` for the
+[gateway reception](../examples/source-mixed-clause-suppliers.ink).
+[PlantUML Class, Extends and implements](https://plantuml.com/class-diagram#extends-and-implements) ·
+[OMG UML 2.5.1 §11.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)

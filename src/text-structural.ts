@@ -4,7 +4,7 @@ import { lateralHint, structuralSheetDirection } from './text-sheet-direction.js
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { separateWrittenInheritance } from './text-inheritance-grouping.js';
 import { readClassifierClauses, type ClassifierClause } from './text-classifier-clauses.js';
-import { interfaceRealizationClient } from './realizations.js';
+import { genericRealizationEndpoint, interfaceRealizationClient } from './realizations.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { TextMainframe } from './text-mainframe.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
@@ -761,7 +761,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
   const mixed = (type === 'class' || type === 'object') && hasCompactMixing(lines);
-  const portReader = (type === 'component' || type === 'deployment')
+  const portReader = (mixed || type === 'component' || type === 'deployment')
     && outsidePageStyleBlocks(lines).some(line => isPortDeclaration(line.trim()));
   const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings, ownedPorts: portReader });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
@@ -2682,6 +2682,41 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const port = portNames.get(id);
     return port ? `${port.owner.id}.${port.owner.ports[port.index]!.id}` : id;
   };
+  const namedClausePort = (name: string): string | undefined => {
+    if (!namespaceSeparator) return;
+    const absolute = name.startsWith(namespaceSeparator);
+    const written = absolute ? name.slice(namespaceSeparator.length) : name;
+    const parts = written.split(namespaceSeparator);
+    if (parts.length < 2) return;
+    const portName = parts.at(-1)!;
+    const owner = findRelativePath(parts.slice(0, -1), absolute ? undefined : currentOwner());
+    if (!owner) return;
+    const node = nodes[ids.get(owner)!];
+    const alias = portNames.get(portName);
+    const port = node?.ports.find(port => port.id === portName) ??
+      (alias && alias.owner === node ? alias.owner.ports[alias.index] : undefined);
+    if (port) return owner + '.' + port.id;
+  };
+  /** PlantUML Class, “Extends and implements”, also uses the written
+   * triangle on qualified ports and opaque mixed stencils. UML 2.5.1
+   * §§7.7.3.4, 9.2.3.2 and 11.3.4 keep those drawing receptions separate
+   * from formal Realization and Generalization between whole Elements.
+   * https://plantuml.com/class-diagram#extends-and-implements
+   * https://www.omg.org/spec/UML/2.5.1/PDF */
+  const lowerClauseView = ({ edge, index, target, location }: DeferredClause) => {
+    edge.kind = 'view-connection';
+    edge.endNotation = { target: 'generalization' };
+    const path = `edges.${index}`;
+    const at = { ...location, column: location.column + target.clauseAt };
+    sourceMap[path + '.endNotation'] = at;
+    if (target.kind === 'implements') {
+      delete edge.realizationType;
+      delete sourceMap[path + '.realizationType'];
+      edge.style = { line: 'dashed' };
+      sourceMap[path + '.style.line'] = at;
+    }
+  };
+
   // UML 2.5.1 §§9.2.3.2 and 10.4.3.1. Finish declarations before
   // choosing the supplier and Realization kind. A later explicit Class
   // can replace the inferred Interface role of an implements target.
@@ -2707,6 +2742,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const name = target.name;
     const owner = currentOwner();
     const known = findScopedPath([name], owner);
+    const port = known === undefined ? namedClausePort(name) : undefined;
+    if (port) {
+      edge.to = port;
+      lowerClauseView(clause);
+      continue;
+    }
     const qualified = !target.quoted && namespaceSeparator && (configuredNamespace?.syntax ?? defaultNamespace).token.test(name);
     if (known !== undefined) edge.to = known;
     else if (qualified) {
@@ -2728,24 +2769,22 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         }
       }
     } else {
-      const id = scopedDeclarationId(sourceNameId(name), name);
+      const alias = portNames.has(name);
+      const id = alias ? freshSourceElementId() : scopedDeclarationId(sourceNameId(name), name);
       const index = addNode(id, at, target.quoted || id !== name ? name : undefined, defaultSupplier);
       if (id !== name) retainScopedName(index, name, at);
       edge.to = id;
     }
     const supplier = nodes[ids.get(edge.to)!];
-    if (edge.kind === 'realization')
-      edge.realizationType = supplier?.kind === 'interface' && interfaceRealizationClient(client) ? 'interface' : 'generic';
-    // PlantUML Object, “Map table or associative array”. A Map remains
-    // an instance when a clause requests an inheritance view. UML 2.5.1
-    // §9.2.3.2 permits Generalization only between Classifiers.
+    // PlantUML Object, “Map table or associative array”, retains the
+    // instance even when the clause draws an inheritance triangle.
     // https://plantuml.com/object-diagram#map-table-or-associative-array
-    // https://www.omg.org/spec/UML/2.5.1/PDF
-    if (edge.kind === 'generalization' && (client.kind === 'object' || supplier?.kind === 'object')) {
-      edge.kind = 'view-connection';
-      edge.endNotation = { target: 'generalization' };
-      sourceMap[`edges.${clause.index}.endNotation`] = { ...location, column: location.column + target.clauseAt };
-    }
+    const extendsView = edge.kind === 'generalization' &&
+      (client.kind === 'object' || supplier?.kind === 'object' || (mixed && supplier?.descriptionShape));
+    const opaqueSupplier = mixed && supplier && !genericRealizationEndpoint(supplier);
+    if (extendsView || opaqueSupplier) lowerClauseView(clause);
+    else if (edge.kind === 'realization')
+      edge.realizationType = supplier?.kind === 'interface' && interfaceRealizationClient(client) ? 'interface' : 'generic';
   }
   scope = beforeClauseScope;
   for (const { edge, end, supplier } of deferredClauseEnds) edge[end] = supplier.edge.to;
