@@ -688,6 +688,14 @@ export const FlowAnchorSchema = z.strictObject({
 }).meta({ id: 'FlowAnchor' });
 export type FlowAnchor = z.infer<typeof FlowAnchorSchema>;
 
+/** A displayed transfer to an anchor with an optional real workflow edge. */
+export const FlowJumpSchema = z.strictObject({
+  from: id, to: id, edge: id.optional(),
+  label: EdgeSchema.shape.label, guard: EdgeSchema.shape.guard, guardDisplay: EdgeSchema.shape.guardDisplay,
+  style: EdgeSchema.shape.style,
+}).meta({ id: 'FlowJump' });
+export type FlowJump = z.infer<typeof FlowJumpSchema>;
+
 export const GraphSchema = z.strictObject({
   ...common,
   type: z.enum(graphTypes),
@@ -701,6 +709,7 @@ export const GraphSchema = z.strictObject({
   layoutOptions: GraphLayoutOptionsSchema.optional(),
   layoutGroups: z.array(LayoutGroupSchema).min(1).max(1000).optional(),
   flowAnchors: z.array(FlowAnchorSchema).min(1).max(1000).optional(),
+  flowJumps: z.array(FlowJumpSchema).min(1).max(8000).optional(),
   swimlanes: z.array(id).min(1).optional(),
   namespaceLayout: z.enum(['nested', 'compact']).optional(),
   namespaceDisplaySeparator: z.string().min(1).max(64).regex(/^[^\r\n]*$/, 'A namespace caption joiner must fit on one line.').optional(),

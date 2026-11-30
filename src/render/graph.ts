@@ -125,7 +125,7 @@ export interface PlacedEdge {
   edge: DiagramEdge;
   points: Point[];
   labels: PlacedEdgeLabel[];
-  derived?: 'note-attachment' | 'flow-anchor';
+  derived?: 'note-attachment' | 'flow-anchor' | 'flow-jump';
   semanticEdge?: string;
   inheritanceGroup?: { index: number; end: 'source' | 'target' };
   cornerRadii?: number[];
@@ -826,8 +826,8 @@ export function paintGraph(
       };
       const edgeId = edge.id ?? String(index);
       const grouped = inheritanceGroup && layout.inheritanceGroups?.[inheritanceGroup.index];
-      const flow = placed.derived === 'flow-anchor'
-        ? ` data-flow-view="flow-anchor" data-semantic-edge="${escapeXml(placed.semanticEdge ?? '')}"` : '';
+      const flow = placed.derived === 'flow-anchor' || placed.derived === 'flow-jump'
+        ? ` data-flow-view="${placed.derived}" data-semantic-edge="${escapeXml(placed.semanticEdge ?? '')}"` : '';
       const kind = flow ? 'view-connection' : edge.kind;
       const attrs = `data-edge="${escapeXml(edgeId)}" data-kind="${kind}" data-source-marker="${sourceMarker}" data-target-marker="${targetMarker}"` + flow +
         companion('source') + companion('target') + (grouped ? ` data-inheritance-branch="${inheritanceGroup.index}"` : '');

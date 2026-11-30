@@ -39,5 +39,23 @@ authored relationship with `data-semantic-edge`.
 Run `npm run examples -- typed-workflow-anchor-shafts` to render a
 [typed ObjectFlow through consecutive empty positions](../examples/typed-workflow-anchor-shafts.json).
 
+## Jumps and real flows
+
+Use `flowJumps` or `.flowJump(from, to, options)` to draw a transfer.
+The source can be a real vertex or an anchor. The destination is always
+an anchor. An optional `edge` names an existing ControlFlow or
+ObjectFlow. That flow must connect a real source of the jump to the
+destination anchor's `before` vertex. A real flow can bind one jump.
+
+A transfer without `edge` adds view ink without creating a UML edge.
+Use an anchor without `before` for a dangling transfer. Optional
+`label`, `guard`, `guardDisplay`, and `style` select how the jump is
+drawn. A shared landing can receive both ordinary and jump shafts while
+preserving each authored relationship. The derived SVG group carries
+`data-flow-view="flow-jump"`.
+
+Run `npm run examples -- workflow-jump-bindings` for a
+[bound ObjectFlow return and an unbound escalation](../examples/workflow-jump-bindings.json).
+
 [OMG UML 2.5.1 §§15.2.3.2–15.2.3.3](https://www.omg.org/spec/UML/2.5.1/PDF) ·
 [PlantUML Activity, Goto and Label Processing](https://plantuml.com/activity-diagram-beta#goto-and-label-processing-label-goto)

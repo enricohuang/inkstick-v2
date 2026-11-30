@@ -9,6 +9,9 @@ export interface Notation {
 const structural = ['association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'view-connection'] as const;
 const activityNodes = ['action', 'object-node', 'decision', 'merge', 'initial', 'final', 'flow-final', 'fork', 'join', 'object', 'swimlane'] as const;
 const activityFlows = ['control-flow', 'object-flow'] as const;
+export function isWorkflowFlow(kind: RelationKind): kind is typeof activityFlows[number] {
+  return kind === 'control-flow' || kind === 'object-flow';
+}
 export const containerKinds = new Set<NodeKind>(['swimlane', 'group', 'region', 'package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'database', 'system', 'state']);
 export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
 export const boxedClassifierKinds = [

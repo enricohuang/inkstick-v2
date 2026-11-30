@@ -2289,6 +2289,14 @@
             "$ref": "#/$defs/FlowAnchor"
           }
         },
+        "flowJumps": {
+          "minItems": 1,
+          "maxItems": 8000,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FlowJump"
+          }
+        },
         "swimlanes": {
           "minItems": 1,
           "type": "array",
@@ -12158,6 +12166,432 @@
       },
       "required": [
         "id"
+      ],
+      "additionalProperties": false
+    },
+    "FlowJump": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        },
+        "edge": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "guard": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "guardDisplay": {
+          "type": "string",
+          "enum": [
+            "brackets",
+            "plain",
+            "hidden"
+          ]
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "aliceblue",
+                    "antiquewhite",
+                    "aqua",
+                    "aquamarine",
+                    "azure",
+                    "beige",
+                    "bisque",
+                    "black",
+                    "blanchedalmond",
+                    "blue",
+                    "blueviolet",
+                    "brown",
+                    "burlywood",
+                    "cadetblue",
+                    "chartreuse",
+                    "chocolate",
+                    "coral",
+                    "cornflowerblue",
+                    "cornsilk",
+                    "crimson",
+                    "cyan",
+                    "darkblue",
+                    "darkcyan",
+                    "darkgoldenrod",
+                    "darkgray",
+                    "darkgreen",
+                    "darkgrey",
+                    "darkkhaki",
+                    "darkmagenta",
+                    "darkolivegreen",
+                    "darkorange",
+                    "darkorchid",
+                    "darkred",
+                    "darksalmon",
+                    "darkseagreen",
+                    "darkslateblue",
+                    "darkslategray",
+                    "darkslategrey",
+                    "darkturquoise",
+                    "darkviolet",
+                    "deeppink",
+                    "deepskyblue",
+                    "dimgray",
+                    "dimgrey",
+                    "dodgerblue",
+                    "firebrick",
+                    "floralwhite",
+                    "forestgreen",
+                    "fuchsia",
+                    "gainsboro",
+                    "ghostwhite",
+                    "gold",
+                    "goldenrod",
+                    "gray",
+                    "green",
+                    "greenyellow",
+                    "grey",
+                    "honeydew",
+                    "hotpink",
+                    "indianred",
+                    "indigo",
+                    "ivory",
+                    "khaki",
+                    "lavender",
+                    "lavenderblush",
+                    "lawngreen",
+                    "lemonchiffon",
+                    "lightblue",
+                    "lightcoral",
+                    "lightcyan",
+                    "lightgoldenrodyellow",
+                    "lightgray",
+                    "lightgreen",
+                    "lightgrey",
+                    "lightpink",
+                    "lightsalmon",
+                    "lightseagreen",
+                    "lightskyblue",
+                    "lightslategray",
+                    "lightslategrey",
+                    "lightsteelblue",
+                    "lightyellow",
+                    "lime",
+                    "limegreen",
+                    "linen",
+                    "magenta",
+                    "maroon",
+                    "mediumaquamarine",
+                    "mediumblue",
+                    "mediumorchid",
+                    "mediumpurple",
+                    "mediumseagreen",
+                    "mediumslateblue",
+                    "mediumspringgreen",
+                    "mediumturquoise",
+                    "mediumvioletred",
+                    "midnightblue",
+                    "mintcream",
+                    "mistyrose",
+                    "moccasin",
+                    "navajowhite",
+                    "navy",
+                    "oldlace",
+                    "olive",
+                    "olivedrab",
+                    "orange",
+                    "orangered",
+                    "orchid",
+                    "palegoldenrod",
+                    "palegreen",
+                    "paleturquoise",
+                    "palevioletred",
+                    "papayawhip",
+                    "peachpuff",
+                    "peru",
+                    "pink",
+                    "plum",
+                    "powderblue",
+                    "purple",
+                    "rebeccapurple",
+                    "red",
+                    "rosybrown",
+                    "royalblue",
+                    "saddlebrown",
+                    "salmon",
+                    "sandybrown",
+                    "seagreen",
+                    "seashell",
+                    "sienna",
+                    "silver",
+                    "skyblue",
+                    "slateblue",
+                    "slategray",
+                    "slategrey",
+                    "snow",
+                    "springgreen",
+                    "steelblue",
+                    "tan",
+                    "teal",
+                    "thistle",
+                    "tomato",
+                    "transparent",
+                    "turquoise",
+                    "violet",
+                    "wheat",
+                    "white",
+                    "whitesmoke",
+                    "yellow",
+                    "yellowgreen"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#(?:[0-9a-fA-F]|[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+                }
+              ]
+            },
+            "strokeGradient": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LinearGradient"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0
+            },
+            "line": {
+              "type": "string",
+              "enum": [
+                "solid",
+                "dashed",
+                "dotted",
+                "bold"
+              ]
+            },
+            "dash": {
+              "$ref": "#/$defs/DashPattern"
+            },
+            "roughness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "hidden": {
+              "type": "boolean"
+            },
+            "headColor": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "aliceblue",
+                        "antiquewhite",
+                        "aqua",
+                        "aquamarine",
+                        "azure",
+                        "beige",
+                        "bisque",
+                        "black",
+                        "blanchedalmond",
+                        "blue",
+                        "blueviolet",
+                        "brown",
+                        "burlywood",
+                        "cadetblue",
+                        "chartreuse",
+                        "chocolate",
+                        "coral",
+                        "cornflowerblue",
+                        "cornsilk",
+                        "crimson",
+                        "cyan",
+                        "darkblue",
+                        "darkcyan",
+                        "darkgoldenrod",
+                        "darkgray",
+                        "darkgreen",
+                        "darkgrey",
+                        "darkkhaki",
+                        "darkmagenta",
+                        "darkolivegreen",
+                        "darkorange",
+                        "darkorchid",
+                        "darkred",
+                        "darksalmon",
+                        "darkseagreen",
+                        "darkslateblue",
+                        "darkslategray",
+                        "darkslategrey",
+                        "darkturquoise",
+                        "darkviolet",
+                        "deeppink",
+                        "deepskyblue",
+                        "dimgray",
+                        "dimgrey",
+                        "dodgerblue",
+                        "firebrick",
+                        "floralwhite",
+                        "forestgreen",
+                        "fuchsia",
+                        "gainsboro",
+                        "ghostwhite",
+                        "gold",
+                        "goldenrod",
+                        "gray",
+                        "green",
+                        "greenyellow",
+                        "grey",
+                        "honeydew",
+                        "hotpink",
+                        "indianred",
+                        "indigo",
+                        "ivory",
+                        "khaki",
+                        "lavender",
+                        "lavenderblush",
+                        "lawngreen",
+                        "lemonchiffon",
+                        "lightblue",
+                        "lightcoral",
+                        "lightcyan",
+                        "lightgoldenrodyellow",
+                        "lightgray",
+                        "lightgreen",
+                        "lightgrey",
+                        "lightpink",
+                        "lightsalmon",
+                        "lightseagreen",
+                        "lightskyblue",
+                        "lightslategray",
+                        "lightslategrey",
+                        "lightsteelblue",
+                        "lightyellow",
+                        "lime",
+                        "limegreen",
+                        "linen",
+                        "magenta",
+                        "maroon",
+                        "mediumaquamarine",
+                        "mediumblue",
+                        "mediumorchid",
+                        "mediumpurple",
+                        "mediumseagreen",
+                        "mediumslateblue",
+                        "mediumspringgreen",
+                        "mediumturquoise",
+                        "mediumvioletred",
+                        "midnightblue",
+                        "mintcream",
+                        "mistyrose",
+                        "moccasin",
+                        "navajowhite",
+                        "navy",
+                        "oldlace",
+                        "olive",
+                        "olivedrab",
+                        "orange",
+                        "orangered",
+                        "orchid",
+                        "palegoldenrod",
+                        "palegreen",
+                        "paleturquoise",
+                        "palevioletred",
+                        "papayawhip",
+                        "peachpuff",
+                        "peru",
+                        "pink",
+                        "plum",
+                        "powderblue",
+                        "purple",
+                        "rebeccapurple",
+                        "red",
+                        "rosybrown",
+                        "royalblue",
+                        "saddlebrown",
+                        "salmon",
+                        "sandybrown",
+                        "seagreen",
+                        "seashell",
+                        "sienna",
+                        "silver",
+                        "skyblue",
+                        "slateblue",
+                        "slategray",
+                        "slategrey",
+                        "snow",
+                        "springgreen",
+                        "steelblue",
+                        "tan",
+                        "teal",
+                        "thistle",
+                        "tomato",
+                        "transparent",
+                        "turquoise",
+                        "violet",
+                        "wheat",
+                        "white",
+                        "whitesmoke",
+                        "yellow",
+                        "yellowgreen"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^#(?:[0-9a-fA-F]|[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+                    }
+                  ]
+                },
+                {
+                  "type": "string",
+                  "const": "none"
+                }
+              ]
+            },
+            "headGradient": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LinearGradient"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "text": {
+              "$ref": "#/$defs/TextStyle"
+            },
+            "parallel": {
+              "$ref": "#/$defs/ParallelArrow"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "from",
+        "to"
       ],
       "additionalProperties": false
     },

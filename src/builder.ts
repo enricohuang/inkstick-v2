@@ -1,7 +1,7 @@
 import type { GraphLayoutEngine } from './layout-engines.js';
 import type { z } from 'zod';
 import {
-  MessageSchema, type FlowAnchor, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
+  MessageSchema, type FlowAnchor, type FlowJump, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
   type FrameStyle, type GraphType, type MapEntry, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
   type SequenceDiagram, type SequenceDividerOptions, type SequenceDuration, type SequenceInput, type SequenceGroupOptions, type SequenceHeaderStyle, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
   type SequenceReferenceOptions, type Style,
@@ -48,6 +48,11 @@ export class GraphBuilder {
   /** Record an unpainted workflow position in the current scope. */
   flowAnchor(id: string, options: Omit<FlowAnchor, 'id'> = {}): this {
     (this.data.flowAnchors ??= []).push({ id, ...(this.parent && { parent: this.parent }), ...options });
+    return this;
+  }
+
+  flowJump(from: string, to: string, options: Omit<FlowJump, 'from' | 'to'> = {}): this {
+    (this.data.flowJumps ??= []).push({ from, to, ...options });
     return this;
   }
 

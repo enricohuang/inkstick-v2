@@ -141,7 +141,7 @@ export function validateModel(input: unknown): ValidationResult {
   if (diagram.diagnosticView && (diagram.type !== 'class' || !diagram.emptyView))
     add('diagnostic-view-content', 'diagnosticView', 'A diagnostic view requires an empty Class presentation.',
       'Use type: class, emptyView: true, nodes: [] and edges: [].');
-  if (diagram.emptyView && (diagram.nodes.length || diagram.edges.length || diagram.layoutGroups || diagram.flowAnchors))
+  if (diagram.emptyView && (diagram.nodes.length || diagram.edges.length || diagram.layoutGroups || diagram.flowAnchors || diagram.flowJumps))
     add('empty-view-content', 'emptyView', 'An empty graph view cannot contain nodes, relationships or layout positions.',
       'Remove emptyView when authoring graph content.');
   if (diagram.mixedView && diagram.type !== 'class' && diagram.type !== 'object')

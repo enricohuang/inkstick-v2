@@ -1,16 +1,17 @@
 import type { Diagnostic } from './diagnostics.js';
 import type { DiagramNode, FlowAnchor, GraphDiagram } from './model.js';
+import { isWorkflowFlow } from './registry.js';
 
 export function flowAnchorDiagnostics(
   diagram: GraphDiagram, nodes: ReadonlyMap<string, DiagramNode>, canContain: (node: DiagramNode) => boolean,
 ): Diagnostic[] {
-  const anchors = diagram.flowAnchors;
-  if (!anchors) return [];
+  const anchors = diagram.flowAnchors ?? [];
+  if (!anchors.length && !diagram.flowJumps) return [];
   const diagnostics: Diagnostic[] = [];
   const add = (code: string, path: string, message: string, hint: string) =>
     diagnostics.push({ severity: 'error', code, path, message, hint });
   if (!['activity', 'flowchart', 'interaction-overview'].includes(diagram.type))
-    add('flow-anchor-family', 'flowAnchors', 'Empty flow positions belong to workflow views.',
+    add('flow-anchor-family', diagram.flowAnchors ? 'flowAnchors' : 'flowJumps', 'Empty flow positions belong to workflow views.',
       'Use activity, interaction-overview or flowchart with real nodes for UML vertices.');
 
   const indexed = new Map<string, { anchor: FlowAnchor; index: number }>();
@@ -82,5 +83,44 @@ export function flowAnchorDiagnostics(
       }
     }
   }
+  const workflowEdges = new Map(diagram.edges.flatMap(edge =>
+    edge.id && isWorkflowFlow(edge.kind) ? [[edge.id, edge] as const] : []));
+  const bound = new Set<string>();
+  for (const [index, jump] of (diagram.flowJumps ?? []).entries()) {
+    const path = `flowJumps.${index}`;
+    const landing = indexed.get(jump.to)?.anchor;
+    if (!landing) add('flow-jump-target', path + '.to', `Unknown jump anchor "${jump.to}".`,
+      'Declare the destination flowAnchor, even for a dangling jump.');
+    if (!indexed.has(jump.from) && !leaf(jump.from))
+      add('flow-jump-source', path + '.from', `Unknown jump source "${jump.from}".`,
+        'Use a workflow vertex or a declared flow anchor.');
+    if (!jump.edge) continue;
+    const edge = workflowEdges.get(jump.edge);
+    // UML 2.5.1 §15.2.3.3 gives an ActivityEdge a real source and target.
+    // A jump can share that edge when its source anchor traces back to the
+    // real vertex and its destination precedes the same continuation.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const origins = flowAnchorOrigins(jump.from, id => indexed.get(id)?.anchor);
+    if (!edge || edge.to !== landing?.before || !origins.has(edge.from) || !leaf(edge.from))
+      add('flow-jump-edge', path + '.edge', 'A jump binding must agree with an existing control-flow or object-flow edge.',
+        'Use the ID of the flow with the same real source and the anchor’s continuation.');
+    if (bound.has(jump.edge)) add('flow-jump-edge', path + '.edge', 'A workflow edge cannot bind two view jumps.',
+      'Give each separately routed workflow edge its own stable ID.');
+    bound.add(jump.edge);
+  }
   return diagnostics;
+}
+
+export function flowAnchorOrigins(id: string, anchorOf: (id: string) => FlowAnchor | undefined): Set<string> {
+  const origins = new Set<string>();
+  const seen = new Set<string>();
+  const pending = [id];
+  for (const current of pending) {
+    if (seen.has(current)) continue;
+    seen.add(current);
+    const anchor = anchorOf(current);
+    if (anchor) pending.push(...anchor.after ?? []);
+    else origins.add(current);
+  }
+  return origins;
 }

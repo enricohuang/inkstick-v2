@@ -1,0 +1,28 @@
+{
+  "type": "activity",
+  "title": "Return a reconciliation record",
+  "seed": 83,
+  "direction": "right",
+  "nodes": [
+    { "id": "open", "kind": "action", "label": "Open reconciliation" },
+    { "id": "record", "kind": "object-node", "label": "Reconciliation record" },
+    { "id": "check", "kind": "action", "label": "Check totals" }
+  ],
+  "edges": [
+    { "id": "initialRecord", "from": "open", "to": "record", "kind": "object-flow" },
+    { "id": "review", "from": "record", "to": "check", "kind": "object-flow" },
+    {
+      "id": "retry", "from": "check", "to": "record", "kind": "object-flow",
+      "label": "Return for review", "endNotation": { "target": "filled-arrow" },
+      "style": { "color": "#24695f", "line": "dashed", "width": 2 }
+    }
+  ],
+  "flowAnchors": [
+    { "id": "returnPoint", "after": ["open"], "before": "record" },
+    { "id": "manualQueue" }
+  ],
+  "flowJumps": [
+    { "from": "check", "to": "returnPoint", "edge": "retry" },
+    { "from": "check", "to": "manualQueue", "label": "Escalate", "guard": "mismatch" }
+  ]
+}

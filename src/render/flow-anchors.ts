@@ -49,9 +49,12 @@ export function projectFlowAnchors(diagram: GraphDiagram, maskedFrames: Readonly
     for (const predecessor of anchor.after ?? []) edges.push(rank(predecessor, id));
     if (anchor.before) edges.push(rank(id, anchor.before));
   }
+  const retainedEdges = new Set(diagram.edges.map(edge => edge.id));
+  const jumps = (diagram.flowJumps ?? []).filter(jump => anchors.has(jump.to) &&
+    (nodes.has(jump.from) || anchors.has(jump.from)) && (!jump.edge || retainedEdges.has(jump.edge)));
   return {
     anchors, diagram: { ...diagram, nodes: [...diagram.nodes, ...boxes],
-      edges: splitWorkflowShafts(diagram.edges, edges, anchors) },
+      edges: splitWorkflowShafts(diagram.edges, edges, anchors, jumps) },
   };
 }
 
@@ -86,7 +89,7 @@ export function finishFlowAnchors(layout: GraphLayout, anchors: ReadonlyMap<stri
   });
   for (const placed of layout.edges) {
     const edge: FlowRouteEdge = placed.edge;
-    if (anchors.has(edge.from) || anchors.has(edge.to)) placed.derived = 'flow-anchor';
+    if (anchors.has(edge.from) || anchors.has(edge.to)) placed.derived = edge.flowView ?? 'flow-anchor';
     if (edge.semanticEdge !== undefined) placed.semanticEdge = edge.semanticEdge;
   }
   layout.flowAnchors = positions;

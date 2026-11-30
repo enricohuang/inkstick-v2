@@ -1205,6 +1205,8 @@ Use `trigger [guard] / effect` as the transition's caption. Try the
 [Empty workflow positions](workflow-anchors.md) use `flowAnchors` in JSON or
 `.flowAnchor(id, options)` in builders. Use authored node and anchor IDs to
 express placement order. Workflow edges still connect the real vertices.
+Use `flowJumps` or `.flowJump(from, to, options)` to draw a transfer. Supply
+an existing flow ID as `edge` to bind it to the real continuation.
 
 ## Interaction Overview
 

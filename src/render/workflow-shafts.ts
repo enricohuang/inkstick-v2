@@ -1,12 +1,14 @@
-import type { DiagramEdge, FlowAnchor } from '../model.js';
+import { flowAnchorOrigins } from '../flow-anchors.js';
+import type { DiagramEdge, FlowAnchor, FlowJump } from '../model.js';
+import { isWorkflowFlow } from '../registry.js';
 
 export type FlowRouteEdge = DiagramEdge & {
   flowTerminals?: [string, string][];
+  flowView?: 'flow-jump';
   semanticEdge?: string;
 };
 
 const orderingKey = (from: string, to: string) => `${from}\0${to}`;
-const isFlow = ({ kind }: DiagramEdge) => kind === 'control-flow' || kind === 'object-flow';
 
 /**
  * Split only the drawing. OMG UML 2.5.1 §15.2.3.3 defines the ActivityEdge
@@ -17,6 +19,7 @@ const isFlow = ({ kind }: DiagramEdge) => kind === 'control-flow' || kind === 'o
  */
 function segment(
   from: string, to: string, flow: DiagramEdge, entry: boolean, landing: boolean,
+  terminals: [string, string][] = [[flow.from, flow.to]],
 ): FlowRouteEdge {
   const head = entry ? flow.endNotation?.source : undefined;
   const tail = landing ? flow.endNotation?.target : undefined;
@@ -30,12 +33,13 @@ function segment(
     navigation,
     style: flow.style, styleClasses: flow.styleClasses,
     ...(entry && flow.id && { semanticEdge: flow.id }),
-    flowTerminals: [[flow.from, flow.to]],
+    flowTerminals: terminals.slice(),
   };
 }
 
 export function splitWorkflowShafts(
   authored: readonly DiagramEdge[], ordering: readonly DiagramEdge[], anchors: ReadonlyMap<string, FlowAnchor>,
+  jumps: readonly FlowJump[],
 ): DiagramEdge[] {
   const ordered = new Map(ordering.map(edge => [orderingKey(edge.from, edge.to), edge] as const));
   const successors = new Map<string, FlowAnchor[]>();
@@ -47,16 +51,18 @@ export function splitWorkflowShafts(
       else successors.set(id, [anchor]);
     }
   }
+  const edgeById = new Map(authored.flatMap(edge => edge.id ? [[edge.id, edge] as const] : []));
+  const bound = new Set(jumps.flatMap(jump => jump.edge ? [edgeById.get(jump.edge)!] : []));
   const candidates = new Map<string, DiagramEdge[]>();
   for (const edge of authored) {
-    if (!isFlow(edge)) continue;
+    if (!isWorkflowFlow(edge.kind) || bound.has(edge)) continue;
     const key = orderingKey(edge.from, edge.to);
     const parallel = candidates.get(key);
     if (parallel) parallel.push(edge);
     else candidates.set(key, [edge]);
   }
 
-  const used = new Set<DiagramEdge>();
+  const used = new Set(bound);
   const painted = new Map<string, FlowRouteEdge>();
   const paint = (edge: FlowRouteEdge) => {
     const key = orderingKey(edge.from, edge.to);
@@ -64,6 +70,24 @@ export function splitWorkflowShafts(
     if (existing) existing.flowTerminals!.push(...edge.flowTerminals!);
     else painted.set(key, edge);
   };
+  const land = (anchor: FlowAnchor, flow: DiagramEdge, terminals: [string, string][]) => {
+    if (!anchor.before) return;
+    const continuation = anchor.before;
+    const visited = new Set<string>();
+    const pending = [anchor];
+    for (const position of pending) {
+      if (visited.has(position.id)) continue;
+      visited.add(position.id);
+      const next = successors.get(position.id)?.filter(item => item.before === continuation) ?? [];
+      for (const following of next) {
+        paint(segment(position.id, following.id, flow, false, false, terminals));
+        pending.push(following);
+      }
+      if (!next.length) paint(segment(position.id, continuation, flow, false, true, terminals));
+      else ordered.delete(orderingKey(position.id, continuation));
+    }
+  };
+
   for (const anchor of anchors.values()) {
     if (!anchor.before) continue;
     for (const from of anchor.after ?? []) {
@@ -71,23 +95,64 @@ export function splitWorkflowShafts(
       if (!flow) continue;
       used.add(flow);
       paint(segment(from, anchor.id, flow, true, false));
+      land(anchor, flow, [[flow.from, flow.to]]);
+    }
+  }
+  const transfers: FlowRouteEdge[] = [];
+  for (const jump of jumps) {
+    const target = anchors.get(jump.to)!;
+    const source = anchors.get(jump.from);
+    const existing = jump.edge ? edgeById.get(jump.edge) : undefined;
+    const origins = existing ? new Set([existing.from]) : flowAnchorOrigins(jump.from, id => anchors.get(id));
+    const targetOwner = target.before ?? target.parent ?? target.id;
+    const sourceOwners = origins.size ? origins : [source?.parent ?? jump.from];
+    const terminals: [string, string][] = [...sourceOwners].map(id => [id, targetOwner]);
+    const flow: DiagramEdge = {
+      from: jump.from, to: jump.to, kind: 'control-flow', ...existing,
+      label: jump.label ?? existing?.label, guard: jump.guard ?? existing?.guard,
+      guardDisplay: jump.guardDisplay ?? existing?.guardDisplay, style: jump.style ?? existing?.style,
+    };
+
+    // A source alignment label can stand immediately after a decision.
+    // Keep the branch data at its real entry, then draw the transfer
+    // from the label without a second copy of the caption.
+    let led = false;
+    if (source && origins.size) {
+      const lead = { ...flow, id: undefined };
+      const reachable = new Map<string, boolean>();
+      const admits = (id: string) => {
+        let result = reachable.get(id);
+        if (result === undefined) {
+          result = [...flowAnchorOrigins(id, key => anchors.get(key))].some(real => origins.has(real));
+          reachable.set(id, result);
+        }
+        return result;
+      };
+      const pending = [source];
       const visited = new Set<string>();
-      const pending = [anchor];
       for (const position of pending) {
         if (visited.has(position.id)) continue;
         visited.add(position.id);
-        const next = successors.get(position.id)?.filter(item => item.before === flow.to) ?? [];
-        for (const continuation of next) {
-          paint(segment(position.id, continuation.id, flow, false, false));
-          pending.push(continuation);
+        for (const from of position.after ?? []) {
+          if (!admits(from)) continue;
+          const earlier = anchors.get(from);
+          if (earlier) pending.push(earlier);
+          else led = true;
+          paint(segment(from, position.id, lead, !earlier, false, terminals));
         }
-        if (!next.length) paint(segment(position.id, flow.to, flow, false, true));
-        else ordered.delete(orderingKey(position.id, flow.to));
       }
     }
+
+    const derived = segment(jump.from, jump.to, flow, !led, !target.before, terminals);
+    transfers.push({ ...derived, flowView: 'flow-jump', semanticEdge: jump.edge, rankConstraint: existing?.rankConstraint });
+    const pair = orderingKey(jump.from, jump.to);
+    if (!painted.has(pair)) ordered.delete(pair);
+    land(target, flow, terminals);
   }
+
   return [
     ...authored.filter(edge => !used.has(edge)),
     ...[...ordered].map(([key, edge]) => painted.get(key) ?? edge),
+    ...transfers,
   ];
 }
