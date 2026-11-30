@@ -1,5 +1,6 @@
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { z } from 'zod';
+import { colorHex } from './colors.js';
 import { decodePlantUmlSixBit, encodePlantUmlSixBit, plantUmlSixBitAlphabet } from './plantuml-six-bit.js';
 import { maxSvgSpriteTotalCharacters, SvgSpriteSchema } from './svg-sprites.js';
 
@@ -126,4 +127,82 @@ export function encodeSpriteData(sprite: BitmapSprite, compressed = false): stri
     }
     return row;
   });
+}
+
+export interface SpriteReference {
+  name: string;
+  scale: number;
+  color?: string;
+}
+
+const spriteScale = String.raw`([0-9]+(?:\.[0-9]+)?)`;
+const shortScale = new RegExp(String.raw`^\*${spriteScale}$`);
+const bracketOptions = new RegExp(String.raw`^\{scale=${spriteScale}(?:,color=([^}]+))?\}$`);
+const commaOptions = new RegExp(`^,scale=${spriteScale}(?:,color=(.+))?$`);
+
+/** PlantUML Sprites, “Inline SVG sprite” and “Changing colors”. Treat
+ * unknown modifier combinations as literal display text. A recognized
+ * scale or color has its own validation and diagnostic.
+ * https://plantuml.com/sprite */
+export function spriteReference(body: string, allowZero = false): SpriteReference | undefined {
+  const opener = /^(?:#([^$]+))?\$([\p{L}\p{N}_-]+)(.*)$/u.exec(body);
+  if (!opener) return;
+  const [, tint, name, tail] = opener;
+  let scale = 1;
+  let color = tint;
+  if (tail) {
+    const options = shortScale.exec(tail) ?? bracketOptions.exec(tail) ?? commaOptions.exec(tail);
+    if (options) {
+      scale = Number(options[1]);
+      color = options[2] ?? tint;
+    } else {
+      const colorOnly = /^,color=(.+)$/.exec(tail);
+      if (!colorOnly) return;
+      color = colorOnly[1];
+    }
+  }
+  if (!Number.isFinite(scale) || scale < 0 || (scale === 0 && !allowZero))
+    throw new RangeError('Sprite scale must be finite and greater than zero.');
+  if (color === undefined) return { name: name!, scale };
+  const canonical = colorHex(color) ?? (color.startsWith('#') ? undefined : colorHex('#' + color));
+  if (!canonical) throw new RangeError(`Invalid sprite color "${color}".`);
+  return { name: name!, scale, color: canonical };
+}
+
+/** Both media scale from the native nominal 13-unit text size. The
+ * bitmap stays on whole pixels and an SVG retains fractional extents.
+ * SVG 2 §8.6 describes the SVG viewport. The 13-unit nominal size is
+ * the compact display policy measured against native sprites.
+ * https://www.w3.org/TR/SVG2/coords.html#ViewBoxAttribute */
+export function spriteFootprint(sprite: Sprite, reference: SpriteReference, size: number): { width: number; height: number } {
+  if (!Number.isFinite(size) || size < 0 || !Number.isFinite(reference.scale) || reference.scale < 0 ||
+      (reference.scale === 0 && sprite.kind === 'bitmap')) {
+    throw new RangeError('Sprite text size must be finite and nonnegative; bitmap scale must be greater than zero.');
+  }
+  const scale = reference.scale * size / 13;
+  const bitmap = sprite.kind === 'bitmap';
+  const width = bitmap ? Math.round(sprite.width * scale) : sprite.width * scale;
+  const height = bitmap ? Math.round(sprite.height * scale) : sprite.height * scale;
+  if (!Number.isFinite(width) || !Number.isFinite(height) || Math.max(width, height) > 8192)
+    throw new RangeError('Inline sprite footprint exceeds 8192 logical pixels. Reduce its scale or text size.');
+  if (!bitmap || size === 0) return { width, height };
+  return { width: Math.max(1, width), height: Math.max(1, height) };
+}
+
+/** PlantUML Sprites, “Changing colors”. Gray level controls the tint
+ * from white and a separately quantized opacity ramp. Multiply the
+ * resulting opacity by the tint's authored alpha channel.
+ * https://plantuml.com/sprite */
+export function spritePixelPaint(level: number, levels: number, color: string): { fill: string; opacity: number } {
+  const tint = colorHex(color);
+  if (!tint || !grayLevels.includes(levels as BitmapSprite['levels']) || !Number.isInteger(level) || level < 0 || level >= levels)
+    throw new RangeError('Sprite paint needs a valid color and pixel value within 4, 8 or 16 gray levels.');
+  const fraction = level / (levels - 1);
+  const channels = [1, 3, 5].map(index => {
+    const target = Number.parseInt(tint.slice(index, index + 2), 16);
+    return (255 - Math.floor((255 - target) * fraction)).toString(16).padStart(2, '0');
+  });
+  const alpha = tint.length === 9 ? Number.parseInt(tint.slice(7), 16) / 255 : 1;
+  const coverage = Math.floor(Math.min(1, 4 * fraction) * 255) / 255;
+  return { fill: '#' + channels.join(''), opacity: coverage * alpha };
 }

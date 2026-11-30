@@ -345,6 +345,10 @@ Static SVG resources use the SVG 2 viewport and embedded-image processing
 rules. XML parsing and serialization use the pinned xmldom package.
 [W3C SVG 2 §§2.2.6 and 2.3](https://www.w3.org/TR/SVG2/conform.html#secure-static-mode) · [SVG 2 §8.6](https://www.w3.org/TR/SVG2/coords.html#ViewBoxAttribute) · [xmldom notice](THIRD_PARTY_NOTICES.md#static-svg-resources)
 
+The sprite SDK follows PlantUML's public monochrome bitmap, packed
+encoding, and display reference formats.
+[PlantUML Sprites](https://plantuml.com/sprite) · [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951)
+
 EPS transport follows Adobe's single-page file format and PostScript path
 and graphics-state rules.
 [Adobe EPSF 3.0, Tech Note 5002](https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf) · [Adobe PostScript Language Reference, 3rd ed.](https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf)

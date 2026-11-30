@@ -51,6 +51,15 @@ PlantUML's packed 4- and 8-level rows and raw Deflate tokens. Use
 `SpritesSchema` to check a named set of bitmap and SVG resources together.
 [Bitmap codec example](../examples/bitmap-sprite-codecs.mjs) · [PlantUML Sprites](https://plantuml.com/sprite) · [RFC 1951 §3](https://www.rfc-editor.org/rfc/rfc1951#section-3)
 
+## Measure and tint a sprite
+
+Run `node examples/sprite-reference-metrics.mjs` to parse scale and color
+options and measure a bitmap and SVG at the same text size. Pass the
+reference body, such as `$mark{scale=0.25,color=navy}`, to
+`spriteReference`. The bitmap footprint rounds to whole logical pixels.
+The SVG footprint retains fractional dimensions.
+[Sprite metrics example](../examples/sprite-reference-metrics.mjs) · [PlantUML Sprites, Changing colors](https://plantuml.com/sprite)
+
 ## Render marked captions
 
 ```sh

@@ -487,7 +487,8 @@ export {
 } from './svg-sprites.js';
 export {
   BitmapSpriteSchema, SpriteSchema, SpritesSchema, decodeSpriteData, encodeSpriteData,
-  maxSpriteDimension, maxSpritePixels, maxSprites, type BitmapSprite, type Sprite, type Sprites,
+  maxSpriteDimension, maxSpritePixels, maxSprites, spriteReference, spriteFootprint, spritePixelPaint,
+  type BitmapSprite, type Sprite, type SpriteReference, type Sprites,
 } from './sprites.js';
 
 export { colorHex, normalizeColor, namedColorNames, paletteColorNames } from './colors.js';
