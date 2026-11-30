@@ -130,6 +130,10 @@ inputs keep the labels in `templateParameters` and original punctuation in
 `templateCaption` when needed. Use `skinparam genericDisplay old` for
 inline signatures. [Generic classifier captions](generic-classifier-captions.md)
 
+Use `layoutOptions.aspectRatio` for a graph's width divided by height.
+Compact `!pragma ratio` uses height divided by width.
+[Graph proportions](graph-layout-options.md#graph-proportions)
+
 Add `<<Tracked>><<Custody record>>` after a classifier name or alias to
 display two stereotype labels in that order. One ordinary label uses `stereotype`
 in the model, and multiple labels use `stereotypes`. The node keeps its ID

@@ -35,6 +35,17 @@ Run `npm run examples -- wide-graph-layout` for a
 [wide nested dispatch drawing](../examples/wide-graph-layout.json).
 [Graphviz ratio attribute](https://graphviz.org/docs/attrs/ratio/).
 
+In compact source, `!pragma ratio 0.5` asks for a wide graph.
+This spelling follows DOT's height divided by width convention. The
+last ratio setting applies to the entire structural diagram. Quote
+scientific notation such as `"1e-1"` to keep its numeric value.
+The legacy `aspect` pragma and `ratio` with explicit native ELK or
+Smetana settings produce a located warning.
+
+Run `npm run examples -- source-graph-aspect` for a
+[wide inspection route](../examples/source-graph-aspect.ink).
+[PlantUML Layout Engines and Options](https://plantuml.com/layout-engines).
+
 ## Set gaps in source
 
 Global `skinparam nodesep N` and `skinparam ranksep N` set the same two

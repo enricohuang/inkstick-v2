@@ -1,6 +1,7 @@
 import { flatMinimumWidth, readMinimumWidth, sourceMinimumWidthTargets } from './text-minimum-width.js';
 import { flatUniformWidth, TextUniformWidth } from './text-uniform-width.js';
 import { TextLayoutTrace } from './text-layout-trace.js';
+import { isGraphAspectPragma, TextGraphAspect } from './text-graph-aspect.js';
 import { TextLayoutEngine } from './text-layout-engine.js';
 import { flatSpacing, isGraphSpacing, TextGraphSpacing } from './text-graph-spacing.js';
 import { backgroundValue } from './text-colors.js';
@@ -174,7 +175,7 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 }
 
 export const isPageStyleDirective = (statement: string): boolean =>
-  baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
+  isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) ||
   flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
@@ -205,6 +206,7 @@ export class TextPageStyles {
   private readonly graphSpacing = new TextGraphSpacing();
   private readonly layoutEngine = new TextLayoutEngine();
   private readonly layoutTrace = new TextLayoutTrace();
+  private readonly graphAspect = new TextGraphAspect();
   private readonly uniformWidth = new TextUniformWidth();
   private readonly graphHeadPaint = new TextGraphHeadPaint((message, origin, hint) => this.warning(message, origin, hint));
   private readonly svg: SvgExportOptions = {};
@@ -303,6 +305,7 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
+    if (this.graphAspect.read(statement, location)) return true;
     if (this.layoutTrace.read(statement,location)) return true;
     const engine = this.layoutEngine.read(statement, location);
     if (engine !== undefined) {
@@ -1060,8 +1063,11 @@ export class TextPageStyles {
     const spacing = this.graphSpacing.finish(structural, this.lines, this.map, this.diagnostics);
     const engine = this.layoutEngine.finish(structural, this.lines, this.map, this.diagnostics);
     const uniformClassifierWidth = this.uniformWidth.finish(this.graphNodes,this.lines,this.map,this.diagnostics);
-    const layoutOptions = engine || uniformClassifierWidth !== undefined ? { ...spacing.options,
+    const aspect = this.graphAspect.finish(structural && engine !== 'elk' && engine !== 'smetana',
+      this.lines, this.map, this.diagnostics);
+    const layoutOptions = engine || uniformClassifierWidth !== undefined || aspect.ratio !== undefined ? { ...spacing.options,
       ...(engine && {engine}), ...(uniformClassifierWidth !== undefined && {uniformClassifierWidth}),
+      ...(aspect.ratio !== undefined && { aspectRatio: aspect.ratio }),
     } : spacing.options;
     const layoutTrace = this.layoutTrace.finish(structural,engine,this.lines,this.map,this.diagnostics);
     const genericDisplay = graphTypes.includes(type as typeof graphTypes[number]) ? this.genericDisplay : undefined;
@@ -1071,6 +1077,7 @@ export class TextPageStyles {
         'Use this property with classifier template signatures.');
     }
     this.error ??= spacing.error;
+    this.error ??= aspect.error;
     if (type !== 'sequence' && this.participantUnderline) {
       this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
         'Use Sequence source, or canonical Participant.headerUnderline for individual captions.');
