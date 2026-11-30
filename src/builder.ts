@@ -269,6 +269,14 @@ export class GraphBuilder {
     return this.connect(implementation, contract, 'realization', options);
   }
 
+  /** UML 2.5.1 §§10.5.6 and 10.5.6.4 type the client as a
+   * BehavioredClassifier and its supplier as the Interface contract.
+   * The model's validator checks those roles after all nodes exist.
+   * https://www.omg.org/spec/UML/2.5.1/PDF */
+  implement(implementation: string, contract: string, options: EdgeOptions = {}): this {
+    return this.realize(implementation, contract, { ...options, realizationType: 'interface' });
+  }
+
   depend(client: string, supplier: string, options: EdgeOptions = {}): this {
     return this.connect(client, supplier, 'dependency', options);
   }
