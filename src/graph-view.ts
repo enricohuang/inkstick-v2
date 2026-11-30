@@ -173,6 +173,8 @@ export function projectGraphView(source: GraphDiagram): GraphView {
     (edge.kind === 'association-class-binding' ? visibleRelationships.has(edge.to) : keep(edge.to)))
     .map(edge => edge.associationClass && !keep(edge.associationClass) ? { ...edge, associationClass: undefined } : edge);
   const swimlanes = source.swimlanes?.filter(keep);
-  const diagram = { ...source, nodes, edges, ...(source.swimlanes && { swimlanes: swimlanes?.length ? swimlanes : undefined }) };
+  const diagram = { ...source, nodes, edges, ...(source.swimlanes && { swimlanes: swimlanes?.length ? swimlanes : undefined }),
+    ...(source.layoutGroups && { layoutGroups: source.layoutGroups.map(group => ({ members: group.members.filter(id => eligibleIds.has(id)) })) }),
+  };
   return { ...view, diagram };
 }

@@ -2260,6 +2260,14 @@
         "layoutOptions": {
           "$ref": "#/$defs/GraphLayoutOptions"
         },
+        "layoutGroups": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LayoutGroup"
+          }
+        },
         "swimlanes": {
           "minItems": 1,
           "type": "array",
@@ -12080,6 +12088,23 @@
           "type": "boolean"
         }
       },
+      "additionalProperties": false
+    },
+    "LayoutGroup": {
+      "type": "object",
+      "properties": {
+        "members": {
+          "maxItems": 8000,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+          }
+        }
+      },
+      "required": [
+        "members"
+      ],
       "additionalProperties": false
     },
     "__schema0": {

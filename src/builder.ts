@@ -40,6 +40,11 @@ export class GraphBuilder {
     return this;
   }
 
+  together(members: readonly string[]): this {
+    (this.data.layoutGroups ??= []).push({ members: [...members] });
+    return this;
+  }
+
   aspectRatio(width: number, height = 1): this {
     this.data.layoutOptions = { ...this.data.layoutOptions, aspectRatio: width / height };
     return this;

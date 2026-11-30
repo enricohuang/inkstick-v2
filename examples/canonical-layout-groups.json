@@ -1,0 +1,22 @@
+{
+  "type": "class",
+  "direction": "right",
+  "nodes": [
+    { "id": "Dispatcher", "kind": "class" },
+    { "id": "Cache", "kind": "class" },
+    { "id": "Store", "kind": "class" },
+    { "id": "Archive", "kind": "class" },
+    { "id": "Audit", "kind": "class" },
+    { "id": "Freshness", "kind": "note", "label": "Check age", "attachment": { "of": "Cache", "position": "top" } }
+  ],
+  "edges": [
+    { "from": "Dispatcher", "to": "Cache", "kind": "directed-association", "label": "read" },
+    { "from": "Cache", "to": "Store", "kind": "directed-association", "label": "refresh" },
+    { "from": "Store", "to": "Archive", "kind": "directed-association", "label": "write" },
+    { "from": "Archive", "to": "Audit", "kind": "directed-association", "label": "record" }
+  ],
+  "layoutGroups": [
+    { "members": ["Cache", "Store", "Archive"] },
+    { "members": ["Cache", "Store"] }
+  ]
+}

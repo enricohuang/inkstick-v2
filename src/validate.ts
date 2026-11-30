@@ -1,3 +1,4 @@
+import { partiallyOverlap } from './layout-groups.js';
 import { stateBoundaryOwners, stateSymbol, stateSymbolDefinitions } from './state-symbols.js';
 import { mixedClassifierKinds, mixedStateKinds, mixedViewNotation } from './mixed-views.js';
 import { classifierNotationDefinitions } from './classifier-notations.js';
@@ -404,6 +405,28 @@ export function validateModel(input: unknown): ValidationResult {
     }
   }
 
+  const affinities = diagram.layoutGroups?.map(group => new Set(group.members));
+  diagram.layoutGroups?.forEach((group, index) => {
+    const path = `layoutGroups.${index}`;
+    const seen = new Set<string>();
+    for (const [memberIndex, id] of group.members.entries()) {
+      const member = path + '.members.' + memberIndex;
+      if (!nodes.has(id)) add('layout-group-reference', member, `Unknown layout member "${id}".`,
+        'Use an existing node ID for each layout member.');
+      if (seen.has(id)) add('layout-group-duplicate', member, 'A layout group cannot repeat a member.',
+        'List each node once in a group. Nested groups may share members.');
+      seen.add(id);
+    }
+    if (diagram.swimlanes || group.members.some(id => nodes.get(id)?.kind === 'region'))
+      add('layout-group-fixed', path, 'Fixed lane or Region placement takes precedence over layout groups.',
+        'Use ordinary compartments for unconstrained layout groups.', 'warning');
+    for (let later = index + 1; later < affinities!.length; later++) {
+      if (partiallyOverlap(affinities![index]!, affinities![later]!)) add('layout-group-overlap', path,
+        'This group partially overlaps a later group that takes precedence for those members.',
+        'Use disjoint or nested member sets to preserve every grouping request.', 'warning');
+    }
+  });
+
   const resolveEndpoint = (value: string, path: string) => {
     const [id, port] = value.split('.');
     const node = nodes.get(id!);
@@ -767,7 +790,7 @@ export function validateModel(input: unknown): ValidationResult {
   }
 
   if (hasGeneralizationCycle(diagram)) add('generalization-cycle', 'edges', 'Generalization must not contain a cycle.');
-  if (!diagram.nodes.length && !hasDocumentAnnotations(diagram) && !diagram.mainframe && !diagram.emptyView) {
+  if (!diagram.nodes.length && !hasDocumentAnnotations(diagram) && !diagram.mainframe && !diagram.emptyView && !diagram.layoutGroups) {
     add('empty-diagram', 'nodes', 'Add at least one node.', 'Use emptyView: true only for an intentional empty graph body.');
   }
   diagnostics.push(...implementationDiagnostics(diagram, nodes, backend.rules.implementation));

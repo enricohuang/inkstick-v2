@@ -1,3 +1,4 @@
+import { groupMeasuredAffinities } from './graph-layout-groups.js';
 import { inlineLabelShafts, inlineShaftClearance, placeInlineLabelNodes } from './edge-label-nodes.js';
 import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
 import { nodeNotation } from '../classifier-symbols.js';
@@ -549,8 +550,10 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
   });
   const scoped = hierarchy || graphNodes.some(node => node.ports?.length);
   const noteUnits = groupGraphNoteUnits(root, diagram, ids, relationNotes.anchors);
-  const result = await layoutOvalScopes(root, ovalScopes, noteUnits.size || scoped && measured
-    ? node => layoutMeasuredScopes(node, noteUnits.size ? scope => packGraphNoteScope(scope, noteUnits, layoutUnits) : layoutUnits)
+  const affinityUnits = groupMeasuredAffinities(root, diagram.layoutGroups, ids, noteUnits);
+  const measuredUnits = noteUnits.size > 0 || affinityUnits.size > 0;
+  const result = await layoutOvalScopes(root, ovalScopes, measuredUnits || scoped && measured
+    ? node => layoutMeasuredScopes(node, measuredUnits ? scope => packGraphNoteScope(scope, noteUnits, layoutUnits) : layoutUnits)
     : layoutUnits);
   const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();
   const routes = new Map<string, { edge: ElkExtendedEdge; scope: Point }>();
@@ -560,7 +563,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     const absolute = { x: point.x + (box.x ?? 0), y: point.y + (box.y ?? 0) };
     positions.set(box.id, { box, point: absolute, depth });
     for (const edge of box.edges ?? []) routes.set(edge.id, { edge, scope: absolute });
-    const childDepth = noteUnits.has(box.id) ? depth : depth + 1;
+    const childDepth = noteUnits.has(box.id) || affinityUnits.has(box.id) ? depth : depth + 1;
     for (const child of box.children ?? []) pending.push({ box: child, point: absolute, depth: childDepth });
   }
   const nodes: PlacedNode[] = measurements.map((node, index) => {

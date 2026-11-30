@@ -672,6 +672,10 @@ export const GraphLayoutOptionsSchema = z.strictObject({
 }).meta({ id: 'GraphLayoutOptions' });
 export type GraphLayoutOptions = z.infer<typeof GraphLayoutOptionsSchema>;
 
+/** Layout proximity of existing graph elements, independent of ownership. */
+export const LayoutGroupSchema = z.strictObject({ members: z.array(id).max(8000) }).meta({ id: 'LayoutGroup' });
+export type LayoutGroup = z.infer<typeof LayoutGroupSchema>;
+
 export const GraphSchema = z.strictObject({
   ...common,
   type: z.enum(graphTypes),
@@ -682,6 +686,7 @@ export const GraphSchema = z.strictObject({
   direction: DirectionSchema.optional(),
   spacing: z.number().min(24).max(300).default(64),
   layoutOptions: GraphLayoutOptionsSchema.optional(),
+  layoutGroups: z.array(LayoutGroupSchema).min(1).max(1000).optional(),
   swimlanes: z.array(id).min(1).optional(),
   namespaceLayout: z.enum(['nested', 'compact']).optional(),
   namespaceDisplaySeparator: z.string().min(1).max(64).regex(/^[^\r\n]*$/, 'A namespace caption joiner must fit on one line.').optional(),

@@ -259,6 +259,9 @@ caption in the shaft. Use `labelFrameStyle` for an optional frame and
 `skinparam stateDiagramEdgeLabelStyle node` for the whole sheet.
 [Inline relationship captions](inline-edge-captions.md)
 
+Use `.together([...nodeIds])` or `layoutGroups` to keep graph nodes close
+while their model owners stay intact. [Invisible graph layout groups](layout-groups.md)
+
 Component, Deployment and Use Case support layered bracket options.
 Inkstick draws one pen using the first color and the final line and
 thickness options. A `hidden` option in any layer hides

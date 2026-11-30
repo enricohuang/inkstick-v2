@@ -13,7 +13,7 @@ export function compactNamespaceView(view: GraphView): GraphView {
   const { diagram, hidden, maskedFrames } = view;
   if (diagram.namespaceLayout !== 'compact') return view;
 
-  const referenced = new Set<string>();
+  const referenced = new Set<string>(diagram.layoutGroups?.flatMap(group => group.members));
   for (const edge of diagram.edges) {
     referenced.add(edge.from.split('.', 1)[0]!);
     referenced.add(edge.to.split('.', 1)[0]!);
