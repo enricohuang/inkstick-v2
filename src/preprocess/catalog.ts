@@ -67,6 +67,10 @@ interface CatalogScope {
 }
 interface CatalogAddress { scope: CatalogScope; member: string }
 
+function sortedLibraries(libraries: ReadonlyMap<string, StandardLibraryInfo>): Readonly<Record<string, StandardLibraryInfo>> {
+  return Object.freeze(Object.fromEntries([...libraries].sort(([a], [b]) => a.localeCompare(b, 'en'))));
+}
+
 /** PlantUML Preprocessing, “Including files” and “Standard Library”.
  * Relative paths follow the containing namespace. A lookup uses an
  * immutable bundle and retains the author's physical or virtual ID.
@@ -184,7 +188,75 @@ export function createMemorySourceCatalog(options: SourceCatalogOptions = {}): S
 
   return Object.freeze({
     themeNames: Object.freeze(themes.sort()),
-    standardLibraries: Object.freeze(Object.fromEntries([...libraries].sort(([a], [b]) => a.localeCompare(b, 'en')))),
+    standardLibraries: sortedLibraries(libraries),
     standardLibraryModules: Object.freeze(snapshots), include,
+  });
+}
+
+/** Preserve resolver precedence in snapshots as well as live lookups.
+ * A library is fully portable only if each provider can list its members. */
+export function combineSourceCatalogs(...catalogs: readonly SourceCatalog[]): SourceCatalog {
+  if (catalogs.length > catalogLimits.providers) throw new CatalogError('Source catalog exceeds 64 providers.', true);
+  const themes = new Set<string>();
+  const libraries = new Map<string, StandardLibraryInfo>();
+  const snapshots = new Map<string, Map<string, Readonly<IncludeSource>>>();
+  const partial = new Set<string>();
+  const providers: IncludeResolver[] = [];
+  let characters = 0;
+
+  for (const catalog of catalogs) {
+    record(catalog, 'Source catalog');
+    if (!Array.isArray(catalog.themeNames) || typeof catalog.include !== 'function')
+      throw new CatalogError('Source catalog requires themeNames and an include callback.');
+    providers.push(catalog.include);
+    for (const key of catalog.themeNames) {
+      name(key, 'Theme name');
+      if (key.includes('/')) throw new CatalogError('Theme names cannot contain slash separators.');
+      if (!themes.has(key)) characters += key.length;
+      themes.add(key);
+    }
+    for (const [key, row] of Object.entries(record(catalog.standardLibraries, 'Standard libraries'))) {
+      name(key, 'Standard library name');
+      const info = record(row, 'Library metadata');
+      const { version, source } = info;
+      if (key !== key.toLowerCase() || key.includes('/') || info.name !== key ||
+          typeof version !== 'string' || typeof source !== 'string' ||
+          version.length > catalogLimits.nameCharacters || source.length > catalogLimits.nameCharacters)
+        throw new CatalogError('Library metadata requires lowercase names and bounded version/source strings.');
+      if (!libraries.has(key)) {
+        libraries.set(key, Object.freeze({ name: key, version, source }));
+        characters += key.length + version.length + source.length;
+      }
+      const snapshot = catalog.standardLibraryModules?.[key];
+      if (!snapshot) {
+        partial.add(key);
+        continue;
+      }
+      const members = snapshots.get(key) ?? new Map<string, Readonly<IncludeSource>>();
+      snapshots.set(key, members);
+      for (const [raw, value] of Object.entries(record(snapshot, 'Library module snapshot'))) {
+        const member = portableMember(raw);
+        const { id, source } = record(value, 'Library module');
+        if (typeof id !== 'string' || typeof source !== 'string' || source.length > catalogLimits.moduleCharacters)
+          throw new CatalogError('Library module snapshots require bounded source strings and IDs.');
+        name(id, 'Catalog source ID');
+        if (!members.has(member)) members.set(member, Object.freeze({ id, source }));
+      }
+    }
+  }
+  if (themes.size > catalogLimits.themes || libraries.size > catalogLimits.libraries || characters > catalogLimits.characters)
+    throw new CatalogError('Combined source catalog exceeds 256 themes/libraries or 4000000 metadata characters.', true);
+  const complete = Array.from(snapshots, ([key, members]) => [key, Object.freeze(Object.fromEntries(members))] as const)
+    .filter(([key]) => !partial.has(key));
+  const include: IncludeResolver = request => {
+    for (const provider of providers) {
+      const found = provider(request);
+      if (found) return found;
+    }
+  };
+  return Object.freeze({
+    themeNames: Object.freeze([...themes].sort()),
+    standardLibraries: sortedLibraries(libraries),
+    standardLibraryModules: Object.freeze(Object.fromEntries(complete)), include,
   });
 }

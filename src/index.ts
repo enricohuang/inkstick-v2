@@ -8,7 +8,7 @@ export { JsonDataSchema, jsonData, jsonDataText, type JsonData } from './json-da
 export { subdiagramLimits, type SubdiagramReference } from './subdiagrams.js';
 export { createSourceDecoder, SourceDecodingError, type SourceDecoder } from './source-decoding.js';
 export { sourceKeywords, sourceLanguage, textDiagramTypes } from './source-language.js';
-export { createMemorySourceCatalog, CatalogError, catalogLimits, type SourceCatalog, type SourceCatalogOptions,
+export { createMemorySourceCatalog, combineSourceCatalogs, CatalogError, catalogLimits, type SourceCatalog, type SourceCatalogOptions,
   type StandardLibraryInfo, type StandardLibraryModules, type StandardLibrarySource, type CatalogModule, type ThemeSource,
 } from './preprocess/catalog.js';
 export { fontFace, fontFamily, FontFaceSchema, FontFamilySchema, FontsSchema, FontAliasesSchema, FontAssetError,

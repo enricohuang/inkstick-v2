@@ -28,3 +28,15 @@ bundle limit of 4 million characters. The SDK exposes the bounds as
 `catalogLimits` and reports invalid catalog inputs with `CatalogError`.
 
 [Runnable library example](../examples/memory-source-catalog.mjs) · [PlantUML preprocessing](https://plantuml.com/preprocessing)
+
+## Combine providers
+
+Pass catalogs to `combineSourceCatalogs` in lookup order. The first
+provider that supplies a module wins. Shared library metadata and member
+snapshots follow the same precedence. A library appears in
+`standardLibraryModules` only when every provider for it supplies its
+member snapshot.
+
+```sh
+node examples/combined-source-catalog.mjs
+```
