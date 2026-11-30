@@ -10,6 +10,15 @@ export const sourceDisplayControls = {
   newline: '\ue100', left: '\ue101', right: '\ue102', backslash: '\ue110', tab: '\ue111',
 } as const;
 
+/** QR content is data, even when it looks like a type delimiter,
+ * assignment or modifier. Keep one placeholder per UTF-16 code unit
+ * so member captures can recover the exact authored text.
+ * QR envelope observed in PlantUML 1.2026.8.
+ * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
+export function maskDisplayPunctuation(value: string): string {
+  return value.replace(/<qrcode[:\s][^>]*>/g, span => 'X'.repeat(span.length));
+}
+
 type DisplayAlignment = { value: Exclude<TextAlignment, 'center'>; location: SourceLocation };
 
 export interface InlineDisplay {

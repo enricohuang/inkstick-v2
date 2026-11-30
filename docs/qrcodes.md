@@ -47,3 +47,14 @@ as `[[https://example.org <qrcode:PARCEL-42>]]`, the QR symbol shares the
 link. The payload by itself remains data.
 
 [Runnable caption example](../examples/qr-code-caption.ink) · [PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8) · [PlantUML hyperlinks](https://plantuml.com/link)
+
+Parentheses and `=` inside a QR tag remain payload in Class members.
+An assignment following the tag still supplies the member value.
+Terminal formats show the payload as `[QR: PAYLOAD]`.
+
+```sh
+npm run examples -- qr-code-member
+inkstick render examples/qr-code-member.ink --format utxt -o dispatch.utxt
+```
+
+[Runnable Class member example](../examples/qr-code-member.ink) · [Terminal formats](terminal-text.md)

@@ -1,4 +1,5 @@
 import type { Hyperlink, Member, Visibility } from './model.js';
+import { maskDisplayPunctuation } from './text-display.js';
 
 const visibility: Record<string, Visibility> = {
   '+': 'public', '-': 'private', '#': 'protected', '~': 'package',
@@ -6,10 +7,11 @@ const visibility: Record<string, Visibility> = {
 
 function parameters(value: string, preserveMalformed = false): string[] {
   const fields: string[] = [];
+  const syntax = maskDisplayPunctuation(value);
   let start = 0;
   let depth = 0;
   for (let index = 0; index < value.length; index++) {
-    const character = value[index]!;
+    const character = syntax[index]!;
     if ('(<[{'.includes(character)) depth++;
     else if (')>]}'.includes(character)) depth--;
     else if (character === ',' && depth === 0) {
@@ -37,10 +39,14 @@ function memberParts(row: string, displayKinds = false) {
   // optional {field} and {method} display overrides.
   // https://plantuml.com/class-diagram
   const tokens = displayKinds ? /\{(static|classifier|abstract|field|method)\}/gi : /\{(static|classifier|abstract)\}/gi;
-  const text = row.replace(tokens, (_, modifier: string) => {
-    modifiers.add(modifier.toLowerCase());
-    return '';
-  }).trim();
+  const parts: string[] = [];
+  let from = 0;
+  for (const match of maskDisplayPunctuation(row).matchAll(tokens)) {
+    parts.push(row.slice(from, match.index));
+    from = match.index + match[0].length;
+    modifiers.add(match[1]!.toLowerCase());
+  }
+  const text = (parts.join('') + row.slice(from)).trim();
   return { text, modifiers };
 }
 
@@ -51,12 +57,17 @@ function modifierPresentation(modifiers: ReadonlySet<string>) {
   };
 }
 
+function authoredCaptures(pattern: RegExp, source: string): (string | undefined)[] | undefined {
+  const match = pattern.exec(maskDisplayPunctuation(source));
+  return match?.indices?.map(range => range && source.slice(range[0], range[1]));
+}
+
 function structuredMember(source: string, modifiers: ReadonlySet<string>, linked = false): StructuredMember | undefined {
-  const match = /^([+#~\-])?\s*([A-Za-z_][\w-]*)(?:\((.*)\))?(?:\s*:\s*([^=]+?))?(?:\s*=\s*(.+))?$/.exec(source);
+  const match = authoredCaptures(/^([+#~\-])?\s*([A-Za-z_][\w-]*)(?:\((.*)\))?(?:\s*:\s*([^=]+?))?(?:\s*=\s*(.+))?$/d, source);
   if (!match) return;
   const [, prefix, name, argumentsText, typeText, value] = match;
   if (linked && (modifiers.has('field') && argumentsText !== undefined || typeText === undefined && value !== undefined)) return;
-  const signature = typeText?.trim().match(/^(.*?)(?:\s*\[([^\]]+)\])?$/);
+  const signature = typeText && authoredCaptures(/^(.*?)(?:\s*\[([^\]]+)\])?$/d, typeText.trim());
   const type = signature?.[1]?.trim();
   const multiplicity = signature?.[2]?.trim();
   return {
@@ -85,7 +96,7 @@ export function lowerLinkedClassMember(row: string, link: Hyperlink, objectSlot:
   const { text, modifiers } = memberParts(row, true);
   const display = text || row;
   const member = structuredMember(text, modifiers, true);
-  const method = modifiers.has('method') || (!modifiers.has('field') && text.includes('('));
+  const method = modifiers.has('method') || (!modifiers.has('field') && maskDisplayPunctuation(text).includes('('));
   const field = method && !objectSlot ? 'operations' : 'attributes';
   if (!member) {
     const prefix = visibility[display[0]!];

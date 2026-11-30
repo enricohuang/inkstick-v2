@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DOMParser } from '@xmldom/xmldom';
 import {
-  extractDiagramMetadata, getRenderingBackend, parseRichText, qrCodeReference,
-  render, rendererNames, validate,
+  compileText, extractDiagramMetadata, getRenderingBackend, parseRichText, qrCodeReference,
+  render, rendererNames, renderText, validate,
 } from '@inkstick/core';
 import { serializeRichRuns } from '../dist/rich-text.js';
 
@@ -62,3 +62,36 @@ for (const renderer of rendererNames) {
     assert.equal(extractDiagramMetadata(result.svg).source, source);
   });
 }
+
+test('Class member syntax keeps punctuation and modifier-like text inside its QR payload', async () => {
+  const source = 'class Dispatch {\n' +
+    '  receipt : <qrcode:(parcel)=42>\n' +
+    '  token : <qrcode:parcel=42[x]> [0..1] = fallback\n' +
+    '  lookup(code: <qrcode:(box)=7>)\n' +
+    '  {static} literal : <qrcode:parcel{abstract}>\n' +
+    '  <qrcode:dispatch(42)=A>\n' +
+    '}';
+  const result = compileText(source);
+  assert.equal(result.ok, true);
+  const [dispatch] = result.input.nodes;
+  assert.deepEqual(dispatch.attributes, [
+    { name: 'receipt', type: '<qrcode:(parcel)=42>' },
+    { name: 'token', type: '<qrcode:parcel=42[x]>', multiplicity: '0..1', value: 'fallback' },
+    { name: 'literal', type: '<qrcode:parcel{abstract}>', static: true },
+    { name: '<qrcode:dispatch(42)=A>' },
+  ]);
+  assert.deepEqual(dispatch.operations, [{ name: 'lookup', parameters: ['code: <qrcode:(box)=7>'] }]);
+  assert.deepEqual(result.sourceMap['nodes.0.attributes.1.multiplicity'], {
+    line: 3, column: source.split('\n')[2].indexOf('[0..1]') + 2,
+  });
+  assert.match((await render(source)).svg, /aria-label="\(parcel\)=42"/);
+});
+
+test('terminal outputs retain QR payloads as readable text alongside captions', async () => {
+  const source = 'Courier -> Portal: Scan <qrcode:PARCEL-42>';
+  for (const format of ['atxt', 'utxt']) {
+    const artifact = await renderText(source, { format });
+    assert.match(artifact.text, /Scan \[QR: PARCEL-42\]/);
+    assert.equal(artifact.model.events[0].label, 'Scan <qrcode:PARCEL-42>');
+  }
+});

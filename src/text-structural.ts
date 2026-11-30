@@ -980,6 +980,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const rows = node[field];
     const key = `nodes.${index}.${field}.${rows.length}`;
     sourceMap[key] = location;
+    if (typeof member !== 'string' && member.multiplicity) {
+      const written = linked?.text ?? value;
+      const bracket = written.lastIndexOf(`[${member.multiplicity}]`);
+      if (bracket >= 0) sourceMap[key + '.multiplicity'] = { ...location, column: location.column + bracket + 1 };
+    }
     if (linked) pageStyles.bindHyperlink(key + '.link', linked.link, linked.location, 'member');
     rows.push(member);
   };
