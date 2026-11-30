@@ -36,6 +36,7 @@ import { writeRenderArtifact } from './cli-render-output.js';
 import { iterateTextDocumentExports, renderText } from './render/text-export.js';
 import { checkMetadataSize, decodeMetadataUtf8, ImageMetadataError, imageMetadataDiagnostic, maxMetadataBytes } from './image-errors.js';
 import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, type PlantUmlSourceEncoding } from './source-codecs.js';
+import { createSourceDecoder, SourceDecodingError, type SourceDecoder } from './source-decoding.js';
 
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
 
@@ -59,6 +60,7 @@ const usage = `Inkstick — declarative UML diagrams
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
     Use !import to add local or HTTP ZIP/JAR source libraries.
     Use repeatable --config PATH (or -config PATH) for ordered source configurations.
+    Use --charset NAME (or -charset NAME) to decode source and configuration bytes (default UTF-8).
     Use repeatable --font NAME=PATH to capture local TTF or OTF faces for text.
     Use --time-zone NAME for preprocessing and Timing dates (default UTC).
     Use --locale NAME for preprocessing dates and Sequence numbers.
@@ -94,6 +96,7 @@ const usage = `Inkstick — declarative UML diagrams
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
+    Use --json for structured source diagnostics from compile or render.
     Appearance for validate, compile and render: --theme NAME, --seed NUMBER, --dark-mode.
     Use --responsive-colors to let the SVG switch between measured light/dark appearances.
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
@@ -123,10 +126,15 @@ async function readLimitedInput(input: string, maximum: number, subject: string)
   return Buffer.concat(chunks, length);
 }
 
+const defaultSourceDecoder = createSourceDecoder();
+const jsonDecoder = new TextDecoder('utf-8', { fatal: true });
+const decodeJsonSource: SourceDecoder = bytes => jsonDecoder.decode(bytes);
+const cliSourceId = (input: string): string => input === '-' ? '<stdin>' : resolve(input);
+
 /** PlantUML Command line, “Configuration File”. Snapshot explicit local
- * UTF-8 inputs before preprocessing. Include lookup still uses the root.
+ * inputs before preprocessing. Include lookup still uses the root.
  * https://plantuml.com/command-line */
-async function readCliConfigurations(paths: readonly string[] | undefined): Promise<IncludeSource[] | undefined> {
+async function readCliConfigurations(paths: readonly string[] | undefined, decode?: SourceDecoder): Promise<IncludeSource[] | undefined> {
   if (!paths?.length) return;
   if (paths.length > configurationLimits.fragments) throw new Error('Configurations require at most 1000 fragments.');
   const settings: IncludeSource[] = [];
@@ -136,8 +144,9 @@ async function readCliConfigurations(paths: readonly string[] | undefined): Prom
     const bytes = await readLimitedInput(id, 4 * configurationLimits.fragmentCharacters, 'Configuration ' + id);
     let source: string;
     try {
-      source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-    } catch {
+      source = (decode ?? defaultSourceDecoder)(bytes, id);
+    } catch (error) {
+      if (decode) throw error;
       throw new Error(`Configuration ${id} must contain valid UTF-8 source.`);
     }
     characters += source.length;
@@ -171,7 +180,7 @@ async function readCliFonts(entries: readonly string[] | undefined): Promise<Fon
   return FontsSchema.parse(Object.fromEntries(families));
 }
 
-async function readSourceText(input: string, strictUtf8 = false): Promise<string> {
+async function readSourceText(input: string, decode = defaultSourceDecoder): Promise<string> {
   let bytes: Buffer;
   if (input === '-') {
     const chunks: Buffer[] = [];
@@ -180,12 +189,12 @@ async function readSourceText(input: string, strictUtf8 = false): Promise<string
   } else {
     bytes = await readFile(input);
   }
-  return strictUtf8 ? new TextDecoder('utf-8', { fatal: true }).decode(bytes) : bytes.toString('utf8');
+  return decode(bytes, cliSourceId(input));
 }
 
-async function readSource(input: string): Promise<unknown> {
+async function readSource(input: string, decode?: SourceDecoder): Promise<unknown> {
   const extension = extname(input).toLowerCase();
-  const source = await readSourceText(input);
+  const source = await readSourceText(input, decode);
   // An initial State marker can be the first token of a stdin document.
   const stateInitial = source.trimStart().startsWith('[*]');
   const json = extension === '.json' ||
@@ -304,7 +313,7 @@ async function main(): Promise<void> {
   const positionalOnly = argv.indexOf('--');
   // PlantUML Command line documents single-dash compatibility spellings.
   // https://plantuml.com/command-line
-  const aliases = new Map([['-checkmetadata', '--checkmetadata'], ['-config', '--config']]);
+  const aliases = new Map([['-checkmetadata', '--checkmetadata'], ['-config', '--config'], ['-charset', '--charset']]);
   const args = argv.map((token, index) => positionalOnly === -1 || index < positionalOnly ? aliases.get(token) ?? token : token);
   const { values, positionals } = parseArgs({
     args, allowPositionals: true,
@@ -313,6 +322,7 @@ async function main(): Promise<void> {
       json: { type: 'boolean' },
       output: { type: 'string', short: 'o' },
       encoding: { type: 'string' },
+      charset: { type: 'string' },
       'include-path': { type: 'string', multiple: true },
       'include-behavior': { type: 'string' },
       config: { type: 'string', multiple: true },
@@ -434,6 +444,10 @@ async function main(): Promise<void> {
     process.stdout.write(usage);
     return;
   }
+  if (values.charset !== undefined && !['preprocess', 'compile', 'validate', 'render', 'encode'].includes(command))
+    throw new DiagramError([{ severity: 'error', code: 'cli', path: '$',
+      message: '--charset applies to source input: preprocess, compile, validate, render and encode.' }]);
+  const sourceDecoder = values.charset === undefined ? undefined : createSourceDecoder(values.charset);
   if (values.metadata && values['no-metadata']) throw new Error('Choose --metadata or --no-metadata.');
   const metadata = values['no-metadata'] ? false : values.metadata;
   if (command === 'extract') {
@@ -459,14 +473,15 @@ async function main(): Promise<void> {
   if (values.encoding !== undefined && command !== 'encode')
     throw new Error('--encoding is only valid with encode.');
   if (command === 'encode' || command === 'decode') {
-    const allowed = ['json', 'output', 'overwrite', 'encoding'];
+    const allowed = ['json', 'output', 'overwrite', 'encoding', 'charset'];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error(`${command} expects one ${command === 'encode' ? 'source file' : 'token'} or "-" for stdin.`);
     const encoding = (values.encoding ?? 'deflate') as PlantUmlSourceEncoding;
     if (!plantUmlSourceEncodings.includes(encoding)) throw new Error('--encoding must be deflate, zlib or hex.');
     if (command === 'encode') {
-      const source = decodeMetadataUtf8(await readLimitedInput(input, maxMetadataBytes, 'Source'));
+      const bytes = await readLimitedInput(input, maxMetadataBytes, 'Source');
+      const source = sourceDecoder ? sourceDecoder(bytes, cliSourceId(input)) : decodeMetadataUtf8(bytes);
       const token = encodePlantUmlSource(source, encoding);
       await writeOutput((values.json ? JSON.stringify({ ok: true, encoding, token }) : token) + '\n',
         values.output, values.overwrite);
@@ -497,7 +512,7 @@ async function main(): Promise<void> {
     const webLibrary = createWebLibraryResolver();
     return {
       sourceName: file === '-' ? undefined : resolve(file),
-      configurations: await readCliConfigurations(values.config),
+      configurations: await readCliConfigurations(values.config, sourceDecoder),
       fonts: await readCliFonts(values.font),
       includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
       // The file resolver leaves URL-owned relative paths to the web
@@ -527,11 +542,11 @@ async function main(): Promise<void> {
     return { ...await sourceOptions(file), image: request => local(request) ?? web(request) };
   };
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior', 'config', 'font', 'define', 'verbose', ...runtimeFlags];
+    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'config', 'font', 'define', 'verbose', ...runtimeFlags];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
-    const authored = values.config || values.font ? await readSource(input) : await readSourceText(input);
+    const authored = values.config || values.font ? await readSource(input, sourceDecoder) : await readSourceText(input, sourceDecoder);
     if (typeof authored !== 'string') throw new Error((values.config ? '--config' : '--font') + ' requires text input.');
     const checked = await preprocessTextAsync(authored, await sourceOptions(input));
     writeSourceLogs(checked.ok ? checked.value.logs : checked.logs, values.verbose ?? false, true);
@@ -570,7 +585,7 @@ async function main(): Promise<void> {
       throw new Error('semantic-author requires one passive request JSON file or stdin and accepts optional -o and --json.');
     }
     const sourceName = input === '-' ? '<stdin>' : resolve(input);
-    const result = authorNativeUmlRequest(await readSourceText(input, true), { sourceName });
+    const result = authorNativeUmlRequest(await readSourceText(input, decodeJsonSource), { sourceName });
     await writeOutput(JSON.stringify(result, null, 2) + '\n', values.output, false);
     return;
   }
@@ -586,7 +601,7 @@ async function main(): Promise<void> {
     const format = z.enum(['svg', 'png']).optional().parse(values.format);
     const theme = DiagramThemeSchema.optional().parse(values.theme);
     const sourceName = input === '-' ? '<stdin>' : resolve(input);
-    const workspace = await readSourceText(input, true);
+    const workspace = await readSourceText(input, decodeJsonSource);
     const umlDi = values.umldi === undefined ? undefined :
       parseNativeStructuralUmlDiOptions(readSemanticJson(values.umldi, {sourceName: '--umldi'}));
     const display = values['profile-display'];
@@ -669,7 +684,7 @@ async function main(): Promise<void> {
 
     const profile = exporting ? selectSemanticXmiProfile(values.profile) : undefined;
     const sourceName = input === '-' ? '<stdin>' : resolve(input);
-    const source = await readSourceText(input, true);
+    const source = await readSourceText(input, decodeJsonSource);
     const limits = Object.fromEntries(
       Object.entries(xmiLimitFlags).flatMap(([flag, limit]) => {
         const value = values[flag as keyof typeof xmiLimitFlags];
@@ -700,7 +715,7 @@ async function main(): Promise<void> {
         lossMode,
         extensionDecision: extensionDecision as 'reject' | 'preserve' | 'drop' | undefined,
         extensions: values.extensions === undefined ? undefined : parseSemanticXmiExtensions(
-          await readSourceText(values.extensions, true), profile, resolve(values.extensions),
+          await readSourceText(values.extensions, decodeJsonSource), profile, resolve(values.extensions),
         ),
       });
     if (values['output-dir'] !== undefined) {
@@ -719,7 +734,7 @@ async function main(): Promise<void> {
       throw new Error('Selected static validation requires semantic-inspect, one workspace input, --static-validation JSON_OPTIONS and --json. Use --output-dir NEW_DIR for the artifact set.');
     }
     const sourceName = input === '-' ? '<stdin>' : resolve(input);
-    const raw = await readSourceText(input, true);
+    const raw = await readSourceText(input, decodeJsonSource);
     const selected = readSemanticJson(values['static-validation'], { sourceName: '--static-validation' });
     const opts = selected && typeof selected === 'object' && !Array.isArray(selected) && !('sourceName' in selected)
       ? { ...selected, sourceName } : selected;
@@ -747,7 +762,7 @@ async function main(): Promise<void> {
     const query = inspectQueryFlags.find(flag => values[flag] !== undefined);
     if (query && !values.json) throw new Error(`--${query} requires --json for selected inspection results.`);
     const sourceName = input === '-' ? '<stdin>' : resolve(input);
-    const report = inspectNativeDocument(await readSourceText(input, true), {
+    const report = inspectNativeDocument(await readSourceText(input, decodeJsonSource), {
       sourceName,
       maxReferenceFacts: nativeNumber(values['max-reference-facts']),
       maxClassifierSteps: nativeNumber(values['max-classifier-steps']),
@@ -837,7 +852,7 @@ async function main(): Promise<void> {
         ...(values['responsive-colors'] && { responsiveColors: true }),
       }
       : undefined;
-  const rawSource = await readSource(input);
+  const rawSource = await readSource(input, sourceDecoder);
   const source = overrideAppearance && typeof rawSource !== 'string'
     ? applyInputAppearance(rawSource, overrideAppearance) : rawSource;
   if (localPreprocess && typeof source !== 'string')
@@ -859,8 +874,6 @@ async function main(): Promise<void> {
   const initial = automatic ?? (command === 'render' && (isSvgExportFormat(format) || terminal) && !authoredCollection
     ? validate(source) : undefined);
   const collection = authoredCollection || (command === 'render' && initial?.ok && hasAutomaticVisualPages(initial.diagram, format));
-  if (values.json && command !== 'validate' && !scxml && !xmi && !html && !collection)
-    throw new Error('The --json option applies to validate and semantic render diagnostics.');
   if (!scxml && values['scxml-profile'] !== undefined) throw new Error('--scxml-profile applies to SCXML.');
   if (!xmi && values['xmi-dialect'] !== undefined) throw new Error('--xmi-dialect applies to XMI.');
   if (metadata !== undefined && command !== 'render')
@@ -1083,7 +1096,10 @@ await main().catch((error: unknown) => {
     process.exitCode = inconclusive ? 2 : 1;
     return;
   }
-  if (error instanceof ImageMetadataError && process.argv.includes('--json')) {
+  if (error instanceof SourceDecodingError) {
+    process.stderr.write(process.argv.includes('--json')
+      ? JSON.stringify({ ok: false, diagnostics: [error.diagnostic] }) + '\n' : formatDiagnostic(error.diagnostic) + '\n');
+  } else if (error instanceof ImageMetadataError && process.argv.includes('--json')) {
     process.stderr.write(JSON.stringify({ ok: false, diagnostics: [imageMetadataDiagnostic(error, '$')] }) + '\n');
   } else if (error instanceof DiagramError && process.argv.includes('--json')) {
     process.stderr.write(JSON.stringify({ ok: false, diagnostics: error.diagnostics }) + '\n');

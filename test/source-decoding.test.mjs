@@ -34,7 +34,7 @@ test('malformed bytes report their physical file and leave the decoder usable', 
       assert.ok(error instanceof SourceDecodingError);
       assert.equal(error.diagnostic.code, 'source-encoding');
       assert.deepEqual(error.diagnostic.location, { line: 1, column: 1, file: 'bad.ink' });
-      assert.match(error.diagnostic.hint, /actual encoding/);
+      assert.match(error.diagnostic.hint, /actual source charset/);
       return true;
     });
     assert.equal(decode(Uint8Array.from(charset === 'utf-16' ? [0, 65] : [65]), 'good.ink'), 'A');

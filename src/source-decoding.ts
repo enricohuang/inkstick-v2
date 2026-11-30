@@ -12,7 +12,7 @@ export class SourceDecodingError extends Error {
     this.diagnostic = {
       severity: 'error', code: 'source-encoding', path: '$', message,
       location: { line: 1, column: 1, ...(id && { file: id }) },
-      hint: 'Pass the actual encoding to createSourceDecoder, such as UTF-8, ISO-8859-1 or UTF-16LE, or save the source as UTF-8.',
+      hint: 'Choose the actual source charset with --charset (for example UTF-8, ISO-8859-1 or UTF-16LE), or save the source as UTF-8.',
     };
   }
 }

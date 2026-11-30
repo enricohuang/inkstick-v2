@@ -106,6 +106,15 @@ file. Repeat `--include-path DIR` to add search directories. They are
 searched in the given order after the including file's directory.
 `--include-behavior` chooses the include reader policy explicitly.
 
+`--charset NAME` selects the decoder for the root source and supplied
+configuration files. The default is UTF-8. `-charset NAME` is accepted
+for PlantUML command-line compatibility. Output uses Unicode text.
+This example sends ISO-8859-1 bytes through stdin.
+
+```sh
+node -e "process.stdout.write(Buffer.from('title Colis reçu\nclass Dispatch', 'latin1'))" | node dist/cli.js compile - --charset ISO-8859-1
+```
+
 ```sh
 node dist/cli.js preprocess examples/include-workflow/dispatch.ink
 node dist/cli.js compile examples/include-workflow/dispatch.ink
