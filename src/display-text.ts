@@ -4,6 +4,7 @@ import { parseRichDocument, hasRichBlock, type RichDocument } from './rich-block
 import { createRichTextContext, parseRichText, RichTextError, type RichRun, type RichText, type RichTextContext } from './rich-text.js';
 import { fontReferences } from './fonts.js';
 import { spriteFootprint } from './sprites.js';
+import { imageFootprint, InlineImageError } from './images.js';
 import type { SourceMap } from './text-source.js';
 
 interface Caption { text: string; path: string; format?: TextFormat }
@@ -18,7 +19,7 @@ const captionLists = new Set(['attributes', 'operations', 'body', 'constraints',
 const semanticFields = new Set([
   'id', 'qualifiedName', 'parent', 'from', 'to', 'fromEntry', 'toEntry', 'of', 'edge', 'over', 'type',
   'theme', 'umlVersion', 'textFormat', 'layout', 'style', 'swimlane', 'partitionGroup', 'partitionGroups',
-  'description', 'implementationBinding', 'exportOptions', 'fonts', 'fontAliases', 'sprites',
+  'description', 'implementationBinding', 'exportOptions', 'fonts', 'fontAliases', 'sprites', 'images',
 ]);
 
 function* captions(value: unknown, path = '', key = '', format?: TextFormat): Generator<Caption> {
@@ -88,6 +89,20 @@ function* captionRuns(caption: RichText | RichDocument): Generator<RichRun> {
   }
 }
 
+function captionImageDiagnostic(diagram: Diagram, path: string, reference: NonNullable<RichRun['image']>,
+  textLocation: ReturnType<typeof captionLocation>): Diagnostic | undefined {
+  const image = diagram.images && Object.hasOwn(diagram.images, reference.source) ? diagram.images[reference.source] : undefined;
+  if (!image) return { severity: 'warning', code: 'rich-image-missing', path, textLocation,
+    message: `Image "${reference.source}" is not available; a Cannot decode caption is displayed.`,
+    hint: 'Supply canonical images keyed by source, an authoring image resolver, or use the CLI local/HTTP(S) image loader.' };
+  try { imageFootprint(image, reference); }
+  catch (error) {
+    if (!(error instanceof InlineImageError)) throw error;
+    return { severity: 'error', code: 'rich-text-unsupported', path, textLocation, message: error.message,
+      hint: 'Use a positive scale that produces dimensions between 1 and 8192 logical pixels per side.' };
+  }
+}
+
 export function displayFontOccurrences(input: unknown, knownFont?: RichTextContext['knownFont']) {
   const references: { name: string; path: string; textLocation: ReturnType<typeof captionLocation> }[] = [];
   for (const { text, path, format } of captions(input)) {
@@ -134,6 +149,11 @@ export function richDisplayDiagnostics(diagram: Diagram): Diagnostic[] {
       // empty ink. Report its display span while preserving the caption.
       // https://plantuml.com/sprite
       for (const run of captionRuns(caption)) {
+        if (run.image) {
+          const diagnostic = captionImageDiagnostic(diagram, path, run.image, at(run.offset!));
+          if (diagnostic) result.push(diagnostic);
+          continue;
+        }
         const reference = run.sprite;
         if (!reference) continue;
         const textLocation = at(run.offset!);

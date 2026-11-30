@@ -168,6 +168,17 @@
             ]
           }
         },
+        "images": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/InlineImage"
+          }
+        },
         "fonts": {
           "$ref": "#/$defs/Fonts"
         },
@@ -2641,6 +2652,17 @@
             ]
           }
         },
+        "images": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/InlineImage"
+          }
+        },
         "fonts": {
           "$ref": "#/$defs/Fonts"
         },
@@ -3406,6 +3428,17 @@
                 "$ref": "#/$defs/SvgSprite"
               }
             ]
+          }
+        },
+        "images": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/InlineImage"
           }
         },
         "fonts": {
@@ -5806,6 +5839,56 @@
         "width",
         "height",
         "svg"
+      ],
+      "additionalProperties": false
+    },
+    "InlineImage": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RasterImage"
+        },
+        {
+          "$ref": "#/$defs/SvgSprite"
+        }
+      ]
+    },
+    "RasterImage": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "raster"
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": [
+            "image/png",
+            "image/jpeg",
+            "image/gif"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 8192
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 8192
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5333336
+        }
+      },
+      "required": [
+        "kind",
+        "mediaType",
+        "width",
+        "height",
+        "data"
       ],
       "additionalProperties": false
     },

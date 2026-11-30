@@ -127,6 +127,14 @@ to whole logical pixels. Static SVG extents may be fractional.
 Run `node examples/inline-image-viewport.mjs`.
 [Inline image viewport](../examples/inline-image-viewport.mjs) · [PlantUML Creole, Legacy HTML](https://plantuml.com/creole)
 
+To inspect an image in a caption, pass the full `<img:...>` tag to
+`parseRichText` with the surrounding text. The graphic run records its
+source key, scale, style and offset. Canonical `images` stores captured
+resources under those source keys. `validate` locates unresolved names
+and invalid footprints in the caption.
+Run `node examples/inline-image-caption.mjs`.
+[Image caption example](../examples/inline-image-caption.mjs) · [PlantUML Creole, Legacy HTML](https://plantuml.com/creole)
+
 ## Render marked captions
 
 ```sh
