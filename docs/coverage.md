@@ -624,6 +624,7 @@ EPS, LaTeX and Visio XML retain the same credit, and HTML carries it in the grap
 [QR captions](../examples/qr-code-caption.ink) preserve the authored payload and draw one atomic symbol in either rendering style.
 [QR member captions](../examples/qr-code-member.ink) retain payload punctuation through Class inference and terminal output.
 [Quoted QR captions](../examples/qr-code-quoted-caption.ink) preserve embedded quotes and public display IDs. Print and scene exports retain decodable symbols.
+[Mathematics SDK](mathematics.md) makes deterministic glyph outlines and a MathML companion for TeX and AsciiMath expressions.
 [Inline image captions](../examples/inline-image-captions.json) embed captured raster and static SVG resources with measured size, shared definitions and optional links.
 [Compact inline images](../examples/source-inline-images.ink) resolve authored file and HTTP(S) references at CLI compilation and capture resources for offline playback.
 SVG and PNG use the shared measured runs for both rendering styles.

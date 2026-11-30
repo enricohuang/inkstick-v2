@@ -1,0 +1,24 @@
+{
+  "package": "@mathjax/src",
+  "version": "4.1.3",
+  "source": "https://registry.npmjs.org/@mathjax/src/-/src-4.1.3.tgz",
+  "integrity": "sha512-rIrWquuBSoJuoMBdC/1qD+AUHTorlccPicoVy6P2xbUgnuDBpCcpbHtOAsB8L3hdCHtNBg92lF8e3Fz+pkcQbw==",
+  "license": "Apache-2.0",
+  "fileSha256": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "mjs/mathjax.js": "2b235665dbbc21c2f12c580b43ccebe2fce0ae63822655d9fec5d4cc2eb90611",
+    "cjs/mathjax.js": "17431ff42f26bfca6cc2baee68acb09d551fec8824f392290c5ebf0350df4ec6",
+    "cjs/input/tex.js": "ef2852b197173f373e62326016e980aef01ffc838f5f766ab6076262f944eada",
+    "cjs/input/asciimath.js": "1440da524bc244f143fa3e98392cf67e570490530e485430678a5c60d31cea84",
+    "cjs/output/svg.js": "1495e23a9da0bf6b0e8b44d71f54271fa12e902c11444e4f18cdd749ad3b800e",
+    "cjs/input/asciimath/legacy/jax/input/AsciiMath/jax.js": "a54504efe71b28d8b32a3c23fa84d3f81412ebc5407b55acd0eb71df75bf3682"
+  },
+  "licenseSha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+  "embeddedAsciiMathLicense": "MIT",
+  "embeddedAsciiMathLicenseSha256": "43f549dfe3326fed79c4d3a2f4863af20f11cb2f079b0d47eee48bf9eb14a308",
+  "defaultFontDependency": {
+    "package": "@mathjax/mathjax-newcm-font",
+    "version": "4.1.3",
+    "integrity": "sha512-gzAB3dFHilHX1l5x2xUqRL+1jDQt3Fyza1DkEMVXWC4E8SvsGdlgEza47HYi2WhVcgfkvf4zgUGzuhbq3Pjlew=="
+  }
+}

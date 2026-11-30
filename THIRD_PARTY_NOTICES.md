@@ -268,3 +268,14 @@ To reproduce it in a source checkout, download `qrcodegen.ts` and
 `--check` to compare the existing copies.
 
 [Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library) · [MIT license](third_party/qrcodegen/LICENSE) · [Pinned source and checksums](third_party/qrcodegen/provenance.json)
+
+## MathJax and AsciiMath
+
+`@mathjax/src` and `@mathjax/mathjax-tex-font` use MathJax 4.1.3 code
+and glyph data. The MathJax code is Apache-2.0 and the embedded
+ASCIIMathML.js implementation retains its MIT notice. The outline font
+glyph data is separately licensed under the SIL Open Font License 1.1.
+
+[MathJax](https://www.mathjax.org/) · [Engine license](third_party/mathjax/LICENSE) · [ASCIIMathML.js notice](third_party/mathjax/ASCIIMath-LICENSE) · [Font package license](third_party/mathjax-tex-font/LICENSE) · [Open Font License](third_party/mathjax-tex-font/OFL.txt)
+
+[Engine provenance](third_party/mathjax/provenance.json) · [Font provenance](third_party/mathjax-tex-font/provenance.json)

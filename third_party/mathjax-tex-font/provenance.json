@@ -1,0 +1,18 @@
+{
+  "package": "@mathjax/mathjax-tex-font",
+  "version": "4.1.3",
+  "source": "https://registry.npmjs.org/@mathjax/mathjax-tex-font/-/mathjax-tex-font-4.1.3.tgz",
+  "integrity": "sha512-9B78brBEmmAwyumaREIyM1gF2HgDamDIXA36UyeXWxX7XrpLdmoSB5NLIf/c6tEA4L6xNrIdMxfgY6YX/kcSNw==",
+  "license": "Apache-2.0",
+  "fileSha256": {
+    "mjs/svg.js": "d06b0f4d0b1a8a0292dbc8d217900d77bebfa7c09796b85c49b515b48cc9c8e0",
+    "cjs/svg.js": "6ada01ed6b139fd2569002014a8cd649f7d83f24d8c96230d7d96f52a7de90f7",
+    "def/mathjax-tex.ts": "bbb6865312e7a6d42d142e641d3075616635c88d75f741adb1ce533ae5255953",
+    "chtml/woff2/mjx-tex-b.woff2": "69e45ca329dd2fcc3671dc20884f2baf29348a43833104266be098eba544fda2"
+  },
+  "licenseSha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+  "fontLicense": "OFL-1.1",
+  "fontLicenseSource": "Font name IDs 0, 13 and 14 in mjx-tex-b.woff2 and MathJax font metadata. Standard license from https://openfontlicense.org/documents/OFL.txt.",
+  "fontLicenseSha256": "b1f385c9ad9f17a768c8da9b9b8fe0a60fbcb24ce5e1c0d3bb45f0e7adb33748",
+  "packageLicenseNote": "The matching MathJax release supplies the Apache-2.0 text."
+}
