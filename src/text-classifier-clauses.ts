@@ -15,7 +15,7 @@ type ClauseIssue = { offset: number; message: string; hint: string; expected?: s
  * classifier caption and metadata. A quoted list still separates names
  * with commas, while spaces and angle brackets remain display text.
  * https://plantuml.com/class-diagram#extends-and-implements */
-export function readClassifierClauses(source: string, start: number):
+export function readClassifierClauses(source: string, start: number, separator: string | false = '.'):
   { targets: ClassifierClause[]; end: number } | { issue: ClauseIssue } {
   const targets: ClassifierClause[] = [];
   const skip = (offset: number) => offset + source.slice(offset).search(/\S|$/);
@@ -40,6 +40,11 @@ export function readClassifierClauses(source: string, start: number):
         expected: ['element ID', 'qualified name', 'quoted name'],
       } };
       const quoted = name.startsWith('"');
+      const isolatedColon = quoted || separator === ':' ? -1 : name.search(/(?<!:):(?!:)/);
+      if (isolatedColon >= 0) return { issue: {
+        offset: at + isolatedColon, message: 'Expected a classifier name or the configured namespace separator.',
+        hint: 'Use the active namespace separator or quote the whole display name.',
+      } };
       if (!quoted && source[at + name.length] === '<') return { issue: {
         offset: at, message: 'Bare inheritance targets cannot contain template angle brackets.',
         hint: 'Reference a declared alias or quote the complete display name.',

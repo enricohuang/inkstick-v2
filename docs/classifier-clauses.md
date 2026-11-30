@@ -34,3 +34,17 @@ npm run examples -- source-classifier-clauses
 [Runnable shipment contract](../examples/source-classifier-clauses.ink) ·
 [PlantUML Class, Extends and implements](https://plantuml.com/class-diagram#extends-and-implements) ·
 [OMG UML 2.5.1 §§9.2.3.2 and 10.4.3.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Keep whole names distinct from displayed rows
+
+With the default dot namespace separator, `implements Counter::status`
+can create a classifier whose whole name is `Counter::status`. A later
+relationship in the same scope can refer to that classifier with its
+written name. A relationship before the clause can address the displayed
+`status` row of `Counter`. Use a declared alias when the two receptions
+need an unambiguous spelling. With `set separator ::`, the token follows
+the configured namespace path.
+
+Run `npm run examples -- source-whole-clause-suppliers` for a
+[graph with both receptions](../examples/source-whole-clause-suppliers.ink).
+[PlantUML Class Diagram](https://plantuml.com/class-diagram)

@@ -242,7 +242,8 @@ function elementLinkOpening(value: string): number | undefined {
     return sourceHyperlinkOpening(value);
 }
 
-function structuralDeclaration(value: string, linked = false, literalDots = false, literalColons = false) {
+function structuralDeclaration(value: string, linked = false, literalDots = false, literalColons = false,
+  clauseSeparator: string | false = '.') {
   const { bareElement, aliasedElement, reverseAliasedElement } = literalColons
     ? literalDots ? literalDotColonNames : literalColonNames
     : literalDots ? literalNames : ordinaryNames;
@@ -283,7 +284,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
     ? readClassifierLabels(metadata.text, annotationsEnd, kind === 'object' || stencil && kind !== 'entity') : undefined;
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? annotationsEnd;
-  const clauses = readClassifierClauses(metadata.text, end);
+  const clauses = readClassifierClauses(metadata.text, end, clauseSeparator);
   if ('issue' in clauses) return { issue: clauses.issue };
   if (clauses.targets.length && !classifier) return { issue: {
     offset: clauses.targets[0]!.clauseAt, message: 'This declaration cannot author an extends or implements clause.',
@@ -768,10 +769,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const edges: DiagramEdge[] = [];
   const relationshipNotes: { note: DiagramNode; index: number; relationship: number;
     position: NonNullable<DiagramNode['attachment']>['position']; at: SourceLocation }[] = [];
-  const deferredClauses: {
+  type DeferredClause = {
     edge: DiagramEdge; index: number; target: ClassifierClause; location: SourceLocation;
     scope: { index: number; location: SourceLocation }[];
-  }[] = [];
+  };
+  const deferredClauses: DeferredClause[] = [];
+  const earlierWholeSuppliers = new Map<string, DeferredClause>();
+  const deferredClauseEnds: { edge: DiagramEdge; end: 'from' | 'to'; supplier: DeferredClause }[] = [];
   const structuralViews = new Map<number, {
     arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean;
     arrowLocation: SourceLocation;
@@ -1933,7 +1937,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const declaration = box === 'entity' && !sharedPeopleDescription ? undefined
       : structuralDeclaration(value, nativeClassNames || nativeObjectName || elementUrl !== undefined || visualStencil || box !== undefined ||
         classifierNotation !== undefined || descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration,
-        namespaceSeparator !== '.', classRows && namespaceSeparator !== '::');
+        namespaceSeparator !== '.', classRows && namespaceSeparator !== '::', namespaceSeparator);
     if (declaration?.issue) {
       const { issue } = declaration;
       return fail(issue.message, 'hint' in issue && issue.hint !== undefined ? issue.hint : 'Write one or more <<label>> groups before the member body.', {
@@ -2030,7 +2034,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         sourceMap[edgePath + '.from'] = clientAt;
         if (target.kind === 'implements')
           sourceMap[edgePath + '.realizationType'] = { ...location, column: location.column + target.clauseAt };
-        deferredClauses.push({ edge, index: relationIndex, target, location, scope: [...scope] });
+        const clause = { edge, index: relationIndex, target, location, scope: [...scope] };
+        deferredClauses.push(clause);
+        if (target.name.includes('::') && namespaceSeparator !== '::') {
+          const key = localNameKey(currentOwner(), target.name);
+          if (!earlierWholeSuppliers.has(key)) earlierWholeSuppliers.set(key, clause);
+        }
         edges.push(edge);
       }
       if (template) {
@@ -2169,7 +2178,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (suffixPaint) for (const warning of suffixPaint.warnings)
         diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-relationship-paint-noop', path: '$', ...warning }, lines));
       const rightName = fields.right!;
-      const leftRow = rowReference(leftName), rightRow = rowReference(rightName);
+      // PlantUML Class, “Extends and implements” and “Arrows from/to
+      // class members”. An earlier clause gives its entire written
+      // supplier name an identity in that scope. Other orderings can
+      // still address an owner's displayed member with the same text.
+      // https://plantuml.com/class-diagram
+      const writtenLeftRow = rowReference(leftName), writtenRightRow = rowReference(rightName);
+      const leftWhole = writtenLeftRow && earlierWholeSuppliers.get(localNameKey(currentOwner(), sourceIdentity(leftName)));
+      const rightWhole = writtenRightRow && earlierWholeSuppliers.get(localNameKey(currentOwner(), sourceIdentity(rightName)));
+      const leftRow = leftWhole ? undefined : writtenLeftRow;
+      const rightRow = rightWhole ? undefined : writtenRightRow;
       if (namespaceSeparator === '::' && (leftRow || rightRow)) {
         const offset = leftRow ? columns.left![0] : columns.right![0];
         return fail('Member and map row endpoints conflict with the doubled-colon namespace dialect.',
@@ -2239,14 +2257,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const rightVertex = type === 'state' && rightName === '[*]' ? parsedRelation.reverse ? 'initial' : 'final' : undefined;
       const start = { ...location, column: location.column + columns.left![0] };
       const end = { ...location, column: location.column + columns.right![0] };
-      const left = leftVertex ? stateVertex(leftVertex) : leftData ?? scopedStateEndpoint(leftName) ??
-        scopedReferenceId(elementName(leftName), leftName, start);
-      if (terminalDirection && left && !ids.has(left) && !portNames.has(left)) {
+      const left = leftVertex ? stateVertex(leftVertex) : leftWhole ? leftWhole.target.name
+        : leftData ?? scopedStateEndpoint(leftName) ?? scopedReferenceId(elementName(leftName), leftName, start);
+      if (terminalDirection && left && !leftWhole && !ids.has(left) && !portNames.has(left)) {
         const index = addNode(left, start);
         if (nodes[index]!.qualifiedName) sourceMap[`nodes.${index}.qualifiedName`] = start;
       }
-      const right = rightVertex ? stateVertex(rightVertex) : rightData ?? scopedStateEndpoint(rightName) ??
-        scopedReferenceId(elementName(rightName), rightName, end);
+      const right = rightVertex ? stateVertex(rightVertex) : rightWhole ? rightWhole.target.name
+        : rightData ?? scopedStateEndpoint(rightName) ?? scopedReferenceId(elementName(rightName), rightName, end);
       if (left === undefined || right === undefined) {
         const end = left === undefined ? 'left' : 'right';
         return fail(`Unknown qualified endpoint "${fields[end]}".`,
@@ -2282,10 +2300,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           if (owner?.objectNotation !== 'json') dataAttachments.push({ id, ownerAt: point });
         }
       }
-      for (const [id, name, point, vertex] of [
-        [left, leftRow?.ownerToken ?? leftName, start, leftVertex],
-        [right, rightRow?.ownerToken ?? rightName, end, rightVertex],
+      for (const [id, name, point, vertex, whole] of [
+        [left, leftRow?.ownerToken ?? leftName, start, leftVertex, leftWhole],
+        [right, rightRow?.ownerToken ?? rightName, end, rightVertex, rightWhole],
       ] as const) {
+        if (whole) continue;
         const bracketed = name.startsWith('[');
         if (portNames.has(id)) {
           if (bracketed) return fail('A port is an endpoint, not a classifier.',
@@ -2397,6 +2416,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         layout: explicitDirection ? { direction: explicitDirection }
           : { direction: qualified && left === right ? 'right' : direction, priority: 'normal', ...(length && { length }) },
       };
+      if (leftWhole) deferredClauseEnds.push({ edge, end: reverse ? 'to' : 'from', supplier: leftWhole });
+      if (rightWhole) deferredClauseEnds.push({ edge, end: reverse ? 'from' : 'to', supplier: rightWhole });
       for (const { writtenLeft, kind, key: selector, at } of receptionOrigins) {
         const field = `${writtenLeft === reverse ? 'to' : 'from'}${kind}` as const;
         edge[field] = selector;
@@ -2597,7 +2618,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }, lines)] };
       edge.to = resolved;
       const supplierIndex = ids.get(resolved);
-      if (supplierIndex !== undefined && supplierIndex >= before) nodes[supplierIndex]!.kind = defaultSupplier;
+      if (supplierIndex !== undefined && supplierIndex >= before) {
+        const node = nodes[supplierIndex]!;
+        node.kind = defaultSupplier;
+        if (!node.parent && name === namespaceSeparator + node.id) {
+          delete node.qualifiedName;
+          delete sourceMap[`nodes.${supplierIndex}.qualifiedName`];
+        }
+      }
     } else {
       const id = scopedDeclarationId(sourceNameId(name), name);
       const index = addNode(id, at, target.quoted || id !== name ? name : undefined, defaultSupplier);
@@ -2609,6 +2637,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edge.realizationType = supplier?.kind === 'interface' && interfaceRealizationClient(client) ? 'interface' : 'generic';
   }
   scope = beforeClauseScope;
+  for (const { edge, end, supplier } of deferredClauseEnds) edge[end] = supplier.edge.to;
   const endpointOwner = (value: string) => nodes[ids.get(value.split('.', 1)[0]!)!];
   const stateStencil = (node: DiagramNode) => isStateFrame(node) || node.kind === 'group' && isStructuralStencil(node.descriptionShape);
   // Actor and Use Case retain their UML relationship kinds in the
