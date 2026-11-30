@@ -24,7 +24,9 @@
     "THIRD_PARTY_NOTICES.md",
     "third_party",
     "docs",
-    "examples"
+    "examples",
+    "src/native/smetana",
+    "scripts/build-smetana-bridge.py"
   ],
   "scripts": {
     "build": "node scripts/prune-build.mjs && tsc && node scripts/schema.mjs && node scripts/check-semantic-catalog.mjs && node scripts/build-fingerprint.mjs",

@@ -292,3 +292,15 @@ under MIT. The dependencies retain their respective terms.
 [Graphviz license](third_party/viz-js/Graphviz-COPYING) ·
 [Expat license](third_party/viz-js/Expat-COPYING) ·
 [Pinned build and corresponding source](third_party/viz-js/provenance.json)
+
+## Optional external Smetana runtime
+
+[Smetana](https://plantuml.com/smetana02) is PlantUML's Java port of
+Graphviz layout. The Java bridge and its sources in this package are
+original Inkstick code. They pass numeric measured boxes to a local
+runtime supplied by the caller. The bridge has been checked with
+[PlantUML MIT 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8).
+Its runtime, implementation, and third-party libraries are supplied
+separately and retain their own terms and notices.
+
+[Bridge provenance](assets/inkstick-smetana-bridge.json) · [Java bridge source](src/native/smetana/InkstickSmetanaBridge.java)

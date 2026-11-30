@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "ownership": "Inkstick original adapter; no upstream classes or implementation bundled",
+  "javaRelease": 11,
+  "sources": {
+    "src/native/smetana/InkstickSmetanaBridge.java": "a912c3ddc8b56f6e8fe948c40fad96ff28f85c3fffee59d95b9fa8d4307ede44",
+    "src/native/smetana/InkstickSmetanaLauncher.java": "3cda8d7ca930b695d6156dcefa602829002dfcbbf23a7849af19dda2b02f640c"
+  },
+  "artifact": "assets/inkstick-smetana-bridge.jar",
+  "sha256": "671a604e0acded6260f1a28b1819a0327ff8e737070c43d62d6522e1d6fa4dbc",
+  "testedRuntime": {
+    "version": "PlantUML MIT 1.2026.8",
+    "sha256": "3629c9cd017c7f73e6450396eea0040216c7e1eef8473ce33cc1aad469dab2f9",
+    "source": "https://github.com/plantuml/plantuml/releases/tag/v1.2026.8"
+  },
+  "entries": [
+    "META-INF/MANIFEST.MF",
+    "inkstick/smetana/InkstickSmetanaBridge.class",
+    "inkstick/smetana/InkstickSmetanaLauncher.class"
+  ]
+}
