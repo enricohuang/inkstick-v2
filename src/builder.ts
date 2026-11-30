@@ -162,6 +162,14 @@ export class GraphBuilder {
     return this.state(id, label, { ...options, stateNotation: symbol });
   }
 
+  connector(id: string, label = id, options: NodeOptions = {}): this {
+    return this.node('flow-connector', id, label, options);
+  }
+
+  synchronization(id: string, options: NodeOptions = {}): this {
+    return this.node('synchronization', id, '', options);
+  }
+
   objectNode(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('object-node', id, label, options);
   }

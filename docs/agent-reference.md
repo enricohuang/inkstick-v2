@@ -1236,6 +1236,10 @@ needs its own ControlFlow. [Conditional workflow chains](workflow-conditional-ch
 
 Set `parent` on actions in [local workflow containers](workflow-local-containers.md).
 Use `fork again` or `split again` for another [parallel workflow branch](workflow-parallel-branches.md).
+Use `.connector(id, caption, options)` or `.synchronization(id, options)`
+to create a workflow control vertex before connecting its ID.
+[Workflow builder controls](workflow-parallel-branches.md#build-connector-circles-and-synchronization-bars)
+
 Use `(A)` for a connector circle and `detach` or `kill` to end the active branch in place.
 
 `send-signal`, `accept-event`, or `accept-time-event`. Use

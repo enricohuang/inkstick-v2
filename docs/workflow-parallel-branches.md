@@ -97,3 +97,16 @@ late style to take effect.
 Run `npm run examples -- source-terminal-branch-paint` for the
 [terminal paint example](../examples/source-terminal-branch-paint.ink).
 [PlantUML Activity conditional termination](https://plantuml.com/activity-diagram-beta#d7b1027a512b4d7b)
+
+## Build connector circles and synchronization bars
+
+Use `.connector(id, caption, options)` for a connector circle.
+The ID supplies its default caption. Use `.synchronization(id, options)`
+for a named bar with an empty default caption. Both methods use
+the same stable IDs as `.connect(from, to)` and inherit their
+current `.within(parent, body)` owner.
+
+Run `node examples/workflow-builder-controls.mjs > workflow.svg`
+to render a connector and synchronization bar. The example writes
+SVG to standard output.
+[Workflow builder example](../examples/workflow-builder-controls.mjs) · [PlantUML Activity connector](https://plantuml.com/activity-diagram-beta#f058a88644c5632e) · [PlantUML legacy synchronization](https://plantuml.com/activity-diagram-legacy#454c65346b592d2a)
