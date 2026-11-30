@@ -10,7 +10,7 @@
 | Deployment | Devices, execution environments and artifacts | Three-faced node silhouettes and nested placement |
 | Use Case | Actors, use cases, system boundaries, Include and Extend | Actor glyphs, use case ellipses and attached relationship routes |
 | Activity | Actions, object nodes, control and object flows, and one-level lanes | Rounded actions, initial/final glyphs and oriented fork/join bars |
-| State | States, compound scopes, ordered Regions, [history endpoints](state-history-endpoints.md), pseudostates and transitions | Rounded state boxes, internal captions, directed pseudostates and [boundary display stencils](state-display-stencils.md) |
+| State | States, compound scopes, [ordered Regions](state-regions.md), [history endpoints](state-history-endpoints.md), pseudostates and transitions | Rounded state boxes, internal captions, directed pseudostates and [boundary display stencils](state-display-stencils.md) |
 | Profile | Stereotype definitions, metaclass references and Extension edges | Classifier compartments and filled Extension heads |
 | Communication | Collaborator objects, actor and component views, links and numbered messages | Sequence expression captions and directed message paths |
 | Interaction Overview | Interaction-use nodes and guarded control flow | Measured reference frames with ref tabs |

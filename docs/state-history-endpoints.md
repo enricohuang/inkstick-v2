@@ -2,7 +2,7 @@
 
 Use `[H]` to refer to shallow History and `[H*]` for deep History in a
 compact State diagram. Each marker identifies one pseudostate in its
-own State scope. You can write a transition in either direction.
+own State or Region. You can write a transition in either direction.
 Its source and target follow the arrow.
 
 ```plantuml

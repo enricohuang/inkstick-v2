@@ -79,7 +79,13 @@ const leafKinds: ReadonlySet<NodeKind> = new Set(['class', 'interface', 'enumera
 export function structuralNamePath(node: DiagramNode, findNode: (id: string) => DiagramNode | undefined): readonly string[] {
   if (node.qualifiedName) return node.qualifiedName;
   const path = [node.id];
-  for (let id = node.parent; id && !path.includes(id); id = findNode(id)?.parent) path.push(id);
+  const visited = new Set(path);
+  for (let id = node.parent; id && !visited.has(id);) {
+    const owner = findNode(id);
+    if (owner?.kind !== 'region') path.push(id);
+    visited.add(id);
+    id = owner?.parent;
+  }
   return path.reverse();
 }
 const startsWith = (path: readonly string[], scope: readonly string[]) =>

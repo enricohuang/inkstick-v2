@@ -1421,7 +1421,7 @@ Give a compound State or machine frame explicit `region` children. Set
 `regionLayout: "stacked"` or `regionLayout: "side-by-side"` on their parent.
 The order of Region nodes controls placement. Put each vertex under its
 Region using `parent`. Transition IDs still name the actual vertices.
-[Locker regions](../examples/state-regions.json)
+[Locker regions](../examples/state-regions.json) · [Compact Region separators](state-regions.md)
 
 ### Native Interaction facts
 

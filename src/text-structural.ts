@@ -827,7 +827,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const views: LocatedViewRule[] = [];
   const classifierLabels = new Map<DiagramNode, { labels: ClassifierLabels; location: SourceLocation }>();
   const endCaptions = new Map<number, { end: 'source' | 'target'; caption: StructuralEndCaption }[]>();
-  type Scope = { index: number; location: SourceLocation; brace?: SourceLocation; restore?: Scope[] };
+  type Scope = { index: number; location: SourceLocation; brace?: SourceLocation; restore?: Scope[]; stateRegion?: number };
   let scope: Scope[] = [];
   const inferredNamespaceOwners = new Set<number>();
   const referenceNamespaceOwners = new Set<number>();
@@ -929,6 +929,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (brace) sourceMap[`nodes.${index}.container`] = brace;
   };
 
+  const containmentIndex = () => {
+    const frame = scope.at(-1);
+    return frame?.stateRegion ?? frame?.index;
+  };
+
   const addNode = (id: string, location: SourceLocation, label?: string, kind: NodeKind = defaultKind) => {
     lastGraphElement = id;
     const index = ids.get(id);
@@ -937,9 +942,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       return index;
     }
     const key = `nodes.${nodes.length}`;
-    const current = scope.at(-1);
-    const parent = current === undefined ? undefined : nodes[current.index];
-    if (current !== undefined) expanded.add(current.index);
+    const container = containmentIndex();
+    const parent = container === undefined ? undefined : nodes[container];
+    if (container !== undefined) expanded.add(container);
     ids.set(id, nodes.length);
     // Retain the namespace segments independently of the frame parent and
     // display label. Aliases provide stable path segments for references.
@@ -1014,11 +1019,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const localReference = (owner: string | undefined, name: string) =>
     scopedAliases.get(localNameKey(owner, name)) ?? sourceNames.get(name) ?? name;
   const namesAtScope = (name: string) => ids.get(localReference(currentOwner(), name));
+  const sourceParent = (node: DiagramNode) => {
+    const parent = node.parent ? nodes[ids.get(node.parent)!] : undefined;
+    return parent?.kind === 'region' ? parent.parent : node.parent;
+  };
   const findScopedPath = (parts: readonly string[], owner: string | undefined): string | undefined => {
     for (const name of parts) {
       const id = localReference(owner, name);
       const index = ids.get(id);
-      if (index === undefined || nodes[index]!.parent !== owner) return undefined;
+      if (index === undefined || sourceParent(nodes[index]!) !== owner) return undefined;
       owner = id;
     }
     return owner;
@@ -1117,7 +1126,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     return name === 'enum' ? 'enumeration' : name === 'diamond' ? 'association' : name as NodeKind;
   };
   const stateVertex = (kind: NonNullable<ReturnType<typeof anonymousStateVertex>>): string => {
-    const key = `${scope.at(-1)?.index ?? 'root'}:${kind}`;
+    const key = `${containmentIndex() ?? 'root'}:${kind}`;
     const previous = stateVertices.get(key);
     if (previous) return previous;
     let id: string;
@@ -1585,6 +1594,38 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
+    if (type === 'state' && !body && (value === '--' || value === '||')) {
+      const frame = scope.at(-1);
+      const owner = frame && nodes[frame.index];
+      if (!frame || owner?.kind !== 'state') return fail('Concurrent-region separators require a composite state block.',
+        'Put -- or || between regions inside state Name { ... }.');
+      // PlantUML State, “Concurrent state [--, ||]”. Only the first
+      // separator selects orientation. The unnamed Regions have
+      // independent physical ownership but share the enclosing source
+      // namespace (UML 2.5.1 §§14.2.3.2 and 14.2.4.4.1).
+      // https://plantuml.com/state-diagram
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      const lastElement = lastGraphElement;
+      const addRegion = (at: SourceLocation) => {
+        let id: string;
+        do id = '_text_region_' + nextSourceId++;
+        while (ids.has(id));
+        const index = addNode(id, at, '', 'region');
+        stateDeclarations.add(index);
+        return index;
+      };
+      delete frame.stateRegion;
+      if (owner.regionLayout === undefined) {
+        owner.regionLayout = value === '--' ? 'stacked' : 'side-by-side';
+        sourceMap['nodes.' + frame.index + '.regionLayout'] = location;
+        const first = nodes[addRegion(frame.location)]!;
+        for (const node of nodes) if (node !== first && node.parent === owner.id) node.parent = first.id;
+      }
+      frame.stateRegion = addRegion(location);
+      lastGraphElement = lastElement;
+      continue;
+    }
+
     const port = !connection && readPortDeclaration(value, location);
     if (port) {
       const parent = scope.at(-1);
@@ -1707,10 +1748,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (type === 'state' && (kind === 'state' || kind === 'group') && !stateDeclarations.has(index)) {
         stateDeclarations.add(index);
         sourceMap[`nodes.${index}`] = sourceMap[`nodes.${index}.kind`] = location;
-        const parent = scope.at(-1);
-        if (parent) {
-          node.parent = nodes[parent.index]!.id;
-          expanded.add(parent.index);
+        const parent = containmentIndex();
+        if (parent !== undefined) {
+          node.parent = nodes[parent]!.id;
+          expanded.add(parent);
         } else delete node.parent;
       }
       if (isAbstract && kind !== 'object' && kind !== 'package') node.abstract = true;
@@ -2077,6 +2118,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const prior = ids.get(id);
       const earlier = prior === undefined ? undefined : nodes[prior]!;
       const previousNotation = earlier?.classifierNotation;
+      const activeRegion = scope.at(-1)?.stateRegion;
+      if (type === 'state' && nativeStateName && prior !== undefined && declaredNodes.has(prior) && activeRegion !== undefined &&
+          earlier?.parent !== nodes[activeRegion]!.id && earlier && sourceParent(earlier) === currentOwner()) {
+        return fail('A state alias cannot be reused in another concurrent region.',
+          'Use a distinct State alias in this region and reference the original alias from transitions.', {
+            location: { ...location, column: location.column + nameColumn - (declaration.quotedIdentity ? 1 : 0) },
+          });
+      }
       if (earlier) {
         const at = { ...location, column: location.column + nameColumn - (declaration.quotedIdentity ? 1 : 0) };
         if (earlier.objectNotation === 'json') return redeclaration(id, 'json', at);
