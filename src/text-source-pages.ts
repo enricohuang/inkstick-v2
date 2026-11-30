@@ -48,7 +48,7 @@ export function splitStructuralPages(source: string): SplitPages | undefined {
     for (let index = first + 1; index <= last; index++) outerRows[index] = '';
   }
   const detection = outsidePageStyleBlocks(outsideDocumentAnnotations(outsideGraphNoteBodies(outerRows)));
-  if (legacyWorkflowFamily(detection) || workflowFamily(detection) || timingFamily(detection, timingHeader) ||
+  if (legacyWorkflowFamily(detection, outerRows) || workflowFamily(detection) || timingFamily(detection, timingHeader) ||
       (!structuralFamily(detection) && timingFamily(detection))) return undefined;
   const boundaries: number[] = [];
   let members = false;

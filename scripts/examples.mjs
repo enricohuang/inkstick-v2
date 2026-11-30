@@ -16,6 +16,7 @@ const exampleEntries = [
   ['source-legacy-named-tests', 'source-legacy-named-tests.ink'],
   ['source-legacy-partitions', 'source-legacy-partitions.ink'],
   ['source-legacy-notes', 'source-legacy-notes.ink'],
+  ['source-legacy-quoted-bodies', 'source-legacy-quoted-bodies.ink'],
   ['activity-conditional', 'activity-conditional.ink'],
   ['activity-fork-join', 'activity-fork-join.json'],
   ['activity-swimlanes', 'activity-swimlanes.json'],

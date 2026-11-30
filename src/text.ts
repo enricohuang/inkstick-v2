@@ -237,7 +237,7 @@ function compileFamilyBody(
   const lines = resources?.lines ?? authored;
   const detection = pageFamily ? lines : outsidePageStyleBlocks(outsideDocumentAnnotations(outsideGraphNoteBodies(lines)));
   const explicitTiming = !pageFamily && timingFamily(detection, timingHeader);
-  const legacy = pageFamily || explicitTiming ? undefined : legacyWorkflowFamily(detection);
+  const legacy = pageFamily || explicitTiming ? undefined : legacyWorkflowFamily(detection, lines);
   const workflow = pageFamily || explicitTiming || legacy ? undefined : workflowFamily(detection);
   const engineOnly = !workflow && !legacy && !explicitTiming && layoutDirectiveOnly(detection);
   const family = pageFamily ?? (workflow || legacy || explicitTiming ? undefined : structuralFamily(detection) ?? (engineOnly ? 'class' : undefined));

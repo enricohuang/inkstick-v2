@@ -114,3 +114,16 @@ receiver. A partition containing the note supplies its owner.
 
 Run `npm run examples -- source-legacy-notes`.
 [Parcel inspection comments](../examples/source-legacy-notes.ink) · [PlantUML legacy Activity notes](https://plantuml.com/activity-diagram-legacy#f4c6f851b00d5518) · [OMG UML 2.5.1 §7.2.3.2, Comments](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Physical quoted captions
+
+A double-quoted action or condition can span several source rows. Put the
+closing quote before the alias or `then`, if present. Each physical
+line break stays in the caption. The indentation used to align the
+opening statement is shared with its continuation rows. Extra indentation
+is caption text. Use `&quot;` for a visible quote inside a caption. When
+sharing a multiline decision with PlantUML 1.2026.8, write a literal
+`\n` inside a condition on one source row.
+
+Run `npm run examples -- source-legacy-quoted-bodies`.
+[Bilingual handoff captions](../examples/source-legacy-quoted-bodies.ink) · [PlantUML legacy Activity long action description](https://plantuml.com/activity-diagram-legacy#210baebc58d1cd3b)
