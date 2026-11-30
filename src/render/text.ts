@@ -4,6 +4,7 @@ import { getVerticalOffset } from './vendor/excalidraw.js';
 import type { TextFormat } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import type { Sprites } from '../sprites.js';
+import type { Images } from '../images.js';
 import type { WidthMatcher } from '../text-widths.js';
 import type { RichLayout } from './rich-layout.js';
 import { positionTabRuns } from './text-tabs.js';
@@ -22,6 +23,7 @@ export interface TextMetrics {
   readonly widthSamples?: WidthMatcher;
   readonly cjkFallback?: boolean;
   readonly sprites?: Readonly<Sprites>;
+  readonly images?: Readonly<Images>;
   readonly registered?: {
     weight: number; italic: boolean; kind: 'ttf' | 'otf'; name: string; source?: string; notices: readonly string[];
   };

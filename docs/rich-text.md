@@ -135,6 +135,14 @@ and invalid footprints in the caption.
 Run `node examples/inline-image-caption.mjs`.
 [Image caption example](../examples/inline-image-caption.mjs) · [PlantUML Creole, Legacy HTML](https://plantuml.com/creole)
 
+To draw the caption, use the same capture as part of the diagram model.
+Both renderers embed the captured content in SVG and use the first decoded
+frame of a raster image in static exports. Repeated captions share a single
+embedded image. An unresolved local source displays `(Cannot decode)`.
+
+Run `npm run examples -- inline-image-captions`.
+[Dock checkpoint captions](../examples/inline-image-captions.json) · [SVG 2 §2.3](https://www.w3.org/TR/SVG2/conform.html#processing-modes-for-svg-sub-resource-documents)
+
 ## Render marked captions
 
 ```sh

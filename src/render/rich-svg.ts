@@ -1,6 +1,7 @@
 import { resolveHyperlinkTarget } from '../hyperlinks.js';
 import type { HyperlinkOptions } from '../model.js';
 import type { Sprite } from '../sprites.js';
+import type { InlineImage } from '../images.js';
 import type { RichLayout } from './rich-layout.js';
 import { escapeXml, type TextMetrics } from './text.js';
 
@@ -14,6 +15,7 @@ interface CaptionPaint {
   linkDefaultWidth?: number;
   requiredUnderline?: boolean;
   sprite?(name: string, resource: Sprite, color: string, tint?: string): string;
+  image?(source: string, resource: InlineImage): string;
 }
 
 function inlineOwnership(content: string, href: string | undefined, title: string | undefined, target?: string): string {
@@ -69,20 +71,23 @@ export function richSvg(
       }
     }
     for (const run of line.runs) {
-      if (run.size === 0) continue;
+      if (run.size === 0 && !run.graphic) continue;
       const px = left + run.x, py = y + run.baseline;
       const { style, size, width } = run;
       const href = style.href && resolveHyperlinkTarget({ href: style.href }, paint.linkOptions?.topUrl);
       const color = href ? paint.link?.(run.contrastSurface) ?? '#0000ff' : style.color ?? paint.text?.(run.contrastSurface) ?? ink;
-      if (run.graphic && run.sprite) {
-        const { asset, height } = run.graphic;
-        if (width > 0 && height > 0 && paint.sprite) {
-          const name = escapeXml(run.sprite.name);
-          const id = paint.sprite(run.sprite.name, asset, run.sprite.color ?? color, run.sprite.color);
+      const graphic = run.graphic;
+      if (graphic) {
+        const { asset, height } = graphic;
+        const id = width <= 0 || height <= 0 ? undefined : graphic.kind === 'image'
+          ? paint.image?.(graphic.source, graphic.asset) : paint.sprite?.(graphic.name, graphic.asset, graphic.tint ?? color, graphic.tint);
+        if (id) {
+          const identity = graphic.kind === 'image' ? `data-image="${escapeXml(graphic.source)}"`
+            : `data-sprite="${escapeXml(graphic.name)}" x="0" y="0"`;
           const transform = `translate(${px} ${py}) scale(${width / asset.width} ${height / asset.height})`;
           const fill = style.background
             ? `<rect x="${px}" y="${py}" width="${width}" height="${height}" fill="${style.background}"/>` : '';
-          const glyph = `<use href="#${id}" data-sprite="${name}" x="0" y="0" transform="${transform}"/>`;
+          const glyph = `<use href="#${id}" ${identity} transform="${transform}"/>`;
           output.push(inlineOwnership(fill + glyph, href, style.tooltip ?? href, paint.linkOptions?.target));
         }
         continue;

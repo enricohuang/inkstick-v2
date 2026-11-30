@@ -19,6 +19,11 @@ export class InlineImageError extends Error {
 
 type ImageDimensions = { width: number; height: number; mediaType: RasterMediaType };
 
+export function rasterImageFrame({ width, height, mediaType }: ImageDimensions, data: string): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+    `<image width="${width}" height="${height}" href="data:${mediaType};base64,${data}"/></svg>`;
+}
+
 /** ITU-T T.81 (09/92), Annex B §§B.1 and B.2.2. JPEG marker
  * segments precede compressed scan data. Read the frame dimensions
  * while stepping over the length of each preceding segment.
@@ -78,7 +83,7 @@ function inspectRaster(data: string): ImageDimensions {
   const bytes = imageBase64(data, 'Image data must be canonical Base64.');
   if (bytes.length > maxInlineImageBytes) throw new InlineImageError('Inline image exceeds 4000000 decoded bytes.', true);
   const dimensions = rasterDimensions(bytes);
-  const { width, height, mediaType } = dimensions;
+  const { width, height } = dimensions;
   if (width < 1 || height < 1) throw new InlineImageError('Image dimensions must be positive.');
   if (width > maxRasterSide || height > maxRasterSide || width * height > maxInlineImagePixels)
     throw new InlineImageError('Image exceeds 8192 pixels per side or 16 million decoded pixels.', true);
@@ -86,9 +91,7 @@ function inspectRaster(data: string): ImageDimensions {
   // Resvg validates the raster payload after the format-specific bounds.
   // The image source is the checked in-memory bytes with a fixed MIME type.
   // https://github.com/thx/resvg-js
-  const probe = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
-    `<image width="${width}" height="${height}" href="data:${mediaType};base64,${data}"/></svg>`;
-  const svg = new Resvg(probe, { font: { loadSystemFonts: false } }).toString();
+  const svg = new Resvg(rasterImageFrame(dimensions, data), { font: { loadSystemFonts: false } }).toString();
   if (!svg.includes('<image')) throw new InlineImageError('Image pixels cannot be decoded.');
   if (verifiedRasters.size >= 16) verifiedRasters.delete(verifiedRasters.keys().next().value!);
   verifiedRasters.set(data, dimensions);

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "type": "class",
+  "title": "Dock checkpoints",
+  "textFormat": "creole",
+  "images": {
+    "seal.png": {
+      "kind": "raster",
+      "mediaType": "image/png",
+      "width": 8,
+      "height": 6,
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAYAAAD+Bd/7AAAAHUlEQVR4nGNkIADACrSye/4DKQxwbWoJI70U4AMAH9UQBzB8YvMAAAAASUVORK5CYII="
+    },
+    "dock map.svg": {
+      "kind": "svg",
+      "width": 16,
+      "height": 12,
+      "svg": "<svg viewBox=\"0 0 16 12\"><path d=\"M1 1h14v10H1z\" fill=\"#cb7841\"/></svg>"
+    }
+  },
+  "nodes": [
+    { "id": "Receiving", "kind": "class", "label": "Receiving <img:seal.png>" },
+    { "id": "Dispatch", "kind": "class", "label": "[[https://example.org/docks{Dock map} Dispatch <img:\"dock map.svg\"{scale=0.75}>]]" }
+  ],
+  "edges": [
+    { "from": "Receiving", "to": "Dispatch", "kind": "dependency", "label": "Check <img:seal.png{scale=0.5}>" }
+  ]
+}

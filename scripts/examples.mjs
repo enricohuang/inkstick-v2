@@ -176,6 +176,7 @@ const exampleEntries = [
   ['svg-sprite-captions', 'svg-sprite-captions.json'],
   ['source-bitmap-sprites', 'source-bitmap-sprites.ink'],
   ['source-svg-sprites', 'source-svg-sprites.ink'],
+  ['inline-image-captions', 'inline-image-captions.json'],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],

@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
 import type { RoughGenerator } from 'roughjs/bin/generator.js';
 import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
@@ -19,6 +20,7 @@ import { resolveHyperlinkTarget } from '../hyperlinks.js';
 import { colorHex } from '../colors.js';
 import { bitmapSpriteDefinition } from './bitmap-sprite.js';
 import { svgSpriteDefinition } from './svg-sprite.js';
+import { inlineImageUri } from './inline-image.js';
 import { extendedArrowHead, isExtendedArrowMarker, type ExtendedArrowHead, type ExtendedArrowMarker } from './extended-arrow-heads.js';
 
 export interface Point { x: number; y: number; }
@@ -67,7 +69,7 @@ export class Canvas {
   private readonly generator = rough.generator();
   private readonly parts: string[] = [];
   private readonly paintDefinitions = new Set<string>();
-  private readonly spriteDefinitions = new Map<string, string>();
+  private readonly graphicDefinitions = new Map<string, string>();
   private readonly usedFaces = new Map<string, TextMetrics>();
   private readonly fontNotices = new Map<string, { source?: string; notices: Set<string> }>();
   private linkSurface?: BackgroundPaint;
@@ -619,13 +621,22 @@ export class Canvas {
         linkDash: linkPaint?.dash,
         sprite: (name, resource, ink, tint) => {
           const key = JSON.stringify(resource.kind === 'svg' ? [name, ink, tint] : [name, ink]);
-          const saved = this.spriteDefinitions.get(key);
+          const saved = this.graphicDefinitions.get(key);
           if (saved) return saved;
           const definition = resource.kind === 'svg'
             ? svgSpriteDefinition(name, resource, ink, tint, this.backend.text) : bitmapSpriteDefinition(name, resource, ink);
           this.paintDefinitions.add(definition.svg);
-          this.spriteDefinitions.set(key, definition.id);
+          this.graphicDefinitions.set(key, definition.id);
           return definition.id;
+        },
+        image: (source, resource) => {
+          const digest = createHash('sha256').update(JSON.stringify(resource)).digest('hex');
+          const id = 'inkstick-image-' + digest;
+          if (this.graphicDefinitions.has(id)) return id;
+          const uri = inlineImageUri(resource, this.backend.text);
+          this.paintDefinitions.add(`<image id="${id}" data-image-definition="${escapeXml(source)}" width="${resource.width}" height="${resource.height}" href="${uri}"/>`);
+          this.graphicDefinitions.set(id, id);
+          return id;
         },
         // Excalidraw document captions inherit their decorative stroke.
         // Boxed classifier text uses the shared one-unit underline.

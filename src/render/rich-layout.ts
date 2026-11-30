@@ -1,13 +1,19 @@
 import { hasRichBlock, parseRichDocument } from '../rich-blocks.js';
 import { placeRichBlocks } from './rich-block-layout.js';
 import type { TextFormat } from '../model.js';
-import { createRichTextContext, fontFamily, parseRichText, serializeRichRuns, type RichRun, type RichStyle } from '../rich-text.js';
+import { createRichTextContext, fontFamily, isGraphicRun, parseRichText, serializeRichRuns, type RichRun, type RichStyle } from '../rich-text.js';
 import { fontStrokeWidth, requestedFontWeight, withTextAppearance } from '../text-appearance.js';
 import { cjkTextMetrics, FONT_SIZE, LINE_HEIGHT, monoTextMetrics, wrapMeasured, type TextMetrics } from './text.js';
 import { positionTabRuns } from './text-tabs.js';
 import type { WidthCell } from '../text-widths.js';
 import { cjkFontForGrapheme } from './cjk-fonts.js';
 import { spriteFootprint, type Sprite } from '../sprites.js';
+import { imageFootprint, type InlineImage } from '../images.js';
+
+type GraphicBox = { height: number } & (
+  { kind: 'sprite'; asset: Sprite; name: string; tint?: string } |
+  { kind: 'image'; asset: InlineImage; source: string }
+);
 
 interface PlacedRun extends RichRun {
   x: number;
@@ -18,7 +24,7 @@ interface PlacedRun extends RichRun {
   stroke: number;
   glyphScale?: number;
   contrastSurface?: string;
-  graphic?: { asset: Sprite; height: number };
+  graphic?: GraphicBox;
 }
 
 export type RichPrimitive =
@@ -70,7 +76,7 @@ function fontSpans(text: string, preferred: TextMetrics, base: TextMetrics): {te
 function newLines(runs: RichRun[]): RichRun[][] {
   const lines: RichRun[][] = [[]];
   for (const run of runs) {
-    if (run.sprite) {
+    if (isGraphicRun(run)) {
       lines.at(-1)!.push(run);
       continue;
     }
@@ -87,7 +93,16 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
   let x = 0;
   let baseline = base.baseline(size);
   const placed: PlacedRun[] = [];
-  for (const run of runs) {
+  for (const raw of runs) {
+    const captured = raw.image && base.images && Object.hasOwn(base.images, raw.image.source)
+      ? base.images[raw.image.source] : undefined;
+    let run = raw;
+    if (raw.image && !captured) {
+      const { image, ...fallback } = raw;
+      const label = /^https?:\/\//i.test(image.source) ? `(Cannot decode: ${image.source})` : '(Cannot decode)';
+      const { href, tooltip } = raw.style;
+      run = { ...fallback, text: label, style: { font: 'mono', size: 14, color: '#000000', href, tooltip } };
+    }
     const style = withTextAppearance(defaults, run.style);
     // The surrounding document color follows text runs. An inline
     // hyperlink keeps its own default ink unless the span colors it.
@@ -95,17 +110,28 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     const preferred = base.resolveFont?.(style) ?? (style.font && fontFamily(style.font, 0) === 'mono' ? monoTextMetrics() : base);
     const fontSize = (style.size ?? size) * (style.script ? .8 : 1);
     const shift = style.script === 'sup' ? -size * .4 : style.script === 'sub' ? size * .2 : 0;
-    if (run.sprite) {
-      const asset = base.sprites?.[run.sprite.name];
-      if (asset) {
-        const box = spriteFootprint(asset, run.sprite, fontSize);
+    if (isGraphicRun(run)) {
+      let graphic: GraphicBox | undefined;
+      let width = 0;
+      if (run.image && captured) {
+        const box = imageFootprint(captured, run.image);
+        width = box.width;
+        graphic = { kind: 'image', asset: captured, source: run.image.source, height: box.height };
+      } else if (run.sprite) {
+        const asset = base.sprites && Object.hasOwn(base.sprites, run.sprite.name) ? base.sprites[run.sprite.name] : undefined;
+        if (asset) {
+          const box = spriteFootprint(asset, run.sprite, fontSize);
+          width = box.width;
+          graphic = { kind: 'sprite', asset, name: run.sprite.name, tint: run.sprite.color, height: box.height };
+        }
+      }
+      if (graphic) {
         // The graphic's bottom descends by a fifth of the row's size.
         // Resolve its top against the same baseline as the text runs.
-        const top = shift - (box.height - size * .2);
+        const top = (graphic.kind === 'image' ? 0 : shift) - (graphic.height - size * .2);
         baseline = Math.max(baseline, -top);
-        placed.push({ ...run, style, x, width: box.width, size: fontSize, baseline: top,
-          face: preferred, stroke: 0, graphic: { asset, height: box.height } });
-        x += box.width;
+        placed.push({ ...run, style, x, width, size: fontSize, baseline: top, face: preferred, stroke: 0, graphic });
+        x += width;
       }
       continue;
     }
@@ -208,7 +234,7 @@ function grouped(units: RichRun[]): RichRun[] {
   const runs: RichRun[] = [];
   for (const part of units) {
     const last = runs.at(-1);
-    if (last?.style === part.style && !last.sprite && !part.sprite) last.text += part.text;
+    if (last?.style === part.style && !isGraphicRun(last) && !isGraphicRun(part)) last.text += part.text;
     else runs.push({ ...part });
   }
   return runs;
@@ -253,7 +279,7 @@ function wrapLine(source: RichRun[], width: number, font: TextMetrics, size: num
     separator = undefined;
   };
   for (const run of source) {
-    if (run.sprite) {
+    if (isGraphicRun(run)) {
       word.push(run);
       continue;
     }
