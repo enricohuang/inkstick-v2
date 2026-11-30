@@ -2,11 +2,13 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import type { FlowAnchor, FlowJump, GraphInput } from './model.js';
 import type { ActivityArrowPaint } from './text-activity-arrow-paint.js';
 import type { SourceMap } from './text-source.js';
+import type { InlineDisplay } from './text-display.js';
 
 export interface WorkflowTail {
   id: string;
   guard?: string;
   guardDisplay?: 'plain' | 'hidden';
+  guardSource?: InlineDisplay;
   location?: SourceLocation;
   positions?: string[];
   arrow?: WorkflowArrow;

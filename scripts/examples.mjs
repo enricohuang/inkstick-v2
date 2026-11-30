@@ -24,6 +24,7 @@ const exampleEntries = [
   ['workflow-conditional-chain', 'workflow-conditional-chain.json'],
   ['workflow-vertical-conditional-arms', 'workflow-vertical-conditional-arms.json'],
   ['workflow-conditional-swimlanes', 'workflow-conditional-swimlanes.json'],
+  ['source-workflow-conditional-chains', 'source-workflow-conditional-chains.ink'],
   ['source-workflow-jumps', 'source-workflow-jumps.ink'],
   ['source-while-review', 'source-while-review.ink'],
   ['source-while-exit-caption', 'source-while-exit-caption.ink'],

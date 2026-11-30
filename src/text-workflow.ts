@@ -15,7 +15,8 @@ import { isWorkflowListMarker, readWorkflowAction, readWorkflowListAction, workf
 import { isCompactSequenceMessage } from './text-sequence.js';
 import { isCompleteDashDottedPath, isImplicitDashRelationship } from './text-structural.js';
 import { mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from './text-display.js';
-import { readRepeatCondition, readWhileCondition, readWhileExit, repeatClose, repeatHead, whileClose, whileHead, type RepeatClosure } from './text-workflow-controls.js';
+import { elseHead, ifCloseHead, ifCloser, ifHead, readRepeatCondition, readWhileCondition, readWhileExit, readWorkflowConditional,
+  readWorkflowElse, repeatClose, repeatHead, whileClose, whileHead, workflowElseIf, type RepeatClosure } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
 
 type WorkflowFamily = 'flowchart' | 'activity';
@@ -23,8 +24,6 @@ const workflowHeader = /^diagram\s+(flowchart|activity)$/id;
 const boundaryWord = /^(start|stop|end)$/i;
 const activityBoundaries = { start: 'initial', stop: 'final', end: 'flow-final' } as const;
 const backwardHead = /^backward\s*:/i;
-const ifLine = /^if\s*\((.*?)\)\s+then(?:\s*\((.*)\))?$/id;
-const elseLine = /^else(?:\s*\((.*)\))?$/id;
 const directions = new Map<string, Direction>([
   ['left to right direction', 'right'], ['right to left direction', 'left'],
   ['top to bottom direction', 'down'], ['bottom to top direction', 'up'],
@@ -32,9 +31,10 @@ const directions = new Map<string, Direction>([
 
 interface Conditional {
   kind: 'if';
-  decision: string;
+  predicates: { id: string; location: SourceLocation }[];
   location: SourceLocation;
-  thenTails?: WorkflowTail[];
+  branches: WorkflowTail[];
+  hasElse: boolean;
 }
 
 interface WorkflowLoop {
@@ -88,7 +88,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
       const statement = row.trim();
       return boundaryWord.test(statement) || workflowHeader.test(statement) || statement.startsWith(':') && statement.endsWith(';');
     })) return 'activity';
-    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || /^(?:if|else|endif|break)\b/i.test(value) ||
+    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || ifHead.test(value) || elseHead.test(value) || ifCloseHead.test(value) || workflowElseIf(value) || /^break\b/i.test(value) ||
       annotation && lines.some(line => boundaryWord.test(line.trim())) || selectsWorkflowList(value, structuralRelationship)) return 'activity';
     return undefined;
   }
@@ -104,6 +104,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const mainframe = new TextMainframe(lines, sourceMap);
   let tails: WorkflowTail[] = [];
   const frames: WorkflowFrame[] = [];
+  const conditionalChains: NonNullable<GraphInput['conditionalChains']> = [];
   const diagnostics: Diagnostic[] = [];
   const stereotypeViews = new Map<string, ViewRule>();
   const positions = new WorkflowPositions(lines, sourceMap, diagnostics);
@@ -125,6 +126,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     edges.push(edge);
     sourceMap[key] = location;
     if (tail.location) sourceMap[key + '.guard'] = tail.location;
+    if (tail.guardSource) mapInlineDisplayOrigins(sourceMap, key + '.guard', tail.guardSource);
     const exitCaption = exitCaptions.get(tail.id);
     if (exitCaption && tail.guard === exitCaption.text) mapInlineDisplayOrigins(sourceMap, key + '.guard', exitCaption);
     exitCaptions.delete(tail.id);
@@ -158,11 +160,27 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     hint: 'Put the annotation before a following continuing action to display its caption and paint.',
   }, lines));
 
+  const parkConditionalArm = (frame: Conditional) => {
+    frame.branches.push(...tails.map(tail => pendingArrow ? { ...tail, arrow: pendingArrow } : tail));
+    pendingArrow = undefined;
+    positions.nextBranch();
+  };
+
   const closeConditional = (frame: Conditional, location: SourceLocation) => {
-    // PlantUML Activity guide, “Conditional”. Join the live ends in source
-    // order. An omitted else leaves a false path from the decision itself,
-    // while a terminating action removes that branch from the frontier.
-    tails = frame.thenTails ? [...frame.thenTails, ...tails] : [...tails, branchTail(frame.decision, 'false', frame.location)];
+    // One conditional owns all of its continuing branch ends. A
+    // terminated branch contributes none; an omitted else contributes
+    // the most recent predicate's false path. UML 2.5.1 §§15.3.3.5–6.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const last = frame.predicates.at(-1)!;
+    if (frame.predicates.length > 1) {
+      const path = `conditionalChains.${conditionalChains.length}`;
+      conditionalChains.push({ decisions: frame.predicates.map(predicate => predicate.id) });
+      sourceMap[path] = frame.location;
+      frame.predicates.forEach((predicate, index) => { sourceMap[`${path}.decisions.${index}`] = predicate.location; });
+    }
+    const finishing = tails.map(tail => pendingArrow ? { ...tail, arrow: pendingArrow } : tail);
+    pendingArrow = undefined;
+    tails = [...frame.branches, ...finishing, ...(!frame.hasElse ? [branchTail(last.id, 'false', last.location)] : [])];
     if (tails.length) append(type === 'activity' ? 'merge' : 'decision', '', location);
   };
 
@@ -325,36 +343,61 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       sourceMap.direction = location;
       continue;
     }
-    const conditional = ifLine.exec(value);
-    if (conditional) {
-      const decision = append('decision', conditional[1]!, location, false, true);
-      frames.push({ kind: 'if', decision, location });
-      const column = conditional.indices?.[2]?.[0] ?? 0;
-      tails = [branchTail(decision, 'true', { ...location, column: location.column + column }, conditional[2])];
+    const opening = ifHead.exec(value);
+    const nextPredicate = workflowElseIf(value);
+    if (opening || nextPredicate) {
+      const at = (offset: number) => ({ ...location, column: location.column + offset });
+      const command = at(nextPredicate?.start ?? 0);
+      const active = frames.at(-1);
+      if (nextPredicate && (active?.kind !== 'if' || active.hasElse))
+        return fail(active?.kind === 'if' ? 'elseif cannot follow else.' : 'elseif requires an open if block.',
+          'Place elseif between if and the final else.', { location: command });
+      const data = readWorkflowConditional(value, opening?.[0].length ?? nextPredicate!.end);
+      if ('message' in data) return fail(data.message, data.hint, {
+        ...(data.code && { code: data.code }), location: at(data.offset), expected: data.expected,
+      });
+      const displayTail = (id: string, outcome: 'true' | 'false', caption?: { value: string; offset: number }) => {
+        const display = caption ? readInlineDisplay(caption.value, at(caption.offset)) : undefined;
+        return { ...branchTail(id, outcome, display?.location ?? command, display?.text), ...(display && { guardSource: display }) };
+      };
+      const frame: Conditional = opening
+        ? { kind: 'if', predicates: [], location: command, branches: [], hasElse: false }
+        : active as Conditional;
+      if (nextPredicate) {
+        parkConditionalArm(frame);
+        tails = [displayTail(frame.predicates.at(-1)!.id, 'false', nextPredicate.fallback)];
+      } else frames.push(frame);
+      const predicate = readInlineDisplay(data.condition.value, at(data.condition.offset));
+      const id = append('decision', predicate.text, command, false, true);
+      mapInlineDisplayOrigins(sourceMap, `nodes.${nodes.length - 1}.label`, predicate);
+      frame.predicates.push({ id, location: command });
+      tails = [displayTail(id, 'true', data.branch)];
       continue;
     }
-    const otherwise = elseLine.exec(value);
+    const otherwise = elseHead.exec(value);
     if (otherwise) {
       const frame = frames.at(-1);
-      if (frame?.kind !== 'if' || frame.thenTails) return fail(`Unexpected ${value}; expected an open if block.`, 'Open a if block first.');
-      frame.thenTails = tails;
-      positions.nextBranch();
-      const column = otherwise.indices?.[1]?.[0] ?? 0;
-      tails = [branchTail(frame.decision, 'false', { ...location, column: location.column + column }, otherwise[1])];
-      pendingArrow = undefined;
+      if (frame?.kind !== 'if' || frame.hasElse) return fail(frame?.kind === 'if' ? 'Duplicate else branch.' : 'else requires an open if block.',
+        'Use one final else after the conditional predicates.');
+      const data = readWorkflowElse(value, otherwise[0].length);
+      if ('message' in data) return fail(data.message, data.hint, {
+        ...(data.code && { code: data.code }), location: { ...location, column: location.column + data.offset }, expected: data.expected,
+      });
+      parkConditionalArm(frame);
+      frame.hasElse = true;
+      const source = data.branch ? readInlineDisplay(data.branch.value, { ...location, column: location.column + data.branch.offset }) : undefined;
+      tails = [{ ...branchTail(frame.predicates.at(-1)!.id, 'false', source?.location ?? location, source?.text),
+        ...(source && { guardSource: source }) }];
       continue;
     }
-    if (/^endif$/i.test(value)) {
+    if (ifCloseHead.test(value)) {
       const frame = frames.at(-1);
-      if (frame?.kind !== 'if') return fail(`Unexpected ${value}; expected an open if block.`, 'Open a if block first.');
+      if (!ifCloser.test(value))
+        return fail('Malformed conditional closer.', 'Write endif, end if, or append a semicolon directly after if.');
+      if (frame?.kind !== 'if') return fail('endif requires an open if block.', 'Open an if block before its closer.');
       frames.pop();
       closeConditional(frame, location);
       continue;
-    }
-    const conditionHead = /^if\s+/i.exec(value);
-    if (conditionHead && !value.slice(conditionHead[0].length).startsWith('(')) {
-      return fail('Expected a parenthesized condition or branch label.', 'Put the condition or branch label in parentheses: (text).',
-        { expected: ['('], location: { ...location, column: location.column + conditionHead[0].length } });
     }
     const loopHead = whileHead.exec(value);
     if (loopHead) {
@@ -599,7 +642,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   if (diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...flowView, ...(stereotypeViews.size && { viewRules: [...stereotypeViews.values()] }), ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
+    ok: true, input: { version: 1, type, nodes, edges, ...flowView, ...(conditionalChains.length && { conditionalChains }), ...(stereotypeViews.size && { viewRules: [...stereotypeViews.values()] }), ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type,
   };
 }

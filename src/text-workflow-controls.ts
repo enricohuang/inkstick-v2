@@ -9,6 +9,7 @@ interface ControlIssue {
   hint: string;
   offset: number;
   expected?: string[];
+  code?: 'text-unsupported';
 }
 
 export const whileHead = /^while(?=\s|\(|$)/i;
@@ -139,4 +140,75 @@ export function readRepeatCondition(text: string, prefix: number): RepeatClosure
     offset: next,
   };
   return read;
+}
+
+export const ifHead = /^if(?=\s|\(|$)/i;
+export const elseHead = /^else(?=\s|\(|$)/i;
+const elseIfHead = /^(?:elseif|else\s+if)(?=\s|\(|$)/i;
+export const ifCloseHead = /^end\s*if(?=\s|;|$)/i;
+export const ifCloser = /^end\s*if;?$/i;
+
+/** A caption before elseif names the preceding predicate's false flow.
+ * The head retains its physical span after nested caption parentheses.
+ * PlantUML Activity, “Several tests (horizontal mode)”.
+ * https://plantuml.com/activity-diagram-beta#several-tests-horizontal-mode */
+export function workflowElseIf(value: string): { start: number; end: number; fallback?: ControlCaption } | undefined {
+  const direct = elseIfHead.exec(value);
+  if (direct) return { start: 0, end: direct[0].length };
+  if (value[0] !== '(') return;
+  const fallback = workflowControlCaption(value, 0);
+  if ('message' in fallback) return;
+  const start = afterSpace(value, fallback.end);
+  const head = elseIfHead.exec(value.slice(start));
+  if (head) return { start, end: start + head[0].length, fallback };
+}
+
+/** PlantUML Activity, “Conditional [if, then, else, endif]”.
+ * The is, equals and then captions feed the same guarded outgoing edge.
+ * https://plantuml.com/activity-diagram-beta */
+export function readWorkflowConditional(text: string, start: number): { condition: ControlCaption; branch?: ControlCaption } | ControlIssue {
+  const condition = workflowControlCaption(text, start);
+  if ('message' in condition) return condition;
+  let next = afterSpace(text, condition.end);
+  let branch: ControlCaption | undefined;
+  const matcher = /^(?:is|equals)(?=\s|\(|$)/i.exec(text.slice(next));
+  if (matcher) {
+    const matched = workflowControlCaption(text, next + matcher[0].length);
+    if ('message' in matched) return matched;
+    branch = matched;
+    next = afterSpace(text, matched.end);
+  }
+  const then = /^then(?=\s|\(|$)/i.exec(text.slice(next));
+  if (!then) return {
+    message: 'Expected then after the condition.',
+    hint: 'Write then after the parenthesized condition or match label.', expected: ['then'], offset: next,
+  };
+  next = afterSpace(text, next + then[0].length);
+  if (text[next] === '(') {
+    const caption = workflowControlCaption(text, next);
+    if ('message' in caption) return caption;
+    if (!branch?.value) branch = caption;
+    next = afterSpace(text, caption.end);
+  }
+  if (next !== text.length) {
+    const inlineElse = /^else(?=\s|\(|$)/i.test(text.slice(next));
+    return {
+      message: inlineElse ? 'Inline else clauses are outside this compact workflow statement.' : 'Unexpected text after then.',
+      hint: 'Put each action and the final else on its own line.',
+      offset: next, ...(inlineElse && { code: 'text-unsupported' }),
+    };
+  }
+  return { condition, branch };
+}
+
+export function readWorkflowElse(text: string, start: number): { branch?: ControlCaption } | ControlIssue {
+  const opening = afterSpace(text, start);
+  if (opening === text.length) return {};
+  const branch = workflowControlCaption(text, opening);
+  if ('message' in branch) return branch;
+  const next = afterSpace(text, branch.end);
+  if (next !== text.length) return {
+    message: 'Unexpected text after else.', hint: 'Put the branch body on the following lines.', offset: next,
+  };
+  return { branch };
 }

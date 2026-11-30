@@ -37,6 +37,29 @@ for aligned predicates and their measured neighbors.
 Run `npm run examples -- workflow-conditional-swimlanes` for the
 [swimlane example](../examples/workflow-conditional-swimlanes.json).
 
+## Compact source
+
+Use `elseif (condition) then (label)` to add an alternative test.
+A parenthesized label before `elseif` captions the previous
+predicate's fallback. An optional final `else (label)` supplies the
+last fallback path. `is (label) then` and `equals (label) then`
+are alternative ways to write the passing caption.
+
+```plantuml
+start
+if (Intake packet is complete?) then (yes)
+  :Record the shipment;
+(needs a seal) elseif (Archive has a signed copy?) then (yes)
+  :Attach the signed copy;
+else (manual review)
+  :Send to the intake desk;
+endif
+stop
+```
+
+Run `npm run examples -- source-workflow-conditional-chains` for the
+[runnable compact example](../examples/source-workflow-conditional-chains.ink).
+
 Render the [JSON example](../examples/workflow-conditional-chain.json)
 with both backends using `npm run examples -- workflow-conditional-chain`.
 
