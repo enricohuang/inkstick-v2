@@ -23,6 +23,7 @@ import { readWorkflowContainer, workflowContainerClose, workflowContainerHead } 
 type WorkflowFamily = 'flowchart' | 'activity';
 const workflowHeader = /^diagram\s+(flowchart|activity)$/id;
 const boundaryWord = /^(start|stop|end)$/i;
+const terminationWord = /^(?:detach|kill)$/i;
 const activityBoundaries = { start: 'initial', stop: 'final', end: 'flow-final' } as const;
 const backwardHead = /^backward\s*:/i;
 const connectorMarker = /^(?:#([A-Za-z0-9]+)\s*:\s*)?\((.*)\)$/du;
@@ -135,7 +136,7 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
       const statement = row.trim();
       return boundaryWord.test(statement) || workflowHeader.test(statement) || statement.startsWith(':') && statement.endsWith(';');
     })) return 'activity';
-    if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || ifHead.test(value) || elseHead.test(value) || ifCloseHead.test(value) || workflowElseIf(value) || /^switch\s*\(/i.test(value) || parallelHead.test(value) || /^break\b/i.test(value) ||
+    if (boundaryWord.test(value) || terminationWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || ifHead.test(value) || elseHead.test(value) || ifCloseHead.test(value) || workflowElseIf(value) || /^switch\s*\(/i.test(value) || parallelHead.test(value) || /^break\b/i.test(value) ||
       annotation && lines.some(line => boundaryWord.test(line.trim())) || selectsWorkflowList(value, structuralRelationship)) return 'activity';
     return undefined;
   }
@@ -744,6 +745,24 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       }
       continue;
     }
+    if (terminationWord.test(value)) {
+      const last = nodes.find(node => node.id === lastVertex);
+      const frame = frames.slice().reverse().find(candidate => candidate.kind !== 'scope');
+      if (!last || ['initial', 'final', 'flow-final', 'terminator'].includes(last.kind) ||
+        frame?.kind === 'if' && tails.length === 1 && tails[0]!.id === frame.predicates.at(-1)?.id)
+        return fail(`The ${value.toLowerCase()} command needs a preceding activity instruction.`,
+          'Use detach or kill after an action or completed control-flow construct.');
+      // PlantUML Activity “Detach or kill” ends the current flow in
+      // place. Retain its real last vertex and any parked sibling arms.
+      // https://plantuml.com/activity-diagram-beta#d02f7ddcfafa91da
+      if (pendingArrow) warnArrow('Arrow annotation has no continuing edge and is omitted.', pendingArrow.location);
+      tails = [];
+      pendingArrow = undefined;
+      continue;
+    }
+    if (/^(?:detach|kill)(?=[:;\s]|$)/i.test(value))
+      return fail('This termination command is outside the supported compact syntax.',
+        'Put detach or kill alone on its own line.', { code: 'text-unsupported' });
     const connector = connectorMarker.exec(value);
     if (connector) {
       // PlantUML Activity “Connector (or Circle)” and “Color on

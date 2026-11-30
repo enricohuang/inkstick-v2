@@ -46,6 +46,7 @@ Canonical unconnected decision captions share measured rendering in the three wo
 [Switch cases](../examples/source-workflow-switch.ink) share one decision and preserve branch-local finals.
 [Parallel workflow branches](workflow-parallel-branches.md) retain measured fork, join, merge and split junctions and connector circles.
 Canonical split, split-merge and synchronization shapes share the workflow layout.
+[Branch termination](../examples/source-workflow-termination.ink) preserves the active arm’s last instruction and its siblings’ continuation.
 [Typed workflow action and object glyphs](workflow-actions.md) preserve signal sending, event acceptance and ObjectFlow endpoints.
 [Balanced compact-interface captions](interface-caption-space.md) reserve upper clearance around measured glyphs.
 [Graphviz installation views](diagnostic-views.md) render a live check of the bundled or configured provider.

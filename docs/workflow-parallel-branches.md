@@ -74,3 +74,14 @@ Run `npm run examples -- workflow-connector-circles` for the
 
 [PlantUML Activity connector](https://plantuml.com/activity-diagram-beta#f058a88644c5632e)
 · [OMG UML 2.5.1 §15.2.4, Figure 15.6 ActivityEdge connector notation](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Ending a branch in place
+
+Put `detach` or `kill` after an action or a completed control-flow
+construct to end that branch. The final instruction stays visible and
+continuing sibling branches can reach their own merge or join.
+`stop` displays an ActivityFinalNode. `end` displays a FlowFinalNode.
+
+Run `npm run examples -- source-workflow-termination` for the
+[branch termination example](../examples/source-workflow-termination.ink).
+[PlantUML Activity detach and kill](https://plantuml.com/activity-diagram-beta#d02f7ddcfafa91da)

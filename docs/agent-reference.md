@@ -1235,7 +1235,8 @@ Group existing fallback decisions in `conditionalChains`. Each pair
 needs its own ControlFlow. [Conditional workflow chains](workflow-conditional-chains.md)
 
 Set `parent` on actions in [local workflow containers](workflow-local-containers.md).
-Use `fork again` for another [parallel workflow branch](workflow-parallel-branches.md).
+Use `fork again` or `split again` for another [parallel workflow branch](workflow-parallel-branches.md).
+Use `(A)` for a connector circle and `detach` or `kill` to end the active branch in place.
 
 `send-signal`, `accept-event`, or `accept-time-event`. Use
 `objectNodeNotation: "signal"` on an ObjectNode and connect it with
