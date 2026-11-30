@@ -2264,7 +2264,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (stateRow.text) addMember(index, stateRow.text, { ...location, column: location.column + stateRow.offset });
       }
       if (nativeStateName && !keepClass) {
-        const paintDiagnostics = applySourceStatePaint(nodes[index]!, index, statePaint, location, sourceMap, lines);
+        const paintDiagnostics = applySourceStatePaint(nodes[index]!, index, statePaint, tail !== undefined, location, sourceMap, lines);
         diagnostics.push(...paintDiagnostics);
         if (paintDiagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics, sourceMap };
       }

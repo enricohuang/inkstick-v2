@@ -164,13 +164,30 @@ export function clearStatePaint(node: DiagramNode, path: string, map: SourceMap)
 }
 
 export function applySourceStatePaint(
-  node: DiagramNode, index: number, paint: PaintSource | undefined, location: SourceLocation, map: SourceMap, lines: readonly string[],
+  node: DiagramNode, index: number, paint: PaintSource | undefined, composite: boolean,
+  location: SourceLocation, map: SourceMap, lines: readonly string[],
 ): Diagnostic[] {
   const path = 'nodes.' + index;
   if (node.style !== undefined || node.headerTextStyle !== undefined) clearStatePaint(node, path, map);
   if (!paint) return [];
   const result = readStatePaint(paint, location, node.kind === 'state');
   if (!result.diagnostics.some(row => row.severity === 'error')) {
+    // PlantUML State, “Change state color and style (inline style)”.
+    // A brace body admits a plain background, a leading line modifier
+    // or compact ## border paint. In native 1.2026.8 the first clause
+    // selects the composite declaration form.
+    // https://plantuml.com/state-diagram
+    const first = paint.fill?.value.slice(1).split(';', 1)[0] ?? '';
+    const namedFirst = /^(?:back|header|line|text)(?=[:.])/i.test(first);
+    const leadingLine = /^line\.(?:bold|dashed|dotted)(?=:|$)/i.test(first);
+    if (composite && !paint.border && namedFirst && !leadingLine) {
+      return [withSourceContext({
+        severity: 'error', code: 'text-syntax', path: '$',
+        location: { ...location, column: location.column + paint.fill!.offset },
+        message: 'Composite state paint requires a background or leading line-style modifier.',
+        hint: 'Write #aliceblue;line:blue, #line.dotted;line:blue or compact ## border syntax before the state block.',
+      }, lines)];
+    }
     node.style = result.style;
     if (result.heading !== undefined) node.headerTextStyle = { color: result.heading };
     for (const [key, offset] of Object.entries(result.origins)) map[path + '.' + key] = { ...location, column: location.column + offset };

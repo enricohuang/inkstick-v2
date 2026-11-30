@@ -141,6 +141,7 @@ const exampleEntries = [
   ['source-named-state-markers', 'source-named-state-markers.ink'],
   ['source-state-display-stencils', 'source-state-display-stencils.ink'],
   ['source-state-stencil-paints', 'source-state-stencil-paints.ink'],
+  ['source-state-composite-paint', 'source-state-composite-paint.ink'],
   ['source-state-history-endpoints', 'source-state-history-endpoints.ink'],
   ['source-qualified-state-history', 'source-qualified-state-history.ink'],
   ['canonical-orthogonal-state-history', 'canonical-orthogonal-state-history.json'],
