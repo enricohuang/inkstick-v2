@@ -1,3 +1,4 @@
+import { TextLayoutTrace } from './text-layout-trace.js';
 import { TextLayoutEngine } from './text-layout-engine.js';
 import { flatSpacing, isGraphSpacing, TextGraphSpacing } from './text-graph-spacing.js';
 import { backgroundValue } from './text-colors.js';
@@ -201,6 +202,7 @@ export class TextPageStyles {
   private readonly border: TextPageBorder;
   private readonly graphSpacing = new TextGraphSpacing();
   private readonly layoutEngine = new TextLayoutEngine();
+  private readonly layoutTrace = new TextLayoutTrace();
   private readonly graphHeadPaint = new TextGraphHeadPaint((message, origin, hint) => this.warning(message, origin, hint));
   private readonly svg: SvgExportOptions = {};
   private readonly linkOptions: HyperlinkOptions = {};
@@ -297,6 +299,7 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
+    if (this.layoutTrace.read(statement,location)) return true;
     const engine = this.layoutEngine.read(statement, location);
     if (engine !== undefined) {
       if (engine !== true) this.error = withSourceContext(engine, this.lines);
@@ -1011,6 +1014,7 @@ export class TextPageStyles {
     const spacing = this.graphSpacing.finish(structural, this.lines, this.map, this.diagnostics);
     const engine = this.layoutEngine.finish(structural, this.lines, this.map, this.diagnostics);
     const layoutOptions = engine ? { ...spacing.options, engine } : spacing.options;
+    const layoutTrace = this.layoutTrace.finish(structural,engine,this.lines,this.map,this.diagnostics);
     this.error ??= spacing.error;
     if (type !== 'sequence' && this.participantUnderline) {
       this.warning('sequenceParticipant has no effect outside sequence participant headers.', this.participantUnderline.location,
@@ -1050,7 +1054,8 @@ export class TextPageStyles {
       }
     }
     this.resetScalarArrowDefaults();
-    const exportOptions = Object.keys(this.svg).length ? { ...sizing, svg: { ...sizing?.svg, ...this.svg } } : sizing;
+    const withTrace = layoutTrace === undefined ? sizing : { ...sizing,layoutTrace };
+    const exportOptions = Object.keys(this.svg).length ? { ...withTrace, svg: { ...sizing?.svg, ...this.svg } } : withTrace;
     return {
       ...(this.theme !== undefined && { theme: this.theme }),
       ...(this.colorMode !== undefined && { colorMode: this.colorMode }),

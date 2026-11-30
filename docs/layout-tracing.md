@@ -23,3 +23,13 @@ when a layout is reversed. These receipts let you inspect provider
 measurements separately from the rendered UML drawing.
 
 [Graphviz DOT](https://graphviz.org/doc/info/lang.html) · [Graphviz plain output](https://graphviz.org/docs/outputs/plain/) · [Smetana bridge](smetana.md)
+
+## Request a trace in compact source
+
+`!pragma svek_trace on` enables the receipt for structural sources. The
+last declaration wins. Bare and `true` also enable it, while `off` and
+`false` disable it. Sequence, Timing, modern Activity and explicit ELK
+or Smetana sources keep this switch inactive. Canonical tracing remains
+available when using those providers directly.
+
+[Runnable compact example](../examples/source-layout-trace.ink) · [PlantUML layout switches](https://plantuml.com/layout-engines)
