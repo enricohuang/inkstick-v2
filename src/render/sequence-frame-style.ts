@@ -37,8 +37,12 @@ export function resolveFrameRuleOptions(source: SequenceFrameOptions, rules: rea
     ? source.headerStyle : { ...mergeStyles([paint, source.headerStyle]), inherit: inherits };
   const heading = textAppearance(body?.text, mergeStyles(part(headingRole, false).map(rule => rule.style))?.text,
     source.style?.text, source.headerStyle?.text);
-  const label = textAppearance(body?.text, mergeStyles(part(labelRole, false).map(rule => rule.style))?.text,
-    source.style?.text, source.labelTextStyle);
+  const labelRule = mergeStyles(part(labelRole, false).map(rule => rule.style))?.text;
+  // The outer frame has a single descriptor. Its label rule refines
+  // the resolved tab typography, while an inner detail has its own face.
+  const label = subject.kind === 'mainframe'
+    ? textAppearance(heading, labelRule, source.labelTextStyle)
+    : textAppearance(body?.text, labelRule, source.style?.text, source.labelTextStyle);
   return { style: body, headerStyle: heading ? { ...headerPaint, text: heading } : headerPaint, labelTextStyle: label };
 }
 

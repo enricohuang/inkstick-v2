@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Audit a parcel handoff",
+  "mainframe": { "label": "Parcel audit", "labelTextStyle": { "bold": true } },
+  "participants": [
+    { "id": "Desk", "label": "Pickup desk" },
+    { "id": "Audit", "label": "Receipt archive" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "frame", "kind": "mainframe", "diagram": "sequence" },
+      "style": { "color": "navy", "background": "ivory", "fill": "solid", "cornerRadius": 10 } },
+    { "selector": { "target": "frame-tab", "kind": "mainframe" },
+      "style": { "color": "teal", "background": "lightblue", "fill": "solid" } },
+    { "selector": { "target": "frame-header", "kind": "mainframe" },
+      "style": { "text": { "font": "mono", "size": 20, "color": "purple" } } },
+    { "selector": { "target": "frame", "notation": "interaction-frame" },
+      "style": { "color": "green", "width": 2 } }
+  ],
+  "events": [
+    {
+      "type": "group", "label": "Receiving",
+      "events": [{ "type": "message", "from": "Desk", "to": "Audit", "label": "Open the receipt" }]
+    },
+    { "type": "page-break", "title": "Archive the record" },
+    { "type": "message", "from": "Desk", "to": "Audit", "label": "File the signed receipt" }
+  ]
+}

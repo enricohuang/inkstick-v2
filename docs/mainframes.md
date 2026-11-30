@@ -62,3 +62,18 @@ npm run examples -- document-mainframe-appearance
 ```
 
 [Receiving records with a styled mainframe](../examples/document-mainframe-appearance.json)
+
+## Target the outer frame with style rules
+
+Use `kind: "mainframe"` on `frame`, `frame-tab`, `frame-header`, or
+`frame-label` rules to select the outer appearance. An optional
+`diagram` selector limits that rule to one family. A Sequence
+`notation: "interaction-frame"` selector selects inner frames.
+The outer caption inherits the selected heading face before its
+label rule and inline caption overrides.
+
+```sh
+npm run examples -- document-mainframe-role-rules
+```
+
+[Scoped outer and inner parcel frames](../examples/document-mainframe-role-rules.json)

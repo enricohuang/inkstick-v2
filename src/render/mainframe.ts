@@ -1,9 +1,10 @@
-import type { FrameStyle, Mainframe, SequenceHeaderStyle, Style } from '../model.js';
+import type { FrameStyle, Mainframe, SequenceHeaderStyle, Style, StyleRule } from '../model.js';
 import { withTextAppearance } from '../text-appearance.js';
 import type { DrawingSurface } from './canvas.js';
 import { shadowDistance, type ShadowSilhouette } from './compact-shadow.js';
 import { boxCorners, cornerBoxPath, type BoxCorners } from './corners.js';
 import { measureSequenceCaption } from './sequence-caption.js';
+import { resolveFrameRuleOptions } from './sequence-frame-style.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import type { TextMetrics } from './text.js';
 
@@ -22,6 +23,12 @@ interface FrameMeasure extends FrameHeading { width: number; height: number; }
 
 export interface MainframeLayout extends FrameMeasure { x: number; y: number; }
 const headingFontSize = 15;
+
+export function styleMainframe(frame: Mainframe | undefined, rules: readonly StyleRule[]): Mainframe | undefined {
+  if (!frame || !rules.length) return frame;
+  return { ...frame, ...resolveFrameRuleOptions(frame, rules, 'frame', { kind: 'mainframe' }) };
+}
+
 
 /** PlantUML “Mainframe” and its family examples describe an optional
  * boundary around the drawing. The tab reserves measured room above

@@ -5,7 +5,7 @@ import type { Diagram, DocumentText, FrameStyle, Insets, TextFormat } from '../m
 import type { RichStyle } from '../rich-text.js';
 import { boxInsets, orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
-import { drawMainframe, mainframePaintExtent, measureMainframe, type MainframeLayout } from './mainframe.js';
+import { drawMainframe, mainframePaintExtent, measureMainframe, styleMainframe, type MainframeLayout } from './mainframe.js';
 import { hasDocumentFrame } from './document-frame.js';
 import { resolveDocumentText } from './document-style.js';
 import type { RenderingBackend } from './backend.js';
@@ -130,13 +130,14 @@ export function layoutDocument(diagram: Diagram, bodyWidth: number, bodyHeight: 
 export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'width' | 'height'>, text: TextMetrics): DocumentLayout {
   // Sequence owns its frame because page slicing needs the frame and
   // Lifelines in one coordinate space. Other bodies stay family-local.
-  const frame = diagram.type !== 'sequence' && diagram.mainframe ? measureMainframe(diagram.mainframe, layout, text) : undefined;
+  const rules = orderedDiagramRules(diagram);
+  const styledFrame = diagram.type !== 'sequence' ? styleMainframe(diagram.mainframe, rules) : undefined;
+  const frame = styledFrame ? measureMainframe(styledFrame, layout, text) : undefined;
   const bodyWidth = frame ? frame.width + 32 : layout.width;
   const bodyHeight = frame ? frame.height + 32 : layout.height;
   // A metadata-only sheet derives its entire footprint from the text
   // boxes. The empty body does not contribute an arbitrary minimum.
   const textOnly = bodyWidth === 0 && bodyHeight === 0;
-  const rules = orderedDiagramRules(diagram);
   const title = diagram.title ? resolveDocumentText(rules, 'title', {
     text: diagram.title, alignment: diagram.titleAlignment, style: diagram.titleStyle, frameStyle: diagram.titleFrameStyle,
   }) : undefined;
