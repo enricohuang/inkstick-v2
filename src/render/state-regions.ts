@@ -1,3 +1,4 @@
+import { stateBoundaryDemand } from './state-boundaries.js';
 import { groupGraphNoteUnits, packGraphNoteScope } from './graph-note-units.js';
 import { layoutMeasuredScopes } from './measured-scopes.js';
 import { graphMinimumSpacing } from './graph-spacing.js';
@@ -33,6 +34,7 @@ export async function placeStateRegions(
   layout: (input: ElkNode) => Promise<ElkNode>,
 ): Promise<GraphLayout> {
   const byId = new Map(measurements.map(item => [item.node.id, item]));
+  const boundaryColumns = stateBoundaryDemand(diagram, measurements);
   const childrenOf = new Map<string | undefined, Measure[]>();
   const positionedNotes = diagram.nodes.filter(node => node.attachment);
   const edgeCaptions = captions.map(caption => caption ? {
@@ -49,6 +51,8 @@ export async function placeStateRegions(
     const children = await Promise.all((childrenOf.get(item?.node.id) ?? []).map(child => measure(child)));
     const box = { x: 0, y: 0, width: item?.width ?? 0, height: item?.height ?? 0, measurement: item, children };
     const header = item ? scopeHeaderHeight(item) : 0;
+    const columns = item && boundaryColumns.get(item.node.id);
+    if (columns) box.height = Math.max(box.height, header + columns.height + 48);
     if (!children.length) return box;
     if (item?.node.regionLayout) {
       // UML 2.5.1 §14.2.4.3 shows Regions as adjoining compartments.
@@ -103,7 +107,7 @@ export async function placeStateRegions(
         'elk.randomSeed': String(diagram.seed), 'elk.spacing.nodeNode': String(spacing.nodes),
         'elk.layered.spacing.nodeNodeBetweenLayers': String(spacing.ranks),
         'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
-        'elk.padding': `[top=${item ? header + 28 : 40},left=40,bottom=32,right=40]`,
+        'elk.padding': `[top=${item ? header + 28 : 40},left=${40 + (columns?.west ?? 0)},bottom=32,right=${40 + (columns?.east ?? 0)}]`,
       },
     };
     // UML 2.5.1 §§7.2.3.2 and 14.2.4.3. Comments reserve room in

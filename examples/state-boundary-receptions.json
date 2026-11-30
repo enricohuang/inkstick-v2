@@ -1,0 +1,25 @@
+{
+  "type": "state",
+  "direction": "right",
+  "nodes": [
+    { "id": "Standby", "kind": "state" },
+    { "id": "Dispatch", "kind": "state", "regionLayout": "side-by-side", "body": ["entry / reserve loading area"] },
+    { "id": "Intake", "kind": "region", "parent": "Dispatch" },
+    { "id": "Review", "kind": "region", "parent": "Dispatch" },
+    { "id": "Arrival", "kind": "entry-point", "parent": "Intake" },
+    { "id": "Package", "kind": "state", "parent": "Intake", "stateNotation": "input-pin" },
+    { "id": "Inspect", "kind": "state", "parent": "Intake" },
+    { "id": "Results", "kind": "state", "parent": "Review", "stateNotation": "expansion-output" },
+    { "id": "Confirm", "kind": "state", "parent": "Review" },
+    { "id": "Departure", "kind": "exit-point", "parent": "Review" }
+  ],
+  "edges": [
+    { "from": "Standby", "to": "Arrival", "kind": "transition", "trigger": "delivery" },
+    { "from": "Arrival", "to": "Inspect", "kind": "transition" },
+    { "from": "Package", "to": "Inspect", "kind": "transition" },
+    { "from": "Inspect", "to": "Confirm", "kind": "transition" },
+    { "from": "Confirm", "to": "Results", "kind": "transition" },
+    { "from": "Confirm", "to": "Departure", "kind": "transition" },
+    { "from": "Departure", "to": "Standby", "kind": "transition" }
+  ]
+}

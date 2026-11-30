@@ -10,8 +10,9 @@ export const smallStateSymbols = new Set<DiagramNode['kind']>([
 
 export const stateConnectionPoint = (node: DiagramNode) => node.kind === 'entry-point' || node.kind === 'exit-point';
 
-const centerOf = ({ node, x, y, width, height }: PlacedNode): Point => ({
-  x: x + width / 2, y: y + (stateConnectionPoint(node) ? 15 : height / 2),
+const centerOf = ({ node, x, y, width, height, stateBoundary }: PlacedNode): Point => ({
+  x: x + (stateBoundary === 'west' ? 0 : stateBoundary === 'east' ? width : width / 2),
+  y: y + (stateConnectionPoint(node) ? 15 : height / 2),
 });
 const radiusOf = (node: DiagramNode) => node.kind === 'junction' ? 6 : 15;
 
@@ -24,7 +25,7 @@ export function drawSmallStateSymbol(canvas: DrawingSurface, placed: PlacedNode)
     canvas.ellipse(center, diameter, diameter, node.id, node.kind === 'junction');
   }
   if (stateConnectionPoint(node)) {
-    placed.header.forEach(({ text }, index) => canvas.text(text, center.x, placed.y + 38 + LINE_HEIGHT * index));
+    placed.header.forEach(({ text }, index) => canvas.text(text, placed.x + placed.width / 2, placed.y + 38 + LINE_HEIGHT * index));
   }
   if (node.kind === 'history' || node.kind === 'deep-history') {
     canvas.text(node.kind === 'history' ? 'H' : 'H*', center.x, center.y - LINE_HEIGHT / 2 + 3, 15);

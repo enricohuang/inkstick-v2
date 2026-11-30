@@ -12,13 +12,14 @@ const pinSize = 20;
 const stripWidth = 64;
 const captionGap = 8;
 const isExpansion = (notation: StateNotation) => notation === 'expansion-input' || notation === 'expansion-output';
+export const stateStencilWidth = (notation: StateNotation): number => isExpansion(notation) ? stripWidth : pinSize;
 
 export function measureStateStencil(node: DiagramNode, header: PlacedNode['header'], text: TextMetrics) {
   const notation = node.stateNotation!;
   const labelWidth = Math.max(0, ...header.map(row => row.width ?? text.measure(row.text)));
   const labelHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
   const inside = notation === 'sdl-receive';
-  const glyphWidth = isExpansion(notation) ? stripWidth : pinSize;
+  const glyphWidth = stateStencilWidth(notation);
   const width = Math.max(node.style?.minimumWidth ?? 0,
     inside ? Math.max(144, labelWidth + 64) : Math.max(glyphWidth + 12, labelWidth + 16));
   const height = inside ? Math.max(56, labelHeight + 26) : pinSize + captionGap + labelHeight;
@@ -28,9 +29,10 @@ export function measureStateStencil(node: DiagramNode, header: PlacedNode['heade
 function stencilBody(placed: PlacedNode) {
   const notation = placed.node.stateNotation!;
   const inside = notation === 'sdl-receive';
-  const width = inside ? placed.width : isExpansion(notation) ? stripWidth : pinSize;
+  const width = inside ? placed.width : stateStencilWidth(notation);
   const height = inside ? placed.height : pinSize;
-  return { x: placed.x + (placed.width - width) / 2, y: placed.y, width, height };
+  const center = placed.x + (placed.stateBoundary === 'west' ? 0 : placed.stateBoundary === 'east' ? placed.width : placed.width / 2);
+  return { x: center - width / 2, y: placed.y, width, height };
 }
 
 function stencilOutline(placed: PlacedNode): Point[] {
@@ -77,7 +79,7 @@ export function fitStateStencilEnds(nodes: readonly PlacedNode[], edges: readonl
   if (!symbols.size) return;
   for (const placed of edges) for (const end of ['from', 'to'] as const) {
     const node = symbols.get(placed.edge[end]);
-    if (!node || placed.points.length < 2) continue;
+    if (!node || node.stateBoundary || placed.points.length < 2) continue;
     const point = end === 'from' ? placed.points[0]! : placed.points.at(-1)!;
     const next = end === 'from' ? placed.points[1]! : placed.points.at(-2)!;
     const body = stencilBody(node);

@@ -28,3 +28,17 @@ Run `npm run examples -- state-display-stencils` for the
 [delivery State view](../examples/state-display-stencils.json).
 [PlantUML State Diagram](https://plantuml.com/state-diagram) ·
 [OMG UML 2.5.1 §§14.2.3, 16.14.23 and 16.14.33](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Place symbols on the owner boundary
+
+Entry points, input pins and expansion inputs straddle the west
+boundary. Exit points, output pins and expansion outputs use the east
+boundary. The containing State, nearest Region, or presentation
+frame supplies the line. Boundary captions reserve space inside that
+owner. A transition uses the glyph reception from inside or outside
+according to its other endpoint. The canonical parent and transition
+identity remain available to readers.
+
+Run `npm run examples -- state-boundary-receptions` for the
+[dispatch Regions](../examples/state-boundary-receptions.json).
+[OMG UML 2.5.1 §14.2.4.6](https://www.omg.org/spec/UML/2.5.1/PDF)

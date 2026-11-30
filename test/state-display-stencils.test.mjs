@@ -13,7 +13,7 @@ test('display stencils preserve State and transition semantics and use measured 
     assert.deepEqual(layout.edges.map(({ edge }) => edge), result.diagram.edges);
     const pin = layout.nodes.find(n => n.node.id === 'Request');
     const tip = layout.edges[0].points[0];
-    const center = { x: pin.x + pin.width / 2, y: pin.y + 10 };
+    const center = { x: pin.x, y: pin.y + 10 };
     assert.ok(Math.abs(Math.abs(tip.x - center.x) + Math.abs(tip.y - center.y) - 10) < 1e-7);
     for (const symbol of ['input-pin', 'sdl-receive', 'expansion-output'])
       assert.ok(svg.includes(`data-state-symbol="${symbol}"`));

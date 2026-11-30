@@ -66,6 +66,7 @@ import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deploym
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
 import { placeStateRegions, type RegionSeparator } from './state-regions.js';
 import { drawStateStencil, fitStateStencilEnds, measureStateStencil } from './state-display-stencils.js';
+import { placeStateBoundaries, stateBoundaryDemand } from './state-boundaries.js';
 import { layoutOvalScopes, type OvalScope } from './oval-description-layout.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
@@ -108,6 +109,7 @@ export interface PlacedNode {
   notePointer?: NotePointer;
   lane?: { readonly columns: boolean; readonly headerSize: number };
   regionArea?: boolean;
+  stateBoundary?: 'west' | 'east';
   compactSymbol?: { readonly shape: 'diamond'; readonly centerY: number; readonly radius: number; readonly labelY?: number };
 }
 
@@ -184,6 +186,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
     if (layout.interfaceGlyphs) layout.interfaceGlyphs = placeAssemblyGlyphs(layout.nodes, layout.edges);
     if (layout.ownershipDots) layout.ownershipDots = placeOwnershipDots(layout.edges, layout.qualifiers ?? []);
   }
+  placeStateBoundaries(view.diagram, layout);
   routeGraphMemberNotes(layout, view);
   if (!layout.noteLinks) {
     const leaders = unsplitNoteLeaders(view.diagram, layout);
@@ -431,6 +434,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     const coordinates = new Map(cells.map(node => [node.id, positions.get(rankIds.get(node.id)!)!]));
     return placeSwimlanes(diagram, measurements, coordinates, direction, captions);
   }
+  const boundaryColumns = stateBoundaryDemand(diagram, measurements);
   const childIndexes = new Map<string | undefined, number[]>();
   for (const [index, { node }] of measurements.entries()) {
     const children = childIndexes.get(node.parent) ?? [];
@@ -485,9 +489,12 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     const contentTop = (compartments.length ? height : headerHeight + (descriptionProse?.height ?? 0)) + 20;
     if (node.descriptionShape === 'storage')
       ovalScopes.push({ node: graphNodes[index]!, metrics: measurements[index]!, contentTop });
+    const columns = boundaryColumns.get(node.id);
+    const left = (componentView(node) === 'uml1' ? 30 + componentGutter : 30) + (columns?.west ?? 0);
+    if (columns) graphNodes[index]!.height = Math.max(graphNodes[index]!.height ?? 0, contentTop + columns.height + 34);
     graphNodes[index]!.layoutOptions = {
       ...graphNodes[index]!.layoutOptions,
-      'elk.padding': `[top=${contentTop},left=${componentView(node) === 'uml1' ? 30 + componentGutter : 30},bottom=30,right=30]`,
+      'elk.padding': `[top=${contentTop},left=${left},bottom=30,right=${30 + (columns?.east ?? 0)}]`,
       ...(diagram.layoutOptions?.nodeSpacing !== undefined && { 'elk.spacing.nodeNode': String(spacing.nodes) }),
       'elk.layered.spacing.nodeNodeBetweenLayers': String(diagram.layoutOptions?.rankSpacing ?? 20),
     };
