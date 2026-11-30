@@ -859,3 +859,5 @@ headings, lists, trees, fenced code, rule labels and table cells.
 
 [Document mainframes](mainframes.md) add a measured frame and tab
 around the family drawing with body-local coordinates.
+
+[Source catalogs and themes](source-catalogs.md) support supplied theme modules, 44 stock names and theme discovery.

@@ -5,10 +5,10 @@ import { maximumSourceInteger, sourceInteger } from './integers.js';
 import { displayValue, type SourceValue } from './json-values.js';
 import type { PreprocessRuntimeOptions } from './types.js';
 
-export const runtimeBuiltinNames = ['%date', '%now', '%random', '%getenv', '%version'] as const;
+export const runtimeBuiltinNames = ['%date', '%now', '%random', '%getenv', '%version', '%feature'] as const;
 export type RuntimeBuiltin = typeof runtimeBuiltinNames[number];
 const argumentLimits: Record<RuntimeBuiltin, [number, number]> = {
-  '%date': [0, 3], '%now': [0, 0], '%random': [0, 2], '%getenv': [1, 1], '%version': [0, 0],
+  '%date': [0, 3], '%now': [0, 0], '%random': [0, 2], '%getenv': [1, 1], '%version': [0, 0], '%feature': [1, 1],
 };
 
 export function isRuntimeFunction(name: string): name is RuntimeBuiltin {
@@ -69,6 +69,10 @@ export class PreprocessRuntime {
     if (name === '%random') return this.random(args, offset);
     if (name === '%getenv') return this.#environment.get(displayValue(args[0]!)) ?? '';
     if (name === '%version') return this.#version;
+    // PlantUML Preprocessing, “Builtin functions” defines %feature as a
+    // capability query. Keep the supported names explicit and stable.
+    // https://plantuml.com/preprocessing#builtin-functions
+    if (name === '%feature') return Number(['style', 'theme'].includes(displayValue(args[0]!).toLowerCase()));
     const [pattern, timestamp, zone] = args;
     // An authored integer has already passed the signed 32-bit range
     // check. A JSON number or string stays a separate value type.

@@ -420,6 +420,11 @@ from the [OMG OCL 2.3.1 specification](https://www.omg.org/spec/OCL/2.3.1/About-
 The [inline display parser](docs/rich-text.md) implements documented Creole
 and legacy display syntax. [PlantUML Creole](https://plantuml.com/creole)
 
+The [source theme presets](docs/source-catalogs.md#use-a-built-in-theme)
+follow public theme names and message helpers. Theme paints are bounded
+observations from original diagrams rendered with PlantUML MIT 1.2026.8.
+[PlantUML Themes](https://plantuml.com/theme)
+
 Hyperlink markup follows the public PlantUML syntax. SVG browsing
 contexts and link titles follow the outgoing-link rules in SVG 2 §16.2.
 [PlantUML Using Hyperlinks](https://plantuml.com/link) · [SVG 2, Outgoing links](https://www.w3.org/TR/SVG2/linking.html#Links)

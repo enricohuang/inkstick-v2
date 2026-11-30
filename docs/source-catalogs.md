@@ -84,3 +84,16 @@ node dist/cli.js render examples/supplied-theme.ink -o dispatch.svg
 ```
 
 [Runnable local theme](../examples/supplied-theme.ink) · [PlantUML “Themes”](https://plantuml.com/theme)
+
+## Use a built-in theme
+
+The `builtinThemeNames` SDK array lists the 44 preset names, including
+`_none_`. Choose one with `!theme bluegray`. Explicitly supplied catalogs
+take precedence over the built-in names. Some themes provide message
+helpers such as `$success("Slot confirmed")`.
+
+```sh
+node dist/cli.js render examples/stock-theme.ink -o loading.svg
+```
+
+[Runnable stock theme](../examples/stock-theme.ink) · [PlantUML theme list and message helpers](https://plantuml.com/theme)

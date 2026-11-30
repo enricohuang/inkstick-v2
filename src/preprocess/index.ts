@@ -16,6 +16,7 @@ import { webIncludeLimits } from './web.js';
 import { ArchiveError, archiveLimits } from '../archive.js';
 import { CatalogError, catalogLimits, combineSourceCatalogs, type SourceCatalog } from './catalog.js';
 import { themeTarget } from './theme-target.js';
+import { builtinThemeCatalog, builtinThemeNames } from './stock-themes.js';
 import { maxFontFaceBytes, maxFontFacesPerFamily, maxFontFamilies, maxFontRegistryBytes } from '../fonts.js';
 import type { SourceLibrary } from './archive-library.js';
 import { LibrarySession } from './library-session.js';
@@ -37,7 +38,7 @@ const maximum: PreprocessLimits = { steps: 1_000_000, outputCharacters: 200_000,
 
 export const preprocessingCapabilities = {
   includeBehaviors,
-  catalogs: { option: 'catalog', directives: ['!theme NAME [from LOCATION]'], builtins: ['%get_all_theme', '%get_all_stdlib'],
+  catalogs: { option: 'catalog', themeNames: builtinThemeNames, directives: ['!theme NAME [from LOCATION]'], builtins: ['%get_all_theme', '%get_all_stdlib'],
     limits: catalogLimits, reference: 'docs/source-catalogs.md' },
   includes: ['include', 'includeurl', 'include_once', 'include_many', 'includesub'],
   moduleSelectors: ['wrapper ID', 'output name', 'zero-based index', 'named subpart'],
@@ -165,7 +166,7 @@ function* expand(
   let definitions = new Map<string, SourceDefinition>();
   let activeCallable: CallableDefinition | undefined;
   let runtime: PreprocessRuntime;
-  let catalog: SourceCatalog | undefined;
+  let catalog: SourceCatalog = builtinThemeCatalog;
   let seen = new Set<string>();
   const configurationFiles = new Set<string>();
   const catalogSources = new Set<string>();
@@ -221,7 +222,7 @@ function* expand(
     try {
       // A supplied catalog can own the reference. The containing archive
       // then has first access to siblings, ahead of other resolve paths.
-      imported = catalog?.include(request);
+      imported = catalog.include(request);
       if (imported) catalogSources.add(imported.id);
       if (!imported) imported = libraries.ownedMember(request);
       if (!imported && options.include) imported = (yield request) as IncludeSource | undefined;
@@ -854,7 +855,7 @@ function* expand(
     try {
       runtime = new PreprocessRuntime(options.runtime);
       variables = new VariableScope(options.variables);
-      if (options.catalog) catalog = combineSourceCatalogs(options.catalog);
+      if (options.catalog) catalog = combineSourceCatalogs(options.catalog, builtinThemeCatalog);
     } catch (error) {
       if (!(error instanceof ExpressionFailure)) throw error;
       failure(error.message, root, [], error.limit ? 'text-unsupported' : 'text-syntax', error.hint);

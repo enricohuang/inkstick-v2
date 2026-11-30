@@ -12,6 +12,7 @@ export { createMemorySourceCatalog, combineSourceCatalogs, CatalogError, catalog
   type StandardLibraryInfo, type StandardLibraryModules, type StandardLibrarySource, type CatalogModule, type ThemeSource,
 } from './preprocess/catalog.js';
 export { createFileSourceCatalog, type FileSourceCatalogOptions } from './preprocess/catalog-files.js';
+export { builtinThemeNames } from './preprocess/stock-themes.js';
 export { fontFace, fontFamily, FontFaceSchema, FontFamilySchema, FontsSchema, FontAliasesSchema, FontAssetError,
   type FontFace, type FontFamily, type Fonts, type FontAliases } from './fonts.js';
 export * from './uml.js';

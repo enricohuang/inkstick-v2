@@ -74,7 +74,7 @@ export function fontFamily(value: string, offset: number, knownFont?: NamedFont)
   // such as Monospaced. The public parser still recognizes those aliases.
   if (knownFont?.(name.trim())) return name.trim();
   if (/^(?:mono|monospaced|monospace|courier(?: new)?|inkstick mono)$/i.test(name)) return 'mono';
-  if (/^(?:kalam|inkstick excalifont|excalifont|diagram)$/i.test(name)) return 'diagram';
+  if (/^(?:kalam|inkstick excalifont|excalifont|inkstick diagram|diagram)$/i.test(name)) return 'diagram';
   if (name.length > 200)
     throw new RichTextError('Font family names longer than 200 characters exceed the portable resource limit.', offset,
       'Use a shorter font alias or family name.');
