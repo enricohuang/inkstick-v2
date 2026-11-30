@@ -13,6 +13,7 @@ import { classifierVisibility, type SourceMap, type TextCompilation } from './te
 import { isWorkflowListMarker, readWorkflowAction, readWorkflowListAction, workflowActionKind,
   type WorkflowActionSource } from './text-workflow-actions.js';
 import { isCompactSequenceMessage } from './text-sequence.js';
+import { isImplicitDashRelationship } from './text-structural.js';
 import { mapInlineDisplayOrigins, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { readRepeatCondition, readWhileCondition, readWhileExit, repeatClose, repeatHead, whileClose, whileHead, type RepeatClosure } from './text-workflow-controls.js';
 import { WorkflowPositions, workflowPositionHead, type WorkflowArrow, type WorkflowTail } from './text-workflow-positions.js';
@@ -51,12 +52,12 @@ function branchTail(id: string, fallback: 'true' | 'false', location: SourceLoca
   return { id, guard: text || fallback, guardDisplay: text ? 'plain' : 'hidden', location };
 }
 
-function selectsWorkflowList(value: string): boolean {
+function selectsWorkflowList(value: string, structuralRelationship: boolean): boolean {
   if (!isWorkflowListMarker(value) || isCompactSequenceMessage(value)) return false;
   // A dash can also qualify classifier visibility or start a name.
   // The enclosing Activity reader still owns list rows after selection.
   return !classifierVisibility(value) &&
-    !/^-\S+\.\S+$/.test(value) && !/^-[\p{L}\p{N}_.-]+\s+[.<>-]/u.test(value);
+    !/^-\S+\.\S+$/.test(value) && !structuralRelationship;
 }
 
 export function workflowFamily(lines: readonly string[]): WorkflowFamily | undefined {
@@ -81,8 +82,15 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     // declaration or link. Only action text selects the Activity reader.
     const action = value.startsWith(':') && !/^:[^:]+:\/?(?:$|\s+(?:as\b|[-.<]))/i.test(value);
     const annotation = activityPaintedArrow.test(value) || activityLinkPaint.test(value) || /^->\s*.*;$/.test(value);
+    // A list-looking relationship at the beginning can be followed by
+    // an unambiguous modern Activity token. The Activity then owns it.
+    const structuralRelationship = isImplicitDashRelationship(value);
+    if (structuralRelationship && lines.some(row => {
+      const statement = row.trim();
+      return boundaryWord.test(statement) || workflowHeader.test(statement) || statement.startsWith(':') && statement.endsWith(';');
+    })) return 'activity';
     if (boundaryWord.test(value) || action || whileHead.test(value) || whileClose.test(value) || repeatHead.test(value) || repeatClose.test(value) || backwardHead.test(value) || /^(?:if|else|endif|break)\b/i.test(value) ||
-      annotation && lines.some(line => boundaryWord.test(line.trim())) || selectsWorkflowList(value)) return 'activity';
+      annotation && lines.some(line => boundaryWord.test(line.trim())) || selectsWorkflowList(value, structuralRelationship)) return 'activity';
     return undefined;
   }
 }

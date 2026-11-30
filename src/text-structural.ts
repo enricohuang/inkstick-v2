@@ -47,23 +47,25 @@ import { mapInlineDisplay, mapInlineDisplayOrigins, matchDisplaySyntax, readInli
 import { applyClassifierLabels, readClassifierLabels, type ClassifierLabels } from './text-classifier-labels.js';
 import { compactDirectionPrefix, malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, structuralArrowWithDirection } from './text-qualified-association.js';
 import { sequenceGroupOpener } from './text-sequence-group-labels.js';
-import { isSequenceConversationLine } from './text-sequence.js';
+import { isSequenceArrowToken, isSequenceConversationLine } from './text-sequence.js';
 import { isPortDeclaration, portSourceName, readPortDeclaration } from './text-ports.js';
 import { namespaceSyntax, readNamespaceSeparator, type NamespaceSyntax } from './text-namespace-separators.js';
 import { hyperlinkIssue, padHyperlinkClause, readDeclarationHyperlink, readMemberHyperlink, readSourceHyperlink, readSourceUrlDirective, sourceHyperlinkOpening } from './text-hyperlinks.js';
 
 const identifier = '[A-Za-z_][A-Za-z0-9_-]*';
+const relationshipName = `-?${identifier}`;
+const declarationName = `-*${identifier}`;
 const namespacePrefix = /^namespace(?:\s+|$)/i;
 const namespaceLayoutPragma = /^!pragma\s+useIntermediatePackages(?:\s+(.*))?$/;
 const namespaceLayoutCommand = new RegExp(namespaceLayoutPragma.source, 'i');
 const classifierNamespacePrefix = new RegExp(String.raw`^${classifierVisibilityPrefix}(?:abstract(?:\s+class)?|class|interface|enum|datatype)\s+`, 'i');
 const bracketName = '\\[([^\\[\\]]+)\\]';
 const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'id');
-const defaultNamespace = namespaceSyntax('.', identifier);
+const defaultNamespace = namespaceSyntax('.', relationshipName);
 const qualifiedNamespaceEndpoint = defaultNamespace.endpoint;
 const qualifiedNamespaceToken = defaultNamespace.token;
 const qualifiedNamespaceInStatement = defaultNamespace.inStatement;
-const simpleEndpoint = `${identifier}(?:::[\\w-]+)?`;
+const simpleEndpoint = `${relationshipName}(?:::[\\w-]+)?`;
 const rowOwner = String.raw`${identifier}(?:\.${identifier})*`;
 const rowKey = String.raw`[\p{L}\p{M}\p{N}_.-]+`;
 const rowEndpoint = `${rowOwner}::${rowKey}`;
@@ -106,10 +108,10 @@ function structuralNamePatterns(name: string) {
     reverseAliasedElement: new RegExp(`^${declarationStart}(${declarationKeywords})\\s+(${name})\\s+as\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id'),
   };
 }
-const ordinaryNames = structuralNamePatterns(identifier);
-const literalNames = structuralNamePatterns(String.raw`${identifier}(?:\.${identifier})*`);
-const literalColonNames = structuralNamePatterns(`${identifier}(?:::${identifier})*`);
-const literalDotColonNames = structuralNamePatterns(String.raw`${identifier}(?:(?:\.|::)${identifier})*`);
+const ordinaryNames = structuralNamePatterns(declarationName);
+const literalNames = structuralNamePatterns(String.raw`${declarationName}(?:\.${declarationName})*`);
+const literalColonNames = structuralNamePatterns(`${declarationName}(?:::${declarationName})*`);
+const literalDotColonNames = structuralNamePatterns(String.raw`${declarationName}(?:(?:\.|::)${declarationName})*`);
 const quotedElement = new RegExp(`^${declarationStart}(${declarationKeywords})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
 const descriptionOpening = /^(?:node|usecase\/?|actor\/?|rectangle)\s|^(?:\[|\(|:[^:])/i;
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
@@ -158,6 +160,34 @@ const qualifiedRelationshipPattern = (end: string) =>
   `(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${qualifiedArrow})\\s+` +
   `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?(?:(?<rightQualifier>${qualifierCaptionPattern})\\s+)?` +
   `(?<right>${end})${relationshipTail}`;
+// PlantUML Class “Relations between classes” uses the same node
+// identity for an explicit classifier and an inferred endpoint. A
+// leading dash is source spelling and is excluded from the ASCII ID.
+// Match the name lazily at the left so an adjacent shaft keeps its dash.
+// https://plantuml.com/class-diagram#relations-between-classes
+const markedLeft = String.raw`\.?${relationshipName}?(?:\.${relationshipName}?)*`;
+const markedRight = String.raw`\.?${relationshipName}(?:\.${relationshipName})*`;
+const markedRelationship = new RegExp(
+  String.raw`^(?<left>${markedLeft})\s*(?<arrow>${plainClassArrow})\s*(?<right>${markedRight})${relationshipTail}`, 'diu',
+);
+const markedQuotedRelationship = new RegExp(captionedRelationshipPattern(
+  `(?:${quotedEndpoint}|${markedLeft})`, `(?:${quotedEndpoint}|${markedRight})`,
+), 'du');
+const markedName = /(?:^|\.)-[A-Za-z_]/;
+function leadingDashRelationship(value: string): RegExpExecArray | null {
+  if (!/-[A-Za-z_]/.test(value)) return null;
+  const tokens = (value.includes('"') ? markedQuotedRelationship.exec(value) : null) ?? markedRelationship.exec(value);
+  if (!tokens?.groups || /^\.+$/.test(tokens.groups.arrow!)) return null;
+  const names = [tokens.groups.left!, tokens.groups.right!];
+  return names.every(name => name.startsWith('"') || !name.includes('.-')) &&
+    names.some(name => markedName.test(sourceIdentity(name))) ? tokens : null;
+}
+export function isImplicitDashRelationship(value: string): boolean {
+  if (!value.startsWith('-')) return false;
+  const tokens = leadingDashRelationship(value);
+  return Boolean(tokens?.groups && isSequenceArrowToken(tokens.groups.arrow!));
+}
+
 const qualifiedRelationship = new RegExp(qualifiedRelationshipPattern(simpleEndpoint), 'id');
 const qualifiedRowRelationship = new RegExp(
   qualifiedRelationshipPattern(`(?:${rowEndpoint}|${quotedEndpoint}|${simpleEndpoint})`), 'idu');
@@ -182,7 +212,7 @@ interface ConfiguredNamespaceConnection {
 }
 
 function configuredNamespaceConnection(separator: string): ConfiguredNamespaceConnection {
-  const syntax = namespaceSyntax(separator, identifier);
+  const syntax = namespaceSyntax(separator, relationshipName);
   const end = `(?:${syntax.endpoint}|${extendedEndpoint})`;
   const pattern = String.raw`^(?<left>${end})\s+(?<arrow>${relationshipArrow})\s+(?<right>${end})${relationshipTail}`;
   return { syntax, relationship: new RegExp(pattern, 'du') };
@@ -226,7 +256,7 @@ function structuralRelationship(
   if (hasQualifiers(qualified?.groups)) return qualified;
   const captioned = value.includes('"') ? captionedRelationship.exec(value) : null;
   if (captioned?.groups?.leftCaption || captioned?.groups?.rightCaption) return captioned;
-  return extendedNames ? extendedRelationship.exec(value) : null;
+  return (extendedNames ? extendedRelationship.exec(value) : null) ?? leadingDashRelationship(value);
 }
 
 interface StructuralConnection {
@@ -295,6 +325,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   const rawDisplay = labelSlot === undefined ? undefined : match[labelSlot];
   const labelColumn = labelSlot === undefined ? undefined : match.indices![labelSlot]?.[0];
   const classifier = ['class', 'interface', 'enum', 'datatype'].includes(kind) || sourceClassifierNotation(kind);
+  if (!classifier && !quoted && match[nameSlot]!.startsWith('-')) return;
   const quotedTemplate = classifier && (named || reverse) && rawDisplay !== undefined && labelColumn !== undefined
     ? readQuotedTextTemplate(rawDisplay, labelColumn) : undefined;
   if (quotedTemplate && 'issue' in quotedTemplate) return { issue: quotedTemplate.issue };
@@ -678,6 +709,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       body = tail !== undefined && !tail.endsWith('}');
       continue;
     }
+    if (!precedingParticipant && leadingDashRelationship(value)) classArrow = true;
     const configuredSyntax = configured?.syntax;
     const qualification = configuredSyntax?.inStatement.test(value) || qualifiedNamespaceInStatement.test(value);
     const dotted = qualification ? structuralRelationship(value, true, configured)?.groups : undefined;
@@ -1145,8 +1177,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const scopedReferenceId = (name: string, written: string, origin: SourceLocation): string | undefined => {
     const context = currentOwner();
     const syntax = configuredNamespace?.syntax ?? defaultNamespace;
-    const qualifiedPath = Boolean(namespaceSeparator) && syntax.token.test(written);
-    const literalDot = namespaceSeparator !== '.' && qualifiedNamespaceToken.test(written);
+    // A quoted dash-named operand may carry an exact qualified spelling.
+    // It reaches the same local name table as its unquoted declaration.
+    const pathName = written.startsWith('"') && markedName.test(name) ? name : written;
+    const qualifiedPath = Boolean(namespaceSeparator) && syntax.token.test(pathName);
+    const literalDot = namespaceSeparator !== '.' && qualifiedNamespaceToken.test(pathName);
     if (!namedPackageScope) return sourceNameId(name);
     if (!qualifiedPath && !literalDot) {
       const proposed = sourceNameId(name);
@@ -1165,8 +1200,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       return findScopedPath([name], context) ?? addImplicitNamedEndpoint(name, origin);
     }
     const separator = syntax.separator;
-    const absolute = written.startsWith(separator);
-    const parts = (absolute ? written.slice(separator.length) : written).split(separator);
+    const absolute = pathName.startsWith(separator);
+    const parts = (absolute ? pathName.slice(separator.length) : pathName).split(separator);
     const known = findRelativePath(parts, absolute ? undefined : context);
     if (known !== undefined) return known;
     const enclosing = scope;
@@ -2197,7 +2232,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const { label, labelColumn, nameColumn, tail, labels, template, statePaint, stateRow } = declaration;
       const literalName = namespaceSeparator !== '.' && declaration.id.includes('.') ||
         classRows && namespaceSeparator !== '::' && declaration.id.includes('::');
-      const proposedId = declaration.quotedIdentity || literalName ? sourceNameId(declaration.id) : declaration.id;
+      const markedIdentity = declaration.id.startsWith('-');
+      // A bare dash-prefixed classifier name with a template can also
+      // look like a relationship decoration. An explicit alias keeps the
+      // display and template grammar available.
+      if (markedIdentity && template && !label && !declaration.quotedIdentity && !explicitPath)
+        return fail('Malformed relationship decoration.', 'Give the classifier a quoted display name and a separate alias.', {
+          location: { ...location, column: location.column + nameColumn },
+        });
+      const proposedId = declaration.quotedIdentity || literalName || markedIdentity ? sourceNameId(declaration.id) : declaration.id;
       const id = scopedDeclarationId(proposedId, declaration.id);
       if (portNames.has(id)) return fail(`Element alias "${id}" conflicts with a port alias.`,
         'Use a distinct alias or an explicit qualified element name.', { location: { ...location, column: location.column + nameColumn } });
@@ -2368,7 +2411,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
             template.captionOffsets ? location.column + template.captionOffsets[offset]! : captionColumn + offset) };
       }
       const identityColumn = explicitPath?.offset ?? nameColumn - (declaration.quotedIdentity ? 1 : 0);
-      if (id !== proposedId || literalName) retainScopedName(index, declaration.id, { ...location, column: location.column + identityColumn });
+      if (id !== proposedId || literalName || markedIdentity) retainScopedName(index, declaration.id, { ...location, column: location.column + identityColumn });
       const notationKey = `nodes.${index}.classifierNotation`;
       if (classifierNotation) {
         nodes[index]!.classifierNotation = classifierNotation;
@@ -2479,6 +2522,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       });
       const fields = tokens.groups!;
       const columns = tokens.indices!.groups!;
+      const leftMark = fields.left!.startsWith('"') ? -1 : fields.left!.indexOf('.-');
+      const rightMark = fields.right!.startsWith('"') ? -1 : fields.right!.indexOf('.-');
+      if (classRows && (leftMark >= 0 || rightMark >= 0))
+        return fail('Malformed relationship decoration.', 'Quote the complete qualified name when a later segment starts with a dash.', {
+          location: { ...location, column: location.column + (leftMark < 0 ? columns.arrow![0] : columns.left![0] + leftMark) },
+        });
       const leftHistory = type === 'state' ? qualifiedStateHistory(fields.left!) : undefined;
       const rightHistory = type === 'state' ? qualifiedStateHistory(fields.right!) : undefined;
       const leftName = leftHistory?.owner ?? fields.left!;
@@ -2664,7 +2713,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
             'Use a bare or quoted port name in this relationship.', { location: point });
           continue;
         }
-        const label = !vertex && !(history && quotedOwners.has(history)) && (delimited(name) || portReader && id !== name) ? elementName(name) : undefined;
+        const label = !vertex && !(history && quotedOwners.has(history)) && (delimited(name) || portReader && id !== name || classEnds && markedName.test(name)) ? elementName(name) : undefined;
         const first = !ids.has(id);
         const caseKind = useCaseEndpointKind(name);
         // PlantUML Use Case “Basic example” permits an Actor endpoint
@@ -2691,7 +2740,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         if (label && (label !== id || implied && assumedActor) && (!node.qualifiedName || implied && assumedActor)) {
           node.label = label;
           if (label !== id) node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], label];
-          if (type === 'use-case' || businessDescription) sourceMap[`nodes.${index}.label`] = point;
+          if (classEnds && markedName.test(name)) {
+            sourceMap[`nodes.${index}.label`] = point;
+            sourceMap[`nodes.${index}.qualifiedName`] = point;
+          } else if (type === 'use-case' || businessDescription) sourceMap[`nodes.${index}.label`] = point;
         }
       }
       const packageArrow = packageReader && nodes[ids.get(left)!]?.kind === 'package' && nodes[ids.get(right)!]?.kind === 'package'

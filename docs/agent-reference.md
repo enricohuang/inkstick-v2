@@ -487,6 +487,9 @@ Prefix a compact classifier declaration with `+`, `-`, `#` or `~` to
 record its visibility. For JSON and builders, use `node.visibility`.
 [Classifier visibility guide and example](classifier-visibility.md)
 
+Use a leading dash as part of a compact Class name or alias by writing
+`class -Desk`. [Class names with leading dashes](source-leading-dash-names.md)
+
 
 An `entity` brace body, a Class companion, or explicit `diagram class`
 selects the Entity classifier in text. A reopened Entity adds members to

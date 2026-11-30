@@ -44,7 +44,7 @@ export function namespaceSyntax(separator: string, identifier: string): Namespac
   const word = separator === '-' ? '[A-Za-z_][A-Za-z0-9_]*' : identifier;
   const atom = separator === '.' ? word : String.raw`${word}(?:\.${word})*`;
   const endpoint = `(?:${escaped}${atom}(?:${escaped}${atom})*|${atom}(?:${escaped}${atom})+)`;
-  const path = `(?:[.A-Za-z_]|${escaped})(?:[.A-Za-z0-9_-]|${escaped})*`;
+  const path = `(?:[.A-Za-z_-]|${escaped})(?:[.A-Za-z0-9_-]|${escaped})*`;
   const alias = String.raw`(?:"(?:[^"\\]|\\.)*"\s+as\s+)?`;
   return {
     separator, endpoint,
