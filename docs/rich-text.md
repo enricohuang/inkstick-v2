@@ -253,6 +253,12 @@ Unicode filename. `emojiNames` lists accepted names and codes. Use
 credit the artwork. Run `node examples/emoji-catalog.mjs smile`.
 [Emoji lookup example](../examples/emoji-catalog.mjs) · [Emoji notices](../THIRD_PARTY_NOTICES.md#twemoji-artwork-and-gemoji-metadata)
 
+`emojiReference(':smile:')` reads a named or numeric reference. The
+`#0` prefix requests grayscale and a color name or RGB prefix requests
+a tint. Use `emojiFootprint(size)` to measure the requested caption slot.
+Run `node examples/emoji-reference.mjs`.
+[Emoji reference example](../examples/emoji-reference.mjs) · [PlantUML Creole, Emoji](https://plantuml.com/creole)
+
 ## Render marked captions
 
 ```sh

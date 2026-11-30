@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { colorHex } from './colors.js';
 import type { SvgSprite } from './svg-sprites.js';
 
 interface EmojiCatalogue {
@@ -40,4 +41,42 @@ export function getEmoji(name: string): Readonly<SvgSprite> | undefined {
   const snapshot = Object.freeze({ kind: 'svg' as const, width: 36, height: 36, svg: assets.svg[code]! });
   snapshots.set(code, snapshot);
   return snapshot;
+}
+
+export interface EmojiReference {
+  name: string;
+  color?: string;
+  grayscale?: boolean;
+  invalidColor?: string;
+}
+
+const emojiToken = /^\w+$/;
+
+/** PlantUML Creole, “Emoji”, documents named and numeric references
+ * and the optional #0 or color prefix. A tint without chroma selects
+ * grayscale. Ignore tint alpha and retain unknown tint text for a
+ * located warning during diagram validation.
+ * https://plantuml.com/creole */
+export function emojiReference(body: string): EmojiReference | undefined {
+  const opening = body.indexOf(':');
+  if (opening < 0 || !body.endsWith(':')) return;
+  const name = body.slice(opening + 1, -1);
+  if (!emojiToken.test(name)) return;
+  if (opening === 0) return { name };
+  const tint = body.slice(1, opening);
+  if (body[0] !== '#' || !emojiToken.test(tint)) return;
+  if (tint === '0') return { name, grayscale: true };
+  const paint = colorHex(tint) ?? colorHex('#' + tint);
+  if (!paint) return { name, invalidColor: tint };
+  const rgb = paint.slice(1, 7);
+  const red = rgb.slice(0, 2);
+  return rgb === red.repeat(3) ? { name, grayscale: true } : { name, color: '#' + rgb };
+}
+
+/** All emoji reserve a square glyph slot relative to their caption size. */
+export function emojiFootprint(size: number): { width: number; height: number } {
+  const side = size * 1.5;
+  if (!Number.isFinite(size) || size < 0 || side > 8192)
+    throw new RangeError('Inline emoji footprint must be between 0 and 8192 logical pixels. Reduce its text size.');
+  return { width: side, height: side };
 }
