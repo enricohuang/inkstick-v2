@@ -79,6 +79,7 @@ const exampleEntries = [
   ['class', 'class.ink'],
   ['classifier-corners', 'classifier-corners.json'],
   ['classifier-shadows', 'classifier-shadows.json'],
+  ['source-classifier-shadows', 'source-classifier-shadows.ink'],
   ['page-background', 'page-background.json'],
   ['page-background-text', 'page-background.ink'],
   ['page-background-style', 'page-background-style.ink'],

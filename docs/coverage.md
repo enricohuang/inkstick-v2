@@ -26,7 +26,7 @@
 [State History paint](compact-circle-paints.md#state-history) measures the H and H* glyphs with the active font.
 [Compact symbol shadows](compact-circle-paints.md#compact-symbol-shadows) accept canonical model and compact stylesheet distances, retain graph routes and reserve export bounds.
 [Classifier corners](classifier-corners.md) shape Class and Object boxes, including their measured port and connector contacts.
-[Classifier shadows](classifier-corners.md#classifier-shadows) preserve those boxes' rounded or cut silhouettes without moving their connectors.
+[Classifier shadows](classifier-corners.md#classifier-shadows) accept canonical and scoped Class/Object stylesheet distances, preserving the silhouettes and connector routes.
 
 [ZIP and JAR source libraries](archive-libraries.md) supply SDK module resolvers.
 Compact source can reuse [explicit modules](preprocessing.md) across diagram

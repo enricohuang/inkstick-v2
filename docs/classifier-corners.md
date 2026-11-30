@@ -36,3 +36,19 @@ npm run examples -- classifier-shadows
 ```
 
 [Classifier shadow example](../examples/classifier-shadows.json) · [SVG 2 §13, Painting](https://www.w3.org/TR/SVG2/painting.html)
+
+In compact source, set `Shadowing` in the `class` or `object`
+box role. A stereotype scope can override the distance on a
+matching box. For example, `class { .signed { Shadowing 0; } }`
+clears a previous Class shadow for boxes with that stereotype.
+Use `classDiagram` or `objectDiagram` to restrict the family.
+
+The same numeric normalization and located diagnostics apply as
+for [compact symbol shadows](compact-circle-paints.md#compact-symbol-shadows).
+Header declarations have their own style scope.
+
+```sh
+npm run examples -- source-classifier-shadows
+```
+
+[Receipt archive stylesheet](../examples/source-classifier-shadows.ink) · [PlantUML Style](https://plantuml.com/style) · [PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)

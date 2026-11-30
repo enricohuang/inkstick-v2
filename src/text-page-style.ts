@@ -17,6 +17,7 @@ import { orderedDiagramRules } from './render/page-style.js';
 import { matchingGraphTextRules } from './render/graph-text-rules.js';
 import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-paint.js';
 import { graphTypes } from './diagram-families.js';
+import { boxedClassifierKinds } from './registry.js';
 import { descriptionShapeOf } from './description-shapes.js';
 import { nodeStereotypes } from './stereotypes.js';
 import { annotationFramePaint, annotationRole, annotationRoles, numericStrokePattern, type AnnotationRole } from './text-annotation-paint.js';
@@ -87,7 +88,7 @@ const compactBarRoles = new Set(['fork', 'join', 'activitybar']);
 const compactHistoryRoles = new Set(['history', 'history*', 'deephistory', 'deephistory*', 'statehistory']);
 const compactPaintRoles = new Set([...compactCircleRoles, ...compactBarRoles, ...compactHistoryRoles]);
 const compactCircleProperties = new Set(['backgroundcolor', 'linecolor', 'linethickness', 'linestyle']);
-type CompactPaint = FrameStyle & { shadow?: number };
+type NodePaint = FrameStyle & { shadow?: number };
 type ShadowNode = Pick<DiagramNode, 'id' | 'kind' | 'stereotype' | 'stereotypes' |
   'descriptionShape' | 'objectNotation' | 'interfaceNotation'> & { style?: { shadow?: number } };
 const shadowHint = 'Use a nonnegative decimal distance such as 4 or 0.';
@@ -1322,7 +1323,7 @@ export class TextPageStyles {
       }
       for (const diagram of compactWorkflowFamilies) {
         const kinds = diagram === 'state' ? ['fork', 'join'] : ['fork', 'join', 'synchronization'];
-        for (const kind of kinds) this.recordCompactPaint({ target: 'node', cascade: 'source-order', diagram, kind },
+        for (const kind of kinds) this.recordNodePaint({ target: 'node', cascade: 'source-order', diagram, kind },
           this.barPaint(background, diagram), at);
       }
     } catch (error) {
@@ -1337,8 +1338,8 @@ export class TextPageStyles {
       fill: 'solid', width: diagram === 'state' || this.options.classicActivity ? 0 : 1 };
   }
 
-  private recordCompactPaint(
-    selector: StyleSelector & { target: 'node' }, style: CompactPaint, at: SourceLocation,
+  private recordNodePaint(
+    selector: StyleSelector & { target: 'node' }, style: NodePaint, at: SourceLocation,
   ): StyleRule {
     const rule: StyleRule = { selector, style };
     const path = this.recordRule(rule, at);
@@ -1349,22 +1350,22 @@ export class TextPageStyles {
   /** PlantUML Style “Additional visuals and effects” defines the source
    * distance. The v1.2026.8 reader normalizes to digits and decimal
    * points. A malformed value matters only if it survives the cascade
-   * on an existing symbol. Keep a zero placeholder in the same rule
+   * on an existing shape. Keep a zero placeholder in the same rule
    * position until diagram and node selection are known.
    * https://plantuml.com/style
    * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
-  private recordCompactShadow(selectors: readonly (StyleSelector & { target: 'node' })[], raw: string,
+  private recordShapeShadow(selectors: readonly (StyleSelector & { target: 'node' })[], raw: string,
     at: SourceLocation): void {
     const decimal = raw.replace(/[^0-9.]/g, '');
     const distance = Number(decimal);
     const valid = decimal.length > 0 && Number.isFinite(distance);
-    const rules = selectors.map(selector => this.recordCompactPaint(selector, { shadow: valid ? distance : 0 }, at));
+    const rules = selectors.map(selector => this.recordNodePaint(selector, { shadow: valid ? distance : 0 }, at));
     if (!valid) this.invalidShadows.push({ rules, at });
     else if (decimal !== raw) this.warning(
       'This Shadowing value uses native digit/decimal normalization. Signs, quotes and units are discarded.', at, shadowHint);
   }
 
-  private checkCompactShadowValues(type: DiagramType, nodes: readonly ShadowNode[]): void {
+  private checkShapeShadowValues(type: DiagramType, nodes: readonly ShadowNode[]): void {
     if (!this.invalidShadows.length || this.error) return;
     const possible = orderedDiagramRules({ type, styleRules: this.rules }).filter(
       rule => (rule.selector.target === 'node' || rule.selector.target === 'element') &&
@@ -1382,6 +1383,31 @@ export class TextPageStyles {
         message: 'This invalid Shadowing value is inactive on the current shapes or overridden by a later rule.',
         hint: shadowHint }, this.lines));
     }
+  }
+
+  /** PlantUML v1.2026.8 applies Class and Object Shadowing to their
+   * boxed roles. An Interface lollipop and a header are separate
+   * consumers. Match explicit notation so one Class rule can select
+   * multiple boxed classifier kinds while preserving their semantics.
+   * https://plantuml.com/style-evolution
+   * https://plantuml.com/class-diagram#8b64d7547fa4f699
+   * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
+  private classifierShadowCss(scopes: readonly string[], raw: string, at: SourceLocation): boolean {
+    if (!scopes.some(scope => ['class', 'object'].includes(scope.toLowerCase()))) return false;
+    const scope = graphCssFontScope(scopes, diagramScopes);
+    if (!scope || (scope.role !== 'class' && scope.role !== 'object')) {
+      this.warning('This classifier descendant Shadowing has no native effect.', at,
+        'Use Shadowing on the class or object box selector.');
+      return true;
+    }
+    const kinds = scope.role === 'object' ? ['object'] : boxedClassifierKinds.filter(kind => kind !== 'object');
+    const selectors = (scope.family ?? [undefined]).flatMap(diagram => kinds.map(kind => ({
+      target: 'node' as const, kind, notation: 'classifier-box' as const, cascade: 'source-order' as const,
+      ...(diagram && { diagram }), ...(scope.stereotype !== undefined && { stereotype: scope.stereotype,
+        stereotypePriority: 'first' as const, excludeKinds: ['initial', 'final', 'choice'] }),
+    })));
+    this.recordShapeShadow(selectors, raw, at);
+    return true;
   }
 
   private assignTerminalPaint(key: string, value: string, origin: SourceLocation, at: SourceLocation, qualifier?: string): void {
@@ -1571,7 +1597,7 @@ export class TextPageStyles {
     }
     this.resetScalarArrowDefaults();
     if (laneWrap) this.finishSwimlaneWrap(laneWrap);
-    this.checkCompactShadowValues(type, graphNodes);
+    this.checkShapeShadowValues(type, graphNodes);
     const withTrace = layoutTrace === undefined ? sizing : { ...sizing,layoutTrace };
     const exportOptions = Object.keys(this.svg).length ? { ...withTrace, svg: { ...sizing?.svg, ...this.svg } } : withTrace;
     return {
@@ -1794,7 +1820,7 @@ export class TextPageStyles {
       return kinds.map(kind => ({ target: 'node' as const, cascade: 'source-order' as const, diagram, kind }));
     });
     if (selectors.length && field === 'shadowing') {
-      this.recordCompactShadow(selectors, raw, at);
+      this.recordShapeShadow(selectors, raw, at);
       return true;
     }
     if (selectors.length && /^(?:padding|margin|minimumwidth|maximumwidth|horizontalalignment|roundcorner|diagonalcorner|hyperlink)/.test(field)) {
@@ -1829,7 +1855,7 @@ export class TextPageStyles {
     }
     if (paint.warning) this.warning(paint.warning, at);
     for (const selector of selectors)
-      this.recordCompactPaint(selector, bar ? this.barPaint(paint.style.background!, selector.diagram) : paint.style, at);
+      this.recordNodePaint(selector, bar ? this.barPaint(paint.style.background!, selector.diagram) : paint.style, at);
     return true;
   }
 
@@ -1851,6 +1877,7 @@ export class TextPageStyles {
     const role = names.at(-1)!;
     const field = key.toLowerCase();
     if (this.compactSymbolCss(names, field, value, { ...location, column: declarationColumn })) return;
+    if (field === 'shadowing' && this.classifierShadowCss(scopes, value, { ...location, column: declarationColumn })) return;
     if (field === 'monochrome') {
       this.warning('CSS Monochrome has no native paint effect.', { ...location, column: declarationColumn },
         'Use the global skinparam monochrome true, reverse or false.');
