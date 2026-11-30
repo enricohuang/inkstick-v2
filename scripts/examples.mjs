@@ -128,6 +128,7 @@ const exampleEntries = [
   ['source-line-routing', 'source-line-routing.ink'],
   ['inheritance-receptions', 'inheritance-receptions.json'],
   ['source-inheritance-receptions', 'source-inheritance-receptions.ink'],
+  ['source-classifier-clauses', 'source-classifier-clauses.ink'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],

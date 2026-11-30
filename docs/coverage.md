@@ -328,6 +328,9 @@ spelling in either direction and an optional caption after `:`. The
 a generalization.
 Quoted captions map to their canonical Association cardinality or display role at each end.
 [Compact relationship end captions](relationship-ends.md)
+Class and Interface declarations also accept comma-separated source
+`extends` and `implements` clauses, including an ordinary member body.
+[Classifier inheritance clauses](classifier-clauses.md)
 
 Object text supports ordinary instance declarations, aliases and literal slot
 rows. An inheritance-style arrow on an instance is a link with display

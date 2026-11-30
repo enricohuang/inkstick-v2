@@ -2,6 +2,8 @@ import { closesGraphNote, graphNoteOpening, readGraphNote } from './text-graph-n
 import { lateralHint, structuralSheetDirection } from './text-sheet-direction.js';
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { separateWrittenInheritance } from './text-inheritance-grouping.js';
+import { readClassifierClauses, type ClassifierClause } from './text-classifier-clauses.js';
+import { interfaceRealizationClient } from './realizations.js';
 import { outsideDocumentAnnotations, TextDocumentAnnotations } from './text-document-annotations.js';
 import { TextMainframe } from './text-mainframe.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
@@ -281,7 +283,13 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
     ? readClassifierLabels(metadata.text, annotationsEnd, kind === 'object' || stencil && kind !== 'entity') : undefined;
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? annotationsEnd;
-  const suffix = metadata.text.slice(end).trimStart();
+  const clauses = readClassifierClauses(metadata.text, end);
+  if ('issue' in clauses) return { issue: clauses.issue };
+  if (clauses.targets.length && !classifier) return { issue: {
+    offset: clauses.targets[0]!.clauseAt, message: 'This declaration cannot author an extends or implements clause.',
+    hint: 'Use a classifier declaration or connect the intended elements with their explicit relationship.',
+  } };
+  const suffix = metadata.text.slice(clauses.end);
   const unquotedAlias = linked && !named && !reverse && !quoted ? /^as\s+\S/.exec(suffix) : null;
   if (unquotedAlias) return { issue: {
     offset: value.length - suffix.length + unquotedAlias[0].length - 1,
@@ -303,7 +311,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined, tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label, rawLabel, labelColumn, labels, tags: metadata.tags, template,
+    label, rawLabel, labelColumn, labels, tags: metadata.tags, template, clauses: clauses.targets,
   };
 }
 
@@ -760,6 +768,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const edges: DiagramEdge[] = [];
   const relationshipNotes: { note: DiagramNode; index: number; relationship: number;
     position: NonNullable<DiagramNode['attachment']>['position']; at: SourceLocation }[] = [];
+  const deferredClauses: {
+    edge: DiagramEdge; index: number; target: ClassifierClause; location: SourceLocation;
+    scope: { index: number; location: SourceLocation }[];
+  }[] = [];
   const structuralViews = new Map<number, {
     arrow: string; parsed: ReturnType<typeof classRelationship>; reverse: boolean;
     arrowLocation: SourceLocation;
@@ -2008,6 +2020,19 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
+      for (const target of declaration.clauses) {
+        const edge: DiagramEdge = { from: id, to: id, kind: target.kind === 'extends' ? 'generalization' : 'realization' };
+        const relationIndex = edges.length;
+        const supplierAt = { ...location, column: location.column + target.nameAt };
+        const edgePath = `edges.${relationIndex}`;
+        const clientAt = { ...location, column: location.column + nameColumn };
+        sourceMap[edgePath] = sourceMap[edgePath + '.kind'] = sourceMap[edgePath + '.to'] = supplierAt;
+        sourceMap[edgePath + '.from'] = clientAt;
+        if (target.kind === 'implements')
+          sourceMap[edgePath + '.realizationType'] = { ...location, column: location.column + target.clauseAt };
+        deferredClauses.push({ edge, index: relationIndex, target, location, scope: [...scope] });
+        edges.push(edge);
+      }
       if (template) {
         const node = nodes[index]!;
         const base = `nodes.${index}.template`;
@@ -2545,6 +2570,45 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const port = portNames.get(id);
     return port ? `${port.owner.id}.${port.owner.ports[port.index]!.id}` : id;
   };
+  // UML 2.5.1 §§9.2.3.2 and 10.4.3.1. Finish declarations before
+  // choosing the supplier and Realization kind. A later explicit Class
+  // can replace the inferred Interface role of an implements target.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  // PlantUML Class, “Extends and implements”. https://plantuml.com/class-diagram
+  const beforeClauseScope = scope;
+  for (const clause of deferredClauses) {
+    const { edge, target, location } = clause;
+    scope = clause.scope;
+    const client = nodes[ids.get(edge.from)!]!;
+    const at = { ...location, column: location.column + target.nameAt };
+    const defaultSupplier: NodeKind = target.kind === 'implements' || client.kind === 'interface' ? 'interface' : 'class';
+    const name = target.name;
+    const owner = currentOwner();
+    const known = findScopedPath([name], owner);
+    const qualified = !target.quoted && namespaceSeparator && (configuredNamespace?.syntax ?? defaultNamespace).token.test(name);
+    if (known !== undefined) edge.to = known;
+    else if (qualified) {
+      const before = nodes.length;
+      const resolved = scopedReferenceId(name, name, at);
+      if (resolved === undefined) return { ok: false, diagnostics: [withSourceContext({
+        severity: 'error', code: 'text-syntax', path: '$', location: at,
+        message: 'An inheritance target must resolve to a classifier identity.',
+        hint: 'Use a qualified Class or Interface name, or refer to its alias.',
+      }, lines)] };
+      edge.to = resolved;
+      const supplierIndex = ids.get(resolved);
+      if (supplierIndex !== undefined && supplierIndex >= before) nodes[supplierIndex]!.kind = defaultSupplier;
+    } else {
+      const id = scopedDeclarationId(sourceNameId(name), name);
+      const index = addNode(id, at, target.quoted || id !== name ? name : undefined, defaultSupplier);
+      if (id !== name) retainScopedName(index, name, at);
+      edge.to = id;
+    }
+    const supplier = nodes[ids.get(edge.to)!];
+    if (edge.kind === 'realization')
+      edge.realizationType = supplier?.kind === 'interface' && interfaceRealizationClient(client) ? 'interface' : 'generic';
+  }
+  scope = beforeClauseScope;
   const endpointOwner = (value: string) => nodes[ids.get(value.split('.', 1)[0]!)!];
   const stateStencil = (node: DiagramNode) => isStateFrame(node) || node.kind === 'group' && isStructuralStencil(node.descriptionShape);
   // Actor and Use Case retain their UML relationship kinds in the
@@ -2833,6 +2897,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   if (sizing.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   if ((documentStyle.layoutOptions?.groupInheritance ?? 1) >= 2) {
+    for (const { edge, index, target, location } of deferredClauses) {
+      if (!separateWrittenInheritance('<|--', undefined, endpointOwner(edge.to), undefined)) continue;
+      edge.inheritanceGrouping = 'separate';
+      sourceMap[`edges.${index}.inheritanceGrouping`] = { ...location, column: location.column + target.clauseAt };
+    }
     for (const [index, written] of structuralViews) {
       const edge = edges[index]!;
       const first = endpointOwner(written.reverse ? edge.to : edge.from);
