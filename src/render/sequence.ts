@@ -361,6 +361,20 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     else rightSpace = Math.max(rightSpace, width - 24);
   }
 
+  // PlantUML Sequence, “Changing padding”. BoxPadding adds clearance
+  // on both sides of a change in the visible membership, even when
+  // several nested boxes end together. https://plantuml.com/sequence-diagram
+  const boxPadding = diagram.boxBoundaryPadding;
+  if (boxPadding && boxScopes.length) {
+    for (const [index, gap] of gaps.entries()) {
+      const left = lifelines[index]!.participant.id;
+      const right = lifelines[index + 1]!.participant.id;
+      if (boxScopes.some(({ participants }) => participants.includes(left) !== participants.includes(right))) {
+        gaps[index] = gap + 2 * boxPadding;
+      }
+    }
+  }
+
   // PlantUML Sequence, “Message to Self”. Reserve the selected neighbor
   // gap or outer margin from the same metrics used to draw the label.
   // https://plantuml.com/sequence-diagram

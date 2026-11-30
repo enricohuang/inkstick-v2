@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Pick up and archive a parcel",
+  "participants": [
+    { "id": "Desk", "label": "Pickup desk" },
+    { "id": "Locker", "label": "Parcel locker" },
+    { "id": "Intercom", "label": "Security intercom" },
+    { "id": "Archive", "label": "Receipt archive" }
+  ],
+  "boxBoundaryPadding": 18,
+  "boxes": [
+    { "label": "Pickup service", "participants": ["Desk", "Locker", "Intercom"], "style": { "background": "lightblue", "fill": "solid" } },
+    { "label": "Controlled area", "participants": ["Locker", "Intercom"], "style": { "background": "ivory", "fill": "solid" } }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Intercom", "label": "Request access" },
+    { "type": "message", "from": "Intercom", "to": "Locker", "label": "Open" },
+    { "type": "page-break", "title": "File the signed receipt" },
+    { "type": "message", "from": "Desk", "to": "Archive", "label": "File receipt" }
+  ]
+}

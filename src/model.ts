@@ -1015,6 +1015,8 @@ export const SequenceSchema = z.strictObject({
   ...common,
   type: z.literal('sequence'),
   participants: z.array(ParticipantSchema),
+  /** Logical clearance on each side of a visible box boundary. */
+  boxBoundaryPadding: boxDistance.optional(),
   boxes: z.array(sequenceParticipantBox).optional(),
   events: z.array(SequenceEventSchema),
   messageLabelAlignment: MessageLabelAlignmentSchema.optional(),

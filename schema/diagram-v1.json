@@ -3480,6 +3480,11 @@
             "additionalProperties": false
           }
         },
+        "boxBoundaryPadding": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
         "boxes": {
           "type": "array",
           "items": {

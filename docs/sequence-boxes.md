@@ -63,3 +63,18 @@ npm run examples -- sequence-box-source
 ```
 
 [Pickup service and controlled compartment](../examples/sequence-box-source.ink) · [PlantUML Sequence, Participants encompass](https://plantuml.com/sequence-diagram)
+
+## Leave space between scopes
+
+In JSON or builder options, `boxBoundaryPadding` adds that many
+logical units on each side of a gap where neighboring visible
+participants belong to different boxes. A shared box membership
+keeps its ordinary gap. Several nested boxes can meet at the same
+gap and share its added clearance. The layout keeps the same
+participant axes on every selected page.
+
+```sh
+npm run examples -- sequence-box-padding
+```
+
+[Pickup and archive with extra box clearance](../examples/sequence-box-padding.json) · [PlantUML Sequence, Changing padding](https://plantuml.com/sequence-diagram)
