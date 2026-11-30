@@ -421,8 +421,8 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
       : [{ id: `edge-${index}`, sources, targets, labels }];
   });
   const elk = new Elk();
-  const useGraphviz = diagram.layoutOptions?.engine === 'graphviz' && !graphNodes.some(node => node.ports?.length);
-  const graphviz = hierarchy ? layoutGraphvizScopes : layoutMeasuredGraphviz;
+  const useGraphviz = diagram.layoutOptions?.engine === 'graphviz';
+  const graphviz = hierarchy || graphNodes.some(node => node.ports?.length) ? layoutGraphvizScopes : layoutMeasuredGraphviz;
   const result = await layoutOvalScopes(root, ovalScopes, useGraphviz ? graphviz : node => elk.layout(node));
   const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();
   const routes = new Map<string, { edge: ElkExtendedEdge; scope: Point }>();

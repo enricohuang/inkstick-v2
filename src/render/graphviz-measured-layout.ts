@@ -1,5 +1,6 @@
 import type { Graph } from '@viz-js/viz';
 import type { ElkNode, ElkPoint } from 'elkjs/lib/elk-api.js';
+import { portOutsets } from './graphviz-ports.js';
 import { bundledGraphviz } from './bundled-graphviz.js';
 
 const rankDirectory: Record<string, string> = { DOWN: 'TB', UP: 'BT', RIGHT: 'LR', LEFT: 'RL' };
@@ -63,6 +64,11 @@ export async function layoutMeasuredGraphviz(input: ElkNode): Promise<ElkNode> {
     padding[match[1] as keyof typeof padding] = Number(match[2]);
   }
   if (!children.length) return { ...input, width: padding.left + padding.right, height: padding.top + padding.bottom };
+  const footprints = new Map(children.map(node => {
+    const { left, right, top, bottom } = portOutsets(node);
+    return [node.id, { left, top, width: roundedExtent((node.width ?? 0) + left + right),
+      height: roundedExtent((node.height ?? 0) + top + bottom) }];
+  }));
   const graph: Graph = {
     directed: true,
     graphAttributes: {
@@ -72,9 +78,10 @@ export async function layoutMeasuredGraphviz(input: ElkNode): Promise<ElkNode> {
     },
     nodeAttributes: { shape: 'box', label: '', fixedsize: true, margin: 0 },
     edgeAttributes: { arrowhead: 'none' },
-    nodes: children.map(node => ({ name: node.id, attributes: {
-      width: roundedExtent(node.width) / pointsPerInch, height: roundedExtent(node.height) / pointsPerInch,
-    } })),
+    nodes: children.map(node => {
+      const { width, height } = footprints.get(node.id)!;
+      return { name: node.id, attributes: { width: width / pointsPerInch, height: height / pointsPerInch } };
+    }),
     edges: edges.map(edge => ({ tail: edge.sources[0]!, head: edge.targets[0]!, attributes: {
       id: edge.id, ...(edge.labels?.[0] && { label: captionBox(edge.labels[0].width, edge.labels[0].height) }),
     } })),
@@ -95,7 +102,8 @@ export async function layoutMeasuredGraphviz(input: ElkNode): Promise<ElkNode> {
       const position = positions.get(node.id);
       if (!position) throw new Error('Bundled Graphviz omitted a measured node.');
       const { x, y } = translate(point(position));
-      return { ...node, x: x - (node.width ?? 0) / 2, y: y - (node.height ?? 0) / 2 };
+      const footprint = footprints.get(node.id)!;
+      return { ...node, x: x - footprint.width / 2 + footprint.left, y: y - footprint.height / 2 + footprint.top };
     }),
     edges: edges.map(edge => {
       const placed = routes.get(edge.id);

@@ -54,8 +54,8 @@ node examples/check-graphviz.mjs
 
 Use `layoutOptions.engine` in a graph model or `.layoutEngine('graphviz')`
 on a graph builder. The default is `elk`. Graphviz uses the bundled Viz.js
-runtime for ordinary and contained sheets with unadorned endpoints.
-The ELK pass handles fixed ports. Both drawing styles measure the
+runtime for ordinary and contained sheets. Port captions reserve their
+measured size and connectors attach to the authored side or fixed row. Both drawing styles measure the
 same authored fields and retain the same semantic relationships.
 
 ```sh
@@ -74,3 +74,9 @@ node examples/graphviz-compound-warehouse.mjs > warehouse-scopes.svg
 ```
 
 [Runnable compound warehouse graph](../examples/graphviz-compound-warehouse.mjs)
+
+```sh
+node examples/graphviz-warehouse-ports.mjs > warehouse-ports.svg
+```
+
+[Runnable connector with measured ports](../examples/graphviz-warehouse-ports.mjs)

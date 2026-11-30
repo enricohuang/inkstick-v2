@@ -1,4 +1,5 @@
 import type { ElkExtendedEdge, ElkNode, ElkPoint } from 'elkjs/lib/elk-api.js';
+import { placeGraphvizPorts, portTip } from './graphviz-ports.js';
 import { layoutMeasuredGraphviz } from './graphviz-measured-layout.js';
 
 interface Scope {
@@ -40,15 +41,17 @@ export async function layoutGraphvizScopes(input: ElkNode): Promise<ElkNode> {
     for (const node of parent.node.children ?? []) scopes.push({ node, parent, requests: [] });
   }
   const byId = new Map(scopes.map(scope => [scope.node.id, scope]));
+  const portOwners = new Map(scopes.flatMap(scope => scope.node.ports?.map(port => [port.id, scope.node.id] as const) ?? []));
+  const ownerOf = (id: string) => portOwners.get(id) ?? id;
   const projected = new Map<string, { source: string; target: string }>();
   for (const edge of input.edges ?? []) {
-    const source = ancestry(byId.get(edge.sources[0]!)!);
-    const target = ancestry(byId.get(edge.targets[0]!)!);
+    const source = ancestry(byId.get(ownerOf(edge.sources[0]!))!);
+    const target = ancestry(byId.get(ownerOf(edge.targets[0]!))!);
     let index = 1;
     while (source[index] && source[index] === target[index]) index++;
     // Self-loops belong to the unit's own parent. For an edge between
     // ancestor and descendant there is no pair of siblings to rank.
-    if (edge.sources[0] === edge.targets[0]) index--;
+    if (source.at(-1) === target.at(-1)) index--;
     const from = source[index]?.node.id;
     const to = target[index]?.node.id;
     if (from === undefined || to === undefined) continue;
@@ -59,24 +62,26 @@ export async function layoutGraphvizScopes(input: ElkNode): Promise<ElkNode> {
   for (const { node, requests } of [...scopes].reverse()) {
     const children = node.children?.map(child => laid.get(child.id)!);
     if (!children?.length) {
-      laid.set(node.id, node);
+      laid.set(node.id, placeGraphvizPorts(node));
       continue;
     }
     const layout = await layoutMeasuredGraphviz({
       ...node, children, edges: requests,
       layoutOptions: { 'elk.direction': input.layoutOptions?.['elk.direction'] ?? 'DOWN', ...node.layoutOptions },
     });
-    laid.set(node.id, { ...layout, width: Math.max(layout.width ?? 0, node.width ?? 0),
-      height: Math.max(layout.height ?? 0, node.height ?? 0) });
+    laid.set(node.id, placeGraphvizPorts({ ...layout, width: Math.max(layout.width ?? 0, node.width ?? 0),
+      height: Math.max(layout.height ?? 0, node.height ?? 0) }));
   }
   const root = laid.get(input.id)!;
   const pending = [{ node: root, offset: { x: 0, y: 0 } }];
   const points = new Map<string, LocatedBox>();
+  const ports = new Map<string, ElkPoint>();
   const routes = new Map<string, { edge: ElkExtendedEdge; origin: ElkPoint }>();
   for (let cursor = 0; cursor < pending.length; cursor++) {
     const { node, offset } = pending[cursor]!;
     const origin = add(offset, { x: node.x ?? 0, y: node.y ?? 0 });
     points.set(node.id, { ...origin, width: node.width ?? 0, height: node.height ?? 0 });
+    for (const port of node.ports ?? []) ports.set(port.id, add(origin, portTip(port)));
     for (const edge of node.edges ?? []) routes.set(edge.id, { edge, origin });
     // Return only the original edges, all in the root coordinate frame.
     if (node !== root && node.children?.length) delete node.edges;
@@ -85,15 +90,19 @@ export async function layoutGraphvizScopes(input: ElkNode): Promise<ElkNode> {
   return {
     ...root,
     edges: input.edges?.map(edge => {
-      const source = points.get(edge.sources[0]!)!;
-      const target = points.get(edge.targets[0]!)!;
+      const from = edge.sources[0]!, to = edge.targets[0]!;
+      const fromOwner = ownerOf(from), toOwner = ownerOf(to);
+      const source = points.get(fromOwner)!;
+      const target = points.get(toOwner)!;
       const path = routes.get(edge.id);
       const section = path?.edge.sections?.[0];
       const endpoints = projected.get(edge.id);
       const tail = section && path ? add(section.startPoint, path.origin) : face(source, center(target));
       const head = section && path ? add(section.endPoint, path.origin) : face(target, center(source));
-      const startPoint = endpoints && endpoints.source !== edge.sources[0] ? face(source, tail) : tail;
-      const endPoint = endpoints && endpoints.target !== edge.targets[0] ? face(target, head) : head;
+      const reclip = (id: string, box: LocatedBox, point: ElkPoint, proxy?: string) =>
+        proxy && (id !== proxy || byId.get(id)!.node.ports?.length) ? face(box, point) : point;
+      const startPoint = ports.get(from) ?? reclip(fromOwner, source, tail, endpoints?.source);
+      const endPoint = ports.get(to) ?? reclip(toOwner, target, head, endpoints?.target);
       const bendPoints = [
         ...(startPoint === tail ? [] : [tail]),
         ...(section?.bendPoints?.map(point => add(point, path!.origin)) ?? []),
