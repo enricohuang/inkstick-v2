@@ -64,6 +64,7 @@ import { placeParallelGraphInk } from './parallel-arrow-layout.js';
 import { expandGraphEdgeLengths, graphRankPadding } from './graph-edge-lengths.js';
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
+import { projectStateHistory } from './state-history-view.js';
 import { placeStateRegions, type RegionSeparator } from './state-regions.js';
 import { drawStateStencil, fitStateStencilEnds, measureStateStencil } from './state-display-stencils.js';
 import { placeStateBoundaries, stateBoundaryDemand } from './state-boundaries.js';
@@ -150,7 +151,7 @@ export interface GraphLayout {
 }
 
 function graphRenderingView(diagram: GraphDiagram): GraphView {
-  return compactNamespaceView(graphNoteAttachmentView(projectGraphView(diagram)));
+  return projectStateHistory(compactNamespaceView(graphNoteAttachmentView(projectGraphView(diagram))));
 }
 
 export function layoutGraph(diagram: GraphDiagram, options: RenderOptions = {}): Promise<GraphLayout> {

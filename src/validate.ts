@@ -558,6 +558,16 @@ export function validateModel(input: unknown): ValidationResult {
     }
     const source = resolveEndpoint(edge.from, `${path}.from`);
     const target = resolveEndpoint(edge.to, `${path}.to`);
+    for (const [field, endpoint, owner] of [
+      ['sourceHistory', edge.from, source], ['targetHistory', edge.to, target],
+    ] as const) if (edge[field] !== undefined) {
+      const children = owner && regionChildren.get(owner.id);
+      if (diagram.type !== 'state' || edge.kind !== 'transition' || owner?.kind !== 'state' || endpoint !== owner.id ||
+          !children || children.length < 2 || children.some(child => child.kind !== 'region')) {
+        add('state-history-selector', path + '.' + field, 'A composite History selector requires a transition endpoint naming an orthogonal State.',
+          'Use an owned history/deep-history vertex for a specific Region or sequential composite.');
+      }
+    }
     if (edge.kind !== 'annotation' && (source?.attachment || target?.attachment))
       add('note-attachment-flow', path, 'A positioned note can only participate in an annotation connection.',
         'Connect workflow or relationship ends to their declared elements.');

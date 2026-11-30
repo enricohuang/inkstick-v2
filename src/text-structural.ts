@@ -2897,7 +2897,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
   // Resolve a sequential scope against its finished declarations.
   // Named and anonymous History use the same vertex in that scope
-  // (PlantUML State “History” and UML 2.5.1 §14.2.3.5).
+  // (PlantUML State “History” and UML 2.5.1 §14.2.3.4.4).
   // https://plantuml.com/state-diagram
   // https://www.omg.org/spec/UML/2.5.1/PDF
   for (const { edge, end, history, at } of qualifiedHistories) {

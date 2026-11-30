@@ -1407,6 +1407,20 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "sourceHistory": {
+                "type": "string",
+                "enum": [
+                  "shallow",
+                  "deep"
+                ]
+              },
+              "targetHistory": {
+                "type": "string",
+                "enum": [
+                  "shallow",
+                  "deep"
+                ]
+              },
               "implementationBinding": {
                 "type": "object",
                 "properties": {

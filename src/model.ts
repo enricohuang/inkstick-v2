@@ -293,6 +293,9 @@ export const EdgeSchema = z.strictObject({
   sequence: text.optional(),
   trigger: text.optional(),
   effect: text.optional(),
+  /** Orthogonal History selection keeps the canonical State endpoint. */
+  sourceHistory: z.enum(['shallow', 'deep']).optional(),
+  targetHistory: z.enum(['shallow', 'deep']).optional(),
   implementationBinding: z.strictObject({
     kind: z.enum(['deployment', 'implementation', 'residence']),
     visibility: VisibilitySchema.optional(),

@@ -1,0 +1,16 @@
+{
+  "type": "state",
+  "nodes": [
+    { "id": "Paused", "kind": "state" },
+    { "id": "Preparing", "kind": "state", "regionLayout": "side-by-side" },
+    { "id": "Packing", "kind": "region", "parent": "Preparing" },
+    { "id": "Collect", "kind": "state", "parent": "Packing" },
+    { "id": "Labeling", "kind": "region", "parent": "Preparing" },
+    { "id": "Print", "kind": "state", "parent": "Labeling" }
+  ],
+  "edges": [
+    { "id": "Resume", "from": "Paused", "to": "Preparing", "kind": "transition", "trigger": "resume", "targetHistory": "deep" },
+    { "id": "Review", "from": "Paused", "to": "Preparing", "kind": "transition", "trigger": "review", "targetHistory": "shallow" },
+    { "id": "Suspend", "from": "Preparing", "to": "Paused", "kind": "transition", "trigger": "suspend", "sourceHistory": "deep" }
+  ]
+}

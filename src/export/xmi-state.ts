@@ -84,7 +84,16 @@ export function serializeStateXmi(context: StateContext): Carrier {
       diagnose('xmi-state-behavior', path(node), 'Displayed state behavior/constraints remain opaque authoring data.',
         'Entry/exit/do prose and internal-transition captions do not declare typed Actions, Behaviors or internal Transitions.');
   }
+  // UML 2.5.1 §14.2.3.4.4 defines History for a Region. Keep the
+  // composite selector in the authoring payload and retain the State
+  // identity in the typed Transition.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
   for (const { edge, index } of transitions) {
+    for (const field of ['sourceHistory', 'targetHistory'] as const) if (edge[field]) {
+      diagnose('xmi-state-composite-history', `edges.${index}.${field}`,
+        'A composite History selector stays passive; this carrier transition uses its State identity.',
+        'Resolve a Region-owned history vertex for a typed UML History target. The selector is retained in Inkstick annotations.');
+    }
     if (!vertexIds.has(edge.from) || !vertexIds.has(edge.to)) {
       const regionEnd = (['from', 'to'] as const).find(end => plan.nodes.get(edge[end])?.kind === 'region');
       if (nativeLegacy && !legacy && regionEnd)

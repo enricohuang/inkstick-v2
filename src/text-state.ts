@@ -119,7 +119,7 @@ const historyScope = (node: DiagramNode): string => JSON.stringify([node.parent,
 
 /** PlantUML State, “History [[H], [H*]]” uses one anonymous symbol
  * of each depth in a scope. Match a distinct explicitly named symbol in
- * that scope after declarations finish. UML 2.5.1 §§14.2.3.5 and
+ * that scope after declarations finish. UML 2.5.1 §§14.2.3.4.4 and
  * 14.2.4.6 describe shallow and deep History pseudostates.
  * https://plantuml.com/state-diagram
  * https://www.omg.org/spec/UML/2.5.1/PDF */

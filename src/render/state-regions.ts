@@ -54,24 +54,36 @@ export async function placeStateRegions(
     const columns = item && boundaryColumns.get(item.node.id);
     if (columns) box.height = Math.max(box.height, header + columns.height + 48);
     if (!children.length) return box;
-    if (item?.node.regionLayout) {
+    const arrangement = item?.node.regionLayout;
+    const regions = arrangement === undefined ? [] : children.filter(child => child.measurement?.node.kind === 'region');
+    if (arrangement !== undefined && regions.length > 0) {
       // UML 2.5.1 §14.2.4.3 shows Regions as adjoining compartments.
-      // Size them from their contents and share the perpendicular extent.
-      const stacked = item.node.regionLayout === 'stacked';
-      const naturalWidth = stacked ? Math.max(...children.map(child => child.width))
-        : children.reduce((sum, child) => sum + child.width, 0);
-      box.width = Math.max(box.width, naturalWidth);
-      const extraWidth = (box.width - naturalWidth) / children.length;
-      box.height = Math.max(box.height, header + (stacked
-        ? children.reduce((sum, child) => sum + child.height, 0) : Math.max(...children.map(child => child.height))));
+      // The render-only History symbols sit together above those bands.
+      const history = children.filter(child => child.measurement?.node.kind !== 'region');
+      const gutter = history.length ? Math.max(...history.map(child => child.height)) + 32 : 0;
+      const gutterWidth = history.length ? history.reduce((sum, child) => sum + child.width + 24, 24) : 0;
+      const bandTop = header + gutter;
+      let historyX = 24;
+      for (const child of history) {
+        child.x = historyX;
+        child.y = header + (gutter - child.height) / 2;
+        historyX += child.width + 24;
+      }
+      const stacked = arrangement === 'stacked';
+      const naturalWidth = stacked ? Math.max(...regions.map(child => child.width))
+        : regions.reduce((sum, child) => sum + child.width, 0);
+      box.width = Math.max(box.width, naturalWidth, gutterWidth);
+      const extraWidth = (box.width - naturalWidth) / regions.length;
+      box.height = Math.max(box.height, bandTop + (stacked
+        ? regions.reduce((sum, child) => sum + child.height, 0) : Math.max(...regions.map(child => child.height))));
       let advance = 0;
-      for (const child of children) {
+      for (const child of regions) {
         child.x = stacked ? 0 : advance;
-        child.y = header + (stacked ? advance : 0);
+        child.y = bandTop + (stacked ? advance : 0);
         if (stacked) child.width = box.width;
         else {
           child.width += extraWidth;
-          child.height = box.height - header;
+          child.height = box.height - bandTop;
         }
         advance += stacked ? child.height : child.width;
       }
@@ -169,14 +181,15 @@ export async function placeStateRegions(
     const arrangement = measurement?.node.regionLayout;
     if (arrangement) {
       const stacked = arrangement === 'stacked';
-      box.children.slice(1).forEach((child, index) => separators.push({
-        state: measurement!.node.id, before: box.children[index]!.measurement!.node.id,
+      const regions = box.children.filter(child => child.measurement?.node.kind === 'region');
+      regions.slice(1).forEach((child, index) => separators.push({
+        state: measurement!.node.id, before: regions[index]!.measurement!.node.id,
         after: child.measurement!.node.id, orientation: stacked ? 'horizontal' : 'vertical',
         points: stacked ? [{ x, y: y + child.y }, { x: x + box.width, y: y + child.y }]
           : [{ x: x + child.x, y: y + child.y }, { x: x + child.x, y: y + box.height }],
       }));
     }
-    for (const child of box.children) visit(child, { x, y }, depth + 1, arrangement !== undefined);
+    for (const child of box.children) visit(child, { x, y }, depth + 1, arrangement !== undefined && child.measurement?.node.kind === 'region');
   };
   visit(root, { x: 0, y: 0 }, -1);
   const nodes = measurements.map(item => placed.get(item.node.id)!);

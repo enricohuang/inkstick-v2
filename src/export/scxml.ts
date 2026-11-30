@@ -57,6 +57,7 @@ function describeTransition(edge: DiagramEdge) {
   return {
     id: edge.id, from: edge.from, to: edge.to, kind: edge.kind, label: edge.label,
     trigger: edge.trigger, guard: edge.guard, effect: edge.effect,
+    sourceHistory: edge.sourceHistory, targetHistory: edge.targetHistory,
   };
 }
 
@@ -138,9 +139,19 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
       'Use profile statechart for a verified event-only structural mapping. Opaque captions and special vertices remain annotated.');
 
   const transitions: TransitionRow[] = [];
+  const historyDiagnostics: Diagnostic[] = [];
   for (const [index, edge] of diagram.edges.entries()) {
     if (edge.kind !== 'transition') continue;
     transitions.push({ edge, index });
+    // SCXML 1.0 §3.10.2 requires an explicit default configuration.
+    // Inkstick's diagram profile records an unresolved selector as data.
+    // https://www.w3.org/TR/2015/REC-scxml-20150901/
+    for (const field of ['sourceHistory', 'targetHistory'] as const) if (edge[field]) {
+      historyDiagnostics.push(makeDiagnostic('scxml-composite-history', 'edges.' + index + '.' + field,
+        'This composite History selector has no resolved Region restoration configuration.',
+        'Use owned Region history vertices and explicit defaults for executable export. The diagram profile retains the selector as passive data.',
+        statechart ? 'error' : 'warning'));
+    }
     const rows = outgoing.get(edge.from) ?? [];
     outgoing.set(edge.from, rows);
     rows.push({ edge, index });
@@ -153,9 +164,9 @@ export function exportScxml(input: unknown, options: ScxmlOptions = {}): ScxmlRe
   }
 
   if (statechart) {
-    const errors = inspectStatechart({ vertices, transitions, outgoing, children, parent, path, parallel });
+    const errors = [...historyDiagnostics, ...inspectStatechart({ vertices, transitions, outgoing, children, parent, path, parallel })];
     if (errors.length) throw new DiagramError(combined(errors));
-  }
+  } else warnings.push(...historyDiagnostics);
 
   const initialFor = (owner: StateOwner) => {
     const initial = initials.get(owner);
