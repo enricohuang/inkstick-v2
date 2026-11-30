@@ -127,3 +127,18 @@ sharing a multiline decision with PlantUML 1.2026.8, write a literal
 
 Run `npm run examples -- source-legacy-quoted-bodies`.
 [Bilingual handoff captions](../examples/source-legacy-quoted-bodies.ink) · [PlantUML legacy Activity long action description](https://plantuml.com/activity-diagram-legacy#210baebc58d1cd3b)
+
+## Arrow styles
+
+Write a bracketed style before the arrow head, as in
+`-[#LightBlue,dashed]->[seal intact]`. Brackets after the head
+hold the transition caption. Use CSS color names and hex, a line
+option such as `dotted` or `plain`, an integer `thickness=3`,
+or `hidden`. A dot in the shaft supplies the default dotted pen.
+
+Use `norank` to give layout permission to place the endpoints
+independently. Written directions set placement while preserving
+the semantic sender and receiver. Use one style block per arrow.
+
+Run `npm run examples -- source-legacy-arrow-styles`.
+[Styled dispatch transitions](../examples/source-legacy-arrow-styles.ink) · [PlantUML arrow labels](https://plantuml.com/activity-diagram-legacy#f04310689c151364) · [Bracketed arrow styles](https://plantuml.com/deployment-diagram) · [Layout options](https://plantuml.com/layout-engines)

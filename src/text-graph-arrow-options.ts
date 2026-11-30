@@ -14,19 +14,25 @@ const lineStyles: Readonly<Record<string, ArrowPaint['line']>> = {
  * PlantUML Deployment “Bracketed arrow style” documents mixed layers.
  * https://plantuml.com/class-diagram
  * https://plantuml.com/deployment-diagram */
-export function readGraphArrowOptions(arrow: string, description: boolean):
+export function readGraphArrowOptions(arrow: string, dialect: 'graph' | 'description' | 'classic-activity'):
   { shape: string; paint: ArrowPaint; offsets: Partial<Record<keyof ArrowPaint, number>>; rankOffset?: number; nodeOffset?: number } | ArrowOptionIssue | undefined {
   const opening = arrow.indexOf('[');
   if (opening < 0) return;
   const close = arrow.indexOf(']', opening + 1);
+  const legacy = dialect === 'classic-activity';
   const body = arrow.slice(opening + 1, close);
   const layer = body.indexOf(';');
   const layered = layer !== -1;
-  if (layered && !description) return { code: 'text-unsupported', offset: opening + 1 + layer,
-    message: 'Semicolon arrow expressions are outside this structural source dialect.',
+  if (layered && dialect !== 'description') return { code: 'text-unsupported', offset: opening + 1 + (legacy ? 0 : layer),
+    message: legacy ? 'Classic Activity arrow options describe one shaft.'
+      : 'Semicolon arrow expressions are outside this structural source dialect.',
     hint: 'Native class/object/state source rejects this form. Use one color, or JSON/builders with style.parallel.' };
   const paint: ArrowPaint = {};
   const offsets: Partial<Record<keyof ArrowPaint, number>> = {};
+  const duplicate = (field: keyof ArrowPaint, offset: number): ArrowOptionIssue | undefined =>
+    legacy && offsets[field] !== undefined ? { code: 'text-syntax', offset,
+      message: 'The classic arrow has more than one ' + field + ' option.',
+      hint: 'Specify each pen property once in the arrow options.' } : undefined;
   let cursor = opening + 1;
   let rankOffset: number | undefined;
   let nodeOffset: number | undefined;
@@ -40,7 +46,7 @@ export function readGraphArrowOptions(arrow: string, description: boolean):
     const token = raw.trim();
     const offset = cursor + raw.length - raw.trimStart().length;
     cursor += raw.length + 1;
-    if ((layered || positionalOptions) && !token) return { code: 'text-syntax', offset,
+    if ((legacy || layered || positionalOptions) && !token) return { code: 'text-syntax', offset,
       message: 'Arrow style options cannot be empty.', hint: 'Use a color, line style, hidden or thickness=N.' };
     // PlantUML Layout Engines and Options, “norank”, controls placement.
     // Keep the final option's location and the independent shaft paint.
@@ -62,23 +68,31 @@ export function readGraphArrowOptions(arrow: string, description: boolean):
       return { code: 'text-syntax', offset, message: 'The inline caption option is node.',
         hint: 'Omit it to use the sheet setting, or set stateDiagramEdgeLabelStyle none for adjacent captions.' };
     } else if (Object.hasOwn(lineStyles, token)) {
+      const conflict = duplicate('line', offset);
+      if (conflict) return conflict;
       paint.line = lineStyles[token]!;
       offsets.line = offset;
     } else if (token === 'hidden') {
+      const conflict = duplicate('hidden', offset);
+      if (conflict) return conflict;
       paint.hidden = true;
       offsets.hidden = offset;
-    } else if (token.startsWith('thickness=')) {
-      const value = token.slice('thickness='.length);
+    } else if (token.startsWith(legacy ? 'thickness' : 'thickness=')) {
+      const conflict = duplicate('width', offset);
+      if (conflict) return conflict;
+      const value = legacy ? /^thickness\s*=\s*(\d+)$/.exec(token)?.[1] : token.slice('thickness='.length);
       const width = Number(value);
-      if (!/^\d+$/.test(value) || width === 0 || !Number.isFinite(width)) return { code: 'text-syntax', offset,
+      if (!value || !/^\d+$/.test(value) || width === 0 || (legacy ? !Number.isSafeInteger(width) : !Number.isFinite(width))) return { code: 'text-syntax', offset,
         message: 'Arrow thickness must be a positive integer.',
         hint: 'Write thickness=2; fractional widths are available through JSON/builders.' };
       paint.width = width;
       offsets.width = offset;
     } else if (token.startsWith('#')) {
+      const conflict = duplicate('color', offset);
+      if (conflict) return conflict;
       if (layered && paint.color !== undefined) continue;
       const known = colorHex(token);
-      if (!/^#[a-z0-9]+$/i.test(token) || (layered && known === undefined)) return { code: 'text-syntax', offset,
+      if (!/^#[a-z0-9]+$/i.test(token) || ((legacy || layered) && known === undefined)) return { code: 'text-syntax', offset,
         message: 'Unknown arrow color ' + JSON.stringify(token) + '.', hint: 'Use a CSS color name or an RGB/RGBA hex literal.' };
       paint.color = known ?? '#ffffff';
       offsets.color = offset;

@@ -2571,7 +2571,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const leftName = leftHistory?.owner ?? fields.left!;
       const stateEnds = type === 'state' ? stateTransitionAdornments(fields.arrow!) : undefined;
       const rawArrow = stateEnds?.arrow ?? fields.arrow!;
-      const arrowOptions = readGraphArrowOptions(rawArrow, descriptionReader);
+      const arrowOptions = readGraphArrowOptions(rawArrow, descriptionReader ? 'description' : 'graph');
       const firstArrowColumn = location.column + columns.arrow![0];
       const shaftColumn = firstArrowColumn + (stateEnds?.shaftOffset ?? 0);
       if (arrowOptions && 'code' in arrowOptions) return fail(arrowOptions.message, arrowOptions.hint, {

@@ -6,7 +6,8 @@ import { TextDocumentAnnotations } from './text-document-annotations.js';
 import { isExportSizingDirective, TextExportSizing } from './text-export-size.js';
 import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { isPageStyleDirective, TextPageStyles } from './text-page-style.js';
-import { structuralArrowWithDirection } from './text-qualified-association.js';
+import { readGraphArrowOptions } from './text-graph-arrow-options.js';
+import { compactDirection } from './text-qualified-association.js';
 import { lateralHint } from './text-sheet-direction.js';
 import type { SourceMap, TextCompilation } from './text-source.js';
 import { isUmlEditionDeclaration, readUmlEditionDeclaration } from './text-uml-edition.js';
@@ -15,6 +16,7 @@ import { classicWorkflowNoteWord, readClassicWorkflowNote, workflowNoteCloser } 
 type WorkflowNode = GraphInput['nodes'][number];
 type Family = 'activity' | 'flowchart';
 interface Slice { text: string; offset: number }
+interface ArrowToken extends Slice { issue?: { offset: number; unclosed: boolean } }
 type Locate = (offset: number) => SourceLocation;
 interface Endpoint extends Slice {
   label: string;
@@ -37,7 +39,8 @@ const partitionStart = /^partition(?=\s|$)/i;
 const explicitFamily = /^diagram\s+(activity|flowchart)$/i;
 const sheetDirection = /^(left to right|top to bottom) direction$/i;
 const header = /^@(?:start|end)uml$/i;
-const simpleArrow = /^-+(?:[a-z]+-+)?>/i;
+const shaftLetters = /^[a-z.-]*/i;
+const completeShaft = /^([-.]+)([a-z]+)?[-.]*>$/i;
 const quotedEndpoint = /^("(?:[^"\\]|\\.)*")(?:\s+as\s+(.+))?$/diu;
 const bareEndpoint = /^[\p{L}\p{N}_][\p{L}\p{N}_ .,'\t-]*$/u;
 const classicName = /^[\p{L}\p{N}][\p{L}\p{N}_.]*$/u;
@@ -156,16 +159,28 @@ function namedBranch(value: string, arrow?: Slice) {
  * belong to the caption.
  * https://plantuml.com/activity-diagram-legacy#caf5d1bdc45131ae
  * https://plantuml.com/activity-diagram-legacy#f04310689c151364 */
-function arrowAt(value: string): Slice | undefined {
+function arrowAt(value: string): ArrowToken | undefined {
+  const syntax = maskDisplayPunctuation(value);
   let quoted = false;
   for (let offset = 0; offset < value.length; offset++) {
-    if (quoted && value[offset] === '\\') {
+    const char = syntax[offset];
+    if (quoted && char === '\\') {
       offset++;
-    } else if (value[offset] === '"') {
+    } else if (char === '"') {
       quoted = !quoted;
-    } else if (!quoted && value[offset] === '-') {
-      const text = simpleArrow.exec(value.slice(offset))?.[0];
-      if (text) return { text, offset };
+    } else if (!quoted && (char === '-' || char === '.')) {
+      // Dots inside an unquoted sender participate in its literal name.
+      if (char === '.' && /[\p{L}\p{N}_.]/u.test(syntax[offset - 1] ?? '') && syntax[offset + 1] !== '>') continue;
+      let end = offset + shaftLetters.exec(syntax.slice(offset))![0].length;
+      let styled = false;
+      while (syntax[end] === '[') {
+        const close = syntax.indexOf(']', end + 1);
+        if (styled || close === -1) return { text: value.slice(offset), offset, issue: { offset: end, unclosed: close === -1 } };
+        styled = true;
+        end = close + 1 + shaftLetters.exec(syntax.slice(close + 1))![0].length;
+      }
+      if (syntax[end] === '>') return { text: value.slice(offset, end + 1), offset };
+      offset = end - 1;
     }
   }
 }
@@ -405,7 +420,10 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     const path = `edges.${edges.length}`;
     sourceMap[path] = locate(offset);
     if (display) mapInlineDisplayOrigins(sourceMap, path + '.label', display, row => locate(row.column));
-    edges.push({ from, to, kind: 'control-flow', ...(display && { label: display.text }) });
+    const edge: NonNullable<GraphInput['edges']>[number] =
+      { from, to, kind: 'control-flow', ...(display && { label: display.text }) };
+    edges.push(edge);
+    return edge;
   }
 
   for (let index = 0; index < lines.length; index++) {
@@ -602,6 +620,16 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
 
     if (!arrow) return fail(locate(value.startsWith('"') ? value.length : 0),
       'A classic Activity action needs a transition.', 'Write (*) --> "Action" or connect a named endpoint.');
+    if (arrow.issue) return fail(locate(arrow.issue.offset),
+      arrow.issue.unclosed ? 'Unclosed classic arrow style.' : 'A classic arrow has one style block.',
+      'Use one [#color,dashed] style block before the arrow head.');
+    const options = readGraphArrowOptions(arrow.text, 'classic-activity');
+    if (options && 'code' in options) return fail(locate(arrow.offset + options.offset), options.message, options.hint, options.code);
+    const shape = options?.shape ?? arrow.text;
+    const shaft = completeShaft.exec(shape);
+    const namedDirection = shaft?.[2] && compactDirection(shaft[2]);
+    if (!shaft || (shaft[2] && !namedDirection)) return fail(locate(arrow.offset),
+      'Invalid classic Activity arrow.', 'Use left, right, up or down in the shaft.');
     const left = slice(value, 0, arrow.offset);
     const receiver = arrowReceiver(value, arrow.offset + arrow.text.length);
     const malformedBar = [left, receiver.target].find(token => token.text.startsWith('==') && !synchronization.test(token.text));
@@ -619,19 +647,40 @@ export function compileLegacyWorkflow(lines: readonly string[], type: Family): T
     if (incompleteName !== undefined) return fail(locate(incompleteName), 'Malformed classic endpoint name.',
       'Use letters, numbers, underscores and dots in a name. Put descriptive captions in quotes.');
     if (!source && !current) return fail(locate(receiver.target.offset), 'A leading arrow has no previous endpoint.', 'Start the workflow with (*) --> "Action".');
-    const parsedArrow = structuralArrowWithDirection(arrow.text);
-    if (parsedArrow.issue) return fail(locate(arrow.offset + parsedArrow.issue.offset),
-      'Unknown Activity arrow direction.', 'Use left, right, up or down in the shaft.');
     const from = source ? identify(source, 'source', locate) : current!;
     const to = identify(target, 'target', locate);
-    // PlantUML legacy Activity “Changing arrow direction”. Relative
-    // placement is resolved after the sheet direction. The transition
-    // continues to connect the written sender and receiver.
+    // PlantUML's classic Activity “Changing arrow direction” changes
+    // placement after the sheet direction resolves. A dot paints a
+    // dotted shaft unless an explicit pen option overrides its line.
+    // Brackets before the head belong to the shaft. Caption brackets
+    // after the head label the existing directed transition.
     // https://plantuml.com/activity-diagram-legacy#4c639519b740f443
-    const requested = parsedArrow.placement ?? (arrow.text === '->' ? 'right' : undefined);
-    if (requested) requestedDirections.set(edges.length,
-      { direction: requested, at: locate(arrow.offset + (parsedArrow.directionOffset ?? 0)) });
-    link(from, to, arrow.offset, locate, receiver.label);
+    // https://plantuml.com/activity-diagram-legacy#f04310689c151364
+    const requested = namedDirection || (shape.length === 2 ? 'right' : undefined);
+    const edgeIndex = edges.length;
+    const path = `edges.${edgeIndex}`;
+    if (requested) {
+      const shapeOffset = shaft[1]!.length;
+      const opening = arrow.text.indexOf('[');
+      const optionsWidth = options && opening < shapeOffset ? arrow.text.indexOf(']', opening) - opening + 1 : 0;
+      requestedDirections.set(edgeIndex, { direction: requested, at: locate(arrow.offset + (namedDirection ? shapeOffset + optionsWidth : 0)) });
+    }
+    const edge = link(from, to, arrow.offset, locate, receiver.label);
+    if (options || shape.includes('.')) {
+      edge.style = { ...(shape.includes('.') && { line: 'dotted' }), ...options?.paint };
+      for (const [field, offset] of Object.entries(options?.offsets ?? {}))
+        sourceMap[path + '.style.' + field] = locate(arrow.offset + offset);
+    }
+    if (options?.rankOffset !== undefined) {
+      edge.rankConstraint = false;
+      sourceMap[path + '.rankConstraint'] = locate(arrow.offset + options.rankOffset);
+    }
+    if (options?.nodeOffset !== undefined) diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'text-label-placement-noop', path: '$',
+      location: locate(arrow.offset + options.nodeOffset),
+      message: 'Inline node captions have no effect in classic Activity source.',
+      hint: 'Use State source or canonical labelPlacement for a caption waypoint.',
+    }, lines));
     current = to;
     if (target.branch) branches.push({ id: to, at: locate(target.offset) });
   }

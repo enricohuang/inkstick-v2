@@ -13,6 +13,7 @@ const directions = new Map<string, Direction>([
   ['up', 'up'], ['u', 'up'], ['down', 'down'], ['do', 'down'], ['d', 'down'],
 ]);
 export const compactDirectionPrefix = [...directions.keys()].sort((left, right) => right.length - left.length).join('|');
+export const compactDirection = (word: string): Direction | undefined => directions.get(word.toLowerCase());
 const opposite: Record<Direction, Direction> = { left: 'right', right: 'left', up: 'down', down: 'up' };
 
 /** PlantUML Class “Changing arrows orientation” and State “Arrow direction”
@@ -25,7 +26,7 @@ export function structuralArrowWithDirection(arrow: string, terminalDirection?: 
   const embedded = terminalDirection ? undefined : /(?<=[-.])[a-z]+(?=[-.])/i.exec(arrow);
   const word = terminalDirection ?? embedded?.[0];
   const offset = terminalDirection ? arrow.length : embedded?.index;
-  const direction = word ? directions.get(word.toLowerCase()) : undefined;
+  const direction = word ? compactDirection(word) : undefined;
   if (word && offset !== undefined && !direction) return { issue: { offset, token: word } };
   const shape = embedded ? arrow.slice(0, embedded.index) + arrow.slice(embedded.index + embedded[0].length) : arrow;
   const relation = classRelationship(shape);
