@@ -39,6 +39,8 @@ import { decodePlantUmlSource, encodePlantUmlSource, plantUmlSourceEncodings, ty
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
 
 import { createFileIncludeResolver } from './preprocess/files.js';
+import { createFileImageResolver, createWebImageResolver } from './image-resolvers.js';
+import type { AsyncAuthoringOptions } from './image-resources.js';
 import { createWebIncludeResolver } from './preprocess/web.js';
 import { createFileLibraryResolver, createWebLibraryResolver } from './preprocess/library-resolvers.js';
 import { preprocessTextAsync, includeBehaviors, type AsyncPreprocessOptions, type IncludeSource } from './preprocess/index.js';
@@ -518,6 +520,11 @@ async function main(): Promise<void> {
       })) }),
     };
   };
+  const authoringOptions = async (file: string): Promise<AsyncAuthoringOptions> => {
+    const local = createFileImageResolver({ paths: values['include-path'] });
+    const web = createWebImageResolver();
+    return { ...await sourceOptions(file), image: request => local(request) ?? web(request) };
+  };
   if (command === 'preprocess') {
     const allowed = ['json', 'output', 'overwrite', 'include-path', 'include-behavior', 'config', 'font', 'define', 'verbose', ...runtimeFlags];
     if (!input || positionals.length !== 2 ||
@@ -840,8 +847,11 @@ async function main(): Promise<void> {
   const requestedPacket = Boolean(values['document-set'] || values.document !== undefined ||
     values['output-dir'] !== undefined || isDocumentSetInput(source));
   const requestedCollection = requestedPacket || selected;
-  const automatic = typeof source === 'string' && (overrideAppearance || localPreprocess || usesPreprocessor(source))
-    ? await validateAutomaticTextAsync(source, await sourceOptions(input), requestedPacket,
+  // Plain compact input may refer to a local image without any
+  // preprocessing directive. Use the same capture path as includes.
+  const automatic = typeof source === 'string' &&
+    (overrideAppearance || localPreprocess || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
+    ? await validateAutomaticTextAsync(source, await authoringOptions(input), requestedPacket,
       overrideAppearance && (diagram => applyAppearance(diagram, overrideAppearance)))
     : undefined;
   writeSourceLogs(automatic?.logs, values.verbose ?? false);

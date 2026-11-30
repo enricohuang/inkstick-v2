@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { parseText, render, rendererNames, svgToPng } from '@inkstick/core';
+import { fileURLToPath } from 'node:url';
+import { createFileImageResolver, parseText, render, rendererNames, svgToPng } from '@inkstick/core';
 import {
   registeredClassExample, registeredClassifierExample, registeredClassifierSourceExample, registeredClassifierStyleExample,
   registeredDocumentExample, registeredInlineExample, registeredPortExample, registeredQualifierExample, registeredRelationshipExample,
@@ -177,6 +178,10 @@ const exampleEntries = [
   ['source-bitmap-sprites', 'source-bitmap-sprites.ink'],
   ['source-svg-sprites', 'source-svg-sprites.ink'],
   ['inline-image-captions', 'inline-image-captions.json'],
+  ['source-inline-images', async () => {
+    const file = new URL('../examples/source-inline-images.ink', import.meta.url);
+    return parseText(await readFile(file, 'utf8'), { sourceName: fileURLToPath(file), image: createFileImageResolver() });
+  }],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],

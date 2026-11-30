@@ -189,6 +189,19 @@ logs.
 Run `node examples/async-image-authoring.mjs`.
 [Compile an image across an asynchronous include](../examples/async-image-authoring.mjs)
 
+The CLI captures image references when compiling, validating or rendering
+compact source. Local paths resolve relative to the physical source file,
+with `--include-path` as fallback. A relative image in an HTTP(S) include
+resolves against that include's URL. You can save the compiled JSON and
+use it to render the same images offline.
+
+```sh
+inkstick compile examples/source-inline-images.ink -o dispatch.json
+inkstick render dispatch.json -o dispatch.svg
+```
+
+[Compact source with a local image](../examples/source-inline-images.ink)
+
 ## Render marked captions
 
 ```sh
