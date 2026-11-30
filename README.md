@@ -349,6 +349,9 @@ The sprite SDK follows PlantUML's public monochrome bitmap, packed
 encoding, and display reference formats.
 [PlantUML Sprites](https://plantuml.com/sprite) · [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951)
 
+The source decoder uses explicit character-set labels and UTF-16 byte order.
+[WHATWG Encoding](https://encoding.spec.whatwg.org/) · [RFC 2781 §4.3](https://www.rfc-editor.org/rfc/rfc2781.html#section-4.3)
+
 The Open Iconic catalog preserves Waybury's MIT-licensed SVG artwork.
 [Open Iconic](https://github.com/iconic/open-iconic) · [Open Iconic notice](THIRD_PARTY_NOTICES.md#open-iconic)
 

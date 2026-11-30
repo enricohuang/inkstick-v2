@@ -136,6 +136,21 @@ search and normalize captions before parsing diagrams.
 Use the [source escapes](display-controls.md) to write literal variable
 spellings and split authored rows into independent diagram statements.
 
+## Decode source bytes in the SDK
+
+Pass byte arrays through `createSourceDecoder(charset)` before compiling
+source text. The decoder accepts UTF-8, US-ASCII, ISO-8859-1, UTF-16 and
+standard labels available through the runtime's `TextDecoder`. Unqualified
+UTF-16 uses the byte order mark and defaults to big endian. Invalid bytes
+raise `SourceDecodingError` with a `source-encoding` diagnostic using the
+source ID passed to the decoder.
+
+```sh
+node examples/source-byte-decoding.mjs
+```
+
+[Runnable Latin-1 example](../examples/source-byte-decoding.mjs)
+
 ## Use HTTP modules in the SDK
 
 Use `createWebIncludeResolver()` as the `include` option to
