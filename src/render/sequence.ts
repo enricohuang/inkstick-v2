@@ -29,7 +29,7 @@ import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { mergeStyles } from '../style-merge.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
 import { formatStereotypeLabel } from '../stereotypes.js';
-import { drawSequenceBoxes, measureSequenceBoxes, sequenceBoxScopes, sizeSequenceBoxes, type SequenceParticipantBox } from './sequence-boxes.js';
+import { drawSequenceBoxes, measureSequenceBoxes, sequenceBoxPaintExtent, sequenceBoxScopes, sizeSequenceBoxes, type SequenceParticipantBox } from './sequence-boxes.js';
 
 type Fragment = Extract<SequenceEvent, { type: 'fragment' }>;
 export interface SequencePageBoundary { y: number; title?: string }
@@ -1122,7 +1122,8 @@ export function renderSequence(diagram: SequenceDiagram, options: RenderOptions 
 
 export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceLayout, options: RenderOptions = {}) {
   const backend = getDiagramRenderingBackend(diagram, options);
-  const document = documentLayout(diagram, layout, backend.text);
+  const paintSize = layout.boxes ? sequenceBoxPaintExtent(layout.boxes, layout, backend.strokeWidth) : layout;
+  const document = documentLayout(diagram, paintSize, backend.text);
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background, diagram.linkOptions);
   paintSequence(diagram, layout, document, canvas, backend.text, backend.id);
   const { width, height } = document;

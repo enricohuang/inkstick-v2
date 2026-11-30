@@ -1,5 +1,7 @@
 import type { SequenceDiagram, Style } from '../model.js';
 import type { DrawingSurface } from './canvas.js';
+import { shadowDistance, type ShadowSilhouette } from './compact-shadow.js';
+import { boxCorners, cornerBoxPath, type BoxCorners } from './corners.js';
 import { measureSequenceCaption } from './sequence-caption.js';
 import type { SequenceLayout } from './sequence.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
@@ -82,12 +84,40 @@ export function sizeSequenceBoxes(boxes: readonly SequenceParticipantBox[], life
   });
 }
 
+/** SVG 2 §§13.4–13.5 define fill and stroke independently. A
+ * participant box casts only its outline. The box remains a passive
+ * background, and its offset leaves the lifelines and captions in place.
+ * https://www.w3.org/TR/SVG2/painting.html */
+function boxShadow(box: SequenceParticipantBox, corners: BoxCorners): ShadowSilhouette | undefined {
+  const distance = shadowDistance(box.style, box);
+  if (!distance || box.style?.width === 0) return;
+  return { box, distance, fill: false, strokeWidth: box.style?.width, radius: 0,
+    ...(corners.radius || corners.cut ? { outline: cornerBoxPath(box, corners) } : {}) };
+}
+
+export function sequenceBoxPaintExtent(boxes: readonly SequenceParticipantBox[],
+  size: { width: number; height: number }, strokeWidth: number): { width: number; height: number } {
+  let { width, height } = size;
+  for (const box of boxes) {
+    const shadow = boxShadow(box, boxCorners(box, box.style));
+    if (!shadow) continue;
+    const padding = (shadow.strokeWidth ?? strokeWidth) / 2 + 2;
+    width = Math.max(width, Math.ceil(box.x + box.width + shadow.distance + padding));
+    height = Math.max(height, Math.ceil(box.y + box.height + shadow.distance + padding));
+  }
+  return { width, height };
+}
+
 export function drawSequenceBoxes(canvas: DrawingSurface, boxes: readonly SequenceParticipantBox[]): void {
   const ordered = boxes.map((box, index) => ({ box, index })).sort((a, b) => a.box.depth - b.box.depth);
   for (const { box, index } of ordered) canvas.group(
     `data-participant-box="${escapeXml(box.participants.join(','))}"`, () => {
       const { x, y, width, height, style, captionRows } = box;
-      canvas.rectangle(x, y, width, height, `participant-box-${index}`, false, { color: 'gray', fill: 'none', ...style });
+      const corners = boxCorners(box, style);
+      const shadow = boxShadow(box, corners);
+      if (shadow) canvas.symbolShadow(shadow);
+      canvas.rectangle(x, y, width, height, `participant-box-${index}`, false,
+        { color: 'gray', fill: 'none', ...style }, undefined, corners);
       let top = y + 6;
       for (const row of captionRows) {
         if (row.appearance) drawStyledCaption(canvas, row, x + 12, x + width - 12, top, 'center', style?.background);

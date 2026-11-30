@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "type": "sequence",
+  "title": "Verify a parcel pickup",
+  "participants": [
+    { "id": "Desk", "label": "Pickup desk" },
+    { "id": "Locker", "label": "Parcel locker" },
+    { "id": "Audit", "label": "Audit archive" }
+  ],
+  "boxes": [
+    { "label": "Pickup service", "participants": ["Desk", "Locker"],
+      "style": { "cornerRadius": 18, "shadow": 11, "background": "lightblue", "fill": "solid", "width": 2 } },
+    { "label": "Controlled area", "participants": ["Locker"],
+      "style": { "cornerCut": 8, "shadow": 6, "background": "ivory", "fill": "solid" } }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Locker", "label": "Confirm the seal" },
+    { "type": "page-break", "title": "Log the pickup" },
+    { "type": "message", "from": "Desk", "to": "Audit", "label": "Record the receipt" }
+  ]
+}

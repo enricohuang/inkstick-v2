@@ -90,3 +90,20 @@ npm run examples -- sequence-box-padding-source
 ```
 
 [Compact BoxPadding example](../examples/sequence-box-padding-source.ink)
+
+## Shape and shadow the outline
+
+Use `style.cornerRadius` to round a box or `style.cornerCut` to
+bevel it. A positive cut takes precedence over the radius. Drawing
+limits each corner to half the shortest side of the measured box.
+
+A positive `style.shadow` offsets the outline by that many logical
+units, up to half the shorter side. The offset follows the same
+outline and leaves the lifeline axes in place. A zero stroke width
+omits the shadow. Each logical page fits its own box outlines.
+
+```sh
+npm run examples -- sequence-box-outlines
+```
+
+[Rounded service and beveled compartment](../examples/sequence-box-outlines.json)

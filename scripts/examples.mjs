@@ -11,6 +11,7 @@ const exampleEntries = [
   ['activity', 'activity.json'],
   ['sequence-participant-boxes', 'sequence-participant-boxes.json'],
   ['sequence-box-padding', 'sequence-box-padding.json'],
+  ['sequence-box-outlines', 'sequence-box-outlines.json'],
   ['sequence-box-source', 'sequence-box-source.ink'],
   ['sequence-box-padding-source', 'sequence-box-padding-source.ink'],
   ['source-legacy-workflow', 'source-legacy-workflow.ink'],
