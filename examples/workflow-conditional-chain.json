@@ -1,0 +1,25 @@
+{
+  "type": "activity",
+  "nodes": [
+    { "id": "start", "kind": "initial", "label": "" },
+    { "id": "urgent", "kind": "decision", "label": "Urgent?" },
+    { "id": "known", "kind": "decision", "label": "Known issue?" },
+    { "id": "notify", "kind": "action", "label": "Notify the response team" },
+    { "id": "resolve", "kind": "action", "label": "Apply the documented fix" },
+    { "id": "triage", "kind": "action", "label": "Send to manual triage" },
+    { "id": "merge", "kind": "merge", "label": "" },
+    { "id": "finish", "kind": "final", "label": "" }
+  ],
+  "edges": [
+    { "from": "start", "to": "urgent", "kind": "control-flow" },
+    { "from": "urgent", "to": "known", "kind": "control-flow", "guard": "no" },
+    { "from": "urgent", "to": "notify", "kind": "control-flow", "guard": "yes" },
+    { "from": "known", "to": "resolve", "kind": "control-flow", "guard": "yes" },
+    { "from": "known", "to": "triage", "kind": "control-flow", "guard": "no" },
+    { "from": "notify", "to": "merge", "kind": "control-flow" },
+    { "from": "resolve", "to": "merge", "kind": "control-flow" },
+    { "from": "triage", "to": "merge", "kind": "control-flow" },
+    { "from": "merge", "to": "finish", "kind": "control-flow" }
+  ],
+  "conditionalChains": [{ "decisions": ["urgent", "known"] }]
+}

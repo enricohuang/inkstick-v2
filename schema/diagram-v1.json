@@ -2321,6 +2321,14 @@
             "$ref": "#/$defs/LayoutGroup"
           }
         },
+        "conditionalChains": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConditionalChain"
+          }
+        },
         "flowAnchors": {
           "minItems": 1,
           "maxItems": 1000,
@@ -12158,6 +12166,13 @@
         },
         "balanceInterfaceLabels": {
           "type": "boolean"
+        },
+        "conditionalLayout": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
         }
       },
       "additionalProperties": false
@@ -12176,6 +12191,31 @@
       },
       "required": [
         "members"
+      ],
+      "additionalProperties": false
+    },
+    "ConditionalChain": {
+      "type": "object",
+      "properties": {
+        "decisions": {
+          "minItems": 2,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+          }
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        }
+      },
+      "required": [
+        "decisions"
       ],
       "additionalProperties": false
     },

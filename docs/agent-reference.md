@@ -1230,6 +1230,10 @@ Use `-[OPTIONS]-> caption` on the repeat closer to paint its return.
 Put `backward:Action;` directly in either loop for a return step.
 
 [Signal and event actions](workflow-actions.md) use `actionType` with
+
+Group existing fallback decisions in `conditionalChains`. Each pair
+needs its own ControlFlow. [Conditional workflow chains](workflow-conditional-chains.md)
+
 `send-signal`, `accept-event`, or `accept-time-event`. Use
 `objectNodeNotation: "signal"` on an ObjectNode and connect it with
 `object-flow` edges.

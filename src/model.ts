@@ -676,8 +676,18 @@ export const GraphLayoutOptionsSchema = z.strictObject({
   rankSpacing: z.number().nonnegative().max(2147483647).optional(),
   uniformClassifierWidth: z.boolean().optional(),
   balanceInterfaceLabels: z.boolean().optional(),
+  conditionalLayout: z.enum(['horizontal', 'vertical']).optional(),
 }).meta({ id: 'GraphLayoutOptions' });
 export type GraphLayoutOptions = z.infer<typeof GraphLayoutOptionsSchema>;
+
+/** Presentation order for existing workflow decisions. UML 2.5.1
+ * §15.3.3.6 defines the DecisionNode and its guard behavior separately.
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export const ConditionalChainSchema = z.strictObject({
+  decisions: z.array(id).min(2).max(1000),
+  layout: z.enum(['horizontal', 'vertical']).optional(),
+}).meta({ id: 'ConditionalChain' });
+export type ConditionalChain = z.infer<typeof ConditionalChainSchema>;
 
 /** Layout proximity of existing graph elements, independent of ownership. */
 export const LayoutGroupSchema = z.strictObject({ members: z.array(id).max(8000) }).meta({ id: 'LayoutGroup' });
@@ -714,6 +724,7 @@ export const GraphSchema = z.strictObject({
   spacing: z.number().min(24).max(300).default(64),
   layoutOptions: GraphLayoutOptionsSchema.optional(),
   layoutGroups: z.array(LayoutGroupSchema).min(1).max(1000).optional(),
+  conditionalChains: z.array(ConditionalChainSchema).min(1).max(1000).optional(),
   flowAnchors: z.array(FlowAnchorSchema).min(1).max(1000).optional(),
   flowJumps: z.array(FlowJumpSchema).min(1).max(8000).optional(),
   swimlanes: z.array(id).min(1).optional(),

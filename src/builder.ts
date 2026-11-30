@@ -1,7 +1,7 @@
 import type { GraphLayoutEngine } from './layout-engines.js';
 import type { z } from 'zod';
 import {
-  MessageSchema, type FlowAnchor, type FlowJump, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
+  MessageSchema, type ConditionalChain, type FlowAnchor, type FlowJump, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput,
   type FrameStyle, type GraphType, type MapEntry, type MessageEndpoint, type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
   type SequenceDiagram, type SequenceDividerOptions, type SequenceDuration, type SequenceInput, type SequenceGroupOptions, type SequenceHeaderStyle, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
   type SequenceReferenceOptions, type Style,
@@ -42,6 +42,11 @@ export class GraphBuilder {
 
   together(members: readonly string[]): this {
     (this.data.layoutGroups ??= []).push({ members: [...members] });
+    return this;
+  }
+
+  conditionalChain(decisions: readonly string[], layout?: ConditionalChain['layout']): this {
+    (this.data.conditionalChains ??= []).push({ decisions: [...decisions], ...(layout && { layout }) });
     return this;
   }
 

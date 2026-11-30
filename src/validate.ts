@@ -1,3 +1,4 @@
+import { conditionalChainDiagnostics } from './conditional-chains.js';
 import { flowAnchorDiagnostics } from './flow-anchors.js';
 import { partiallyOverlap } from './layout-groups.js';
 import { stateBoundaryOwners, stateSymbol, stateSymbolDefinitions } from './state-symbols.js';
@@ -436,6 +437,7 @@ export function validateModel(input: unknown): ValidationResult {
     }
   }
 
+  diagnostics.push(...conditionalChainDiagnostics(diagram, nodes));
   diagnostics.push(...flowAnchorDiagnostics(diagram, nodes, canContainGraphNode));
 
   const affinities = diagram.layoutGroups?.map(group => new Set(group.members));
