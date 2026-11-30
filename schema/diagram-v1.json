@@ -529,6 +529,15 @@
                 },
                 "additionalProperties": false
               },
+              "styleClasses": {
+                "minItems": 1,
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 8000
+                }
+              },
               "headerTextStyle": {
                 "$ref": "#/$defs/TextStyle"
               },

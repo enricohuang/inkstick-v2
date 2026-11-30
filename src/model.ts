@@ -176,6 +176,7 @@ export const NodeSchema = z.strictObject({
   kind: z.enum(nodeKinds),
   parent: id.optional(),
   style: nodeStyle.optional(),
+  styleClasses: styleClasses.optional(),
   headerTextStyle: z.lazy(() => TextStyleSchema).optional(),
   memberTextStyle: z.lazy(() => TextStyleSchema).optional(),
   stereotypeTextStyle: z.lazy(() => TextStyleSchema).optional(),

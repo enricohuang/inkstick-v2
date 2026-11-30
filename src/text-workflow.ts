@@ -626,6 +626,19 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
         node.noteShape = note.floating ? 'folded' : 'callout';
         sourceMap[path + '.attachment'] = location;
       }
+      const at = (offset: number) => ({ ...location, column: location.column + offset });
+      if (note.styleClass) {
+        node.styleClasses = [note.styleClass.value];
+        sourceMap[path + '.styleClasses.0'] = at(note.styleClass.offset);
+      }
+      if (note.style) {
+        node.style = note.style;
+        for (const [field, origin] of Object.entries(note.origins ?? {})) sourceMap[path + '.style.' + field] = origin;
+      }
+      for (const warning of note.warnings) diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-note-qualifier-noop', path,
+        message: warning.message, hint: warning.hint, location: at(warning.offset),
+      }, lines));
       const rows = note.rows.flatMap(display => display.rows);
       const columns = note.rows.flatMap(display => display.columns);
       mapInlineDisplayOrigins(sourceMap, path + '.label', { text: note.caption, location: rows[0] ?? location, rows, columns });

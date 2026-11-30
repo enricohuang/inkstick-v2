@@ -155,3 +155,21 @@ comment there.
 
 Run `npm run examples -- source-workflow-notes`.
 [Compact notes in a shared partition](../examples/source-workflow-notes.ink) · [PlantUML Activity notes](https://plantuml.com/activity-diagram-beta#f4c6f851b00d5518)
+
+### Colored note headers
+
+For an inline note, put paint before the presentation qualifier.
+For a multiline note, put paint after it. The following forms
+give the note a light blue background and a navy outline.
+
+```plantuml
+note right #lightblue;line:navy <<review>>: Keep the receipt.
+note right <<review>> #lightblue;line:navy
+  Keep the receipt.
+end note
+```
+
+Use `back:`, `line:` and `text:` for their respective colors.
+The first `<<qualifier>>` becomes a presentation class.
+Run `npm run examples -- source-colored-workflow-notes`.
+[Colored note source](../examples/source-colored-workflow-notes.ink) · [PlantUML Activity notes](https://plantuml.com/activity-diagram-beta#f4c6f851b00d5518)
