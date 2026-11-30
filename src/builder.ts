@@ -9,6 +9,7 @@ import {
 } from './model.js';
 import { classifierNotationDefinitions, type ClassifierNotation } from './classifier-notations.js';
 import type { ClassifierSymbol } from './classifier-symbols.js';
+import type { StateSymbol } from './state-symbols.js';
 import { defaultRelation } from './registry.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { jsonData } from './json-data.js';
@@ -122,6 +123,11 @@ export class GraphBuilder {
 
   state(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('state', id, label, options);
+  }
+
+  stateSymbol(symbol: StateSymbol, id: string, label = id, options: NodeOptions = {}): this {
+    if (symbol === 'entry-point' || symbol === 'exit-point') return this.node(symbol, id, label, options);
+    return this.state(id, label, { ...options, stateNotation: symbol });
   }
 
   objectNode(id: string, label = id, options: NodeOptions = {}): this {

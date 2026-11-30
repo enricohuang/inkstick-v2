@@ -136,6 +136,7 @@ const exampleEntries = [
   ['source-mixed-structural-view', 'source-mixed-structural-view.ink'],
   ['source-mixed-clause-suppliers', 'source-mixed-clause-suppliers.ink'],
   ['source-mixed-forward-suppliers', 'source-mixed-forward-suppliers.ink'],
+  ['state-display-stencils', 'state-display-stencils.json'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],

@@ -1,3 +1,4 @@
+import { stateBoundaryOwners, stateSymbol, stateSymbolDefinitions } from './state-symbols.js';
 import { mixedClassifierKinds, mixedStateKinds, mixedViewNotation } from './mixed-views.js';
 import { classifierNotationDefinitions } from './classifier-notations.js';
 import { nodeQualifiedName, qualifiedNameKey } from './names.js';
@@ -48,7 +49,7 @@ function styleFontDiagnostics(diagram: Diagram): Diagnostic[] {
   return result;
 }
 
-const canContainGraphNode = (node: GraphDiagram['nodes'][number]): boolean => containerKinds.has(node.kind) &&
+const canContainGraphNode = (node: GraphDiagram['nodes'][number]): boolean => containerKinds.has(node.kind) && !node.stateNotation &&
   (!node.descriptionShape || descriptionShapeDefinitions[node.descriptionShape].nestable);
 
 function reservedFontAlias(input: unknown): Diagnostic | undefined {
@@ -153,6 +154,7 @@ export function validateModel(input: unknown): ValidationResult {
     children.push(node);
     regionChildren.set(node.parent, children);
   }
+  const boundaryOwners = stateBoundaryOwners(diagram);
   const nodes = new Map<string, GraphDiagram['nodes'][number]>();
   for (const [index, node] of diagram.nodes.entries()) {
     const description = node.descriptionShape && descriptionShapeDefinitions[node.descriptionShape];
@@ -163,6 +165,21 @@ export function validateModel(input: unknown): ValidationResult {
     }
     if (nodes.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
     const nodePath = `nodes.${index}`;
+    if (node.stateNotation && node.kind !== 'state')
+      add('state-notation-owner', nodePath + '.stateNotation', 'State display stencils require a State vertex.',
+        'Use a state node with stateNotation, or use the entry-point and exit-point kinds.');
+    const symbol = stateSymbol(node);
+    if (symbol) {
+      if (regionChildren.has(node.id))
+        add('state-symbol-container', nodePath + (node.stateNotation ? '.stateNotation' : '.kind'), 'A State symbol is a leaf.',
+          'Keep the containing State as a box and put the symbol inside it.');
+      if (node.stateNotation && stateSymbolDefinitions[symbol].boundary && !boundaryOwners.has(node.id))
+        add('state-symbol-owner', nodePath + '.parent', 'A boundary stencil needs a containing State or Region.',
+          'Set a composite State, Region or State frame as the owner.');
+      if (node.body.length || node.attributes.length || node.operations.length || node.constraints.length)
+        add('state-symbol-body', nodePath, 'This symbol view retains authored rows in the model and omits them from the drawing.',
+          'Use a State box when behavior or constraints need to be displayed.', 'warning');
+    }
     if (diagram.mixedView && mixedStateKinds.includes(node.kind) && regionChildren.has(node.id))
       add('mixed-state-container', nodePath, 'Mixed views keep State vertices flat.',
         'Place composite States with their Regions and transitions in a separate State diagram.');

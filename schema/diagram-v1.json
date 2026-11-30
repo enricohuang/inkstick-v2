@@ -764,6 +764,16 @@
                   "side-by-side"
                 ]
               },
+              "stateNotation": {
+                "type": "string",
+                "enum": [
+                  "input-pin",
+                  "output-pin",
+                  "expansion-input",
+                  "expansion-output",
+                  "sdl-receive"
+                ]
+              },
               "descriptionShape": {
                 "type": "string",
                 "enum": [

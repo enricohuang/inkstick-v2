@@ -65,6 +65,7 @@ import { expandGraphEdgeLengths, graphRankPadding } from './graph-edge-lengths.j
 import { deploymentBevel, drawDeploymentNode, isDeploymentNode } from './deployment.js';
 import { drawUseCase, fitUseCaseEnds, measureUseCase } from './use-case.js';
 import { placeStateRegions, type RegionSeparator } from './state-regions.js';
+import { drawStateStencil, fitStateStencilEnds, measureStateStencil } from './state-display-stencils.js';
 import { layoutOvalScopes, type OvalScope } from './oval-description-layout.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
 import { drawWorkflow, fitWorkflowEnds, measureWorkflow, workflowShapes } from './workflow.js';
@@ -178,6 +179,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   for (const placed of layout.edges) if (placed.edge.id && view.noteAttachmentEdges?.has(placed.edge.id))
     placed.derived = 'note-attachment';
   fitDescriptionEnds(layout.nodes, layout.edges);
+  fitStateStencilEnds(layout.nodes, layout.edges);
   if (expandGraphAspect(layout, view.diagram.layoutOptions?.aspectRatio)) {
     if (layout.interfaceGlyphs) layout.interfaceGlyphs = placeAssemblyGlyphs(layout.nodes, layout.edges);
     if (layout.ownershipDots) layout.ownershipDots = placeOwnershipDots(layout.edges, layout.qualifiers ?? []);
@@ -302,6 +304,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
         compartments: [], jsonTable };
     }
     if (useCase) return measureUseCase(node, header, text);
+    if (node.stateNotation) return measureStateStencil(node, header, text);
     if (workflowShapes.has(node.kind)) return measureWorkflow(node, header, text, direction);
     if (node.kind === 'group' || node.kind === 'region') {
       const width = Math.max(144, ...header.map(row => text.measure(row.text) + 40));
@@ -823,6 +826,7 @@ export function paintGraph(
         if (node.node.kind === 'note') return drawGraphNote(canvas, node, renderer);
         if (node.node.descriptionShape) return drawDescriptionNode(canvas, node);
         if (node.node.kind === 'actor' || node.node.kind === 'usecase') return drawUseCase(canvas, node);
+        if (node.node.stateNotation) return drawStateStencil(canvas, node);
         if (workflowShapes.has(node.node.kind)) return drawWorkflow(canvas, node);
         if (node.node.kind === 'interaction') return drawInteractionReference(canvas, node);
         const symbol = interfaceSymbol(node.node);

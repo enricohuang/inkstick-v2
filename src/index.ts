@@ -3,6 +3,7 @@ export { checkGraphviz, graphvizProcessIdentity, GraphvizProcessError, type Grap
 export { checkSmetana, smetanaIdentity, SmetanaError, type SmetanaOptions } from './render/smetana-runtime.js';
 export { graphLayoutEngines, bundledGraphLayoutEngines, type GraphLayoutEngine } from './layout-engines.js';
 export { mixedClassifierKinds, mixedStateKinds, mixedViewNotation } from './mixed-views.js';
+export { stateBoundaryOwners, stateNotations, stateSymbol, stateSymbolDefinitions, stateSymbols, type StateNotation, type StateSymbol } from './state-symbols.js';
 export { classifierNotations, classifierNotationDefinitions, classifierViewNotation, type ClassifierNotation } from './classifier-notations.js';
 export { classifierSymbols, nodeNotations, nodeNotation, type ClassifierSymbol, type NodeNotation } from './classifier-symbols.js';
 export * from './model.js';

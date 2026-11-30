@@ -1410,6 +1410,9 @@ caption and paint. Run `npm run examples -- activity-colored-arrows`.
 
 ### State regions
 
+Use `stateNotation` on a leaf State for pin, expansion or SDL receive
+display. [State display stencils](state-display-stencils.md)
+
 Give a compound State or machine frame explicit `region` children. Set
 `regionLayout: "stacked"` or `regionLayout: "side-by-side"` on their parent.
 The order of Region nodes controls placement. Put each vertex under its

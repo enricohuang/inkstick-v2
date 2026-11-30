@@ -1,0 +1,13 @@
+{
+  "type": "state",
+  "nodes": [
+    { "id": "Processing", "kind": "state" },
+    { "id": "Request", "kind": "state", "parent": "Processing", "stateNotation": "input-pin", "label": "Ready request" },
+    { "id": "Confirm", "kind": "state", "parent": "Processing", "stateNotation": "sdl-receive", "label": "Confirm delivery" },
+    { "id": "History", "kind": "state", "parent": "Processing", "stateNotation": "expansion-output", "label": "Delivery history" }
+  ],
+  "edges": [
+    { "from": "Request", "to": "Confirm", "kind": "transition", "trigger": "scan" },
+    { "from": "Confirm", "to": "History", "kind": "transition", "effect": "record" }
+  ]
+}

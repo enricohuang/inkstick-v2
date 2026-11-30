@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { maxStyleRules } from './style-limits.js';
 import { classifierNotations } from './classifier-notations.js';
 import { classifierSymbols, nodeNotations } from './classifier-symbols.js';
+import { stateNotations } from './state-symbols.js';
 import { descriptionShapes } from './description-shapes.js';
 export type { DescriptionShape } from './description-shapes.js';
 import { HyperlinkSchema, supportedHyperlinkTarget } from './hyperlinks.js';
@@ -187,6 +188,7 @@ export const NodeSchema = z.strictObject({
   spotStyle: z.lazy(() => SpotStyleSchema).optional(),
   compactLabel: z.boolean().optional(),
   regionLayout: z.enum(['stacked', 'side-by-side']).optional(),
+  stateNotation: z.enum(stateNotations).optional(),
   descriptionShape: z.enum(descriptionShapes).optional(),
   descriptionSections: z.array(DescriptionSectionSchema).min(1).optional(),
   objectNotation: z.enum(['map', 'json']).optional(),
