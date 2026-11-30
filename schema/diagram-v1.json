@@ -1284,6 +1284,16 @@
                 "type": "string",
                 "maxLength": 8000
               },
+              "fromMember": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000
+              },
+              "toMember": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000
+              },
               "kind": {
                 "type": "string",
                 "enum": [

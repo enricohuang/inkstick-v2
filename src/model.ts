@@ -273,6 +273,8 @@ export const EdgeSchema = z.strictObject({
   /** Display row selectors preserve the semantic owner at each end. */
   fromEntry: text.optional(),
   toEntry: text.optional(),
+  fromMember: text.min(1).optional(),
+  toMember: text.min(1).optional(),
   kind: z.enum(relationKinds),
   label: text.optional(),
   link: HyperlinkSchema.optional(),
@@ -313,7 +315,8 @@ export const EdgeSchema = z.strictObject({
 export type DiagramEdge = z.infer<typeof EdgeSchema>;
 export type EdgeOptions = Omit<z.input<typeof EdgeSchema>, 'from' | 'to' | 'kind'>;
 export type ViewConnectionOptions = Pick<EdgeOptions,
-  'id' | 'label' | 'labelDirection' | 'endNotation' | 'navigation' | 'sourceRole' | 'targetRole' |
+  'id' | 'label' | 'labelDirection' | 'fromMember' | 'toMember' | 'fromEntry' | 'toEntry' |
+  'endNotation' | 'navigation' | 'sourceRole' | 'targetRole' |
   'sourceEndLabels' | 'targetEndLabels' | 'sourceQualifierLabel' | 'targetQualifierLabel' |
   'sourceQualifierTextStyle' | 'targetQualifierTextStyle' | 'interfaces' | 'layout' | 'style' | 'link'>;
 

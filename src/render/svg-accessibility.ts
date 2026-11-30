@@ -67,8 +67,9 @@ function defaultDescription(diagram: Diagram): string {
       edge.labelDirection ? `, name reads toward ${edge.labelDirection === 'source' ? edge.from : edge.to}` : '',
       edge.navigation ? `, navigation ${edge.navigation}:` : '',
     ];
-    const from = edge.fromEntry === undefined ? edge.from : `${edge.from}::${edge.fromEntry}`;
-    const to = edge.toEntry === undefined ? edge.to : `${edge.to}::${edge.toEntry}`;
+    const fromRow = edge.fromEntry ?? edge.fromMember, toRow = edge.toEntry ?? edge.toMember;
+    const from = fromRow === undefined ? edge.from : `${edge.from}::${fromRow}`;
+    const to = toRow === undefined ? edge.to : `${edge.to}::${toRow}`;
     return `${from} ${edge.kind}${qualifiers.join('')} ${to}`;
   });
   return `Elements: ${nodes.join(', ')}. Relationships: ${edges.join('; ')}.`;

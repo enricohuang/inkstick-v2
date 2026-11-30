@@ -16,7 +16,7 @@ import { visibleSequenceParticipants } from './sequence-participants.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type DiagramEdge, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
 import { boxedClassifierKinds, containerKinds, umlPortOwners } from './registry.js';
-import { selectedMember } from './members.js';
+import { memberSelectorOwner, selectedMember } from './members.js';
 import { descriptionShapeDefinitions } from './description-shapes.js';
 import { analogRange, clockCycleBounds, timingValueStates, timingWindow } from './timing.js';
 import { timingDatePattern } from './timing-time.js';
@@ -529,6 +529,23 @@ export function validateModel(input: unknown): ValidationResult {
     if (edge.kind !== 'annotation' && (source?.attachment || target?.attachment))
       add('note-attachment-flow', path, 'A positioned note can only participate in an annotation connection.',
         'Connect workflow or relationship ends to their declared elements.');
+    for (const [end, owner] of [['from', source], ['to', target]] as const) {
+      const field = end === 'from' ? 'fromMember' : 'toMember';
+      const selector = edge[field];
+      if (selector === undefined) continue;
+      const at = path + '.' + field;
+      if (!owner || !memberSelectorOwner(owner) || edge[end].includes('.'))
+        add('member-endpoint-owner', at, 'Member receptions require a boxed classifier or ordinary object without a port suffix.',
+          'Use fromEntry or toEntry for a map row. Connect to the whole element for JSON panels and compact symbols.');
+      else if (!selectedMember(owner, selector)) add('member-endpoint-reference', at,
+        `Unknown member fragment ${JSON.stringify(selector)}.`, 'Use a case-sensitive fragment from a displayed row.');
+      if (edge[end === 'from' ? 'fromEntry' : 'toEntry'] !== undefined)
+        add('member-endpoint-conflict', at, 'An end cannot select both a map entry and a classifier member.',
+          'Choose one reception selector per end.');
+      if (!['link', 'association', 'directed-association', 'aggregation', 'composition',
+        'generalization', 'realization', 'dependency', 'annotation', 'view-connection'].includes(edge.kind))
+        add('member-endpoint-kind', at, 'Member receptions require a structural relationship or annotation.');
+    }
     for (const [end, owner] of [['from', source], ['to', target]] as const) {
       const field = end === 'from' ? 'fromEntry' : 'toEntry';
       const key = edge[field];

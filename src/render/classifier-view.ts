@@ -1,6 +1,6 @@
 import { classifierSpot } from '../classifier-notations.js';
 import { matchesNodeViewRule } from '../view-selectors.js';
-import { visibilitySymbols, type MemberEntry } from '../members.js';
+import { memberSelectorOwner, visibilitySymbols, type MemberEntry } from '../members.js';
 import type { DiagramNode, Member, NodeKind, Spot, ViewRule, Visibility } from '../model.js';
 
 interface CompartmentView {
@@ -75,7 +75,7 @@ export function visibleMember(member: Member, operation: boolean, node: DiagramN
 }
 
 export function memberEntryVisible(node: DiagramNode, entry: MemberEntry, view?: ClassifierView): boolean {
-  if (node.objectNotation || node.interfaceNotation || node.classifierSymbol || node.descriptionShape) return false;
+  if (!memberSelectorOwner(node)) return false;
   if (node.kind === 'object' && entry.key.startsWith('operations.')) return false;
   if (!visibleMember(entry.member, entry.operation, node, view)) return false;
   if (!view) return true;

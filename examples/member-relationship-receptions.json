@@ -1,0 +1,40 @@
+{
+  "type": "class",
+  "direction": "right",
+  "nodes": [
+    {
+      "id": "Order",
+      "kind": "class",
+      "attributes": [
+        { "name": "id", "type": "Integer" },
+        { "name": "total", "type": "Amount" }
+      ],
+      "operations": [{ "name": "submit", "type": "Receipt" }]
+    },
+    {
+      "id": "Invoice",
+      "kind": "class",
+      "attributes": [{ "name": "orderId", "type": "Integer" }],
+      "operations": [{ "name": "record", "type": "Boolean" }]
+    }
+  ],
+  "edges": [
+    {
+      "id": "copies",
+      "from": "Order",
+      "to": "Invoice",
+      "fromMember": "id",
+      "toMember": "orderId",
+      "kind": "directed-association",
+      "label": "copies key"
+    },
+    {
+      "from": "Order",
+      "to": "Invoice",
+      "fromMember": "submit()",
+      "toMember": "record()",
+      "kind": "dependency",
+      "label": "registers receipt"
+    }
+  ]
+}

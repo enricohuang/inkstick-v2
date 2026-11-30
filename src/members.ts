@@ -1,4 +1,5 @@
 import type { DiagramNode, Member, MemberCompartment, MemberPresentation, TextStyle, Visibility } from './model.js';
+import { boxedClassifierKinds } from './registry.js';
 
 export const visibilitySymbols: Readonly<Record<Visibility, string>> = {
   public: '+', private: '-', protected: '#', package: '~',
@@ -78,9 +79,16 @@ export function memberEntries(node: DiagramNode): MemberEntry[] {
 }
 
 /** PlantUML Class, “Note on field or method”, permits an authored name or
- * quoted signature. Keep the first case-sensitive fragment of the displayed
- * member list stable when a view hides that row.
+ * quoted signature. The same display spelling serves both row notes and
+ * member arrows. Callers choose whether to search only visible rows.
  * https://plantuml.com/class-diagram */
-export function selectedMember(node: DiagramNode, selector: string): MemberEntry | undefined {
-  return memberEntries(node).find(({ member, operation }) => memberLine(member, operation).text.includes(selector));
+export function selectedMember(node: DiagramNode, selector: string,
+  accepts?: (entry: MemberEntry) => boolean): MemberEntry | undefined {
+  return memberEntries(node).find(entry =>
+    memberLine(entry.member, entry.operation).text.includes(selector) && (!accepts || accepts(entry)));
+}
+
+export function memberSelectorOwner(node: DiagramNode): boolean {
+  return boxedClassifierKinds.some(kind => node.kind === kind) && !node.objectNotation &&
+    !node.classifierSymbol && !node.interfaceNotation && !node.descriptionShape;
 }

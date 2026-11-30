@@ -7,6 +7,7 @@ import { relationshipNoteRequests, relationshipNoteWaypoints, unsplitNoteLeaders
   type RelationshipNoteLeader } from './graph-note-relationships.js';
 import { graphNoteAttachmentView } from './graph-note-attachment-view.js';
 import { routeGraphMemberNotes } from './graph-member-note-routes.js';
+import { placeMemberLinkReceptions } from './member-link-receptions.js';
 import { placeGraphNotePointers, type NotePointer } from './graph-note-pointers.js';
 import { drawGraphNote, measureGraphNote } from './graph-note-body.js';
 import { beginLayoutPass } from './layout-trace.js';
@@ -575,12 +576,17 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
     }
   }
   attachQualifiers(qualifiers, edges);
-  const ownershipDots = placeOwnershipDots(edges, qualifiers);
-  const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
   const size = {
     width: Math.ceil((result.width ?? 0) + (expansion?.width ?? 0)),
     height: Math.ceil((result.height ?? 0) + (expansion?.height ?? 0)),
   };
+  const memberWaypoints = new Map([
+    ...associationClassLinks.map(({ edgeIndex, points }) => [edgeIndex, points[0]!] as const),
+    ...noteAnchors.map(({ edgeIndex, point }) => [edgeIndex, point] as const),
+  ]);
+  placeMemberLinkReceptions(nodes, edges, qualifiers, size, memberWaypoints);
+  const ownershipDots = placeOwnershipDots(edges, qualifiers);
+  const interfaceGlyphs = placeAssemblyGlyphs(nodes, edges);
   placeAssociationLabels(nodes, edges, size, text, { edgeStyles, decorations: qualifiers, plain: diagram.textFormat === 'plain' });
   return {
     ...size, nodes, edges,

@@ -116,6 +116,7 @@ const exampleEntries = [
   ['source-member-compartments', 'source-member-compartments.ink'],
   ['member-note-receptions', 'member-note-receptions.json'],
   ['source-member-note-targets', 'source-member-note-targets.ink'],
+  ['member-relationship-receptions', 'member-relationship-receptions.json'],
   ['source-relationship-notes', 'source-relationship-notes.ink'],
   ['state-region-notes', 'state-region-notes.json'],
   ['swimlane-attached-notes', 'swimlane-attached-notes.json'],
