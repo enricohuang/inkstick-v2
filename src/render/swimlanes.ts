@@ -171,8 +171,7 @@ export function placeSwimlanes(
     for (const link of layout.noteLinks ?? []) scopeNoteLinks.push({ ...link, edgeIndex: edgeIndexes[link.edgeIndex]!, points: link.points.map(shift) });
     for (const anchor of layout.noteAnchors ?? []) scopeNoteAnchors.push({ edgeIndex: edgeIndexes[anchor.edgeIndex]!, point: shift(anchor.point) });
   };
-  let crossCursor = columns ? 48 : 40;
-  for (const lane of lanes) {
+  const lanePlans = lanes.map(lane => {
     const rows = area.get(lane.node.id)!;
     const rowTracks = new Map<number, { cells: SwimlaneMeasurement[]; leading: number; trailing: number }>();
     let trackLeading = 0, trackTrailing = 0;
@@ -191,6 +190,17 @@ export function placeSwimlanes(
     }
     const measured = Math.max(crossSize(lane), trackLeading + trackTrailing, 0, ...[...rows.values()].map(span)) + 2 * padding;
     const extent = Math.max(measured, captionExtents.get(lane.node.id) ?? 0);
+    return { lane, rows, rowTracks, trackLeading, trackTrailing, extent };
+  });
+  // PlantUML's public lane-width setting describes equal lanes or a
+  // minimum cross-extent. Apply the floor after intrinsic measurement
+  // and keep the rank track centered within the added space.
+  // https://forum.plantuml.net/5201/please-provide-a-skinparam-to-set-the-swimlanes-width
+  const width = diagram.layoutOptions?.swimlaneWidth;
+  const minimum = width === 'same' ? Math.max(...lanePlans.map(plan => plan.extent)) : width ?? 0;
+  let crossCursor = columns ? 48 : 40;
+  for (const { lane, rows, rowTracks, trackLeading, trackTrailing, extent: naturalExtent } of lanePlans) {
+    const extent = Math.max(minimum, naturalExtent);
     const trackAxis = crossCursor + (extent - trackLeading - trackTrailing) / 2 + trackLeading;
     placed.set(lane.node.id, {
       ...lane, ...xy(origin, crossCursor), width: columns ? extent : flowSpan, height: columns ? flowSpan : extent,

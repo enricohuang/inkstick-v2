@@ -492,6 +492,9 @@ export function validateModel(input: unknown): ValidationResult {
   if (diagram.layoutOptions?.swimlaneFrames !== undefined && !['activity', 'flowchart', 'interaction-overview'].includes(diagram.type))
     add('swimlane-layout', 'layoutOptions.swimlaneFrames', 'Swimlane frames require a workflow diagram.',
       'Use an Activity, Flowchart or Interaction Overview with arranged lanes.');
+  if (diagram.layoutOptions?.swimlaneWidth !== undefined && !['activity', 'flowchart', 'interaction-overview'].includes(diagram.type))
+    add('swimlane-layout', 'layoutOptions.swimlaneWidth', 'Swimlane sizing requires a workflow diagram.',
+      'Use an Activity, Flowchart or Interaction Overview with arranged lanes.');
   if (diagram.swimlanes && !['activity', 'flowchart', 'interaction-overview'].includes(diagram.type)) {
     add('swimlane-layout', 'swimlanes', 'Swimlanes require an Activity, Flowchart or Interaction Overview diagram.');
   }

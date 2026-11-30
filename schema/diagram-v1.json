@@ -12198,6 +12198,18 @@
             "always",
             "multiple"
           ]
+        },
+        "swimlaneWidth": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "string",
+              "const": "same"
+            }
+          ]
         }
       },
       "additionalProperties": false

@@ -1,0 +1,19 @@
+{
+  "type": "activity",
+  "title": "Balanced custody lanes",
+  "layoutOptions": { "swimlaneWidth": "same" },
+  "swimlanes": ["intake", "dispatch"],
+  "nodes": [
+    { "id": "intake", "kind": "swimlane", "label": "Intake and quality assurance" },
+    { "id": "dispatch", "kind": "swimlane", "label": "Dispatch" },
+    { "id": "start", "kind": "initial", "parent": "intake" },
+    { "id": "report", "kind": "action", "label": "Check the cold-chain temperature reading", "parent": "intake" },
+    { "id": "log", "kind": "action", "label": "File receipt", "parent": "dispatch" },
+    { "id": "done", "kind": "final", "parent": "dispatch" }
+  ],
+  "edges": [
+    { "from": "start", "to": "report", "kind": "control-flow" },
+    { "from": "report", "to": "log", "kind": "control-flow" },
+    { "from": "log", "to": "done", "kind": "control-flow" }
+  ]
+}

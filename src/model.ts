@@ -679,6 +679,7 @@ export const GraphLayoutOptionsSchema = z.strictObject({
   balanceInterfaceLabels: z.boolean().optional(),
   conditionalLayout: z.enum(['horizontal', 'vertical']).optional(),
   swimlaneFrames: z.enum(['always', 'multiple']).optional(),
+  swimlaneWidth: z.union([z.number().nonnegative(), z.literal('same')]).optional(),
 }).meta({ id: 'GraphLayoutOptions' });
 export type GraphLayoutOptions = z.infer<typeof GraphLayoutOptionsSchema>;
 

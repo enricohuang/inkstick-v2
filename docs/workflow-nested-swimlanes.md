@@ -47,4 +47,16 @@ lane's measured dimensions and the existing ControlFlow directions.
 Run `npm run examples -- workflow-swimlane-paint` for the
 [painted lanes example](../examples/workflow-swimlane-paint.json).
 
+## Lane sizes
+
+Set `layoutOptions.swimlaneWidth` to `"same"` to use the widest measured
+lane across the arrangement. A nonnegative number is a minimum cross
+size. It applies to column width for down and up layouts and row height
+for left and right layouts. Children and captions can require more room.
+A virtual single lane uses the ordinary workflow body size.
+
+Run `npm run examples -- workflow-swimlane-sizing` for the
+[equal lanes example](../examples/workflow-swimlane-sizing.json).
+[PlantUML lane width guidance](https://forum.plantuml.net/5201/please-provide-a-skinparam-to-set-the-swimlanes-width)
+
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 ActivityPartition and nested lane notation](https://www.omg.org/spec/UML/2.5.1/PDF)
