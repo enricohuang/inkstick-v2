@@ -12191,6 +12191,13 @@
             "horizontal",
             "vertical"
           ]
+        },
+        "swimlaneFrames": {
+          "type": "string",
+          "enum": [
+            "always",
+            "multiple"
+          ]
         }
       },
       "additionalProperties": false

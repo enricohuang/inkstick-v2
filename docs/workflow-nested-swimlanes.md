@@ -13,4 +13,15 @@ Run `npm run examples -- workflow-nested-swimlanes` for the
 [complete arranged example](../examples/workflow-nested-swimlanes.json).
 Set `direction` to `right` for horizontal lanes.
 
+## Frame a lane only alongside another lane
+
+Set `layoutOptions.swimlaneFrames` to `multiple` to show frames when
+at least two lanes are arranged. The sole lane keeps its ID and parent
+relationships, and the body uses ordinary workflow geometry. The default
+and `always` display a frame around a single lane.
+
+Run `npm run examples -- workflow-single-swimlane` for the
+[single-lane example](../examples/workflow-single-swimlane.json).
+[PlantUML Activity swimlanes](https://plantuml.com/activity-diagram-beta#dadd115c61036c7a)
+
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 ActivityPartition and nested lane notation](https://www.omg.org/spec/UML/2.5.1/PDF)

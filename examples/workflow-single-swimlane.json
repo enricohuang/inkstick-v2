@@ -1,0 +1,17 @@
+{
+  "type": "activity",
+  "title": "Cold-storage intake",
+  "layoutOptions": { "swimlaneFrames": "multiple" },
+  "swimlanes": ["intake"],
+  "nodes": [
+    { "id": "intake", "kind": "swimlane", "label": "Cold storage staff", "style": { "background": "aliceblue" } },
+    { "id": "start", "kind": "initial", "parent": "intake" },
+    { "id": "review", "kind": "swimlane", "label": "Receipt check", "parent": "intake" },
+    { "id": "check", "kind": "action", "label": "Check the temperature log", "parent": "review" },
+    { "id": "finish", "kind": "final", "parent": "intake" }
+  ],
+  "edges": [
+    { "from": "start", "to": "check", "kind": "control-flow" },
+    { "from": "check", "to": "finish", "kind": "control-flow" }
+  ]
+}

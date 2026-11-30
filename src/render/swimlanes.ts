@@ -291,6 +291,7 @@ export function placeSwimlanes(
 }
 
 export function drawSwimlane(canvas: DrawingSurface, node: PlacedNode): void {
+  if (node.laneFrame === false) return;
   const { x, y, width, height, lane } = node;
   const id = node.node.id;
   const { columns, headerSize } = lane!;

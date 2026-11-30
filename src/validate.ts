@@ -489,6 +489,9 @@ export function validateModel(input: unknown): ValidationResult {
     return node;
   };
   const lanes = new Set(diagram.swimlanes);
+  if (diagram.layoutOptions?.swimlaneFrames !== undefined && !['activity', 'flowchart', 'interaction-overview'].includes(diagram.type))
+    add('swimlane-layout', 'layoutOptions.swimlaneFrames', 'Swimlane frames require a workflow diagram.',
+      'Use an Activity, Flowchart or Interaction Overview with arranged lanes.');
   if (diagram.swimlanes && !['activity', 'flowchart', 'interaction-overview'].includes(diagram.type)) {
     add('swimlane-layout', 'swimlanes', 'Swimlanes require an Activity, Flowchart or Interaction Overview diagram.');
   }

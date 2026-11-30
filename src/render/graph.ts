@@ -79,6 +79,7 @@ import { placeStateBoundaries, stateBoundaryDemand } from './state-boundaries.js
 import { layoutOvalScopes, type OvalScope } from './oval-description-layout.js';
 import { drawSwimlane, placeSwimlanes } from './swimlanes.js';
 import { measureSwimlaneScopes } from './swimlane-scopes.js';
+import { restoreSingleSwimlane, singleSwimlaneView } from './single-swimlane.js';
 import { workflowLaneCells } from '../workflow-swimlanes.js';
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
 import { placeWorkflowCaptions, reserveWorkflowCaptions, type WorkflowCaptionFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
@@ -123,6 +124,8 @@ export interface PlacedNode {
   interfaceLabelTop?: number;
   notePointer?: NotePointer;
   lane?: { readonly columns: boolean; readonly headerSize: number };
+  laneFrame?: false;
+  laneHeader?: number;
   regionArea?: boolean;
   workflowCaptionFootprint?: WorkflowCaptionFootprint;
   stateBoundary?: 'west' | 'east';
@@ -237,6 +240,13 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const edgeDirection = authoredRanks[0]?.layout?.direction;
   const uniformDirection = authoredRanks.every(edge => edge.layout?.direction === edgeDirection) ? edgeDirection : undefined;
   const direction = laneDirection ?? uniformDirection ?? diagram.direction ?? notation[diagram.type].direction;
+  const singleLane = singleSwimlaneView(diagram);
+  if (singleLane) {
+    const body = singleLane.body;
+    const layout = await placeGraphGeometry({ ...projection, diagram: body }, { diagram: body, anchors: flow.anchors },
+      text, options, diagnostics, authored, direction);
+    return restoreSingleSwimlane(layout, diagram, singleLane.lane, direction);
+  }
   const diagramRules = orderedDiagramRules(diagram);
   const elementRules = diagramRules.filter(rule => rule.selector.target === 'element');
   if (elementRules.length) {
