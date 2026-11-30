@@ -481,7 +481,7 @@ For a language-specific classifier box, set `classifierNotation` or use
 use Interface identity. Entity, Exception, Record, Dataclass, Struct,
 Metaclass and Stereotype use Class identity. An authored `spot` changes
 the derived mark. Build the preview with `npm run examples -- classifier-notations`.
-[Classifier notation example](../examples/classifier-notations.json) · [PlantUML Declarative element](https://plantuml.com/class-diagram#declarative-element) · [OMG UML 2.5.1 §§9.2 and 10.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+[Classifier notation example](../examples/classifier-notations.json) · [PlantUML Declarative element](https://plantuml.com/class-diagram#96f154df2bc1cb46) · [OMG UML 2.5.1 §§9.2 and 10.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
 Prefix a compact classifier declaration with `+`, `-`, `#` or `~` to
 record its visibility. For JSON and builders, use `node.visibility`.
@@ -498,7 +498,7 @@ Write `Parcel.Manifest` for a dashed association or
 An `entity` brace body, a Class companion, or explicit `diagram class`
 selects the Entity classifier in text. A reopened Entity adds members to
 its existing classifier identity. Use `npm run examples -- entity-classifier-source`.
-[Entity classifier source](../examples/entity-classifier-source.ink) · [PlantUML Declarative element](https://plantuml.com/class-diagram#declarative-element)
+[Entity classifier source](../examples/entity-classifier-source.ink) · [PlantUML Declarative element](https://plantuml.com/class-diagram#96f154df2bc1cb46)
 
 Canonical nodes can carry a `qualifiedName` array of name segments.
 `nodeQualifiedName(node)` returns that path, with the node ID as a
@@ -620,13 +620,13 @@ same names and member syntax as classes. Annotation, Record and
 Dataclass can replace compatible Class or Interface declarations at the
 same alias. Other notation keywords fix the first identity. Run
 `npm run examples -- classifier-notation-source`.
-[Native notation example](../examples/classifier-notation-source.ink) · [PlantUML Declarative element](https://plantuml.com/class-diagram#declarative-element)
+[Native notation example](../examples/classifier-notation-source.ink) · [PlantUML Declarative element](https://plantuml.com/class-diagram#96f154df2bc1cb46)
 
 Author a custom circled glyph in a Class stereotype group with
 `<<(Q,orange) checked>>`. A later spot sets the glyph and paint while
 the earlier groups keep their displayed labels. Run
 `npm run examples -- classifier-source-spots`.
-[Classifier spots example](../examples/classifier-source-spots.ink) · [PlantUML Specific Spot](https://plantuml.com/class-diagram#specific-spot)
+[Classifier spots example](../examples/classifier-source-spots.ink) · [PlantUML Specific Spot](https://plantuml.com/class-diagram#4b62dd14f1d33739)
 
 Set `spotStyle` on a classifier to specify its ring radius, stroke,
 fill, and glyph text style. Radius zero keeps the glyph by itself.
@@ -693,7 +693,7 @@ with an owner ID to keep that frame's outline. Use `when: "always"`
 for a persistent outline. `when: "enclosed-content"` retains the frame
 only when no authored relationship crosses its contents. Ownership stays
 available for XMI. Run `npm run examples -- graph-ancestor-mask`.
-[Scoped mask example](../examples/graph-ancestor-mask.json) · [PlantUML scoped elements](https://plantuml.com/deployment-diagram#packages-and-nested-elements)
+[Scoped mask example](../examples/graph-ancestor-mask.json) · [PlantUML scoped elements](https://plantuml.com/deployment-diagram#f36f2582540e74f1)
 
 A native `hide Name` on a populated scope lowers to containment masking.
 A hidden composite State keeps its frame when its relationships are
@@ -954,7 +954,7 @@ alias separately. Connect to `dispatch` in source. The compiler resolves
 it to the owner-local endpoint in JSON. Try the
 [Component example](../examples/component-owned-ports.ink) or
 [Deployment example](../examples/deployment-owned-ports.ink).
-[PlantUML Deployment, Port](https://plantuml.com/deployment-diagram#port-port-portin-portout)
+[PlantUML Deployment, Port](https://plantuml.com/deployment-diagram#76402ab93d6541bf)
 
 Put `FontSize`, `FontColor` and `FontStyle` inside a `port` selector to
 style its caption. Use `componentDiagram { port { … } }` for Component

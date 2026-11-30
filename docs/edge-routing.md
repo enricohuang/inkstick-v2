@@ -58,7 +58,7 @@ the threshold. Removed relationships leave the layout entirely.
 
 Run `npm run examples -- inheritance-receptions` for the
 [delivery variants](../examples/inheritance-receptions.json).
-[PlantUML Class Diagram, Grouping inheritance arrow heads](https://plantuml.com/class-diagram#grouping-inheritance-arrow-heads).
+[PlantUML Class Diagram, Grouping inheritance arrow heads](https://plantuml.com/class-diagram#49b7759afaffc066).
 
 In compact Class and Object source, use a global
 `skinparam groupInheritance 2`. Only the final unqualified value applies.
@@ -73,4 +73,4 @@ retain the same child and parent in the canonical model.
 
 Run `npm run examples -- source-inheritance-receptions` for the
 [compact delivery contract](../examples/source-inheritance-receptions.ink).
-[PlantUML Class Diagram, Grouping inheritance arrow heads](https://plantuml.com/class-diagram#grouping-inheritance-arrow-heads).
+[PlantUML Class Diagram, Grouping inheritance arrow heads](https://plantuml.com/class-diagram#49b7759afaffc066).

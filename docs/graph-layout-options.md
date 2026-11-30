@@ -72,7 +72,7 @@ retain their semantic direction.
 node dist/cli.js render examples/source-sheet-direction.ink -o loading.svg
 ```
 
-[Runnable sheet orientation](../examples/source-sheet-direction.ink) · [PlantUML Class orientation](https://plantuml.com/class-diagram#change-diagram-orientation)
+[Runnable sheet orientation](../examples/source-sheet-direction.ink) · [PlantUML Class orientation](https://plantuml.com/class-diagram#3530c544ab82f199)
 
 ## Inspect the bundled Graphviz runtime
 

@@ -130,7 +130,7 @@ const compactDottedTarget = String.raw`${identifier}(?:\.${identifier})*`;
 // a complete dotted row splits at the last dot its source can own.
 // Whitespace can instead mark a dotted shaft before a qualified target.
 // A spaced member colon preserves the complete qualified receiver.
-// https://plantuml.com/class-diagram#relations-between-classes
+// https://plantuml.com/class-diagram#9dd2a6eca0c2a0e7
 const compactDottedRelationship = new RegExp(
   String.raw`^(?<left>${compactDottedSource})\s*(?<arrow>\.+)\s*(?<right>${compactDottedTarget})(?:\s*${relationshipPaintTail})?${relationshipCaptionTail}`, 'du',
 );
@@ -186,7 +186,7 @@ const qualifiedRelationshipPattern = (end: string) =>
 // identity for an explicit classifier and an inferred endpoint. A
 // leading dash is source spelling and is excluded from the ASCII ID.
 // Match the name lazily at the left so an adjacent shaft keeps its dash.
-// https://plantuml.com/class-diagram#relations-between-classes
+// https://plantuml.com/class-diagram#9dd2a6eca0c2a0e7
 const markedLeft = String.raw`\.?${relationshipName}?(?:\.${relationshipName}?)*`;
 const markedRight = String.raw`\.?${relationshipName}(?:\.${relationshipName})*`;
 const markedRelationship = new RegExp(
@@ -292,7 +292,7 @@ interface StructuralConnection {
  * inside a caption is display text. Padding keeps later caption and
  * endpoint spans at their physical columns.
  * https://plantuml.com/style-evolution
- * https://plantuml.com/class-diagram#label-on-relations */
+ * https://plantuml.com/class-diagram#4a705b44651caa59 */
 function readStructuralConnection(
   value: string, extendedNames = false, configured?: ConfiguredNamespaceConnection, stateSource = false,
 ): StructuralConnection | undefined {
@@ -679,7 +679,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
         if (boxKeyword === 'entity') {
           // PlantUML Class “Declarative element” uses members to select
           // the classifier. A bare Entity can still be a Sequence head.
-          // https://plantuml.com/class-diagram#declarative-element
+          // https://plantuml.com/class-diagram#96f154df2bc1cb46
           if (stencil.tail !== undefined) return 'class';
           entityParticipant = true;
           continue;
@@ -1832,7 +1832,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // PlantUML 1.2026.8 accepts the URL on a Deployment port without
       // a link on the square or caption. Report it after the ordinary
       // metadata and paint warnings, at the original opening bracket.
-      // https://plantuml.com/deployment-diagram#port-port-portin-portout
+      // https://plantuml.com/deployment-diagram#76402ab93d6541bf
       // https://plantuml.com/link
       if (port.metadata.hyperlinkAt) {
         pageStyles.noteHyperlink();
@@ -2293,7 +2293,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         // reopen its own box. Class, Interface and the compatible
         // notations can change presentation at the same source identity.
         // The other notations fix the factory at first use.
-        // https://plantuml.com/class-diagram#declarative-element
+        // https://plantuml.com/class-diagram#96f154df2bc1cb46
         if (classifierNotation !== previousNotation && (lockedNotation(classifierNotation) || lockedNotation(previousNotation)))
           return redeclaration(id, 'classifier', at);
       }
@@ -3081,7 +3081,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
    * triangle on qualified ports and opaque mixed stencils. UML 2.5.1
    * §§7.7.3.4, 9.2.3.2 and 11.3.4 keep those drawing receptions separate
    * from formal Realization and Generalization between whole Elements.
-   * https://plantuml.com/class-diagram#extends-and-implements
+   * https://plantuml.com/class-diagram#6e0d446ea2c5bf82
    * https://www.omg.org/spec/UML/2.5.1/PDF */
   const lowerClauseView = ({ edge, index, target, location }: DeferredClause) => {
     edge.kind = 'view-connection';
@@ -3463,7 +3463,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // PlantUML Class “Label on relations” supplies the quoted end syntax.
     // Classify the captions after any Instance link lowering so a
     // displayed inheritance name keeps its own role.
-    // https://plantuml.com/class-diagram#label-on-relations
+    // https://plantuml.com/class-diagram#4a705b44651caa59
     const displayOnly = ['annotation', 'view-connection', 'dependency', 'realization', 'generalization'].includes(edge.linkNotation ?? edge.kind) ||
       edge.endNotation?.source === 'generalization' || edge.endNotation?.target === 'generalization' ||
       (type === 'package' && (endpointOwner(edge.from)?.kind === 'package' || endpointOwner(edge.to)?.kind === 'package'));
@@ -3590,7 +3590,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   // elements” project native hidden scopes. UML 2.5.1 §14.2.4.4 keeps
   // a State's enclosing frame distinct from its authored substates.
   // https://plantuml.com/class-diagram
-  // https://plantuml.com/deployment-diagram#packages-and-nested-elements
+  // https://plantuml.com/deployment-diagram#f36f2582540e74f1
   // https://www.omg.org/spec/UML/2.5.1/PDF
   const scopeOwners = new Set(orderedNodes.flatMap(node => node.parent ? [node.parent] : []));
   const firstScopeHide = mixingDirective ? -1 : graphViews.rules.findIndex(rule => rule.action === 'hide' &&

@@ -14,7 +14,7 @@ type ClauseIssue = { offset: number; message: string; hint: string; expected?: s
 /** PlantUML Class, “Extends and implements”. Parent lists follow the
  * classifier caption and metadata. A quoted list still separates names
  * with commas, while spaces and angle brackets remain display text.
- * https://plantuml.com/class-diagram#extends-and-implements */
+ * https://plantuml.com/class-diagram#6e0d446ea2c5bf82 */
 export function readClassifierClauses(source: string, start: number, separator: string | false = '.'):
   { targets: ClassifierClause[]; end: number } | { issue: ClauseIssue } {
   const targets: ClassifierClause[] = [];

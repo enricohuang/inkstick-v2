@@ -34,5 +34,5 @@ glyphs unchanged. Visibility on a `datatype` is an Inkstick extension.
 A Class declaration inside an already selected Activity reads as action
 text when it starts with a list marker.
 
-[PlantUML Class visibility](https://plantuml.com/class-diagram#defining-visibility)
+[PlantUML Class visibility](https://plantuml.com/class-diagram#3644720244dd6c6a)
 · [OMG UML 2.5.1 §7.8.24 VisibilityKind](https://www.omg.org/spec/UML/2.5.1/PDF)

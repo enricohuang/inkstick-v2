@@ -23,5 +23,5 @@ put the dash before the declaration keyword, as in `-class Desk`.
 Run `npm run examples -- source-leading-dash-names` for the
 [full example](../examples/source-leading-dash-names.ink).
 
-[PlantUML Class relations](https://plantuml.com/class-diagram#relations-between-classes)
+[PlantUML Class relations](https://plantuml.com/class-diagram#9dd2a6eca0c2a0e7)
 · [PlantUML Activity action lists](https://plantuml.com/activity-diagram-beta)

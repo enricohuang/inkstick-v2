@@ -9,7 +9,7 @@ const command = /^(portin|portout|port)(?=\s|$)/;
 const barePortName = /^[\p{L}\p{N}_.]+$/u;
 // PlantUML Deployment “Port [port, portin, portout]”. The source
 // spelling and the caption are separate from the owner-local UML Port ID.
-// https://plantuml.com/deployment-diagram#port-port-portin-portout
+// https://plantuml.com/deployment-diagram#76402ab93d6541bf
 export const portSourceName = String.raw`(?:"(?:[^"\\]|\\.)+"|[\p{L}\p{N}_.]+)`;
 
 export function isPortDeclaration(value: string): boolean {

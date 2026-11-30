@@ -77,11 +77,10 @@ node retains its own termination.
 
 Run `npm run examples -- source-workflow-switch` for the
 [inspection switch example](../examples/source-workflow-switch.ink).
-[PlantUML Activity switch and case](https://plantuml.com/activity-diagram-beta#switch-and-case-switch-case-endswitch)
+[PlantUML Activity switch and case](https://plantuml.com/activity-diagram-beta#537b5a761669087b)
 
 Render the [JSON example](../examples/workflow-conditional-chain.json)
 with both backends using `npm run examples -- workflow-conditional-chain`.
 
 [OMG UML 2.5.1 §15.3.3.6 Decision Nodes](https://www.omg.org/spec/UML/2.5.1/PDF)
-· [PlantUML Activity horizontal tests](https://plantuml.com/activity-diagram-beta#several-tests-horizontal-mode)
-· [PlantUML Activity vertical tests](https://plantuml.com/activity-diagram-beta#several-tests-vertical-mode)
+· [PlantUML Activity “Conditional”, including horizontal and vertical tests](https://plantuml.com/activity-diagram-beta#306ae00197babd1f)

@@ -46,7 +46,7 @@ export function workflowControlCaption(text: string, start: number): ControlCapt
 /** PlantUML Activity, “While loop”, uses a predicate and an optional is
  * caption. The closer owns the separate exit cue. Parentheses are
  * display text, so nested function-like captions stay together.
- * https://plantuml.com/activity-diagram-beta#while-loop */
+ * https://plantuml.com/activity-diagram-beta#04a96ae1910f3c8a */
 export function readWhileCondition(text: string, prefix: number): { condition: ControlCaption; branch?: ControlCaption } | ControlIssue {
   const condition = workflowControlCaption(text, prefix);
   if ('message' in condition) return condition;
@@ -102,7 +102,7 @@ export interface RepeatClosure {
 /** PlantUML Activity, “Repeat loop”, owns the inline caption on the
  * return. Its text continues to the end of the statement, including
  * literal semicolons. A standalone arrow uses a different grammar.
- * https://plantuml.com/activity-diagram-beta#repeat-loop */
+ * https://plantuml.com/activity-diagram-beta#219cebcef334f265 */
 export function readRepeatCondition(text: string, prefix: number): RepeatClosure | ControlIssue {
   const condition = workflowControlCaption(text, prefix);
   if ('message' in condition) return condition;
@@ -151,7 +151,7 @@ export const ifCloser = /^end\s*if;?$/i;
 /** A caption before elseif names the preceding predicate's false flow.
  * The head retains its physical span after nested caption parentheses.
  * PlantUML Activity, “Several tests (horizontal mode)”.
- * https://plantuml.com/activity-diagram-beta#several-tests-horizontal-mode */
+ * https://plantuml.com/activity-diagram-beta#306ae00197babd1f */
 export function workflowElseIf(value: string): { start: number; end: number; fallback?: ControlCaption } | undefined {
   const direct = elseIfHead.exec(value);
   if (direct) return { start: 0, end: direct[0].length };

@@ -47,7 +47,7 @@ export function workflowPositionHead(value: string): { command: 'label' | 'goto'
  * keywords and uses labels as alignment positions. Bind a backward jump
  * when it is read, so a later redeclaration cannot retarget it. Resolve
  * forward jumps after the diagram's continuation vertices are known.
- * https://plantuml.com/activity-diagram-beta#goto-and-label-processing-label-goto
+ * https://plantuml.com/activity-diagram-beta#2f8a92e645aba14f
  */
 export class WorkflowPositions {
   private readonly latest = new Map<string, WorkflowPosition>();

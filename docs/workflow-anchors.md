@@ -79,4 +79,4 @@ Run `npm run examples -- source-workflow-jumps` for a
 [shipment review loop and forward transfer](../examples/source-workflow-jumps.ink).
 
 [OMG UML 2.5.1 §§15.2.3.2–15.2.3.3](https://www.omg.org/spec/UML/2.5.1/PDF) ·
-[PlantUML Activity, Goto and Label Processing](https://plantuml.com/activity-diagram-beta#goto-and-label-processing-label-goto)
+[PlantUML Activity, Goto and Label Processing](https://plantuml.com/activity-diagram-beta#2f8a92e645aba14f)

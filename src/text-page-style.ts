@@ -1319,7 +1319,7 @@ export class TextPageStyles {
   /** PlantUML Activity, “Several tests (vertical mode)”. A pragma
    * belongs to the whole diagram. Read through the full body, so the
    * last declaration applies to predicates on either side of it.
-   * https://plantuml.com/activity-diagram-beta#several-tests-vertical-mode */
+   * https://plantuml.com/activity-diagram-beta#306ae00197babd1f */
   private finishConditionalLayout(type: DiagramType): GraphLayoutOptions['conditionalLayout'] {
     const selected = this.conditionalLayout;
     if (!selected) return;

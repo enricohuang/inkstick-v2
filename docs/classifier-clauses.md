@@ -32,7 +32,7 @@ npm run examples -- source-classifier-clauses
 ```
 
 [Runnable shipment contract](../examples/source-classifier-clauses.ink) ·
-[PlantUML Class, Extends and implements](https://plantuml.com/class-diagram#extends-and-implements) ·
+[PlantUML Class, Extends and implements](https://plantuml.com/class-diagram#6e0d446ea2c5bf82) ·
 [OMG UML 2.5.1 §§9.2.3.2 and 10.4.3.1](https://www.omg.org/spec/UML/2.5.1/PDF)
 
 ## Keep whole names distinct from displayed rows
@@ -95,7 +95,7 @@ generic Realization through `implements`.
 
 Run `npm run examples -- source-mixed-clause-suppliers` for the
 [gateway reception](../examples/source-mixed-clause-suppliers.ink).
-[PlantUML Class, Extends and implements](https://plantuml.com/class-diagram#extends-and-implements) ·
+[PlantUML Class, Extends and implements](https://plantuml.com/class-diagram#6e0d446ea2c5bf82) ·
 [OMG UML 2.5.1 §11.3.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
 Declare a mixed stencil before the clause when it supplies that shape.

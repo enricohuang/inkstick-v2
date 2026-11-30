@@ -8,7 +8,7 @@ export type ClassifierNotation = typeof classifierNotations[number];
 /** PlantUML Class “Declarative element” shows the box and spot for each
  * notation. UML 2.5.1 §§9.2 and 10.4 give the Classifier and Interface
  * their separate semantic roles. The notation field affects the view.
- * https://plantuml.com/class-diagram#declarative-element
+ * https://plantuml.com/class-diagram#96f154df2bc1cb46
  * https://www.omg.org/spec/UML/2.5.1/PDF */
 export const classifierNotationDefinitions = {
   annotation: { kind: 'interface', spot: { label: '@', color: '#E3664A' } },
@@ -34,7 +34,7 @@ export function classifierViewNotation(node: Pick<DiagramNode, 'kind' | 'classif
 
 /** PlantUML Class “Specific Spot” lets an authored mark replace the
  * derived mark. The displayed character carries no UML identity.
- * https://plantuml.com/class-diagram#specific-spot */
+ * https://plantuml.com/class-diagram#4b62dd14f1d33739 */
 export function classifierSpot(node: Pick<DiagramNode, 'classifierNotation' | 'spot'>): Spot | undefined {
   return node.spot ?? (node.classifierNotation ? classifierNotationDefinitions[node.classifierNotation].spot : undefined);
 }

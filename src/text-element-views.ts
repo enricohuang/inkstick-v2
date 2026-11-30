@@ -116,7 +116,7 @@ export function finishGraphViews(entries: readonly LocatedViewRule[], nodes: rea
     } else if (selector.kind === 'id') {
       // Deployment “Port [port, portIn, portOut]” uses the source
       // alias for the boundary square. Bind it after declarations.
-      // https://plantuml.com/deployment-diagram#port-port-portin-portout
+      // https://plantuml.com/deployment-diagram#76402ab93d6541bf
       const port = resolvePort(selector.value);
       if (port) {
         append({ ...rule, selector: port }, { ...origins, 'selector.owner': origins['selector.value']! });

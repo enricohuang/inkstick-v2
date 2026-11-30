@@ -8,7 +8,7 @@ const classifierParents = new Set<DiagramNode['kind']>(['class', 'interface', 'e
 /** PlantUML Class, “Grouping inheritance arrow heads”. Whole numbers
  * set a threshold and one disables sharing. The pinned MIT 1.2026.8
  * reader reads only the final global value in Class and Object source.
- * https://plantuml.com/class-diagram#grouping-inheritance-arrow-heads */
+ * https://plantuml.com/class-diagram#49b7759afaffc066 */
 export class TextInheritanceGrouping {
   private readonly settings: Setting[] = [];
 

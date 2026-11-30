@@ -8,7 +8,7 @@ export function sourceTagName(token: string): string | undefined {
 /** PlantUML Class “Hide, Remove or Restore tagged element or wildcard”
  * puts tags on each declaration. Blank only tag tokens in the metadata,
  * keeping the physical positions of adjacent stereotype groups and braces.
- * https://plantuml.com/class-diagram#hide-remove-or-restore-tagged-element-or-wildcard */
+ * https://plantuml.com/class-diagram#c0ef243486e3ad85 */
 export function readDeclarationTags(text: string, start: number) {
   const tags = new Map<string, number>();
   let masked = text;

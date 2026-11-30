@@ -11,7 +11,7 @@ const primary = new RegExp('^' + quoted);
 /** PlantUML Class “Role label to associations”. A bare left role
  * takes the longest token that leaves a valid arrow. A bare right
  * role needs a separator before the following name.
- * https://plantuml.com/class-diagram#role-label-to-associations */
+ * https://plantuml.com/class-diagram#e7c09eecc1d616b2 */
 export function endCaptionPattern(side: 'left' | 'right'): string {
   const bare = side === 'left' ? '[^\\s"]+' : '[^\\s"]+(?=\\s)';
   // Consume separated slashes and incomplete pairs so diagnostics point

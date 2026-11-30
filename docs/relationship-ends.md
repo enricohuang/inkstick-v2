@@ -14,7 +14,7 @@ multiplicity rules. A caption such as `"owner"` is a display role. Dependencies,
 Generalizations, and Realizations keep quoted numbers as roles. Reversing the
 arrow swaps the canonical ends and their captions together. Source locations
 follow the quotes through included files.
-[PlantUML Class labels on relations](https://plantuml.com/class-diagram#label-on-relations) ·
+[PlantUML Class labels on relations](https://plantuml.com/class-diagram#4a705b44651caa59) ·
 [UML 2.5.1 §§7.5 and 11.5](https://www.omg.org/spec/UML/2.5.1/PDF)
 
 ```sh
@@ -43,7 +43,7 @@ Class, Object, and Package source accept the pair as two display strings.
 The canonical `sourceEndLabels` and `targetEndLabels` fields retain their
 `primary` and `secondary` order. The renderer positions the two parts
 on opposite sides of the route. Use `\n` inside a pair for a display line break.
-[PlantUML role label to associations](https://plantuml.com/class-diagram#role-label-to-associations)
+[PlantUML role label to associations](https://plantuml.com/class-diagram#e7c09eecc1d616b2)
 
 ```sh
 npm run examples -- relationship-paired-ends
@@ -80,7 +80,7 @@ which way to read the relationship name. A marker may appear by itself.
 In canonical JSON, `labelDirection: "source"` or `"target"` selects the
 semantic end. The renderer fits the triangle beside the measured name,
 following the nearby route segment. Association navigation and arrowheads
-keep their own meaning. [PlantUML label on relations](https://plantuml.com/class-diagram#label-on-relations)
+keep their own meaning. [PlantUML label on relations](https://plantuml.com/class-diagram#4a705b44651caa59)
 
 ```sh
 npm run examples -- relationship-reading

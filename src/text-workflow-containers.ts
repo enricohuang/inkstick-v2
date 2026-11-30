@@ -9,7 +9,7 @@ export const workflowContainerClose = /^(?:\}|end\s*group)$/i;
 /** PlantUML Activity, “Grouping” and “Partition”. A closing brace
  * on its own line exits the display scope. A brace in the written
  * title remains text unless it is the final opening brace.
- * https://plantuml.com/activity-diagram-beta#grouping */
+ * https://plantuml.com/activity-diagram-beta#772273da3919bcd1 */
 export function readWorkflowContainer(value: string): {
   shape: Shape;
   title: Segment;

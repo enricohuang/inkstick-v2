@@ -26,7 +26,7 @@ export function measureLocalContainer(node: DiagramNode, header: PlacedNode['hea
  * the child area. PlantUML Activity, “Grouping” and “Partition”,
  * supply the compact visual alternatives.
  * https://www.omg.org/spec/UML/2.5.1/PDF
- * https://plantuml.com/activity-diagram-beta#grouping */
+ * https://plantuml.com/activity-diagram-beta#772273da3919bcd1 */
 export function drawLocalContainer(canvas: DrawingSurface, placed: PlacedNode): void {
   const { x, y, width, height, node, header, headerHeight } = placed;
   const shape = localContainerShape(node)!;

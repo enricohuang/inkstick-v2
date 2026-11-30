@@ -13,7 +13,7 @@ interface RelationshipCaption {
  * colon. An explicit arrow-end label wins over the alternate quoted
  * spelling. Locating the quoted ranges before decoding display escapes
  * keeps each endpoint on its own physical source token.
- * https://plantuml.com/class-diagram#label-on-relations */
+ * https://plantuml.com/class-diagram#4a705b44651caa59 */
 export function readRelationshipCaption(raw: string, location: SourceLocation, separateEnds: boolean): RelationshipCaption {
   const quotes: number[] = [];
   if (separateEnds) for (let index = 0; index < raw.length && quotes.length < 5; index++)
@@ -64,7 +64,7 @@ export function readRelationshipCaption(raw: string, location: SourceLocation, s
 /** PlantUML “Label on relations” uses a separated < or > beside the
  * name. Later display rows remain literal. Direction is lexical at
  * this point and is mapped to the owning edge's semantic ends.
- * https://plantuml.com/class-diagram#label-on-relations */
+ * https://plantuml.com/class-diagram#4a705b44651caa59 */
 function readNameDirection(display: StructuralDisplay): RelationshipCaption['direction'] {
   const rows = display.text.split(/\r\n|\r|\n/);
   const first = rows[0]!;

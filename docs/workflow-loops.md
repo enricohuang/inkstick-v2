@@ -70,6 +70,6 @@ drawing direction, and uses the same text metrics as the diagram.
 Run `npm run examples -- workflow-outgoing-label` for a
 [decision with a connected route and an unconnected cue](../examples/workflow-outgoing-label.json).
 
-[PlantUML Activity, While loop](https://plantuml.com/activity-diagram-beta#while-loop) ·
-[PlantUML Activity, Repeat loop](https://plantuml.com/activity-diagram-beta#repeat-loop) ·
+[PlantUML Activity, While loop](https://plantuml.com/activity-diagram-beta#04a96ae1910f3c8a) ·
+[PlantUML Activity, Repeat loop](https://plantuml.com/activity-diagram-beta#219cebcef334f265) ·
 [OMG UML 2.5.1 §§15.3.3.5–15.3.3.6](https://www.omg.org/spec/UML/2.5.1/PDF)

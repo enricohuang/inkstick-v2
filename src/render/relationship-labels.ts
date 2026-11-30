@@ -38,7 +38,7 @@ export function measureRelationshipName(
 /** PlantUML Class “Label on relations” draws a name-reading triangle.
  * Follow the actual route run nearest the caption, in semantic source
  * to target order. This keeps reversed, orthogonal and loop routes usable.
- * https://plantuml.com/class-diagram#label-on-relations */
+ * https://plantuml.com/class-diagram#4a705b44651caa59 */
 function readingTriangle(placed: PlacedEdge, label: PlacedEdgeLabel): Point[] {
   const centerOfLabel = { x: label.x + label.width / 2, y: label.y + label.height / 2 };
   let closest = Infinity;
@@ -94,7 +94,7 @@ export function drawRelationshipName(surface: DrawingSurface, placed: PlacedEdge
   if (direction) {
     // PlantUML Class “Label on relations”. The triangle reads as part of
     // its caption and uses the same ink; the arrowhead is an end marker.
-    // https://plantuml.com/class-diagram#label-on-relations
+    // https://plantuml.com/class-diagram#4a705b44651caa59
     const ink = label.readingColor === undefined ? undefined : resolveTextColor(label.readingColor, background ?? page);
     surface.group(`data-label-direction="${direction}"`,
       () => surface.outline(readingTriangle(placed, body), key + ':reading-direction', true, ink ? { color: ink, background: ink } : undefined));

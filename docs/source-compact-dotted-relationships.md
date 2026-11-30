@@ -18,4 +18,4 @@ when you want the caption on a dotted association.
 Run `npm run examples -- source-compact-dotted-relationships` to
 render the [complete example](../examples/source-compact-dotted-relationships.ink).
 
-[PlantUML Class relationships](https://plantuml.com/class-diagram#relations-between-classes)
+[PlantUML Class relationships](https://plantuml.com/class-diagram#9dd2a6eca0c2a0e7)

@@ -17,7 +17,7 @@ const qualifiedColor = /^[a-z0-9]{3,}(?:[-|/\\][a-z0-9]{3,})?$/i;
 /** PlantUML Deployment “Port [port, portin, portout]” and Colors
  * “Color gradient”. Inline box paints select the fill and outline.
  * Keep the fixed square stroke and caption on their own style paths.
- * https://plantuml.com/deployment-diagram#port-port-portin-portout
+ * https://plantuml.com/deployment-diagram#76402ab93d6541bf
  * https://plantuml.com/color */
 export function readInlinePortPaint(value: string, start: SourceLocation): InlinePortPaint | { issue: PaintIssue } {
   const at = (offset: number): SourceLocation => ({ ...start, column: start.column + offset });

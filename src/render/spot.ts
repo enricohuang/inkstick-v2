@@ -15,7 +15,7 @@ export interface SpotMetrics {
 /** The measured glyph and ring share a reserved part of the header.
  * PlantUML Class “Specific Spot” supplies the mark and CSS Fonts 4 §5
  * supplies the selection of a registered face.
- * https://plantuml.com/class-diagram#specific-spot
+ * https://plantuml.com/class-diagram#4b62dd14f1d33739
  * https://www.w3.org/TR/2024/WD-css-fonts-4-20240201/#font-matching-algorithm */
 export function measureSpot(spot: Spot, style: SpotStyle | undefined, text: TextMetrics): SpotMetrics {
   const glyphStyle = style?.text;

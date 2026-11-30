@@ -31,7 +31,7 @@ export const classifierVisibilityPrefix = String.raw`(?:[+#~\-]\s*)?`;
 // PlantUML Class “Defining visibility — Visibility for class”. A leading
 // dash qualifies a classifier only when a declaration word follows it.
 // Keep the same test for family selection and literal member bodies.
-// https://plantuml.com/class-diagram#defining-visibility
+// https://plantuml.com/class-diagram#3644720244dd6c6a
 const visibilityDeclaration = new RegExp(String.raw`^[+#~\-]\s*(?:abstract|class|interface|enum|datatype|circle|diamond|${classifierNotations.join('|')})(?=\s|$)`, 'i');
 export function classifierVisibility(source: string): Visibility | undefined {
   return visibilityDeclaration.test(source) ? classifierVisibilitySymbols.get(source[0]!) : undefined;

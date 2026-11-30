@@ -19,7 +19,7 @@ const unsignedTag = PortSchema.shape.tags.unwrap().element;
  * selectors on the owned endpoint. Triple-angle groups are admitted
  * inactive in PlantUML 1.2026.8 and clear prior explicit bindings.
  * https://plantuml.com/class-diagram
- * https://plantuml.com/deployment-diagram#port-port-portin-portout */
+ * https://plantuml.com/deployment-diagram#76402ab93d6541bf */
 export function readPortMetadata(value: string, start: number, at: (offset: number) => SourceLocation):
   PortMetadata | { issue: PortMetadataIssue } {
   const tags = new Map<string, SourceLocation>();

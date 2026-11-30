@@ -30,7 +30,7 @@ const controlKinds = new Set<DiagramNode['kind']>(['fork', 'join', 'synchronizat
  * space enters provider layout, then routes rejoin the actual body.
  * A PlantUML while-exit cue uses the same measured footprint.
  * https://www.omg.org/spec/UML/2.5.1/PDF
- * https://plantuml.com/activity-diagram-beta#while-loop */
+ * https://plantuml.com/activity-diagram-beta#04a96ae1910f3c8a */
 export function reserveWorkflowCaptions<T extends Pick<PlacedNode, 'node' | 'width' | 'height'>>(
   measured: T, diagram: GraphDiagram, direction: Direction, text: TextMetrics,
 ): T & { workflowCaptionFootprint?: WorkflowCaptionFootprint } {

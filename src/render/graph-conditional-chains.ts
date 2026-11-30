@@ -47,8 +47,7 @@ function branchEntries(predicate: string, flows: ReturnType<typeof conditionalFl
  * tests (vertical mode)”. A measured scope can use its own rank axis.
  * These scopes carry original predicates and fallback routes through
  * the usual provider and disappear when placement is flattened.
- * https://plantuml.com/activity-diagram-beta#several-tests-horizontal-mode
- * https://plantuml.com/activity-diagram-beta#several-tests-vertical-mode */
+ * https://plantuml.com/activity-diagram-beta#306ae00197babd1f */
 export function groupConditionalPredicates(root: ElkNode, diagram: GraphDiagram, ids: ReadonlyMap<string, string>): ConditionalUnits {
   const units: ConditionalUnits = { wrappers: new Set(), verticalRows: new Map() };
   if (!diagram.conditionalChains?.length) return units;
@@ -123,7 +122,7 @@ export function groupConditionalPredicates(root: ElkNode, diagram: GraphDiagram,
 /** Align the measured predicate centers across rows of different widths.
  * The row receives elbow and caption measurements from its usual provider.
  * Preserve those routes while using the same predicate axis for fallbacks.
- * https://plantuml.com/activity-diagram-beta#several-tests-vertical-mode */
+ * https://plantuml.com/activity-diagram-beta#306ae00197babd1f */
 export function packVerticalConditionalRows(scope: ElkNode, units: ConditionalUnits): ElkNode | undefined {
   const predicates = units.verticalRows.get(scope.id);
   if (!predicates) return;
@@ -173,7 +172,7 @@ export interface ConditionalLaneTracks {
 /** PlantUML Activity horizontal and vertical tests are a view preference.
  * UML 2.5.1 §15.6.4.1 depicts partition lanes as the owning band. A shared
  * rank aligns eligible cells without moving an activity into another lane.
- * https://plantuml.com/activity-diagram-beta#several-tests-horizontal-mode
+ * https://plantuml.com/activity-diagram-beta#306ae00197babd1f
  * https://www.omg.org/spec/UML/2.5.1/PDF */
 export function conditionalLaneRanks(diagram: GraphDiagram, ranks: Map<string, string>, direction: Direction): ConditionalLaneTracks {
   const tracks: ConditionalLaneTracks = { predicates: new Set(), order: new Map() };

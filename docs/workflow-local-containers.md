@@ -48,4 +48,4 @@ Run `npm run examples -- source-local-workflow-containers` for
 [braced, nested and empty compact scopes](../examples/source-local-workflow-containers.ink).
 
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 Activity Partitions](https://www.omg.org/spec/UML/2.5.1/PDF)
-· [PlantUML Activity grouping](https://plantuml.com/activity-diagram-beta#grouping)
+· [PlantUML Activity grouping](https://plantuml.com/activity-diagram-beta#772273da3919bcd1)

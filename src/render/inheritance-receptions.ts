@@ -34,7 +34,7 @@ function validRoute(layout: GraphLayout, branch: readonly Point[]): boolean {
  * counts visible and hidden relationships in the layout projection. UML
  * 2.5.1 §9.2.4.2 allows a shared target for multiple Generalizations.
  * Each graph edge keeps its semantic endpoints and its complete route.
- * https://plantuml.com/class-diagram#grouping-inheritance-arrow-heads
+ * https://plantuml.com/class-diagram#49b7759afaffc066
  * https://www.omg.org/spec/UML/2.5.1/PDF */
 export function placeInheritanceReceptions(diagram: GraphDiagram, layout: GraphLayout): void {
   const threshold = diagram.layoutOptions?.groupInheritance ?? 1;

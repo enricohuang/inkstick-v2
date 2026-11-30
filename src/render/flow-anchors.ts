@@ -13,7 +13,7 @@ interface FlowAnchorProjection {
  * workflow. This makes a position follow its lane or partition through
  * local and compound layout. PlantUML Activity, “Goto and Label
  * Processing”, uses labels to reserve empty alignment positions.
- * https://plantuml.com/activity-diagram-beta#goto-and-label-processing-label-goto
+ * https://plantuml.com/activity-diagram-beta#2f8a92e645aba14f
  */
 export function projectFlowAnchors(diagram: GraphDiagram, maskedFrames: ReadonlySet<string>): FlowAnchorProjection {
   const anchors = new Map(diagram.flowAnchors?.map(anchor => [anchor.id, anchor]));

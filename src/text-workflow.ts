@@ -117,8 +117,8 @@ export function workflowFamily(lines: readonly string[]): WorkflowFamily | undef
     // PlantUML Activity “Goto and Label Processing” and Deployment
     // “Declaring element” share label. Wait for an Activity statement
     // before giving a simple leading label to the workflow reader.
-    // https://plantuml.com/activity-diagram-beta#goto-and-label-processing-label-goto
-    // https://plantuml.com/deployment-diagram#declaring-element
+    // https://plantuml.com/activity-diagram-beta#2f8a92e645aba14f
+    // https://plantuml.com/deployment-diagram#e5cec68ef9127fc4
     const position = workflowPositionHead(value);
     if (position) {
       if (position.command === 'label' && position.name === undefined) return undefined;
@@ -281,7 +281,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     // PlantUML Activity, “Switch and case”. Both a case containing
     // actions and a case containing only its guard can reach the merge.
     // A final node empties that branch's continuing frontier.
-    // https://plantuml.com/activity-diagram-beta#switch-and-case-switch-case-endswitch
+    // https://plantuml.com/activity-diagram-beta#537b5a761669087b
     parkWorkflowArm(frame);
     tails = frame.branches;
     if (tails.length) append(mergeKind, '', location, false, true);
@@ -698,7 +698,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
       // action” and “While loop with backward action” place this action
       // on the return. The native renderer replaces repeated declarations
       // in one slot. Keep its identity for earlier label references.
-      // https://plantuml.com/activity-diagram-beta#repeat-loop-with-repeat-action-and-backward-action
+      // https://plantuml.com/activity-diagram-beta#219cebcef334f265
       if (frame.returnAction) {
         const nodeIndex = nodes.findIndex(node => node.id === frame.returnAction);
         const nodePath = `nodes.${nodeIndex}`;
@@ -915,7 +915,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   // A loop can end at the document boundary. Keep its explicit cue
   // as view data when no real edge or empty-position transfer consumed it.
   // PlantUML Activity, “While loop”, defines the closer's exit-caption form.
-  // https://plantuml.com/activity-diagram-beta#while-loop
+  // https://plantuml.com/activity-diagram-beta#04a96ae1910f3c8a
   if (exitCaptions.size) for (const [index, node] of nodes.entries()) {
     const caption = exitCaptions.get(node.id);
     if (!caption) continue;

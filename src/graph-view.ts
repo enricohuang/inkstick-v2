@@ -73,7 +73,7 @@ function unlinkedSnapshot(source: GraphDiagram, removed: ReadonlySet<string>, re
  * scoped source picture. Mask the full descendant set before restoring
  * frame outlines. A restored outline keeps its contents masked.
  * https://www.omg.org/spec/UML/2.5.1/PDF
- * https://plantuml.com/deployment-diagram#packages-and-nested-elements */
+ * https://plantuml.com/deployment-diagram#f36f2582540e74f1 */
 function maskHiddenScopes(source: GraphDiagram, nodes: readonly DiagramNode[], children: ReadonlyMap<string, readonly string[]>,
   hidden: Set<string>, maskedFrames: Set<string>): DiagramNode[] {
   for (const id of expandRemoved(hidden, children)) hidden.add(id);
