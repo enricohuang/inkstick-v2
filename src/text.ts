@@ -15,9 +15,9 @@ import { compileWorkflow, workflowFamily } from './text-workflow.js';
 import { locateSourceEnvelope } from './source-wrappers.js';
 import { configuredSourceEnvelopes } from './text-configured-envelopes.js';
 import { LibrarySession } from './preprocess/library-session.js';
-import { withSourceContext } from './diagnostics.js';
+import { DiagramError, withSourceContext } from './diagnostics.js';
 import { captureSourceFonts } from './text-fonts.js';
-import { captureSourceImages } from './image-resources.js';
+import { captureSourceImages, resolveDiagramImages, type AsyncAuthoringOptions } from './image-resources.js';
 import { scopedReaderText, sourceLines, type TextCompilation } from './text-source.js';
 import { readSourceSprites } from './text-sprites.js';
 import type { SequenceEventInput } from './model.js';
@@ -118,16 +118,29 @@ export function compileText(source: string, options?: PreprocessOptions): TextCo
   return captureSourceImages(lowerText(source, ready, expanded, settings), source, settings);
 }
 
-export async function compileTextAsync(source: string, options?: AsyncPreprocessOptions): Promise<TextCompilation> {
-  const ready = readSingleText(source, options);
+export async function compileTextAsync(source: string, options?: AsyncAuthoringOptions): Promise<TextCompilation> {
+  const synchronous = options && { ...options, image: undefined };
+  const ready = readSingleText(source, synchronous);
   if (!ready.ok) return ready;
   const { source: reader, lineOffset, definitionHeader, readerRows } = ready.transport.documents[0]!;
-  if (definitionHeader === undefined && !usesPreprocessor(reader, options))
-    return captureSourceImages(lowerText(source, ready, undefined, options), source, options);
-  const input = readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length);
-  const settings = { ...options, configurations: ready.transport.configurations };
-  const expanded = await preprocessInSessionAsync(input, settings, new LibrarySession(), readerRows);
-  return captureSourceImages(lowerText(source, ready, expanded, settings), source, settings);
+  const settings = { ...synchronous, configurations: ready.transport.configurations };
+  const expanded = definitionHeader !== undefined || usesPreprocessor(reader, synchronous)
+    ? await preprocessInSessionAsync(readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length),
+      settings, new LibrarySession(), readerRows)
+    : undefined;
+  const compiled = captureSourceImages(lowerText(source, ready, expanded, settings), source, settings);
+  if (!compiled.ok || !options?.image) return compiled;
+  // The source has already been expanded, including any includes and log
+  // statements. Resolve images directly against that retained source map.
+  const { preprocessed, sourceMap } = compiled;
+  try {
+    const input = await resolveDiagramImages(compiled.input, options.image, { ...settings, sourceMap, sources: preprocessed?.sources });
+    return { ...compiled, input };
+  } catch (error) {
+    if (!(error instanceof DiagramError)) throw error;
+    return { ok: false, sourceMap, diagnostics: [...compiled.diagnostics, ...error.diagnostics],
+      ...(preprocessed?.logs.length && { logs: preprocessed.logs }) };
+  }
 }
 
 /** Read one body after envelope transport has been resolved. */

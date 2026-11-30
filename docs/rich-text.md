@@ -180,6 +180,15 @@ Both enforce the inline image byte budget before capture.
 Run `node examples/file-image-captions.mjs > dock.svg`.
 [Resolve a local image](../examples/file-image-captions.mjs) · [Fetch §4.5](https://fetch.spec.whatwg.org/#http-redirect-fetch)
 
+Pass an async image resolver directly to `compileTextAsync` or
+`compileDocumentSetAsync` to capture images during authoring. The compiler
+expands the source once, then resolves the captions in each independent
+diagram. Failures carry the physical caption location and existing source
+logs.
+
+Run `node examples/async-image-authoring.mjs`.
+[Compile an image across an asynchronous include](../examples/async-image-authoring.mjs)
+
 ## Render marked captions
 
 ```sh

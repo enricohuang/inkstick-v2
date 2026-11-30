@@ -497,7 +497,7 @@ export {
 } from './images.js';
 export { diagramImageUses, type ImageUse } from './display-text.js';
 export {
-  resolveDiagramImages, type AsyncImageResolver, type ImageData, type ImageRequest, type ImageResolver,
+  resolveDiagramImages, type AsyncAuthoringOptions, type AsyncImageResolver, type ImageData, type ImageRequest, type ImageResolver,
 } from './image-resources.js';
 export { createFileImageResolver, createWebImageResolver } from './image-resolvers.js';
 

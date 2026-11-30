@@ -3,7 +3,8 @@ import { compileDocumentSet, compileDocumentSetAsync, isDocumentSetInput, valida
   type DocumentSetCompilation, type DocumentSetValidation } from './document-sets.js';
 import type { TextDiagramInput } from './text-source.js';
 import type { Diagram } from './model.js';
-import type { AsyncPreprocessOptions, PreprocessOptions } from './preprocess/types.js';
+import type { PreprocessOptions } from './preprocess/types.js';
+import type { AsyncAuthoringOptions } from './image-resources.js';
 
 interface AutomaticText extends DocumentSetValidation {
   collection: boolean;
@@ -17,7 +18,7 @@ export function validateAutomaticText(source: string, options: PreprocessOptions
 }
 
 export async function validateAutomaticTextAsync(
-  source: string, options: AsyncPreprocessOptions, forceCollection = false,
+  source: string, options: AsyncAuthoringOptions, forceCollection = false,
   mapDiagram?: (diagram: TextDiagramInput) => TextDiagramInput,
 ): Promise<AutomaticText> {
   const compiled = await compileDocumentSetAsync(source, options);

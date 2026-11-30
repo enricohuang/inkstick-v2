@@ -3,13 +3,14 @@ import { transferAuthoring } from './authoring-context.js';
 import { diagramImageUses, locateDisplayColumn, type ImageUse } from './display-text.js';
 import { inlineImage, InlineImageError, InlineImageSchema, ImagesSchema, maxInlineImages, type Images, type InlineImage } from './images.js';
 import { sourceResourceBase } from './preprocess/configurations.js';
-import type { PreprocessOptions } from './preprocess/types.js';
+import type { AsyncPreprocessOptions, PreprocessOptions } from './preprocess/types.js';
 import { sourceLines, sourceLocation, type SourceMap, type TextCompilation } from './text-source.js';
 
 export interface ImageRequest { source: string; from?: string; location?: SourceLocation }
 export type ImageData = Uint8Array | string | InlineImage;
 export type ImageResolver = (request: ImageRequest) => ImageData | undefined;
 export type AsyncImageResolver = (request: ImageRequest) => ImageData | undefined | Promise<ImageData | undefined>;
+export type AsyncAuthoringOptions = Omit<AsyncPreprocessOptions, 'image'> & { image?: AsyncImageResolver };
 
 type ImageOriginOptions = Pick<PreprocessOptions, 'sourceName' | 'configurations'>;
 

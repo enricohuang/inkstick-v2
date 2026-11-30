@@ -2,7 +2,8 @@ import { locateDisplayDiagnostic } from './display-text.js';
 import { DiagramError, withSourceContext, type Diagnostic } from './diagnostics.js';
 import type { Diagram, SequenceDiagram } from './model.js';
 import { compileText, compileTextAsync, sourceLines, sourceLocation, type TextCompilation } from './text.js';
-import type { AsyncPreprocessOptions, PreprocessOptions } from './preprocess/types.js';
+import type { PreprocessOptions } from './preprocess/types.js';
+import type { AsyncAuthoringOptions } from './image-resources.js';
 import { validateModel, type ValidationResult } from './validate.js';
 
 /** Share physical source locations with consumers that add semantic diagnostics. */
@@ -39,7 +40,7 @@ export function validate(input: unknown, options?: PreprocessOptions): Validatio
   return typeof input === 'string' ? validateSource(input, options).result : validateModel(input);
 }
 
-export async function validateAsync(input: unknown, options?: AsyncPreprocessOptions): Promise<ValidationResult> {
+export async function validateAsync(input: unknown, options?: AsyncAuthoringOptions): Promise<ValidationResult> {
   return typeof input === 'string'
     ? validateCompiled(input, await compileTextAsync(input, options), options?.sourceName).result
     : validateModel(input);
@@ -54,7 +55,7 @@ export function parseDiagram(input: unknown, options?: PreprocessOptions): Diagr
   return requireDiagram(validate(input, options));
 }
 
-export async function parseDiagramAsync(input: unknown, options?: AsyncPreprocessOptions): Promise<Diagram> {
+export async function parseDiagramAsync(input: unknown, options?: AsyncAuthoringOptions): Promise<Diagram> {
   return requireDiagram(await validateAsync(input, options));
 }
 
@@ -74,6 +75,6 @@ export function parseSequenceText(source: string, options: PreprocessOptions = {
   return model;
 }
 
-export function parseTextAsync(source: string, options?: AsyncPreprocessOptions): Promise<Diagram> {
+export function parseTextAsync(source: string, options?: AsyncAuthoringOptions): Promise<Diagram> {
   return parseDiagramAsync(source, options);
 }

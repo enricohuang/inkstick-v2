@@ -6,7 +6,7 @@ import type { IncludeSource } from './preprocess/types.js';
 import { configuredSourceEnvelopes } from './text-configured-envelopes.js';
 import { locateDisplayDiagnostic } from './display-text.js';
 import { captureSourceFonts } from './text-fonts.js';
-import { captureSourceImages } from './image-resources.js';
+import { captureSourceImages, resolveDiagramImages, type AsyncAuthoringOptions } from './image-resources.js';
 import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessedSource, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { LibrarySession } from './preprocess/library-session.js';
 import { expandedLocation, locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
@@ -57,7 +57,7 @@ export function isDocumentSetInput(input: unknown): boolean {
 }
 
 function* compilePacket(
-  source: string, options: AsyncPreprocessOptions,
+  source: string, options: AsyncPreprocessOptions, asynchronousImages = false,
 ): Generator<{
   source: string; definitions: SourceDefinition[]; rows?: readonly PhysicalLine[]; configurations?: readonly IncludeSource[];
 }, DocumentSetCompilation, PreprocessResult> {
@@ -72,7 +72,7 @@ function* compilePacket(
   const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
   const explicit = options.include || options.library || options.definitions || options.configurations || options.includeBehavior ||
-    options.limits || options.variables || options.image || options.images || options.runtime !== undefined ? options : undefined;
+    options.limits || options.variables || options.image || options.images || options.runtime !== undefined || asynchronousImages ? options : undefined;
   const definitions = new Map<string, SourceDefinition>();
   for (const definition of options.definitions ?? []) {
     const key = definitionKey(definition.id);
@@ -218,15 +218,37 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
   return step.value;
 }
 
-export async function compileDocumentSetAsync(source: string, options: AsyncPreprocessOptions = {}): Promise<DocumentSetCompilation> {
+export async function compileDocumentSetAsync(source: string, options: AsyncAuthoringOptions = {}): Promise<DocumentSetCompilation> {
+  const { image, ...synchronous } = options;
   const libraries = new LibrarySession();
-  const packet = compilePacket(source, options);
+  const packet = compilePacket(source, synchronous, image !== undefined);
   let step = packet.next();
   while (!step.done) {
     const { source, rows, definitions, configurations } = step.value;
-    step = packet.next(await preprocessInSessionAsync(source, { ...options, definitions, configurations }, libraries, rows));
+    step = packet.next(await preprocessInSessionAsync(source, { ...synchronous, definitions, configurations }, libraries, rows));
   }
-  return step.value;
+  const compiled = step.value;
+  if (!compiled.ok || !image) return compiled;
+  // Each envelope owns its image keys and location paths. Strip the
+  // envelope path for capture, then restore it for document consumers.
+  for (const [index, entry] of compiled.input.documents.entries()) {
+    const prefix = `documents.${index}.diagram`;
+    const path = (local: string) => local === '$' ? prefix : `${prefix}.${local}`;
+    const sourceMap: SourceMap = {};
+    for (const [field, location] of Object.entries(compiled.sourceMap)) {
+      if (field === prefix) sourceMap.$ = location;
+      else if (field.startsWith(prefix + '.')) sourceMap[field.slice(prefix.length + 1)] = location;
+    }
+    try {
+      entry.diagram = await resolveDiagramImages(entry.diagram, image, { ...synchronous, sourceMap, sources: compiled.sources });
+      for (const [field, location] of Object.entries(sourceMap)) compiled.sourceMap[path(field)] = location;
+    } catch (error) {
+      if (!(error instanceof DiagramError)) throw error;
+      return { ok: false, sourceMap: compiled.sourceMap, ...(compiled.logs.length && { logs: compiled.logs }),
+        diagnostics: [...compiled.diagnostics, ...error.diagnostics.map(row => ({ ...row, path: path(row.path) }))] };
+    }
+  }
+  return compiled;
 }
 
 export function validateCompiledPacket(input: unknown, compiled?: DocumentSetCompilation): DocumentSetValidation {
@@ -314,7 +336,7 @@ export function validateDocumentSet(input: unknown, options: DocumentSetTextOpti
   return validateCompiledPacket(input, typeof input === 'string' ? compileDocumentSet(input, options) : undefined);
 }
 
-export async function validateDocumentSetAsync(input: unknown, options: AsyncPreprocessOptions = {}): Promise<DocumentSetValidation> {
+export async function validateDocumentSetAsync(input: unknown, options: AsyncAuthoringOptions = {}): Promise<DocumentSetValidation> {
   return validateCompiledPacket(input, typeof input === 'string' ? await compileDocumentSetAsync(input, options) : undefined);
 }
 
@@ -324,7 +346,7 @@ export function parseDocumentSet(input: unknown, options: DocumentSetTextOptions
   return result.documentSet;
 }
 
-export async function parseDocumentSetAsync(input: unknown, options?: AsyncPreprocessOptions): Promise<DocumentSet> {
+export async function parseDocumentSetAsync(input: unknown, options?: AsyncAuthoringOptions): Promise<DocumentSet> {
   const result = await validateDocumentSetAsync(input, options);
   if (!result.ok || !result.documentSet) throw new DiagramError(result.diagnostics, result.logs);
   return result.documentSet;
