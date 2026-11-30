@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 import { ArchiveError, archiveLimits, ZipArchiveReader } from '../archive.js';
 import type { ImageData, ImageRequest } from '../image-resources.js';
+import type { SourceDecoder } from '../source-decoding.js';
 import type { IncludeResolver } from './types.js';
 
 export interface LibraryImage {
@@ -18,7 +19,7 @@ export interface SourceLibrary {
 
 export interface ArchiveLibraryOptions {
   id: string;
-  decode?: (bytes: Uint8Array, id: string) => string;
+  decode?: SourceDecoder;
 }
 
 export const archiveScheme = 'archive:///';

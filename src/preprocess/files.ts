@@ -1,11 +1,12 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
+import type { SourceDecoder } from '../source-decoding.js';
 import type { IncludeResolver } from './types.js';
 
 export interface FileIncludeOptions {
   paths?: string[];
   baseDirectory?: string;
-  decode?: (bytes: Uint8Array, id: string) => string;
+  decode?: SourceDecoder;
 }
 
 /** Resolve filesystem capabilities from the physical caller, then its configured search path. */

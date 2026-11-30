@@ -60,7 +60,7 @@ const usage = `Inkstick — declarative UML diagrams
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
     Use !import to add local or HTTP ZIP/JAR source libraries.
     Use repeatable --config PATH (or -config PATH) for ordered source configurations.
-    Use --charset NAME (or -charset NAME) to decode source and configuration bytes (default UTF-8).
+    Use --charset NAME (or -charset NAME) to decode local source, defaults and includes (default UTF-8).
     Use repeatable --font NAME=PATH to capture local TTF or OTF faces for text.
     Use --time-zone NAME for preprocessing and Timing dates (default UTC).
     Use --locale NAME for preprocessing dates and Sequence numbers.
@@ -506,9 +506,10 @@ async function main(): Promise<void> {
       : runtimeFlag ? '--' + runtimeFlag + ' applies to preprocess, compile, validate and render.'
         : 'Include options apply to preprocess, compile, validate and render.');
   const sourceOptions = async (file: string): Promise<AsyncPreprocessOptions> => {
-    const local = createFileIncludeResolver({ paths: values['include-path'] });
+    const localReaders = { paths: values['include-path'], decode: sourceDecoder ?? defaultSourceDecoder };
+    const local = createFileIncludeResolver(localReaders);
     const web = createWebIncludeResolver();
-    const localLibrary = createFileLibraryResolver({ paths: values['include-path'] });
+    const localLibrary = createFileLibraryResolver(localReaders);
     const webLibrary = createWebLibraryResolver();
     return {
       sourceName: file === '-' ? undefined : resolve(file),
