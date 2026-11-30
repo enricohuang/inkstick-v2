@@ -37,8 +37,8 @@ import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, re
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { boxedClassifierKinds, containerKinds, isStateFrame, umlPortOwners } from './registry.js';
 import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
-import { anonymousStateVertex, applyStateDisplayDeclarations, namedStateMarker, orderStateNodes, stateDisplayMarker, stateTransition,
-  useNamedStateHistory, type StateDisplayDeclaration } from './text-state.js';
+import { anonymousStateVertex, applyStateDisplayDeclarations, namedStateMarker, orderStateNodes, qualifiedStateHistory, stateDisplayMarker, stateTransition,
+  useNamedStateHistory, type QualifiedStateHistory, type StateDisplayDeclaration } from './text-state.js';
 import { applySourceStatePaint, statePaintTokens } from './text-state-paint.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
@@ -117,6 +117,13 @@ const extendedEndpoint = `(?:${rowEndpoint}|${qualifiedNamespaceEndpoint}|${port
 const extendedRelationship = new RegExp(
   `^(?<left>${extendedEndpoint})\\s+(?<arrow>${relationshipArrow})\\s+(?<right>${extendedEndpoint})${relationshipTail}`, 'du',
 );
+// PlantUML State “History [[H], [H*]]” appends the marker directly
+// to a State name. Keep it inside the endpoint span for diagnostics.
+// https://plantuml.com/state-diagram
+const stateHistoryEnd = String.raw`(?:(?:${extendedEndpoint})\[H\*?\]|${extendedEndpoint})`;
+const stateHistoryRelationship = new RegExp(
+  `^(?<left>${stateHistoryEnd})\\s*(?<arrow>${relationshipArrow})\\s*(?<right>${stateHistoryEnd})${relationshipTail}`, 'diu',
+);
 const bareQualifiedEndpoint = `(?:${qualifiedNamespaceEndpoint}|${identifier})`;
 // PlantUML Class “Changing arrows orientation” admits direction words
 // and abbreviations. The compact reader can consume a prefix where a
@@ -170,7 +177,13 @@ function configuredNamespaceConnection(separator: string): ConfiguredNamespaceCo
   return { syntax, relationship: new RegExp(pattern, 'du') };
 }
 
-function structuralRelationship(value: string, extendedNames = false, configured?: ConfiguredNamespaceConnection): RegExpExecArray | null {
+function structuralRelationship(
+  value: string, extendedNames = false, configured?: ConfiguredNamespaceConnection, stateSource = false,
+): RegExpExecArray | null {
+  if (stateSource && /\[h\*?\]/i.test(value)) {
+    const history = stateHistoryRelationship.exec(value);
+    if (history && (qualifiedStateHistory(history.groups!.left!) || qualifiedStateHistory(history.groups!.right!))) return history;
+  }
   const scoped = configured?.relationship.exec(value);
   if (scoped?.groups && [scoped.groups.left!, scoped.groups.right!].some(end => configured!.syntax.token.test(end))) return scoped;
   const hasRowToken = extendedNames && value.includes('::');
@@ -212,17 +225,19 @@ interface StructuralConnection {
  * endpoint spans at their physical columns.
  * https://plantuml.com/style-evolution
  * https://plantuml.com/class-diagram#label-on-relations */
-function readStructuralConnection(value: string, extendedNames = false, configured?: ConfiguredNamespaceConnection): StructuralConnection | undefined {
-  const ordinary = structuralRelationship(value, extendedNames, configured);
+function readStructuralConnection(
+  value: string, extendedNames = false, configured?: ConfiguredNamespaceConnection, stateSource = false,
+): StructuralConnection | undefined {
+  const ordinary = structuralRelationship(value, extendedNames, configured, stateSource);
   if (ordinary) return { tokens: ordinary };
   if (!value.includes('<<')) return;
   for (const { index } of value.matchAll(/<<+/g)) {
-    const head = structuralRelationship(value.slice(0, index).trimEnd(), extendedNames, configured);
+    const head = structuralRelationship(value.slice(0, index).trimEnd(), extendedNames, configured, stateSource);
     if (!head || head.groups?.label !== undefined) continue;
     const classes = readLinkStyleClasses(value, index);
     if ('message' in classes) return { tokens: head, issue: classes };
     const padded = padHyperlinkClause(value, classes.start, classes.end);
-    const tokens = structuralRelationship(padded, extendedNames, configured);
+    const tokens = structuralRelationship(padded, extendedNames, configured, stateSource);
     if (tokens && (tokens.indices!.groups!.paint?.[0] ?? -1) <= classes.start) return { tokens, classes };
     return { tokens: head, issue: {
       message: 'Unexpected option after relationship style groups.',
@@ -232,11 +247,13 @@ function readStructuralConnection(value: string, extendedNames = false, configur
   }
 }
 
-function relationshipLinkPrefix(value: string, extendedNames = false, configured?: ConfiguredNamespaceConnection) {
+function relationshipLinkPrefix(
+  value: string, extendedNames = false, configured?: ConfiguredNamespaceConnection, stateSource = false,
+) {
   if (!value.includes('[[')) return;
   const opening = sourceHyperlinkOpening(value, true);
   if (opening === undefined) return;
-  const prefix = structuralRelationship(value.slice(0, opening).trimEnd(), extendedNames, configured);
+  const prefix = structuralRelationship(value.slice(0, opening).trimEnd(), extendedNames, configured, stateSource);
   if (prefix && prefix.groups?.label === undefined) return { opening, prefix };
 }
 
@@ -868,6 +885,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
   const stateVertices = new Map<string, string>();
   const inferredHistoryNodes = new Set<number>();
+  const qualifiedHistories: { edge: DiagramEdge; end: 'from' | 'to'; history: QualifiedStateHistory; at: SourceLocation }[] = [];
   const stateDeclarations = new Set<number>();
   const stateLabelHides = new Map<string, SourceLocation>();
   const stateDisplays = new Map<DiagramNode, StateDisplayDeclaration>();
@@ -1410,21 +1428,21 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
 
     const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') || namedPackageScope && (qualifiedNamespaceInStatement.test(value) || syntax.inStatement.test(value)) || classRows && value.includes('::');
-    let connection = readStructuralConnection(value, extendedNames, configuredNamespace);
+    let connection = readStructuralConnection(value, extendedNames, configuredNamespace, type === 'state');
     if (!connection && classRows && !descriptionDiagram) {
       const tokens = compactTerminalRelationship.exec(value);
       if (tokens) connection = { tokens };
     }
     let relationshipUrl: { link: Hyperlink; at: SourceLocation } | undefined;
     if (!connection) {
-      const decorated = relationshipLinkPrefix(value, extendedNames, configuredNamespace);
+      const decorated = relationshipLinkPrefix(value, extendedNames, configuredNamespace, type === 'state');
       if (decorated) {
         const { opening, prefix } = decorated;
         const at = (offset: number) => ({ ...location, column: location.column + offset });
         const parsed = readSourceHyperlink(value, opening, at);
         if ('issue' in parsed) return fail(parsed.issue.message, parsed.issue.hint, parsed.issue);
         value = padHyperlinkClause(value, opening, parsed.end);
-        connection = readStructuralConnection(value, extendedNames, configuredNamespace);
+        connection = readStructuralConnection(value, extendedNames, configuredNamespace, type === 'state');
         if (!connection) return fail('Malformed relationship decoration.',
           'Use one [[URL]] after the second endpoint and place any caption after a colon.', {
             location: at(prefix.indices!.groups!.arrow![0]),
@@ -2375,7 +2393,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       });
       const fields = tokens.groups!;
       const columns = tokens.indices!.groups!;
-      const leftName = fields.left!;
+      const leftHistory = type === 'state' ? qualifiedStateHistory(fields.left!) : undefined;
+      const rightHistory = type === 'state' ? qualifiedStateHistory(fields.right!) : undefined;
+      const leftName = leftHistory?.owner ?? fields.left!;
       const rawArrow = fields.arrow!;
       const arrowOptions = readGraphArrowOptions(rawArrow, descriptionReader);
       const firstArrowColumn = location.column + columns.arrow![0];
@@ -2401,7 +2421,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         return fail(suffixPaint.issue.message, suffixPaint.issue.hint, { location: suffixPaint.issue.location });
       if (suffixPaint) for (const warning of suffixPaint.warnings)
         diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-relationship-paint-noop', path: '$', ...warning }, lines));
-      const rightName = fields.right!;
+      const rightName = rightHistory?.owner ?? fields.right!;
       // PlantUML Class, “Extends and implements” and “Arrows from/to
       // class members”. An earlier clause gives its entire written
       // supplier name an identity in that scope. Other orderings can
@@ -2483,14 +2503,29 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const rightVertex = type === 'state' ? anonymousStateVertex(rightName, parsedRelation.reverse ? 'from' : 'to') : undefined;
       const start = { ...location, column: location.column + columns.left![0] };
       const end = { ...location, column: location.column + columns.right![0] };
+      const quotedOwners = new Map<QualifiedStateHistory, string>();
+      for (const [history, at] of [[leftHistory, start], [rightHistory, end]] as const) {
+        if (!history?.owner.startsWith('"')) continue;
+        const name = sourceIdentity(history.owner);
+        const matches = nodes.filter(node => node.label === name);
+        if (matches.length > 1) return fail('A quoted history owner is ambiguous.',
+          'Use the state alias before [H] or [H*].', { location: at });
+        if (!matches.length) continue;
+        const id = matches[0]!.id;
+        quotedOwners.set(history, id);
+        if (id !== name) diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-notation-noop', path: '$', location: at,
+          message: 'Quoted display captions as history owners are an Inkstick extension; use the state alias for portable source.' }, lines));
+      }
       const left = leftVertex ? stateVertex(leftVertex) : leftWhole ? leftWhole.target.name
-        : leftData ?? scopedStateEndpoint(leftName) ?? scopedReferenceId(elementName(leftName), leftName, start);
+        : (leftHistory && quotedOwners.get(leftHistory)) ?? leftData ?? scopedStateEndpoint(leftName) ??
+          scopedReferenceId(elementName(leftName), leftName, start);
       if (terminalDirection && left && !leftWhole && !ids.has(left) && !portNames.has(left)) {
         const index = addNode(left, start);
         if (nodes[index]!.qualifiedName) sourceMap[`nodes.${index}.qualifiedName`] = start;
       }
       const right = rightVertex ? stateVertex(rightVertex) : rightWhole ? rightWhole.target.name
-        : rightData ?? scopedStateEndpoint(rightName) ?? scopedReferenceId(elementName(rightName), rightName, end);
+        : (rightHistory && quotedOwners.get(rightHistory)) ?? rightData ?? scopedStateEndpoint(rightName) ??
+          scopedReferenceId(elementName(rightName), rightName, end);
       if (left === undefined || right === undefined) {
         const end = left === undefined ? 'left' : 'right';
         return fail(`Unknown qualified endpoint "${fields[end]}".`,
@@ -2526,9 +2561,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           if (owner?.objectNotation !== 'json') dataAttachments.push({ id, ownerAt: point });
         }
       }
-      for (const [id, name, point, vertex, whole] of [
-        [left, leftRow?.ownerToken ?? leftName, start, leftVertex, leftWhole],
-        [right, rightRow?.ownerToken ?? rightName, end, rightVertex, rightWhole],
+      for (const [id, name, point, vertex, whole, history] of [
+        [left, leftRow?.ownerToken ?? leftName, start, leftVertex, leftWhole, leftHistory],
+        [right, rightRow?.ownerToken ?? rightName, end, rightVertex, rightWhole, rightHistory],
       ] as const) {
         if (whole) continue;
         const bracketed = name.startsWith('[');
@@ -2537,7 +2572,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
             'Use a bare or quoted port name in this relationship.', { location: point });
           continue;
         }
-        const label = !vertex && (delimited(name) || portReader && id !== name) ? elementName(name) : undefined;
+        const label = !vertex && !(history && quotedOwners.has(history)) && (delimited(name) || portReader && id !== name) ? elementName(name) : undefined;
         const first = !ids.has(id);
         const caseKind = useCaseEndpointKind(name);
         // PlantUML Use Case “Basic example” permits an Actor endpoint
@@ -2643,6 +2678,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         layout: explicitDirection ? { direction: explicitDirection }
           : { direction: qualified && left === right ? 'right' : direction, priority: 'normal', ...(length && { length }) },
       };
+      if (leftHistory) qualifiedHistories.push({ edge, end: reverse ? 'to' : 'from', history: leftHistory, at: start });
+      if (rightHistory) qualifiedHistories.push({ edge, end: reverse ? 'from' : 'to', history: rightHistory, at: end });
       if (leftWhole) deferredClauseEnds.push({ edge, end: reverse ? 'to' : 'from', supplier: leftWhole });
       if (rightWhole) deferredClauseEnds.push({ edge, end: reverse ? 'from' : 'to', supplier: rightWhole });
       for (const { writtenLeft, kind, key: selector, at } of receptionOrigins) {
@@ -2857,6 +2894,36 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const stateDisplayDiagnostics = applyStateDisplayDeclarations(nodes, stateDisplays, sourceMap, lines);
   diagnostics.push(...stateDisplayDiagnostics);
   if (stateDisplayDiagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics, sourceMap };
+
+  // Resolve a sequential scope against its finished declarations.
+  // Named and anonymous History use the same vertex in that scope
+  // (PlantUML State “History” and UML 2.5.1 §14.2.3.5).
+  // https://plantuml.com/state-diagram
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  for (const { edge, end, history, at } of qualifiedHistories) {
+    const owner = nodes[ids.get(edge[end])!];
+    if (owner?.kind !== 'state' || owner.regionLayout) {
+      const invalidKind = owner?.kind !== 'state';
+      diagnostics.push(withSourceContext({
+        severity: 'error', code: invalidKind ? 'text-syntax' : 'text-unsupported', path: '$',
+        location: invalidKind ? at : { ...at, column: at.column + history.offset },
+        message: invalidKind ? 'A history reference must name a state.' : 'Compact composite-wide History needs an owned Region selector.',
+        hint: invalidKind ? 'Use CompositeState[H] or CompositeState[H*].' : 'Reference a History alias within a Region.',
+      }, lines));
+      return { ok: false, diagnostics, sourceMap };
+    }
+    const kind = history.depth === 'deep' ? 'deep-history' : 'history';
+    const existing = nodes.find((node, index) => node.kind === kind && node.parent === owner.id && !discardedHistory.has(index));
+    if (existing) edge[end] = existing.id;
+    else {
+      let id: string;
+      do id = `_text_${kind}_${nextSourceId++}`;
+      while (ids.has(id));
+      const node = nodes[addNode(id, at, undefined, kind)]!;
+      node.parent = owner.id;
+      edge[end] = id;
+    }
+  }
 
   // UML 2.5.1 §§9.2.3.2 and 10.4.3.1. Finish declarations before
   // choosing the supplier and Realization kind. A later explicit Class

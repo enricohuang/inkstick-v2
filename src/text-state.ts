@@ -105,6 +105,14 @@ export function anonymousStateVertex(token: string, end: 'from' | 'to'):
   }
 }
 
+export type QualifiedStateHistory = { owner: string; depth: 'shallow' | 'deep'; offset: number };
+
+export function qualifiedStateHistory(token: string): QualifiedStateHistory | undefined {
+  const suffix = /\[h(\*)?\]$/i.exec(token);
+  if (!suffix?.index) return;
+  return { owner: token.slice(0, suffix.index), depth: suffix[1] ? 'deep' : 'shallow', offset: suffix.index };
+}
+
 const historyKind = (kind: DiagramNode['kind']): boolean => kind === 'history' || kind === 'deep-history';
 
 const historyScope = (node: DiagramNode): string => JSON.stringify([node.parent, node.kind]);
