@@ -106,6 +106,7 @@ const exampleEntries = [
   ['class-catalog', 'class-catalog.ink'],
   ['linked-class-view', 'linked-class-view.json'],
   ['linked-class-members', 'linked-class-members.json'],
+  ['graph-notes', 'graph-notes.json'],
   ['class-member-urls', 'class-member-urls.ink'],
   ['class-url-directives', 'class-url-directives.ink'],
   ['class-url-suffixes', 'class-url-suffixes.ink'],

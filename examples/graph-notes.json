@@ -1,0 +1,12 @@
+{
+  "type": "class",
+  "title": "Intake conventions",
+  "direction": "right",
+  "nodes": [
+    { "id": "Request", "kind": "class", "attributes": [{ "name": "code", "type": "String" }] },
+    { "id": "Retention", "kind": "note", "label": "Keep intake records\nfor **thirty days**." },
+    { "id": "Audit", "kind": "note", "label": "Queue a daily audit.", "noteShape": "rectangle",
+      "style": { "background": "#e9faf2", "color": "#286247" } },
+    { "id": "Time", "kind": "note", "label": "All timestamps use UTC.", "noteShape": "hexagon" }
+  ]
+}

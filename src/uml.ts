@@ -117,7 +117,10 @@ function backend<V extends SupportedUmlVersion>(
 ): UmlBackend<V> {
   return {
     profile: selected, rules, notation: registry,
-    allowsNode: (type, kind) => registry[type].nodes.includes(kind),
+    // Comment is shared by graph families. UML 2.5.1 §§7.2.3.2 and 7.8.2
+    // describe it at Element level, independent of classifier or behavior kinds.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    allowsNode: (type, kind) => kind === 'note' || registry[type].nodes.includes(kind),
     allowsEdge: (type, kind) => registry[type].edges.includes(kind),
   };
 }

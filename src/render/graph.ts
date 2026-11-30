@@ -2,6 +2,7 @@ import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
 import { resolveStyle } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
+import { drawGraphNote, measureGraphNote } from './graph-note-body.js';
 import { beginLayoutPass } from './layout-trace.js';
 import { GraphvizProcessError } from './graphviz-process.js';
 import { SmetanaError } from './smetana-runtime.js';
@@ -192,6 +193,7 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics, opti
   const stateParents = diagram.type === 'state' ? new Set(diagram.nodes.map(node => node.parent)) : undefined;
   const measureIntrinsic = (node: DiagramNode): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     if (node.kind === 'association') return measureAssociationHub(node, text);
+    if (node.kind === 'note') return measureGraphNote(node, text);
     if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters,
       text.terminal ? undefined : classifierTextStyles(node, diagramRules));
     const view = diagram.viewRules && classifierView(node, diagram.viewRules, projection.unlinkedAtRule);
@@ -724,6 +726,7 @@ export function paintGraph(
       if (node.node.kind === 'package' || node.node.kind === 'system' || node.lane || node.regionArea || node.hasChildren) continue;
       paintNode(node.node, () => {
         if (node.node.kind === 'association') return drawAssociationHub(canvas, node);
+        if (node.node.kind === 'note') return drawGraphNote(canvas, node, renderer);
         if (node.node.descriptionShape) return drawDescriptionNode(canvas, node);
         if (node.node.kind === 'actor' || node.node.kind === 'usecase') return drawUseCase(canvas, node);
         if (workflowShapes.has(node.node.kind)) return drawWorkflow(canvas, node);

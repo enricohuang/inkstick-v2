@@ -157,6 +157,8 @@ export function validateModel(input: unknown): ValidationResult {
     }
     if (nodes.has(node.id)) add('duplicate-id', `nodes.${index}.id`, `Duplicate node ID "${node.id}".`);
     const nodePath = `nodes.${index}`;
+    if (node.noteShape && node.kind !== 'note')
+      add('note-shape', nodePath + '.noteShape', 'Only a note can declare a note shape.');
     if (node.classifierNotation) {
       const required = classifierNotationDefinitions[node.classifierNotation].kind;
       if (node.kind !== required || node.interfaceNotation === 'circle')

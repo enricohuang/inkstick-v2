@@ -34,7 +34,7 @@ export const nodeKinds = [
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
   'process', 'terminator', 'decision', 'input-output', 'database',
   'action', 'object-node', 'initial', 'final', 'flow-final', 'fork', 'join', 'merge', 'swimlane', 'state',
-  'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate', 'group', 'region', 'interaction', 'stereotype', 'metaclass',
+  'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate', 'group', 'region', 'interaction', 'stereotype', 'metaclass', 'note',
 ] as const;
 export const relationKinds = [
   'association', 'directed-association', 'aggregation', 'composition', 'generalization', 'realization', 'dependency', 'link', 'import', 'merge', 'connector', 'assembly', 'delegation', 'include', 'extend',
@@ -131,6 +131,9 @@ export type MapEntry = z.infer<typeof MapEntrySchema>;
 export const QualifiedNameSchema = z.array(text.regex(/\S/, 'A name segment cannot be blank.')).min(1).max(20);
 export type QualifiedName = z.infer<typeof QualifiedNameSchema>;
 
+export const GraphNoteShapeSchema = z.enum(['folded', 'rectangle', 'hexagon']);
+export type GraphNoteShape = z.infer<typeof GraphNoteShapeSchema>;
+
 export const NodeSchema = z.strictObject({
   id,
   kind: z.enum(nodeKinds),
@@ -142,6 +145,7 @@ export const NodeSchema = z.strictObject({
   qualifiedName: QualifiedNameSchema.optional(),
   container: z.literal(true).optional(),
   label: text.optional(),
+  noteShape: GraphNoteShapeSchema.optional(),
   tags: z.array(tagName).min(1).optional(),
   link: HyperlinkSchema.optional(),
   abstract: z.boolean().optional(),

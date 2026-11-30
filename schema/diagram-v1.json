@@ -283,7 +283,8 @@
                   "region",
                   "interaction",
                   "stereotype",
-                  "metaclass"
+                  "metaclass",
+                  "note"
                 ]
               },
               "parent": {
@@ -519,6 +520,14 @@
               "label": {
                 "type": "string",
                 "maxLength": 8000
+              },
+              "noteShape": {
+                "type": "string",
+                "enum": [
+                  "folded",
+                  "rectangle",
+                  "hexagon"
+                ]
               },
               "tags": {
                 "minItems": 1,
@@ -2307,7 +2316,8 @@
                           "region",
                           "interaction",
                           "stereotype",
-                          "metaclass"
+                          "metaclass",
+                          "note"
                         ]
                       }
                     },

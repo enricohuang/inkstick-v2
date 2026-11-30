@@ -28,6 +28,8 @@ into the compiler. Canonical JSON carries the resulting UML elements.
 [Configuration fragments and envelopes](source-configurations.md) supply
 ordered defaults and named documents through SDK, CLI and MCP.
 
+[Graph notes](graph-notes.md) provide measured standalone Comment bodies across graph sheets.
+
 [Measured graph layout options](graph-layout-options.md) include logical spacing,
 structural sheet orientation, bundled Graphviz, and the [host-supplied Smetana](smetana.md) provider.
 

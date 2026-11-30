@@ -67,6 +67,11 @@ export class GraphBuilder {
     return this.node('interface', id, label, options);
   }
 
+  /** A graph Comment owns a caption and a stable view identity. */
+  note(id: string, label: string, options: NodeOptions = {}): this {
+    return this.node('note', id, label, options);
+  }
+
   actor(id: string, label = id, options: NodeOptions = {}): this {
     return this.node('actor', id, label, options);
   }

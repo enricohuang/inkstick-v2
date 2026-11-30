@@ -322,7 +322,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         reference: 'docs/document-sets.md',
       },
       graphNotation: umlVersion ? selectedGraph : notation,
-      nodeKinds: umlVersion ? nodeKinds.filter(kind => kind === 'group' || vocabulary.some(family => family.nodes.includes(kind))) : nodeKinds,
+      nodeKinds: umlVersion ? nodeKinds.filter(kind => kind === 'group' || kind === 'note' || vocabulary.some(family => family.nodes.includes(kind))) : nodeKinds,
       relationKinds: umlVersion ? relationKinds.filter(kind => vocabulary.some(family => family.edges.includes(kind))) : relationKinds,
       uml: {
         default: defaultUmlVersion, selected: selected.profile.version, supported: supportedUmlVersions,
